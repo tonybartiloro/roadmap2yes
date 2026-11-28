@@ -3,7 +3,7 @@ id: FEAT-2026-005
 title: "RSVP: strumenti della coppia"
 type: feature
 size: L
-phase: F5
+phase: F3
 branch: feature/FEAT-2026-005-rsvp-strumenti-coppia
 ticket: ""
 roadmap: R-07
@@ -15,7 +15,7 @@ gates:
   c_production: "approved 2026-11-28 by tonybartiloro"
 environments:
   staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  production: "PR1 deployed 2026-11-28"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/9"
   brief: ""
