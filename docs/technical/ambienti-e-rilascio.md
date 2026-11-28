@@ -363,12 +363,14 @@ Checklist di FEAT-2026-005, seconda PR, solo dopo che PR1 è in produzione e ver
 2. Il release manager approva **subito** il job `migrate` nell'environment `production` (come per R-04), poi lo segue fino al verde.
 3. Per qualche minuto le scritture restano nascoste, senza messaggi (DES-96). È atteso: il codice vecchio sullo schema nuovo ignora le chiavi nuove, il codice nuovo sullo schema vecchio ha `writesReady=false` e scadenza assente.
 
-**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine:
+**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine.
+
+Preparazione (dopo il controllo 34): crea l'invitato finto con almeno 2 persone e il suo link con **Crea link**; il link va aperto solo da te, in incognito, dove rispondi **Sì** con una preferenza alimentare. Servono ai controlli 35-37.
 
 34. Il job `migrate` è verde sulla migrazione di PR2.
 35. Risposta a mano "da voi", poi **Annulla**: lo stato torna come prima.
 36. **Segna presenza** su 2 persone, poi **Annulla**.
-37. Scadenza = oggi: il foglio dice "stasera alle 23:59"; il link in incognito mostra "Rispondi entro". Poi **togliere la scadenza**.
+37. Imposta la scadenza a oggi: il foglio dice "stasera alle 23:59"; il link in incognito mostra "Rispondi entro". Poi **Togli la scadenza subito**, senza altri passi in mezzo: finché c'è, ogni pagina già mandata a invitati veri la mostra. Verifica che il foglio non la riporti più.
 38. Nel pannello Supabase, l'ultima riga di `audit_log` per `rsvp_responses` non contiene `status` né `diet`; per `rsvp_settings` c'è la riga della scadenza.
 39. Opzioni > Esporta: il JSON contiene la scadenza.
 40. `curl -I` sul link: `X-Robots-Tag`, `Referrer-Policy` e `Cache-Control` invariati.
