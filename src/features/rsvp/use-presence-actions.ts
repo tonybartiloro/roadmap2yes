@@ -15,7 +15,7 @@ export interface MarkProgress {
   total: number;
 }
 
-const NETWORK = "Non sono riuscito a salvare la presenza. Controlla la connessione.";
+const UNKNOWN = "Non so se l'ultimo gruppo è stato salvato. Ricarica la pagina e controlla.";
 
 const label = (status: PresenceStatus | null) =>
   status === "yes" ? "Sì" : status === "no" ? "No" : "in attesa";
@@ -163,12 +163,14 @@ export function usePresenceActions() {
         try {
           result = await markPresenceAction({ ids: part, status });
         } catch {
-          result = { ok: false, code: "network", message: NETWORK };
+          result = { ok: false, code: "unknown", message: UNKNOWN };
         }
         if (!result.ok) {
           // All or nothing: the batches already saved are rolled back (the server undid its own call).
           const remaining = changed.length > 0 ? await rollBack(changed) : 0;
-          if (result.code === "partial") toast.error(result.message);
+          // A call that threw (REV-71): the outcome of THAT batch is unknown, so never say "nobody".
+          if (result.code === "unknown") toast.error(UNKNOWN);
+          else if (result.code === "partial") toast.error(result.message);
           else if (remaining > 0) {
             toast.error(
               `Ne sono rimaste segnate ${remaining} su ${total}. Ricarica la pagina e controlla.`,
@@ -180,7 +182,7 @@ export function usePresenceActions() {
                 : result.message,
             );
           }
-          if (done > 0 || result.code === "partial") router.refresh();
+          if (done > 0 || result.code === "partial" || result.code === "unknown") router.refresh();
           return false;
         }
         changed.push(...result.data.changed);

@@ -15,14 +15,6 @@ export function dateNoticeText(count: number): string {
     : `${count} persone hanno risposto prima che la data fosse scelta: forse non la conoscevano, rimanda il link se serve.`;
 }
 
-/** The "Presenze" title of the card: where the focus goes when the notice disappears. */
-function focusPresenceTitle() {
-  const title = document.querySelector<HTMLElement>('section[aria-label="Presenze"] h2');
-  if (!title) return;
-  title.tabIndex = -1;
-  title.focus();
-}
-
 /**
  * "N persone hanno risposto prima che la data fosse scelta" (design §6, AC14, BR9). Render it always
  * under the card with `count` = `dateNoticeCount(...)` and `chosenAt` = `dateChosenAt`: at zero it
@@ -34,10 +26,13 @@ export function DateNotice({
   count,
   chosenAt,
   canWrite,
+  onFocusTarget,
 }: {
   count: number;
   chosenAt: string | null;
   canWrite: boolean;
+  /** Moves the focus to the "Presenze" title (the card owns it, `tabIndex=-1`) after "Ho capito". */
+  onFocusTarget?: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -57,10 +52,12 @@ export function DateNotice({
     setBusy(false);
     if (!ok) {
       toast.error(NOTICE_ERROR);
+      // Also when the date changed meanwhile (`date_changed`): the stale notice goes away.
+      router.refresh();
       return;
     }
     setHiddenFor(chosenAt);
-    focusPresenceTitle();
+    onFocusTarget?.();
     router.refresh();
   }
 

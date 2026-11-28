@@ -247,6 +247,36 @@ describe("MarkPresenceDialog", () => {
     expect(screen.queryByText(/Segno…/)).toBeNull(); // buttons are back
   });
 
+  it("a thrown batch (network): outcome unknown, earlier batches rolled back, always refreshed", async () => {
+    actions.markPresenceAction
+      .mockResolvedValueOnce(outcome(1000))
+      .mockRejectedValueOnce(new Error("offline"));
+    actions.restoreResponsesAction.mockResolvedValueOnce(ok({ restored: 1000, left: 0 }));
+    open(idsOf(2500), { responses: [] });
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await userEvent.click(primary());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Non so se l'ultimo gruppo è stato salvato. Ricarica la pagina e controlla.",
+      ),
+    );
+    expect(actions.restoreResponsesAction).toHaveBeenCalledOnce();
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("a thrown first batch also refreshes and does not claim nothing was marked", async () => {
+    actions.markPresenceAction.mockRejectedValueOnce(new Error("offline"));
+    open(idsOf(3), { responses: [] });
+    await userEvent.click(screen.getByRole("radio", { name: "Sì" }));
+    await userEvent.click(primary());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Non so se l'ultimo gruppo è stato salvato. Ricarica la pagina e controlla.",
+      ),
+    );
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
   it("when the rollback cannot finish it says how many stayed marked", async () => {
     actions.markPresenceAction
       .mockResolvedValueOnce(outcome(1000))
@@ -453,7 +483,7 @@ describe("DeadlineSheet", () => {
   it("an empty field is not 'Togli la scadenza': it asks for a date", async () => {
     mount();
     await save();
-    expect(screen.getByText("Scegli una data entro i prossimi 3 anni.")).toBeTruthy();
+    expect(screen.getByText("Scegli una data.")).toBeTruthy();
     expect(actions.setDeadlineAction).not.toHaveBeenCalled();
   });
 
@@ -545,30 +575,26 @@ describe("DateNotice", () => {
 
   it("'Ho capito' hides it, says 'Avviso nascosto' and moves the focus to 'Presenze'", async () => {
     actions.dismissDateNoticeAction.mockResolvedValue(ok({ dismissedFor: CHOSEN }));
-    render(
-      <>
-        <section aria-label="Presenze">
-          <h2>Presenze</h2>
-        </section>
-        <DateNotice count={2} chosenAt={CHOSEN} canWrite />
-      </>,
-    );
+    const onFocusTarget = vi.fn();
+    render(<DateNotice count={2} chosenAt={CHOSEN} canWrite onFocusTarget={onFocusTarget} />);
     await userEvent.click(screen.getByRole("button", { name: "Ho capito" }));
     expect(actions.dismissDateNoticeAction).toHaveBeenCalledWith({ chosenAt: CHOSEN });
     expect((await screen.findByRole("status")).textContent).toBe("Avviso nascosto");
     expect(screen.queryByText(/hanno risposto/)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Presenze" }));
-    expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
+    expect(onFocusTarget).toHaveBeenCalledOnce();
     expect(nav.refresh).toHaveBeenCalled();
   });
 
   it("a failed save keeps the notice and says so", async () => {
-    actions.dismissDateNoticeAction.mockResolvedValue(fail("generic"));
-    render(<DateNotice count={2} chosenAt={CHOSEN} canWrite />);
+    actions.dismissDateNoticeAction.mockResolvedValue(fail("date_changed"));
+    const onFocusTarget = vi.fn();
+    render(<DateNotice count={2} chosenAt={CHOSEN} canWrite onFocusTarget={onFocusTarget} />);
     await userEvent.click(screen.getByRole("button", { name: "Ho capito" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Non sono riuscito a nascondere l'avviso. Riprova."),
     );
+    expect(nav.refresh).toHaveBeenCalled(); // a stale notice goes away
+    expect(onFocusTarget).not.toHaveBeenCalled();
     expect(screen.getByText(/2 persone hanno risposto/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ho capito" })).toBeTruthy();
   });

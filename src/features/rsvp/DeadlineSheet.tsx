@@ -22,6 +22,7 @@ const FIELD_ID = "deadline-date";
 
 export const DEADLINE_PAST = "Questa data è già passata. Scegline una da oggi in poi.";
 export const DEADLINE_INVALID = "Scegli una data entro i prossimi 3 anni.";
+export const DEADLINE_EMPTY = "Scegli una data.";
 export const DEADLINE_GENERIC = "Non sono riuscito a salvare la scadenza. Riprova.";
 export const DEADLINE_BR6 =
   "I messaggi che hai già mandato restano come sono: chi apre il link vede sempre la scadenza aggiornata.";
@@ -40,6 +41,7 @@ export function DeadlineSheet({
   expiresOn,
   today,
   onOpenChange,
+  returnFocusLabels = ["Altro"],
 }: {
   responsesUntil: PlainDate | null;
   version: number;
@@ -47,9 +49,14 @@ export function DeadlineSheet({
   expiresOn: PlainDate | null;
   today: PlainDate;
   onOpenChange: (open: boolean) => void;
+  /**
+   * `aria-label`s of the buttons that can open the sheet, tried when the opener is gone or never had
+   * the focus (Safari): the card row's label and "Altro". The opener itself wins when it is still there.
+   */
+  returnFocusLabels?: readonly string[];
 }) {
   const router = useRouter();
-  const returnFocus = useFocusReturn(true, ["Altro"]);
+  const returnFocus = useFocusReturn(true, returnFocusLabels);
   const fieldId = FIELD_ID;
   const [value, setValue] = useState<string>(responsesUntil ?? "");
   const [seenVersion, setSeenVersion] = useState(version);
@@ -161,7 +168,7 @@ export function DeadlineSheet({
           <Button
             type="button"
             disabled={busy}
-            onClick={() => (chosen === null ? setFieldError(DEADLINE_INVALID) : void save(chosen))}
+            onClick={() => (chosen === null ? setFieldError(DEADLINE_EMPTY) : void save(chosen))}
           >
             {busy ? "Un attimo…" : "Salva"}
           </Button>
