@@ -12,6 +12,12 @@ Scope reviewed: design.md §11 PR2 at 320, 390 (card) and 1280 px; dark and ligh
 | DES-112 | note | Desktop 1280: selection panel shows "Segna presenza", "Assegna…", "Elimina" on one row and "Fine" alone on the second | 4 buttons wrap with one orphan | Slightly untidy | Allow 2x2 grid at md or widen the panel | | |
 | DES-113 | note | Queue message with an open deadline: "...ci sarete. Rispondi entro il 8 dicembre. Rispondi da qui, ci vuole un minuto: ..." | Two "Rispondi" sentences in a row | Tone only | e.g. "Rispondi da qui entro l'8 dicembre, ci vuole un minuto" | | |
 
+## Re-check after 972ba03 (dev server on 3331, fresh fake wedding, clock cookie)
+- DES-110 closed: "Risposte aperte fino all'8 dic", "Risposte chiuse l'8 dic", queue note "Le risposte si chiudono l'8 dicembre.", message "...entro l'8 dicembre". Public page string not re-opened (same helper per the author).
+- DES-113 closed: "Rispondi da qui entro l'8 dicembre, ci vuole un minuto: {link}".
+- DES-112 closed: at 1280 px the panel is a 2x2 grid (Segna presenza / Assegna…, Elimina / Fine, 211 px each).
+- DES-111 closed with a note: after Salva focus lands on the "Altro" button of the toolbar (no longer the body), not on the row.
+
 ## Passed (observed)
 - Card (320/390): three toggles with icon above the word, "In attesa" on one line at 320; deadline row 48 px with chevron; states "Risposte aperte fino al 8 dic", "Le risposte si chiudono stasera alle 23:59" (clock 8 Dec), "Risposte chiuse il 8 dic" (clock 9 Dec).
 - Avviso data: info block (not `role=alert`), "2 persone hanno risposto prima che la data fosse scelta...", "Ho capito" 44 px; after tap the notice goes, focus on h2 "Presenze" (tabindex -1), `role=status` "Avviso nascosto".
