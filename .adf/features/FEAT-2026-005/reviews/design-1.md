@@ -13,6 +13,13 @@ Scope reviewed: design.md §11 PR1 at 320, 390 and 1280 px; dark and light; them
 | DES-102 | note | Riepilogo alimentare open with the "Con preferenze alimentari" filter already on: "Mostra nell'elenco" still shown and unchanged | Redundant action, no feedback | Minor confusion | Hide it or show it as pressed/"Già nell'elenco" while the filter is on | Fixed: hidden while `withDiet` is on (prop `inList`). | |
 | DES-103 | note | 320 px: "In attesa" wraps with the icon centered beside two lines, number baseline differs from "Sì 12"/"No 5"; detail row breaks as "...1 neonato ·" / "11 posti" (dot at end of line) | Cosmetic, within the design (wrap allowed) | Slightly uneven | Optional: icon above the word on all three, or put the leading dot on the next line | Partly: the icon is now above the word on all three toggles, so the numbers align. The detail-row dot stays at the line end (wrap between segments is within the design). | |
 
+## Re-check after fa8d889 (dev server on 3320)
+- DES-99 closed: bar now ends at the viewport bottom (320x700: 567-700; 1280x800: 719-800), `elementFromPoint` at the bottom edge is the bar, no content in the strip.
+- DES-100 closed: chevron shown on "Modifica il messaggio" (desktop side sheet).
+- DES-101 closed: removing the only chip moves focus to "Filtri".
+- DES-102 closed on the code (`inList ? null : <Button>`, DietSummary.tsx:100); not seen in the browser (needs a wedding with yes answers).
+- DES-103 accepted as a note (icon above the word; not re-photographed at 320 px).
+
 ## Passed (observed)
 - 320 px: no horizontal scroll (scrollWidth 320); toggles 82x78 px, 16 px text; the list is reachable at the second screen. 390 px: "In attesa" on one line.
 - Toggle: names "Sì 12, mostra solo loro" (do not change with `aria-pressed`); on: chip "Presenza: Sì" (44 px), "12 di 42 persone" in the polite live region, "Filtri (1)", numbers unchanged; second tap removes it; focus stays on the toggle. Zero = dashed text boxes "Sì 0"/"No 0". "Ancora nessun sì" shown.
