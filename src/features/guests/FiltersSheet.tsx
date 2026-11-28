@@ -324,7 +324,7 @@ export function FiltersSheet({
             </>
           ) : null}
         </div>
-        <div className="bg-card border-border sticky bottom-0 z-10 -mx-6 mt-2 flex flex-col gap-2 border-t px-6 pt-3 sm:flex-row-reverse">
+        <div className="bg-card border-border sticky bottom-0 z-10 -mx-6 mt-2 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row-reverse">
           <Button type="button" onClick={() => setOpen(false)} aria-live="polite">
             Mostra {matchCount} {matchCount === 1 ? "persona" : "persone"}
           </Button>
