@@ -33,7 +33,7 @@ import {
   STALE_MESSAGE,
   type SharedPrevious,
 } from "./constants";
-import { DATE_NOT_CHOSEN, deadlineLine, ShareActions } from "./ShareActions";
+import { ANSWERS_CLOSED, DATE_NOT_CHOSEN, deadlineLine, ShareActions } from "./ShareActions";
 import {
   formatSharedDay,
   linkStateText,
@@ -85,6 +85,7 @@ export function LinkSheet({
   couple,
   resendNames = [],
   deadline = null,
+  closed = false,
   now: nowProp,
   canWrite,
   onOpenChange,
@@ -100,7 +101,9 @@ export function LinkSheet({
   resendNames?: readonly string[];
   /** `effectiveDeadline(snapshot)?.on`: the day answers close (null = no deadline, or closed). */
   deadline?: PlainDate | null;
-  /** Test seam: the instant the deadline is judged at (default: when the sheet opens). */
+  /** `snapshot.deadlineClosed`: answers are closed, the D9 note is shown. */
+  closed?: boolean;
+  /** The instant the deadline is judged at (T15 passes the server's); default: when it opens. Test seam: the instant the deadline is judged at (default: when the sheet opens). */
   now?: Date;
   canWrite: boolean;
   onOpenChange: (open: boolean) => void;
@@ -304,7 +307,13 @@ export function LinkSheet({
             </SheetDescription>
           </SheetHeader>
 
-          {deadlineText ? <p className="text-base">{deadlineText}</p> : null}
+          {closed ? (
+            <p role="note" className="border-border rounded-md border p-3 text-base">
+              {ANSWERS_CLOSED}
+            </p>
+          ) : deadlineText ? (
+            <p className="text-base">{deadlineText}</p>
+          ) : null}
           {!dateChosen ? (
             <p role="note" className="border-border rounded-md border p-3 text-base">
               {DATE_NOT_CHOSEN}

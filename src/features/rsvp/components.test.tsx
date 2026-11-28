@@ -406,6 +406,23 @@ describe("LinkSheet", () => {
     ).not.toContain("Rispondi entro");
   });
 
+  it("closed: the D9 note instead of the line, and the passed `now` rules, not the clock", async () => {
+    // Browser clock is far after the deadline; the passed `now` is before it.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2030-01-01T10:00:00Z") });
+    try {
+      sheet({ deadline: "2027-06-12", now: new Date("2027-06-01T10:00:00Z") });
+      expect(screen.getByText("Le risposte si chiudono il 12 giugno.")).toBeTruthy();
+      cleanup();
+      sheet({ deadline: "2027-06-12", closed: true });
+      expect(screen.getByRole("note").textContent).toBe(
+        "Le risposte sono chiuse: chi apre il link vede solo le risposte.",
+      );
+      expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("without write permission the actions are hidden with a text", () => {
     sheet({ canWrite: false });
     expect(screen.getByText("Serve il permesso di modifica.")).toBeTruthy();
