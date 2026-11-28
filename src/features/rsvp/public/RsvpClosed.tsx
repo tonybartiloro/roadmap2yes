@@ -43,13 +43,13 @@ export function RsvpClosed({
         ref={banner}
         role={refused ? "alert" : "note"}
         tabIndex={refused ? -1 : undefined}
-        className={`border-border bg-card flex items-start gap-3 rounded-lg p-4 focus:outline-none ${refused ? "border-4 border-double" : "border"}`}
+        className={`border-border bg-card flex items-start gap-3 rounded-lg p-4 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 ${refused ? "border-4 border-double" : "border"}`}
         data-testid="rsvp-closed-banner"
       >
         <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />
         <p>{text}</p>
       </div>
-      <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} />
+      <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} closed />
       <RsvpSummary people={people} thanks={false} changed={[]} readOnly />
       <RsvpFooter couple={couple} />
     </div>

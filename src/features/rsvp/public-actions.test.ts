@@ -52,11 +52,39 @@ describe("submitRsvp", () => {
     });
   });
 
-  it("never touches the DB for a malformed token or zero choices", async () => {
+  it("never touches the DB for a malformed token", async () => {
     expect(await submitRsvp("short", IDLE, yes)).toEqual({ status: "unavailable" });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("zero or malformed choices: only an empty probe reaches the DB, and a late guest still sees 'closed' (REV-61)", async () => {
+    submit.mockResolvedValue({ state: "invalid" });
     const none = await submitRsvp(TOKEN, IDLE, form([["p", A]]));
     expect(none).toMatchObject({ status: "error", kind: "none" });
-    expect(submit).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ answers: [] }));
+    submit.mockResolvedValue({
+      state: "closed",
+      deadlineOn: "2027-03-09",
+      people: [
+        {
+          id: A,
+          first_name: "Anna",
+          last_name: null,
+          category: "adult",
+          status: "yes",
+          diet: ["vegan"],
+          diet_note: "secret note",
+          answered_at: "2027-03-01T10:00:00+00:00",
+        },
+      ],
+    });
+    const late = await submitRsvp(TOKEN, IDLE, form([["p", A]]));
+    expect(late).toMatchObject({ status: "closed", deadlineOn: "2027-03-09" });
+    // SEC-20: the free note and the timestamp never reach the closed view.
+    expect(JSON.stringify(late)).not.toContain("secret note");
+    expect(JSON.stringify(late)).not.toContain("2027-03-01");
+    submit.mockResolvedValue({ state: "neutral" });
+    expect(await submitRsvp(TOKEN, IDLE, form([["p", A]]))).toEqual({ status: "unavailable" });
   });
 
   it.each([

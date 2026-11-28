@@ -65,6 +65,21 @@ describe("RsvpClosed (server render, no JavaScript)", () => {
     expect(html.indexOf("rsvp-closed-banner")).toBeLessThan(html.indexOf("<h1"));
   });
 
+  it("never says 'you can answer now' when date or place are still to be confirmed (REV-60)", () => {
+    const html = renderToString(
+      <RsvpClosed
+        couple={COUPLE}
+        dateLabel="Data da confermare"
+        locationLabel="Luogo da confermare"
+        people={[ANNA]}
+        deadlineOn="2027-06-12"
+        refused={false}
+      />,
+    );
+    expect(html).toContain("Data da confermare");
+    expect(html).not.toContain("cambiare quando vuoi");
+  });
+
   it("refused submit: the alert banner is the first element, before the <h1>, focusable", () => {
     const html = renderToString(closed(true));
     expect(html).not.toContain("<form");

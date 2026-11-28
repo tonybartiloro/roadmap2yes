@@ -5,8 +5,12 @@ import { clientIp } from "@/features/auth/limiter-keys";
 import { getNow } from "@/lib/clock";
 import { rsvpSubmit } from "./public-rpc";
 import { parseAnswers } from "./public/answers";
-import type { RsvpFormState } from "./public/state";
+import { minimalPeople, type Person, type RsvpFormState } from "./public/state";
 import { isRsvpTokenShape } from "./token";
+
+function closedState(r: { deadlineOn: string; people: Person[] }): RsvpFormState {
+  return { status: "closed", people: minimalPeople(r.people), deadlineOn: r.deadlineOn };
+}
 
 /**
  * Guest answer (T7, ADR-0003). Bound to the token in the page (`submitRsvp.bind(null, token)`), so
@@ -27,23 +31,26 @@ export async function submitRsvp(
   }
 
   const parsed = parseAnswers(formData);
-  if (!parsed.ok) return { status: "error", kind: "invalid", values: parsed.values };
-  // Zero choices is checked here, also for the no-JS form (AC4): nothing reaches the DB.
-  if (parsed.chosen === 0) return { status: "error", kind: "none", values: parsed.values };
+  const ip = clientIp(await headers());
+  const now = await getNow();
+  if (!parsed.ok || parsed.chosen === 0) {
+    // Malformed or zero choices (AC4): nothing is written. The DB decides "closed" first, also for
+    // an empty payload (P4); an empty list is otherwise rejected before the limiter or any write, so
+    // asking costs nothing, and a late guest always sees the closed page.
+    const probe = await rsvpSubmit({ token, ip, answers: [], now });
+    if (probe.state === "closed") return closedState(probe);
+    if (probe.state === "neutral") return { status: "unavailable" };
+    return { status: "error", kind: parsed.ok ? "none" : "invalid", values: parsed.values };
+  }
 
-  const result = await rsvpSubmit({
-    token,
-    ip: clientIp(await headers()),
-    answers: parsed.answers,
-    now: await getNow(),
-  });
+  const result = await rsvpSubmit({ token, ip, answers: parsed.answers, now });
   switch (result.state) {
     case "ok":
       return { status: "saved", people: result.people, changed: result.changedMeanwhile };
     case "neutral":
       return { status: "unavailable" };
     case "closed":
-      return { status: "closed", people: result.people, deadlineOn: result.deadlineOn };
+      return closedState(result);
     case "blocked":
       return { status: "error", kind: "blocked", values: parsed.values };
     case "invalid":

@@ -8,6 +8,7 @@ import { submitRsvp } from "@/features/rsvp/public-actions";
 import { LinkUnavailable } from "@/features/rsvp/public/LinkUnavailable";
 import { RsvpClosed } from "@/features/rsvp/public/RsvpClosed";
 import { RsvpForm } from "@/features/rsvp/public/RsvpForm";
+import { minimalPeople } from "@/features/rsvp/public/state";
 import { RsvpShell } from "@/features/rsvp/public/RsvpShell";
 import { dateText, locationText } from "@/features/rsvp/public/format";
 import { isRsvpTokenShape } from "@/features/rsvp/token";
@@ -65,7 +66,7 @@ export default async function RsvpPage({ params }: { params: Promise<{ token: st
           couple={page.couple}
           dateLabel={dateText(page.date)}
           locationLabel={locationText(page.location)}
-          people={page.people}
+          people={minimalPeople(page.people)}
           deadlineOn={page.deadline.on}
           refused={false}
         />

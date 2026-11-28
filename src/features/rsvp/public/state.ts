@@ -51,6 +51,11 @@ export function valuesFromPeople(people: readonly Person[]): FormValues {
   return values;
 }
 
+/** The closed view shows names and answers only: the free note and the timestamp never travel (SEC-20). */
+export function minimalPeople(people: readonly Person[]): Person[] {
+  return people.map((p) => ({ ...p, diet_note: null, answered_at: null }));
+}
+
 export function fullName(person: Pick<Person, "first_name" | "last_name">): string {
   return [person.first_name, person.last_name].filter(Boolean).join(" ");
 }
