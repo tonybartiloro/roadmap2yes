@@ -21,6 +21,8 @@ import {
   addLocation,
   addTask,
   romeDate,
+  seedQueueRecipients,
+  seedRsvpTools,
   seedWedding,
 } from "./support/seed";
 
@@ -222,6 +224,58 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       await check(`${at} / import preview`);
       await page.keyboard.press("Escape");
     }
+  }
+  expect(failures, failures.join("\n\n")).toEqual([]);
+});
+
+test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle), Riepilogo alimentare, 'Risposte' filters, the queue (FEAT-2026-005)", async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  await seedRsvpTools(w);
+  await seedQueueRecipients(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.emulateMedia({ colorScheme: "dark" });
+  const failures: string[] = [];
+  const check = async (label: string) => {
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const findings = await axeFindings(page);
+    if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+  };
+  for (const theme of THEMES) {
+    const saved = await serviceClient()
+      .from("weddings")
+      .update({ theme_id: theme })
+      .eq("id", w.weddingId);
+    expect(saved.error).toBeNull();
+    await page.goto("/invitati");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await expect(page.getByTestId("presence-card")).toBeVisible();
+    // the active toggle is the filled one: its contrast is the risky one
+    await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+    await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
+    await page.getByTestId("diet-summary").getByRole("button", { name: "Vegano · 1" }).click();
+    await check(`${theme} / card with Sì on, summary open`);
+    await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
+
+    await page.getByTestId("filters-button").click();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
+    await check(`${theme} / filters`);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Altro", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Invia i link/ }).click();
+    const queue = page.getByRole("dialog", { name: "Invia i link" });
+    await expect(queue.getByText(/non hanno un link che funziona/)).toBeVisible();
+    await check(`${theme} / queue step 1`);
+    await queue.getByRole("button", { name: /^Continua con quelli pronti/ }).click();
+    await expect(queue.getByRole("button", { name: "Copia link" })).toBeVisible();
+    await queue.getByRole("button", { name: "Modifica il messaggio" }).click();
+    await check(`${theme} / queue step 2`);
+    await page.keyboard.press("Escape");
   }
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
