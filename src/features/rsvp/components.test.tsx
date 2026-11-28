@@ -621,6 +621,56 @@ describe("QueueSheet (AC13)", () => {
     expect(await screen.findByRole("heading", { name: "Hai mandato tutti i link" })).toBeTruthy();
   });
 
+  describe("end of the list with dropped recipients (REV-23)", () => {
+    const gone = { ok: false, code: "link_not_working", message: "" };
+
+    it("one dropped: 'Fatto' and the singular line", async () => {
+      actions.markSharedAction.mockResolvedValue(gone);
+      open({ recipients: [rossi], snapshot: snap([linkFor(rossi)]) });
+      await userEvent.click(await whatsapp());
+      expect(await screen.findByRole("heading", { name: "Fatto" })).toBeTruthy();
+      expect(
+        screen.getByText(
+          "1 non si è potuto mandare: il suo link non funziona più o era già condiviso.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Hai mandato tutti i link" })).toBeNull();
+    });
+
+    it("several dropped: the plural line", async () => {
+      actions.markSharedAction.mockResolvedValue(gone);
+      open({
+        recipients: [rossi, bianchi],
+        snapshot: snap([linkFor(rossi), linkFor(bianchi)]),
+      });
+      await userEvent.click(await whatsapp());
+      await userEvent.click(await whatsapp());
+      expect(await screen.findByRole("heading", { name: "Fatto" })).toBeTruthy();
+      expect(
+        screen.getByText(
+          "2 non si sono potuti mandare: il loro link non funziona più o era già condiviso.",
+        ),
+      ).toBeTruthy();
+    });
+
+    it("the line also follows 'Ne resta 1 che hai saltato'", async () => {
+      actions.markSharedAction
+        .mockResolvedValueOnce(gone)
+        .mockResolvedValue(ok({ previous: PREVIOUS }));
+      open({
+        recipients: [rossi, bianchi],
+        snapshot: snap([linkFor(rossi), linkFor(bianchi)]),
+      });
+      await whatsapp();
+      await userEvent.click(screen.getByRole("button", { name: "Salta" })); // Rossi skipped
+      await userEvent.click(await whatsapp()); // Bianchi: dropped
+      expect(
+        await screen.findByRole("heading", { name: "Ne resta 1 che hai saltato" }),
+      ).toBeTruthy();
+      expect(screen.getByText(/^1 non si è potuto mandare:/)).toBeTruthy();
+    });
+  });
+
   it("a failed mark does not advance and says so", async () => {
     actions.markSharedAction.mockResolvedValue({ ok: false, code: "x", message: "no" });
     open();
