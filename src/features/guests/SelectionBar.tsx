@@ -26,6 +26,7 @@ import {
  * Multiple selection (AC7): "{n} selezionati", "Seleziona tutti i {m} filtrati", then Assegna a
  * gruppo, Elimina and Fine. Both actions end in a toast with "Annulla" (done by the screen).
  * "Assegna a tavolo" appears only when a live table exists; `extraActions` is a further slot.
+ * With `onMarkPresence` the two assignments move under "Assegna…" (DES-72); the sheets are the same.
  */
 export function SelectionBar({
   selectedCount,
@@ -40,6 +41,7 @@ export function SelectionBar({
   onAssignGroup,
   onAssignTable,
   onDelete,
+  onMarkPresence,
   extraActions,
 }: {
   selectedCount: number;
@@ -57,10 +59,18 @@ export function SelectionBar({
   tables?: readonly TableView[];
   onAssignTable?: (tableId: string) => Promise<boolean>;
   onDelete: () => void;
+  /**
+   * Given only to who can write RSVP answers (R-07 AC7, design §4): the bar reads "Segna presenza",
+   * "Assegna…" (a menu with "Assegna a gruppo" and, with tables, "Assegna a tavolo"), Elimina, Fine.
+   * Without it the bar is the one of R-03.
+   */
+  onMarkPresence?: () => void;
   extraActions?: React.ReactNode;
 }) {
+  const [menu, setMenu] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [seating, setSeating] = useState(false);
+  const canSeat = tables.length > 0 && onAssignTable !== undefined;
   const [tableId, setTableId] = useState("");
   const [tableError, setTableError] = useState<string | undefined>();
   const [choice, setChoice] = useState<GroupChoice>(NO_GROUP);
@@ -113,24 +123,43 @@ export function SelectionBar({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={none || busy}
-          onClick={() => setAssigning(true)}
-        >
-          Assegna a gruppo
-        </Button>
-        {tables.length > 0 && onAssignTable ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={none || busy}
-            onClick={() => setSeating(true)}
-          >
-            Assegna a tavolo
-          </Button>
-        ) : null}
+        {onMarkPresence ? (
+          <>
+            <Button type="button" disabled={none || busy} onClick={onMarkPresence}>
+              Segna presenza
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              aria-haspopup="dialog"
+              disabled={none || busy}
+              onClick={() => setMenu(true)}
+            >
+              Assegna…
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={none || busy}
+              onClick={() => setAssigning(true)}
+            >
+              Assegna a gruppo
+            </Button>
+            {canSeat ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={none || busy}
+                onClick={() => setSeating(true)}
+              >
+                Assegna a tavolo
+              </Button>
+            ) : null}
+          </>
+        )}
         {extraActions}
         <Button
           type="button"
@@ -145,6 +174,41 @@ export function SelectionBar({
           Fine
         </Button>
       </div>
+
+      <Sheet open={menu} onOpenChange={setMenu}>
+        <PanelContent aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>Assegna</SheetTitle>
+            <SheetDescription className="sr-only">Scegli un&apos;azione</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="justify-start"
+              onClick={() => {
+                setMenu(false);
+                setAssigning(true);
+              }}
+            >
+              Assegna a gruppo
+            </Button>
+            {canSeat ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-start"
+                onClick={() => {
+                  setMenu(false);
+                  setSeating(true);
+                }}
+              >
+                Assegna a tavolo
+              </Button>
+            ) : null}
+          </div>
+        </PanelContent>
+      </Sheet>
 
       <Sheet open={assigning} onOpenChange={setAssigning}>
         <PanelContent aria-describedby="assign-hint">

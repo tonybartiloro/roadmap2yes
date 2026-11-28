@@ -1,0 +1,181 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { markPresenceAction, restoreResponsesAction } from "./actions";
+import { restoreChunks, restoreItemsOf, type MarkChanged, type PresenceStatus } from "./view";
+
+/** Same size as the server's batch (`PRESENCE_BATCH`): one RPC per call, progress between calls. */
+export const MARK_BATCH = 1000;
+
+export interface MarkProgress {
+  done: number;
+  total: number;
+}
+
+const NETWORK = "Non sono riuscito a salvare la presenza. Controlla la connessione.";
+
+const label = (status: PresenceStatus | null) =>
+  status === "yes" ? "Sì" : status === "no" ? "No" : "in attesa";
+
+function people(n: number, one: string, many: string): string {
+  return n === 1 ? `1 ${one}` : `${n} ${many}`;
+}
+
+/** The toast after a run: the true outcome (what changed, what was left alone). */
+export function markOutcomeText(
+  status: PresenceStatus | null,
+  out: { changed: number; unchanged: number; skipped: number },
+): string {
+  const head =
+    status === null
+      ? `Tolta la risposta a ${people(out.changed, "persona", "persone")}.`
+      : `${out.changed === 1 ? "1 persona segnata" : `${out.changed} persone segnate`} ${label(status)}.`;
+  const same =
+    out.unchanged > 0
+      ? out.unchanged === 1
+        ? ` 1 era già ${label(status)}, non toccata.`
+        : ` ${out.unchanged} erano già ${label(status)}, non toccate.`
+      : "";
+  const gone =
+    out.skipped > 0
+      ? out.skipped === 1
+        ? " 1 persona non c'era più, non toccata."
+        : ` ${out.skipped} persone non c'erano più, non toccate.`
+      : "";
+  return head + same + gone;
+}
+
+function undoneText(restored: number, left: number): string {
+  const head =
+    restored === 0
+      ? "Nessuna persona ripristinata."
+      : restored === 1
+        ? "Ripristinata 1 persona."
+        : `Ripristinate ${restored} persone.`;
+  const rest =
+    left === 0
+      ? ""
+      : left === 1
+        ? " 1 è cambiata nel frattempo e non è stata toccata."
+        : ` ${left} sono cambiate nel frattempo e non sono state toccate.`;
+  return head + rest;
+}
+
+/**
+ * "Segna presenza" from the client (DES-90, PO-1): the people go to the server in batches of 1000
+ * so `progress` can say "N di M"; the result is a toast with "Annulla" (>= 10 s) that restores in
+ * chunks (`restoreChunks`), says "Un attimo…" while it runs and STOPS at the first chunk that
+ * fails, telling how many came back. One `router.refresh()` at the end of each run.
+ */
+export function usePresenceActions() {
+  const router = useRouter();
+  const [progress, setProgress] = useState<MarkProgress | null>(null);
+  const running = useRef(false);
+  const toastSeq = useRef(0);
+
+  function undoToast(message: string, changed: readonly MarkChanged[]) {
+    const items = restoreItemsOf(changed);
+    const id = `presence-undo-${(toastSeq.current += 1)}`;
+    let undoing = false;
+
+    async function undo() {
+      if (undoing) return;
+      undoing = true;
+      toast(message, {
+        id,
+        duration: Infinity,
+        action: { label: "Un attimo…", onClick: (event) => event.preventDefault() },
+      });
+      let restored = 0;
+      let left = 0;
+      let failed = false;
+      for (const chunk of restoreChunks(items)) {
+        try {
+          const result = await restoreResponsesAction({ items: chunk });
+          if (!result.ok) {
+            failed = true;
+            break;
+          }
+          restored += result.data.restored;
+          left += result.data.left;
+        } catch {
+          failed = true;
+          break;
+        }
+      }
+      toast.dismiss(id);
+      if (failed) {
+        toast.error(
+          `Annulla non completato: ${restored} ripristinate, ${items.length - restored} no. Ricarica la pagina e controlla.`,
+        );
+      } else {
+        toast(undoneText(restored, left));
+      }
+      router.refresh();
+    }
+
+    toast(message, {
+      id,
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: "Annulla",
+        onClick: (event) => {
+          event.preventDefault();
+          void undo();
+        },
+      },
+    });
+  }
+
+  /** Resolves true when every batch worked (the dialog closes), false after the error toast. */
+  async function mark(ids: readonly string[], status: PresenceStatus | null): Promise<boolean> {
+    if (running.current) return false;
+    running.current = true;
+    const unique = [...new Set(ids)];
+    const total = unique.length;
+    const changed: MarkChanged[] = [];
+    let unchanged = 0;
+    let skipped = 0;
+    let done = 0;
+    setProgress({ done, total });
+    try {
+      for (let i = 0; i < total; i += MARK_BATCH) {
+        const part = unique.slice(i, i + MARK_BATCH);
+        let result: Awaited<ReturnType<typeof markPresenceAction>>;
+        try {
+          result = await markPresenceAction({ ids: part, status });
+        } catch {
+          result = { ok: false, code: "network", message: NETWORK };
+        }
+        if (!result.ok) {
+          // Earlier batches stay saved (the server undoes only its own call): say how many.
+          toast.error(
+            done > 0
+              ? `Ne ho segnate ${changed.length} su ${total}. Ricarica la pagina e controlla.`
+              : result.message,
+          );
+          if (done > 0 || result.code === "partial") router.refresh();
+          return false;
+        }
+        changed.push(...result.data.changed);
+        unchanged += result.data.unchanged;
+        skipped += result.data.skipped;
+        done += part.length;
+        setProgress({ done, total });
+      }
+    } finally {
+      running.current = false;
+      setProgress(null);
+    }
+    const message = markOutcomeText(status, { changed: changed.length, unchanged, skipped });
+    if (changed.length === 0) toast("Nessuna persona da cambiare.");
+    else undoToast(message, changed);
+    router.refresh();
+    return true;
+  }
+
+  return { mark, progress };
+}
