@@ -212,7 +212,7 @@ export function GuestsScreen({
         : undefined,
     [rsvp],
   );
-  const filtering = hasActiveFilters(effective);
+  const filtering = hasActiveFilters(effective, rsvp !== undefined);
   const total = useMemo(() => countGuests(live), [live]);
   const shownCounts = useMemo(() => countGuests(filtered), [filtered]);
   // The flat list (search or filters) is alphabetical like the groups, not in query order (DES-01).

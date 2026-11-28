@@ -1180,6 +1180,14 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
     });
 
+    it("an RSVP filter counts in the Filtri badge", async () => {
+      const f = fixture();
+      renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
+      expect(screen.getByTestId("filters-button").textContent).not.toMatch(/\(\d\)/);
+      await userEvent.click(screen.getByRole("button", { name: "In attesa 4, mostra solo loro" }));
+      expect(screen.getByTestId("filters-button").textContent).toContain("(1)");
+    });
+
     it("'Mostra nell'elenco' of the dietary summary sets the preferences filter", async () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });

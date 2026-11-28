@@ -194,7 +194,7 @@ export function FiltersSheet({
   const dietId = useId();
   const groupId = useId();
   const tableId = useId();
-  const active = activeFilterCount(filters);
+  const active = activeFilterCount(filters, rsvp);
   const sides: { value: SideKey; label: string }[] = [
     { value: "A", label: partners.a },
     { value: "B", label: partners.b },
