@@ -321,7 +321,11 @@ describe("rsvp couple side", () => {
     expect(text).not.toContain(SECRET);
     expect(text).not.toMatch(/token/i);
     expect(text).not.toMatch(/\b[0-9a-f]{64}\b/);
-    expect(exported.bundle.guestsCsv).not.toMatch(/niente noci|yes/);
+    // AC12: the guests CSV carries the answers (10 columns), never the raw status word.
+    const csvRows = exported.bundle.guestsCsv.replace("﻿", "").split("\r\n");
+    expect(csvRows[0]).toMatch(/;presenza;preferenze alimentari$/);
+    expect(csvRows.find((r) => r.startsWith("Anna;"))).toMatch(/;sì;"Vegano; niente noci"$/);
+    expect(exported.bundle.guestsCsv).not.toContain("yes");
   });
 
   it("without the RSVP functions the list opens with no states (not migrated)", async () => {

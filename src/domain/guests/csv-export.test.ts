@@ -106,7 +106,7 @@ describe("guestsToCsv", () => {
 
 describe("guestsToCsv with RSVP data (AC12)", () => {
   const partners = { a: "Marco", b: "Anna" };
-  const answer = (status: string, diet: string[] = [], dietNote: string | null = null) => ({
+  const answer = (status: "yes" | "no", diet: string[] = [], dietNote: string | null = null) => ({
     status,
     diet,
     dietNote,
@@ -156,6 +156,10 @@ describe("guestsToCsv with RSVP data (AC12)", () => {
     ["+39", "'+39"],
     ["-x", "'-x"],
     ["@cmd", "'@cmd"],
+    ["\t=1+1", "'=1+1"], // leading TAB/CR/space are trimmed, then the guard applies
+    ["\r@x", "'@x"],
+    [" =1+1", "'=1+1"],
+    ["'=ok", "''=ok"], // the guard is injective: the import gives `'=ok` back
     ["a, b", "a, b"],
     ['dice "ciao"', '"dice ""ciao"""'],
     ["riga1\nriga2", '"riga1\nriga2"'],
@@ -163,5 +167,10 @@ describe("guestsToCsv with RSVP data (AC12)", () => {
   ])("neutralises the note %j", (note, cell) => {
     const rows = csvOf(new Map([["1", answer("yes", [], note)]]));
     expect(rows[1]).toBe(`Uno;;adulto;;;;;;sì;${cell}`);
+  });
+
+  it("a note after the labels is not at the start of the cell: no prefix", () => {
+    const rows = csvOf(new Map([["1", answer("yes", ["vegan"], "=x")]]));
+    expect(rows[1]).toBe('Uno;;adulto;;;;;;sì;"Vegano; =x"');
   });
 });

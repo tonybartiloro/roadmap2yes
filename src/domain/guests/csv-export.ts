@@ -1,5 +1,5 @@
-import { DIET_OPTIONS } from "@/features/rsvp/constants";
 import { toCsv } from "../export/csv";
+import { DIET_OPTIONS } from "./diet";
 import { normalizeText } from "./normalize";
 import type { Guest, GuestCategory, GuestGroup } from "./types";
 
@@ -31,17 +31,17 @@ export const RSVP_UNAVAILABLE = "Presenze non disponibili ora: il file avrà sol
 
 /** One guest's answer, as `guestsToCsv` needs it. Health data: never log it. */
 export interface GuestRsvp {
-  status: string;
+  status: "yes" | "no";
   diet: readonly string[];
   dietNote: string | null;
 }
 
 const DIET_LABEL = new Map<string, string>(DIET_OPTIONS.map((o) => [o.value, o.label]));
-const PRESENCE_WORD: Readonly<Record<string, string>> = { yes: "sì", no: "no" };
+const PRESENCE_WORD: Readonly<Record<GuestRsvp["status"], string>> = { yes: "sì", no: "no" };
 
 /** "presenza" cell: sì / no / empty (= pending). */
 function presenceCell(rsvp: GuestRsvp | undefined): string {
-  return rsvp ? (PRESENCE_WORD[rsvp.status] ?? "") : "";
+  return rsvp ? PRESENCE_WORD[rsvp.status] : "";
 }
 
 /**

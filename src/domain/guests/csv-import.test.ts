@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CSV_BOM } from "../export/csv";
-import { guestsToCsv } from "./csv-export";
+import { guestsToCsv, type GuestRsvp } from "./csv-export";
 import {
   decodeCsvBytes,
   detectSeparator,
@@ -616,7 +616,7 @@ describe("RSVP columns of the export are ignored (AC12)", () => {
       deletedAt: null,
     });
     const people = [person("1", "Mario", "ciao"), person("2", "Luca")];
-    const rsvp = new Map([
+    const rsvp = new Map<string, GuestRsvp>([
       ["1", { status: "yes", diet: ["vegan"], dietNote: "=x" }],
       ["2", { status: "no", diet: [], dietNote: null }],
     ]);
