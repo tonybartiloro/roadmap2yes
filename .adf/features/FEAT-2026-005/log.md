@@ -40,3 +40,7 @@
 - Design check `design-1.md` in the browser: approved, DES-99 should + 4 notes → fa8d889; re-checked and closed (c1e8f39).
 - QA integrated run `qa-1.md` (e848387): unit 1626, integration/acceptance 952, e2e 396/400 → 3 R-04 specs broken by PR1 (duplicate texts) fixed by QA in cf6f637, rerun 20/20; pgTAP `rsvp_public` test 59 fails only on a DB dirtied by e2e runs (row count of `private.rsvp_attempts`), passes on a fresh DB as in CI — follow-up, not a PR1 regression. No flakes.
 - Gate C manual items (developer, after release): iPhone home indicator + sticky filter bar, real share sheet / WhatsApp hand-off, VoiceOver/TalkBack.
+
+## F5 Release 1 (PR1) — 2026-11-28
+- `adf verify` pass on 608312c (lint, typecheck, test, build). Ready-to-release stop skipped: standing authorization (Gate A entry). Phase F5 for release 1; it returns to F3 for PR2 (D8).
+- Gate C recorded with the developer's advance approval ("vai avanti fino al rilascio in produzione senza chiedermi mai nulla"). Covers release 1; release 2 is covered by the same authorization and is logged separately.
