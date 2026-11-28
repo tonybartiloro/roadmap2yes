@@ -141,6 +141,7 @@ const outcome = (previous: ResponseRow | null, response: ResponseRow | null) => 
   data: { changed: true, previous, response },
 });
 const save = () => userEvent.click(screen.getByRole("button", { name: "Salva" }));
+const editSurname = () => userEvent.type(screen.getByRole("textbox", { name: "Cognome" }), "i");
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -226,6 +227,7 @@ describe("response in the person sheet", () => {
       return outcome(ROW, { ...ROW, diet: ["vegan", "gluten_free"], updated_at: "later" });
     });
     const onOpenChange = sheet();
+    await editSurname();
     await userEvent.click(screen.getByRole("checkbox", { name: "Senza glutine" }));
     await save();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -245,6 +247,7 @@ describe("response in the person sheet", () => {
       .mockResolvedValueOnce(conflictOf({ version: 5 }))
       .mockResolvedValueOnce({ ok: true, data: { version: 6 } });
     sheet();
+    await editSurname();
     await userEvent.click(screen.getByRole("radio", { name: "No" }));
     await save();
     const dialog = await screen.findByRole("alertdialog");
@@ -260,6 +263,7 @@ describe("response in the person sheet", () => {
   it("cancelling the person's conflict writes no answer", async () => {
     guestActions.updateGuestAction.mockResolvedValueOnce(conflictOf({ version: 5 }));
     const onOpenChange = sheet();
+    await editSurname();
     await userEvent.click(screen.getByRole("radio", { name: "No" }));
     await save();
     const dialog = await screen.findByRole("alertdialog");
@@ -317,6 +321,7 @@ describe("response in the person sheet", () => {
       .mockResolvedValueOnce({ ok: false, code: "conflict", message: "x", current: ROW })
       .mockResolvedValueOnce(outcome(ROW, NEW_ROW));
     const onOpenChange = sheet();
+    await editSurname();
     await userEvent.click(screen.getByRole("radio", { name: "No" }));
     await save();
     await userEvent.click(
@@ -336,6 +341,7 @@ describe("response in the person sheet", () => {
       .mockResolvedValueOnce({ ok: false, code: "unknown", message: "Non sono riuscito." })
       .mockResolvedValueOnce(outcome(ROW, NEW_ROW));
     const onOpenChange = sheet();
+    await editSurname();
     await userEvent.click(screen.getByRole("radio", { name: "No" }));
     await save();
     const alert = await screen.findByRole("alert");
@@ -348,6 +354,30 @@ describe("response in the person sheet", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(guestActions.updateGuestAction).toHaveBeenCalledTimes(1);
     expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("only the answer changed: the person is not written", async () => {
+    const onOpenChange = sheet();
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await save();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(guestActions.updateGuestAction).not.toHaveBeenCalled();
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("only the answer changed and it fails: the text is the presence one", async () => {
+    rsvpActions.setResponseAction.mockResolvedValueOnce({
+      ok: false,
+      code: "unknown",
+      message: "Non sono riuscito a salvare la presenza. Riprova.",
+    });
+    const onOpenChange = sheet();
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await save();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Non sono riuscito a salvare la presenza. Riprova.");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(guestActions.updateGuestAction).not.toHaveBeenCalled();
   });
 
   it("warns before deleting preferences, not when there are none", async () => {

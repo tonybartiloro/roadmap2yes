@@ -343,6 +343,19 @@ export function GuestSheet({
       await writeResponse(true);
       return;
     }
+    // Nothing of the person changed (REV-70): no write, so no new version, audit row or false conflict.
+    const base = initialForm(guest, groups, groupId, tables);
+    const personChanged =
+      JSON.stringify([values, form.group, form.tableId]) !==
+      JSON.stringify([toValues(base), base.group, base.tableId]);
+    if (!personChanged) {
+      if (responseChanged) await writeResponse(false);
+      else {
+        setPending(false);
+        finish({ ok: true });
+      }
+      return;
+    }
     const send = async (version: number) => {
       const written = await updateGuestAction({
         guestId: guest.id,
