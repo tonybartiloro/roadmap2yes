@@ -9,7 +9,15 @@ export type GuestFilters = {
   category: GuestCategory | null;
   groupId: string | "none" | null;
   tableId: string | "none" | null;
+  /** RSVP filters (R-07). They act only when the context carries `rsvp`. */
+  presence: RsvpPresenceFilter | null;
+  /** Only people who said Sì and have at least one preference. */
+  withDiet: boolean;
+  link: RsvpLinkFilter | null;
 };
+
+export type RsvpPresenceFilter = "yes" | "no" | "pending";
+export type RsvpLinkFilter = "none" | "to_share" | "shared" | "resend" | "expired";
 
 export const NO_FILTERS: GuestFilters = {
   query: "",
@@ -17,9 +25,26 @@ export const NO_FILTERS: GuestFilters = {
   category: null,
   groupId: null,
   tableId: null,
+  presence: null,
+  withDiet: false,
+  link: null,
 };
 
-type Context = { groups: readonly GuestGroup[]; tables: readonly GuestTable[] };
+/**
+ * RSVP of a person, as lookups by id (the domain does not import the features). Each one is O(1);
+ * an unknown id is "pending", no preferences, "none".
+ */
+export type RsvpLookup = {
+  presence: (id: string) => RsvpPresenceFilter;
+  hasDiet: (id: string) => boolean;
+  link: (id: string) => RsvpLinkFilter;
+};
+
+type Context = {
+  groups: readonly GuestGroup[];
+  tables: readonly GuestTable[];
+  rsvp?: RsvpLookup;
+};
 
 const liveIds = (items: readonly { id: string; deletedAt: string | null }[]) =>
   new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
@@ -34,7 +59,10 @@ export function matchesQuery(guest: Guest, query: string): boolean {
 
 /** Number of active filters (the search box does not count: it has no chip in the sheet). */
 export function activeFilterCount(f: GuestFilters): number {
-  return [f.side, f.category, f.groupId, f.tableId].filter((v) => v !== null).length;
+  const set = [f.side, f.category, f.groupId, f.tableId, f.presence, f.link].filter(
+    (v) => v !== null,
+  ).length;
+  return set + (f.withDiet ? 1 : 0);
 }
 
 export const hasActiveFilters = (f: GuestFilters): boolean =>
@@ -44,7 +72,7 @@ export const hasActiveFilters = (f: GuestFilters): boolean =>
 export function filterGuests<G extends Guest>(
   guests: readonly G[],
   filters: GuestFilters,
-  { groups, tables }: Context,
+  { groups, tables, rsvp }: Context,
 ): G[] {
   const liveGroups = liveIds(groups);
   const liveTables = liveIds(tables);
@@ -59,6 +87,11 @@ export function filterGuests<G extends Guest>(
     if (filters.tableId !== null) {
       const effective = g.tableId && liveTables.has(g.tableId) ? g.tableId : "none";
       if (effective !== filters.tableId) return false;
+    }
+    if (rsvp) {
+      if (filters.presence !== null && rsvp.presence(g.id) !== filters.presence) return false;
+      if (filters.withDiet && !(rsvp.presence(g.id) === "yes" && rsvp.hasDiet(g.id))) return false;
+      if (filters.link !== null && rsvp.link(g.id) !== filters.link) return false;
     }
     return matchesQuery(g, filters.query);
   });

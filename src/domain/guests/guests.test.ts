@@ -126,6 +126,50 @@ describe("filters", () => {
     expect(activeFilterCount({ ...NO_FILTERS, side: "A", tableId: "none" })).toBe(2);
   });
 
+  it("counts the three RSVP filters among the active ones", () => {
+    expect(activeFilterCount({ ...NO_FILTERS, presence: "no" })).toBe(1);
+    expect(activeFilterCount({ ...NO_FILTERS, withDiet: true })).toBe(1);
+    expect(activeFilterCount({ ...NO_FILTERS, link: "expired", side: "A" })).toBe(2);
+    expect(
+      activeFilterCount({ ...NO_FILTERS, presence: "yes", withDiet: true, link: "none" }),
+    ).toBe(3);
+  });
+
+  describe("RSVP filters", () => {
+    const rsvp = {
+      presence: (id: string) =>
+        id === a.id ? ("yes" as const) : id === b.id ? ("no" as const) : ("pending" as const),
+      hasDiet: (id: string) => id === a.id || id === b.id,
+      link: (id: string) => (id === c.id ? ("none" as const) : ("shared" as const)),
+    };
+    const withRsvp = { ...ctx, rsvp };
+
+    it("filters by presence, combined with the others", () => {
+      expect(filterGuests(all, { ...NO_FILTERS, presence: "yes" }, withRsvp)).toEqual([a]);
+      expect(filterGuests(all, { ...NO_FILTERS, presence: "pending" }, withRsvp)).toEqual([c]);
+      expect(filterGuests(all, { ...NO_FILTERS, presence: "no", side: "A" }, withRsvp)).toEqual([]);
+    });
+
+    it("withDiet means Sì with preferences", () => {
+      expect(filterGuests(all, { ...NO_FILTERS, withDiet: true }, withRsvp)).toEqual([a]);
+    });
+
+    it("filters by the link state", () => {
+      expect(filterGuests(all, { ...NO_FILTERS, link: "none" }, withRsvp)).toEqual([c]);
+      expect(filterGuests(all, { ...NO_FILTERS, link: "shared" }, withRsvp)).toEqual([a, b]);
+    });
+
+    it("does nothing without rsvp data", () => {
+      const f = {
+        ...NO_FILTERS,
+        presence: "yes" as const,
+        withDiet: true,
+        link: "expired" as const,
+      };
+      expect(filterGuests(all, f, ctx)).toEqual([a, b, c]);
+    });
+  });
+
   it("formats the filtered count", () => {
     expect(peopleSummary(12, 42)).toBe("12 di 42 persone");
     expect(peopleSummary(42, 42)).toBe("42 persone");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GroupView, GuestView } from "@/features/guests/data";
 import {
   createAllTargets,
@@ -8,6 +8,7 @@ import {
   linkOf,
   linkState,
   linkStateText,
+  presenceOf,
   presenceSummary,
   recipientsOf,
   resendNames,
@@ -136,6 +137,43 @@ describe("linkState precedence", () => {
     expect(linkOf(recipient, [revoked])).toBeNull();
     expect(linkState(recipient, snap({ links: [revoked] }), NOW)).toEqual({ kind: "none" });
     expect(linkStateText({ kind: "none" })).toBe("Nessun link");
+  });
+});
+
+describe("Map/Set lookups", () => {
+  it("presenceOf reads a Map: first response of a person wins, no scan", () => {
+    const r = (guestId: string, status: "yes" | "no") => ({
+      guestId,
+      status,
+      diet: [],
+      dietNote: null,
+      answeredAt: "x",
+    });
+    const responses = [r("a", "no"), r("a", "yes"), r("b", "yes")];
+    const find = vi.spyOn(responses, "find");
+    expect(presenceOf("a", responses)).toBe("no");
+    expect(presenceOf("b", responses)).toBe("yes");
+    expect(presenceOf("zz", responses)).toBe("pending");
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it("linkOf skips revoked links and keeps the first of a recipient", () => {
+    const recipient = recipientsOf([guest("a", "g1")], [group("g1")])[0]!;
+    const revoked = link({ id: "r", groupId: "g1", revokedAt: "2027-01-02T00:00:00Z" });
+    const first = link({ id: "f", groupId: "g1" });
+    const second = link({ id: "s", groupId: "g1" });
+    expect(linkOf(recipient, [revoked, first, second])?.id).toBe("f");
+  });
+
+  it("linkState reads the resend list as a Set, without includes", () => {
+    const recipient = recipientsOf([guest("a", null), guest("b", null)], [])[0]!;
+    const resendGuestIds = ["a"];
+    const includes = vi.spyOn(resendGuestIds, "includes");
+    expect(linkState(recipient, snap({ resendGuestIds }), NOW)).toEqual({
+      kind: "resend",
+      guestIds: ["a"],
+    });
+    expect(includes).not.toHaveBeenCalled();
   });
 });
 
