@@ -1,0 +1,20 @@
+# FEAT-2026-005 — code review, round 5 (step S5, PR2 server and public page)
+
+Verdict (T12 only, so far): changes requested (0 blocking, 1 should-fix, 2 nit). T11 (couple-side server) is not in this round yet; it will be added here when it lands.
+Scope reviewed: `0081f54` (T12: `public-rpc.ts`, `public-actions.ts`, `page.tsx`, `RsvpClosed`, `RsvpHeader`, `RsvpForm`, `RsvpSummary`, `format.ts`, `state.ts`, tests) against AC10, AC11, BR6, design §7, plan P4, P12. I did not run the tests. Security round of S5 is separate.
+
+| ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|---|
+| REV-60 | should | `src/features/rsvp/public/RsvpHeader.tsx:23-27`, `RsvpClosed.tsx:51` | `RsvpClosed` reuses `RsvpHeader`, which prints "Puoi rispondere adesso e cambiare quando vuoi." whenever the date or the place is "da confermare". BR6 allows a deadline with no date chosen, so the closed page can say "Le risposte si sono chiuse il 12 giugno" and, a few lines below, "Puoi rispondere adesso e cambiare quando vuoi". No test covers a closed page with a TBC date or place. | A contradiction on the one page that must be unambiguous (AC10), for a guest with no JavaScript and no way to ask. | A `closed` (or `showTbcHint`) prop of `RsvpHeader`, off in `RsvpClosed`; test: closed with `DATE_TBC` has no "cambiare quando vuoi". | | ❌ |
+| REV-61 | nit | `src/features/rsvp/public-actions.ts:39-42` | `parseAnswers` invalid and "zero choices" return an error before the RPC, so a guest who submits an empty or malformed form after the deadline sees "scegli almeno una risposta" with the form still on screen, not the closed notice (plan P4 makes the database decide "closed" first, also for malformed payloads; the SQL does, the action does not reach it). | AC11 says a late send shows the closed page; the next submit or reload does, but the first one is a confusing message. | Accept (the common late submit has answers) and note it, or send even the zero-choice case to the RPC. | | ❌ |
+| REV-62 | nit | `src/features/rsvp/public/RsvpClosed.tsx:46` | The banner has `focus:outline-none` and takes programmatic focus after a refused submit; the double border is the only cue. | Visible focus is not required for programmatic focus of a non-interactive element, and the border is a cue, but a sighted keyboard user gets no outline. | Optional: `focus-visible:ring-2` instead of removing the outline. | | ❌ |
+
+## Checked, no finding
+- **Closed view (AC10).** `page.deadline.closed` (computed in the database, never in TS: ARC-5) renders `RsvpClosed` on the server: no `<form>`, no `<details>`, no "Modifica", "Nessuna risposta" for who has no answer, the sentence "Le risposte si sono chiuse il {data}. Per cambiare qualcosa scrivi a chi ti ha invitato.", the banner (`role="note"`) before the `<h1>`. `renderToString` tests prove it without JavaScript.
+- **Refused late submit (AC11).** `closed` flows RPC -> `rsvpSubmit` -> action -> `RsvpFormState`; the page becomes `RsvpClosed` with `role="alert"`, `tabIndex=-1`, the banner as the first element (before the `<h1>`, nothing before it), focus with JavaScript, saved answers shown; with no JavaScript the action's result is rendered by the server through `useActionState`. Text matches design §7 and the brief word for word.
+- **Contract (P12).** `pickDeadline` accepts null/absent (old schema), requires `on` as `YYYY-MM-DD` and a boolean `closed`, and drops extra keys (tested with a "leak" value); a malformed `deadline`, or a `closed` answer without `deadline` or `people`, is `retry`, never a half view. No existing outcome changed.
+- **"Rispondi entro".** One formatter, `deadlineDayText`, formats the Rome calendar day as a UTC date, so no server or browser zone shifts it (DES-92); it is shown only before the deadline; hidden with no deadline (tested).
+- **Refactor.** `RsvpHeader` and `RsvpFooter` are extracted without changing the open page; hooks in `RsvpForm` stay above the early returns.
+
+## Questions for the developer
+None.
