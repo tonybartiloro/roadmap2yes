@@ -58,3 +58,6 @@
 - S7: T17 QA 6b510c6, f8f6006, 7efb608 (found the no-JS late-submit banner defect → fixed 3ff862c with `RsvpClosedGate`); T18 docs ec1af7f + e6144e6; T19 checklist 22ac2cb + c652e79. Review `code-7.md`: docs/checklist shoulds fixed; REV-88 coordinator 8c996b7; REV-89 c6adb1c.
 - Design check `design-2.md`: DES-110 (Italian article "l'8/all'8") + 3 notes → 972ba03 (`withArticle`, single "Rispondi" in WhatsApp text); re-checked and closed (cb0ed87).
 - QA integrated `qa-2.md` (de990b3): pgTAP 2180, unit 1732 (also UTC/LA), integration+acceptance 1029, e2e 432/433 (1 expected skip), no flakes, no defects.
+
+## F5 Release 2 (PR2) — 2026-11-28
+- All reviews closed (code-4..7, security-2/3, design-2), QA `qa-2.md` green. Phase F5 for release 2. Gate C: same standing authorization as release 1 (already recorded with `adf gate c`); the release-manager approves the `migrate` job right after the merge as per checklist 34-41, under that authorization.
