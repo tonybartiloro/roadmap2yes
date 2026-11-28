@@ -7,6 +7,7 @@ import {
   countGuests,
   filterGuests,
   findDuplicates,
+  hasActiveFilters,
   normalizeText,
   peopleSummary,
   validateEmail,
@@ -127,12 +128,20 @@ describe("filters", () => {
   });
 
   it("counts the three RSVP filters among the active ones", () => {
-    expect(activeFilterCount({ ...NO_FILTERS, presence: "no" })).toBe(1);
-    expect(activeFilterCount({ ...NO_FILTERS, withDiet: true })).toBe(1);
-    expect(activeFilterCount({ ...NO_FILTERS, link: "expired", side: "A" })).toBe(2);
+    expect(activeFilterCount({ ...NO_FILTERS, presence: "no" }, true)).toBe(1);
+    expect(activeFilterCount({ ...NO_FILTERS, withDiet: true }, true)).toBe(1);
+    expect(activeFilterCount({ ...NO_FILTERS, link: "expired", side: "A" }, true)).toBe(2);
     expect(
-      activeFilterCount({ ...NO_FILTERS, presence: "yes", withDiet: true, link: "none" }),
+      activeFilterCount({ ...NO_FILTERS, presence: "yes", withDiet: true, link: "none" }, true),
     ).toBe(3);
+  });
+
+  it("does not count the RSVP filters without RSVP data (no stuck filter)", () => {
+    const f = { ...NO_FILTERS, presence: "yes" as const, withDiet: true, link: "none" as const };
+    expect(activeFilterCount(f)).toBe(0);
+    expect(activeFilterCount({ ...f, side: "A" })).toBe(1);
+    expect(hasActiveFilters(f)).toBe(false);
+    expect(hasActiveFilters(f, true)).toBe(true);
   });
 
   describe("RSVP filters", () => {

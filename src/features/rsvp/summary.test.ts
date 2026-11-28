@@ -190,6 +190,27 @@ describe("buildRsvpIndex and lookups", () => {
   });
 });
 
+describe("expired link state", () => {
+  it("gives every person 'expired' once expiresOn is past, link or not", () => {
+    const guests = [guest("a"), guest("b")];
+    const link: RsvpLink = {
+      id: "l",
+      groupId: null,
+      guestId: "a",
+      working: true,
+      revokedAt: null,
+      sharedAt: null,
+      createdAt: "2027-01-01T00:00:00Z",
+    };
+    const expired = indexOf(guests, snap({ links: [link], expiresOn: "2027-05-31" }));
+    expect(rsvpLookup(expired).link("a")).toBe("expired");
+    expect(rsvpLookup(expired).link("b")).toBe("expired");
+    const open = indexOf(guests, snap({ links: [link], expiresOn: "2027-06-01" }));
+    expect(rsvpLookup(open).link("a")).toBe("to_share");
+    expect(rsvpLookup(open).link("b")).toBe("none");
+  });
+});
+
 describe("5000 people", () => {
   const N = 5000;
   const guests = Array.from({ length: N }, (_, i) =>
@@ -225,7 +246,12 @@ describe("5000 people", () => {
     }
     const counts = presenceCounts(guests, index);
     const diet = dietSummary(guests, index);
+    const ctx = { groups: [], tables: [], rsvp: rsvpLookup(index) };
+    const yes = filterGuests(guests, { ...NO_FILTERS, presence: "yes" }, ctx);
+    const yesDiet = filterGuests(guests, { ...NO_FILTERS, withDiet: true, link: "to_share" }, ctx);
     const elapsed = Date.now() - t0;
+    expect(yes).toHaveLength(4000);
+    expect(yesDiet).toHaveLength(diet.withPrefs);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     expect(elapsed).toBeLessThan(2000); // generous guard, not a benchmark
     expect(counts.yes + counts.no + counts.pending).toBe(N);

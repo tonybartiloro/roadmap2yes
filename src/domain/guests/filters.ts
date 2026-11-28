@@ -57,16 +57,19 @@ export function matchesQuery(guest: Guest, query: string): boolean {
   return words.every((w) => name.includes(w));
 }
 
-/** Number of active filters (the search box does not count: it has no chip in the sheet). */
-export function activeFilterCount(f: GuestFilters): number {
-  const set = [f.side, f.category, f.groupId, f.tableId, f.presence, f.link].filter(
-    (v) => v !== null,
-  ).length;
-  return set + (f.withDiet ? 1 : 0);
+/**
+ * Number of active filters (the search box does not count: it has no chip in the sheet). The three
+ * RSVP filters count only with `hasRsvp` (RSVP data read): without it `filterGuests` ignores them,
+ * so counting them would leave a stuck, invisible filter.
+ */
+export function activeFilterCount(f: GuestFilters, hasRsvp = false): number {
+  const base = [f.side, f.category, f.groupId, f.tableId].filter((v) => v !== null).length;
+  const rsvp = [f.presence, f.link].filter((v) => v !== null).length + (f.withDiet ? 1 : 0);
+  return base + (hasRsvp ? rsvp : 0);
 }
 
-export const hasActiveFilters = (f: GuestFilters): boolean =>
-  activeFilterCount(f) > 0 || normalizeText(f.query) !== "";
+export const hasActiveFilters = (f: GuestFilters, hasRsvp = false): boolean =>
+  activeFilterCount(f, hasRsvp) > 0 || normalizeText(f.query) !== "";
 
 /** Live guests matching all filters together. A deleted group/table counts as "none". */
 export function filterGuests<G extends Guest>(

@@ -99,7 +99,7 @@ interface LinkIndex {
 }
 const linkIndexes = new WeakMap<readonly RsvpLink[], LinkIndex>();
 
-/** Non-revoked links by group and by guest, first one wins (as `find` did); built once per array. */
+/** Non-revoked links by group and by guest, first one wins (as `find` did); built once per array. Arrays are treated as immutable: a changed list is a new array. */
 function linkIndexOf(links: readonly RsvpLink[]): LinkIndex {
   let index = linkIndexes.get(links);
   if (!index) {
@@ -114,6 +114,7 @@ function linkIndexOf(links: readonly RsvpLink[]): LinkIndex {
   return index;
 }
 
+/** Resend ids as a Set, cached per array (arrays are treated as immutable: a changed list is a new one). */
 const resendSets = new WeakMap<readonly string[], ReadonlySet<string>>();
 function resendSetOf(ids: readonly string[]): ReadonlySet<string> {
   let set = resendSets.get(ids);
@@ -182,7 +183,8 @@ export function linkStateText(state: LinkState): string {
 
 const responseMaps = new WeakMap<readonly RsvpResponse[], Map<string, RsvpResponse>>();
 
-/** Responses by person, built once per array (the first of a person wins, as `find` did). */
+/** Responses by person, built once per array (the first of a person wins, as `find` did).
+ * Arrays are treated as immutable: a changed list is a new array. */
 export function responsesById(
   responses: readonly RsvpResponse[],
 ): ReadonlyMap<string, RsvpResponse> {
