@@ -330,12 +330,12 @@ Checklist di FEAT-2026-005, prima PR. Solo codice del client: nessuna migrazione
 **Prima del merge**
 
 - [ ] PR con CI verde, più l'etichetta `e2e-full` e il job `e2e-full` verde (QA-28). Senza, non si fa il merge.
-- [ ] Preview Vercel provata (collegata allo staging, senza le funzioni che richiedono dati RSVP nuovi).
+- [ ] Preview Vercel aperta: la pagina si carica senza errori. Non prova il modulo Invitati (vedi "Punti da confermare"): la verifica funzionale è in locale (e2e) e nei controlli post-deploy.
 - [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
 
 **Al merge**: squash su `main`. Parte solo il deploy di produzione di Vercel.
 
-**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine:
+**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine. Preparazione: crea l'invitato in Invitati, poi "Crea link" dal suo foglio; apri il link in una finestra in incognito e rispondi **Sì** con una preferenza (per esempio Vegetariano e "Allergie o altro: prova"). Torna in Invitati e ricarica.
 
 27. La scheda dell'invitato è coerente con la lista (stesso stato, stesse persone).
 28. Filtro **Sì**: la lista dice "N di M" con i numeri giusti.

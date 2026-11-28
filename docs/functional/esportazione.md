@@ -11,7 +11,7 @@ In **Opzioni > Esporta** trovate quattro pulsanti. Ognuno scarica un file separa
 | Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza e stato dei link (mai il link stesso). |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
-| Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione e, quando le risposte sono lette, anche presenza e preferenze alimentari. |
+| Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
 
 I CSV usano il punto e virgola come separatore e si aprono in Excel o Numbers.
 
