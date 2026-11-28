@@ -63,6 +63,13 @@ async function setDeadline(w: TestWedding, until: string | null, version: number
   return r.data as { version: number; responses_until: string | null };
 }
 
+/** "il 12 giugno" / "l'8 giugno": the article of the corrected copy depends on the day (8 and 11 take "l'"). */
+const ART = "(?:il |l')";
+const day = (iso: string): string => deadlineDayText(iso);
+const entro = (iso: string): RegExp => new RegExp(`Rispondi entro ${ART}${day(iso)}\\.`);
+const chiuse = (iso: string, tail: string): RegExp =>
+  new RegExp(`Le risposte si sono chiuse ${ART}${day(iso)}\\. ${tail}`);
+
 const answersOf = async (weddingId: string) =>
   (await serviceClient().from("rsvp_responses").select("*").eq("wedding_id", weddingId).order("id"))
     .data;
@@ -127,7 +134,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     expect(set.responses_until).toBe(romeDay(5));
     const live = await open(link, mine);
     expect(live.status).toBe(200);
-    expect(live.text).toContain(`Rispondi entro il ${deadlineDayText(romeDay(5))}.`);
+    expect(live.text).toMatch(entro(romeDay(5)));
     expect(live.text).toContain("<form");
     expect(live.text).not.toContain("Le risposte si sono chiuse");
 
@@ -140,9 +147,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     expect(html).not.toContain("<details");
     expect(html).not.toContain("Modifica");
     expect(html).not.toContain("Rispondi entro");
-    expect(html).toContain(
-      `Le risposte si sono chiuse il ${deadlineDayText(romeDay(-1))}. Per cambiare qualcosa scrivi a chi ti ha invitato.`,
-    );
+    expect(html).toMatch(chiuse(romeDay(-1), "Per cambiare qualcosa scrivi a chi ti ha invitato\\."));
     expect(html).toMatch(/role="note"[^>]*data-testid="rsvp-closed-banner"|data-testid="rsvp-closed-banner"[^>]*role="note"/);
     // the banner is the first content: before the title
     expect(html.indexOf("rsvp-closed-banner")).toBeGreaterThan(-1);
@@ -193,8 +198,11 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     const late = await post(link, mine, form);
     expect(late.status).toBe(200);
     const html = late.text;
-    expect(html).toContain(
-      `Le risposte si sono chiuse il ${deadlineDayText(romeDay(-1))}. Quello che hai appena scelto non è stato salvato. Per cambiare qualcosa scrivi a chi ti ha invitato.`,
+    expect(html).toMatch(
+      chiuse(
+        romeDay(-1),
+        "Quello che hai appena scelto non è stato salvato\\. Per cambiare qualcosa scrivi a chi ti ha invitato\\.",
+      ),
     );
     expect(html).toMatch(/role="alert"/);
     expect(html.indexOf("rsvp-closed-banner")).toBeLessThan(html.indexOf("<h1"));
@@ -234,7 +242,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     const second = await setDeadline(w, romeDay(4), first.version);
     const page = await open(link, mine);
     expect(page.text).toContain("<form");
-    expect(page.text).toContain(`Rispondi entro il ${deadlineDayText(romeDay(4))}.`);
+    expect(page.text).toMatch(entro(romeDay(4)));
     const form = new FormData();
     for (const [name, value] of hiddenFields(page.text)) form.append(name, value);
     form.set(`status:${alba}`, "yes");
@@ -254,7 +262,7 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     const mine = ip();
     await setDeadline(w, romeDay(0), null);
     const page = await open(link, mine);
-    expect(page.text).toContain(`Rispondi entro il ${deadlineDayText(romeDay(0))}.`);
+    expect(page.text).toMatch(entro(romeDay(0)));
     const form = new FormData();
     for (const [name, value] of hiddenFields(page.text)) form.append(name, value);
     form.set(`status:${alba}`, "yes");

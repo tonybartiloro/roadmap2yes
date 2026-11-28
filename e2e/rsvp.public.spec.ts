@@ -28,6 +28,7 @@ import {
   blockRsvpIp,
   chooseDate,
   chooseLocation,
+  deadlineVersionOf,
   revokeRsvpLink,
   romeDate,
   seedWedding,
@@ -523,7 +524,7 @@ test.describe("deadline of the answers (R-07)", () => {
     await page.goto(f.link.path);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
     const line = page.getByTestId("rsvp-deadline");
-    await expect(line).toHaveText(/^Rispondi entro il \d{1,2} [a-z]+\.$/);
+    await expect(line).toHaveText(/^Rispondi entro (il |l')\d{1,2} [a-z]+\.$/);
     // the line sits after the place and before the form
     const placed = await page.evaluate(() => {
       const l = document.querySelector('[data-testid="rsvp-deadline"]');
@@ -535,7 +536,7 @@ test.describe("deadline of the answers (R-07)", () => {
     });
     expect(placed).toEqual({ afterPlace: true, beforeForm: true });
 
-    await setDeadlineOf(f.w, romeDate(-1), first.version); // the deadline has passed
+    await setDeadlineOf(f.w, romeDate(-1), first.version); // the deadline has passed (version of the step before)
     await page.goto(f.link.path);
     await expect(closedBanner(page)).toHaveAttribute("role", "note");
     await expect(closedBanner(page)).toContainText("Per cambiare qualcosa scrivi a chi ti ha invitato.");
@@ -554,7 +555,7 @@ test.describe("deadline of the answers (R-07)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     // the couple moves it: the same link takes answers again
-    await setDeadlineOf(f.w, romeDate(7), first.version + 1);
+    await setDeadlineOf(f.w, romeDate(7), await deadlineVersionOf(f.w));
     await page.goto(f.link.path);
     await expect(page.getByTestId("rsvp-deadline")).toBeVisible();
     await expect(closedBanner(page)).toHaveCount(0);
@@ -569,7 +570,7 @@ test.describe("deadline of the answers (R-07)", () => {
     await page.goto(f.link.path);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0);
     await yes(page, f.anna).click();
-    await setDeadlineOf(f.w, romeDate(-1), 1);
+    await setDeadlineOf(f.w, romeDate(-1), await deadlineVersionOf(f.w));
     await send(page).click();
     const banner = page.getByRole("alert").filter({ hasText: "Quello che hai appena scelto non è stato salvato" });
     await expect(banner).toBeVisible();
@@ -588,11 +589,11 @@ test.describe("deadline of the answers (R-07)", () => {
       await setDeadlineOf(f.w, romeDate(3));
       await page.goto(f.link.path);
       await yes(page, f.anna).click();
-      await setDeadlineOf(f.w, romeDate(-1), 1);
+      await setDeadlineOf(f.w, romeDate(-1), await deadlineVersionOf(f.w));
       await send(page).click();
       const banner = page.getByRole("alert").filter({ hasText: "Quello che hai appena scelto non è stato salvato" });
       await expect(banner).toBeVisible();
-      await expect(banner).toContainText("Le risposte si sono chiuse il");
+      await expect(banner).toContainText(/Le risposte si sono chiuse (il |l')/);
       expect(await responses(f.w)).toHaveLength(0);
     });
   });

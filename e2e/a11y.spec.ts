@@ -11,6 +11,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
@@ -22,6 +23,8 @@ import {
   blockRsvpIp,
   chooseDate,
   chooseLocation,
+  deadlineVersionOf,
+  middayOf,
   romeDate,
   seedCoupleTools,
   seedQueueRecipients,
@@ -323,6 +326,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
   for (const scheme of ["light", "dark"] as const) {
     test(`${scheme}: card + notice, deadline sheet, Segna presenza, guest sheet, closed guest page (default theme and Velluto)`, async ({
       page,
+      baseURL,
     }) => {
       const w = await seedWedding({
         templateTasks: false,
@@ -330,6 +334,8 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
       });
       const t = await seedCoupleTools(w);
+      // "today" is a day of the e2e clock, pinned at midday: the run cannot cross Rome midnight
+      await setNow(page.context(), baseURL!, middayOf(t.today));
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.emulateMedia({ colorScheme: scheme });
       const failures: string[] = [];
@@ -375,7 +381,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
       }
 
       // the closed public page: read-only view, light and dark, default theme and Velluto
-      await setDeadlineOf(w, romeDate(-1), 1);
+      await setDeadlineOf(w, romeDate(-1, new Date(middayOf(t.today))), await deadlineVersionOf(w));
       for (const theme of ["giardino", "velluto"]) {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });

@@ -514,7 +514,23 @@ export async function storedAnswers(w: SeededWedding) {
   return rows.data;
 }
 
+/** The e2e clock at (about) midday in Rome of `day`: a test that reads "today" pins to it (REV-86). */
+export const middayOf = (day: string): string => `${day}T10:00:00Z`;
+
+/** The `deadline_version` the couple's RPC would have to be given now (0 = never set). */
+export async function deadlineVersionOf(w: SeededWedding): Promise<number> {
+  const row = await serviceClient()
+    .from("rsvp_settings")
+    .select("deadline_version")
+    .eq("wedding_id", w.weddingId)
+    .maybeSingle();
+  if (row.error) throw new Error(`seed: deadline version: ${row.error.message}`);
+  return row.data?.deadline_version ?? 0;
+}
+
 export type SeededCoupleTools = {
+  /** The Rome day used as "today" for the deadline: pin the test clock to `middayOf(today)`. */
+  today: string;
   group: string;
   link: SeededLink;
   anna: string;
@@ -539,8 +555,9 @@ export async function seedCoupleTools(w: SeededWedding): Promise<SeededCoupleToo
     { id: luca, status: "no" },
   ]);
   await chooseDate(w);
-  await setDeadlineOf(w, romeDate(0));
-  return { group, link, anna, luca, marta };
+  const today = romeDate(0);
+  await setDeadlineOf(w, today);
+  return { today, group, link, anna, luca, marta };
 }
 
 export type QueueRecipient = { name: string; link: SeededLink };

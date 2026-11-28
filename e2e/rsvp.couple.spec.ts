@@ -20,6 +20,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGuest,
@@ -27,6 +28,7 @@ import {
   addRsvpLink,
   chooseDate,
   coupleAnswer,
+  middayOf,
   moveDate,
   romeDate,
   seedQueueRecipients,
@@ -137,8 +139,8 @@ test("two partners answer the same person: the second gets a dialog naming the f
   await expect(conflict).toContainText("Il tuo partner");
   await conflict.getByRole("button", { name: "Vedi cosa è cambiato" }).click();
   await expect(conflict).toContainText("Presenza");
-  await expect(conflict).toContainText("No"); // Jessica's saved answer
-  await expect(conflict).toContainText("Sì"); // Tony's
+  await expect(conflict.getByText("No", { exact: true })).toBeVisible(); // Jessica's saved answer
+  await expect(conflict.getByText("Sì", { exact: true })).toBeVisible(); // Tony's
   // nothing was overwritten yet
   expect((await storedAnswers(w))[0]).toMatchObject({ id: luca, status: "no" });
   await conflict.getByRole("button", { name: "Salva comunque" }).click();
@@ -255,11 +257,17 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
 test("the deadline 'today': both partners read 'stasera alle 23:59' in the card and in the link sheet; a past date is refused; a stale sheet is told; it can be removed (AC9)", async ({
   page,
   browser,
+  baseURL,
 }, testInfo) => {
   const w = await start();
   await family(w);
+  // "today" is a day of the e2e clock, pinned at midday: the run cannot cross Rome midnight (REV-86)
+  const TODAY = romeDate(0);
+  const day = (n: number) => romeDate(n, new Date(middayOf(TODAY)));
+  await setNow(page.context(), baseURL!, middayOf(TODAY));
   await as(page, w.wedding.founder);
   const jessica = await newSession(browser, testInfo);
+  await setNow(jessica.context, baseURL!, middayOf(TODAY));
   await as(jessica.page, w.partnerB!.user);
   await expect(card(page).getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
 
@@ -271,14 +279,14 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   // Tony sets TODAY: the only extra line is "stasera alle 23:59", no confirmation
   await openMenu(page, "Scadenza delle risposte");
   const sheet = dialog(page);
-  await sheet.getByLabel("Rispondono entro il", { exact: true }).fill(romeDate(0));
+  await sheet.getByLabel("Rispondono entro il", { exact: true }).fill(TODAY);
   await expect(sheet.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
   await sheet.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(toasts(page).getByText("Scadenza salvata.")).toBeVisible();
   await expect(card(page).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
 
   // Jessica's sheet was opened before: her save is refused with the new date, nothing is overwritten
-  await stale.getByLabel("Rispondono entro il", { exact: true }).fill(romeDate(3));
+  await stale.getByLabel("Rispondono entro il", { exact: true }).fill(day(3));
   await stale.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è il /)).toBeVisible();
   await expect(card(jessica.page).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
@@ -297,7 +305,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
 
   // a past date is refused with the fixed text, and nothing is saved
   await openMenu(page, "Scadenza delle risposte");
-  await dialog(page).getByLabel("Rispondono entro il", { exact: true }).fill(romeDate(-1));
+  await dialog(page).getByLabel("Rispondono entro il", { exact: true }).fill(day(-1));
   await dialog(page).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(
     dialog(page).getByText("Questa data è già passata. Scegline una da oggi in poi."),
@@ -307,7 +315,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
     .select("responses_until")
     .eq("wedding_id", w.weddingId)
     .single();
-  expect(kept.data?.responses_until).toBe(romeDate(0));
+  expect(kept.data?.responses_until).toBe(TODAY);
 
   // removing it
   await dialog(page).getByRole("button", { name: "Togli la scadenza" }).click();
@@ -328,7 +336,7 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispon
   await expect(queue.getByRole("heading", { level: 3 })).toBeVisible();
   const href = (await queue.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
   const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
-  expect(text).toMatch(/ Rispondi entro il \d{1,2} [a-z]+\.( |$)/);
+  expect(text).toMatch(/ Rispondi entro (il |l')\d{1,2} [a-z]+\.( |$)/);
   expect(text).toMatch(/\/rsvp\/[A-Za-z0-9_-]{43}$/);
   await expect(queue.getByRole("note")).toHaveCount(0);
   await page.keyboard.press("Escape");

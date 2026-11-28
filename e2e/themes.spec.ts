@@ -12,6 +12,7 @@
  * the rendered-page proof.
  */
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
@@ -21,6 +22,7 @@ import {
   addLocation,
   addTask,
   romeDate,
+  middayOf,
   seedCoupleTools,
   seedQueueRecipients,
   seedRsvpTools,
@@ -291,6 +293,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
 
 test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, deadline sheet, Segna presenza, manual answer (FEAT-2026-005)", async ({
   page,
+  baseURL,
 }) => {
   test.setTimeout(600_000);
   const w = await seedWedding({
@@ -298,7 +301,9 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
     names: { a: "Tony", b: "Jessica" },
     scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
   });
-  await seedCoupleTools(w);
+  const t = await seedCoupleTools(w);
+  // "today" is a day of the e2e clock, pinned at midday: the 10-minute run cannot cross Rome midnight
+  await setNow(page.context(), baseURL!, middayOf(t.today));
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.emulateMedia({ colorScheme: "dark" });
   const failures: string[] = [];
