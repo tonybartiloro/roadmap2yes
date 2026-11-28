@@ -110,3 +110,7 @@
 - PR #6 opened with label `e2e-full`; CI fixes: gitleaks allowlist for the documented fake local token, empty commit to rerun checks after the label. CI 7/7 green.
 - `RSVP_LINK_SECRET` created by the developer in Vercel (Production and Preview, Sensitive); checked by name only.
 - Gate C: developer "Approvo" → `adf gate c`. Merge = production; `migrate.yml` runs the 2 additive migrations with its approval; post-deploy checks per `plan.md → Release plan`.
+- Merged by the developer (6a3044b); migrate green; Vercel production Ready; post-deploy checks 1 and 4 by the release-manager, 2/3/5/6/7 by the developer ("Tutto ok").
+
+## Closed — 2026-11-28
+- Closed in the F0 of FEAT-2026-005: phase `done`, production deployed 2026-11-28, R-04 `done`, `plan.md → Outcome` completed.
