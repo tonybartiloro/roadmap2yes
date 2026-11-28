@@ -12,6 +12,9 @@ vi.mock("./download", () => ({ downloadText: mocks.downloadText }));
 
 import { ExportPanel } from "./ExportPanel";
 
+import { exportMenuAction } from "@/features/guests/ExportButton";
+import type { GuestView } from "@/features/guests/data";
+
 const fileNames = exportFileNames("2026-11-24");
 const bundle = { fileNames, json: "{}", tasksCsv: "t", budgetCsv: "b", guestsCsv: "g" };
 
@@ -34,6 +37,10 @@ describe("ExportPanel", () => {
     const user = userEvent.setup();
     render(<ExportPanel fileNames={fileNames} />);
     expect(screen.getByText(/tutti gli invitati, anche se hai dei filtri attivi/)).toBeTruthy();
+    // AC12: the file carries answers, so the hint says to keep it safe
+    expect(
+      screen.getByText(/Include presenze e preferenze alimentari: custodiscilo con cura\./),
+    ).toBeTruthy();
     await user.click(screen.getByTestId("export-guestsCsv"));
     await waitFor(() => expect(mocks.downloadText).toHaveBeenCalledTimes(1));
     expect(mocks.downloadText).toHaveBeenCalledWith(
@@ -84,5 +91,24 @@ describe("ExportPanel", () => {
       "Non riesco a preparare il file. Riprova.",
     );
     expect(mocks.downloadText).not.toHaveBeenCalled();
+  });
+});
+
+describe("exportMenuAction description (AC12, PO-2)", () => {
+  const live = [{ id: "1", firstName: "Uno" } as GuestView];
+  const names = { a: "Marco", b: "Anna" };
+
+  it("with RSVP data it promises presences and asks to keep the file safe", () => {
+    const action = exportMenuAction(live, [], names, new Map());
+    expect(action.description).toBe(
+      "Esporta tutti i 1 invitati, anche se hai dei filtri attivi. Include presenze e preferenze alimentari: custodiscilo con cura.",
+    );
+  });
+
+  it("without RSVP data it does not promise them", () => {
+    const action = exportMenuAction(live, [], names);
+    expect(action.description).toBe(
+      "Esporta tutti i 1 invitati, anche se hai dei filtri attivi. Presenze non disponibili ora: il file avrà solo l'anagrafica.",
+    );
   });
 });

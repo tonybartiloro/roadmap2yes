@@ -1,6 +1,7 @@
 import {
   CATEGORY_WORDS,
   GUEST_CSV_COLUMNS,
+  RSVP_CSV_COLUMNS,
   SIDE_BOTH_WORD,
   usableSideNames,
   type PartnerNames,
@@ -246,6 +247,11 @@ export interface ImportPreview {
   /** Names of the groups the import will create, in order of appearance. */
   newGroups: string[];
   hasHeader: boolean;
+  /**
+   * The file has the RSVP columns of the export ("presenza", "preferenze alimentari"): by header,
+   * or, without header, a 9th/10th cell with text. Their values are never read (AC12).
+   */
+  ignoredColumns: boolean;
   /** Size of the payload that would be sent, in bytes. */
   payloadBytes: number;
 }
@@ -302,7 +308,10 @@ const TITLE_LIKE: ReadonlySet<string> = new Set([
   "lista invitati",
 ]);
 
-function headerMap(record: RawRecord): Column[] | null {
+/** Columns the export may add (AC12): recognised in a header, values never read. */
+const IGNORED_SET: ReadonlySet<string> = new Set(RSVP_CSV_COLUMNS);
+
+function headerMap(record: RawRecord): string[] | null {
   const names = record.cells.map((c) => {
     const name = normalizeText(stripFormulaGuard(c));
     // own keys only: a header cell like "constructor" must not reach Object.prototype (REV-52)
@@ -310,10 +319,10 @@ function headerMap(record: RawRecord): Column[] | null {
   });
   const known = names.filter((n) => n !== "");
   if (known.length === 0 || !known.includes("nome")) return null;
-  if (!known.every((n) => COLUMN_SET.has(n))) return null;
+  if (!known.every((n) => COLUMN_SET.has(n) || IGNORED_SET.has(n))) return null;
   // Repeated column names make the mapping ambiguous: treat the line as data instead.
   if (new Set(known).size !== known.length) return null;
-  return names.map((n) => n as Column);
+  return names;
 }
 
 const CATEGORY_BY_WORD: ReadonlyMap<string, GuestCategory> = new Map(
@@ -407,7 +416,7 @@ export function parseGuestsCsv(
   if (firstData === -1) return { ok: false, code: "empty", message: IMPORT_EMPTY };
 
   const header = headerMap(records[firstData]!);
-  const columns: readonly Column[] = header ?? GUEST_CSV_COLUMNS;
+  const columns: readonly string[] = header ?? GUEST_CSV_COLUMNS;
   const singleColumn = header === null && records.every((r) => r.blank || r.cells.length === 1);
 
   const dataRecords = records
@@ -526,6 +535,9 @@ export function parseGuestsCsv(
     warned: ready.filter((r) => r.warnings.length > 0).length,
     newGroups,
     hasHeader: header !== null,
+    ignoredColumns: header
+      ? header.some((name) => IGNORED_SET.has(name))
+      : dataRecords.some(({ record }) => [8, 9].some((i) => (record.cells[i] ?? "").trim() !== "")),
     payloadBytes,
   };
 }

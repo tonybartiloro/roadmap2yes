@@ -81,6 +81,12 @@ export function ImportPreview({ preview }: { preview: ParsedPreview }) {
       <p role="status" className="text-base font-semibold">
         Pronte {preview.ready} · Da correggere {preview.invalid} · Avvisi {preview.warned}
       </p>
+      {preview.ignoredColumns ? (
+        <p role="note" className="text-sm">
+          Le colonne «presenza» e «preferenze alimentari» vengono ignorate: le risposte si cambiano
+          dall&apos;app.
+        </p>
+      ) : null}
       {preview.newGroups.length > 0 ? (
         <p className="text-sm">
           Creo {plural(preview.newGroups.length, "gruppo", "gruppi")}:{" "}
