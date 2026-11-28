@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -15,12 +16,27 @@ import {
   NO_FILTERS,
   type GuestCategory,
   type GuestFilters,
+  type RsvpLinkFilter,
+  type RsvpPresenceFilter,
   type SideKey,
 } from "@/domain/guests";
 import type { GroupView, TableView } from "./data";
 import { sideText, type PartnerNames } from "./view";
 
 const ALL = "all";
+
+const PRESENCE_OPTIONS: readonly { value: RsvpPresenceFilter; label: string }[] = [
+  { value: "yes", label: "Sì" },
+  { value: "no", label: "No" },
+  { value: "pending", label: "In attesa" },
+];
+const LINK_OPTIONS: readonly { value: RsvpLinkFilter; label: string }[] = [
+  { value: "none", label: "Nessun link" },
+  { value: "to_share", label: "Da condividere" },
+  { value: "shared", label: "Condiviso" },
+  { value: "resend", label: "Da rimandare" },
+  { value: "expired", label: "Scaduto" },
+];
 
 function RadioRow<T extends string>({
   label,
@@ -110,6 +126,27 @@ export function FilterChips({
       clear: () => onChange({ ...filters, tableId: null }),
     });
   }
+  if (filters.presence !== null) {
+    chips.push({
+      key: "presence",
+      label: `Presenza: ${PRESENCE_OPTIONS.find((o) => o.value === filters.presence)?.label}`,
+      clear: () => onChange({ ...filters, presence: null }),
+    });
+  }
+  if (filters.withDiet) {
+    chips.push({
+      key: "withDiet",
+      label: "Con preferenze alimentari",
+      clear: () => onChange({ ...filters, withDiet: false }),
+    });
+  }
+  if (filters.link !== null) {
+    chips.push({
+      key: "link",
+      label: `Link: ${LINK_OPTIONS.find((o) => o.value === filters.link)?.label}`,
+      clear: () => onChange({ ...filters, link: null }),
+    });
+  }
   if (chips.length === 0) return null;
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Filtri attivi" data-testid="filter-chips">
@@ -141,6 +178,7 @@ export function FiltersSheet({
   tables = [],
   partners,
   matchCount,
+  rsvp = false,
 }: {
   filters: GuestFilters;
   onChange: (filters: GuestFilters) => void;
@@ -149,8 +187,11 @@ export function FiltersSheet({
   tables?: readonly TableView[];
   partners: PartnerNames;
   matchCount: number;
+  /** RSVP data was read: shows the "Risposte" section (absent without it). */
+  rsvp?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const dietId = useId();
   const groupId = useId();
   const tableId = useId();
   const active = activeFilterCount(filters);
@@ -246,6 +287,41 @@ export function FiltersSheet({
                 ))}
               </NativeSelect>
             </div>
+          ) : null}
+          {rsvp ? (
+            <>
+              <h3 className="text-base font-semibold">Risposte</h3>
+              <RadioRow
+                label="Presenza"
+                value={filters.presence ?? ALL}
+                onChange={(presence) => onChange({ ...filters, presence })}
+                options={PRESENCE_OPTIONS}
+              />
+              <div className="flex flex-col">
+                <div className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    id={dietId}
+                    checked={filters.withDiet}
+                    aria-describedby={`${dietId}-hint`}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...filters, withDiet: checked === true })
+                    }
+                  />
+                  <Label htmlFor={dietId} className="flex-1 py-2 text-base font-normal">
+                    Con preferenze alimentari
+                  </Label>
+                </div>
+                <p id={`${dietId}-hint`} className="text-muted-foreground text-base">
+                  Solo persone che vengono.
+                </p>
+              </div>
+              <RadioRow
+                label="Link"
+                value={filters.link ?? ALL}
+                onChange={(link) => onChange({ ...filters, link })}
+                options={LINK_OPTIONS}
+              />
+            </>
           ) : null}
         </div>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse">

@@ -1,0 +1,218 @@
+// @vitest-environment jsdom
+import { useState } from "react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_FILTERS, type GuestFilters } from "@/domain/guests";
+import { FilterChips, FiltersSheet } from "@/features/guests/FiltersSheet";
+import { DietSummary } from "./DietSummary";
+import { PresenceCard } from "./PresenceCard";
+import type { DietSummary as DietData, PresenceCounts } from "./summary";
+
+afterEach(cleanup);
+
+const counts = (over: Partial<PresenceCounts> = {}): PresenceCounts => ({
+  yes: 30,
+  no: 0,
+  pending: 12,
+  yesAdults: 24,
+  yesChildren: 1,
+  yesInfants: 5,
+  seats: 25,
+  ...over,
+});
+
+describe("PresenceCard", () => {
+  it("names toggles from the visible text, 0 is text, details use singulars", () => {
+    render(<PresenceCard counts={counts()} hasLinks presence={null} onPresenceChange={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Presenze" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sì 30, mostra solo loro" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "In attesa 12, mostra solo loro" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^No/ })).toBeNull();
+    expect(screen.getByTestId("presence-no").textContent).toBe("No0");
+    expect(screen.getByText(/24 adulti/).textContent).toContain("24 adulti");
+    expect(screen.getByText(/1 bambino ·/)).toBeTruthy();
+    expect(screen.getByText(/25 posti/)).toBeTruthy();
+    expect(screen.queryByText("Non hai ancora mandato nessun link")).toBeNull();
+  });
+
+  it("is a single-choice filter: replaces, and toggles off the active one", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <PresenceCard
+        counts={counts({ no: 5 })}
+        hasLinks
+        presence="yes"
+        onPresenceChange={onChange}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /^Sì 30/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^No 5/ }));
+    expect(onChange).toHaveBeenLastCalledWith("no");
+    await userEvent.click(screen.getByRole("button", { name: /^Sì 30/ }));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    rerender(
+      <PresenceCard counts={counts()} hasLinks presence={null} onPresenceChange={onChange} />,
+    );
+    expect(screen.getByRole("button", { name: /^Sì 30/ }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+
+  it("shows 'Ancora nessun sì' instead of the details with no yes", () => {
+    render(
+      <PresenceCard
+        counts={counts({ yes: 0, yesAdults: 0, yesChildren: 0, yesInfants: 0, seats: 0 })}
+        hasLinks
+        presence={null}
+        onPresenceChange={() => {}}
+      />,
+    );
+    expect(screen.getByText("Ancora nessun sì")).toBeTruthy();
+    expect(screen.queryByText(/adulti/)).toBeNull();
+  });
+
+  it("without links asks to send them; read-only has no button", async () => {
+    const onSend = vi.fn();
+    const { rerender } = render(
+      <PresenceCard
+        counts={counts()}
+        hasLinks={false}
+        presence={null}
+        onPresenceChange={() => {}}
+        onSendLinks={onSend}
+      />,
+    );
+    expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
+    expect(onSend).toHaveBeenCalledOnce();
+    rerender(
+      <PresenceCard
+        counts={counts()}
+        hasLinks={false}
+        presence={null}
+        onPresenceChange={() => {}}
+      />,
+    );
+    expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Invia i link" })).toBeNull();
+  });
+});
+
+const diet = (over: Partial<DietData> = {}): DietData => ({
+  yesCount: 30,
+  withPrefs: 3,
+  byDiet: [
+    { value: "vegetarian", label: "Vegetariano", names: ["Anna Rossi", "Luca Rossi"] },
+    { value: "vegan", label: "Vegano", names: [] },
+    { value: "gluten_free", label: "Senza glutine", names: ["Anna Rossi"] },
+    { value: "lactose_free", label: "Senza lattosio", names: [] },
+  ],
+  notes: [{ name: "Marta Bianchi", text: "Allergia alle noci" }],
+  ...over,
+});
+
+describe("DietSummary", () => {
+  it("is closed by default and opens with its rows, notes and reminder", async () => {
+    render(<DietSummary summary={diet()} onShowInList={() => {}} />);
+    const toggle = screen.getByRole("button", { name: "Riepilogo alimentare" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByTestId("diet-summary").parentElement?.hidden).toBe(true);
+    await userEvent.click(toggle);
+    expect(screen.getByText("3 persone su 30 con preferenze")).toBeTruthy();
+    expect(screen.getByText("Vegano · 0")).toBeTruthy();
+    expect(screen.getByText("Allergie o altro · 1")).toBeTruthy();
+    expect(screen.getByText("Marta Bianchi: Allergia alle noci")).toBeTruthy();
+    expect(screen.getByText(/Le note degli invitati sono a parte/)).toBeTruthy();
+    const veg = screen.getByRole("button", { name: "Vegetariano · 2" });
+    expect(veg.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(veg);
+    const list = screen.getAllByRole("list")[0]!;
+    expect(within(list).getByText("Luca Rossi")).toBeTruthy();
+  });
+
+  it("'Mostra nell'elenco' calls back and keeps the summary open", async () => {
+    const onShow = vi.fn();
+    render(<DietSummary summary={diet()} onShowInList={onShow} />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mostra nell'elenco" }));
+    expect(onShow).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Riepilogo alimentare" }).getAttribute("aria-expanded"),
+    ).toBe("true");
+  });
+
+  it("empty states have no button", async () => {
+    const { rerender } = render(
+      <DietSummary
+        summary={diet({ yesCount: 0, withPrefs: 0, notes: [] })}
+        onShowInList={() => {}}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    expect(screen.getByText("Ancora nessun sì")).toBeTruthy();
+    rerender(
+      <DietSummary
+        summary={diet({ yesCount: 4, withPrefs: 0, notes: [] })}
+        onShowInList={() => {}}
+      />,
+    );
+    expect(screen.getByText("Nessuna preferenza indicata")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mostra nell'elenco" })).toBeNull();
+  });
+});
+
+function FiltersHarness({ rsvp }: { rsvp: boolean }) {
+  const [filters, setFilters] = useState<GuestFilters>(NO_FILTERS);
+  const partners = { a: "Tony", b: "Jessica" };
+  return (
+    <>
+      <FilterChips filters={filters} groups={[]} partners={partners} onChange={setFilters} />
+      <FiltersSheet
+        filters={filters}
+        onChange={setFilters}
+        groups={[]}
+        partners={partners}
+        matchCount={3}
+        rsvp={rsvp}
+      />
+    </>
+  );
+}
+
+describe("FiltersSheet 'Risposte'", () => {
+  it("is absent without RSVP data", async () => {
+    render(<FiltersHarness rsvp={false} />);
+    await userEvent.click(screen.getByTestId("filters-button"));
+    expect(screen.queryByText("Risposte")).toBeNull();
+  });
+
+  it("sets presence, diet and link filters as removable chips counted in 'Filtri'", async () => {
+    render(<FiltersHarness rsvp />);
+    await userEvent.click(screen.getByTestId("filters-button"));
+    expect(screen.getByRole("heading", { name: "Risposte" })).toBeTruthy();
+    expect(screen.getByText("Solo persone che vengono.")).toBeTruthy();
+    const presence = screen.getByRole("radiogroup", { name: "Presenza" });
+    await userEvent.click(within(presence).getByRole("radio", { name: "Sì" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Con preferenze alimentari" }));
+    const link = screen.getByRole("radiogroup", { name: "Link" });
+    await userEvent.click(within(link).getByRole("radio", { name: "Da condividere" }));
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 3 persone/ }));
+    const chips = screen.getByTestId("filter-chips");
+    expect(within(chips).getByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeTruthy();
+    expect(
+      within(chips).getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
+    ).toBeTruthy();
+    expect(
+      within(chips).getByRole("button", { name: "Rimuovi filtro Link: Da condividere" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("filters-button").textContent).toContain("(3)");
+    await userEvent.click(
+      within(chips).getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }),
+    );
+    expect(screen.queryByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeNull();
+    expect(screen.getByTestId("filters-button").textContent).toContain("(2)");
+  });
+});
