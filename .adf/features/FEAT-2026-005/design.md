@@ -36,7 +36,7 @@ Dopo Lato, Tipo, Gruppo, Tavolo, titolo sezione "Risposte":
 Chip rimovibili sotto la ricerca: "Presenza: Sì", "Con preferenze alimentari", "Link: Da condividere"; nome del pulsante "Rimuovi filtro Presenza: Sì". Contano nel numero di `Filtri`. Pulsante "Mostra N" sempre in fondo e visibile. Sezione assente senza dati RSVP. Tutto con tastiera e Tab in ordine di lettura.
 
 ### 1.3 Riepilogo alimentare (`DietSummary.tsx`) [PR1]
-Disclosure chiusa di default accanto a "Per lato" (stesso stile `min-h-11`, `aria-expanded`). Dentro, dall'alto:
+Disclosure chiusa di default sotto la scheda Presenze (stesso stile di "Per lato", `min-h-11`, `aria-expanded`). Dentro, dall'alto:
 1. "9 persone su 30 con preferenze" (conta Sì, neonati compresi, D12).
 2. Una riga per voce, ognuna disclosure annidata chiusa: "Vegetariano · 5", "Vegano · 1", "Senza glutine · 2", "Senza lattosio · 2": apre un `<ul>` di nomi (testo semplice, nessun troncamento, BR11). Una persona compare in ogni sua voce. Voce a 0: "Vegano · 0" come testo.
 3. "Allergie o altro · 3": elenco "Nome: testo" (a capo, fino a 200 caratteri).
