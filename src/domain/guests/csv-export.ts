@@ -1,4 +1,5 @@
 import { toCsv } from "../export/csv";
+import { DIET_OPTIONS } from "./diet";
 import { normalizeText } from "./normalize";
 import type { Guest, GuestCategory, GuestGroup } from "./types";
 
@@ -17,6 +18,44 @@ export const GUEST_CSV_COLUMNS = [
   "email",
   "note",
 ] as const;
+
+/**
+ * Optional columns after the eight (AC12): present only when RSVP data is given (P10). The import
+ * reads and IGNORES them (the answers are changed from the app, not from a file).
+ */
+export const RSVP_CSV_COLUMNS = ["presenza", "preferenze alimentari"] as const;
+
+/** Menu / Opzioni sentences (AC12, PO-2): what the file holds, or why it has no answers. */
+export const RSVP_INCLUDED = "Include presenze e preferenze alimentari: custodiscilo con cura.";
+export const RSVP_UNAVAILABLE = "Presenze non disponibili ora: il file avrà solo l'anagrafica.";
+
+/** One guest's answer, as `guestsToCsv` needs it. Health data: never log it. */
+export interface GuestRsvp {
+  status: "yes" | "no";
+  diet: readonly string[];
+  dietNote: string | null;
+}
+
+const DIET_LABEL = new Map<string, string>(DIET_OPTIONS.map((o) => [o.value, o.label]));
+const PRESENCE_WORD: Readonly<Record<GuestRsvp["status"], string>> = { yes: "sì", no: "no" };
+
+/** "presenza" cell: sì / no / empty (= pending). */
+function presenceCell(rsvp: GuestRsvp | undefined): string {
+  return rsvp ? PRESENCE_WORD[rsvp.status] : "";
+}
+
+/**
+ * "preferenze alimentari" cell: the labels separated by commas, then the free note after "; ".
+ * Only for a "yes" (a "no" has none). The text goes through `toCsv` like any note (quotes,
+ * line breaks, formula guard at the start of the cell).
+ */
+function dietCell(rsvp: GuestRsvp | undefined): string | null {
+  if (!rsvp || rsvp.status !== "yes") return null;
+  const labels = rsvp.diet.map((value) => DIET_LABEL.get(value) ?? value).join(", ");
+  const note = rsvp.dietNote?.trim() ?? "";
+  const text = [labels, note].filter((part) => part !== "").join("; ");
+  return text === "" ? null : text;
+}
 
 /** Words of the `tipo` column (import accepts these, case-insensitive; empty = adult). */
 export const CATEGORY_WORDS: Record<GuestCategory, string> = {
@@ -56,11 +95,13 @@ export function usableSideNames(partners: PartnerNames): { a: string | null; b: 
 /**
  * All LIVE guests, whatever filters the screen has, never the deleted ones. A guest in a deleted
  * group is written without a group ("Senza gruppo"). Order is the order given.
+ * With `rsvp` (guest id to answer) two columns follow; without it the file stays at 8 columns.
  */
 export function guestsToCsv(
   guests: readonly Guest[],
   groups: readonly GuestGroup[],
   partners: PartnerNames,
+  rsvp?: ReadonlyMap<string, GuestRsvp>,
 ): string {
   const liveGroups = new Map(groups.filter((g) => !g.deletedAt).map((g) => [g.id, g.name]));
   const names = usableSideNames(partners);
@@ -81,6 +122,7 @@ export function guestsToCsv(
       guest.phone,
       guest.email,
       guest.notes,
+      ...(rsvp ? [presenceCell(rsvp.get(guest.id)), dietCell(rsvp.get(guest.id))] : []),
     ]);
-  return toCsv(GUEST_CSV_COLUMNS, rows);
+  return toCsv(rsvp ? [...GUEST_CSV_COLUMNS, ...RSVP_CSV_COLUMNS] : GUEST_CSV_COLUMNS, rows);
 }

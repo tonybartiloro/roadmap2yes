@@ -103,3 +103,74 @@ describe("guestsToCsv", () => {
     expect(lines(csv)[1]).toBe(`'=Somma;;adulto;;;'+39 000 000 0001;;"Dice ""ciao""; poi\nva"`);
   });
 });
+
+describe("guestsToCsv with RSVP data (AC12)", () => {
+  const partners = { a: "Marco", b: "Anna" };
+  const answer = (status: "yes" | "no", diet: string[] = [], dietNote: string | null = null) => ({
+    status,
+    diet,
+    dietNote,
+  });
+  const csvOf = (rsvp: Map<string, ReturnType<typeof answer>>) =>
+    lines(
+      guestsToCsv(
+        [
+          guest({ id: "1", firstName: "Uno" }),
+          guest({ id: "2", firstName: "Due" }),
+          guest({ id: "3", firstName: "Tre" }),
+          guest({ id: "4", firstName: "Eliminato", deletedAt: "2026-01-01T00:00:00Z" }),
+        ],
+        [],
+        partners,
+        rsvp,
+      ),
+    );
+
+  it("adds the two columns only with `rsvp`; without it the file keeps 8", () => {
+    const without = lines(guestsToCsv([guest({ id: "1", firstName: "Uno" })], [], partners));
+    expect(without[0]).toBe("nome;cognome;tipo;lato;gruppo;telefono;email;note");
+    const withData = csvOf(new Map());
+    expect(withData[0]).toBe(
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+    );
+  });
+
+  it("writes sì / no / empty, labels then the note; a No has empty diet cells", () => {
+    const rows = csvOf(
+      new Map([
+        ["1", answer("yes", ["vegan", "gluten_free"], "niente noci")],
+        ["2", answer("no", ["vegan"], "ignorata")],
+        // "3" has no answer: pending
+        ["4", answer("yes", ["vegan"])],
+      ]),
+    );
+    expect(rows[1]).toBe('Uno;;adulto;;;;;;sì;"Vegano, Senza glutine; niente noci"');
+    expect(rows[2]).toBe("Due;;adulto;;;;;;no;");
+    expect(rows[3]).toBe("Tre;;adulto;;;;;;;");
+    expect(rows).toHaveLength(5); // header, 3 live, trailing empty: the deleted one is out
+    expect(rows.join()).not.toContain("Eliminato");
+  });
+
+  it.each([
+    ["=1+1", "'=1+1"],
+    ["+39", "'+39"],
+    ["-x", "'-x"],
+    ["@cmd", "'@cmd"],
+    ["\t=1+1", "'=1+1"], // leading TAB/CR/space are trimmed, then the guard applies
+    ["\r@x", "'@x"],
+    [" =1+1", "'=1+1"],
+    ["'=ok", "''=ok"], // the guard is injective: the import gives `'=ok` back
+    ["a, b", "a, b"],
+    ['dice "ciao"', '"dice ""ciao"""'],
+    ["riga1\nriga2", '"riga1\nriga2"'],
+    ["senza lattosio 🥛", "senza lattosio 🥛"],
+  ])("neutralises the note %j", (note, cell) => {
+    const rows = csvOf(new Map([["1", answer("yes", [], note)]]));
+    expect(rows[1]).toBe(`Uno;;adulto;;;;;;sì;${cell}`);
+  });
+
+  it("a note after the labels is not at the start of the cell: no prefix", () => {
+    const rows = csvOf(new Map([["1", answer("yes", ["vegan"], "=x")]]));
+    expect(rows[1]).toBe('Uno;;adulto;;;;;;sì;"Vegano; =x"');
+  });
+});

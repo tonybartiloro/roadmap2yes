@@ -23,6 +23,8 @@ import {
   chooseDate,
   chooseLocation,
   romeDate,
+  seedQueueRecipients,
+  seedRsvpTools,
   seedWedding,
   submitRsvp,
 } from "./support/seed";
@@ -153,7 +155,7 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
     await addTask(w, { title: "Compito", due: romeDate(10) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
-    await page.getByTestId("filters-button").click();
+    await page.getByTestId("filters-button").filter({ visible: true }).click();
     let findings = await axeFindings(page);
     expect(findings, `filters\n${describeFindings(findings)}`).toEqual([]);
     await page.keyboard.press("Escape");
@@ -241,6 +243,70 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
       const blocked = await page.goto(`/rsvp/${"b".repeat(43)}`);
       expect(blocked?.status()).toBe(429);
       await check("429");
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+});
+
+/**
+ * FEAT-2026-005 T6 (AC1-AC3, AC8, AC13): the new parts of Invitati with RSVP answers in two themes,
+ * light and dark: the Presenze card with a toggle on, the dietary summary open (nested names and
+ * notes), the "Risposte" filters, and the queue (step 1 and step 2). The 12-theme matrix is in
+ * `themes.spec.ts`.
+ */
+test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: Presenze, Riepilogo alimentare, filters, queue (default theme and Velluto)`, async ({
+      page,
+    }) => {
+      const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      await seedRsvpTools(w);
+      await seedQueueRecipients(w, { missing: true });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.emulateMedia({ colorScheme: scheme });
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await page.waitForLoadState("networkidle");
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+      };
+      for (const theme of ["giardino", "velluto"]) {
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await page.goto("/invitati");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        // By role: while the page streams in, React still holds a hidden copy of the server HTML
+        // (`<div hidden id="S:n">`), which a test id also matches but the accessibility tree does not.
+        await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
+        await check(`${theme} / card`);
+
+        await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+        await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
+        const panel = page.getByTestId("diet-summary").filter({ visible: true });
+        await panel.getByRole("button", { name: "Vegano · 1" }).click();
+        await check(`${theme} / Sì on, summary open`);
+        await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
+
+        await page.getByTestId("filters-button").filter({ visible: true }).click();
+        await expect(
+          page.getByRole("dialog").getByRole("heading", { name: "Risposte" }),
+        ).toBeVisible();
+        await check(`${theme} / filters`);
+        await page.keyboard.press("Escape");
+
+        await page.getByRole("button", { name: "Altro", exact: true }).click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: /^Invia i link/ })
+          .click();
+        const queue = page.getByRole("dialog", { name: "Invia i link" });
+        await expect(queue.getByText(/non hanno un link che funziona/)).toBeVisible();
+        await check(`${theme} / queue step 1`);
+        await queue.getByRole("button", { name: /^Continua con quelli pronti/ }).click();
+        await expect(queue.getByRole("button", { name: "Copia link" })).toBeVisible();
+        await check(`${theme} / queue step 2`);
+        await page.keyboard.press("Escape");
+      }
       expect(failures, failures.join("\n\n")).toEqual([]);
     });
   }

@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { ExportBundle, ExportFileNames } from "@/domain/export";
+import { RSVP_INCLUDED } from "@/domain/guests/csv-export";
 import { prepareExportAction } from "./actions";
 import { downloadText } from "./download";
 
@@ -32,7 +33,7 @@ const BUTTONS: ReadonlyArray<{ which: Which; label: string; hint: string; mime: 
   {
     which: "guestsCsv",
     label: "Invitati (CSV)",
-    hint: "Esporta tutti gli invitati, anche se hai dei filtri attivi. Gli eliminati non sono inclusi.",
+    hint: `Esporta tutti gli invitati, anche se hai dei filtri attivi. Gli eliminati non sono inclusi. ${RSVP_INCLUDED}`,
     mime: "text/csv;charset=utf-8",
   },
 ];

@@ -394,6 +394,104 @@ export async function blockRsvpIp(baseURL: string, ip: string): Promise<void> {
   throw new Error("seed: the IP was not locked after 11 dead links");
 }
 
+/** A marker inside one dietary note: it must never reach a request, a log or a toast (QA-32). */
+export const RSVP_CANARY = "CANARY-nota-7f3a";
+
+export type SeededRsvpTools = {
+  groupId: string;
+  link: SeededLink;
+  /** the 40 people of the group, in order (`Prova1 Esempio1` ... `Prova40 Esempio40`) */
+  groupIds: string[];
+  /** two people with no link (adults) */
+  looseIds: string[];
+  /** the numbers the Presenze card must show */
+  counts: {
+    total: 42;
+    yes: 12;
+    no: 5;
+    pending: 25;
+    yesAdults: 9;
+    yesChildren: 2;
+    yesInfants: 1;
+    seats: 11;
+  };
+  /** people with a preference among the "yes" (diet or note) */
+  withPrefs: 4;
+};
+
+/**
+ * The dataset of the R-07 tools: 42 live people, 12 "Sì" (9 adults, 2 children, 1 infant), 5 "No",
+ * 25 "In attesa". 40 of them are the group "Famiglia Esempio" with ONE shared group link and the
+ * answers; 2 loose adults have no link. Preferences among the "yes": Prova1 vegetarian, Prova2 vegan +
+ * a note with the canary, Prova3 a note only, Prova25 (the infant) lactose-free; Prova4 has none.
+ * Category pattern of `seedGuests`: n % 25 = 0 infant, n % 10 = 0 child, else adult.
+ */
+export async function seedRsvpTools(w: SeededWedding): Promise<SeededRsvpTools> {
+  const groupId = await addGuestGroup(w, "Famiglia Esempio");
+  const { ids: groupIds } = await seedGuests(w, 40, { groupId });
+  const looseIds = [
+    await addGuest(w, { firstName: "Libera", lastName: "Uno" }),
+    await addGuest(w, { firstName: "Libero", lastName: "Due" }),
+  ];
+  const link = await addRsvpLink(w, { groupId }, { shared: true });
+  const at = (n: number) => groupIds[n - 1]!;
+  const yes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 25];
+  const prefs: Record<number, Pick<RsvpSeedAnswer, "diet" | "diet_note">> = {
+    1: { diet: ["vegetarian"] },
+    2: { diet: ["vegan"], diet_note: `Allergia alle noci ${RSVP_CANARY}` },
+    3: { diet: [], diet_note: "Intollerante al nichel" },
+    25: { diet: ["lactose_free"] },
+  };
+  await submitRsvp(link, [
+    ...yes.map((n) => ({ id: at(n), status: "yes" as const, ...(prefs[n] ?? {}) })),
+    ...[11, 12, 13, 14, 15].map((n) => ({ id: at(n), status: "no" as const })),
+  ]);
+  return {
+    groupId,
+    link,
+    groupIds,
+    looseIds,
+    counts: {
+      total: 42,
+      yes: 12,
+      no: 5,
+      pending: 25,
+      yesAdults: 9,
+      yesChildren: 2,
+      yesInfants: 1,
+      seats: 11,
+    },
+    withPrefs: 4,
+  };
+}
+
+export type QueueRecipient = { name: string; link: SeededLink };
+
+/**
+ * Three recipients "Da condividere" for the "Invia i link" queue: the group "Famiglia Bianchi" (four
+ * people: its line reads "Anna, Marco e altre 2 persone") and the loose Mario Verdi and Sara Neri,
+ * each with a link not yet shared. With `missing` also a loose Gino Esposito with no link (step 1).
+ */
+export async function seedQueueRecipients(
+  w: SeededWedding,
+  options: { missing?: boolean } = {},
+): Promise<{ recipients: QueueRecipient[] }> {
+  const group = await addGuestGroup(w, "Famiglia Bianchi");
+  for (const name of ["Anna", "Marco", "Elisa", "Paolo"]) {
+    await addGuest(w, { firstName: name, lastName: "Bianchi", groupId: group });
+  }
+  const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
+  const sara = await addGuest(w, { firstName: "Sara", lastName: "Neri" });
+  if (options.missing) await addGuest(w, { firstName: "Gino", lastName: "Esposito" });
+  return {
+    recipients: [
+      { name: "Famiglia Bianchi", link: await addRsvpLink(w, { groupId: group }) },
+      { name: "Mario Verdi", link: await addRsvpLink(w, { guestId: mario }) },
+      { name: "Sara Neri", link: await addRsvpLink(w, { guestId: sara }) },
+    ],
+  };
+}
+
 /**
  * Takes the date decision: on its only scenario, or on the one that starts on `dateFrom` when the
  * wedding has several (the page and the expiry then know the date).

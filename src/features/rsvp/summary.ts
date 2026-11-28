@@ -1,0 +1,146 @@
+import type { RsvpLookup } from "@/domain/guests";
+import type { GuestView } from "@/features/guests/data";
+import { DIET_OPTIONS } from "./constants";
+import {
+  fullName,
+  linkState,
+  responsesById,
+  type LinkState,
+  type Presence,
+  type Recipient,
+  type RsvpSnapshot,
+} from "./view";
+
+/**
+ * Derived, pure data of the couple's tools (R-07 PR1): one index per person, the Presenze counts and
+ * the dietary summary. Everything is computed on the whole non-deleted list (D3), never on the
+ * filtered one. Dietary data is health data of third parties (BR2): it stays in memory, nothing here
+ * logs or stores it.
+ */
+
+/** One person's RSVP, ready to look up. */
+export interface RsvpIndexEntry {
+  presence: Presence;
+  /** Diet values, only for a "yes" (BR: preferences exist only with Sì). */
+  diet: readonly string[];
+  /** "Allergie o altro", trimmed; `null` when empty or not a "yes". */
+  dietNote: string | null;
+  /** Kind of the state of the link of the person's recipient (AC3). */
+  link: LinkState["kind"];
+}
+
+export type RsvpIndex = ReadonlyMap<string, RsvpIndexEntry>;
+
+/** A person with a preference: at least one diet value or a note (the filter uses the same rule). */
+export const hasPreferences = (e: RsvpIndexEntry): boolean =>
+  e.presence === "yes" && (e.diet.length > 0 || e.dietNote !== null);
+
+/**
+ * Index of the live people, O(n): presence and preferences from the responses, link state from the
+ * recipient that covers them (a group's members share its state). `model.recipients` is what
+ * `buildRsvpModel` returns; people no recipient covers (deleted ones) are not in the index.
+ */
+export function buildRsvpIndex(
+  snapshot: RsvpSnapshot,
+  model: { recipients: readonly Recipient[] },
+  now: Date,
+): RsvpIndex {
+  const responses = responsesById(snapshot.responses);
+  const index = new Map<string, RsvpIndexEntry>();
+  for (const recipient of model.recipients) {
+    const link = linkState(recipient, snapshot, now).kind;
+    for (const id of recipient.memberIds) {
+      const r = responses.get(id);
+      const yes = r?.status === "yes";
+      index.set(id, {
+        presence: r?.status ?? "pending",
+        diet: yes ? r.diet : [],
+        dietNote: yes ? (r.dietNote ?? "").trim() || null : null,
+        link,
+      });
+    }
+  }
+  return index;
+}
+
+/** The lookups the domain filters take (`GuestFilters` context `rsvp`). */
+export function rsvpLookup(index: RsvpIndex): RsvpLookup {
+  return {
+    presence: (id) => index.get(id)?.presence ?? "pending",
+    hasDiet: (id) => {
+      const e = index.get(id);
+      return e ? hasPreferences(e) : false;
+    },
+    link: (id) => index.get(id)?.link ?? "none",
+  };
+}
+
+export interface PresenceCounts {
+  yes: number;
+  no: number;
+  pending: number;
+  yesAdults: number;
+  yesChildren: number;
+  yesInfants: number;
+  /** Seats: the "yes" without the infants (BR4). */
+  seats: number;
+}
+
+/** Sì / No / In attesa over `live` (Sì + No + In attesa = live people). */
+export function presenceCounts(live: readonly GuestView[], index: RsvpIndex): PresenceCounts {
+  const c: PresenceCounts = {
+    yes: 0,
+    no: 0,
+    pending: 0,
+    yesAdults: 0,
+    yesChildren: 0,
+    yesInfants: 0,
+    seats: 0,
+  };
+  for (const g of live) {
+    if (g.deletedAt !== null) continue;
+    const presence = index.get(g.id)?.presence ?? "pending";
+    if (presence === "yes") {
+      c.yes += 1;
+      if (g.category === "adult") c.yesAdults += 1;
+      else if (g.category === "child") c.yesChildren += 1;
+      else c.yesInfants += 1;
+    } else if (presence === "no") c.no += 1;
+    else c.pending += 1;
+  }
+  c.seats = c.yes - c.yesInfants;
+  return c;
+}
+
+export interface DietSummary {
+  /** People who said Sì, infants included. */
+  yesCount: number;
+  /** Of those, how many have at least one preference. */
+  withPrefs: number;
+  /** One row per diet value, in `DIET_OPTIONS` order (0 stays as a row); a person is in each of theirs. */
+  byDiet: { value: string; label: string; names: string[] }[];
+  /** "Allergie o altro": name and text, in list order. */
+  notes: { name: string; text: string }[];
+}
+
+/** Dietary summary of the "yes" among `live` (the R-03 notes are not read: they stay apart). */
+export function dietSummary(live: readonly GuestView[], index: RsvpIndex): DietSummary {
+  const byDiet = DIET_OPTIONS.map((o) => ({
+    value: o.value,
+    label: o.label,
+    names: [] as string[],
+  }));
+  const rows = new Map(byDiet.map((row) => [row.value as string, row]));
+  const out: DietSummary = { yesCount: 0, withPrefs: 0, byDiet, notes: [] };
+  for (const g of live) {
+    const e = index.get(g.id);
+    if (g.deletedAt !== null || e?.presence !== "yes") continue;
+    out.yesCount += 1;
+    if (!hasPreferences(e)) continue;
+    out.withPrefs += 1;
+    const name = fullName(g);
+    for (const value of new Set(e.diet)) rows.get(value)?.names.push(name);
+    if (e.dietNote !== null) out.notes.push({ name, text: e.dietNote });
+  }
+  return out;
+}

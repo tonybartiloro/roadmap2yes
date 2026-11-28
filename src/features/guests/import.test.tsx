@@ -393,7 +393,9 @@ describe("Esporta CSV (AC21)", () => {
     await userEvent.type(screen.getByRole("searchbox"), "Mario");
     await userEvent.click(screen.getByRole("button", { name: "Altro" }));
     expect(
-      screen.getByText("Esporta tutti i 2 invitati, anche se hai dei filtri attivi."),
+      screen.getByText(
+        "Esporta tutti i 2 invitati, anche se hai dei filtri attivi. Presenze non disponibili ora: il file avrà solo l'anagrafica.",
+      ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Esporta CSV" }));
     const [name, content, mime] = mocks.downloadText.mock.calls[0] as [string, string, string];

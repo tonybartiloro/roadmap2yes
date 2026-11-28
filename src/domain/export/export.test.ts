@@ -228,7 +228,13 @@ describe("export (AC42, AC60, plan §10)", () => {
     expect(doc.rsvpResponses[0]).toMatchObject({ guestId: "g1", status: "yes", diet: ["vegan"] });
     expect(doc.rsvpLinks[0]).toMatchObject({ id: "l1", groupId: "gr1", revokedAt: null });
     expect(withRsvp.json).not.toMatch(/token|[0-9a-f]{64}/i);
-    expect(withRsvp.guestsCsv).toBe(bundle.guestsCsv);
+    // AC12: with the answers read, the guests CSV gets the two columns; without, it stays at 8.
+    const rows = withRsvp.guestsCsv.replace("﻿", "").split("\r\n");
+    expect(rows[0]).toBe(
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+    );
+    expect(rows[1]).toMatch(/^Anna;.*;sì;"Vegano; niente noci"$/);
+    expect(bundle.guestsCsv.split("\r\n")[0]).not.toContain("presenza");
   });
 
   it("never contains birth dates, token hashes or codes", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CSV_BOM } from "../export/csv";
-import { guestsToCsv } from "./csv-export";
+import { guestsToCsv, type GuestRsvp } from "./csv-export";
 import {
   decodeCsvBytes,
   detectSeparator,
@@ -567,6 +567,64 @@ describe("limits: 500 rows, 900 KB", () => {
       ok: false,
       code: "too_large",
     });
+  });
+});
+
+describe("RSVP columns of the export are ignored (AC12)", () => {
+  const HEADER10 =
+    "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari";
+
+  it("with the header: same people, values never read, ignoredColumns", () => {
+    const preview = parse(
+      `${HEADER10}\nMario;Rossi;adulto;;;;;ciao;sì;"Vegano; =1+1"\nLuca;;;;;;;;no;`,
+    );
+    expect(preview.hasHeader).toBe(true);
+    expect(preview.ignoredColumns).toBe(true);
+    expect(preview.invalid).toBe(0);
+    const payload = toImportPayload(preview);
+    expect(payload.map((p) => [p.first_name, p.notes])).toEqual([
+      ["Mario", "ciao"],
+      ["Luca", null],
+    ]);
+    expect(JSON.stringify(payload)).not.toContain("Vegano");
+  });
+
+  it("without a header, 10 columns: the 9th and 10th are ignored", () => {
+    const preview = parse("Mario;Rossi;adulto;;;;;ciao;sì;Vegano\nLuca;;;;;;;;no;");
+    expect(preview.hasHeader).toBe(false);
+    expect(preview.ignoredColumns).toBe(true);
+    expect(toImportPayload(preview).map((p) => p.first_name)).toEqual(["Mario", "Luca"]);
+  });
+
+  it("is false for a plain 8-column file, with or without header", () => {
+    expect(parse("nome;cognome\nMario;Rossi").ignoredColumns).toBe(false);
+    expect(parse("Mario;Rossi;adulto;;;;;ciao").ignoredColumns).toBe(false);
+  });
+
+  it("round trip of an export with RSVP data gives the same people", () => {
+    const person = (id: string, firstName: string, notes: string | null = null): Guest => ({
+      id,
+      firstName,
+      lastName: null,
+      category: "adult",
+      side: null,
+      phone: null,
+      email: null,
+      notes,
+      groupId: null,
+      tableId: null,
+      deletedAt: null,
+    });
+    const people = [person("1", "Mario", "ciao"), person("2", "Luca")];
+    const rsvp = new Map<string, GuestRsvp>([
+      ["1", { status: "yes", diet: ["vegan"], dietNote: "=x" }],
+      ["2", { status: "no", diet: [], dietNote: null }],
+    ]);
+    const plain = parse(guestsToCsv(people, [], { a: "Marco", b: "Anna" }));
+    const withRsvp = parse(guestsToCsv(people, [], { a: "Marco", b: "Anna" }, rsvp));
+    expect(toImportPayload(withRsvp)).toEqual(toImportPayload(plain));
+    expect(withRsvp.ignoredColumns).toBe(true);
+    expect(plain.ignoredColumns).toBe(false);
   });
 });
 

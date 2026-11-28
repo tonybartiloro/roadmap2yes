@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
@@ -28,7 +29,8 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 import { toast } from "sonner";
 import { GroupModeDialog, modeConsequence } from "./GroupModeDialog";
 import { LinkSheet } from "./LinkSheet";
-import type { LinkState, Recipient, RsvpLink } from "./view";
+import { QueueSheet } from "./QueueSheet";
+import type { LinkState, Recipient, RsvpLink, RsvpSnapshot } from "./view";
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const URL_ = "https://example.test/rsvp/abc";
@@ -453,5 +455,411 @@ describe("GroupModeDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: /Passa a insieme/ }));
     expect(await screen.findByText("Non ci sono riuscito.")).toBeTruthy();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+});
+
+describe("QueueSheet (AC13)", () => {
+  const NOW = new Date("2027-06-01T10:00:00Z");
+  const group = (id: string, name: string): Recipient => ({
+    kind: "group",
+    id,
+    name,
+    memberIds: [`${id}-1`],
+  });
+  const linkFor = (r: Recipient, extra: Partial<RsvpLink> = {}): RsvpLink => ({
+    id: `link-${r.id}`,
+    groupId: r.id,
+    guestId: null,
+    working: true,
+    revokedAt: null,
+    sharedAt: null,
+    createdAt: "2027-01-01T00:00:00Z",
+    ...extra,
+  });
+  const snap = (links: RsvpLink[], extra: Partial<RsvpSnapshot> = {}): RsvpSnapshot => ({
+    expiresOn: "2027-10-03",
+    links,
+    resendGuestIds: [],
+    responses: [],
+    ...extra,
+  });
+  const rossi = group("g-rossi", "Famiglia Rossi");
+  const bianchi = group("g-bianchi", "Famiglia Bianchi");
+  const verdi = group("g-verdi", "Famiglia Verdi");
+  const ready = [rossi, bianchi, verdi];
+  const readySnap = () => snap(ready.map((r) => linkFor(r)));
+
+  function props(extra: Partial<React.ComponentProps<typeof QueueSheet>> = {}) {
+    const p: React.ComponentProps<typeof QueueSheet> = {
+      recipients: ready,
+      snapshot: readySnap(),
+      dateChosen: true,
+      couple: ["Anna", "Marco"],
+      firstNamesOf: () => ["Mario", "Luca", "Sara", "Eva", "Gigi"],
+      now: NOW,
+      onOpenChange: vi.fn(),
+      ...extra,
+    };
+    return p;
+  }
+  const open = (extra: Partial<React.ComponentProps<typeof QueueSheet>> = {}) =>
+    render(<QueueSheet {...props(extra)} />);
+  const title = (name: string) => screen.getByRole("heading", { name });
+  const counter = () => screen.getAllByRole("status")[1]!;
+  const whatsapp = () => screen.findByRole("link", { name: "WhatsApp" });
+
+  beforeEach(() => {
+    actions.getLinkUrlAction.mockImplementation(async ({ linkId }: { linkId: string }) =>
+      ok({ url: `${URL_}/${linkId}` }),
+    );
+    actions.unmarkSharedAction.mockResolvedValue(ok({ linkId: "x" }));
+  });
+
+  it("starts at the first recipient: title in focus, names, M, two separate status regions", async () => {
+    open();
+    await whatsapp();
+    expect(document.activeElement).toBe(title("Famiglia Rossi"));
+    expect(screen.getByText("Mario, Luca e altre 3 persone")).toBeTruthy();
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    expect(counter().textContent).toBe("Ne restano 3 su 3");
+    // the next URL is loaded ahead, the one after is not
+    expect(actions.getLinkUrlAction).toHaveBeenCalledWith({ linkId: "link-g-rossi" });
+    expect(actions.getLinkUrlAction).toHaveBeenCalledWith({ linkId: "link-g-bianchi" });
+    expect(actions.getLinkUrlAction).not.toHaveBeenCalledWith({ linkId: "link-g-verdi" });
+  });
+
+  it("WhatsApp is first in the tab order, then Copia link, then Salta", async () => {
+    open();
+    await whatsapp();
+    const names = screen
+      .getAllByRole("button")
+      .concat(screen.getAllByRole("link"))
+      .filter((el) => ["WhatsApp", "Copia link", "Salta"].includes(el.textContent ?? ""))
+      .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
+      .map((el) => el.textContent);
+    expect(names).toEqual(["WhatsApp", "Copia link", "Salta"]);
+  });
+
+  it("a mark advances, keeps M, shows 'Appena segnato' and moves the focus (D12)", async () => {
+    open();
+    await userEvent.click(await whatsapp());
+    expect(await screen.findByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
+    expect(actions.markSharedAction).toHaveBeenCalledWith({ linkId: "link-g-rossi" });
+    expect(nav.refresh).toHaveBeenCalled();
+    expect(counter().textContent).toBe("Ne restano 2 su 3");
+    expect(document.activeElement).toBe(title("Famiglia Bianchi"));
+    await waitFor(() =>
+      expect(actions.getLinkUrlAction).toHaveBeenCalledWith({ linkId: "link-g-verdi" }),
+    );
+  });
+
+  it("the strip survives the refresh (the recipient is now 'Condiviso') and has no timer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const view = open();
+      await userEvent.click(await whatsapp());
+      await screen.findByText("Appena segnato: Famiglia Rossi");
+      const refreshed = snap([
+        linkFor(rossi, { sharedAt: "2027-06-01T10:00:00Z" }),
+        linkFor(bianchi),
+        linkFor(verdi),
+      ]);
+      view.rerender(<QueueSheet {...props({ snapshot: refreshed })} />);
+      vi.advanceTimersByTime(60_000);
+      expect(screen.getByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
+      expect(counter().textContent).toBe("Ne restano 2 su 3"); // M and N come from the list
+      expect(title("Famiglia Bianchi")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Annulla takes the mark back and returns to that recipient, focus on the title", async () => {
+    const view = open();
+    await userEvent.click(await whatsapp());
+    await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    expect(actions.unmarkSharedAction).toHaveBeenCalledWith({
+      linkId: "link-g-rossi",
+      previous: PREVIOUS,
+    });
+    await waitFor(() => expect(document.activeElement).toBe(title("Famiglia Rossi")));
+    expect(counter().textContent).toBe("Ne restano 3 su 3");
+    expect(screen.queryByText(/Appena segnato/)).toBeNull();
+    // the stale snapshot still says "Condiviso": the recipient is not skipped for that
+    view.rerender(
+      <QueueSheet
+        {...props({
+          snapshot: snap([
+            linkFor(rossi, { sharedAt: "2027-06-01T10:00:00Z" }),
+            linkFor(bianchi),
+            linkFor(verdi),
+          ]),
+        })}
+      />,
+    );
+    expect(title("Famiglia Rossi")).toBeTruthy();
+    expect(screen.queryByText(/l'ho saltato/)).toBeNull();
+  });
+
+  it("Salta keeps the state and announces the same count; the skipped ones come back after the end", async () => {
+    open();
+    await whatsapp();
+    await userEvent.click(screen.getByRole("button", { name: "Salta" }));
+    expect(counter().textContent).toBe("Ne restano 3 su 3");
+    expect(document.activeElement).toBe(title("Famiglia Bianchi"));
+    expect(actions.markSharedAction).not.toHaveBeenCalled();
+    await userEvent.click(await whatsapp()); // Bianchi marked
+    await userEvent.click(await screen.findByRole("button", { name: "Salta" })); // Verdi skipped
+    const end = await screen.findByRole("heading", { name: "Ne restano 2 che hai saltato" });
+    expect(document.activeElement).toBe(end);
+    expect(screen.getAllByRole("button", { name: "Chiudi" }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "Ricomincia dai saltati" }));
+    expect(document.activeElement).toBe(title("Famiglia Rossi"));
+    expect(counter().textContent).toBe("Ne restano 2 su 3");
+    await userEvent.click(await whatsapp());
+    await userEvent.click(await whatsapp());
+    expect(await screen.findByRole("heading", { name: "Hai mandato tutti i link" })).toBeTruthy();
+  });
+
+  describe("end of the list with dropped recipients (REV-23)", () => {
+    const gone = { ok: false, code: "link_not_working", message: "" };
+
+    it("one dropped: 'Fatto' and the singular line", async () => {
+      actions.markSharedAction.mockResolvedValue(gone);
+      open({ recipients: [rossi], snapshot: snap([linkFor(rossi)]) });
+      await userEvent.click(await whatsapp());
+      expect(await screen.findByRole("heading", { name: "Fatto" })).toBeTruthy();
+      expect(
+        screen.getByText(
+          "1 non si è potuto mandare: il suo link non funziona più o era già condiviso.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Hai mandato tutti i link" })).toBeNull();
+    });
+
+    it("several dropped: the plural line", async () => {
+      actions.markSharedAction.mockResolvedValue(gone);
+      open({
+        recipients: [rossi, bianchi],
+        snapshot: snap([linkFor(rossi), linkFor(bianchi)]),
+      });
+      await userEvent.click(await whatsapp());
+      await userEvent.click(await whatsapp());
+      expect(await screen.findByRole("heading", { name: "Fatto" })).toBeTruthy();
+      expect(
+        screen.getByText(
+          "2 non si sono potuti mandare: il loro link non funziona più o era già condiviso.",
+        ),
+      ).toBeTruthy();
+    });
+
+    it("the line also follows 'Ne resta 1 che hai saltato'", async () => {
+      actions.markSharedAction
+        .mockResolvedValueOnce(gone)
+        .mockResolvedValue(ok({ previous: PREVIOUS }));
+      open({
+        recipients: [rossi, bianchi],
+        snapshot: snap([linkFor(rossi), linkFor(bianchi)]),
+      });
+      await whatsapp();
+      await userEvent.click(screen.getByRole("button", { name: "Salta" })); // Rossi skipped
+      await userEvent.click(await whatsapp()); // Bianchi: dropped
+      expect(
+        await screen.findByRole("heading", { name: "Ne resta 1 che hai saltato" }),
+      ).toBeTruthy();
+      expect(screen.getByText(/^1 non si è potuto mandare:/)).toBeTruthy();
+    });
+  });
+
+  it("a failed mark does not advance and says so", async () => {
+    actions.markSharedAction.mockResolvedValue({ ok: false, code: "x", message: "no" });
+    open();
+    await userEvent.click(await whatsapp());
+    expect(
+      await screen.findByText("Non sono riuscito a segnare il link come condiviso. Riprova."),
+    ).toBeTruthy();
+    expect(title("Famiglia Rossi")).toBeTruthy();
+    expect(counter().textContent).toBe("Ne restano 3 su 3");
+  });
+
+  it("a link that stopped working is skipped with a status message (BR10)", async () => {
+    actions.markSharedAction.mockResolvedValue({
+      ok: false,
+      code: "link_not_working",
+      message: "",
+    });
+    open();
+    await userEvent.click(await whatsapp());
+    expect(
+      await screen.findByText("Il link di Famiglia Rossi non funziona più: l'ho saltato."),
+    ).toBeTruthy();
+    expect(counter().textContent).toContain("Ne restano 2 su 3");
+    expect(nav.refresh).toHaveBeenCalled();
+    expect(title("Famiglia Bianchi")).toBeTruthy();
+  });
+
+  it("the server state of the current recipient wins: not 'Da condividere' any more = skipped", async () => {
+    const view = open();
+    await whatsapp();
+    view.rerender(
+      <QueueSheet
+        {...props({
+          snapshot: snap([linkFor(rossi, { working: false }), linkFor(bianchi), linkFor(verdi)]),
+        })}
+      />,
+    );
+    expect(await screen.findByText(/Il link di Famiglia Rossi non funziona più/)).toBeTruthy();
+    expect(title("Famiglia Bianchi")).toBeTruthy();
+  });
+
+  it("a URL that cannot be prepared has Riprova and Salta, as an alert", async () => {
+    actions.getLinkUrlAction.mockResolvedValueOnce({ ok: false, code: "network", message: "x" });
+    open();
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Non riesco a preparare il link di Famiglia Rossi.",
+    );
+    expect(screen.getByRole("button", { name: "Salta" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await whatsapp()).toBeTruthy();
+  });
+
+  it("the edited message is for ONE recipient and resets on the next", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Modifica il messaggio" }));
+    const box = (await screen.findByLabelText("Messaggio")) as HTMLTextAreaElement;
+    await userEvent.clear(box);
+    await userEvent.type(box, "Ciao a voi");
+    const href = ((await whatsapp()) as HTMLAnchorElement).href;
+    expect(decodeURIComponent(href)).toContain("Ciao a voi");
+    await userEvent.click(screen.getByRole("button", { name: "Salta" }));
+    expect(screen.queryByLabelText("Messaggio")).toBeNull();
+    expect(screen.getByRole("button", { name: "Modifica il messaggio" })).toHaveProperty(
+      "ariaExpanded",
+      "false",
+    );
+    expect(decodeURIComponent(((await whatsapp()) as HTMLAnchorElement).href)).toContain(
+      "Ciao a tutti!",
+    );
+  });
+
+  it("Copia link copies the URL and marks", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Copia link" }));
+    await waitFor(() => expect(actions.markSharedAction).toHaveBeenCalledTimes(1));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${URL_}/link-g-rossi`);
+  });
+
+  describe("step 1 (D11)", () => {
+    const withMissing = () => {
+      const missing = group("g-neri", "Famiglia Neri");
+      const old = group("g-gialli", "Famiglia Gialli");
+      return {
+        missing,
+        old,
+        recipients: [rossi, missing, old, bianchi],
+        snapshot: snap([linkFor(rossi), linkFor(bianchi)], { resendGuestIds: ["g-gialli-1"] }),
+      };
+    };
+
+    it("counts who has no working link, 'Da rimandare' included, and offers both exits", async () => {
+      const { recipients, snapshot } = withMissing();
+      open({ recipients, snapshot, dateChosen: false });
+      expect(screen.getByText(/2 destinatari non hanno un link che funziona\./)).toBeTruthy();
+      expect(screen.getByText(/1 ne aveva uno che non funziona più\./)).toBeTruthy();
+      expect(screen.getByText(/Data da confermare/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Crea i link mancanti (2)" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Continua con quelli pronti (2)" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "WhatsApp" })).toBeNull();
+    });
+
+    it("Crea i link mancanti creates them, then fixes the list from the refreshed snapshot", async () => {
+      const { recipients, snapshot, missing, old } = withMissing();
+      actions.createLinksAction.mockResolvedValue(ok({ created: 2 }));
+      const view = open({ recipients, snapshot });
+      await userEvent.click(screen.getByRole("button", { name: "Crea i link mancanti (2)" }));
+      expect(actions.createLinksAction).toHaveBeenCalledWith({
+        targets: [{ groupId: missing.id }, { groupId: old.id }],
+      });
+      expect(nav.refresh).toHaveBeenCalled();
+      expect(screen.queryByRole("link", { name: "WhatsApp" })).toBeNull(); // not before the refresh
+      view.rerender(
+        <QueueSheet
+          {...props({
+            recipients,
+            snapshot: snap(recipients.map((r) => linkFor(r))),
+          })}
+        />,
+      );
+      await waitFor(() => expect(document.activeElement).toBe(title("Famiglia Rossi")));
+      expect(counter().textContent).toBe("Ne restano 4 su 4");
+      await userEvent.click(await screen.findByRole("button", { name: "Salta" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Salta" }));
+      expect(screen.getByText("Link nuovo: il vecchio non funziona più.")).toBeTruthy();
+    });
+
+    it("an error stays in the step with Riprova", async () => {
+      const { recipients, snapshot } = withMissing();
+      actions.createLinksAction.mockResolvedValueOnce({ ok: false, code: "x", message: "" });
+      open({ recipients, snapshot });
+      await userEvent.click(screen.getByRole("button", { name: "Crea i link mancanti (2)" }));
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Non sono riuscito a crearli tutti.",
+      );
+      expect(screen.getByRole("button", { name: "Riprova" })).toBeTruthy();
+    });
+
+    it("Continua con quelli pronti starts the queue with the ones that are ready", async () => {
+      const { recipients, snapshot } = withMissing();
+      open({ recipients, snapshot });
+      await userEvent.click(screen.getByRole("button", { name: "Continua con quelli pronti (2)" }));
+      expect(actions.createLinksAction).not.toHaveBeenCalled();
+      expect(counter().textContent).toBe("Ne restano 2 su 2");
+      await waitFor(() => expect(document.activeElement).toBe(title("Famiglia Rossi")));
+    });
+
+    it("with nobody ready it is 'Non ora', which closes", async () => {
+      const onOpenChange = vi.fn();
+      open({ recipients: [rossi], snapshot: snap([]), onOpenChange });
+      expect(screen.queryByRole("button", { name: /Continua/ })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Non ora" }));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+  });
+
+  it("with nothing to send says so", () => {
+    open({ snapshot: snap(ready.map((r) => linkFor(r, { sharedAt: "2027-05-01T00:00:00Z" }))) });
+    expect(screen.getByRole("heading", { name: "Non c'è nulla da mandare" })).toBeTruthy();
+    expect(screen.getByText("Tutti hanno già ricevuto il loro link.")).toBeTruthy();
+  });
+
+  it("after the expiry everything is off, with the reason", () => {
+    open({
+      snapshot: snap(
+        ready.map((r) => linkFor(r)),
+        { expiresOn: "2027-05-01" },
+      ),
+    });
+    expect(screen.getByText("I link sono scaduti: sposta la data per riattivarli.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Salta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Crea/ })).toBeNull();
+  });
+
+  it("gives the focus back to the opener when it closes (PR #7)", async () => {
+    function Host() {
+      const [on, setOn] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOn(true)}>Invia i link</button>
+          {on ? <QueueSheet {...props({ onOpenChange: () => setOn(false) })} /> : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const opener = screen.getByRole("button", { name: "Invia i link" });
+    await userEvent.click(opener);
+    await whatsapp();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });

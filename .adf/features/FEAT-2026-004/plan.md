@@ -225,7 +225,7 @@ Tutte accolte (QA 17, designer 13, PO 7; riepilogo in `log.md`), integrate nelle
 | 2026-11-28 | T8: "Copia link" copia solo l'URL (il messaggio va con Condividi/WhatsApp); modalità del gruppo = conferma del passaggio all'altra modalità, non scelta a due opzioni; il tocco su WhatsApp segna "Condiviso il". T9: + `src/features/guests/GuestList.tsx` (costruisce le props di `GuestRow`/`GroupHeader`) e `src/features/rsvp/CreateAllDialog.tsx`; avviso "data non scelta" solo sulla data (nessun segnale della location nello snapshot) | Etichetta "link"; testo delle conseguenze copre i due sensi; unico punto in cui nascono le props della lista | coordinatore |
 
 ## Outcome
-Stato prima del merge (F5, in attesa di Gate C).
+In produzione dal 2026-11-28: Gate C approvato dallo sviluppatore; PR #6 unita con squash (6a3044b); `migrate.yml` ha applicato le due migrazioni RSVP; deploy Vercel di produzione Ready su 6a3044b; controlli post-deploy 1-7 superati (1 e 4 dal release-manager, 2, 3, 5, 6 e 7 dallo sviluppatore con un invitato finto poi eliminato). Feature chiusa nella F0 di FEAT-2026-005.
 
 **Costruito, per step**
 - S1 Dati: migrazioni `20261203100000_rsvp.sql` e `20261203200000_rsvp_public.sql` (tabelle `rsvp_*`, `rsvp_mode`, RPC coppia e pubbliche, `undo_guest_import` più stretta), seed locale.
@@ -238,6 +238,4 @@ Stato prima del merge (F5, in attesa di Gate C).
 
 **Documenti**: `docs/functional/conferme-di-presenza.md`, `docs/technical/sicurezza.md`, `ambienti-e-rilascio.md`, ADR-0002 e ADR-0003.
 
-**Follow-up**: cancellazione massiva dei link (R-07); DES-63 nomi lunghi di gruppo/tavolo a 768 px (R-03); ordine del saluto WhatsApp a parità di cognome; DES-62 padding; DES-54 (Annulla del toast a 24 px) e focus di `ConfirmDialog` in sessione separata; QA-24 (comando e2e in `.adf/project.md`, serve il sì dello sviluppatore).
-
-**In sospeso**: Gate C; prove su dispositivi veri (link da WhatsApp su iOS e Android, Safari, Condividi da iPhone); `RSVP_LINK_SECRET` in Vercel (Production e Preview, valori diversi) prima del merge; controlli post-deploy 1-7.
+**Follow-up**: cancellazione massiva dei link (R-07); DES-63 nomi lunghi di gruppo/tavolo a 768 px (R-03); ordine del saluto WhatsApp a parità di cognome; DES-62 padding. Fatti a parte: DES-54 (Annulla del toast a 44 px) e focus di ritorno dei dialoghi con la PR #7 (15a45b0); QA-24 (comando e2e con `E2E_ALL_SERVERS=1`) approvato dallo sviluppatore, nella PR #8.

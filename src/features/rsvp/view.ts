@@ -52,7 +52,7 @@ export interface Recipient {
   memberIds: string[];
 }
 
-const fullName = (g: Pick<GuestView, "firstName" | "lastName">): string =>
+export const fullName = (g: Pick<GuestView, "firstName" | "lastName">): string =>
   [g.firstName, g.lastName].filter(Boolean).join(" ");
 
 /**
@@ -89,13 +89,40 @@ export function recipientsOf(
 
 /** The link of a recipient that is not revoked (at most one: AC7), working or not. */
 export function linkOf(recipient: Recipient, links: readonly RsvpLink[]): RsvpLink | null {
-  return (
-    links.find(
-      (l) =>
-        l.revokedAt === null &&
-        (recipient.kind === "group" ? l.groupId === recipient.id : l.guestId === recipient.id),
-    ) ?? null
-  );
+  const index = linkIndexOf(links);
+  return (recipient.kind === "group" ? index.byGroup : index.byGuest).get(recipient.id) ?? null;
+}
+
+interface LinkIndex {
+  byGroup: Map<string, RsvpLink>;
+  byGuest: Map<string, RsvpLink>;
+}
+const linkIndexes = new WeakMap<readonly RsvpLink[], LinkIndex>();
+
+/** Non-revoked links by group and by guest, first one wins (as `find` did); built once per array. Arrays are treated as immutable: a changed list is a new array. */
+function linkIndexOf(links: readonly RsvpLink[]): LinkIndex {
+  let index = linkIndexes.get(links);
+  if (!index) {
+    index = { byGroup: new Map(), byGuest: new Map() };
+    for (const l of links) {
+      if (l.revokedAt !== null) continue;
+      if (l.groupId !== null && !index.byGroup.has(l.groupId)) index.byGroup.set(l.groupId, l);
+      if (l.guestId !== null && !index.byGuest.has(l.guestId)) index.byGuest.set(l.guestId, l);
+    }
+    linkIndexes.set(links, index);
+  }
+  return index;
+}
+
+/** Resend ids as a Set, cached per array (arrays are treated as immutable: a changed list is a new one). */
+const resendSets = new WeakMap<readonly string[], ReadonlySet<string>>();
+function resendSetOf(ids: readonly string[]): ReadonlySet<string> {
+  let set = resendSets.get(ids);
+  if (!set) {
+    set = new Set(ids);
+    resendSets.set(ids, set);
+  }
+  return set;
 }
 
 // ---------------------------------------------------------------- link state
@@ -124,7 +151,8 @@ export function linkState(recipient: Recipient, snapshot: RsvpSnapshot, now: Dat
   if (link?.working) {
     return link.sharedAt ? { kind: "shared", sharedAt: link.sharedAt } : { kind: "to_share" };
   }
-  const resend = recipient.memberIds.filter((id) => snapshot.resendGuestIds.includes(id));
+  const resendSet = resendSetOf(snapshot.resendGuestIds);
+  const resend = recipient.memberIds.filter((id) => resendSet.has(id));
   if (resend.length > 0) return { kind: "resend", guestIds: resend };
   return { kind: "none" };
 }
@@ -153,8 +181,25 @@ export function linkStateText(state: LinkState): string {
 
 // ---------------------------------------------------------------- presence
 
+const responseMaps = new WeakMap<readonly RsvpResponse[], Map<string, RsvpResponse>>();
+
+/** Responses by person, built once per array (the first of a person wins, as `find` did).
+ * Arrays are treated as immutable: a changed list is a new array. */
+export function responsesById(
+  responses: readonly RsvpResponse[],
+): ReadonlyMap<string, RsvpResponse> {
+  let map = responseMaps.get(responses);
+  if (!map) {
+    map = new Map();
+    for (const r of responses) if (!map.has(r.guestId)) map.set(r.guestId, r);
+    responseMaps.set(responses, map);
+  }
+  return map;
+}
+
+/** O(1) after the first call on an array: no scan of the responses. */
 export function presenceOf(guestId: string, responses: readonly RsvpResponse[]): Presence {
-  return responses.find((r) => r.guestId === guestId)?.status ?? "pending";
+  return responsesById(responses).get(guestId)?.status ?? "pending";
 }
 
 /** "2 sì · 1 in attesa" (zeros left out; "" for nobody). */

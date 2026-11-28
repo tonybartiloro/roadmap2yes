@@ -17,6 +17,8 @@ import {
   addRsvpLink,
   addTask,
   romeDate,
+  seedQueueRecipients,
+  seedRsvpTools,
   seedWedding,
 } from "./support/seed";
 
@@ -67,7 +69,7 @@ test("the Percorso at 390 px: phases, filters and a task sheet", async ({ page }
   const viewport = page.viewportSize()!;
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
 
-  await page.getByTestId("filters-button").click();
+  await page.getByTestId("filters-button").filter({ visible: true }).click();
   await expect(page.getByTestId("filters-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await page
@@ -146,6 +148,93 @@ test("RSVP: the link sheet of Invitati opens and loads the link without errors",
     /^https:\/\/wa\.me\/\?text=/,
   );
   await expect(sheet.getByRole("button", { name: "Nuovo link" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+/**
+ * FEAT-2026-005 T6 (AC1, AC2, AC8, AC13): the couple's tools on the engine of an iPhone. The clipboard
+ * is NOT exercised (Playwright WebKit does not grant it; real device at Gate C). What decides on iOS:
+ * the card toggles, the summary, and the queue's taps without an `await` before them.
+ */
+test("RSVP tools: the Presenze card filters, the dietary summary opens, the sheets fit", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  await seedRsvpTools(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/invitati");
+  await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+  const card = page.getByTestId("presence-card").filter({ visible: true });
+  await expect(card).toContainText(/9 adulti\s*·\s*2 bambini\s*·\s*1 neonato\s*·\s*11 posti/);
+  await card.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+  await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
+    "12 di 42 persone",
+  );
+  await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
+  await expect(page.getByText("4 persone su 12 con preferenze")).toBeVisible();
+  await page.getByRole("button", { name: "Mostra nell'elenco" }).click();
+  await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
+    "4 di 42 persone",
+  );
+  await page.getByTestId("filters-button").filter({ visible: true }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
+  // design 1.2: "Mostra N" always at the bottom and visible
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Mostra 4 persone" }),
+  ).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
+test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Condividi' only where Web Share exists", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const { recipients } = await seedQueueRecipients(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/invitati");
+  await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Invia i link/ })
+    .click();
+  const queue = page.getByRole("dialog", { name: "Invia i link" });
+  const heading = queue.getByRole("heading", { level: 3 });
+  const counter = queue.getByText(/^Ne (resta|restano) \d+ su \d+$/);
+  await expect(counter).toHaveText("Ne restano 3 su 3");
+  await expect(queue.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
+    "href",
+    /^https:\/\/wa\.me\/\?text=/,
+  );
+  const hasShare = await page.evaluate(() => "share" in navigator);
+  await expect(queue.getByRole("button", { name: "Condividi" })).toHaveCount(hasShare ? 1 : 0);
+
+  const first = await heading.innerText();
+  await queue.getByRole("button", { name: "Salta" }).click();
+  await expect(counter).toHaveText("Ne restano 3 su 3");
+  await expect(heading).not.toHaveText(first);
+  const second = await heading.innerText();
+  const [popup] = await Promise.all([
+    context.waitForEvent("page"),
+    queue.getByRole("link", { name: "WhatsApp" }).click(),
+  ]);
+  await popup.close();
+  await expect(queue.getByText(`Appena segnato: ${second}`)).toBeVisible();
+  await expect(counter).toHaveText("Ne restano 2 su 3");
+  const shared = await serviceClient()
+    .from("rsvp_links")
+    .select("shared_at")
+    .eq("id", recipients.find((r) => r.name === second)!.link.linkId)
+    .single();
+  expect(shared.data?.shared_at).not.toBeNull();
   expect(problems).toEqual([]);
 });
 

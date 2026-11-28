@@ -3,7 +3,12 @@
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { guestsToCsv } from "@/domain/guests/csv-export";
-import type { PartnerNames } from "@/domain/guests/csv-export";
+import {
+  RSVP_INCLUDED,
+  RSVP_UNAVAILABLE,
+  type GuestRsvp,
+  type PartnerNames,
+} from "@/domain/guests/csv-export";
 import { todayInRome } from "@/lib/dates/plain-date";
 import { downloadText } from "@/features/export/download";
 import type { GroupView, GuestView } from "./data";
@@ -22,9 +27,11 @@ export function exportMenuAction(
   live: readonly GuestView[],
   groups: readonly GroupView[],
   names: PartnerNames,
+  rsvp?: ReadonlyMap<string, GuestRsvp>,
   now: () => Date = () => new Date(),
 ): MenuAction {
   const count = live.length;
+  const dataNote = rsvp ? RSVP_INCLUDED : RSVP_UNAVAILABLE;
   return {
     label: "Esporta CSV",
     icon: <Download aria-hidden />,
@@ -32,10 +39,10 @@ export function exportMenuAction(
     description:
       count === 0
         ? "Nessun invitato da esportare."
-        : `Esporta tutti i ${count} invitati, anche se hai dei filtri attivi.`,
+        : `Esporta tutti i ${count} invitati, anche se hai dei filtri attivi. ${dataNote}`,
     onSelect: () => {
       try {
-        const csv = guestsToCsv(live, groups, names);
+        const csv = guestsToCsv(live, groups, names, rsvp);
         const name = guestsCsvFileName(todayInRome(now()));
         downloadText(name, csv, "text/csv;charset=utf-8");
         toast(`File salvato: ${name}`);

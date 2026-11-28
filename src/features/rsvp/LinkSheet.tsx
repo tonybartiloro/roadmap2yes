@@ -33,10 +33,10 @@ import {
   STALE_MESSAGE,
   type SharedPrevious,
 } from "./constants";
+import { DATE_NOT_CHOSEN, ShareActions } from "./ShareActions";
 import {
   formatSharedDay,
   linkStateText,
-  whatsappHref,
   whatsappText,
   type LinkState,
   type Recipient,
@@ -108,7 +108,6 @@ export function LinkSheet({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [edited, setEdited] = useState<string | null>(null);
-  const [copyFailed, setCopyFailed] = useState(false);
   const [revokedId, setRevokedId] = useState<string | null>(null);
   const [retiredId, setRetiredId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -221,31 +220,6 @@ export function LinkSheet({
     router.refresh();
   }
 
-  async function copy() {
-    setError(null);
-    setCopyFailed(false);
-    try {
-      await navigator.clipboard.writeText(url ?? "");
-    } catch {
-      setCopyFailed(true); // the URL stays in a selectable field; nothing is marked
-      return;
-    }
-    await mark("Link copiato");
-  }
-
-  async function share() {
-    setError(null);
-    try {
-      await navigator.share({ text: message });
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setError("Non sono riuscito ad aprire la condivisione. Prova con Copia link.");
-      }
-      return;
-    }
-    await mark("Link condiviso");
-  }
-
   async function run(work: () => Promise<{ ok: boolean; code?: string; message?: string }>) {
     setError(null);
     setBusy(true);
@@ -294,7 +268,6 @@ export function LinkSheet({
 
   const canCreate = canWrite && !expired && !working && !retiring;
   const canManage = canWrite && !expired && linkId !== null;
-  const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
   return (
     <>
@@ -325,7 +298,7 @@ export function LinkSheet({
 
           {!dateChosen ? (
             <p role="note" className="border-border rounded-md border p-3 text-base">
-              La data non è ancora decisa: chi apre il link vedrà &quot;Data da confermare&quot;.
+              {DATE_NOT_CHOSEN}
             </p>
           ) : null}
           {state.kind === "resend" ? (
@@ -405,47 +378,7 @@ export function LinkSheet({
               <p id="link-message-help" className="text-muted-foreground text-sm">
                 Copia link copia solo il link. Il messaggio parte con Condividi e WhatsApp.
               </p>
-              <div className="flex flex-col gap-2">
-                <Button type="button" className="min-h-11" onClick={() => void copy()}>
-                  Copia link
-                </Button>
-                {canShare ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => void share()}
-                  >
-                    Condividi
-                  </Button>
-                ) : null}
-                <Button asChild variant="outline" className="min-h-11">
-                  <a
-                    href={whatsappHref(message)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => void mark("Aperto in WhatsApp")}
-                  >
-                    WhatsApp
-                  </a>
-                </Button>
-              </div>
-              {copyFailed ? (
-                <div className="flex flex-col gap-2">
-                  <p role="alert" className="text-destructive text-base">
-                    Non sono riuscito a copiare. Selezionalo e copialo da qui.
-                  </p>
-                  <input
-                    readOnly
-                    aria-label="Indirizzo del link"
-                    value={url}
-                    spellCheck={false}
-                    autoComplete="off"
-                    onFocus={(event) => event.currentTarget.select()}
-                    className="border-input bg-background w-full rounded-md border p-3 text-base"
-                  />
-                </div>
-              ) : null}
+              <ShareActions url={url} message={message} onShared={mark} onError={setError} />
             </div>
           ) : null}
 

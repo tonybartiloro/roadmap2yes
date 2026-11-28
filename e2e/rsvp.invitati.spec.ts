@@ -82,7 +82,7 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   const w = await start(); // no date chosen: the sheet warns about it
   const { group } = await family(w);
   await open(page, w);
-  await expect(page.getByText("Nessun link")).toBeVisible();
+  await expect(page.getByTestId("guest-group").getByText("Nessun link")).toBeVisible();
 
   await page.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
   const link = sheet(page);

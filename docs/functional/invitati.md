@@ -4,7 +4,7 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 
 ## Riepilogo
 
-In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**.
+In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto il riepilogo (con **Per lato**) c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, sotto ancora, il **Riepilogo alimentare**.
 
 - Il totale è adulti + bambini + neonati. Un neonato è un bambino da 0 a 2 anni: conta nel totale e ha un conteggio suo.
 - **Per lato** (comprimibile) mostra gli stessi quattro numeri per il partner A, il partner B, "Entrambi" e "Non indicato".
@@ -51,6 +51,25 @@ Ogni gruppo "insieme" e ogni persona senza gruppo ha una riga per il link, con l
 
 Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta, in sola lettura.
 
+### Scheda Presenze
+
+La scheda **Presenze** mostra quanti hanno detto **Sì**, **No** e **In attesa**. I numeri valgono per l'intera lista, anche con i filtri attivi. Le persone eliminate non contano mai.
+
+- Toccando **Sì**, **No** o **In attesa** filtri la lista. Toccando di nuovo il filtro attivo lo togli. Lo zero è solo testo, non un pulsante.
+- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì ma non occupano posto. Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
+- Se non hai ancora mandato nessun link, la scheda dice "Non hai ancora mandato nessun link" con **Invia i link**, che apre la coda (vedi [Conferme di presenza](conferme-di-presenza.md)). Chi ha solo il permesso di lettura vede i numeri, senza il pulsante.
+
+### Riepilogo alimentare
+
+Il **Riepilogo alimentare** è chiuso finché non lo apri. Conta solo le persone che vengono, neonati compresi: per esempio "9 persone su 30 con preferenze".
+
+- Per ogni voce (vegetariano, vegano, senza glutine, senza lattosio) vedi quante persone sono. Aprendo la voce trovi i loro nomi. Una persona compare in ogni sua voce.
+- **Allergie o altro** elenca nome e testo, fino a 200 caratteri.
+- Le note degli invitati non entrano nel riepilogo: restano nelle loro schede.
+- **Mostra nell'elenco** applica il filtro **Con preferenze alimentari**.
+
+Le preferenze alimentari possono essere dati sulla salute. Il riepilogo non si ricorda tra una sessione e l'altra.
+
 ## Liste lunghe
 
 Con più di 100 righe la lista ne mostra 100 alla volta, con **Mostra altre 100 (ne restano 740)**. I gruppi con molte persone sono chiusi di default: tocca il titolo per aprirli. Non c'è nessun tetto al numero di invitati e nessuna persona sparisce in silenzio: i conteggi restano sempre sul totale.
@@ -59,6 +78,7 @@ Con più di 100 righe la lista ne mostra 100 alla volta, con **Mostra altre 100 
 
 - La **ricerca** trova per nome e cognome.
 - **Filtri (n)** apre un pannello con il lato, il gruppo, il tipo (adulto, bambino, neonato) e **Senza gruppo**. Il numero tra parentesi dice quanti filtri sono attivi.
+- Quando le risposte alla presenza sono visibili, il pannello ha anche la sezione **Risposte**: **Presenza** (Tutti, Sì, No, In attesa), **Con preferenze alimentari** (solo chi viene) e **Link** (Nessun link, Da condividere, Condiviso, Da rimandare, Scaduto). Si combinano con gli altri filtri e contano nel numero tra parentesi.
 - Ogni filtro attivo diventa un chip con **Rimuovi filtro**. **Azzera filtri** li toglie tutti.
 - Con ricerca o filtri la lista diventa piatta e in ordine alfabetico, e su ogni riga c'è il gruppo.
 - Se non c'è nessuno, leggi "Nessun invitato con questi filtri", con **Azzera filtri**.
@@ -110,6 +130,7 @@ I tavoli sono facoltativi. La scheda **Tavoli**, accanto a Persone, è sempre vi
    - **Tipo**: adulto (se lasci vuoto), bambino, neonato.
    - **Lato**: il nome del partner A, il nome del partner B, `A`, `B`, `entrambi`, oppure vuoto. Vale anche senza distinzione tra maiuscole e minuscole.
    - **Gruppo**: se esiste già un gruppo con lo stesso nome lo riusa, altrimenti lo crea.
+   - **Presenza** e **preferenze alimentari**: se il file le contiene (per esempio un file esportato da qui), le due colonne vengono ignorate e l'anteprima lo dice. Le risposte si cambiano solo dall'app: reimportare non crea né cambia nessuna risposta.
    - Puoi importare fino a **500 righe** per volta, e il file non può superare circa 900 KB.
    - **File Excel e Windows**: il file può essere in UTF-8 oppure in Windows-1252, che è quello che Excel su Windows salva di solito, quindi "Niccolò" resta corretto. Non si importano i file `.xlsx`: in Excel scegli "CSV" o "CSV UTF-8".
    - **Scarica un modello** ti dà un file CSV vuoto con le colonne giuste.
@@ -123,12 +144,12 @@ Subito dopo compare il messaggio "38 invitati importati" con **Annulla importazi
 
 ## Esportare gli invitati
 
-**Esporta CSV** è nel menu **Altro** e in **Opzioni > Esporta**, dove si chiama "Invitati (CSV)". Il file ha le stesse colonne dell'importazione, quindi reimportandolo ottieni gli stessi dati.
+**Esporta CSV** è nel menu **Altro** e in **Opzioni > Esporta**, dove si chiama "Invitati (CSV)". Il file ha le stesse colonne dell'importazione, quindi reimportandolo ottieni gli stessi dati. Quando le risposte sono lette, in fondo ci sono anche **presenza** (sì, no, vuoto = in attesa) e **preferenze alimentari**: l'importazione le ignora.
 
-- Esporta sempre **tutti gli invitati vivi**, anche con i filtri attivi. Il testo lo dice: "Esporta tutti i 42 invitati, anche se hai dei filtri attivi. Gli eliminati non sono inclusi."
+- Esporta sempre **tutti gli invitati vivi**, anche con i filtri attivi. Il menu lo dice: "Esporta tutti i 42 invitati, anche se hai dei filtri attivi." Subito dopo: "Include presenze e preferenze alimentari: custodiscilo con cura." Se le risposte non si leggono, la frase è "Presenze non disponibili ora: il file avrà solo l'anagrafica."
 - Gli eliminati di recente non entrano nel file.
 - Se non c'è nessun invitato, il pulsante è disattivato con "Nessun invitato da esportare".
-- Il file contiene nomi, telefoni, email e note: conservalo come un documento privato.
+- Il file contiene nomi, telefoni, email, note, presenze e preferenze alimentari: custodiscilo con cura, come un documento privato. Le preferenze possono essere dati sulla salute.
 
 Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati definitivamente: l'app non lo può cancellare. Vedi [Esportazione](esportazione.md).
 
@@ -139,3 +160,4 @@ Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati de
 | 2026-11-25 | FEAT-2026-003 | Prima stesura della parte Persone (S1): aggiunta, famiglie, filtri, azioni di massa, eliminazione e ripristino |
 | 2026-11-25 | FEAT-2026-003 | Tavoli, importazione ed esportazione CSV (S2 e S3), con la sezione Tavoli in Eliminati di recente |
 | 2026-11-28 | FEAT-2026-004 | Presenze e link per persona e gruppo; Annulla importazione non tocca chi ha risposto o ha un link; Elimina definitivamente cancella risposte e link |
+| 2026-11-28 | FEAT-2026-005 | PR1: scheda Presenze, filtri Risposte, riepilogo alimentare, coda Invia i link; CSV con presenza e preferenze alimentari, ignorate all'importazione |

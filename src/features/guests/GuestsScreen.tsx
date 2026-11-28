@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckSquare,
   History,
   Link2,
   Plus,
+  Send,
   TriangleAlert,
   Upload,
   UserPlus,
@@ -32,7 +33,11 @@ import {
 } from "@/domain/guests";
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
 import { GroupModeDialog } from "@/features/rsvp/GroupModeDialog";
+import { DietSummary } from "@/features/rsvp/DietSummary";
 import { LinkSheet } from "@/features/rsvp/LinkSheet";
+import { PresenceCard } from "@/features/rsvp/PresenceCard";
+import { QueueSheet } from "@/features/rsvp/QueueSheet";
+import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
 import {
   createAllTargets,
   linkOf,
@@ -77,6 +82,25 @@ import {
 
 const MENU_ID = "guests-menu";
 
+/** The recipients in the order of the list on screen (groups by name, then loose people). */
+function queueOrder(
+  recipients: readonly Recipient[],
+  live: readonly GuestView[],
+  groups: readonly GroupView[],
+): Recipient[] {
+  const byId = new Map(recipients.map((r) => [`${r.kind}:${r.id}`, r]));
+  const out: Recipient[] = [];
+  for (const section of buildSections(live, groups, false)) {
+    const group = section.id ? byId.get(`group:${section.id}`) : undefined;
+    if (group) out.push(group);
+    for (const member of section.members) {
+      const own = byId.get(`guest:${member.id}`);
+      if (own) out.push(own);
+    }
+  }
+  return out;
+}
+
 type Sheet_ =
   | { kind: "guest"; guest: GuestView | null; groupId: string | null }
   | { kind: "family" }
@@ -88,6 +112,7 @@ type Sheet_ =
   | { kind: "link"; recipient: { kind: "group" | "guest"; id: string } }
   | { kind: "mode"; groupId: string }
   | { kind: "createAll" }
+  | { kind: "queue" }
   | null;
 
 /** What the couple-side RSVP needs from the page; absent while the schema is not migrated. */
@@ -126,6 +151,7 @@ export function GuestsScreen({
   const router = useRouter();
   const names = importNames ?? partners;
   const actions = useGuestActions();
+  const filtersButton = useRef<HTMLButtonElement>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
   const [list, setList] = useState<ListState>({ shown: {}, open: {} });
   const [selecting, setSelecting] = useState(false);
@@ -153,11 +179,51 @@ export function GuestsScreen({
     [hasTables, liveTables],
   );
   const [tab, setTab] = useState<"people" | "tables">("people");
-  const filtered = useMemo(
-    () => filterGuests(live, effective, { groups, tables }),
-    [live, effective, groups, tables],
+  const rsvpNow = useMemo(() => (rsvp ? new Date(rsvp.now) : null), [rsvp]);
+  const model = useMemo(
+    () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
+    [rsvp, rsvpNow, live, groups],
   );
-  const filtering = hasActiveFilters(effective);
+  // R-07: one index per person feeds the Presenze card, the dietary summary and the RSVP filters.
+  const rsvpIndex = useMemo(
+    () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow) : null),
+    [rsvp, rsvpNow, model],
+  );
+  const lookup = useMemo(() => (rsvpIndex ? rsvpLookup(rsvpIndex) : null), [rsvpIndex]);
+  const counts = useMemo(
+    () => (rsvpIndex ? presenceCounts(live, rsvpIndex) : null),
+    [live, rsvpIndex],
+  );
+  const diet = useMemo(() => (rsvpIndex ? dietSummary(live, rsvpIndex) : null), [live, rsvpIndex]);
+  const filtered = useMemo(
+    () => filterGuests(live, effective, { groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
+    [live, effective, groups, tables, lookup],
+  );
+  // The queue's order and first names: built once while the queue is open, never per render.
+  const queueOpen = sheet?.kind === "queue";
+  const queue = useMemo(() => {
+    if (!queueOpen || !model) return null;
+    const byId = new Map(live.map((g) => [g.id, g.firstName]));
+    return {
+      recipients: queueOrder(model.recipients, live, groups),
+      firstNamesOf: (recipient: Recipient) =>
+        recipient.memberIds.map((id) => byId.get(id)).filter((n): n is string => n !== undefined),
+    };
+  }, [queueOpen, model, live, groups]);
+  // The CSV carries presence and preferences only when the RSVP data was read (P10).
+  const csvRsvp = useMemo(
+    () =>
+      rsvp
+        ? new Map(
+            rsvp.snapshot.responses.map((r) => [
+              r.guestId,
+              { status: r.status, diet: r.diet, dietNote: r.dietNote },
+            ]),
+          )
+        : undefined,
+    [rsvp],
+  );
+  const filtering = hasActiveFilters(effective, rsvp !== undefined);
   const total = useMemo(() => countGuests(live), [live]);
   const shownCounts = useMemo(() => countGuests(filtered), [filtered]);
   // The flat list (search or filters) is alphabetical like the groups, not in query order (DES-01).
@@ -180,13 +246,9 @@ export function GuestsScreen({
     guests.filter((g) => g.deletedAt).length +
     groups.filter((g) => g.deletedAt).length +
     tables.filter((t) => t.deletedAt).length;
-  const rsvpNow = useMemo(() => (rsvp ? new Date(rsvp.now) : null), [rsvp]);
-  const model = useMemo(
-    () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
-    [rsvp, rsvpNow, live, groups],
-  );
   const createAll =
     rsvp && rsvpNow && model ? createAllTargets(model.recipients, rsvp.snapshot, rsvpNow) : null;
+  const queueExpired = createAll?.disabled ?? false;
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
 
@@ -289,7 +351,7 @@ export function GuestsScreen({
       icon: <Upload aria-hidden />,
       onSelect: () => setSheet({ kind: "import" }),
     },
-    exportMenuAction(live, groups, names),
+    exportMenuAction(live, groups, names, csvRsvp),
     ...(rsvp?.canWrite && createAll
       ? [
           {
@@ -302,6 +364,15 @@ export function GuestsScreen({
                 ? { description: "Tutti hanno già un link." }
                 : {}),
             onSelect: () => setSheet({ kind: "createAll" }),
+          },
+          {
+            label: "Invia i link",
+            icon: <Send aria-hidden />,
+            disabled: queueExpired,
+            ...(queueExpired
+              ? { description: "I link sono scaduti: sposta la data per riattivarli." }
+              : {}),
+            onSelect: () => setSheet({ kind: "queue" }),
           },
         ]
       : []),
@@ -479,6 +550,22 @@ export function GuestsScreen({
                   ) : null
                 }
               />
+              {counts && rsvp ? (
+                <PresenceCard
+                  counts={counts}
+                  hasLinks={rsvp.snapshot.links.some((l) => l.revokedAt === null)}
+                  presence={visible.presence}
+                  onPresenceChange={(presence) => setFilters({ ...filters, presence })}
+                  {...(rsvp.canWrite ? { onSendLinks: () => setSheet({ kind: "queue" }) } : {})}
+                />
+              ) : null}
+              {diet ? (
+                <DietSummary
+                  summary={diet}
+                  onShowInList={() => setFilters({ ...filters, withDiet: true })}
+                  inList={filters.withDiet}
+                />
+              ) : null}
               {rsvp && !rsvp.canWrite ? (
                 <p className="text-muted-foreground text-base">Serve il permesso di modifica.</p>
               ) : null}
@@ -503,6 +590,8 @@ export function GuestsScreen({
                   tables={liveTables}
                   partners={partners}
                   matchCount={filtered.length}
+                  rsvp={rsvp !== undefined}
+                  triggerRef={filtersButton}
                 />
                 <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
               </div>
@@ -512,6 +601,7 @@ export function GuestsScreen({
                 tables={liveTables}
                 partners={partners}
                 onChange={setFilters}
+                returnFocus={filtersButton}
               />
 
               {filtered.length === 0 ? (
@@ -708,6 +798,16 @@ export function GuestsScreen({
       ) : null}
       {linkSheet ? (
         <LinkSheet key={linkSheet.recipient.id} {...linkSheet} onOpenChange={closeSheet} />
+      ) : null}
+      {rsvp && queue ? (
+        <QueueSheet
+          recipients={queue.recipients}
+          snapshot={rsvp.snapshot}
+          dateChosen={rsvp.snapshot.expiresOn !== null}
+          couple={rsvp.couple}
+          firstNamesOf={queue.firstNamesOf}
+          onOpenChange={closeSheet}
+        />
       ) : null}
       {modeDialog && modeGroup ? (
         <GroupModeDialog key={modeGroup.id} {...modeDialog} onOpenChange={closeSheet} />

@@ -1,6 +1,6 @@
 import { CATEGORY_LABELS } from "@/content/milestones/categories";
 import { budgetTotals, itemAgreedCents, itemPaidCents } from "@/domain/budget/totals";
-import { guestsToCsv } from "@/domain/guests/csv-export";
+import { guestsToCsv, type GuestRsvp } from "@/domain/guests/csv-export";
 import { displayName } from "@/lib/display-name";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import { formatCentsPlain } from "@/lib/money";
@@ -156,7 +156,18 @@ function guestsCsvOf(input: ExportInput): string {
       ) || null
     );
   };
-  return guestsToCsv(input.guests, input.guestGroups, { a: nameOf("A"), b: nameOf("B") });
+  // Present (even empty) = the answers were read: 10 columns. Absent = 8 columns (P10).
+  const rsvp = input.rsvpResponses
+    ? new Map<string, GuestRsvp>(
+        input.rsvpResponses.flatMap((r) =>
+          // an unknown status word reads as "no answer" (empty cells), never as a guess
+          r.status === "yes" || r.status === "no"
+            ? [[r.guestId, { status: r.status, diet: r.diet, dietNote: r.dietNote }] as const]
+            : [],
+        ),
+      )
+    : undefined;
+  return guestsToCsv(input.guests, input.guestGroups, { a: nameOf("A"), b: nameOf("B") }, rsvp);
 }
 
 /** JSON document with every wedding datum (plan §10). `now` only stamps `exportedAt`. */

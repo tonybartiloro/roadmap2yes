@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -15,12 +16,27 @@ import {
   NO_FILTERS,
   type GuestCategory,
   type GuestFilters,
+  type RsvpLinkFilter,
+  type RsvpPresenceFilter,
   type SideKey,
 } from "@/domain/guests";
 import type { GroupView, TableView } from "./data";
 import { sideText, type PartnerNames } from "./view";
 
 const ALL = "all";
+
+const PRESENCE_OPTIONS: readonly { value: RsvpPresenceFilter; label: string }[] = [
+  { value: "yes", label: "Sì" },
+  { value: "no", label: "No" },
+  { value: "pending", label: "In attesa" },
+];
+const LINK_OPTIONS: readonly { value: RsvpLinkFilter; label: string }[] = [
+  { value: "none", label: "Nessun link" },
+  { value: "to_share", label: "Da condividere" },
+  { value: "shared", label: "Condiviso" },
+  { value: "resend", label: "Da rimandare" },
+  { value: "expired", label: "Scaduto" },
+];
 
 function RadioRow<T extends string>({
   label,
@@ -65,13 +81,19 @@ export function FilterChips({
   tables = [],
   partners,
   onChange,
+  returnFocus,
 }: {
   filters: GuestFilters;
   groups: readonly GroupView[];
   tables?: readonly TableView[];
   partners: PartnerNames;
   onChange: (filters: GuestFilters) => void;
+  /** Where focus goes when the last chip is removed: the "Filtri" button (`FiltersSheet` `triggerRef`). */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  /** Index of the chip just removed: focus goes to the one that takes its place, else to "Filtri". */
+  const refocus = useRef<number | null>(null);
   const chips: { key: string; label: string; clear: () => void }[] = [];
   if (filters.side !== null) {
     const label = filters.side === "none" ? "Non indicato" : sideText(filters.side, partners);
@@ -110,15 +132,54 @@ export function FilterChips({
       clear: () => onChange({ ...filters, tableId: null }),
     });
   }
-  if (chips.length === 0) return null;
+  if (filters.presence !== null) {
+    chips.push({
+      key: "presence",
+      label: `Presenza: ${PRESENCE_OPTIONS.find((o) => o.value === filters.presence)?.label}`,
+      clear: () => onChange({ ...filters, presence: null }),
+    });
+  }
+  if (filters.withDiet) {
+    chips.push({
+      key: "withDiet",
+      label: "Con preferenze alimentari",
+      clear: () => onChange({ ...filters, withDiet: false }),
+    });
+  }
+  if (filters.link !== null) {
+    chips.push({
+      key: "link",
+      label: `Link: ${LINK_OPTIONS.find((o) => o.value === filters.link)?.label}`,
+      clear: () => onChange({ ...filters, link: null }),
+    });
+  }
+  const count = chips.length;
+  useEffect(() => {
+    const index = refocus.current;
+    if (index === null) return;
+    refocus.current = null;
+    const buttons = list.current?.querySelectorAll("button");
+    const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
+    if (next) next.focus();
+    else returnFocus?.current?.focus();
+  }, [count, returnFocus]);
+  if (count === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Filtri attivi" data-testid="filter-chips">
-      {chips.map((chip) => (
+    <ul
+      ref={list}
+      className="flex flex-wrap gap-2"
+      aria-label="Filtri attivi"
+      data-testid="filter-chips"
+    >
+      {chips.map((chip, index) => (
         <li key={chip.key}>
           <button
             type="button"
             aria-label={`Rimuovi filtro ${chip.label}`}
-            onClick={chip.clear}
+            onClick={() => {
+              refocus.current = index;
+              chip.clear();
+            }}
             className="border-border bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-base focus-visible:ring-2 focus-visible:outline-none"
           >
             {chip.label}
@@ -141,7 +202,11 @@ export function FiltersSheet({
   tables = [],
   partners,
   matchCount,
+  rsvp = false,
+  triggerRef,
 }: {
+  /** Ref of the "Filtri" button, for `FilterChips` `returnFocus`. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   filters: GuestFilters;
   onChange: (filters: GuestFilters) => void;
   groups: readonly GroupView[];
@@ -149,11 +214,14 @@ export function FiltersSheet({
   tables?: readonly TableView[];
   partners: PartnerNames;
   matchCount: number;
+  /** RSVP data was read: shows the "Risposte" section (absent without it). */
+  rsvp?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const dietId = useId();
   const groupId = useId();
   const tableId = useId();
-  const active = activeFilterCount(filters);
+  const active = activeFilterCount(filters, rsvp);
   const sides: { value: SideKey; label: string }[] = [
     { value: "A", label: partners.a },
     { value: "B", label: partners.b },
@@ -171,7 +239,7 @@ export function FiltersSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" data-testid="filters-button">
+        <Button ref={triggerRef} type="button" variant="outline" data-testid="filters-button">
           <SlidersHorizontal aria-hidden />
           Filtri
           {active > 0 ? (
@@ -247,8 +315,43 @@ export function FiltersSheet({
               </NativeSelect>
             </div>
           ) : null}
+          {rsvp ? (
+            <>
+              <h3 className="text-base font-semibold">Risposte</h3>
+              <RadioRow
+                label="Presenza"
+                value={filters.presence ?? ALL}
+                onChange={(presence) => onChange({ ...filters, presence })}
+                options={PRESENCE_OPTIONS}
+              />
+              <div className="flex flex-col">
+                <div className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    id={dietId}
+                    checked={filters.withDiet}
+                    aria-describedby={`${dietId}-hint`}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...filters, withDiet: checked === true })
+                    }
+                  />
+                  <Label htmlFor={dietId} className="flex-1 py-2 text-base font-normal">
+                    Con preferenze alimentari
+                  </Label>
+                </div>
+                <p id={`${dietId}-hint`} className="text-muted-foreground text-base">
+                  Solo persone che vengono.
+                </p>
+              </div>
+              <RadioRow
+                label="Link"
+                value={filters.link ?? ALL}
+                onChange={(link) => onChange({ ...filters, link })}
+                options={LINK_OPTIONS}
+              />
+            </>
+          ) : null}
         </div>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse">
+        <div className="bg-card border-border sticky bottom-[calc(-1*max(1.5rem,env(safe-area-inset-bottom)))] z-10 -mx-6 mt-2 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row-reverse">
           <Button type="button" onClick={() => setOpen(false)} aria-live="polite">
             Mostra {matchCount} {matchCount === 1 ? "persona" : "persone"}
           </Button>
