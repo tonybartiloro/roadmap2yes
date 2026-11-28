@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -88,6 +88,9 @@ export function FilterChips({
   partners: PartnerNames;
   onChange: (filters: GuestFilters) => void;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  /** Index of the chip just removed: focus goes to the one that takes its place, else to "Filtri". */
+  const refocus = useRef<number | null>(null);
   const chips: { key: string; label: string; clear: () => void }[] = [];
   if (filters.side !== null) {
     const label = filters.side === "none" ? "Non indicato" : sideText(filters.side, partners);
@@ -147,15 +150,33 @@ export function FilterChips({
       clear: () => onChange({ ...filters, link: null }),
     });
   }
-  if (chips.length === 0) return null;
+  const count = chips.length;
+  useEffect(() => {
+    const index = refocus.current;
+    if (index === null) return;
+    refocus.current = null;
+    const buttons = list.current?.querySelectorAll("button");
+    const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
+    if (next) next.focus();
+    else document.querySelector<HTMLElement>('[data-testid="filters-button"]')?.focus();
+  }, [count]);
+  if (count === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Filtri attivi" data-testid="filter-chips">
-      {chips.map((chip) => (
+    <ul
+      ref={list}
+      className="flex flex-wrap gap-2"
+      aria-label="Filtri attivi"
+      data-testid="filter-chips"
+    >
+      {chips.map((chip, index) => (
         <li key={chip.key}>
           <button
             type="button"
             aria-label={`Rimuovi filtro ${chip.label}`}
-            onClick={chip.clear}
+            onClick={() => {
+              refocus.current = index;
+              chip.clear();
+            }}
             className="border-border bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-base focus-visible:ring-2 focus-visible:outline-none"
           >
             {chip.label}
@@ -324,7 +345,7 @@ export function FiltersSheet({
             </>
           ) : null}
         </div>
-        <div className="bg-card border-border sticky bottom-0 z-10 -mx-6 mt-2 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row-reverse">
+        <div className="bg-card border-border sticky bottom-[calc(-1*max(1.5rem,env(safe-area-inset-bottom)))] z-10 -mx-6 mt-2 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row-reverse">
           <Button type="button" onClick={() => setOpen(false)} aria-live="polite">
             Mostra {matchCount} {matchCount === 1 ? "persona" : "persone"}
           </Button>

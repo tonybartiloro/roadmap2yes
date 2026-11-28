@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PanelContent } from "@/features/timeline/PanelContent";
@@ -531,6 +532,11 @@ function MessageEditor({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
+        {open ? (
+          <ChevronDown aria-hidden className="size-5" />
+        ) : (
+          <ChevronRight aria-hidden className="size-5" />
+        )}
         Modifica il messaggio
       </Button>
       {open ? (

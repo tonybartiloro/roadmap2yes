@@ -150,6 +150,13 @@ describe("DietSummary", () => {
     ).toBe("true");
   });
 
+  it("hides 'Mostra nell'elenco' when the filter is already on", async () => {
+    render(<DietSummary summary={diet()} onShowInList={() => {}} inList />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    expect(screen.getByText("3 persone su 30 con preferenze")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mostra nell'elenco" })).toBeNull();
+  });
+
   it("empty states have no button", async () => {
     const { rerender } = render(
       <DietSummary
@@ -220,5 +227,20 @@ describe("FiltersSheet 'Risposte'", () => {
     );
     expect(screen.queryByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeNull();
     expect(screen.getByTestId("filters-button").textContent).toContain("(2)");
+  });
+
+  it("moves focus to the next chip after a removal, then to 'Filtri' (DES-101)", async () => {
+    render(<FiltersHarness rsvp />);
+    await userEvent.click(screen.getByTestId("filters-button"));
+    const presence = screen.getByRole("radiogroup", { name: "Presenza" });
+    await userEvent.click(within(presence).getByRole("radio", { name: "Sì" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Con preferenze alimentari" }));
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 3 persone/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Rimuovi filtro Con preferenze/ }));
+    expect(document.activeElement).toBe(screen.getByTestId("filters-button"));
   });
 });

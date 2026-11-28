@@ -44,9 +44,12 @@ function Disclosure({
 export function DietSummary({
   summary,
   onShowInList,
+  inList = false,
 }: {
   summary: DietData;
   onShowInList: () => void;
+  /** The "Con preferenze alimentari" filter is already on: the action would change nothing. */
+  inList?: boolean;
 }) {
   const { yesCount, withPrefs, byDiet, notes } = summary;
   return (
@@ -94,9 +97,11 @@ export function DietSummary({
             <p className="text-muted-foreground text-base">
               Conta anche i neonati. Le note degli invitati sono a parte.
             </p>
-            <Button type="button" variant="outline" onClick={onShowInList}>
-              Mostra nell&apos;elenco
-            </Button>
+            {inList ? null : (
+              <Button type="button" variant="outline" onClick={onShowInList}>
+                Mostra nell&apos;elenco
+              </Button>
+            )}
           </>
         )}
       </div>

@@ -49,7 +49,7 @@ export function PresenceCard({
           const n = counts[key];
           const inner = (
             <>
-              <span className="flex items-center justify-center gap-1 text-base">
+              <span className="flex flex-col items-center justify-center text-base">
                 <Icon aria-hidden className="size-4 shrink-0" />
                 {word}
               </span>

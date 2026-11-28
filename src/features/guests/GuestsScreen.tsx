@@ -562,6 +562,7 @@ export function GuestsScreen({
                 <DietSummary
                   summary={diet}
                   onShowInList={() => setFilters({ ...filters, withDiet: true })}
+                  inList={filters.withDiet}
                 />
               ) : null}
               {rsvp && !rsvp.canWrite ? (
