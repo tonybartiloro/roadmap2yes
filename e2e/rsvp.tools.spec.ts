@@ -21,11 +21,13 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGuest,
   addRsvpLink,
+  chooseDate,
   currentRsvpLink,
   RSVP_CANARY,
   seedQueueRecipients,
@@ -217,7 +219,7 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   await sheet.getByRole("checkbox", { name: "Con preferenze alimentari" }).check();
   await expect(show(d.withPrefs)).toBeVisible(); // only people who come, with a diet or a note
   await expect(sheet.getByText("Solo persone che vengono.")).toBeVisible();
-  await expect(page.getByTestId("filters-button")).toContainText("2");
+  await expect(page.getByTestId("filters-button")).toContainText("(2)");
 
   // "No" with preferences is empty: preferences exist only with Sì
   await sheet.getByRole("radiogroup", { name: "Presenza" }).getByRole("radio", { name: "No" }).click();
@@ -386,7 +388,6 @@ test("CSV with nobody answered: still 10 columns, both cells empty (AC12)", asyn
 test("queue: copy marks and moves on, Annulla goes back, the message is per recipient; the strip survives a refresh, not a reload (AC13, D12)", async ({
   page,
   context,
-  baseURL,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.addInitScript(withoutShare);
@@ -403,9 +404,8 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   await expect(q.getByRole("button", { name: "Condividi" })).toHaveCount(0); // no Web Share: declared
   const firstName = await current(page).innerText();
   const first = recipients.find((r) => r.name === firstName)!;
-  if (first.name === "Famiglia Bianchi") {
-    await expect(q.getByText(/^[A-Z][a-z]+, [A-Z][a-z]+ e altre 2 persone$/)).toBeVisible();
-  }
+  expect(first.name).toBe("Famiglia Bianchi"); // groups come first in the list's order
+  await expect(q.getByText(/^[A-Z][a-z]+, [A-Z][a-z]+ e altre 2 persone$/)).toBeVisible();
   expect(await whatsappText(page)).toMatch(/^Ciao .*\/rsvp\/[A-Za-z0-9_-]{43}$/);
 
   // the message is this recipient's: edited, it goes to WhatsApp as written; the URL alone is copied
@@ -413,7 +413,10 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   await q.getByLabel("Messaggio").fill("Ciao a voi! Ecco il link:");
   expect(await whatsappText(page)).toBe("Ciao a voi! Ecco il link:");
   await q.getByRole("button", { name: "Copia link" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL}${first.link.path}`);
+  // the origin comes from the app's site URL (env), not from the e2e port: the URL is checked by shape
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toMatch(/^https?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
+  expect(copied.endsWith(first.link.path)).toBe(true);
   await expect(strip(page)).toHaveText(`Appena segnato: ${first.name}`);
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
   await expect(current(page)).not.toHaveText(first.name);
@@ -435,7 +438,6 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   await q.getByRole("button", { name: "Copia link" }).click();
   await expect(strip(page)).toBeVisible();
   await expect(page.getByText(/Condiviso il \d/).first()).toBeAttached(); // the refreshed list says so
-  await page.waitForLoadState("networkidle");
   await expect(strip(page)).toHaveText(`Appena segnato: ${first.name}`);
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
 
@@ -573,6 +575,31 @@ test("queue step 1: 'Continua con quelli pronti' leaves the missing one out, 'Cr
   expect(await currentRsvpLink(w, { guestId: gino.id })).not.toBeNull();
 });
 
+test("after the links expire (date + 30 days) the queue entry is off and says why (AC13, R-04 AC12)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const w = await seedWedding({
+    templateTasks: false,
+    names: { a: "Tony", b: "Jessica" },
+    scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "Settembre" }],
+  });
+  const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
+  await addRsvpLink(w, { guestId: mario }); // the link first, the date after (as rsvp.time.spec.ts)
+  await chooseDate(w, "2027-09-03");
+  await open(page, w);
+  await setNow(context, baseURL!, "2027-10-03T22:30:00Z"); // 00:30 in Rome on 4 October: expired
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+  await altro(page).click();
+  const entry = dialog(page).getByRole("button", { name: /^Invia i link/ });
+  await expect(entry).toBeDisabled();
+  await expect(
+    dialog(page).getByText("I link sono scaduti: sposta la data per riattivarli.").first(),
+  ).toBeVisible();
+});
+
 // ------------------------------------------------------------------------------------- 320 px
 
 test.describe("320 px", () => {
@@ -597,8 +624,7 @@ test.describe("320 px", () => {
     );
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
     const findings = await axeFindings(page, { include: "[data-testid=presence-card]" });
-    // soft: a finding fails the test but the layout checks below still run
-    expect.soft(findings, describeFindings(findings)).toEqual([]);
+    expect(findings, describeFindings(findings)).toEqual([]);
 
     // the list is not buried: card + the two disclosures stay within two screens
     const first = (await page.getByTestId("guest-row").first().boundingBox())!;
@@ -611,9 +637,8 @@ test.describe("320 px", () => {
 
     await openFilters(page);
     const show = dialog(page).getByRole("button", { name: /^Mostra \d+ persone$/ });
-    // design 1.2: "Mostra N" is always at the bottom and visible (soft: reachable by scrolling is
-    // asserted right after, so a failure here is only about it not being visible at once)
-    await expect.soft(show, "'Mostra N' visible without scrolling the sheet").toBeInViewport();
+    // design 1.2: "Mostra N" is always at the bottom and visible, without scrolling the sheet
+    await expect(show).toBeInViewport();
     await dialog(page).getByRole("radiogroup", { name: "Link" }).scrollIntoViewIfNeeded();
     await expect(show).toBeInViewport();
     expect(await noScroll(page)).toBeLessThanOrEqual(0);

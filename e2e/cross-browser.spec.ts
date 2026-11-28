@@ -174,10 +174,10 @@ test("RSVP tools: the Presenze card filters, the dietary summary opens, the shee
   await expect(page.getByTestId("guests-count")).toHaveText("4 di 42 persone");
   await page.getByTestId("filters-button").click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
-  // design 1.2: "Mostra N" always at the bottom and visible (soft: the page checks below still run)
-  await expect
-    .soft(page.getByRole("dialog").getByRole("button", { name: "Mostra 4 persone" }))
-    .toBeInViewport();
+  // design 1.2: "Mostra N" always at the bottom and visible
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Mostra 4 persone" }),
+  ).toBeInViewport();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
