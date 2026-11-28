@@ -78,7 +78,7 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 - Il link scade **30 giorni dopo la data scelta**, a fine giornata (ora di Roma). Finché la data non è scelta, non scade mai.
 - Quando scade, la pagina dà il messaggio "non funziona più". Nel foglio leggi "Scade il {data}" prima della scadenza, e "Scaduto il {data}. Se sposti la data, i link tornano a funzionare da soli." dopo. Con un link scaduto non si creano link nuovi: "Crea link per tutti" è disattivato, con la spiegazione.
 - Se cambi la data scelta, i link non revocati tornano a funzionare.
-- Le risposte non hanno una scadenza: si cambiano finché il link funziona.
+- La scadenza del link e quella delle risposte sono cose diverse. Le risposte hanno una scadenza solo se la imposti tu (vedi "Scadenza delle risposte" sopra). Senza, si cambiano finché il link funziona.
 
 ## Scadenza delle risposte
 
@@ -86,7 +86,7 @@ Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una
 
 - **Dove**: in **Altro > Scadenza delle risposte**, o dalla riga della scheda Presenze ("Risposte aperte fino al 12 giu", con la freccia). Con **Togli la scadenza** la rimuovi.
 - **Fino a quando**: la data vale fino alle **23:59 di quel giorno**, ora di Roma. Se scegli oggi, il foglio dice "Le risposte si chiudono stasera alle 23:59". Una data passata è rifiutata: "Questa data è già passata. Scegline una da oggi in poi."
-- **Dopo la scadenza**: la pagina dell'invitato è in sola lettura. Il modulo non c'è più e mostra "Le risposte si sono chiuse il 12 giugno. Per cambiare qualcosa scrivi a chi ti ha invitato.". Un invio partito prima ma arrivato dopo non viene salvato: la pagina lo dice e mostra le risposte già salvate, anche senza JavaScript.
+- **Dopo la scadenza**: la pagina dell'invitato è in sola lettura. Il modulo non c'è più e mostra "Le risposte si sono chiuse il 12 giugno. Per cambiare qualcosa scrivi a chi ti ha invitato.". Un invio partito prima ma arrivato dopo non viene salvato: la pagina lo dice con "Quello che hai appena scelto non è stato salvato" e mostra le risposte già salvate. Il messaggio compare anche senza JavaScript, come primo contenuto della pagina.
 - **Messaggi già mandati**: cambiare la scadenza non cambia i messaggi già inviati. Chi apre il link, però, vede sempre la scadenza aggiornata.
 - **Messaggio WhatsApp**: finché la scadenza non è passata, aggiunge "Rispondi entro il 12 giugno.".
 - **Coda "Invia i link"**: resta usabile, con la nota "Le risposte sono chiuse: chi apre il link vede solo le risposte." quando sono chiuse.
@@ -99,7 +99,7 @@ Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una
 Nel foglio di una persona, con il permesso di modifica, puoi scegliere la presenza (**In attesa**, **Sì**, **No**) e, con Sì, le preferenze alimentari e "Allergie o altro" (fino a 200 caratteri). Il foglio mostra "Ultima risposta: 12 giu, da voi" oppure "dall'invitato", secondo chi l'ha scritta.
 
 - **Un solo Salva**: salva prima i dati della persona, poi la risposta, e solo se presenza o preferenze sono cambiate. Correggere un cognome non tocca la risposta né la sua data.
-- **Preferenze**: con No o In attesa, il foglio avvisa "Le preferenze di {nome} verranno cancellate." Dopo il salvataggio compare **Annulla** per almeno 10 secondi, che ripristina risposta, preferenze, origine e data com'erano.
+- **Preferenze**: con No o In attesa, il foglio avvisa "Le preferenze di {nome} verranno cancellate." Dopo il salvataggio compare **Annulla** per almeno 10 secondi, che ripristina risposta, preferenze, origine e data com'erano. Annulla vale finché non ricarichi la pagina.
 - **Salvataggio parziale**: se i dati salvano ma la presenza no, il foglio resta aperto e dice "I dati di {nome} sono salvati, la presenza no. Riprova a salvare."
 - **Conflitto**: se la risposta è cambiata nel frattempo (dall'invitato o dall'altro partner), compare il dialogo "L'invitato" o "Il tuo partner", con la presenza e le preferenze salvate e le tue. Non c'è nessuna sovrascrittura silenziosa.
 - **Persona eliminata**: "Questa persona è stata eliminata: ripristinala prima di cambiare la presenza."
@@ -112,8 +112,12 @@ Selezionando più persone in Invitati, **Segna presenza** cambia la risposta di 
 - Prima di confermare, il dialogo dice le conseguenze con i numeri, per esempio "Segno Sì per 4 persone.", "3 avevano già risposto, 2 dall'invitato." e "3 hanno già detto Sì: restano come sono.". Il calcolo è sulla lista che vedi: l'esito vero compare nel messaggio finale.
 - Chi ha già il valore scelto non cambia: origine e data restano.
 - Mentre lavora mostra "Segno… 2000 di 5000" e il dialogo non si chiude.
-- Il messaggio finale dice quante persone sono state segnate. **Annulla** per almeno 10 secondi riporta le persone com'erano, anche con preferenze, origine e data. Chi è cambiato nel frattempo non viene toccato e l'app lo dice.
-- Se un lotto non riesce, il messaggio dice quante persone sono state segnate e chiede di ricaricare la pagina e controllare. Se l'Annulla si ferma a metà, dice quante ne ha ripristinate e quante no.
+- Il messaggio finale dice quante persone sono state segnate. **Annulla** per almeno 10 secondi riporta le persone com'erano, anche con preferenze, origine e data. Chi è cambiato nel frattempo non viene toccato e l'app lo dice. Annulla vale finché non ricarichi la pagina.
+- **Se qualcosa non va**, la modifica è tutto o niente: non resta nessuna persona segnata a metà.
+  - Se nessuno è stato segnato: "Non ho segnato nessuno: qualcosa non ha funzionato. Riprova."
+  - Se il ripristino non riesce: "Ne sono rimaste segnate N su M. Ricarica la pagina e controlla."
+  - Se la connessione cade durante l'ultimo lotto: "Non so se l'ultimo gruppo è stato salvato. Ricarica la pagina e controlla."
+- Se l'Annulla si ferma a metà, dice quante persone ha ripristinate e quante no.
 
 ## Avviso data
 

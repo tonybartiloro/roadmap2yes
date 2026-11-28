@@ -49,7 +49,7 @@ Ogni persona mostra la sua risposta: **In attesa**, **Sì** o **No**, in testo e
 
 Ogni gruppo "insieme" e ogni persona senza gruppo ha una riga per il link, con lo stato (per esempio "Da condividere" o "Condiviso il 12 marzo"). Il pulsante **Invia** apre il foglio con il link. Per creare i link mancanti in una volta sola usa **Altro > Crea link per tutti (N)**. Il funzionamento dei link, gli stati e la scadenza sono in [Conferme di presenza](conferme-di-presenza.md).
 
-Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta, in sola lettura.
+Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta. Con il permesso di modifica puoi cambiarle a mano, con **Salva** (vedi [Conferme di presenza](conferme-di-presenza.md#risposte-scritte-da-voi)); senza permesso sono in sola lettura.
 
 ### Scheda Presenze
 
