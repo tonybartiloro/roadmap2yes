@@ -536,20 +536,22 @@ export function restoreItemsOf(changed: readonly MarkChanged[]): RestoreItem[] {
 
 /**
  * The calls of an Annulla: chunks of 1000; a chunk whose serialized body is over 800 KB (notes full
- * of emoji) is split in 500s. Measured, not guessed.
+ * of emoji) is halved (1000 -> 500 -> 250 ...), measuring each half too, until it fits or is a
+ * single item. Measured, not guessed.
  */
 export function restoreChunks(items: readonly RestoreItem[]): RestoreItem[][] {
   const encoder = new TextEncoder();
+  const fits = (part: readonly RestoreItem[]) =>
+    part.length <= 1 ||
+    encoder.encode(JSON.stringify({ items: part })).length <= RESTORE_BODY_LIMIT;
+  const split = (part: readonly RestoreItem[]): RestoreItem[][] => {
+    if (fits(part)) return [[...part]];
+    const half = Math.ceil(part.length / 2);
+    return [...split(part.slice(0, half)), ...split(part.slice(half))];
+  };
   const chunks: RestoreItem[][] = [];
   for (let i = 0; i < items.length; i += RESTORE_CHUNK) {
-    const part = items.slice(i, i + RESTORE_CHUNK);
-    if (encoder.encode(JSON.stringify({ items: part })).length <= RESTORE_BODY_LIMIT) {
-      chunks.push(part);
-      continue;
-    }
-    for (let j = 0; j < part.length; j += RESTORE_CHUNK_SMALL) {
-      chunks.push(part.slice(j, j + RESTORE_CHUNK_SMALL));
-    }
+    chunks.push(...split(items.slice(i, i + RESTORE_CHUNK)));
   }
   return chunks;
 }

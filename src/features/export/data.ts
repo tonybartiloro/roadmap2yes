@@ -124,6 +124,27 @@ export async function gatherGuests(
 const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "PGRST202"]);
 
 /**
+ * The deadline of the answers, read on its OWN: new code on an old schema has the answers and the
+ * links but not `rsvp_settings`, and that must not empty them (REV-63). A missing table or no row
+ * means no deadline; any other failure is an `ExportLoadError` without cause.
+ */
+async function readSettings(db: Db): Promise<{ responsesUntil: PlainDate | null }> {
+  const none = { responsesUntil: null };
+  try {
+    // One row per wedding at most (RLS scopes it).
+    const r = await db.from("rsvp_settings").select("responses_until").limit(1).maybeSingle();
+    if (r.error) {
+      if (r.error.code && NOT_MIGRATED_CODES.has(r.error.code)) return none;
+      throw r.error;
+    }
+    const until = r.data?.responses_until;
+    return { responsesUntil: until && isPlainDate(until) ? until : null };
+  } catch (error) {
+    throw new ExportLoadError("scadenza delle risposte", undefined, classifyDbError(error));
+  }
+}
+
+/**
  * RSVP answers and link STATES (AC13, QA-16). Columns are listed: `token_hash` has no column grant
  * and is never selected. A missing table (code deployed before the migration) is an empty list.
  * Any other failure is an `ExportLoadError` without cause (a diet note could sit in a message).
@@ -147,24 +168,10 @@ export async function gatherRsvp(
           .order("id")
           .range(from, to),
       ),
-      // One row per wedding at most (RLS scopes it); no row = no deadline.
-      db
-        .from("rsvp_settings")
-        .select("responses_until")
-        .limit(1)
-        .maybeSingle()
-        .then((r) => {
-          if (r.error) throw new ExportLoadError("scadenza delle risposte", r.error);
-          return r.data;
-        }),
+      readSettings(db),
     ]);
     return {
-      rsvpSettings: {
-        responsesUntil:
-          settings?.responses_until && isPlainDate(settings.responses_until)
-            ? settings.responses_until
-            : null,
-      },
+      rsvpSettings: settings,
       rsvpResponses: responses.map((r) => ({
         guestId: r.id,
         status: r.status,

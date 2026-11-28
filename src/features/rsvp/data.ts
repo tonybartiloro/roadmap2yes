@@ -43,8 +43,8 @@ export class RsvpLoadError extends Error {
 const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "42883", "PGRST205", "PGRST202"]);
 
 /**
- * Key of `rsvp_status` that carries the deadline's concurrency token. REV-50 moves it from
- * `settings_version` to `deadline_version` (migration pending): this is the one place to switch.
+ * Key of `rsvp_status` that carries the deadline's concurrency token (bumped only by
+ * `rsvp_set_deadline`, REV-50): the one place that names it.
  */
 const DEADLINE_VERSION_KEY = "deadline_version";
 

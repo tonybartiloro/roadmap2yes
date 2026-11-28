@@ -435,6 +435,19 @@ describe("restoreChunks (P7, QA-29)", () => {
     );
     expect(restoreChunks(items).map((c) => c.length)).toEqual([500, 500]);
   });
+  it("keeps halving while a half is still over the limit, measuring each half (REV-65)", () => {
+    const items = Array.from({ length: 1000 }, (_, i) => item(i, "😀".repeat(1000)));
+    const chunks = restoreChunks(items);
+    expect(chunks.map((c) => c.length)).toEqual(Array(8).fill(125));
+    for (const c of chunks) {
+      expect(new TextEncoder().encode(JSON.stringify({ items: c })).length).toBeLessThanOrEqual(
+        RESTORE_BODY_LIMIT,
+      );
+    }
+    expect(chunks.flat()).toEqual(items); // order and content kept
+    // a single huge item cannot be split further: it travels alone
+    expect(restoreChunks([item(1, "😀".repeat(300_000))]).map((c) => c.length)).toEqual([1]);
+  });
   it("restoreItemsOf drops updated_at from previous and keeps the token as it is", () => {
     const row = {
       status: "no" as const,

@@ -150,6 +150,52 @@ describe("gatherRsvp (AC13, QA-16)", () => {
     expect(missing.rsvpSettings).toEqual({ responsesUntil: null });
   });
 
+  it("a missing settings table alone keeps the answers and links (REV-63)", async () => {
+    const db = fakeDb(
+      { data: [], error: null },
+      {
+        rsvp_responses: {
+          data: [
+            {
+              id: "g1",
+              status: "yes",
+              diet: [],
+              diet_note: null,
+              source: "guest",
+              answered_at: "2027-01-01T10:00:00Z",
+            },
+          ],
+          error: null,
+        },
+        rsvp_links: {
+          data: [
+            {
+              id: "l1",
+              group_id: null,
+              guest_id: "g1",
+              created_at: "2027-01-01T09:00:00Z",
+              revoked_at: null,
+              shared_at: null,
+            },
+          ],
+          error: null,
+        },
+      },
+    );
+    const from = db.from.bind(db);
+    db.from = ((table: string) => {
+      const b = from(table as never) as unknown as Record<string, unknown>;
+      if (table === "rsvp_settings") {
+        b["maybeSingle"] = async () => ({ data: null, error: { code: "PGRST205", message: "x" } });
+      }
+      return b;
+    }) as never;
+    const out = await gatherRsvp(db);
+    expect(out.rsvpResponses).toHaveLength(1);
+    expect(out.rsvpLinks).toHaveLength(1);
+    expect(out.rsvpSettings).toEqual({ responsesUntil: null });
+  });
+
   it("missing tables give empty lists; another failure is a fixed error without cause", async () => {
     const missing: Reply = { data: null, error: { code: "42P01", message: "x" } };
     expect(
