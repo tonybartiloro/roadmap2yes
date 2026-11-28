@@ -76,7 +76,13 @@ test("no table: the Tavoli tab is a calm empty state and the table field, filter
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await sheet(page).getByRole("button", { name: "Seleziona" }).click();
+  // (the bar says "Assegna…" and, opened, offers the group only: no "Assegna a tavolo" without a table)
   await expect(page.getByTestId("selection-bar").getByRole("button", { name: "Assegna a tavolo" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /^Seleziona Anna Prova/ }).check();
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Assegna…" }).click();
+  await expect(sheet(page).getByRole("button", { name: "Assegna a gruppo" })).toBeVisible();
+  await expect(sheet(page).getByRole("button", { name: "Assegna a tavolo" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
   await page.getByRole("button", { name: /^Anna Prova/ }).click();
   await expect(sheet(page).getByLabel("Tavolo")).toHaveCount(0);

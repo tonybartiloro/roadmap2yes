@@ -427,10 +427,12 @@ test("presence in the list and the person sheet; a note with <script> is only te
 
   await row(page, "Anna Rossi").click();
   const person = sheet(page);
-  await expect(person.getByRole("heading", { name: "Presenza" })).toBeVisible();
-  await expect(
-    person.getByText("Preferenze: Vegetariano, <script>window.__xss = 1</script>"),
-  ).toBeVisible();
+  // R-07: with the permission to write, the sheet has the answer as fields (it was a read-only text)
+  await expect(person.getByRole("group", { name: "Presenza" })).toBeVisible();
+  await expect(person.getByRole("checkbox", { name: "Vegetariano" })).toBeChecked();
+  await expect(person.getByLabel("Allergie o altro")).toHaveValue(
+    "<script>window.__xss = 1</script>", // a value, never markup
+  );
   await expect(person.getByText(/^Ultima risposta: .+, dall'invitato$/)).toBeVisible();
   await expect(person.getByText("Invito: risponde con il gruppo Famiglia Rossi")).toBeVisible();
   expect(

@@ -16,10 +16,13 @@ import { setNow } from "./support/clock";
 import { expect, test, uniqueIp } from "./support/fixtures";
 import {
   addGuest,
+  addGuestGroup,
   addRsvpLink,
   chooseDate,
   moveDate,
   seedWedding,
+  setDeadlineOf,
+  storedAnswers,
   type SeededWedding,
 } from "./support/seed";
 
@@ -143,4 +146,116 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
   await expect(row).toContainText("Da condividere");
   await expect(row).not.toContainText("Scaduto");
   expect((await page.request.get(link.path)).status()).toBe(200);
+});
+
+/**
+ * FEAT-2026-005 T17 (QA-33): the deadline against the moved clock. The last open day ends at the end
+ * of its Europe/Rome day: 23:30 on the day still works, 00:30 after is closed, in summer (UTC+2) and
+ * in winter (UTC+1). The cookie is set BEFORE the page opens and again between "open" and "send".
+ */
+const CASES = [
+  { name: "summer", day: "2027-06-12", before: "2027-06-12T21:30:00Z", after: "2027-06-12T22:30:00Z", set: "2027-06-01T10:00:00Z", words: "12 giugno" },
+  { name: "winter", day: "2027-12-10", before: "2027-12-10T22:30:00Z", after: "2027-12-10T23:30:00Z", set: "2027-12-01T10:00:00Z", words: "10 dicembre" },
+] as const;
+
+for (const c of CASES) {
+  test(`public page (${c.name}): 23:30 of the last day still takes the answer, 00:30 refuses it with the banner and writes nothing (AC10, AC11)`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+    const sara = await addGuest(w, { firstName: "Sara", lastName: "Bianchi" });
+    const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
+    const link = await addRsvpLink(w, { guestId: sara });
+    const other = await addRsvpLink(w, { guestId: mario });
+    await setDeadlineOf(w, c.day, null, c.set);
+
+    // 23:30: open, "Rispondi entro il ...", and an answer is taken
+    await setNow(context, baseURL!, c.before);
+    const open = await page.goto(link.path);
+    expect(open?.status()).toBe(200);
+    await expect(page.getByTestId("rsvp-deadline")).toHaveText(`Rispondi entro il ${c.words}.`);
+    await expect(page.getByText("Solo se vieni")).toHaveCount(0);
+    await page.getByTestId(`rsvp-person-${sara}`).getByText("Sì, ci sono").click();
+    await send(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
+    ).toBeVisible();
+    expect((await storedAnswers(w)).map((r) => r.status)).toEqual(["yes"]);
+
+    // Mario's form is open at 23:30 and midnight passes before he sends it
+    const guest = await context.newPage();
+    await guest.goto(other.path);
+    await expect(guest.getByText("Solo se vieni")).toHaveCount(0);
+    await guest.getByTestId(`rsvp-person-${mario}`).getByText("Sì, ci sono").click();
+    await setNow(context, baseURL!, c.after);
+    await send(guest).click();
+    const banner = guest.getByRole("alert").filter({ hasText: "Quello che hai appena scelto non è stato salvato" });
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText(
+      `Le risposte si sono chiuse il ${c.words}. Quello che hai appena scelto non è stato salvato. Per cambiare qualcosa scrivi a chi ti ha invitato.`,
+    );
+    await expect(banner).toBeFocused();
+    // the banner comes before the title, and the page is read-only
+    const order = await guest.evaluate(() => {
+      const b = document.querySelector('[data-testid="rsvp-closed-banner"]');
+      const h = document.querySelector("h1");
+      return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(order).toBe(true);
+    await expect(guest.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    expect((await storedAnswers(w)).map((r) => r.id)).toEqual([sara]); // nothing of Mario's
+
+    // opened now (00:30): closed, the saved answer read-only, "Nessuna risposta" for who has none
+    await page.goto(link.path);
+    await expect(page.getByTestId("rsvp-closed-banner")).toContainText(
+      `Le risposte si sono chiuse il ${c.words}.`,
+    );
+    await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    await expect(page.getByTestId("rsvp-summary")).toContainText("Sì");
+    await guest.goto(other.path);
+    await expect(guest.getByTestId("rsvp-summary")).toContainText("Nessuna risposta");
+  });
+}
+
+test("couple side: 'stasera alle 23:59' at 23:30, 'Risposte chiuse il 12 giu' at 00:30; today is accepted at 23:30 and a past day is refused at 00:30 (AC9)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const group = await addGuestGroup(w, "Famiglia Rossi");
+  await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
+  await addRsvpLink(w, { groupId: group }, { shared: true });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  const card = page.getByTestId("presence-card");
+
+  // 23:30 of the 12th (Rome): "today" is accepted
+  await setNow(context, baseURL!, "2027-06-12T21:30:00Z");
+  await page.goto("/invitati");
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+  await page.getByLabel("Rispondono entro il", { exact: true }).fill("2027-06-12");
+  await expect(page.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(card.getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
+
+  // 00:30 of the 13th: the same deadline reads as closed
+  await setNow(context, baseURL!, "2027-06-12T22:30:00Z");
+  await page.goto("/invitati");
+  await expect(card.getByText("Risposte chiuse il 12 giu")).toBeVisible();
+
+  // and the 12th cannot be chosen any more: the field refuses it with the fixed text
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+  await page.getByRole("button", { name: "Togli la scadenza" }).click();
+  await expect(card.getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+  await page.getByLabel("Rispondono entro il", { exact: true }).fill("2027-06-12");
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(
+    page.getByText("Questa data è già passata. Scegline una da oggi in poi."),
+  ).toBeVisible();
 });

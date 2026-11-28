@@ -17,6 +17,8 @@ import {
   addRsvpLink,
   addTask,
   romeDate,
+  seedCoupleTools,
+  setDeadlineOf,
   seedQueueRecipients,
   seedRsvpTools,
   seedWedding,
@@ -236,6 +238,61 @@ test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Con
     .single();
   expect(shared.data?.shared_at).not.toBeNull();
   expect(problems).toEqual([]);
+});
+
+/**
+ * FEAT-2026-005 T17 (PR2): the couple's writes and the closed guest page on the engine of an iPhone:
+ * the deadline sheet (native date input), "Segna presenza" and the manual answer, then the guest page
+ * after the deadline (read-only, banner first). No clipboard, no share sheet (Gate C).
+ */
+test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed guest page", async ({
+  page,
+}) => {
+  const w = await seedWedding({
+    templateTasks: false,
+    names: { a: "Tony", b: "Jessica" },
+    scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
+  });
+  const t = await seedCoupleTools(w);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/invitati");
+  await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+  await expect(page.getByTestId("presence-card")).toContainText("Le risposte si chiudono stasera alle 23:59");
+  await expect(page.getByTestId("date-notice")).toContainText("2 persone hanno risposto prima che la data fosse scelta");
+
+  // deadline sheet: remove and set again
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+  await page.getByRole("button", { name: "Togli la scadenza" }).click();
+  await expect(page.getByTestId("presence-card")).toContainText("Nessuna scadenza delle risposte");
+
+  // Segna presenza on three people, then the manual answer of one
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
+  await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
+  await page.getByRole("alertdialog").getByRole("radio", { name: "Sì" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Segna Sì" }).click();
+  await expect(page.getByText(/^3 persone segnate Sì|^2 persone segnate Sì/)).toBeVisible();
+  // the list behind has refreshed: the sheet then carries the token of the answer just written
+  await expect(page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" })).toContainText("Sì");
+  await page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" }).click();
+  const presence = page.getByRole("dialog").getByRole("group", { name: "Presenza" });
+  await presence.locator("label").filter({ hasText: /^No$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page.getByText("Modifiche salvate.")).toBeVisible();
+  const saved = await serviceClient().from("rsvp_responses").select("id,status,source").eq("id", t.marta).single();
+  expect(saved.data).toMatchObject({ status: "no", source: "couple" });
+
+  // the guest page after the deadline
+  await setDeadlineOf(w, romeDate(-1), 2);
+  await page.goto(t.link.path);
+  await expect(page.getByTestId("rsvp-closed-banner")).toContainText("Le risposte si sono chiuse il");
+  await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+  await expect(page.getByTestId("rsvp-summary")).toContainText("Marta Rossi: No");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 test("Home, Scelte and Budget open without horizontal scroll", async ({ page }) => {
