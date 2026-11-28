@@ -1,6 +1,6 @@
 # Conferme di presenza
 
-Ogni famiglia o gruppo di invitati può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi a mano, con Copia link, Condividi o WhatsApp. Finché le email sono spente, è l'unico modo per far arrivare il link. Le risposte le vedi in Invitati, persona per persona.
+Ogni famiglia o gruppo di invitati può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi a mano, con Copia link, Condividi o WhatsApp, anche uno dopo l'altro dalla coda **Invia i link**. Finché le email sono spente, è l'unico modo per far arrivare il link. Le risposte le vedi in Invitati, persona per persona, e a colpo d'occhio nella scheda **Presenze**.
 
 ## Cosa vede l'invitato
 
@@ -27,13 +27,23 @@ In **Invitati** ogni gruppo "insieme" e ogni persona senza gruppo ha la sua riga
 
 Con **Altro > Crea link per tutti (N)** l'app crea i link che mancano: N sono i destinatari senza un link che funziona. Prima chiede conferma.
 
+Con **Altro > Invia i link** (o il pulsante **Invia i link** nella scheda Presenze, se non hai ancora nessun link) apri la coda, che ti fa mandare i link **uno alla volta**, nell'ordine della lista:
+
+1. Se mancano link che funzionano, la coda propone prima **Crea i link mancanti (N)**. Puoi anche scegliere **Continua con quelli pronti**. Chi ha un link che non funziona più ("Da rimandare") conta tra i mancanti.
+2. Per ogni destinatario vedi i nomi, il messaggio e tre pulsanti: **WhatsApp**, **Condividi** (dove il telefono lo offre) e **Copia link**. Il messaggio si modifica solo per quel destinatario, con **Modifica il messaggio**.
+3. Il primo invio riuscito scrive "Condiviso il" e passa al successivo. **Salta** passa oltre senza cambiare lo stato.
+4. Sotto il titolo resta la riga **Appena segnato: {nome} · Annulla**. **Annulla** toglie il segno e ti riporta su quel destinatario. La riga non ha un tempo limite: resta finché non segni il successivo o chiudi la coda, anche se torni da WhatsApp dopo più di dieci secondi. Ricaricando la pagina scompare.
+5. A fine lista trovi "Hai mandato tutti i link". Se hai saltato qualcuno, **Ricomincia dai saltati** li riprende. Se qualche destinatario non si è potuto mandare (il suo link non funziona più o era già segnato come condiviso), la coda lo dice.
+
+Riaprendo la coda riparte da chi è ancora "Da condividere". Con i link scaduti la coda è disattivata e lo spiega. Senza permesso di modifica la voce non c'è.
+
 Il messaggio di WhatsApp è precompilato e puoi modificarlo. Il saluto usa i nomi di battesimo (al massimo 3), altrimenti dice "Ciao a tutti!".
 
 Se la data non è ancora scelta puoi creare e mandare i link lo stesso. Il foglio ti avvisa che chi apre il link vede "Data da confermare".
 
 **Il messaggio con il link passa da WhatsApp.** Resta nella chat e nella cronologia del telefono, e chi lo riceve può inoltrarlo. Mandalo solo alle persone invitate.
 
-Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con un **Annulla** per qualche secondo. Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto.
+Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con un **Annulla** per qualche secondo (nella coda la riga resta, senza tempo limite: vedi sopra). Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto.
 
 ## Stati del link
 
@@ -73,6 +83,8 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 ## Dati e privacy
 
 - Risposte e preferenze alimentari sono dati di persone che non usano l'app, e le preferenze possono essere dati sulla salute. Per questo sono minime, si danno solo con Sì e non entrano in Novità, nello storico delle modifiche o nei log.
+- Il **riepilogo alimentare** di Invitati è chiuso finché non lo apri e non si ricorda tra una sessione e l'altra. Le note degli invitati non ci entrano.
+- Il CSV degli invitati contiene anche presenze e preferenze alimentari, e il menu dice: "custodiscilo con cura". Vedi [Esportazione](esportazione.md).
 - Chi ha il link vede solo il proprio gruppo o la propria persona, più il nome dei due sposi e la data e il luogo. Non vede gli altri invitati.
 - La pagina dice: "Le risposte le vedono solo {A} e {B}, servono per organizzare il matrimonio; per farle cancellare scrivi a loro." **Elimina definitivamente** cancella risposte, preferenze e link.
 - L'esportazione include risposte e stato dei link, mai il link stesso: vedi [Esportazione](esportazione.md).
@@ -80,10 +92,11 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 
 ## Non c'è ancora
 
-Questa versione non ha: conteggi e filtri per presenza, risposta a mano da parte vostra, riepilogo alimentare per il catering, scadenza delle risposte, coda "Invia i link", email, +1 o correzione dei nomi dalla pagina pubblica, risposta "forse". Sono previsti in un passo successivo.
+Questa versione non ha: risposta a mano da parte vostra, scadenza delle risposte, email, +1 o correzione dei nomi dalla pagina pubblica, risposta "forse". Sono previsti in un passo successivo.
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-28 | FEAT-2026-004 | Prima stesura: pagina dell'invitato, link e stati in Invitati, modalità del gruppo, scadenza, dati e privacy |
+| 2026-11-28 | FEAT-2026-005 | PR1: coda "Invia i link", scheda Presenze e riepilogo alimentare in Invitati, CSV con presenza e preferenze; voci di "Non c'è ancora" non più vere tolte |
