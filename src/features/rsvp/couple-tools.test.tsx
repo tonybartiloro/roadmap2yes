@@ -336,7 +336,7 @@ describe("usePresenceActions: Annulla", () => {
     await act(async () => {
       await result.current.mark(idsOf(n), "yes");
     });
-    const first = vi.mocked(toast).mock.calls[0]!;
+    const first = vi.mocked(toast).mock.calls.at(-1)!;
     return { message: first[0] as string, options: first[1] as unknown as ToastOptions };
   }
   const press = async (options: ToastOptions) => {
@@ -361,6 +361,12 @@ describe("usePresenceActions: Annulla", () => {
       "Ripristinate 1499 persone. 1 è cambiata nel frattempo e non è stata toccata.",
     );
     expect(nav.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("two marks across remounts get two distinct toast ids", async () => {
+    const first = await markThenGrab(3);
+    const second = await markThenGrab(3); // a new hook instance, as after a dialog remount
+    expect(first.options.id).not.toBe(second.options.id);
   });
 
   it("says 'Ripristino…' while it runs and ignores a second press", async () => {

@@ -10,6 +10,9 @@ import { restoreChunks, restoreItemsOf, type MarkChanged, type PresenceStatus } 
 /** Same size as the server's batch (`PRESENCE_BATCH`): one RPC per call, progress between calls. */
 export const MARK_BATCH = 1000;
 
+/** Module level on purpose: a remount must not reuse the id of a toast that was just dismissed. */
+let toastSeq = 0;
+
 export interface MarkProgress {
   done: number;
   total: number;
@@ -74,11 +77,10 @@ export function usePresenceActions() {
   const router = useRouter();
   const [progress, setProgress] = useState<MarkProgress | null>(null);
   const running = useRef(false);
-  const toastSeq = useRef(0);
 
   function undoToast(message: string, changed: readonly MarkChanged[]) {
     const items = restoreItemsOf(changed);
-    const id = `presence-undo-${(toastSeq.current += 1)}`;
+    const id = `presence-undo-${(toastSeq += 1)}`;
     let undoing = false;
 
     async function undo() {
