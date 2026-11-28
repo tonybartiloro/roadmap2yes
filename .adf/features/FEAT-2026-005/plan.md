@@ -205,5 +205,6 @@ Forme già in uso: dominio puro + test, RPC `SECURITY DEFINER` (P0001/42501), se
 | Date | Change | Why | Approved by |
 |---|---|---|---|
 | 2026-11-28 | Round F2: orologio iniettabile (P11), matrice di sicurezza del QA T20 in S4, gettone come stringa, concorrenza, "canary", lotti misurati, `e2e-full` sulle PR, compatibilità nei due sensi senza staging (P12), rollback (P13); coda su lista fissata, salvataggio in sequenza, progresso e Annulla a blocchi che si ferma (PO-1), descrizione del CSV (PO-2), banner primo elemento; T2, T4, T6, T13, T14, T17 aggiornati | QA-25..36, DES-85..98, PO-1..6 | coordinatore (autorizzazione dello sviluppatore) |
+| 2026-11-28 | F3: token della scadenza separato (`deadline_version`, REV-50/SEC-10); errore `deadline_invalid` (SEC-12); "Segna presenza" a lotti dal client con annullamento automatico se un lotto fallisce (tutto o niente) ed esito sconosciuto in caso di errore di rete (REV-71); messaggio WhatsApp con una sola frase "Rispondi da qui entro il {data}" (DES-113) e articoli "l'8/all'8" (DES-110); avviso "Le risposte sono chiuse" anche nel foglio del link | review e design check in F3 | coordinatore (autorizzazione permanente dello sviluppatore) |
 
 ## Outcome

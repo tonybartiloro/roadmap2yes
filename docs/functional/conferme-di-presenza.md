@@ -88,7 +88,7 @@ Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una
 - **Fino a quando**: la data vale fino alle **23:59 di quel giorno**, ora di Roma. Se scegli oggi, il foglio dice "Le risposte si chiudono stasera alle 23:59". Una data passata è rifiutata: "Questa data è già passata. Scegline una da oggi in poi."
 - **Dopo la scadenza**: la pagina dell'invitato è in sola lettura. Il modulo non c'è più e mostra "Le risposte si sono chiuse il 12 giugno. Per cambiare qualcosa scrivi a chi ti ha invitato.". Un invio partito prima ma arrivato dopo non viene salvato: la pagina lo dice con "Quello che hai appena scelto non è stato salvato" e mostra le risposte già salvate. Il messaggio compare anche senza JavaScript, come primo contenuto della pagina.
 - **Messaggi già mandati**: cambiare la scadenza non cambia i messaggi già inviati. Chi apre il link, però, vede sempre la scadenza aggiornata.
-- **Messaggio WhatsApp**: finché la scadenza non è passata, aggiunge "Rispondi entro il 12 giugno.".
+- **Messaggio WhatsApp**: finché la scadenza non è passata, il testo diventa "Rispondi da qui entro il 12 giugno, ci vuole un minuto: …" (con l'8 e l'11: "entro l'8", "entro l'11").
 - **Coda "Invia i link"**: resta usabile, con la nota "Le risposte sono chiuse: chi apre il link vede solo le risposte." quando sono chiuse.
 - **Chi può cambiarla**: chi ha il permesso di modifica. Chi ha solo la lettura vede la riga, senza poterla cambiare. Se la cambia l'altro partner mentre hai la finestra aperta, il foglio dice "Il tuo partner ha appena cambiato la scadenza: ora è il {data}. Controlla e salva di nuovo."
 - **Avvisi non bloccanti**: se la scadenza è dopo la data del matrimonio o dopo la scadenza dei link, il foglio lo segnala; vale il primo dei due.
