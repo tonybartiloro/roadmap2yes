@@ -27,3 +27,16 @@
 
 ## Gate B — 2026-11-28
 - Approved in advance by the developer (standing authorization, see Gate A). Recorded `adf gate FEAT-2026-005 b`; ADR-0004 → accepted. Covers commits, push, both PRs, merges to main (= production) per D8.
+
+## F3 S1-S2 — 2026-11-28
+- S1: T1 (ca9ec0f), T2 (4531355). Review `code-1.md` 0 blocking / 5 should / 5 nit + security round `security-1.md` approved (1 should). Fixes 8fc0a96, 70e1cbb, 1a49b64 (REV-9 signature change propagated to call sites). SEC-2 and REV-8 rejected with reason, accepted by the reviewer. Closed.
+- S2: T4 started early (no dependencies) feea7ec, T3 0d4f1f9, T5 eb5d5c7. Review `code-2.md` 0 blocking / 3 should / 4 nit; fixes e4c6cee, 1da8d00. Deviation accepted (REV-26): Presenze card and Riepilogo alimentare sit below `Summary.tsx` ("Per lato" inside it), design §1 aligned. New queue copy (already-shared skip, singulars, "Fatto" with dropped recipients) added to design §2. Closed.
+- Coordinator decision: a Sì with only an "Allergie o altro" note counts as "con preferenze" (AC8 lists it among preferences).
+- Vitest full suite 1620 green at e4c6cee. Next: T6 e2e (QA running), T7 docs (running), T8 release checklist, then PR1.
+
+## F3 S3 (PR1 integration) — 2026-11-28
+- T6 e2e 4f0c356 (+ bcdd8a3, 7a525cb): found D1 (toggle visible text vs name, axe) and D2 (filters "Mostra N" off-screen) → fixed 905db41; T7 docs 63c62c8, f1c4843; T8 checklist c67f36e.
+- Review `code-3.md`: 0 blocking, 5 should, 6 nit; coordinator fixed REV-32/33/37 (58b587d); others 3d5ba71, bcdd8a3, bd05a24, 7a525cb. Closed (0dc707e).
+- Design check `design-1.md` in the browser: approved, DES-99 should + 4 notes → fa8d889; re-checked and closed (c1e8f39).
+- QA integrated run `qa-1.md` (e848387): unit 1626, integration/acceptance 952, e2e 396/400 → 3 R-04 specs broken by PR1 (duplicate texts) fixed by QA in cf6f637, rerun 20/20; pgTAP `rsvp_public` test 59 fails only on a DB dirtied by e2e runs (row count of `private.rsvp_attempts`), passes on a fresh DB as in CI — follow-up, not a PR1 regression. No flakes.
+- Gate C manual items (developer, after release): iPhone home indicator + sticky filter bar, real share sheet / WhatsApp hand-off, VoiceOver/TalkBack.
