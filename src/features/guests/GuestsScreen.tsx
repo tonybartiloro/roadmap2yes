@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckSquare,
@@ -151,6 +151,7 @@ export function GuestsScreen({
   const router = useRouter();
   const names = importNames ?? partners;
   const actions = useGuestActions();
+  const filtersButton = useRef<HTMLButtonElement>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
   const [list, setList] = useState<ListState>({ shown: {}, open: {} });
   const [selecting, setSelecting] = useState(false);
@@ -590,6 +591,7 @@ export function GuestsScreen({
                   partners={partners}
                   matchCount={filtered.length}
                   rsvp={rsvp !== undefined}
+                  triggerRef={filtersButton}
                 />
                 <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
               </div>
@@ -599,6 +601,7 @@ export function GuestsScreen({
                 tables={liveTables}
                 partners={partners}
                 onChange={setFilters}
+                returnFocus={filtersButton}
               />
 
               {filtered.length === 0 ? (

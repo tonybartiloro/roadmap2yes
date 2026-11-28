@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -150,6 +150,19 @@ describe("DietSummary", () => {
     ).toBe("true");
   });
 
+  it("after 'Mostra nell'elenco' a line takes its place and keeps the focus (REV-38)", async () => {
+    function Harness() {
+      const [on, setOn] = useState(false);
+      return <DietSummary summary={diet()} onShowInList={() => setOn(true)} inList={on} />;
+    }
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mostra nell'elenco" }));
+    const line = screen.getByText("Nell'elenco vedi solo loro");
+    expect(document.activeElement).toBe(line);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it("hides 'Mostra nell'elenco' when the filter is already on", async () => {
     render(<DietSummary summary={diet()} onShowInList={() => {}} inList />);
     await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
@@ -179,11 +192,19 @@ describe("DietSummary", () => {
 
 function FiltersHarness({ rsvp }: { rsvp: boolean }) {
   const [filters, setFilters] = useState<GuestFilters>(NO_FILTERS);
+  const trigger = useRef<HTMLButtonElement>(null);
   const partners = { a: "Tony", b: "Jessica" };
   return (
     <>
-      <FilterChips filters={filters} groups={[]} partners={partners} onChange={setFilters} />
+      <FilterChips
+        filters={filters}
+        groups={[]}
+        partners={partners}
+        onChange={setFilters}
+        returnFocus={trigger}
+      />
       <FiltersSheet
+        triggerRef={trigger}
         filters={filters}
         onChange={setFilters}
         groups={[]}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,13 @@ export function DietSummary({
   inList?: boolean;
 }) {
   const { yesCount, withPrefs, byDiet, notes } = summary;
+  // The button replaces itself with a line once the filter is on: keep the focus in its place.
+  const pressed = useRef(false);
+  const doneLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (inList && pressed.current) doneLine.current?.focus();
+    pressed.current = false;
+  }, [inList]);
   return (
     <Disclosure label="Riepilogo alimentare">
       <div
@@ -97,8 +104,19 @@ export function DietSummary({
             <p className="text-muted-foreground text-base">
               Conta anche i neonati. Le note degli invitati sono a parte.
             </p>
-            {inList ? null : (
-              <Button type="button" variant="outline" onClick={onShowInList}>
+            {inList ? (
+              <p ref={doneLine} tabIndex={-1} className="text-base font-semibold outline-none">
+                Nell&apos;elenco vedi solo loro
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  pressed.current = true;
+                  onShowInList();
+                }}
+              >
                 Mostra nell&apos;elenco
               </Button>
             )}

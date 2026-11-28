@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -81,12 +81,15 @@ export function FilterChips({
   tables = [],
   partners,
   onChange,
+  returnFocus,
 }: {
   filters: GuestFilters;
   groups: readonly GroupView[];
   tables?: readonly TableView[];
   partners: PartnerNames;
   onChange: (filters: GuestFilters) => void;
+  /** Where focus goes when the last chip is removed: the "Filtri" button (`FiltersSheet` `triggerRef`). */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const list = useRef<HTMLUListElement>(null);
   /** Index of the chip just removed: focus goes to the one that takes its place, else to "Filtri". */
@@ -158,8 +161,8 @@ export function FilterChips({
     const buttons = list.current?.querySelectorAll("button");
     const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
     if (next) next.focus();
-    else document.querySelector<HTMLElement>('[data-testid="filters-button"]')?.focus();
-  }, [count]);
+    else returnFocus?.current?.focus();
+  }, [count, returnFocus]);
   if (count === 0) return null;
   return (
     <ul
@@ -200,7 +203,10 @@ export function FiltersSheet({
   partners,
   matchCount,
   rsvp = false,
+  triggerRef,
 }: {
+  /** Ref of the "Filtri" button, for `FilterChips` `returnFocus`. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   filters: GuestFilters;
   onChange: (filters: GuestFilters) => void;
   groups: readonly GroupView[];
@@ -233,7 +239,7 @@ export function FiltersSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" data-testid="filters-button">
+        <Button ref={triggerRef} type="button" variant="outline" data-testid="filters-button">
           <SlidersHorizontal aria-hidden />
           Filtri
           {active > 0 ? (
