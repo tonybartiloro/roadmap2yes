@@ -264,6 +264,20 @@ describe("MarkPresenceDialog", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("a server failure coded 'unknown' keeps its own text (REV-76), not the thrown-call one", async () => {
+    actions.markPresenceAction.mockResolvedValueOnce({
+      ok: false,
+      code: "unknown",
+      message: "Non sono riuscito a segnare. Riprova.",
+    });
+    open(idsOf(3), { responses: [] });
+    await userEvent.click(screen.getByRole("radio", { name: "Sì" }));
+    await userEvent.click(primary());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Non sono riuscito a segnare. Riprova."),
+    );
+  });
+
   it("a thrown first batch also refreshes and does not claim nothing was marked", async () => {
     actions.markPresenceAction.mockRejectedValueOnce(new Error("offline"));
     open(idsOf(3), { responses: [] });

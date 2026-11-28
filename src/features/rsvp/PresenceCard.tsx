@@ -20,7 +20,7 @@ export const deadlineRowLabel = (row: { text: string; action: string | null }): 
 
 /**
  * Text of the deadline row (design §1.1): "Risposte aperte fino al 12 giu", "Le risposte si chiudono
- * stasera alle 23:59", "Risposte chiuse dal 12 giu"; with no deadline "Nessuna scadenza delle
+ * stasera alle 23:59", "Risposte chiuse il 12 giu"; with no deadline "Nessuna scadenza delle
  * risposte" for who can set it, and no row at all for a read-only person. `null` = no row. The day
  * is the effective one (the links expiry when it comes first); "closed" is the database's word.
  */
@@ -33,7 +33,7 @@ export function deadlineRowText(
   if (!effective)
     return canWrite ? { text: "Nessuna scadenza delle risposte", action: "Imposta" } : null;
   if (snapshot.deadlineClosed) {
-    return { text: `Risposte chiuse dal ${shortDay(effective.on)}`, action: null };
+    return { text: `Risposte chiuse il ${shortDay(effective.on)}`, action: null };
   }
   return {
     text:

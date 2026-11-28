@@ -1242,7 +1242,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         renderRsvp(fixture(), {
           snapshot: ready({ responsesUntil: "2027-01-05", deadlineClosed: true }),
         });
-        expect(screen.getByText("Risposte chiuse dal 5 gen")).toBeTruthy();
+        expect(screen.getByText("Risposte chiuse il 5 gen")).toBeTruthy();
       });
 
       it("read only: the row is text (none without a deadline), no entry, no 'Segna presenza'", async () => {
