@@ -23,3 +23,7 @@ Scope reviewed: `6b510c6` + `f8f6006` (T17), `ec1af7f` (T18), `22ac2cb` (T19) an
 
 ## Checked in round 1, no finding
 Fake data only; clock seam; the old-schema proxy; role- or test-id-scoped locators; concurrency assertions valid in either order; `rsvp.invitati.spec.ts` edit justified; R-03 specs via "Assegna…"; T18 pages match the code; checklist 34-41 covers P13 and the plan's seven controls.
+
+## After PR #10's red CI (`f7b90aa`, `41e9c91`), checked, no finding
+- **`41e9c91` (app).** The undo toast id counter is now module level in `use-presence-actions.ts`: a remounted hook (the dialog is mounted only while open) no longer restarts at 1 and reuses the id of a toast Sonner has just dismissed, which swallowed the new toast with its "Annulla" (found by `rsvp.couple.spec.ts`). Correct and minimal; a regression test makes two marks across hook instances and asserts two distinct ids, and the older test reads the last toast call instead of the first.
+- **`f7b90aa` (e2e).** The streamed test ids (`presence-card`, `date-notice`, `rsvp-summary`, `rsvp-closed-banner`, `rsvp-deadline`, `diet-summary`, `presence-*`) are now matched with `.filter({ visible: true })`, which is the right fix for the hidden streamed copy (the same pattern the repo uses elsewhere). The `toHaveCount(0)` / `toBeHidden` cases now mean "none visible", which is what they assert; no assertion text changed.
