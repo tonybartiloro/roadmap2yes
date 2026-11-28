@@ -4,7 +4,7 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 
 ## Riepilogo
 
-In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto c'è la scheda **Presenze** (vedi [Presenze e link](#presenze-e-link)) e, accanto a **Per lato**, il **Riepilogo alimentare**.
+In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, accanto a **Per lato**, il **Riepilogo alimentare**.
 
 - Il totale è adulti + bambini + neonati. Un neonato è un bambino da 0 a 2 anni: conta nel totale e ha un conteggio suo.
 - **Per lato** (comprimibile) mostra gli stessi quattro numeri per il partner A, il partner B, "Entrambi" e "Non indicato".
