@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { rsvpIpKey } from "@/features/rsvp/limiter";
-import { serviceClient, stackEnv } from "../support/supabase";
+import { addPartnerB, serviceClient, stackEnv, type TestClient } from "../support/supabase";
 import {
   cleanupAttempts,
   fakeIp,
@@ -171,5 +171,173 @@ describe("rsvp_page under parallel invalid links (AC10)", () => {
     }
     // the first hits count, the ones after the 10th are refused and not counted again
     expect(ipAttempt(ip)).toEqual({ failed: 10, locked: true });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// FEAT-2026-005 PR2 (QA-31, T17): the couple's writes against each other and against the guest.
+// Real parallel calls to PostgREST with two partners' JWTs, real transactions and row locks.
+// ---------------------------------------------------------------------------------------------
+
+type Resp = {
+  status: string;
+  diet: string[];
+  diet_note: string | null;
+  source: string;
+  updated_at: string;
+};
+type SetResult = {
+  ok: boolean;
+  conflict?: boolean;
+  changed?: boolean;
+  current?: Resp | null;
+  response?: Resp | null;
+};
+
+async function couple(people = 1) {
+  const w = await newWedding();
+  const partner = await addPartnerB(w);
+  const group = await newGroup(w);
+  const ids: string[] = [];
+  for (let i = 0; i < people; i += 1) ids.push(await newPerson(w, `Coppia${i}`, group));
+  const link: TestLink = await newLink(w, { groupId: group });
+  linkIds.push(link.linkId);
+  return { w, partner, ids, link, group };
+}
+
+const setResponse = (
+  client: TestClient,
+  id: string,
+  status: "yes" | "no" | null,
+  expected: string | null,
+  extra: { diet?: string[]; note?: string | null } = {},
+) =>
+  client.rpc("rsvp_set_response", {
+    p_guest_id: id,
+    p_status: status as string,
+    p_diet: extra.diet ?? [],
+    p_diet_note: (extra.note ?? null) as string,
+    p_expected: expected as string,
+  });
+
+describe("couple writes in parallel (QA-31, AC5, AC7)", () => {
+  it("two set_response with the same token: exactly one wins, the other gets a conflict that shows the winner's answer", async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const { w, partner, ids, link } = await couple();
+      const id = ids[0]!;
+      await submitRpc(link.hash, [{ id, status: "no" }]);
+      const seen = (await rowOf(id)) as unknown as unknown[];
+      expect(seen).toHaveLength(1);
+      const token = (
+        await serviceClient().from("rsvp_responses").select("updated_at").eq("id", id).single()
+      ).data!.updated_at;
+      const [a, b] = await Promise.all([
+        setResponse(w.founderClient, id, "yes", token, { note: "da A" }),
+        setResponse(partner.client, id, "yes", token, { diet: ["vegan"] }),
+      ]);
+      expect(a.error, a.error?.message).toBeNull();
+      expect(b.error, b.error?.message).toBeNull();
+      const results = [a.data, b.data] as SetResult[];
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      const loser = results.find((r) => r.conflict)!;
+      expect(loser).toMatchObject({ ok: false, conflict: true });
+      const final = (await rowOf(id))[0]!;
+      // the loser's `current` IS the stored winner, whole: nothing was lost or mixed
+      expect(loser.current).toMatchObject({
+        status: final.status,
+        diet: final.diet,
+        diet_note: final.diet_note,
+      });
+      expect(final.source).toBe("couple");
+      expect(
+        (final.diet_note === "da A" && final.diet.length === 0) ||
+          (final.diet_note === null && final.diet.join() === "vegan"),
+      ).toBe(true);
+    }
+  });
+
+  it("set_response (no row yet, token null) against rsvp_submit: no error, one whole answer, and a conflict is never an overwrite", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const { w, ids, link } = await couple();
+      const id = ids[0]!;
+      const [mine, guest] = await Promise.all([
+        setResponse(w.founderClient, id, "yes", null, { note: "dalla coppia" }),
+        submitRpc(link.hash, [{ id, status: "no" }]),
+      ]);
+      expect(mine.error, mine.error?.message).toBeNull();
+      expect(guest.error, guest.error?.message).toBeNull();
+      expect(guest.data).toMatchObject({ ok: true });
+      const result = mine.data as SetResult;
+      const rows = await rowOf(id);
+      expect(rows).toHaveLength(1);
+      const final = rows[0]!;
+      if (result.ok) {
+        // the couple wrote first (or after the guest and without a stale token): the final row is
+        // either the couple's or the guest's whole answer, with the matching origin
+        expect(
+          (final.source === "couple" && final.status === "yes" && final.diet_note === "dalla coppia") ||
+            (final.source === "guest" && final.status === "no" && final.diet_note === null),
+          JSON.stringify(final),
+        ).toBe(true);
+      } else {
+        // the guest got there first: the couple was told, and the guest's answer is what stays
+        expect(result.conflict).toBe(true);
+        expect(result.current).toMatchObject({ status: "no", source: "guest" });
+        expect(final).toMatchObject({ status: "no", source: "guest", diet_note: null });
+      }
+    }
+  });
+
+  it("mark_presence against restore of the same people: no error, no deadlock, every item is restored or left", async () => {
+    const { w, ids, link } = await couple(8);
+    await submitRpc(
+      link.hash,
+      ids.slice(0, 4).map((id) => ({ id, status: "yes" as const, diet: ["vegan"] })),
+    );
+    // first mark: yes for everybody; its tokens are what an Annulla would carry
+    const marked = await w.founderClient.rpc("rsvp_mark_presence", { p_ids: ids, p_status: "no" });
+    expect(marked.error, marked.error?.message).toBeNull();
+    const changed = (
+      marked.data as {
+        changed: { id: string; previous: unknown; token: string | null }[];
+      }
+    ).changed;
+    expect(changed).toHaveLength(8);
+    const items = changed.map((c) => ({ id: c.id, token: c.token, previous: c.previous }));
+    for (let round = 0; round < 3; round += 1) {
+      const [again, restore] = await Promise.all([
+        w.founderClient.rpc("rsvp_mark_presence", { p_ids: ids, p_status: "yes" }),
+        w.founderClient.rpc("rsvp_restore_responses", { p_items: items as never }),
+      ]);
+      expect(again.error, again.error?.message).toBeNull();
+      expect(restore.error, restore.error?.message).toBeNull();
+      const out = restore.data as { restored: number; left: number };
+      expect(out.restored + out.left).toBe(8);
+      const rows = await serviceClient()
+        .from("rsvp_responses")
+        .select("id,status,diet")
+        .eq("wedding_id", w.weddingId);
+      // never more rows than people, and no preference ever sits on a "no"
+      expect(rows.data!.length).toBeLessThanOrEqual(8);
+      for (const r of rows.data!) if (r.status === "no") expect(r.diet).toEqual([]);
+      // put the same starting point back for the next round
+      await w.founderClient.rpc("rsvp_mark_presence", { p_ids: ids, p_status: "no" });
+    }
+  });
+
+  it("a restore whose token is stale (somebody changed the row) leaves it and says so; a guest's later answer is not undone", async () => {
+    const { w, ids, link } = await couple(2);
+    const [x, y] = ids as [string, string];
+    const marked = await w.founderClient.rpc("rsvp_mark_presence", { p_ids: [x, y], p_status: "yes" });
+    const changed = (marked.data as { changed: { id: string; previous: unknown; token: string }[] })
+      .changed;
+    // the guest answers X after the couple's mark
+    await submitRpc(link.hash, [{ id: x, status: "no" }]);
+    const restore = await w.founderClient.rpc("rsvp_restore_responses", {
+      p_items: changed.map((c) => ({ id: c.id, token: c.token, previous: c.previous })) as never,
+    });
+    expect(restore.data).toEqual({ restored: 1, left: 1 });
+    expect((await rowOf(x))[0]).toMatchObject({ status: "no", source: "guest" });
+    expect(await rowOf(y)).toEqual([]);
   });
 });

@@ -470,6 +470,75 @@ describe("Home (T14) on the local stack", () => {
     expect(text).not.toContain("senza-noci");
   });
 
+  it("the couple's answers, 'Segna presenza', Annulla and the deadline never reach 'Novità' either (QA-32, FEAT-2026-005)", async () => {
+    const other = await createWedding();
+    const second = await addPartnerB(other);
+    const asA = other.founderClient;
+    const loadOther = (nowMs?: number) =>
+      loadHomeData(second.client, second.user.id, { today: TODAY, ...(nowMs ? { nowMs } : {}) });
+    await serviceClient()
+      .from("wedding_partners")
+      .update({ first_name: "Jessica" })
+      .eq("user_id", second.user.id);
+    await asA
+      .from("wedding_partners")
+      .update({ first_name: "Tony" })
+      .eq("user_id", other.founder.id);
+    await loadOther();
+
+    const task = await asA
+      .from("tasks")
+      .insert({ wedding_id: other.weddingId, title: "Compito di Tony" });
+    expect(task.error).toBeNull();
+    const group = await newGroup(other, "Famiglia Riservata");
+    const eva = await newPerson(other, "Eva", group);
+    const ugo = await newPerson(other, "Ugo", group);
+    const set = await asA.rpc("rsvp_set_response", {
+      p_guest_id: eva,
+      p_status: "yes",
+      p_diet: ["vegan"],
+      p_diet_note: "senza-sesamo-QA-7788",
+      p_expected: null as unknown as string,
+    });
+    expect(set.data).toMatchObject({ ok: true });
+    const marked = await asA.rpc("rsvp_mark_presence", { p_ids: [eva, ugo], p_status: "no" });
+    expect(marked.error).toBeNull();
+    const restored = await asA.rpc("rsvp_restore_responses", {
+      p_items: (marked.data as { changed: { id: string; previous: unknown; token: string }[] })
+        .changed as never,
+    });
+    expect(restored.error).toBeNull();
+    const until = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+    const deadline = await asA.rpc("rsvp_set_deadline", {
+      p_until: until,
+      p_expected_version: 0,
+    });
+    expect(deadline.error).toBeNull();
+
+    const back = await loadOther(Date.now() + 2 * HOUR);
+    if (!back?.news.ok || back.news.data === null) throw new Error("no news");
+    const shown = JSON.stringify(back.news.data);
+    expect(back.news.data.map((n) => n.text)).toEqual([
+      "Tony ha aggiunto il compito «Compito di Tony»",
+    ]);
+    for (const word of ["rsvp", "Famiglia Riservata", "Eva", "Ugo", "sesamo", "vegan", "scadenza"]) {
+      expect(shown.toLowerCase(), word).not.toContain(word.toLowerCase());
+    }
+    const audit = await serviceClient()
+      .from("audit_log")
+      .select("table_name,old_data,new_data")
+      .eq("wedding_id", other.weddingId)
+      .in("table_name", ["rsvp_responses", "rsvp_settings"]);
+    expect(new Set((audit.data ?? []).map((r) => r.table_name))).toEqual(
+      new Set(["rsvp_responses", "rsvp_settings"]),
+    );
+    const answers = JSON.stringify(
+      audit.data!.filter((r) => r.table_name === "rsvp_responses"),
+    );
+    expect(answers).not.toMatch(/"(status|diet|diet_note)"/);
+    expect(JSON.stringify(audit.data)).not.toContain("sesamo");
+  });
+
   describe("server action", () => {
     it("dismisses the welcome with the session of the caller, and refuses without one", async () => {
       const second = await createWedding();
