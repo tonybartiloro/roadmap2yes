@@ -57,6 +57,8 @@ La scheda **Presenze** mostra quanti hanno detto **Sì**, **No** e **In attesa**
 
 - Toccando **Sì**, **No** o **In attesa** filtri la lista. Toccando di nuovo il filtro attivo lo togli. Lo zero è solo testo, non un pulsante.
 - Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì ma non occupano posto. Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
+- La riga della scadenza dice fino a quando si risponde (per esempio "Risposte aperte fino al 12 giu") o "Nessuna scadenza delle risposte". Chi può modificare la tocca per aprire **Scadenza delle risposte**; in sola lettura è solo testo. Vedi [Conferme di presenza](conferme-di-presenza.md#scadenza-delle-risposte).
+- Con l'avviso data, sotto la scheda c'è **Ho capito**: vale per entrambi i partner. Dettagli in [Conferme di presenza](conferme-di-presenza.md#avviso-data).
 - Se non hai ancora mandato nessun link, la scheda dice "Non hai ancora mandato nessun link" con **Invia i link**, che apre la coda (vedi [Conferme di presenza](conferme-di-presenza.md)). Chi ha solo il permesso di lettura vede i numeri, senza il pulsante.
 
 ### Riepilogo alimentare
@@ -87,7 +89,9 @@ Con più di 100 righe la lista ne mostra 100 alla volta, con **Mostra altre 100 
 
 1. Nel menu **Altro** tocca **Seleziona**.
 2. Spunta le persone, oppure tocca **Seleziona tutti i {n} filtrati**.
-3. Dalla barra in basso scegli **Assegna a gruppo** oppure **Elimina**. La barra dice quante persone sono selezionate.
+3. Dalla barra in basso scegli **Segna presenza**, **Assegna…** oppure **Elimina**. La barra dice quante persone sono selezionate.
+   - **Segna presenza** cambia la risposta di tutte le persone selezionate (Sì, No o In attesa), con una conferma che dice cosa cambia. Vedi [Conferme di presenza](conferme-di-presenza.md#segna-presenza).
+   - **Assegna…** apre il menu con **Assegna a gruppo** e, se esistono tavoli, **Assegna a tavolo**.
 4. Subito dopo compare **Annulla** per almeno 8 secondi: riporta le persone come erano prima.
 
 Per uscire tocca **Fine**.
@@ -161,3 +165,4 @@ Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati de
 | 2026-11-25 | FEAT-2026-003 | Tavoli, importazione ed esportazione CSV (S2 e S3), con la sezione Tavoli in Eliminati di recente |
 | 2026-11-28 | FEAT-2026-004 | Presenze e link per persona e gruppo; Annulla importazione non tocca chi ha risposto o ha un link; Elimina definitivamente cancella risposte e link |
 | 2026-11-28 | FEAT-2026-005 | PR1: scheda Presenze, filtri Risposte, riepilogo alimentare, coda Invia i link; CSV con presenza e preferenze alimentari, ignorate all'importazione |
+| 2026-11-28 | FEAT-2026-005 | PR2: Segna presenza e Assegna… nella barra della selezione; riga della scadenza e avviso data nella scheda; risposta a mano dal foglio |

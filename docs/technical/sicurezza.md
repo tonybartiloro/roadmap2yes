@@ -273,6 +273,17 @@ La pagina `/rsvp/{token}` è l'unica area pubblica che legge e scrive dati di te
 | La derivazione del token è un invariante dell'app, non del database: `rsvp_create_links` e `rsvp_rotate_link` ricevono `link_id` e `token_hash` dal client, quindi un partner può registrare l'hash di un token scelto da lui (solo nel proprio matrimonio; il foglio mostra poi "Nuovo link") (REV-104) | Il rischio resta nel perimetro della coppia. Regola per il codice futuro: derivare il token solo per un link letto tramite RLS (come fa `getLinkUrlAction`), mai per un `link_id` indicato dal chiamante |
 | Finestra fissa dei limiti: al confine di due finestre un IP o un link può fare fino al doppio del limite (per esempio 20 link non validi, 40 invii per link) (REV-106) | Il limite serve a frenare, non a contare con precisione; il token da 256 bit resta la difesa principale. Un IP `null` non ha limite per IP, come da P5 |
 
+## Risposte scritte dalla coppia (ADR-0004)
+
+Le risposte inserite da `authenticated` passano solo dalle RPC della coppia (vedi [Modello dati](modello-dati.md#risposte-della-coppia-adr-0004)). La motivazione è nell'[ADR-0004](../adr/0004-risposte-della-coppia-annulla-e-scadenza.md).
+
+- **Permesso.** Ogni RPC controlla `guests/write` del matrimonio di `auth.uid()` e che la persona sia viva. Nessun grant di scrittura sulle tabelle, nessuna policy di scrittura.
+- **Eccezione a REV-7 (D7).** L'origine (`source`) e la data (`answered_at`) non si prendono dal client. Un solo caso le tiene come scritte: il ripristino di Annulla, con il flag di transazione `r2y.rsvp_restore` acceso solo da `rsvp_restore_responses` e spento prima di uscire. Le altre RPC che scrivono lo forzano a `off`.
+- **Rischio accettato.** Un partner può far sembrare "dall'invitato" una risposta che ha scritto lui, nel proprio matrimonio. È accettato tra partner alla pari e documentato: la matrice di QA (`qa_rsvp_couple_security.test.sql`) prova che il valore falso è accettato solo per questo caso.
+- **Dati sanitari.** Le preferenze e la nota non entrano nell'audit (`rsvp_responses` esclude `status`, `diet` e `diet_note`), né in "Novità", né nei log. `rsvp_settings` è in audit per intero perché non contiene dati personali.
+- **Concorrenza.** Il gettone è `updated_at`, come stringa opaca: il client non lo parsa e non lo converte in `Date`, che perderebbe i microsecondi.
+- **Orologio.** `p_now` viene dal server; gli istanti timbrati sono sempre `now()` del database.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -291,4 +302,5 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-11-24 | FEAT-2026-001 | Prima stesura con ordine DB-prima, codici, limitatore, R26 e R27, cookie, token di invito (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Guida: slug solo da elenco reale, nessun HTML grezzo, regole dei link esterni; "Altro" diventa "Opzioni" |
 | 2026-11-25 | FEAT-2026-003 | Dati personali degli invitati (ADR-0002): permesso `delete`, `DELETE` solo su righe eliminate, audit senza dati personali, nessun valore nei log, residuo REV-8 |
+| 2026-11-28 | FEAT-2026-005 | PR2: risposte della coppia solo da RPC; eccezione D7 per il ripristino dell'origine (ADR-0004); dati sanitari fuori da audit e log |
 | 2026-11-28 | FEAT-2026-004 | Pagina pubblica RSVP (ADR-0003): token derivato, quinto ambito della chiave segreta, limiti, intestazioni per tipo di pagina, residui REV-114..126; `RSVP_LINK_SECRET` tra i segreti |
