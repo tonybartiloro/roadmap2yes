@@ -323,6 +323,30 @@ Resta fuori dal codice: un comando manuale `supabase db reset --linked` dal port
 - **Schema**: si corregge con una migrazione nuova, mai cancellando quella applicata.
 - **Fuga del segreto**: runbook in [Link RSVP](#link-rsvp-segreto-e-revoca-totale), poi **Crea link per tutti**.
 
+### Rilascio R-07 PR1 (strumenti della coppia, solo client)
+
+Checklist di FEAT-2026-005, prima PR. Solo codice del client: nessuna migrazione (`migrate.yml` non parte), nessuna variabile nuova, nessun feature flag.
+
+**Prima del merge**
+
+- [ ] PR con CI verde, più l'etichetta `e2e-full` e il job `e2e-full` verde (QA-28). Senza, non si fa il merge.
+- [ ] Preview Vercel provata (collegata allo staging, senza le funzioni che richiedono dati RSVP nuovi).
+- [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
+
+**Al merge**: squash su `main`. Parte solo il deploy di produzione di Vercel.
+
+**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine:
+
+27. La scheda dell'invitato è coerente con la lista (stesso stato, stesse persone).
+28. Filtro **Sì**: la lista dice "N di M" con i numeri giusti.
+29. **Riepilogo alimentare** chiuso all'apertura della pagina.
+30. Opzioni > Esporta, CSV "Invitati": 10 colonne e l'avviso sui dati sanitari.
+31. Reimport di quel CSV: il messaggio dice che le colonne RSVP sono **ignorate**.
+32. Coda **Invia i link**: copia del messaggio, "Condiviso il" al tocco, **Annulla**.
+33. **Elimina definitivamente** l'invitato finto. Nessun dato di prova resta in produzione.
+
+**Rollback**: Instant Rollback di Vercel alla deploy precedente. Non c'è schema da correggere.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -374,3 +398,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-25 | FEAT-2026-003 | Controlli post-deploy di Invitati (13-19); decisione D-A sulla preview |
 | 2026-11-28 | FEAT-2026-004 | `RSVP_LINK_SECRET` tra le variabili e i segreti da ruotare; ruotare non revoca; runbook di revoca totale |
 | 2026-11-28 | FEAT-2026-004 | Checklist di rilascio R-04 (controlli 20-26), prova QA-17 che il seed non gira in remoto, rollback |
+| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8) |
