@@ -53,6 +53,7 @@ export function PresenceCard({
                 <Icon aria-hidden className="size-4 shrink-0" />
                 {word}
               </span>
+              {/* real space between word and number: visible text reads "No 5" (WCAG 2.5.3) */}{" "}
               <span className="text-xl font-semibold">{n}</span>
             </>
           );

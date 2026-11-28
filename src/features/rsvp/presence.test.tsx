@@ -28,8 +28,13 @@ describe("PresenceCard", () => {
     expect(screen.getByRole("heading", { name: "Presenze" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sì 30, mostra solo loro" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "In attesa 12, mostra solo loro" })).toBeTruthy();
+    // WCAG 2.5.3: the visible text (word, space, number) is what the name starts with.
+    for (const name of ["Sì 30", "In attesa 12"]) {
+      const button = screen.getByRole("button", { name: new RegExp(`^${name}`) });
+      expect(button.textContent).toBe(name);
+    }
     expect(screen.queryByRole("button", { name: /^No/ })).toBeNull();
-    expect(screen.getByTestId("presence-no").textContent).toBe("No0");
+    expect(screen.getByTestId("presence-no").textContent).toBe("No 0");
     expect(screen.getByText(/24 adulti/).textContent).toContain("24 adulti");
     expect(screen.getByText(/1 bambino ·/)).toBeTruthy();
     expect(screen.getByText(/25 posti/)).toBeTruthy();
