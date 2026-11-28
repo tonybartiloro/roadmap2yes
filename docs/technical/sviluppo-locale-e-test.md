@@ -150,6 +150,15 @@ Dove stanno i test del modulo, per livello:
 - **WebKit smoke**: i due test RSVP di `cross-browser.spec.ts` girano in CI solo nel job `e2e-full` (push su main, notturno o PR con l'etichetta `e2e-full`).
 - **Limiti in locale**: `x-forwarded-for` non è affidabile fuori da Vercel, quindi i test che provano i limiti usano un IP sintetico. Solo i test di acceptance puliscono `rsvp_attempts`. Un link aperto da WhatsApp su iPhone e Android, e Condividi da iPhone, si provano solo su dispositivo vero (Gate C); WebKit in locale non lo sostituisce.
 
+## Scritture della coppia (FEAT-2026-005, PR2)
+
+- **Migrazione e pgTAP**: `npm run db:reset && npm run db:test`. Il file `supabase/tests/rsvp_couple.test.sql` copre il contratto delle RPC (conflitti, `invalid_response`, Segna presenza, Annulla, scadenza nei tre istanti UTC del giorno di Roma, audit). `rsvp_public.test.sql` controlla le chiavi esatte di `rsvp_page` e `rsvp_submit`, inclusa la sovrainsieme con le chiavi vecchie (P12). `qa_rsvp_couple_security.test.sql` è la matrice di sicurezza di QA: cinque RPC contro sette ruoli, permessi e `search_path`.
+- **Integration**: `npm run test:integration` con lo stack locale. `tests/integration/rsvp.couple.test.ts` usa il DB vero (gettone, lotti da 1000 con rollback, Annulla con `left`). `tests/integration/rsvp.logs.test.ts` cerca la nota di prova in stdout e stderr del server.
+- **Acceptance**: `tests/acceptance/rsvp.couple-api.test.ts` (HTTP con chiave pubblicabile e JWT senza `guests/write`), `rsvp.deadline.test.ts` (vista chiusa senza JavaScript, banner prima dell'`<h1>`, invio tardivo), `rsvp.concurrency.test.ts` (scritture parallele sullo stesso gettone). Richiedono `npm run build`.
+- **E2E**: `E2E_PORT=3300 E2E_CLOCK=1 npm run e2e`. `e2e/rsvp.couple.spec.ts` (risposta a mano, conflitto tra due contesti, Segna presenza con Annulla, scadenza vista da due partner, avviso data). `e2e/rsvp.time.spec.ts` gira nel progetto `time` con l'orologio di test: serve `E2E_CLOCK=1` e nessuna `VERCEL`. `e2e/degraded.spec.ts` simula il codice nuovo sullo schema vecchio: scritture nascoste, nessun errore. Gli helper `setAnsweredAt` e `setDateChosenAt` in `e2e/support/seed.ts` fissano gli istanti, come `moveDate`.
+- **Orologio nei test**: le date fisse sono del 2027 e vanno con un `p_now` esplicito. Mai `now()` reale contro date fisse (REV-41). `npm run test:tz` esegue le unit con `TZ=UTC` e `TZ=America/Los_Angeles`.
+- **Compatibilità nei due sensi (P12)**: il codice nuovo su schema vecchio è coperto da `degraded`, il codice vecchio su schema nuovo dalle chiavi sovrainsieme in pgTAP. Su una PR non c'è staging remoto: la verifica è lo stack locale con la migrazione più `e2e-full`.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -170,6 +179,7 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-11-28 | FEAT-2026-005 | PR2: pgTAP della coppia e matrice QA, acceptance, integration, e2e `time` e `degraded`, clock rule |
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: seed `05_rsvp.sql`, pgTAP, unit, integration ed e2e del modulo, limiti locali (IP sintetico) |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura: suite, progetti e2e, matrice dei temi, limiti noti (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |

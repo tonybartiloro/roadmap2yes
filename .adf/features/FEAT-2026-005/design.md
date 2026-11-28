@@ -25,7 +25,7 @@ Compare con almeno una persona viva e dati RSVP letti. Layout `Summary.tsx` (sez
 - Scelta singola: tocco su un altro sostituisce, tocco sull'attivo toglie. Effetto: chip "Presenza: Sì" e "12 di 42 persone" (live region del `Summary`, già `aria-live="polite"`). I numeri valgono sempre per l'intera lista (D3): sotto la scheda, con altri filtri attivi, non cambiano.
 - Riga dettaglio sotto i toggle (non ripetuta): "24 adulti · 4 bambini · 2 neonati · 28 posti"; segmenti `whitespace-nowrap`, la riga va a capo tra i segmenti. Singolari: "1 adulto", "1 bambino", "1 neonato", "1 posto". Con Sì = 0 al posto della riga: "Ancora nessun sì".
 - Nessun link esistente: riga "Non hai ancora mandato nessun link" + pulsante "Invia i link" (outline, 44 px; apre la coda al passo 1). In sola lettura la riga resta, senza pulsante.
-- Riga scadenza **[PR2]**: pulsante-riga (min-h-11, chevron) per chi scrive, testo semplice in sola lettura. Testi: "Risposte aperte fino al 12 giu" · "Le risposte si chiudono stasera alle 23:59" · "Risposte chiuse dal 12 giu" · senza scadenza: "Nessuna scadenza delle risposte · Imposta" (scrittore) / riga assente (sola lettura). Su schema vecchio (`writesReady` falso) la riga è assente.
+- Riga scadenza **[PR2]**: pulsante-riga (min-h-11, chevron) per chi scrive, testo semplice in sola lettura. Testi: "Risposte aperte fino al 12 giu" · "Le risposte si chiudono stasera alle 23:59" · "Risposte chiuse il 12 giu" · senza scadenza: "Nessuna scadenza delle risposte · Imposta" (scrittore) / riga assente (sola lettura). Su schema vecchio (`writesReady` falso) la riga è assente.
 - Dati RSVP non letti: la scheda non compare (come oggi per gli stati dei link) e la voce "Esporta CSV" non promette presenze (vedi 1.5, DES-97).
 
 ### 1.2 Filtri (`FiltersSheet.tsx`) [PR1]
@@ -74,7 +74,7 @@ Passo 2 (320 px)
 **Passo 3**: "Hai mandato tutti i link" + "Chiudi"; con saltati "Ne restano 3 che hai saltato" + "Ricomincia dai saltati" + "Chiudi"; con destinatari scartati (link non funzionante o già condiviso) la riga "1 non si è potuto mandare: il suo link non funziona più o era già condiviso." / "N non si sono potuti mandare: il loro link non funziona più o era già condiviso." sotto il titolo, che senza saltati diventa "Fatto". Riaprendo la coda riparte da chi è ancora "Da condividere".
 **Vuota**: "Non c'è nulla da mandare" + "Tutti hanno già ricevuto il loro link." **Link scaduti**: tutto disattivato, "I link sono scaduti: sposta la data per riattivarli."
 **Errori**: URL non preparato → "Non riesco a preparare il link di {nome}." `role="alert"` + "Riprova" e "Salta"; segno fallito → resta sul destinatario, "Non sono riuscito a segnare il link come condiviso. Riprova." (non avanza); `link_not_working` → salta con `role="status"`: "Il link di {nome} non funziona più: l'ho saltato."; già "Condiviso" sul server quando arriva il suo turno → "{nome} ha già il link segnato come condiviso: l'ho saltato." (BR10); segno tolto con errore → messaggio nel foglio. Singolari: "Ne resta 1 su M", "Ne resta 1 che hai saltato" (REV-26). Caricamento: scheletro "Carico il link" come in `LinkSheet`.
-**[PR2] D9**: a risposte chiuse, nota `role="note"` in alto: "Le risposte sono chiuse: chi apre il link vede solo le risposte." La coda resta usabile. Il messaggio WhatsApp aggiunge "Rispondi entro il {data}." finché non è passata.
+**[PR2] D9**: a risposte chiuse, nota `role="note"` in alto: "Le risposte sono chiuse: chi apre il link vede solo le risposte." La coda resta usabile. Il messaggio WhatsApp, finché la scadenza non è passata, dice "Rispondi da qui entro il {data}, ci vuole un minuto: {link}" (una sola frase con "Rispondi", DES-113; articolo con `withArticle`, DES-110).
 Tastiera: Esc chiude; Tab: Annulla (striscia) → titolo non tabbabile → Modifica → WhatsApp → Condividi → Copia → Salta. Contatore e striscia sono due `role="status"` separate, brevi.
 
 ## 3. Foglio dell'invitato: risposta a mano [PR2]
@@ -124,6 +124,7 @@ I messaggi che hai già mandato restano come sono: chi apre il link vede sempre 
 ```
 - Avvisi (`role="status"`, uno solo, vale il primo): "È dopo la data del matrimonio ({data})." · "I link scadono il {data}: vale quella data."
 - Oggi: nessuna conferma extra, solo la riga "Le risposte si chiudono stasera alle 23:59." (DES-76 in parte, brief). Data passata: errore sul campo "Questa data è già passata. Scegline una da oggi in poi." (stesso testo per `deadline_past` del server, a mezzanotte).
+- `deadline_invalid` (data oltre 3 anni o non valida): sul campo "Scegli una data entro i prossimi 3 anni." (REV-50 seguito, SEC-12)
 - `deadline_changed`: "Il tuo partner ha appena cambiato la scadenza: ora è il {data}. Controlla e salva di nuovo." con il campo aggiornato. "Togli la scadenza" solo se esiste; riuscito: toast "Scadenza tolta."; salvato: "Scadenza salvata." Errore generico: `role="alert"` "Non sono riuscito a salvare la scadenza. Riprova."; il foglio resta aperto. "Un attimo…" durante il salvataggio. Focus: all'apertura sul campo data; alla chiusura sull'apritore. Sola lettura: nessun foglio, solo la riga.
 
 ## 6. Avviso data (`DateNotice.tsx`) [PR2]

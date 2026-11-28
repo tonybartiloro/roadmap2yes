@@ -1,16 +1,49 @@
 "use client";
 
-import { Check, Clock, X } from "lucide-react";
-import { plural } from "@/components/format";
+import { Check, ChevronRight, Clock, X } from "lucide-react";
+import { formatDayMonth as shortDay, plural } from "@/components/format";
+import { withArticle } from "./public/format";
 import { Button } from "@/components/ui/button";
 import type { RsvpPresenceFilter } from "@/domain/guests";
+import type { PlainDate } from "@/lib/dates/plain-date";
 import type { PresenceCounts } from "./summary";
+import { effectiveDeadline, type RsvpSnapshot } from "./view";
 
 const TOGGLES = [
   { key: "yes", word: "Sì", Icon: Check },
   { key: "no", word: "No", Icon: X },
   { key: "pending", word: "In attesa", Icon: Clock },
 ] as const;
+
+/** The row as one string: also its `aria-label` (the focus returns to it by that label). */
+export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>
+  row.action ? `${row.text} · ${row.action}` : row.text;
+
+/**
+ * Text of the deadline row (design §1.1): "Risposte aperte fino al 12 giu", "Le risposte si chiudono
+ * stasera alle 23:59", "Risposte chiuse il 12 giu"; with no deadline "Nessuna scadenza delle
+ * risposte" for who can set it, and no row at all for a read-only person. `null` = no row. The day
+ * is the effective one (the links expiry when it comes first); "closed" is the database's word.
+ */
+export function deadlineRowText(
+  snapshot: Pick<RsvpSnapshot, "responsesUntil" | "expiresOn" | "deadlineClosed">,
+  today: PlainDate,
+  canWrite: boolean,
+): { text: string; action: string | null } | null {
+  const effective = effectiveDeadline(snapshot);
+  if (!effective)
+    return canWrite ? { text: "Nessuna scadenza delle risposte", action: "Imposta" } : null;
+  if (snapshot.deadlineClosed) {
+    return { text: `Risposte chiuse ${withArticle(shortDay(effective.on))}`, action: null };
+  }
+  return {
+    text:
+      effective.on === today
+        ? "Le risposte si chiudono stasera alle 23:59"
+        : `Risposte aperte fino ${withArticle(shortDay(effective.on), "al")}`,
+    action: null,
+  };
+}
 
 /**
  * "Presenze" card (R-07 AC1-AC3): Sì / No / In attesa over the whole list (D3), each number a
@@ -23,6 +56,9 @@ export function PresenceCard({
   presence,
   onPresenceChange,
   onSendLinks,
+  deadline,
+  onDeadline,
+  titleRef,
 }: {
   counts: PresenceCounts;
   /** At least one link exists (not revoked). */
@@ -30,6 +66,12 @@ export function PresenceCard({
   presence: RsvpPresenceFilter | null;
   onPresenceChange: (next: RsvpPresenceFilter | null) => void;
   onSendLinks?: () => void;
+  /** The deadline row (`deadlineRowText`); absent on an old schema or for nothing to say. */
+  deadline?: { text: string; action: string | null } | null;
+  /** Given only to who can write: the row becomes a button that opens "Scadenza delle risposte". */
+  onDeadline?: () => void;
+  /** The "Presenze" title takes the focus when the date notice goes away (`tabIndex=-1`). */
+  titleRef?: React.Ref<HTMLHeadingElement>;
 }) {
   const detail = [
     plural(counts.yesAdults, "adulto", "adulti"),
@@ -43,7 +85,9 @@ export function PresenceCard({
       className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3"
       data-testid="presence-card"
     >
-      <h2 className="text-base font-semibold">Presenze</h2>
+      <h2 ref={titleRef} tabIndex={-1} className="text-base font-semibold outline-none">
+        Presenze
+      </h2>
       <div className="grid grid-cols-3 gap-2">
         {TOGGLES.map(({ key, word, Icon }) => {
           const n = counts[key];
@@ -110,6 +154,23 @@ export function PresenceCard({
           ) : null}
         </div>
       )}
+      {deadline ? (
+        onDeadline ? (
+          <button
+            type="button"
+            aria-label={deadlineRowLabel(deadline)}
+            onClick={onDeadline}
+            className="text-primary focus-visible:ring-ring -mx-1 flex min-h-11 items-center justify-between gap-2 rounded-md px-1 text-left text-base focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span>{deadlineRowLabel(deadline)}</span>
+            <ChevronRight aria-hidden className="size-5 shrink-0" />
+          </button>
+        ) : (
+          <p className="text-muted-foreground text-base" data-testid="deadline-row">
+            {deadline.text}
+          </p>
+        )
+      ) : null}
     </section>
   );
 }

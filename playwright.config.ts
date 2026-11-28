@@ -9,7 +9,11 @@ import path from "node:path";
  *   e2e/*.spec.ts              -> `mobile` (default, Chromium 360 px) and `desktop` (Chromium 1280 px)
  *   e2e/cross-browser.spec.ts  -> `webkit-smoke` only (login, onboarding, Percorso at 390 px;
  *                                 "Playwright WebKit", not Safari)
- *   e2e/*.time.spec.ts         -> `time` only: serial, uses the `r2y-test-now` cookie (E2E_CLOCK=1)
+ *   e2e/*.time.spec.ts         -> `time` only: serial, uses the `r2y-test-now` cookie (E2E_CLOCK=1).
+ *                                 Any spec may also pin "now" with `setNow` (the cookie is per browser
+ *                                 context, the servers run with E2E_CLOCK=1): tests that read "today"
+ *                                 do, so a run cannot cross Rome midnight. Specs that move the clock
+ *                                 across instants (expiry, deadline boundaries) stay in `*.time.spec.ts`.
  *   e2e/degraded.spec.ts       -> `degraded` only: second `next start` whose backend is unreachable
  *   e2e/email-off.spec.ts      -> `email-off` only: third `next start` WITHOUT EMAIL_TRANSPORT
  *

@@ -5,9 +5,9 @@ import { DIET_OPTIONS, fullName, type Person } from "./state";
 const DIET_LABEL = new Map<string, string>(DIET_OPTIONS.map((o) => [o.value, o.label]));
 
 /** "Sì, vegetariano, senza glutine" / "No" / "In attesa". */
-export function answerText(person: Person): string {
+export function answerText(person: Person, readOnly = false): string {
   if (person.status === "no") return "No";
-  if (person.status === null) return "In attesa";
+  if (person.status === null) return readOnly ? "Nessuna risposta" : "In attesa";
   const parts = ["Sì", ...person.diet.map((d) => DIET_LABEL.get(d)?.toLowerCase() ?? d)];
   return parts.join(", ");
 }
@@ -22,11 +22,14 @@ export function RsvpSummary({
   thanks,
   changed,
   panelRef,
+  readOnly = false,
 }: {
   people: readonly Person[];
   thanks: boolean;
   changed: readonly string[];
   panelRef?: Ref<HTMLDivElement>;
+  /** Closed responses: "Nessuna risposta" instead of "In attesa" (design §7). */
+  readOnly?: boolean;
 }) {
   const changedNames = people.filter((p) => changed.includes(p.id)).map(fullName);
   return (
@@ -56,7 +59,7 @@ export function RsvpSummary({
             <li key={person.id} className="flex items-start gap-2">
               <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />
               <span>
-                {fullName(person)}: <strong>{answerText(person)}</strong>
+                {fullName(person)}: <strong>{answerText(person, readOnly)}</strong>
               </span>
             </li>
           );

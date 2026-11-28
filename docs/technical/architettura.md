@@ -107,6 +107,8 @@ Il link personale è l'unica area pubblica con dati di terzi. Le regole di acces
 | Lato coppia | `src/features/rsvp/actions.ts`, `data.ts`, `view.ts`, `LinkSheet.tsx` | Azioni sui link (crea, copia, rigenera, revoca, "Condiviso il"), stati calcolati in `view.ts`, lettura di `rsvp_status` |
 | Esportazione | `src/features/export/data.ts` | `rsvpResponses` e `rsvpLinks` nel JSON, mai il token né l'hash |
 
+Scritture della coppia (PR2, ADR-0004): risposta a mano, Segna presenza, Annulla, scadenza e avviso data passano dalle RPC `rsvp_set_response`, `rsvp_mark_presence`, `rsvp_restore_responses`, `rsvp_set_deadline`, `rsvp_dismiss_date_notice`. Le azioni sono in `src/features/rsvp/actions.ts` e `data.ts`. La UI sta in `src/features/guests/GuestSheet.tsx` (sezione Presenza), `SelectionBar.tsx` e in `src/features/rsvp/` (`ResponseFields.tsx`, `ResponseConflict.tsx`, `MarkPresenceDialog.tsx`, `use-presence-actions.ts`, `DeadlineSheet.tsx`, `DateNotice.tsx`). `loadRsvp` legge la chiave `responses_until`: senza di lei (schema vecchio) le scritture sono nascoste (`writesReady` falso). La pagina pubblica mostra la sola lettura quando la scadenza è passata (`rsvp_page` con `deadline`), e `rsvp_submit` rifiuta l'invio tardivo prima di scrivere.
+
 Regole di invariante: `p_now` arriva dal server (`resolveNow()`) e mai da un parametro del client; il cookie di test `r2y-test-now` vale solo con `E2E_CLOCK` e senza `VERCEL`. Le RPC pubbliche sono solo per `service_role`. La pagina pubblica non ha un `loading.tsx`, perché uno streaming darebbe 200 a un link morto.
 
 ## Guida d'uso (`/guida`)
@@ -130,4 +132,5 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Guida d'uso in app: route, lettura dei file, tracciamento Vercel, renderer e regole dei link |
 | 2026-11-25 | FEAT-2026-003 | Modulo invitati: dominio, letture, scritture, importazione ed esportazione; Guida in Opzioni; link Aiuto |
+| 2026-11-28 | FEAT-2026-005 | PR2: scritture della coppia, scadenza, pagina pubblica chiusa; `writesReady` per lo schema vecchio |
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |

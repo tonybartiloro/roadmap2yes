@@ -11,6 +11,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
@@ -22,10 +23,14 @@ import {
   blockRsvpIp,
   chooseDate,
   chooseLocation,
+  deadlineVersionOf,
+  middayOf,
   romeDate,
+  seedCoupleTools,
   seedQueueRecipients,
   seedRsvpTools,
   seedWedding,
+  setDeadlineOf,
   submitRsvp,
 } from "./support/seed";
 
@@ -306,6 +311,84 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
         await expect(queue.getByRole("button", { name: "Copia link" })).toBeVisible();
         await check(`${theme} / queue step 2`);
         await page.keyboard.press("Escape");
+      }
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+});
+
+/**
+ * FEAT-2026-005 T17 (PR2): the couple's write screens in two themes, light and dark: the card with its
+ * deadline row and the date notice, the deadline sheet, "Segna presenza", the guest sheet with the
+ * manual answer (also with the "preferenze verranno cancellate" line), and the closed public page.
+ */
+test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: card + notice, deadline sheet, Segna presenza, guest sheet, closed guest page (default theme and Velluto)`, async ({
+      page,
+      baseURL,
+    }) => {
+      const w = await seedWedding({
+        templateTasks: false,
+        names: { a: "Tony", b: "Jessica" },
+        scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
+      });
+      const t = await seedCoupleTools(w);
+      // "today" is a day of the e2e clock, pinned at midday: the run cannot cross Rome midnight
+      await setNow(page.context(), baseURL!, middayOf(t.today));
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.emulateMedia({ colorScheme: scheme });
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await page.waitForLoadState("networkidle");
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+      };
+      for (const theme of ["giardino", "velluto"]) {
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await page.goto("/invitati");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByTestId("presence-card").filter({ visible: true })).toBeVisible();
+        await expect(page.getByTestId("date-notice").filter({ visible: true })).toBeVisible();
+        await check(`${theme} / card, deadline row, date notice`);
+
+        await page.getByRole("button", { name: "Altro", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+        await expect(page.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
+        await check(`${theme} / deadline sheet`);
+        await page.keyboard.press("Escape");
+
+        await page.getByRole("button", { name: "Altro", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
+        await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
+        await expect(page.getByTestId("selection-bar")).toContainText("3 selezionati");
+        await check(`${theme} / selection bar with 4 buttons`);
+        await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
+        await page.getByRole("alertdialog").getByRole("radio", { name: "No" }).click();
+        await expect(page.getByText("Segno No per 2 persone.")).toBeVisible();
+        await check(`${theme} / Segna presenza`);
+        await page.keyboard.press("Escape");
+        await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
+
+        await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+        await expect(page.getByRole("dialog").getByRole("group", { name: "Presenza" })).toBeVisible();
+        await check(`${theme} / guest sheet, manual answer`);
+        await page.getByRole("dialog").getByRole("group", { name: "Presenza" }).locator("label").filter({ hasText: /^No$/ }).click();
+        await expect(page.getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
+        await check(`${theme} / guest sheet, preferences warning`);
+        await page.keyboard.press("Escape");
+      }
+
+      // the closed public page: read-only view, light and dark, default theme and Velluto
+      await setDeadlineOf(w, romeDate(-1, new Date(middayOf(t.today))), await deadlineVersionOf(w));
+      for (const theme of ["giardino", "velluto"]) {
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
+        await page.goto(t.link.path);
+        await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await check(`${theme} / closed guest page`);
       }
       expect(failures, failures.join("\n\n")).toEqual([]);
     });

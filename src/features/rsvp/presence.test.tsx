@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NO_FILTERS, type GuestFilters } from "@/domain/guests";
 import { FilterChips, FiltersSheet } from "@/features/guests/FiltersSheet";
 import { DietSummary } from "./DietSummary";
-import { PresenceCard } from "./PresenceCard";
+import { deadlineRowText, PresenceCard } from "./PresenceCard";
 import type { DietSummary as DietData, PresenceCounts } from "./summary";
 
 afterEach(cleanup);
@@ -263,5 +263,22 @@ describe("FiltersSheet 'Risposte'", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Rimuovi filtro Con preferenze/ }));
     expect(document.activeElement).toBe(screen.getByTestId("filters-button"));
+  });
+});
+
+describe("deadlineRowText articles (DES-110)", () => {
+  const row = (until: string, closed = false) =>
+    deadlineRowText(
+      { responsesUntil: until, expiresOn: null, deadlineClosed: closed },
+      "2027-01-01",
+      true,
+    )?.text;
+  it("says l'8 / all'8 and l'11 / all'11, and il / al for the other days", () => {
+    expect(row("2027-12-08")).toBe("Risposte aperte fino all'8 dic");
+    expect(row("2027-12-11")).toBe("Risposte aperte fino all'11 dic");
+    expect(row("2027-12-12")).toBe("Risposte aperte fino al 12 dic");
+    expect(row("2027-12-08", true)).toBe("Risposte chiuse l'8 dic");
+    expect(row("2027-12-11", true)).toBe("Risposte chiuse l'11 dic");
+    expect(row("2027-12-12", true)).toBe("Risposte chiuse il 12 dic");
   });
 });

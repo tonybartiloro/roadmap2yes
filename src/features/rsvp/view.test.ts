@@ -1,20 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GroupView, GuestView } from "@/features/guests/data";
+import { withArticle } from "./public/format";
 import {
+  compareInstants,
   createAllTargets,
+  dateNoticeCount,
+  deadlineWarningText,
+  deadlineWarnings,
+  effectiveDeadline,
   greetingNames,
   groupAccessibleName,
   isExpired,
   linkOf,
   linkState,
   linkStateText,
+  markPresencePreview,
   presenceOf,
   presenceSummary,
   recipientsOf,
+  RESTORE_BODY_LIMIT,
   resendNames,
+  restoreChunks,
+  restoreItemsOf,
   whatsappHref,
   whatsappText,
+  type RestoreItem,
   type RsvpLink,
+  type RsvpResponse,
   type RsvpSnapshot,
 } from "./view";
 
@@ -251,5 +263,239 @@ describe("WhatsApp text", () => {
   });
   it("lists the names of the people to resend to", () => {
     expect(resendNames(["a", "zz"], [guest("a", null)])).toEqual(["A Rossi"]);
+  });
+  it("adds 'entro il {data}' to the one 'Rispondi' sentence while the deadline is not past, 'oggi' included (AC10, DES-113)", () => {
+    const base = { ...input, firstNames: ["Anna"], deadline: "2027-06-12" };
+    const text = whatsappText({ ...base, now: new Date("2027-06-12T21:30:00Z") });
+    expect(text).toContain(
+      "sapere se ci sarete. Rispondi da qui entro il 12 giugno, ci vuole un minuto: ",
+    );
+    expect(text.match(/Rispondi/g)).toHaveLength(1);
+    // the elided article of 8 and 11 (DES-110)
+    expect(whatsappText({ ...base, deadline: "2027-12-08", now: NOW })).toContain(
+      "entro l'8 dicembre,",
+    );
+    expect(whatsappText({ ...base, deadline: "2027-12-11", now: NOW })).toContain(
+      "entro l'11 dicembre,",
+    );
+    // 2027-06-12 22:00Z is already the 13th in Rome: past
+    expect(whatsappText({ ...base, now: new Date("2027-06-12T22:00:00Z") })).not.toContain("entro");
+    expect(whatsappText({ ...base, deadline: null, now: NOW })).not.toContain("entro");
+    expect(whatsappText({ ...input, firstNames: ["Anna"] })).not.toContain("entro");
+  });
+});
+
+describe("withArticle (DES-110)", () => {
+  it("elides before 8 and 11 only, long or short month", () => {
+    expect(withArticle("8 dic")).toBe("l'8 dic");
+    expect(withArticle("11 dicembre")).toBe("l'11 dicembre");
+    expect(withArticle("12 giugno")).toBe("il 12 giugno");
+    expect(withArticle("18 giugno")).toBe("il 18 giugno");
+    expect(withArticle("1 mag")).toBe("il 1 mag");
+    expect(withArticle("28 mar")).toBe("il 28 mar");
+    expect(withArticle("8 dic", "al")).toBe("all'8 dic");
+    expect(withArticle("11 dic", "al")).toBe("all'11 dic");
+    expect(withArticle("12 dic", "al")).toBe("al 12 dic");
+    expect(deadlineWarningText({ kind: "after_links", on: "2027-10-08" })).toBe(
+      "I link scadono l'8 ottobre: vale quella data.",
+    );
+  });
+});
+
+describe("effectiveDeadline and deadlineWarnings (AC9)", () => {
+  it("is the first of deadline and links expiry; none without a deadline", () => {
+    expect(effectiveDeadline({ responsesUntil: null, expiresOn: "2027-10-03" })).toBeNull();
+    expect(effectiveDeadline({ responsesUntil: "2027-06-12", expiresOn: null })).toEqual({
+      on: "2027-06-12",
+      by: "deadline",
+    });
+    expect(effectiveDeadline({ responsesUntil: "2027-11-01", expiresOn: "2027-10-03" })).toEqual({
+      on: "2027-10-03",
+      by: "links",
+    });
+    expect(effectiveDeadline({ responsesUntil: "2027-10-03", expiresOn: "2027-10-03" })?.by).toBe(
+      "deadline",
+    );
+  });
+  it("warns once, the first that applies: after the wedding, then after the links", () => {
+    const s = { weddingDate: "2027-09-03", expiresOn: "2027-10-03" };
+    expect(deadlineWarnings(null, s)).toEqual([]);
+    expect(deadlineWarnings("2027-09-03", s)).toEqual([]);
+    expect(deadlineWarnings("2027-09-04", s)).toEqual([
+      { kind: "after_wedding", on: "2027-09-03" },
+    ]);
+    expect(deadlineWarnings("2027-12-01", s)).toEqual([
+      { kind: "after_wedding", on: "2027-09-03" },
+    ]);
+    expect(deadlineWarnings("2027-10-04", { weddingDate: null, expiresOn: "2027-10-03" })).toEqual([
+      { kind: "after_links", on: "2027-10-03" },
+    ]);
+    expect(deadlineWarningText({ kind: "after_wedding", on: "2027-09-03" })).toBe(
+      "È dopo la data del matrimonio (3 settembre).",
+    );
+    expect(deadlineWarningText({ kind: "after_links", on: "2027-10-03" })).toBe(
+      "I link scadono il 3 ottobre: vale quella data.",
+    );
+  });
+});
+
+describe("dateNoticeCount (AC14, BR9)", () => {
+  const resp = (guestId: string, answeredAt: string): RsvpResponse => ({
+    guestId,
+    status: "yes",
+    diet: [],
+    dietNote: null,
+    answeredAt,
+  });
+  const CHOSEN = "2027-03-01T10:00:00.500000+00:00";
+  const guests = [
+    guest("a", null),
+    guest("b", null),
+    guest("c", null),
+    guest("d", null, { deletedAt: "2027-01-01T00:00:00Z" }),
+  ];
+  const responses = [
+    resp("a", "2027-02-01T10:00:00+00:00"),
+    resp("b", CHOSEN), // exactly at chosen_at: not counted
+    resp("c", "2027-03-01T10:00:00.499999+00:00"), // a microsecond before: counted
+    resp("d", "2027-01-01T10:00:00+00:00"), // deleted person: not counted
+  ];
+  it("counts live people answered strictly before the date was chosen, to the microsecond", () => {
+    expect(
+      dateNoticeCount({ responses, dateChosenAt: CHOSEN, dateNoticeDismissedFor: null }, guests),
+    ).toBe(2);
+  });
+  it("is 0 without a taken date, after 'Ho capito' for this date, and on old data", () => {
+    expect(dateNoticeCount({ responses, dateChosenAt: null }, guests)).toBe(0);
+    expect(
+      dateNoticeCount({ responses, dateChosenAt: CHOSEN, dateNoticeDismissedFor: CHOSEN }, guests),
+    ).toBe(0);
+    // a different chosen_at (date chosen again) shows it again
+    expect(
+      dateNoticeCount(
+        { responses, dateChosenAt: CHOSEN, dateNoticeDismissedFor: "2027-02-01T00:00:00+00:00" },
+        guests,
+      ),
+    ).toBe(2);
+    expect(dateNoticeCount({ responses }, guests)).toBe(0);
+  });
+  it("compareInstants orders microseconds and refuses non instants", () => {
+    expect(compareInstants("2027-03-01T10:00:00.000001Z", "2027-03-01T10:00:00.000002Z")).toBe(-1);
+    expect(compareInstants("2027-03-01T11:00:00+01:00", "2027-03-01T10:00:00Z")).toBe(0);
+    expect(compareInstants("x", "2027-03-01T10:00:00Z")).toBeNull();
+  });
+});
+
+describe("markPresencePreview (AC7, D10)", () => {
+  const r = (
+    guestId: string,
+    status: "yes" | "no",
+    extra: Partial<RsvpResponse> = {},
+  ): RsvpResponse => ({
+    guestId,
+    status,
+    diet: [],
+    dietNote: null,
+    answeredAt: "2027-01-01T10:00:00Z",
+    source: "couple",
+    ...extra,
+  });
+  const responses = [
+    r("y1", "yes", { diet: ["vegan"], source: "guest" }),
+    r("y2", "yes", { dietNote: "niente noci" }),
+    r("n1", "no", { source: "guest" }),
+  ];
+  const ids = ["y1", "y2", "n1", "none1", "none2", "y1"];
+  it("Sì: who is already Sì stays, preferences are kept", () => {
+    expect(markPresencePreview(ids, "yes", responses)).toEqual({
+      total: 5,
+      toChange: 3,
+      alreadyAnswered: 1,
+      answeredByGuest: 1,
+      preferencesCleared: 0,
+      unchanged: 2,
+    });
+  });
+  it("No clears the preferences of the Sì who change", () => {
+    expect(markPresencePreview(ids, "no", responses)).toEqual({
+      total: 5,
+      toChange: 4,
+      alreadyAnswered: 2,
+      answeredByGuest: 1,
+      preferencesCleared: 2,
+      unchanged: 1,
+    });
+  });
+  it("In attesa removes every answer; who has none stays as is", () => {
+    expect(markPresencePreview(ids, null, responses)).toEqual({
+      total: 5,
+      toChange: 3,
+      alreadyAnswered: 3,
+      answeredByGuest: 2,
+      preferencesCleared: 2,
+      unchanged: 2,
+    });
+  });
+});
+
+describe("restoreChunks (P7, QA-29)", () => {
+  const item = (i: number, note: string | null): RestoreItem => ({
+    id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    token: "2027-01-01T10:00:00.123456+00:00",
+    previous: {
+      status: "yes",
+      diet: ["vegan"],
+      diet_note: note,
+      source: "guest",
+      answered_at: "2027-01-01T09:00:00.123456+00:00",
+    },
+  });
+  it("splits in 1000s when the body is small", () => {
+    const items = Array.from({ length: 2500 }, (_, i) => item(i, "ok"));
+    expect(restoreChunks(items).map((c) => c.length)).toEqual([1000, 1000, 500]);
+  });
+  it("splits in 500s when 1000 notes of 200 emoji go over 800 KB", () => {
+    const emoji = "😀".repeat(200);
+    const items = Array.from({ length: 1000 }, (_, i) => item(i, emoji));
+    expect(new TextEncoder().encode(JSON.stringify({ items })).length).toBeGreaterThan(
+      RESTORE_BODY_LIMIT,
+    );
+    expect(restoreChunks(items).map((c) => c.length)).toEqual([500, 500]);
+  });
+  it("keeps halving while a half is still over the limit, measuring each half (REV-65)", () => {
+    const items = Array.from({ length: 1000 }, (_, i) => item(i, "😀".repeat(1000)));
+    const chunks = restoreChunks(items);
+    expect(chunks.map((c) => c.length)).toEqual(Array(8).fill(125));
+    for (const c of chunks) {
+      expect(new TextEncoder().encode(JSON.stringify({ items: c })).length).toBeLessThanOrEqual(
+        RESTORE_BODY_LIMIT,
+      );
+    }
+    expect(chunks.flat()).toEqual(items); // order and content kept
+    // a single huge item cannot be split further: it travels alone
+    expect(restoreChunks([item(1, "😀".repeat(300_000))]).map((c) => c.length)).toEqual([1]);
+  });
+  it("restoreItemsOf drops updated_at from previous and keeps the token as it is", () => {
+    const row = {
+      status: "no" as const,
+      diet: [],
+      diet_note: null,
+      source: "guest" as const,
+      answered_at: "a",
+      updated_at: "u",
+    };
+    expect(
+      restoreItemsOf([
+        { id: "1", previous: row, token: "t" },
+        { id: "2", previous: null, token: null },
+      ]),
+    ).toEqual([
+      {
+        id: "1",
+        token: "t",
+        previous: { status: "no", diet: [], diet_note: null, source: "guest", answered_at: "a" },
+      },
+      { id: "2", token: null, previous: null },
+    ]);
   });
 });

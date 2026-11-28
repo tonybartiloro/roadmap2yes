@@ -8,7 +8,7 @@ In **Opzioni > Esporta** trovate quattro pulsanti. Ognuno scarica un file separa
 
 | File | Contenuto |
 |---|---|
-| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza e stato dei link (mai il link stesso). |
+| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte. |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
 | Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
@@ -23,7 +23,7 @@ Il file **Invitati (CSV)** contiene **tutti** gli invitati vivi, anche se in Inv
 
 Nel CSV gli eliminati non ci sono mai. Nel JSON completo, invece, gli eliminati di recente ci sono, marcati con `deleted: true`. Quando li elimini definitivamente, spariscono da ogni esportazione successiva.
 
-Nel JSON completo gli invitati stanno nelle voci `guests`, con i gruppi in `guestGroups` e i tavoli in `guestTables`. Le risposte alla presenza sono in `rsvpResponses` e lo stato dei link in `rsvpLinks`: vedi [Conferme di presenza](conferme-di-presenza.md). Nel file non c'è mai il link.
+Nel JSON completo gli invitati stanno nelle voci `guests`, con i gruppi in `guestGroups` e i tavoli in `guestTables`. Le risposte alla presenza sono in `rsvpResponses` e lo stato dei link in `rsvpLinks`: vedi [Conferme di presenza](conferme-di-presenza.md). La scadenza delle risposte è in `rsvpSettings` (`responsesUntil`, la data dell'ultimo giorno utile, o `null`). Nel file non c'è mai il link.
 
 Il CSV degli invitati usa le stesse colonne dell'importazione: reimportandolo in Invitati ottieni gli stessi dati. Le colonne **presenza** e **preferenze alimentari** vengono ignorate dall'importazione: le risposte si cambiano solo dall'app, quindi reimportare non cambia nessuna risposta. Vedi [Invitati](invitati.md).
 
@@ -46,3 +46,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-11-25 | FEAT-2026-003 | Invitati (CSV) e invitati, gruppi e tavoli nel JSON completo; quattro pulsanti |
 | 2026-11-28 | FEAT-2026-004 | JSON completo con `rsvpResponses` e `rsvpLinks` (senza link); il CSV degli invitati non cambia |
 | 2026-11-28 | FEAT-2026-005 | PR1: CSV degli invitati con presenza e preferenze alimentari (quando le risposte sono lette) e avviso "custodiscilo con cura" |
+| 2026-11-28 | FEAT-2026-005 | PR2: JSON completo con `rsvpSettings` (la scadenza) |

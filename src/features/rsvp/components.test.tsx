@@ -379,6 +379,50 @@ describe("LinkSheet", () => {
     expect(screen.queryByRole("button", { name: "Copia link" })).toBeNull();
   });
 
+  it("with a deadline: the line and the sentence in the message; none without (AC9)", async () => {
+    const NOW = new Date("2027-06-01T10:00:00Z");
+    const view = sheet({ deadline: "2027-06-12", now: NOW });
+    expect(screen.getByText("Le risposte si chiudono il 12 giugno.")).toBeTruthy();
+    const box = (await screen.findByLabelText("Messaggio")) as HTMLTextAreaElement;
+    expect(box.value).toContain("Rispondi da qui entro il 12 giugno, ci vuole un minuto");
+    view.unmount();
+    sheet({ now: NOW });
+    expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+    expect(
+      ((await screen.findByLabelText("Messaggio")) as HTMLTextAreaElement).value,
+    ).not.toContain(" entro ");
+  });
+
+  it("deadline today says 'stasera alle 23:59'; past: no line, no sentence", async () => {
+    const NOW = new Date("2027-06-01T10:00:00Z");
+    const view = sheet({ deadline: "2027-06-01", now: NOW });
+    expect(screen.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeTruthy();
+    await screen.findByLabelText("Messaggio");
+    view.unmount();
+    sheet({ deadline: "2027-05-30", now: NOW });
+    expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+    expect(
+      ((await screen.findByLabelText("Messaggio")) as HTMLTextAreaElement).value,
+    ).not.toContain(" entro ");
+  });
+
+  it("closed: the D9 note instead of the line, and the passed `now` rules, not the clock", async () => {
+    // Browser clock is far after the deadline; the passed `now` is before it.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2030-01-01T10:00:00Z") });
+    try {
+      sheet({ deadline: "2027-06-12", now: new Date("2027-06-01T10:00:00Z") });
+      expect(screen.getByText("Le risposte si chiudono il 12 giugno.")).toBeTruthy();
+      cleanup();
+      sheet({ deadline: "2027-06-12", closed: true });
+      expect(screen.getByRole("note").textContent).toBe(
+        "Le risposte sono chiuse: chi apre il link vede solo le risposte.",
+      );
+      expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("without write permission the actions are hidden with a text", () => {
     sheet({ canWrite: false });
     expect(screen.getByText("Serve il permesso di modifica.")).toBeTruthy();
@@ -538,6 +582,51 @@ describe("QueueSheet (AC13)", () => {
       .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
       .map((el) => el.textContent);
     expect(names).toEqual(["WhatsApp", "Copia link", "Salta"]);
+  });
+
+  describe("deadline (AC9, AC10, D9)", () => {
+    const sent = async () =>
+      decodeURIComponent(((await whatsapp()) as HTMLAnchorElement).href.split("?text=")[1]!);
+    const withDeadline = (on: string, extra: Partial<RsvpSnapshot> = {}) =>
+      snap(
+        ready.map((r) => linkFor(r)),
+        { responsesUntil: on, ...extra },
+      );
+
+    it("without a deadline: no line, no note, no sentence in the message", async () => {
+      open();
+      expect(await sent()).not.toContain(" entro ");
+      expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+      expect(screen.queryByRole("note")).toBeNull();
+    });
+
+    it("with a deadline: the line and 'entro il' in the message", async () => {
+      open({ snapshot: withDeadline("2027-06-12") });
+      expect(await sent()).toContain(
+        "sapere se ci sarete. Rispondi da qui entro il 12 giugno, ci vuole un minuto",
+      );
+      expect(screen.getByText("Le risposte si chiudono il 12 giugno.")).toBeTruthy();
+    });
+
+    it("today: 'stasera alle 23:59'", async () => {
+      open({ snapshot: withDeadline("2027-06-01") });
+      await whatsapp();
+      expect(screen.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeTruthy();
+      expect(await sent()).toContain("Rispondi da qui entro il 1 giugno, ci vuole");
+    });
+
+    it("closed: the D9 note, the queue still works, no promise in the message", async () => {
+      open({ snapshot: withDeadline("2027-05-30", { deadlineClosed: true }) });
+      const message = await sent();
+      expect(message).not.toContain(" entro ");
+      const note = screen.getByRole("note");
+      expect(note.textContent).toBe(
+        "Le risposte sono chiuse: chi apre il link vede solo le risposte.",
+      );
+      expect(screen.queryByText(/Le risposte si chiudono/)).toBeNull();
+      await userEvent.click(await whatsapp());
+      expect(await screen.findByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
+    });
   });
 
   it("a mark advances, keeps M, shows 'Appena segnato' and moves the focus (D12)", async () => {

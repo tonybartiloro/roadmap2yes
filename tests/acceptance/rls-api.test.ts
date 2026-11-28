@@ -232,6 +232,8 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
       "rsvp_responses",
       { id: guest, wedding_id: w.weddingId, status: "yes", diet: ["vegan"], diet_note: "Nota finta" },
     ],
+    // FEAT-2026-005: the response deadline of the wedding
+    ["rsvp_settings", { wedding_id: w.weddingId, responses_until: "2099-01-01" }],
   ] as const) {
     const result = await service.from(table).insert(row);
     if (result.error) throw new Error(`seed ${table}: ${result.error.message}`);

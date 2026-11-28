@@ -148,6 +148,112 @@ export async function unmarkSharedAction(
   return refreshed(await data.unmarkShared(ctx.db, parsed.data));
 }
 
+// ---------------------------------------------------------------- answers, deadline, date notice
+
+const instant = z
+  .string()
+  .max(40)
+  .refine((v) => !Number.isNaN(Date.parse(v)));
+const DIET_VALUES = ["vegetarian", "vegan", "gluten_free", "lactose_free"] as const;
+const presence = z.enum(["yes", "no"]).nullable();
+const couple = {
+  response: z
+    .object({
+      guestId: id,
+      status: presence,
+      diet: z.array(z.enum(DIET_VALUES)).max(4),
+      dietNote: z.string().max(400).nullable(),
+      expected: instant.nullable(),
+    })
+    .strict(),
+  mark: z.object({ ids: z.array(id).min(1).max(5000), status: presence }).strict(),
+  restore: z
+    .object({
+      items: z
+        .array(
+          z
+            .object({
+              id,
+              token: instant.nullable(),
+              previous: z
+                .object({
+                  status: z.enum(["yes", "no"]),
+                  diet: z.array(z.enum(DIET_VALUES)).max(4),
+                  diet_note: z.string().max(400).nullable(),
+                  source: z.enum(["guest", "couple"]),
+                  answered_at: instant,
+                })
+                .strict()
+                .nullable(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(1000),
+    })
+    .strict(),
+  deadline: z
+    .object({
+      until: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable(),
+      expectedVersion: z.number().int().min(0),
+    })
+    .strict(),
+  notice: z.object({ chosenAt: instant }).strict(),
+};
+
+/** The answer of one person; `expected` is the `updatedAt` read, passed back as the same string. */
+export async function setResponseAction(input: unknown) {
+  const parsed = couple.response.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.setResponse(ctx.db, parsed.data));
+}
+
+/**
+ * "Segna presenza": the batches run here (1000 per RPC), one `revalidatePath` at the end, no cache
+ * or tag. `changed` carries health data and goes only to a caller with `guests/write` (the RPC
+ * refuses everyone else), so it is never part of anything shared.
+ */
+export async function markPresenceAction(input: unknown) {
+  const parsed = couple.mark.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.markPresence(ctx.db, parsed.data));
+}
+
+/**
+ * One chunk of an Annulla (≤ 1000 items, see `restoreChunks`). NO `revalidatePath`: the client
+ * calls `router.refresh()` once after the last chunk.
+ */
+export async function restoreResponsesAction(input: unknown) {
+  const parsed = couple.restore.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return data.restoreResponses(ctx.db, parsed.data);
+}
+
+export async function setDeadlineAction(input: unknown) {
+  const parsed = couple.deadline.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.setDeadline(ctx.db, { ...parsed.data, now: await getNow() }));
+}
+
+export async function dismissDateNoticeAction(input: unknown) {
+  const parsed = couple.notice.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.dismissDateNotice(ctx.db, parsed.data));
+}
+
 /** "Come rispondono" of a group, with the version of the row the person saw. */
 export async function setGroupModeAction(input: unknown): Promise<VersionedResult> {
   const parsed = schemas.mode.safeParse(input);

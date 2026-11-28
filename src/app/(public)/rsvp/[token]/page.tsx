@@ -6,7 +6,9 @@ import { clientIp } from "@/features/auth/limiter-keys";
 import { rsvpLoadPage } from "@/features/rsvp/public-rpc";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 import { LinkUnavailable } from "@/features/rsvp/public/LinkUnavailable";
+import { RsvpClosedGate } from "@/features/rsvp/public/RsvpClosedGate";
 import { RsvpForm } from "@/features/rsvp/public/RsvpForm";
+import { minimalPeople } from "@/features/rsvp/public/state";
 import { RsvpShell } from "@/features/rsvp/public/RsvpShell";
 import { dateText, locationText } from "@/features/rsvp/public/format";
 import { isRsvpTokenShape } from "@/features/rsvp/token";
@@ -56,6 +58,21 @@ export default async function RsvpPage({ params }: { params: Promise<{ token: st
   }
 
   const { page } = result;
+  // Closed responses (AC10): the read-only view, server-rendered, no form at all.
+  if (page.deadline?.closed) {
+    return (
+      <RsvpShell>
+        <RsvpClosedGate
+          action={submitRsvp.bind(null, token)}
+          couple={page.couple}
+          dateLabel={dateText(page.date)}
+          locationLabel={locationText(page.location)}
+          people={minimalPeople(page.people)}
+          deadlineOn={page.deadline.on}
+        />
+      </RsvpShell>
+    );
+  }
   return (
     <RsvpShell>
       <RsvpForm
@@ -63,6 +80,7 @@ export default async function RsvpPage({ params }: { params: Promise<{ token: st
         couple={page.couple}
         dateLabel={dateText(page.date)}
         locationLabel={locationText(page.location)}
+        deadlineOn={page.deadline?.on ?? null}
         people={page.people}
       />
     </RsvpShell>

@@ -3,7 +3,7 @@
 -- only reads; every write goes through the RPCs (AC14, ADR-0002, ADR-0003). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(87);
+select plan(101);
 
 select * from tests.make_wedding('rr1') \gset w1_
 select * from tests.make_wedding('rr2') \gset w2_
@@ -151,7 +151,10 @@ select is((select count(*)::int from public.rsvp_links where wedding_id = :'w1_w
 
 -- rsvp_status of the partner: contract shape
 select tests.login(:'w1_founder'::uuid);
-select is((select array_agg(k order by k) from jsonb_object_keys(public.rsvp_status()) k), array['expires_on', 'links', 'resend_guest_ids']::text[], 'rsvp_status: the three keys');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.rsvp_status()) k),
+  array['date_chosen_at', 'date_notice_dismissed_for', 'deadline_closed', 'deadline_version', 'expires_on', 'links', 'resend_guest_ids', 'responses_until', 'wedding_date']::text[],
+  'rsvp_status: the three old keys (identical superset, P12) + the six of FEAT-2026-005');
+select is((public.rsvp_status() - array['responses_until', 'deadline_closed', 'deadline_version', 'wedding_date', 'date_chosen_at', 'date_notice_dismissed_for']) ->> 'resend_guest_ids', '[]', 'old keys keep their values');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.rsvp_status() -> 'links' -> 0) k),
   array['created_at', 'group_id', 'guest_id', 'id', 'revoked_at', 'shared_at', 'working']::text[], 'rsvp_status: the link keys (no token, no hash)');
 select is(public.rsvp_status() -> 'links' -> 0 ->> 'working', 'true', 'the group link works (two live members, together, no date)');
@@ -163,8 +166,9 @@ select is(
   (select array_agg(p.proname::text order by p.proname::text) from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%'
      and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')),
-  array['rsvp_create_links', 'rsvp_link_matches', 'rsvp_mark_shared', 'rsvp_revoke_link', 'rsvp_rotate_link', 'rsvp_status', 'rsvp_unmark_shared']::text[],
-  'the seven couple RPCs: authenticated yes, anon no (T2 adds the public ones for service_role only)');
+  array['rsvp_create_links', 'rsvp_dismiss_date_notice', 'rsvp_link_matches', 'rsvp_mark_presence', 'rsvp_mark_shared', 'rsvp_restore_responses',
+        'rsvp_revoke_link', 'rsvp_rotate_link', 'rsvp_set_deadline', 'rsvp_set_response', 'rsvp_status', 'rsvp_unmark_shared']::text[],
+  'the twelve couple RPCs (7 of R-04 + 5 of R-07): authenticated yes, anon no (the public ones are for service_role only)');
 select is(
   (select array_agg(p.proname::text order by p.proname::text) from pg_proc p
    where p.pronamespace = 'private'::regnamespace and p.proname like 'rsvp\_%'
@@ -187,6 +191,34 @@ select is(
    where table_schema = 'public' and table_name in ('rsvp_links', 'rsvp_link_people', 'rsvp_responses')
      and (grantee = 'anon' or (grantee = 'authenticated' and privilege_type <> 'SELECT'))),
   0, 'no anon grant, and authenticated only SELECT, on the three tables');
+
+-- ===== rsvp_settings (FEAT-2026-005, AC15): SELECT only for guests/read of the own wedding ==============
+insert into public.rsvp_settings (wedding_id, responses_until) values (:'w1_wedding'::uuid, date '2030-01-10'), (:'w2_wedding'::uuid, date '2030-02-20');
+select tests.login_anon();
+select throws_ok($$select * from public.rsvp_settings$$, '42501', null, 'anon: no SELECT on rsvp_settings');
+select throws_ok(format($$insert into public.rsvp_settings (wedding_id) values (%L)$$, :'w1_wedding'::uuid), '42501', null, 'anon: no INSERT on rsvp_settings');
+:su
+select tests.login(:'stranger'::uuid);
+select is((select count(*)::int from public.rsvp_settings), 0, 'no membership: rsvp_settings unreadable');
+:su
+select tests.login(:'fam'::uuid);
+select is((select count(*)::int from public.rsvp_settings), 0, 'family: rsvp_settings unreadable');
+:su
+select tests.login(:'w2_founder'::uuid);
+select is((select count(*)::int from public.rsvp_settings where wedding_id = :'w1_wedding'::uuid), 0, 'other wedding: no deadline of W1');
+select is((select responses_until::text from public.rsvp_settings), '2030-02-20', 'other wedding: sees its own deadline only');
+:su
+select tests.login(:'w1_founder'::uuid);
+select is((select responses_until::text from public.rsvp_settings), '2030-01-10', 'partner reads the deadline of W1');
+select throws_ok(format($$insert into public.rsvp_settings (wedding_id, responses_until) values (%L, '2031-01-01')$$, :'w2_wedding'::uuid), '42501', null, 'partner: no direct INSERT');
+select throws_ok($$update public.rsvp_settings set responses_until = '2031-01-01'$$, '42501', null, 'partner: no direct UPDATE');
+select throws_ok($$delete from public.rsvp_settings$$, '42501', null, 'partner: no direct DELETE');
+:su
+select is((select array_agg(p.polcmd::text) from pg_policy p where p.polrelid = 'public.rsvp_settings'::regclass), array['r']::text[], 'rsvp_settings: exactly one policy, SELECT');
+select is((select count(*)::int from information_schema.role_table_grants
+   where table_schema = 'public' and table_name = 'rsvp_settings' and (grantee = 'anon' or (grantee = 'authenticated' and privilege_type <> 'SELECT'))),
+  0, 'rsvp_settings: no anon grant, authenticated only SELECT');
+select is((select relrowsecurity from pg_class where oid = 'public.rsvp_settings'::regclass), true, 'rsvp_settings: RLS enabled');
 
 select * from finish();
 rollback;

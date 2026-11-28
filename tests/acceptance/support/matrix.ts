@@ -327,6 +327,14 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  rsvp_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -369,6 +377,11 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   rsvp_mark_shared: "user",
   rsvp_unmark_shared: "user",
   rsvp_link_matches: "user",
+  rsvp_set_response: "user",
+  rsvp_mark_presence: "user",
+  rsvp_restore_responses: "user",
+  rsvp_set_deadline: "user",
+  rsvp_dismiss_date_notice: "user",
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

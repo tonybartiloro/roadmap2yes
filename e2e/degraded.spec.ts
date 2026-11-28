@@ -15,7 +15,7 @@
  */
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, test } from "./support/fixtures";
-import { startStubSupabase, type StubSupabase } from "./support/stub-supabase";
+import { startOldSchemaProxy, startStubSupabase, type StubSupabase } from "./support/stub-supabase";
 
 test.describe.configure({ mode: "default", timeout: 150_000 });
 
@@ -175,5 +175,80 @@ test.describe("outage page latency (QA-7)", () => {
     );
     const elapsed = Date.now() - started;
     expect(elapsed, `outage page after ${elapsed} ms`).toBeLessThan(10_000);
+  });
+});
+
+/**
+ * FEAT-2026-005 T17 (P12): the NEW code against the OLD schema, the minutes between the deploy and the
+ * migration. A proxy to the real local database drops the keys the migration added to `rsvp_status`
+ * and `rsvp_page`: the couple's writes must be hidden (no "Segna presenza", no deadline, no manual
+ * answer, no date notice) and nothing may fail, while PR1 (card, filters, queue) keeps working.
+ */
+test.describe("new code on the old schema (P12)", () => {
+  test("Invitati keeps working without the new keys: the writes are hidden, nothing errors; the guest page is the open one", async ({
+    page,
+    baseURL,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const proxy = await startOldSchemaProxy(stackEnv().url);
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      const group = await seed.addGuestGroup(w, "Famiglia Rossi");
+      const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
+      await seed.addGuest(w, { firstName: "Luca", lastName: "Rossi", groupId: group });
+      const link = await seed.addRsvpLink(w, { groupId: group }, { shared: true });
+      await seed.submitRsvp(link, [{ id: anna, status: "yes", diet: ["vegan"] }]);
+
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+      page.on("console", (message) => {
+        if (message.type() === "error") problems.push(`console: ${message.text()}`);
+      });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/invitati");
+      await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+      expect(proxy.stripped()).toBeGreaterThan(0); // the proxy really answered as the old schema
+      await expect(page.getByText("Non riesco a raggiungere il servizio")).toHaveCount(0);
+
+      // PR1 is intact: the card, its counts, the filters
+      const card = page.getByTestId("presence-card").filter({ visible: true });
+      await expect(card.getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeVisible();
+      // nothing of PR2: no deadline row, no notice, no deadline entry in Altro
+      await expect(card.getByText(/scadenza|Risposte aperte|Risposte chiuse|stasera/i)).toHaveCount(0);
+      await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
+      await page.getByRole("button", { name: "Altro", exact: true }).click();
+      const menu = page.getByRole("dialog");
+      await expect(menu.getByRole("button", { name: /^Invia i link/ })).toBeVisible();
+      await expect(menu.getByRole("button", { name: "Scadenza delle risposte" })).toHaveCount(0);
+      await menu.getByRole("button", { name: "Seleziona" }).click();
+      const bar = page.getByTestId("selection-bar");
+      await page.getByRole("checkbox", { name: "Seleziona Anna Rossi" }).check();
+      await expect(bar.getByRole("button", { name: "Assegna a gruppo" })).toBeVisible(); // the R-03 bar
+      await expect(bar.getByRole("button", { name: "Segna presenza" })).toHaveCount(0);
+      await bar.getByRole("button", { name: "Fine" }).click();
+
+      // the person sheet shows the answer read-only: no way to change it
+      await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByRole("heading", { name: "Presenza" })).toBeVisible();
+      await expect(sheet.getByText(/^Ultima risposta: .+, dall'invitato$/)).toBeVisible();
+      await expect(sheet.getByRole("radio", { name: "In attesa" })).toHaveCount(0); // (the "Lato" radios stay)
+      await expect(sheet.getByText("Le preferenze di")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      // the guest page: the old shape of the page (no `deadline`), the form as before, no error
+      const guest = await page.context().newPage();
+      await guest.goto(link.path);
+      await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(guest.getByTestId("rsvp-closed-banner").filter({ visible: true })).toHaveCount(0);
+      await expect(guest.getByText("Rispondi entro")).toHaveCount(0);
+      expect(new URL(baseURL!).port).toBe(String(process.env["E2E_DEGRADED_PORT"] ?? 3201)); // the degraded server
+      expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
   });
 });

@@ -28,9 +28,11 @@ import {
   blockRsvpIp,
   chooseDate,
   chooseLocation,
+  deadlineVersionOf,
   revokeRsvpLink,
   romeDate,
   seedWedding,
+  setDeadlineOf,
   submitRsvp,
   type SeededLink,
   type SeededWedding,
@@ -104,7 +106,7 @@ const no = (page: Page, id: string) => card(page, id).getByText("No, non posso")
 const send = (page: Page) => page.getByRole("button", { name: "Invia le risposte" });
 const thanks = (page: Page) =>
   page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" });
-const summary = (page: Page) => page.getByTestId("rsvp-summary");
+const summary = (page: Page) => page.getByTestId("rsvp-summary").filter({ visible: true });
 /** The page is interactive once the "Solo se vieni" hint (shown without JavaScript) is gone. */
 const hydrated = (page: Page) => expect(page.getByText("Solo se vieni")).toHaveCount(0);
 
@@ -503,5 +505,96 @@ test.describe("without JavaScript", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
     expect(await responses(w)).toHaveLength(0);
+  });
+});
+
+/**
+ * FEAT-2026-005 T17 (AC10, AC11): the deadline on the guest page. The clock cases (23:30 / 00:30 Rome)
+ * are in `rsvp.time.spec.ts`; the HTTP bytes in tests/acceptance/rsvp.deadline.test.ts.
+ */
+test.describe("deadline of the answers (R-07)", () => {
+  const closedBanner = (page: Page) => page.getByTestId("rsvp-closed-banner").filter({ visible: true });
+
+  test("open: 'Rispondi entro il ...' under the place, the form unchanged; moved or removed, the same page reopens; closed: read-only, banner first, 'Nessuna risposta', no 'Modifica' (AC10)", async ({
+    page,
+  }) => {
+    const f = await family();
+    await submitRsvp(f.link, [{ id: f.anna, status: "yes", diet: ["vegan"] }]);
+    const first = await setDeadlineOf(f.w, romeDate(5));
+    await page.goto(f.link.path);
+    await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
+    const line = page.getByTestId("rsvp-deadline").filter({ visible: true });
+    await expect(line).toHaveText(/^Rispondi entro (il |l')\d{1,2} [a-z]+\.$/);
+    // the line sits after the place and before the form
+    const placed = await page.evaluate(() => {
+      const l = document.querySelector('[data-testid="rsvp-deadline"]');
+      const form = document.querySelector("form");
+      const place = [...document.querySelectorAll("p")].find((p) => p.textContent?.includes("Villa Aurora"));
+      const follows = (a: Element | null | undefined, b: Element | null) =>
+        !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { afterPlace: follows(place, l), beforeForm: follows(l, form) };
+    });
+    expect(placed).toEqual({ afterPlace: true, beforeForm: true });
+
+    await setDeadlineOf(f.w, romeDate(-1), first.version); // the deadline has passed (version of the step before)
+    await page.goto(f.link.path);
+    await expect(closedBanner(page)).toHaveAttribute("role", "note");
+    await expect(closedBanner(page)).toContainText("Per cambiare qualcosa scrivi a chi ti ha invitato.");
+    await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
+    await expect(page.locator("form")).toHaveCount(0);
+    await expect(page.getByText("Modifica", { exact: true })).toHaveCount(0);
+    await expect(summary(page)).toContainText("Anna Rossi: Sì, vegano");
+    await expect(summary(page)).toContainText("Luca Rossi: Nessuna risposta");
+    await expect(summary(page)).not.toContainText("In attesa");
+    const banner = await page.evaluate(() => {
+      const b = document.querySelector('[data-testid="rsvp-closed-banner"]');
+      const h = document.querySelector("h1");
+      return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(banner).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    // the couple moves it: the same link takes answers again
+    await setDeadlineOf(f.w, romeDate(7), await deadlineVersionOf(f.w));
+    await page.goto(f.link.path);
+    await expect(page.getByTestId("rsvp-deadline").filter({ visible: true })).toBeVisible();
+    await expect(closedBanner(page)).toHaveCount(0);
+    await expect(page.getByText("Modifica", { exact: true })).toBeVisible(); // Anna already answered
+  });
+
+  test("JS: a form left open while the deadline passes is refused with the banner first, focused, role=alert; nothing is saved (AC11)", async ({
+    page,
+  }) => {
+    const f = await family();
+    await setDeadlineOf(f.w, romeDate(3));
+    await page.goto(f.link.path);
+    await expect(page.getByText("Solo se vieni")).toHaveCount(0);
+    await yes(page, f.anna).click();
+    await setDeadlineOf(f.w, romeDate(-1), await deadlineVersionOf(f.w));
+    await send(page).click();
+    const banner = page.getByRole("alert").filter({ hasText: "Quello che hai appena scelto non è stato salvato" });
+    await expect(banner).toBeVisible();
+    await expect(banner).toBeFocused();
+    await expect(closedBanner(page)).toBeVisible();
+    expect(await responses(f.w)).toHaveLength(0);
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("a form posted after the deadline gets the refusal banner (role=alert) as its first element, and nothing is saved (AC11)", async ({
+      page,
+    }) => {
+      const f = await family();
+      await setDeadlineOf(f.w, romeDate(3));
+      await page.goto(f.link.path);
+      await yes(page, f.anna).click();
+      await setDeadlineOf(f.w, romeDate(-1), await deadlineVersionOf(f.w));
+      await send(page).click();
+      const banner = page.getByRole("alert").filter({ hasText: "Quello che hai appena scelto non è stato salvato" });
+      await expect(banner).toBeVisible();
+      await expect(banner).toContainText(/Le risposte si sono chiuse (il |l')/);
+      expect(await responses(f.w)).toHaveLength(0);
+    });
   });
 });

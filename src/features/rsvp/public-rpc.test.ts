@@ -92,6 +92,31 @@ describe("rsvpSubmit", () => {
     });
   });
 
+  it("maps a late submit to the closed state with the saved people and nothing else", async () => {
+    const answer = () => rsvpSubmit({ token: TOKEN, ip: null, answers: ANSWERS, now: NOW });
+    rpc.mockResolvedValueOnce({
+      data: {
+        ok: false,
+        closed: true,
+        deadline: { on: "2027-04-30", closed: true },
+        people: [{ ...PERSON, email: "a@example.test" }],
+      },
+      error: null,
+    });
+    const result = await answer();
+    expect(result).toEqual({ state: "closed", deadlineOn: "2027-04-30", people: [PERSON] });
+    expect(JSON.stringify(result)).not.toContain("example.test");
+    // Malformed closed answers are a generic retry, never a half view.
+    for (const data of [
+      { ok: false, closed: true, people: [PERSON] },
+      { ok: false, closed: true, deadline: { on: "2027-04-30", closed: true } },
+      { ok: false, closed: true, deadline: null, people: [PERSON] },
+    ]) {
+      rpc.mockResolvedValueOnce({ data, error: null });
+      expect(await answer()).toEqual({ state: "retry" });
+    }
+  });
+
   it("invalid_answers is its own state; every other error (NUL, unknown) is a generic retry", async () => {
     const answer = () => rsvpSubmit({ token: TOKEN, ip: null, answers: ANSWERS, now: NOW });
     rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "invalid_answers" } });
@@ -159,6 +184,7 @@ describe("rsvpLoadPage", () => {
         couple: PAGE.couple,
         date: PAGE.date,
         location: PAGE.location,
+        deadline: null,
         people: PAGE.people,
       },
     });
@@ -192,6 +218,29 @@ describe("rsvpLoadPage", () => {
       error: null,
     });
     expect(await rsvpLoadPage({ token: TOKEN, ip: null, now: NOW })).toEqual({ state: "retry" });
+  });
+
+  it("parses the deadline of the new schema and treats an absent key (old schema) as null (P12)", async () => {
+    const load = async (extra: Record<string, unknown>) => {
+      rpc.mockResolvedValueOnce({ data: { ...PAGE, ...extra }, error: null });
+      return rsvpLoadPage({ token: TOKEN, ip: null, now: NOW });
+    };
+    expect(await load({ deadline: { on: "2027-06-12", closed: false, x: "y" } })).toMatchObject({
+      state: "ok",
+      page: { deadline: { on: "2027-06-12", closed: false } },
+    });
+    expect(JSON.stringify(await load({ deadline: { on: "2027-06-12", closed: true, x: "leak" } }))).not.toContain("leak");
+    expect(await load({ deadline: null })).toMatchObject({ page: { deadline: null } });
+    expect(await load({})).toMatchObject({ state: "ok", page: { deadline: null } });
+    for (const bad of [
+      "2027-06-12",
+      { on: "12 giugno", closed: false },
+      { on: "2027-06-12", closed: "no" },
+      { on: null, closed: true },
+      [],
+    ]) {
+      expect(await load({ deadline: bad })).toEqual({ state: "retry" });
+    }
   });
 
   it("applies a timeout only when asked", async () => {

@@ -33,7 +33,7 @@ import {
   STALE_MESSAGE,
   type SharedPrevious,
 } from "./constants";
-import { DATE_NOT_CHOSEN, ShareActions } from "./ShareActions";
+import { ANSWERS_CLOSED, DATE_NOT_CHOSEN, deadlineLine, ShareActions } from "./ShareActions";
 import {
   formatSharedDay,
   linkStateText,
@@ -84,6 +84,9 @@ export function LinkSheet({
   firstNames,
   couple,
   resendNames = [],
+  deadline = null,
+  closed = false,
+  now: nowProp,
   canWrite,
   onOpenChange,
 }: {
@@ -96,10 +99,17 @@ export function LinkSheet({
   firstNames: readonly string[];
   couple: readonly string[];
   resendNames?: readonly string[];
+  /** `effectiveDeadline(snapshot)?.on`: the day answers close (null = no deadline, or closed). */
+  deadline?: PlainDate | null;
+  /** `snapshot.deadlineClosed`: answers are closed, the D9 note is shown. */
+  closed?: boolean;
+  /** The instant the deadline is judged at (T15 passes the server's); default: when it opens. Test seam: the instant the deadline is judged at (default: when the sheet opens). */
+  now?: Date;
   canWrite: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const [now] = useState(() => nowProp ?? new Date());
   const returnFocus = useFocusReturn(true, [`Invia il link di ${recipient.name}`, "Altro"]);
   const confirmOpener = useRef<Element | null>(null);
   const [fetched, setFetched] = useState<UrlResult | null>(null);
@@ -172,7 +182,7 @@ export function LinkSheet({
   const current = fetched && fetched.linkId === linkId ? fetched : null;
   const loading = (showActions && current === null) || (retiring && canWrite);
   const url = current?.url ?? null;
-  const message = edited ?? (url ? whatsappText({ firstNames, couple, url }) : "");
+  const message = edited ?? (url ? whatsappText({ firstNames, couple, url, deadline, now }) : "");
 
   function failed(result: { code: string; message: string }) {
     setError(result.code === "invalid" ? LINK_ERROR : result.message);
@@ -266,6 +276,7 @@ export function LinkSheet({
     router.refresh();
   }
 
+  const deadlineText = deadlineLine(deadline, now);
   const canCreate = canWrite && !expired && !working && !retiring;
   const canManage = canWrite && !expired && linkId !== null;
 
@@ -296,6 +307,13 @@ export function LinkSheet({
             </SheetDescription>
           </SheetHeader>
 
+          {closed ? (
+            <p role="note" className="border-border rounded-md border p-3 text-base">
+              {ANSWERS_CLOSED}
+            </p>
+          ) : deadlineText ? (
+            <p className="text-base">{deadlineText}</p>
+          ) : null}
           {!dateChosen ? (
             <p role="note" className="border-border rounded-md border p-3 text-base">
               {DATE_NOT_CHOSEN}

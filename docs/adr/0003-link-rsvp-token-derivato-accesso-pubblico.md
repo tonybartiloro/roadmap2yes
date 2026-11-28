@@ -100,3 +100,10 @@
 - **Lint**: `admin.ts` solo dai 5 ambiti.
 - **Test d'integrazione**: spia `console`, nessun token né valore nei log.
 - **Revisione**: round di sicurezza in F3 su RPC pubbliche, proxy, limiti ed esposizione dei dati.
+
+## Follow-up FEAT-2026-005 (PR2)
+
+Nota di follow-up, senza modificare le decisioni sopra:
+- `rsvp_submit` controlla la chiusura della scadenza prima della validazione e non consuma il limite (P4); `rsvp_page` aggiunge solo la chiave `deadline`. Le altre chiavi restano le stesse.
+- Il gettone di concorrenza delle risposte è `updated_at`, non `version` (ADR-0004). Il gettone della sola scadenza è `deadline_version` in `rsvp_settings`.
+- Il link non cambia: la scadenza è in SQL, con la stessa regola (`private.rsvp_deadline_closed`) per stato, pagina e invio.

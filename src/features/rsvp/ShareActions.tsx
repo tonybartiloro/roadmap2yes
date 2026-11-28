@@ -2,11 +2,26 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { whatsappHref } from "./view";
+import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
+import { withArticle } from "./public/format";
+import { formatDayMonth, whatsappHref } from "./view";
 
 /** Shown while the wedding date is not chosen (BR8); the link sheet and the queue say it the same way. */
 export const DATE_NOT_CHOSEN =
   'La data non è ancora decisa: chi apre il link vedrà "Data da confermare".';
+
+/** D9, shown at the top of the queue once answers are closed. */
+export const ANSWERS_CLOSED = "Le risposte sono chiuse: chi apre il link vede solo le risposte.";
+
+/** "Le risposte si chiudono il 12 giugno." ("stasera alle 23:59" on the day itself); null if past. */
+export function deadlineLine(deadline: PlainDate | null | undefined, now: Date): string | null {
+  if (!deadline) return null;
+  const today = todayInRome(now);
+  if (today > deadline) return null;
+  return today === deadline
+    ? "Le risposte si chiudono stasera alle 23:59."
+    : `Le risposte si chiudono ${withArticle(formatDayMonth(deadline))}.`;
+}
 
 /**
  * Copia link, Condividi and WhatsApp for one link (shared by `LinkSheet` and `QueueSheet`).

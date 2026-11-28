@@ -218,6 +218,7 @@ export const GuestRow = memo(function GuestRow({
       ) : (
         <button
           type="button"
+          data-guest-id={guest.id}
           onClick={() => onOpen(guest)}
           className={`${box} hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset`}
         >

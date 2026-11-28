@@ -61,6 +61,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { rsvpGate, rsvpLoadPage, rsvpSubmit } from "@/features/rsvp/public-rpc";
+import { restoreItemsOf, type MarkChanged } from "@/features/rsvp/view";
 import { submitRsvp } from "@/features/rsvp/public-actions";
 
 const NOTE = "nota-privata-QA-5521";
@@ -223,5 +224,134 @@ describe("public RSVP code: logs and browser-facing results (QA-7, AC14)", () =>
       const out = logged();
       for (const s of [link.token, link.hash.slice(2), NOTE, id]) expect(out, s).not.toContain(s);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// FEAT-2026-005 PR2 (QA-32, T17): the couple's actions. A dietary note of the guests is health data of
+// third parties: it must not reach the console, the audit, the "Novità" or the browser-facing result
+// of a failure, on the real database and when the database fails with the note in its error text.
+// (Network, storage and URLs are checked in the browser: e2e/rsvp.couple.spec.ts.)
+// ---------------------------------------------------------------------------------------------
+const coupleSession = vi.hoisted(() => ({
+  client: null as unknown,
+  failWith: "" as string,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    if (!coupleSession.failWith) return coupleSession.client;
+    const leak = coupleSession.failWith;
+    const failure = { code: "XX000", message: leak, details: leak, hint: leak };
+    return {
+      auth: { getClaims: async () => ({ data: { claims: { sub: "00000000-0000-4000-8000-000000000001" } } }) },
+      rpc: () => Promise.resolve({ data: null, error: failure }),
+      from: () => {
+        throw new Error(leak);
+      },
+    };
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+describe("the couple's actions: no dietary note in logs, results, audit or Novità (QA-32, AC14)", () => {
+  const CANARY = "canarino-noccioline-QA-6603";
+  let w: Awaited<ReturnType<typeof newWedding>>;
+  let ids: string[];
+
+  const silent = (extra: readonly string[] = []) => {
+    const out = logged();
+    for (const s of [CANARY, ...extra]) expect(out, s).not.toContain(s);
+  };
+
+  beforeAll(async () => {
+    const env = stackEnv();
+    process.env["NEXT_PUBLIC_SUPABASE_URL"] = env.url;
+    process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] = env.publishableKey;
+    process.env["SUPABASE_SECRET_KEY"] = env.secretKey;
+    w = await newWedding();
+    const group = await newGroup(w, "Famiglia Canarino");
+    ids = [await newPerson(w, "Cora", group), await newPerson(w, "Dino", group)];
+    coupleSession.client = w.founderClient;
+  }, 60_000);
+  beforeEach(() => {
+    for (const spy of spies) spy.mockClear();
+    coupleSession.failWith = "";
+  });
+  afterEach(() => {
+    coupleSession.failWith = "";
+  });
+
+  it("real database: answer with the note, mark, restore, deadline: the console stays silent", async () => {
+    const actions = await import("@/features/rsvp/actions");
+    const set = await actions.setResponseAction({
+      guestId: ids[0],
+      status: "yes",
+      diet: ["vegan"],
+      dietNote: CANARY,
+      expected: null,
+    });
+    expect(set).toMatchObject({ ok: true });
+    const marked = await actions.markPresenceAction({ ids, status: "no" });
+    expect(marked).toMatchObject({ ok: true });
+    const changed = (
+      marked as unknown as {
+        data: { changed: MarkChanged[] };
+      }
+    ).data.changed;
+    const restored = await actions.restoreResponsesAction({
+      items: restoreItemsOf(changed),
+    });
+    expect(restored).toMatchObject({ ok: true });
+    const deadline = await actions.setDeadlineAction({ until: null, expectedVersion: 0 });
+    expect(deadline).toMatchObject({ ok: true });
+    silent();
+  });
+
+  it.each([
+    ["setResponseAction", { guestId: "x", status: "yes", diet: [], dietNote: CANARY, expected: null }],
+    ["markPresenceAction", { ids: ["x"], status: "yes" }],
+    ["restoreResponsesAction", { items: [{ id: "x", token: null, previous: null }] }],
+    ["setDeadlineAction", { until: "2999-01-01", expectedVersion: 0 }],
+    ["dismissDateNoticeAction", { chosenAt: "2027-01-01T00:00:00Z" }],
+  ] as const)("%s: when the database fails with the note in its text, the result holds closed codes only", async (name, raw) => {
+    const actions = (await import("@/features/rsvp/actions")) as unknown as Record<
+      string,
+      (input: unknown) => Promise<unknown>
+    >;
+    // a valid shape (a real uuid), so the failure happens at the database and not in the zod check
+    const uuid = randomUUID();
+    const input = JSON.parse(JSON.stringify(raw).replaceAll('"x"', `"${uuid}"`)) as unknown;
+    coupleSession.failWith = `LEAK-MARKER note=${CANARY} id=${uuid} status=yes diet=vegan`;
+    const result = await actions[name]!(input);
+    const sent = JSON.stringify(result);
+    for (const secret of [CANARY, uuid, "LEAK", "XX000", "vegan"]) {
+      expect(sent, secret).not.toContain(secret);
+    }
+    expect(result).toMatchObject({ ok: false });
+    silent([uuid, "LEAK-MARKER"]);
+  });
+
+  it("the audit rows hold no status, preference or note; the deadline is audited (not a personal datum)", async () => {
+    const actions = await import("@/features/rsvp/actions");
+    await actions.setResponseAction({
+      guestId: ids[1],
+      status: "yes",
+      diet: ["vegetarian"],
+      dietNote: CANARY,
+      expected: null,
+    });
+    const until = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+    expect(await actions.setDeadlineAction({ until, expectedVersion: 0 })).toMatchObject({ ok: true });
+    const audit = await serviceClient()
+      .from("audit_log")
+      .select("table_name,op,old_data,new_data")
+      .eq("wedding_id", w.weddingId)
+      .in("table_name", ["rsvp_responses", "rsvp_settings"]);
+    const tables = new Set((audit.data ?? []).map((r) => r.table_name));
+    expect(tables.has("rsvp_responses")).toBe(true);
+    expect(tables.has("rsvp_settings")).toBe(true);
+    const responses = JSON.stringify(audit.data!.filter((r) => r.table_name === "rsvp_responses"));
+    expect(responses).not.toMatch(/"(status|diet|diet_note)"/);
+    expect(JSON.stringify(audit.data)).not.toContain(CANARY);
   });
 });

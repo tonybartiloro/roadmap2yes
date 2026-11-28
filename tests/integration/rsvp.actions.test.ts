@@ -98,6 +98,13 @@ describe("rsvp couple side", () => {
       links: [],
       resendGuestIds: [],
       responses: [],
+      writesReady: true,
+      responsesUntil: null,
+      deadlineClosed: false,
+      deadlineVersion: 0,
+      weddingDate: null,
+      dateChosenAt: null,
+      dateNoticeDismissedFor: null,
     });
   });
 

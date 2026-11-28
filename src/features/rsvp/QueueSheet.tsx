@@ -23,8 +23,15 @@ import {
   upcoming,
   type QueueState,
 } from "./queue";
-import { DATE_NOT_CHOSEN, ShareActions } from "./ShareActions";
-import { linkOf, linkState, whatsappText, type Recipient, type RsvpSnapshot } from "./view";
+import { ANSWERS_CLOSED, DATE_NOT_CHOSEN, deadlineLine, ShareActions } from "./ShareActions";
+import {
+  effectiveDeadline,
+  linkOf,
+  linkState,
+  whatsappText,
+  type Recipient,
+  type RsvpSnapshot,
+} from "./view";
 
 const CREATE_FAILED = "Non sono riuscito a crearli tutti.";
 const EXPIRED_TEXT = "I link sono scaduti: sposta la data per riattivarli.";
@@ -109,6 +116,8 @@ export function QueueSheet({
   const undone = useRef(new Map<string, boolean>());
   const focusRef = useRef<HTMLHeadingElement>(null);
 
+  const deadline = effectiveDeadline(snapshot);
+  const closed = snapshot.deadlineClosed === true;
   const current = state.current ? (byId.get(state.current) ?? null) : null;
   const next = upcoming(state);
   const currentState = current ? linkState(current, snapshot, now) : null;
@@ -292,9 +301,15 @@ export function QueueSheet({
     current && shownUrl
       ? edit?.id === current.id
         ? edit.text
-        : // [PR2/T16] D9: "Rispondi entro il {data}." joins the message here.
-          whatsappText({ firstNames: firstNamesOf(current), couple, url: shownUrl })
+        : whatsappText({
+            firstNames: firstNamesOf(current),
+            couple,
+            url: shownUrl,
+            deadline: deadline?.on,
+            now,
+          })
       : "";
+  const deadlineText = closed ? null : deadlineLine(deadline?.on, now);
 
   return (
     <Sheet open onOpenChange={(open) => (busy ? undefined : onOpenChange(open))}>
@@ -312,7 +327,13 @@ export function QueueSheet({
           </SheetTitle>
         </SheetHeader>
 
-        {/* [PR2/T16] D9: the "Le risposte sono chiuse" note (role="note") goes here. */}
+        {closed ? (
+          <p role="note" className="border-border rounded-md border p-3 text-base">
+            {ANSWERS_CLOSED}
+          </p>
+        ) : deadlineText ? (
+          <p className="text-base">{deadlineText}</p>
+        ) : null}
 
         {expired ? (
           <p className="text-base">{EXPIRED_TEXT}</p>

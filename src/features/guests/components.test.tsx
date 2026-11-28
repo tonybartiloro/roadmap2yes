@@ -1204,6 +1204,124 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       expect(titles).toEqual(["Anna Rossi", "Paolo Rossi", "Famiglia Rossi", "Sara Bianchi"]);
     });
 
+    describe("PR2: deadline, notice, Segna presenza (AC7, AC9, AC14, P12)", () => {
+      const ready = (extra: Partial<RsvpSnapshot> = {}) =>
+        snap({ writesReady: true, deadlineVersion: 0, ...extra });
+
+      it("a writer sees the deadline row as a button and 'Scadenza delle risposte' in Altro; both open the sheet", async () => {
+        renderRsvp(fixture(), { snapshot: ready() });
+        const card = screen.getByRole("region", { name: "Presenze" });
+        await userEvent.click(
+          within(card).getByRole("button", { name: /Nessuna scadenza delle risposte · Imposta/ }),
+        );
+        expect(await screen.findByRole("dialog", { name: "Scadenza delle risposte" })).toBeTruthy();
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+        await userEvent.click(screen.getByRole("button", { name: "Scadenza delle risposte" }));
+        expect(await screen.findByRole("dialog", { name: "Scadenza delle risposte" })).toBeTruthy();
+      });
+
+      it("closing the deadline sheet puts the focus back on the card row that opened it", async () => {
+        renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-06-12" }) });
+        const row = screen.getByRole("button", { name: "Risposte aperte fino al 12 giu" });
+        await userEvent.click(row);
+        await screen.findByRole("dialog", { name: "Scadenza delle risposte" });
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(document.activeElement).toBe(row));
+        expect(screen.getByRole("heading", { name: "Presenze" }).tabIndex).toBe(-1);
+      });
+
+      it("the row says open until, today, or closed", () => {
+        renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-06-12" }) });
+        expect(screen.getByText(/Risposte aperte fino al 12 giu/)).toBeTruthy();
+        cleanup();
+        renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-01-10" }) });
+        expect(screen.getByText(/Le risposte si chiudono stasera alle 23:59/)).toBeTruthy();
+        cleanup();
+        renderRsvp(fixture(), {
+          snapshot: ready({ responsesUntil: "2027-01-05", deadlineClosed: true }),
+        });
+        expect(screen.getByText("Risposte chiuse il 5 gen")).toBeTruthy();
+      });
+
+      it("read only: the row is text (none without a deadline), no entry, no 'Segna presenza'", async () => {
+        renderRsvp(fixture(), { canWrite: false, snapshot: ready() });
+        expect(screen.queryByText(/Nessuna scadenza/)).toBeNull();
+        cleanup();
+        renderRsvp(fixture(), {
+          canWrite: false,
+          snapshot: ready({ responsesUntil: "2027-06-12" }),
+        });
+        const card = screen.getByRole("region", { name: "Presenze" });
+        expect(within(card).getByText("Risposte aperte fino al 12 giu")).toBeTruthy();
+        expect(within(card).queryByRole("button", { name: /Risposte aperte/ })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+        expect(screen.queryByRole("button", { name: "Scadenza delle risposte" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 5" }));
+        expect(screen.queryByRole("button", { name: "Segna presenza" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Assegna a gruppo" })).toBeTruthy();
+      });
+
+      it("old schema: no row, no entry, the bar of R-03, no error", async () => {
+        renderRsvp(fixture(), { snapshot: snap() });
+        expect(screen.queryByText(/scadenza delle risposte/i)).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+        expect(screen.queryByRole("button", { name: "Scadenza delle risposte" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 5" }));
+        expect(screen.queryByRole("button", { name: "Segna presenza" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Assegna a gruppo" })).toBeTruthy();
+      });
+
+      it("a writer's selection bar reads Segna presenza / Assegna…, and it opens the dialog", async () => {
+        renderRsvp(fixture(), { snapshot: ready() });
+        await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 5" }));
+        expect(screen.getByRole("button", { name: "Assegna…" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Assegna a gruppo" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Segna presenza" }));
+        expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      });
+
+      it("the date notice counts who answered before the date, stays mounted and has 'Ho capito' only for a writer", () => {
+        const f = fixture();
+        const snapshot = ready({
+          dateChosenAt: "2027-01-06T10:00:00Z",
+          responses: [answer(f.mario.id, "yes")],
+        });
+        renderRsvp(f, { snapshot });
+        const notice = screen.getByRole("region", { name: "Avviso sulla data" });
+        expect(within(notice).getByText(/^1 persona ha risposto prima/)).toBeTruthy();
+        expect(within(notice).getByRole("button", { name: "Ho capito" })).toBeTruthy();
+        cleanup();
+        renderRsvp(f, { snapshot, canWrite: false });
+        expect(screen.getByText(/^1 persona ha risposto prima/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Ho capito" })).toBeNull();
+      });
+
+      it("the link message carries the deadline", async () => {
+        const f = fixture();
+        rsvpActions.getLinkUrlAction.mockResolvedValue(ok({ url: "https://example.test/rsvp/x" }));
+        renderRsvp(f, {
+          snapshot: ready({
+            responsesUntil: "2099-06-12",
+            expiresOn: "2099-10-03",
+            links: [link({ groupId: "g1" })],
+          }),
+        });
+        await userEvent.click(
+          screen.getByRole("button", { name: "Invia il link di Famiglia Rossi" }),
+        );
+        const box = (await screen.findByRole("textbox", {
+          name: "Messaggio",
+        })) as HTMLTextAreaElement;
+        expect(box.value).toContain("Rispondi da qui entro il 12 giugno, ci vuole un minuto");
+      });
+    });
+
     it("an RSVP filter counts in the Filtri badge", async () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });

@@ -209,6 +209,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     guestTables: input.guestTables,
     rsvpResponses: input.rsvpResponses ?? [],
     rsvpLinks: input.rsvpLinks ?? [],
+    rsvpSettings: input.rsvpSettings ?? { responsesUntil: null },
   };
   return JSON.stringify(sanitize(doc), null, 2);
 }

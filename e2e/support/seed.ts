@@ -465,6 +465,101 @@ export async function seedRsvpTools(w: SeededWedding): Promise<SeededRsvpTools> 
   };
 }
 
+/**
+ * The couple's deadline, through their own RPC. `nowIso` is the `p_now` the RPC judges "past" by:
+ * the default is three days ago, which lets a test set yesterday or today on the real clock (the API
+ * refuses a past date at the real now), and the 3-year bound still covers the future. With the e2e
+ * test clock pass the clock's instant. `version` = the `deadline_version` read (null = never set).
+ */
+export async function setDeadlineOf(
+  w: SeededWedding,
+  until: string | null,
+  version: number | null = null,
+  nowIso: string = new Date(Date.now() - 3 * 86_400_000).toISOString(),
+): Promise<{ version: number; responses_until: string | null }> {
+  const set = await w.wedding.founderClient.rpc("rsvp_set_deadline", {
+    p_until: until as string,
+    p_expected_version: version as number,
+    p_now: nowIso,
+  });
+  if (set.error) throw new Error(`seed: set deadline: ${set.error.message}`);
+  return set.data as { version: number; responses_until: string | null };
+}
+
+/** A person answered by the couple's own API (source `couple`), as "Segna presenza" would leave it. */
+export async function coupleAnswer(
+  w: SeededWedding,
+  guestId: string,
+  status: "yes" | "no",
+  extra: { diet?: string[]; note?: string | null } = {},
+): Promise<void> {
+  const set = await w.wedding.founderClient.rpc("rsvp_set_response", {
+    p_guest_id: guestId,
+    p_status: status,
+    p_diet: extra.diet ?? [],
+    p_diet_note: (extra.note ?? null) as string,
+    p_expected: null as unknown as string,
+  });
+  if (set.error) throw new Error(`seed: couple answer: ${set.error.message}`);
+}
+
+/** The stored answers of a wedding by person, as the DB keeps them (for before/after comparisons). */
+export async function storedAnswers(w: SeededWedding) {
+  const rows = await serviceClient()
+    .from("rsvp_responses")
+    .select("id,status,diet,diet_note,source,answered_at,updated_at")
+    .eq("wedding_id", w.weddingId)
+    .order("id");
+  if (rows.error) throw new Error(`seed: answers: ${rows.error.message}`);
+  return rows.data;
+}
+
+/** The e2e clock at (about) midday in Rome of `day`: a test that reads "today" pins to it (REV-86). */
+export const middayOf = (day: string): string => `${day}T10:00:00Z`;
+
+/** The `deadline_version` the couple's RPC would have to be given now (0 = never set). */
+export async function deadlineVersionOf(w: SeededWedding): Promise<number> {
+  const row = await serviceClient()
+    .from("rsvp_settings")
+    .select("deadline_version")
+    .eq("wedding_id", w.weddingId)
+    .maybeSingle();
+  if (row.error) throw new Error(`seed: deadline version: ${row.error.message}`);
+  return row.data?.deadline_version ?? 0;
+}
+
+export type SeededCoupleTools = {
+  /** The Rome day used as "today" for the deadline: pin the test clock to `middayOf(today)`. */
+  today: string;
+  group: string;
+  link: SeededLink;
+  anna: string;
+  luca: string;
+  marta: string;
+};
+
+/**
+ * What the R-07 PR2 screens need to show everything at once (call it on a wedding made with
+ * `scenarios: [{ kind: "fixed", date_from }]`): Famiglia Rossi (Anna Sì with a preference and a note,
+ * Luca No, Marta no answer), a shared link, the answers given BEFORE the date is chosen (so the date
+ * notice counts two people) and a deadline set to today.
+ */
+export async function seedCoupleTools(w: SeededWedding): Promise<SeededCoupleTools> {
+  const group = await addGuestGroup(w, "Famiglia Rossi");
+  const anna = await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
+  const luca = await addGuest(w, { firstName: "Luca", lastName: "Rossi", groupId: group });
+  const marta = await addGuest(w, { firstName: "Marta", lastName: "Rossi", groupId: group });
+  const link = await addRsvpLink(w, { groupId: group }, { shared: true });
+  await submitRsvp(link, [
+    { id: anna, status: "yes", diet: ["vegan"], diet_note: "Senza noci" },
+    { id: luca, status: "no" },
+  ]);
+  await chooseDate(w);
+  const today = romeDate(0);
+  await setDeadlineOf(w, today);
+  return { today, group, link, anna, luca, marta };
+}
+
 export type QueueRecipient = { name: string; link: SeededLink };
 
 /**

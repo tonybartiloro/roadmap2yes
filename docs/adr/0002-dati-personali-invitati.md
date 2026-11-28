@@ -91,3 +91,10 @@
 - **Revisione**:
   - round di sicurezza sulla migrazione e sulle server action (nessun valore nei log);
   - gitleaks e controllo delle email `@example.test`, che già girano in CI.
+
+## Follow-up FEAT-2026-005 (PR2)
+
+Nota di follow-up, senza modificare le decisioni sopra:
+- Le preferenze alimentari le scrive ora anche la coppia, dal foglio e da "Segna presenza", sempre tramite RPC con `guests/write` (ADR-0004). Restano minime e si danno solo con Sì.
+- Restano fuori da audit, "Novità" e log. Il CSV degli invitati le contiene e il menu avvisa "custodiscilo con cura" (PR1).
+- L'unica eccezione alla regola sull'origine è il ripristino di Annulla (ADR-0004, D7).

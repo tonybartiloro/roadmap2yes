@@ -71,6 +71,9 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_links', 'wedding', '{token_hash}', '{}', '{}', false),
   ('rsvp_link_people', 'wedding', '{}', '{}', '{}', false),
   ('rsvp_responses', 'wedding', '{}', '{}', '{}', false);
+-- FEAT-2026-005: the response deadline, SELECT-only too (written by rsvp_set_deadline / rsvp_dismiss_date_notice).
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('rsvp_settings', 'wedding', '{}', '{}', '{}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -92,6 +95,8 @@ insert into qa_functions (name, klass) values
   ('rsvp_status', 'user'), ('rsvp_create_links', 'user'), ('rsvp_rotate_link', 'user'),  -- FEAT-2026-004
   ('rsvp_revoke_link', 'user'), ('rsvp_mark_shared', 'user'), ('rsvp_unmark_shared', 'user'), ('rsvp_link_matches', 'user'),
   ('rsvp_gate', 'service'), ('rsvp_page', 'service'), ('rsvp_submit', 'service'),  -- FEAT-2026-004 (public surface)
+  ('rsvp_set_response', 'user'), ('rsvp_mark_presence', 'user'), ('rsvp_restore_responses', 'user'),  -- FEAT-2026-005
+  ('rsvp_set_deadline', 'user'), ('rsvp_dismiss_date_notice', 'user'),
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

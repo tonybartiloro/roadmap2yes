@@ -12,6 +12,7 @@
  * the rendered-page proof.
  */
 import { loginAs } from "./support/auth";
+import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
@@ -21,6 +22,8 @@ import {
   addLocation,
   addTask,
   romeDate,
+  middayOf,
+  seedCoupleTools,
   seedQueueRecipients,
   seedRsvpTools,
   seedWedding,
@@ -259,7 +262,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
     await page
-      .getByTestId("diet-summary")
+      .getByTestId("diet-summary").filter({ visible: true })
       .filter({ visible: true })
       .getByRole("button", { name: "Vegano · 1" })
       .click();
@@ -283,6 +286,60 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     await expect(queue.getByRole("button", { name: "Copia link" })).toBeVisible();
     await queue.getByRole("button", { name: "Modifica il messaggio" }).click();
     await check(`${theme} / queue step 2`);
+    await page.keyboard.press("Escape");
+  }
+  expect(failures, failures.join("\n\n")).toEqual([]);
+});
+
+test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, deadline sheet, Segna presenza, manual answer (FEAT-2026-005)", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(600_000);
+  const w = await seedWedding({
+    templateTasks: false,
+    names: { a: "Tony", b: "Jessica" },
+    scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
+  });
+  const t = await seedCoupleTools(w);
+  // "today" is a day of the e2e clock, pinned at midday: the 10-minute run cannot cross Rome midnight
+  await setNow(page.context(), baseURL!, middayOf(t.today));
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.emulateMedia({ colorScheme: "dark" });
+  const failures: string[] = [];
+  const check = async (label: string) => {
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const findings = await axeFindings(page);
+    if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+  };
+  for (const theme of THEMES) {
+    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    expect(saved.error).toBeNull();
+    await page.goto("/invitati");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByTestId("date-notice").filter({ visible: true })).toBeVisible();
+    await check(`${theme} / card, deadline row, date notice`);
+
+    await page.getByRole("button", { name: "Altro", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+    await check(`${theme} / deadline sheet`);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Altro", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
+    await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
+    await page.getByRole("alertdialog").getByRole("radio", { name: "No" }).click();
+    await expect(page.getByText("Segno No per 2 persone.")).toBeVisible();
+    await check(`${theme} / Segna presenza`);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
+
+    await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+    await page.getByRole("dialog").getByRole("group", { name: "Presenza" }).locator("label").filter({ hasText: /^No$/ }).click();
+    await expect(page.getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
+    await check(`${theme} / guest sheet, manual answer, warning`);
     await page.keyboard.press("Escape");
   }
   expect(failures, failures.join("\n\n")).toEqual([]);

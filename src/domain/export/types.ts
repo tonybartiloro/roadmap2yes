@@ -108,4 +108,11 @@ export interface ExportInput {
   /** Empty or absent when the RSVP tables do not exist yet. */
   readonly rsvpResponses?: readonly ExportRsvpResponse[];
   readonly rsvpLinks?: readonly ExportRsvpLink[];
+  /** The deadline of the answers (AC15); absent when the table does not exist yet. */
+  readonly rsvpSettings?: ExportRsvpSettings;
+}
+
+/** Not personal data: the last day guests can answer, `null` = none. */
+export interface ExportRsvpSettings {
+  readonly responsesUntil: PlainDate | null;
 }

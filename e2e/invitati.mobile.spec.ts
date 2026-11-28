@@ -414,12 +414,15 @@ test("multiple selection: assign to a group and delete, each undone with Annulla
   await openMenu(page, "Seleziona");
   const bar = page.getByTestId("selection-bar");
   await expect(bar).toContainText("0 selezionati");
-  await expect(bar.getByRole("button", { name: "Assegna a gruppo" })).toBeDisabled();
+  // the bar is [Segna presenza] [Assegna…] [Elimina] [Fine]: the two assignments sit under "Assegna…" (DES-72)
+  await expect(bar.getByRole("button", { name: "Assegna…" })).toBeDisabled();
+  await expect(bar.getByRole("button", { name: "Segna presenza" })).toBeDisabled();
   await expect(bar.getByRole("button", { name: "Elimina" })).toBeDisabled();
   for (const name of names.slice(0, 3)) await page.getByRole("checkbox", { name: `Seleziona ${name}` }).check();
   await expect(bar).toContainText("3 selezionati");
 
-  await bar.getByRole("button", { name: "Assegna a gruppo" }).click();
+  await bar.getByRole("button", { name: "Assegna…" }).click();
+  await sheet(page).getByRole("button", { name: "Assegna a gruppo" }).click();
   await sheet(page).getByLabel("Gruppo", { exact: true }).selectOption({ label: "Gruppo Prova" });
   await sheet(page).getByRole("button", { name: "Assegna", exact: true }).click();
   await expect(page.getByText("3 persone in «Gruppo Prova».")).toBeVisible();

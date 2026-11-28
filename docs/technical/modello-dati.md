@@ -123,6 +123,28 @@ Risposte e link sono dati di terzi, anche sanitari (preferenze alimentari). Valg
 
 Audit: `rsvp_links` esclude `token_hash`; `rsvp_responses` esclude `status`, `diet` e `diet_note`; `rsvp_link_people` non ha audit.
 
+### Risposte della coppia (ADR-0004)
+
+Le scritture della coppia passano solo da RPC `SECURITY DEFINER` con `guests/write` del matrimonio del chiamante (mai un parametro). Nessun grant di scrittura sulle tabelle. Migrazione `20261204100000_rsvp_couple.sql`, additiva: niente tolto o riscritto.
+
+| Tabella | Scopo | Note |
+|---|---|---|
+| `rsvp_settings` | Scadenza delle risposte e avviso data | Una riga per matrimonio, creata al primo salvataggio. `responses_until date` (null = nessuna scadenza), `date_notice_dismissed_for timestamptz` (il `chosen_at` per cui è stato premuto "Ho capito"), `deadline_version integer` (gettone della sola scadenza: lo muove solo `rsvp_set_deadline`, quindi "Ho capito" non causa falsi conflitti), `version` (guard della riga). Solo `select` per `authenticated` con `guests/read`. È in audit per intero: la scadenza non è un dato personale. `row_id` nel `audit_log` è null, perché la chiave è `wedding_id` (REV-52) |
+
+| Funzione | Sicurezza | Cosa fa |
+|---|---|---|
+| `private.rsvp_deadline_closed(wedding, p_now)` | Privata | Il giorno di Roma di `p_now` è dopo `responses_until`. È l'unica regola di chiusura, usata da `rsvp_status`, `rsvp_page` e `rsvp_submit` |
+| `rsvp_set_response(guest, status, diet, note, expected)` | `SECURITY DEFINER`, `guests/write` | Scrive una risposta con il gettone `updated_at` letto (null = nessuna riga). Conflitto: `{ok:false, conflict:true, current}`. `status` null cancella la riga. Non controlla la scadenza (AC4). Errori: `guest_not_found`, `guest_deleted`, `invalid_response` |
+| `rsvp_mark_presence(ids, status)` | `SECURITY DEFINER`, `guests/write` | Fino a 1000 id (`too_many_items`), righe bloccate in ordine di id. Chi ha già il valore resta com'è (BR8). Id di altri matrimoni o di persone eliminate finiscono in `skipped`, senza distinguerli. Restituisce `changed` con il valore precedente e il gettone scritto, per Annulla |
+| `rsvp_restore_responses(items)` | `SECURITY DEFINER`, `guests/write` | Annulla: fino a 1000 voci. Ripristina solo se il gettone attuale è ancora quello lasciato dall'azione (BR7); il resto è `left`. Accende il flag di transazione `r2y.rsvp_restore` solo attorno alle proprie scritture e lo spegne. Valida `source` in `{guest, couple}` e `answered_at <= now()` del DB; un errore di CHECK rifiuta tutto (`invalid_items`) |
+| `rsvp_set_deadline(until, expected_version, p_now)` | `SECURITY DEFINER`, `guests/write` | `until` null la toglie. Data prima di oggi (giorno di Roma di `p_now`): `deadline_past`. Versione diversa: `deadline_changed`. Più di tre anni in avanti o data non finita: `deadline_invalid` |
+| `rsvp_dismiss_date_notice(chosen_at)` | `SECURITY DEFINER`, `guests/write` | Salva "Ho capito" solo se `chosen_at` è il `chosen_at` attuale della data; altrimenti `date_changed` |
+| `rsvp_status(p_now)` | `SECURITY DEFINER`, `guests/read` | Vecchie chiavi invariate, più `responses_until`, `deadline_closed`, `deadline_version`, `wedding_date`, `date_chosen_at`, `date_notice_dismissed_for`. Il codice vecchio le ignora (P12) |
+| `rsvp_page(token_hash, ip, p_now)` | `SECURITY DEFINER`, solo `service_role` | Aggiunge solo `deadline: {on, closed} \| null`. Chiavi esatte nel test pgTAP |
+| `rsvp_submit(...)` | `SECURITY DEFINER`, solo `service_role` | Dopo la risoluzione del link e prima della validazione: se le risposte sono chiuse risponde `{ok:false, closed:true, deadline, people}` e non scrive né consuma il limite (P4). Forza il flag di ripristino a `off` |
+
+Regola di tempo (P11): `p_now` dal server (`resolveNow()`) dove il tempo decide (`rsvp_status`, `rsvp_set_deadline`, `rsvp_page`, `rsvp_submit`). Gli istanti timbrati (`answered_at`, `chosen_at`, `updated_at`) restano `now()` del DB, e i test li fissano con fixture. `rsvp_restore_responses` confronta `answered_at` con il `now()` del DB, mai con `p_now`.
+
 | Funzione | Sicurezza | Cosa fa |
 |---|---|---|
 | `private.rsvp_expires_on(wedding)` | Privata | Data scelta + 30 giorni, `null` se la data non è scelta |
@@ -169,3 +191,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-003 | Tabelle `guests`, `guest_groups`, `guest_tables`; permesso `guests` con `delete`; RPC di famiglia, di massa e di importazione |
 | 2026-11-28 | FEAT-2026-004 | Tabelle `rsvp_links`, `rsvp_link_people`, `rsvp_responses`, `rsvp_mode` su `guest_groups`; RPC dei link e pubbliche; `undo_guest_import` salta chi ha risposto o un link |
+| 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004) |
