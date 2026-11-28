@@ -106,7 +106,7 @@ const no = (page: Page, id: string) => card(page, id).getByText("No, non posso")
 const send = (page: Page) => page.getByRole("button", { name: "Invia le risposte" });
 const thanks = (page: Page) =>
   page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" });
-const summary = (page: Page) => page.getByTestId("rsvp-summary");
+const summary = (page: Page) => page.getByTestId("rsvp-summary").filter({ visible: true });
 /** The page is interactive once the "Solo se vieni" hint (shown without JavaScript) is gone. */
 const hydrated = (page: Page) => expect(page.getByText("Solo se vieni")).toHaveCount(0);
 
@@ -513,7 +513,7 @@ test.describe("without JavaScript", () => {
  * are in `rsvp.time.spec.ts`; the HTTP bytes in tests/acceptance/rsvp.deadline.test.ts.
  */
 test.describe("deadline of the answers (R-07)", () => {
-  const closedBanner = (page: Page) => page.getByTestId("rsvp-closed-banner");
+  const closedBanner = (page: Page) => page.getByTestId("rsvp-closed-banner").filter({ visible: true });
 
   test("open: 'Rispondi entro il ...' under the place, the form unchanged; moved or removed, the same page reopens; closed: read-only, banner first, 'Nessuna risposta', no 'Modifica' (AC10)", async ({
     page,
@@ -523,7 +523,7 @@ test.describe("deadline of the answers (R-07)", () => {
     const first = await setDeadlineOf(f.w, romeDate(5));
     await page.goto(f.link.path);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
-    const line = page.getByTestId("rsvp-deadline");
+    const line = page.getByTestId("rsvp-deadline").filter({ visible: true });
     await expect(line).toHaveText(/^Rispondi entro (il |l')\d{1,2} [a-z]+\.$/);
     // the line sits after the place and before the form
     const placed = await page.evaluate(() => {
@@ -557,7 +557,7 @@ test.describe("deadline of the answers (R-07)", () => {
     // the couple moves it: the same link takes answers again
     await setDeadlineOf(f.w, romeDate(7), await deadlineVersionOf(f.w));
     await page.goto(f.link.path);
-    await expect(page.getByTestId("rsvp-deadline")).toBeVisible();
+    await expect(page.getByTestId("rsvp-deadline").filter({ visible: true })).toBeVisible();
     await expect(closedBanner(page)).toHaveCount(0);
     await expect(page.getByText("Modifica", { exact: true })).toBeVisible(); // Anna already answered
   });

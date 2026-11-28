@@ -200,7 +200,7 @@ test("a Sì with no preference says so; once a link exists the 'no link yet' lin
   await diet(page).click();
   await expect(
     page
-      .getByTestId("diet-summary")
+      .getByTestId("diet-summary").filter({ visible: true })
       .filter({ visible: true })
       .getByText("Nessuna preferenza indicata"),
   ).toBeVisible();
@@ -647,7 +647,7 @@ test.describe("320 px", () => {
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
     for (const key of ["yes", "no", "pending"]) {
       const box = (await page
-        .getByTestId(`presence-${key}`)
+        .getByTestId(`presence-${key}`).filter({ visible: true })
         .filter({ visible: true })
         .boundingBox())!;
       expect(box.height, key).toBeGreaterThanOrEqual(44);
@@ -668,7 +668,7 @@ test.describe("320 px", () => {
 
     await diet(page).click();
     await page
-      .getByTestId("diet-summary")
+      .getByTestId("diet-summary").filter({ visible: true })
       .filter({ visible: true })
       .getByRole("button", { name: "Vegano · 1" })
       .click();

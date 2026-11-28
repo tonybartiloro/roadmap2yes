@@ -214,11 +214,11 @@ test.describe("new code on the old schema (P12)", () => {
       await expect(page.getByText("Non riesco a raggiungere il servizio")).toHaveCount(0);
 
       // PR1 is intact: the card, its counts, the filters
-      const card = page.getByTestId("presence-card");
+      const card = page.getByTestId("presence-card").filter({ visible: true });
       await expect(card.getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeVisible();
       // nothing of PR2: no deadline row, no notice, no deadline entry in Altro
       await expect(card.getByText(/scadenza|Risposte aperte|Risposte chiuse|stasera/i)).toHaveCount(0);
-      await expect(page.getByTestId("date-notice")).toHaveCount(0);
+      await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
       await page.getByRole("button", { name: "Altro", exact: true }).click();
       const menu = page.getByRole("dialog");
       await expect(menu.getByRole("button", { name: /^Invia i link/ })).toBeVisible();
@@ -243,7 +243,7 @@ test.describe("new code on the old schema (P12)", () => {
       const guest = await page.context().newPage();
       await guest.goto(link.path);
       await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(guest.getByTestId("rsvp-closed-banner")).toHaveCount(0);
+      await expect(guest.getByTestId("rsvp-closed-banner").filter({ visible: true })).toHaveCount(0);
       await expect(guest.getByText("Rispondi entro")).toHaveCount(0);
       expect(new URL(baseURL!).port).toBe(String(process.env["E2E_DEGRADED_PORT"] ?? 3201)); // the degraded server
       expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);

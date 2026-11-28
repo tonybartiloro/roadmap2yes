@@ -175,7 +175,7 @@ for (const c of CASES) {
     await setNow(context, baseURL!, c.before);
     const open = await page.goto(link.path);
     expect(open?.status()).toBe(200);
-    await expect(page.getByTestId("rsvp-deadline")).toHaveText(`Rispondi entro il ${c.words}.`);
+    await expect(page.getByTestId("rsvp-deadline").filter({ visible: true })).toHaveText(`Rispondi entro il ${c.words}.`);
     await expect(page.getByText("Solo se vieni")).toHaveCount(0);
     await page.getByTestId(`rsvp-person-${sara}`).getByText("Sì, ci sono").click();
     await send(page).click();
@@ -209,13 +209,13 @@ for (const c of CASES) {
 
     // opened now (00:30): closed, the saved answer read-only, "Nessuna risposta" for who has none
     await page.goto(link.path);
-    await expect(page.getByTestId("rsvp-closed-banner")).toContainText(
+    await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(
       `Le risposte si sono chiuse il ${c.words}.`,
     );
     await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
-    await expect(page.getByTestId("rsvp-summary")).toContainText("Sì");
+    await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Sì");
     await guest.goto(other.path);
-    await expect(guest.getByTestId("rsvp-summary")).toContainText("Nessuna risposta");
+    await expect(guest.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Nessuna risposta");
   });
 }
 
@@ -229,7 +229,7 @@ test("couple side: 'stasera alle 23:59' at 23:30, 'Risposte chiuse il 12 giu' at
   await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
   await addRsvpLink(w, { groupId: group }, { shared: true });
   await loginAs(page, w.wedding.founder, uniqueIp());
-  const card = page.getByTestId("presence-card");
+  const card = page.getByTestId("presence-card").filter({ visible: true });
 
   // 23:30 of the 12th (Rome): "today" is accepted
   await setNow(context, baseURL!, "2027-06-12T21:30:00Z");

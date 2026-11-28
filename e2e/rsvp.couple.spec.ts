@@ -57,7 +57,7 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const alertDialog = (page: Page) => page.getByRole("alertdialog");
 const row = (page: Page, name: string) => page.getByTestId("guest-row").filter({ hasText: name });
 const altro = (page: Page) => page.getByRole("button", { name: "Altro", exact: true });
-const card = (page: Page) => page.getByTestId("presence-card");
+const card = (page: Page) => page.getByTestId("presence-card").filter({ visible: true });
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
 const openMenu = async (page: Page, item: string | RegExp) => {
   await altro(page).click();
@@ -392,7 +392,7 @@ test("the date notice: shown to both partners, 'Ho capito' hides it for both, th
   const jessica = await newSession(browser, testInfo);
   await as(jessica.page, w.partnerB!.user);
 
-  const notice = (p: Page) => p.getByTestId("date-notice");
+  const notice = (p: Page) => p.getByTestId("date-notice").filter({ visible: true });
   const text =
     "2 persone hanno risposto prima che la data fosse scelta: forse non la conoscevano, rimanda il link se serve.";
   await expect(notice(page)).toContainText(text);

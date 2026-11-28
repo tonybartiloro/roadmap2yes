@@ -262,7 +262,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
     await page
-      .getByTestId("diet-summary")
+      .getByTestId("diet-summary").filter({ visible: true })
       .filter({ visible: true })
       .getByRole("button", { name: "Vegano · 1" })
       .click();
@@ -318,7 +318,7 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
     expect(saved.error).toBeNull();
     await page.goto("/invitati");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(page.getByTestId("date-notice")).toBeVisible();
+    await expect(page.getByTestId("date-notice").filter({ visible: true })).toBeVisible();
     await check(`${theme} / card, deadline row, date notice`);
 
     await page.getByRole("button", { name: "Altro", exact: true }).click();

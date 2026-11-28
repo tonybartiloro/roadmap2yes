@@ -349,8 +349,8 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.goto("/invitati");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByTestId("presence-card")).toBeVisible();
-        await expect(page.getByTestId("date-notice")).toBeVisible();
+        await expect(page.getByTestId("presence-card").filter({ visible: true })).toBeVisible();
+        await expect(page.getByTestId("date-notice").filter({ visible: true })).toBeVisible();
         await check(`${theme} / card, deadline row, date notice`);
 
         await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -386,7 +386,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
         await page.goto(t.link.path);
-        await expect(page.getByTestId("rsvp-closed-banner")).toBeVisible();
+        await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await check(`${theme} / closed guest page`);
       }

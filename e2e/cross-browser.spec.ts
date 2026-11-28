@@ -111,8 +111,8 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();
-  await expect(page.getByTestId("rsvp-summary")).toContainText("Anna Rossi: Sì, vegetariano");
-  await expect(page.getByTestId("rsvp-summary")).toContainText("Marta Rossi: Sì");
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Anna Rossi: Sì, vegetariano");
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Marta Rossi: Sì");
   const saved = await serviceClient()
     .from("rsvp_responses")
     .select("id, status")
@@ -262,14 +262,14 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
-  await expect(page.getByTestId("presence-card")).toContainText("Le risposte si chiudono stasera alle 23:59");
-  await expect(page.getByTestId("date-notice")).toContainText("2 persone hanno risposto prima che la data fosse scelta");
+  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText("Le risposte si chiudono stasera alle 23:59");
+  await expect(page.getByTestId("date-notice").filter({ visible: true })).toContainText("2 persone hanno risposto prima che la data fosse scelta");
 
   // deadline sheet: remove and set again
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
   await page.getByRole("button", { name: "Togli la scadenza" }).click();
-  await expect(page.getByTestId("presence-card")).toContainText("Nessuna scadenza delle risposte");
+  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText("Nessuna scadenza delle risposte");
 
   // Segna presenza on three people, then the manual answer of one
   await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -292,9 +292,9 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   // the guest page after the deadline
   await setDeadlineOf(w, romeDate(-1, new Date(middayOf(t.today))), await deadlineVersionOf(w));
   await page.goto(t.link.path);
-  await expect(page.getByTestId("rsvp-closed-banner")).toContainText(/Le risposte si sono chiuse (il |l')/);
+  await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(/Le risposte si sono chiuse (il |l')/);
   await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
-  await expect(page.getByTestId("rsvp-summary")).toContainText("Marta Rossi: No");
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Marta Rossi: No");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
