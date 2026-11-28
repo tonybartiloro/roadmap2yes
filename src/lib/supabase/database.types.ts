@@ -529,6 +529,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"rsvp_settings": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"date_notice_dismissed_for": string | null,"responses_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvp_settings_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"task_suggestion_dismissals": {
                   Row: {
                     "dismissed_at": string,"dismissed_by": string | null,"id": string,"kind": string,"template_key": string,"wedding_id": string
@@ -742,11 +762,17 @@ isOneToOne: false
 "rsvp_create_links":
 { Args: { "p_items": Json,"p_now"?: string }; Returns: Json
                            },
+"rsvp_dismiss_date_notice":
+{ Args: { "p_chosen_at": string }; Returns: Json
+                           },
 "rsvp_gate":
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_link_matches":
 { Args: { "p_hash": string,"p_link_id": string }; Returns: boolean
+                           },
+"rsvp_mark_presence":
+{ Args: { "p_ids": (string)[],"p_status": string }; Returns: Json
                            },
 "rsvp_mark_shared":
 { Args: { "p_link_id": string,"p_now"?: string }; Returns: Json
@@ -754,11 +780,20 @@ isOneToOne: false
 "rsvp_page":
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
+"rsvp_restore_responses":
+{ Args: { "p_items": Json }; Returns: Json
+                           },
 "rsvp_revoke_link":
 { Args: { "p_link_id": string }; Returns: Json
                            },
 "rsvp_rotate_link":
 { Args: { "p_link_id": string,"p_new_hash": string,"p_new_id": string,"p_now"?: string }; Returns: Json
+                           },
+"rsvp_set_deadline":
+{ Args: { "p_expected_version": number,"p_now"?: string,"p_until": string }; Returns: Json
+                           },
+"rsvp_set_response":
+{ Args: { "p_diet": (string)[],"p_diet_note": string,"p_expected": string,"p_guest_id": string,"p_status": string }; Returns: Json
                            },
 "rsvp_status":
 { Args: { "p_now"?: string }; Returns: Json
