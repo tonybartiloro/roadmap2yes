@@ -462,7 +462,18 @@ describe("response in the person sheet", () => {
       return (
         <ul>
           <li data-testid="guest-row">
-            <button key={rev} type="button" onClick={() => setOpen(true)}>
+            <button key={`other-${rev}`} type="button" data-guest-id="other">
+              Mario Rossi
+            </button>
+          </li>
+          <li data-testid="guest-row">
+            <button
+              key={rev}
+              type="button"
+              data-guest-id={ID}
+              data-mine="yes"
+              onClick={() => setOpen(true)}
+            >
               Mario Rossi
             </button>
           </li>
@@ -485,10 +496,11 @@ describe("response in the person sheet", () => {
       );
     }
     render(<Harness />);
-    await userEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
+    // Two people with the same name: the focus goes to the right one, found by id.
+    await userEvent.click(document.querySelector<HTMLElement>('[data-mine="yes"]')!);
     await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mario Rossi" })),
+      expect(document.activeElement).toBe(document.querySelector(`[data-guest-id="${ID}"]`)),
     );
   });
 });

@@ -214,15 +214,14 @@ export function GuestSheet({
   /**
    * Focus goes back to the row that opened the sheet (DES-111): the opener if it is still the same
    * element, otherwise the row of the same person (rows are rebuilt after the refresh that follows
-   * Salva), found by its visible name. Only a new person (no row yet) is left to Radix.
+   * Salva), found by `data-guest-id`. Only a new person (no row yet) is left to Radix.
    */
   function onCloseAutoFocus(event: Event) {
     returnFocusToOpener(event);
     if (event.defaultPrevented || !guest) return;
-    const name = fullName(guest);
-    const row = [
-      ...document.querySelectorAll<HTMLElement>('[data-testid="guest-row"] button'),
-    ].find((b) => b.textContent?.includes(name));
+    const row = [...document.querySelectorAll<HTMLElement>("button[data-guest-id]")].find(
+      (b) => b.dataset["guestId"] === guest.id,
+    );
     if (!row) return;
     event.preventDefault();
     row.focus();
