@@ -3,15 +3,15 @@ id: FEAT-2026-005
 title: "RSVP: strumenti della coppia"
 type: feature
 size: L
-phase: F1
+phase: F3
 branch: feature/FEAT-2026-005-rsvp-strumenti-coppia
 ticket: ""
 roadmap: R-07
 created: 2026-11-28
 updated: 2026-11-28
 gates:
-  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
-  b_plan: pending
+  a_requirements: "approved 2026-11-28 via roadmap R-07"
+  b_plan: "approved 2026-11-28 by tonybartiloro"
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:
   staging: pending           # pending | deployed <date> | not-applicable

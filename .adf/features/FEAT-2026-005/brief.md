@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii)" (roadmap R-07, approvata 2026-11-26; passo 2 di FEAT-2026-004, ex AC15-AC21) | — | L | in discussion (F1 round 1 risposto; D1-D14 proposte) |
+| "RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii)" (roadmap R-07, approvata 2026-11-26; passo 2 di FEAT-2026-004, ex AC15-AC21) | — | L | approved (Gate A via roadmap R-07, 2026-11-28; D1-D14 confermate) |
 
 ## Goal
 Con R-04 la coppia raccoglie le risposte, ma le vede solo persona per persona. Con R-07 le usa per organizzarsi: quanti vengono e quanti posti servono (location, catering), chi sollecitare, chi ha risposto a voce, cosa dire al catering sulle preferenze, entro quando chiudere le risposte, e come mandare tanti link senza aprire un foglio per volta.
@@ -74,23 +74,23 @@ Con R-04 la coppia raccoglie le risposte, ma le vede solo persona per persona. C
 - **Ripristinato dagli ex AC15-AC21:** frase dell'invio rifiutato (AC11), neonati nei Sì senza posto (AC1, BR4), "Non hai ancora mandato nessun link" (AC2), "rimanda il link se serve" (AC14), "Da rimandare" nella coda (AC13), "In attesa" nella selezione multipla (D4), scadenza nell'export JSON (AC15).
 
 ## Decisions
-Valgono D6, D7, D11, D12, D13 di FEAT-2026-004 (2026-11-26) e DES-7. Le risposte qui sotto sono **proposte** del PO, già applicate al brief, da confermare dallo sviluppatore (`question-for-developer`).
+Valgono D6, D7, D11, D12, D13 di FEAT-2026-004 (2026-11-26) e DES-7. Le risposte qui sotto sono state confermate dallo sviluppatore il 2026-11-28 (Gate A via roadmap R-07).
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Revoca di tutti i link in un colpo (seguito di R-04)? | proposta: no, Out. Serve solo in emergenza, il runbook di D4 la copre ed è distruttiva (tutti "Da rimandare"); se sì, +1 AC e si supera il limite di 15. | — |
-| D2 | Scadenza: dove e con quali limiti? (Q2, Q-D1, ARC-6, ARC-15) | proposta: "Altro > Scadenza delle risposte" e riga nella scheda Presenze, testo nel foglio del link; date da oggi in poi (passato rifiutato, oggi = stasera 23:59: scelta di ARC-6 su DES-76 perché la regola delle 23:59 resta vera); avviso se dopo la data del matrimonio o dei link; WhatsApp aggiunge "Rispondi entro il {data}" finché non è passata. | — |
-| D3 | Presenze con filtri attivi: intera lista o filtrate? (Q3) | proposta: intera lista, come "Per lato"; la lista filtrata ha già "12 di 42". | — |
-| D4 | "In attesa" scelto dalla coppia? (Q4) | proposta: sì, dal foglio e anche in "Segna presenza" (Sì/No/In attesa, come l'ex AC17), sempre con conferma e Annulla. | — |
-| D5 | Nomi nel riepilogo alimentare? (Q5) | proposta: sì, in un riquadro chiuso di default; nessun "Copia per il catering". | — |
-| D6 | Avviso "risposte prima della data" (Q6, ARC-7, DES-81) | proposta: solo data; "Ho capito" vale per entrambi finché la data non è scelta di nuovo; regole di BR9. | — |
-| D7 | L'Annulla ripristina anche "dall'invitato" e la data originale? (QD-2) | proposta: sì (opzione A), con eccezione motivata a REV-7: il rischio che un partner falsifichi "dall'invitato" nel proprio matrimonio è accettabile tra partner alla pari; con l'opzione B AC14 conterebbe male. | — |
-| D8 | Due PR? (QD-1) | proposta: sì: PR1 solo client (AC1-AC3, AC8, AC12, AC13), PR2 scritture e scadenza; ognuna rilasciabile da sola. | — |
-| D9 | Coda usabile a risposte chiuse? (QD-3) | proposta: sì, con avviso "Chi apre il link vede solo le risposte". | — |
-| D10 | "Segna presenza" su chi ha già quel valore? (Q-D2) | proposta: non toccato (origine e data restano), contato nella conferma. | — |
-| D11 | "Da rimandare" nella coda e secondo giro per i saltati? (Q-D3) | proposta: sì, entrambi (come l'ex AC21). | — |
-| D12 | Annulla della coda senza timer? (Q-D4) | proposta: sì, "Appena segnato" resta fino al segno successivo o alla chiusura: si torna da WhatsApp dopo più di 10 s. | — |
-| D13 | Presenza impostabile creando un invitato? (Q-D5) | proposta: no, solo in modifica. | — |
-| D14 | Regole proposte BR3, BR7, BR10 | proposta: accettate (architetto e designer d'accordo). | — |
+| D1 | Revoca di tutti i link in un colpo (seguito di R-04)? | no, Out. Serve solo in emergenza, il runbook di D4 la copre ed è distruttiva (tutti "Da rimandare"); se sì, +1 AC e si supera il limite di 15. | — |
+| D2 | Scadenza: dove e con quali limiti? (Q2, Q-D1, ARC-6, ARC-15) | "Altro > Scadenza delle risposte" e riga nella scheda Presenze, testo nel foglio del link; date da oggi in poi (passato rifiutato, oggi = stasera 23:59: scelta di ARC-6 su DES-76 perché la regola delle 23:59 resta vera); avviso se dopo la data del matrimonio o dei link; WhatsApp aggiunge "Rispondi entro il {data}" finché non è passata. | — |
+| D3 | Presenze con filtri attivi: intera lista o filtrate? (Q3) | intera lista, come "Per lato"; la lista filtrata ha già "12 di 42". | — |
+| D4 | "In attesa" scelto dalla coppia? (Q4) | sì, dal foglio e anche in "Segna presenza" (Sì/No/In attesa, come l'ex AC17), sempre con conferma e Annulla. | — |
+| D5 | Nomi nel riepilogo alimentare? (Q5) | sì, in un riquadro chiuso di default; nessun "Copia per il catering". | — |
+| D6 | Avviso "risposte prima della data" (Q6, ARC-7, DES-81) | solo data; "Ho capito" vale per entrambi finché la data non è scelta di nuovo; regole di BR9. | — |
+| D7 | L'Annulla ripristina anche "dall'invitato" e la data originale? (QD-2) | sì (opzione A), con eccezione motivata a REV-7: il rischio che un partner falsifichi "dall'invitato" nel proprio matrimonio è accettabile tra partner alla pari; con l'opzione B AC14 conterebbe male. | — |
+| D8 | Due PR? (QD-1) | sì: PR1 solo client (AC1-AC3, AC8, AC12, AC13), PR2 scritture e scadenza; ognuna rilasciabile da sola. | — |
+| D9 | Coda usabile a risposte chiuse? (QD-3) | sì, con avviso "Chi apre il link vede solo le risposte". | — |
+| D10 | "Segna presenza" su chi ha già quel valore? (Q-D2) | non toccato (origine e data restano), contato nella conferma. | — |
+| D11 | "Da rimandare" nella coda e secondo giro per i saltati? (Q-D3) | sì, entrambi (come l'ex AC21). | — |
+| D12 | Annulla della coda senza timer? (Q-D4) | sì, "Appena segnato" resta fino al segno successivo o alla chiusura: si torna da WhatsApp dopo più di 10 s. | — |
+| D13 | Presenza impostabile creando un invitato? (Q-D5) | no, solo in modifica. | — |
+| D14 | Regole proposte BR3, BR7, BR10 | accettate (architetto e designer d'accordo). | — |
 
 ## Open questions
 Nessuna oltre alla conferma di D1-D14.
