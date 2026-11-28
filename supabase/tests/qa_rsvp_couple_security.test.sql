@@ -7,9 +7,10 @@
 -- Roles (7): anon, authenticated without a wedding (stranger), read-only member (planner + a
 -- guests/read row added inside this transaction), family, planner (no rows), partner of ANOTHER
 -- wedding, partner of W1 (the only role with guests/write).
--- Contract assumptions to confirm against the real migration (see comments "ASSUMPTION"):
+-- Contracts (confirmed by the migration, code-4 REV-53):
 --  * `left` / `skipped` are COUNTS (no ids, hence no oracle); token = the `updated_at` text;
---  * invalid restore items raise P0001 `invalid_items`; first rsvp_settings version is :ver0 (null = 0).
+--  * invalid restore items raise P0001 `invalid_items`; the first deadline passes a null expected
+--    version (:ver0, read as "never set" = deadline_version 0).
 -- Inside one transaction now() is constant, so "stale" tokens are explicit old instants and the
 -- "flag leaked" probe compares against fixtures with an old answered_at / source 'couple'.
 begin;

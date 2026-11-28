@@ -6,7 +6,7 @@
 -- All names, notes and emails are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(200);
+select plan(212);
 
 select * from tests.make_wedding('rc1') \gset w1_
 select * from tests.make_wedding('rc2') \gset w2_
@@ -71,7 +71,7 @@ insert into public.rsvp_links (id, wedding_id, guest_id, token_hash) values
 -- ===== Structure =========================================================================================
 select is((select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
   where a.attrelid = 'public.rsvp_settings'::regclass and a.attnum > 0 and not a.attisdropped),
-  array['created_at', 'created_by', 'date_notice_dismissed_for', 'responses_until', 'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
+  array['created_at', 'created_by', 'date_notice_dismissed_for', 'deadline_version', 'responses_until', 'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
   'rsvp_settings: the columns (a new one must be classified here)');
 select is((select array_agg(distinct x.arg) from pg_trigger t cross join lateral unnest(string_to_array(encode(t.tgargs, 'escape'), '\000')) x(arg)
   where t.tgrelid = 'public.rsvp_settings'::regclass and t.tgname = 'rsvp_settings_audit' and x.arg <> ''), null,
@@ -90,7 +90,7 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
 
 -- ===== Denials: anon, family, reader without write, the secret key =======================================
 insert into private.role_permissions (role, area, action) values ('planner', 'guests', 'read');  -- rolled back at the end
-select throws_ok(format($$select pg_temp.c(%L, %L)$$, v.s, w.k), case when w.k = 'anon' then '42501' else '42501' end, case when w.k = 'anon' then null else 'forbidden' end,
+select throws_ok(format($$select pg_temp.c(%L, %L)$$, v.s, w.k), '42501', case when w.k = 'anon' then null else 'forbidden' end,
   w.k || ': ' || v.n)
 from (values
   ('set_response', $q$select public.rsvp_set_response('@001', 'yes', '{}', null, null)$q$),
@@ -342,8 +342,9 @@ select is((select count(*)::int from public.rsvp_settings where wedding_id = :'w
 select pg_temp.c($$select public.rsvp_status('2027-10-31 22:59:59+00')$$) as r \gset st1_
 select pg_temp.c($$select public.rsvp_status('2027-10-31 23:00:00+00')$$) as r \gset st2_
 select is((:'st1_r'::jsonb ->> 'deadline_closed') || ':' || (:'st2_r'::jsonb ->> 'deadline_closed'), 'false:true', 'rsvp_status.deadline_closed follows p_now (the same rule)');
-select is((:'st1_r'::jsonb ->> 'responses_until') || ':' || (:'st1_r'::jsonb ->> 'settings_version'), '2027-10-31:' || (select version from public.rsvp_settings where wedding_id = :'w1_wedding'::uuid), 'responses_until and settings_version');
-select is(pg_temp.c($$select public.rsvp_status()$$, 'f2') ->> 'settings_version', '0', 'no row: settings_version 0 (what set_deadline expects)');
+select is((:'st1_r'::jsonb ->> 'responses_until') || ':' || (:'st1_r'::jsonb ->> 'deadline_version'), '2027-10-31:' || (select deadline_version from public.rsvp_settings where wedding_id = :'w1_wedding'::uuid), 'responses_until and deadline_version');
+select is(:'st1_r'::jsonb ? 'settings_version', false, 'the old settings_version key is gone (nothing released used it)');
+select is(pg_temp.c($$select public.rsvp_status()$$, 'f2') ->> 'deadline_version', '0', 'no row: deadline_version 0 (what set_deadline expects)');
 select is(pg_temp.c($$select public.rsvp_status()$$, 'f2') -> 'responses_until', 'null'::jsonb, 'and responses_until is present as null (writesReady)');
 -- answers are written even when the deadline is closed (AC4, PO-4)
 update public.rsvp_settings set responses_until = date '2020-01-01' where wedding_id = :'w1_wedding'::uuid;
@@ -373,9 +374,24 @@ select throws_ok(format($$select pg_temp.c(%L, 'f3')$$, $q$select public.rsvp_di
 select is(pg_temp.c(format($$select public.rsvp_dismiss_date_notice(%L)$$, :'n1_r'::jsonb ->> 'date_chosen_at'), 'f3')::text, '{"date_notice_dismissed_for": "2026-12-01T10:00:00+00:00"}', '"Ho capito" with the current chosen_at: saved');
 select pg_temp.c($$select public.rsvp_status()$$, 'f3') as r \gset n2_
 select is(:'n2_r'::jsonb ->> 'date_notice_dismissed_for', :'n2_r'::jsonb ->> 'date_chosen_at', 'for both partners: dismissed_for = chosen_at (one row per wedding)');
-select version as v_dis from public.rsvp_settings where wedding_id = :'w3_wedding'::uuid \gset
+select version as v_dis, deadline_version as dv_dis from public.rsvp_settings where wedding_id = :'w3_wedding'::uuid \gset
 select is(pg_temp.c(format($$select public.rsvp_dismiss_date_notice(%L)$$, :'n1_r'::jsonb ->> 'date_chosen_at'), 'f3') ->> 'date_notice_dismissed_for', '2026-12-01T10:00:00+00:00', 'dismissing again: idempotent');
-select is((select version from public.rsvp_settings where wedding_id = :'w3_wedding'::uuid), :v_dis::int, 'and writes nothing (the row version stays; a first dismissal does bump it, like any write)');
+select is((select version from public.rsvp_settings where wedding_id = :'w3_wedding'::uuid), :v_dis::int, 'and writes nothing (the row version stays)');
+select is((select deadline_version from public.rsvp_settings where wedding_id = :'w3_wedding'::uuid), :dv_dis::int, 'REV-50: the dismissal never moves deadline_version');
+-- dismiss, then set_deadline with the token read BEFORE the dismissal: no false conflict (a fresh wedding)
+select is(pg_temp.c($$select public.rsvp_set_deadline('2027-12-01', 0, '2027-01-01 12:00:00+00')$$, 'f3')::text, '{"version": 1, "responses_until": "2027-12-01"}', 'REV-50: "Ho capito" saved, then set_deadline with the token read before it (0): accepted, no false conflict');
+-- SEC-12: finite, at most 3 years ahead; REV-51: token is mandatory in a restore item
+select throws_ok($$select pg_temp.c($q$select public.rsvp_set_deadline('infinity', 1, '2027-01-01 12:00:00+00')$q$, 'f3')$$, 'P0001', 'deadline_invalid', 'SEC-12: infinity is refused');
+select throws_ok($$select pg_temp.c($q$select public.rsvp_set_deadline('2031-01-02', 1, '2027-01-01 12:00:00+00')$q$, 'f3')$$, 'P0001', 'deadline_invalid', 'SEC-12: more than 3 years ahead is refused');
+select is(pg_temp.c($$select public.rsvp_set_deadline('2030-01-01', 1, '2027-01-01 12:00:00+00')$$, 'f3') ->> 'responses_until', '2030-01-01', 'SEC-12: three years ahead is fine');
+select throws_ok($$select pg_temp.c($q$select public.rsvp_restore_responses('[{"id":"@025","previous":null}]')$q$)$$, 'P0001', 'invalid_items', 'REV-51: an item without token is invalid');
+select throws_ok($$select pg_temp.c($q$select public.rsvp_restore_responses('[{"id":"@025","token":null,"previous":{"status":"yes","source":"couple","answered_at":"2026-01-01T00:00:00Z","diet_note":null}}]')$q$)$$, 'P0001', 'invalid_items', 'REV-51: a previous without diet is invalid');
+select throws_ok($$select pg_temp.c($q$select public.rsvp_restore_responses('[{"id":"@025","token":null,"previous":{"status":"yes","diet":[],"diet_note":"x","source":"couple","answered_at":"-infinity"}}]')$q$)$$, 'P0001', 'invalid_items', 'SEC-12: answered_at -infinity is refused');
+select throws_ok(format($$select pg_temp.c(%L)$$, format($q$select public.rsvp_restore_responses('[{"id":"@025","token":null,"previous":{"status":"yes","diet":[],"diet_note":"%s","source":"couple","answered_at":"2026-01-01T00:00:00Z"}}]')$q$, repeat('n', 201))), 'P0001', 'invalid_items', 'SEC-11: a note over 200 is refused by the function itself');
+select throws_ok($$select pg_temp.c($q$select public.rsvp_restore_responses('[{"id":"@025","token":null,"previous":{"status":"yes","diet":[],"diet_note":"   ","source":"couple","answered_at":"2026-01-01T00:00:00Z"}}]')$q$)$$, 'P0001', 'invalid_items', 'SEC-11: a blank note is refused');
+-- SEC-11: a guest's insert meanwhile (the row exists, token null) is "left", not a failure of the chunk
+select is(pg_temp.c(format($$select public.rsvp_restore_responses(%L::jsonb)$$, jsonb_build_array(
+  jsonb_build_object('id', pg_temp.u('025'), 'token', null, 'previous', jsonb_build_object('status', 'no', 'diet', '[]'::jsonb, 'diet_note', null, 'source', 'guest', 'answered_at', '2026-01-01T00:00:00Z'))))) ->> 'left', '1', 'SEC-11: the row exists although the token says "no row": left');
 -- the date is reopened and chosen again: a new chosen_at, the old dismissal no longer matches
 select pg_temp.run(format($q$select public.reopen_decision(%L, 'cambio')$q$, :'dd'), 'f3');
 select is(pg_temp.c($$select public.rsvp_status()$$, 'f3') -> 'date_chosen_at', 'null'::jsonb, 'reopened: date_chosen_at null, wedding_date null');
@@ -405,7 +421,7 @@ select is((select count(*)::int from public.audit_log a where a.table_name = 'rs
   and (coalesce(a.old_data, '{}'::jsonb) ?| array['status', 'diet', 'diet_note'] or coalesce(a.new_data, '{}'::jsonb) ?| array['status', 'diet', 'diet_note'])), 0, 'no audit row of rsvp_responses carries status, diet or diet_note (all RPCs of this file ran)');
 select is((select count(*)::int from public.audit_log a where (coalesce(a.old_data::text, '') || coalesce(a.new_data::text, '')) like '%CANARY%'), 0, 'the canary note appears nowhere in the audit');
 select cmp_ok((select count(*)::int from public.audit_log where table_name = 'rsvp_responses' and actor_id = :'w1_founder'::uuid), '>', 0, 'the audit is not vacuous: the couple''s writes are attributed to them');
-select is((select count(*)::int from public.audit_log a where a.table_name = 'rsvp_responses' and a.op = 'DELETE' and a.actor_id = :'w1_founder'::uuid), (select count(*)::int from public.audit_log a where a.table_name = 'rsvp_responses' and a.op = 'DELETE'), 'deletes are audited too (no answer content)');
+select is((select count(*)::int from public.audit_log a where a.table_name = 'rsvp_responses' and a.op = 'DELETE' and a.actor_id = :'w1_founder'::uuid), (select count(*)::int from public.audit_log a where a.table_name = 'rsvp_responses' and a.op = 'DELETE' and a.wedding_id = :'w1_wedding'::uuid), 'deletes are audited too (no answer content)');
 
 select * from finish();
 rollback;

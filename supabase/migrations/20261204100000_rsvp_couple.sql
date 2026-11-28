@@ -31,6 +31,10 @@ create table public.rsvp_settings (
   -- chosen_at of the "date" decision for which the couple pressed "Ho capito" (AC14, BR9).
   date_notice_dismissed_for timestamptz,
   version integer not null default 1,
+  -- Concurrency token of the DEADLINE only (REV-50/SEC-10): bumped by rsvp_set_deadline and by nothing
+  -- else, so "Ho capito" never invalidates an open deadline form. 0 = never set. `version` stays for
+  -- the audit/guard of the whole row.
+  deadline_version integer not null default 0,
   created_at timestamptz not null default now(),
   created_by uuid,
   updated_at timestamptz not null default now(),
@@ -297,6 +301,7 @@ declare
   v_found boolean;
   v_restored integer := 0;
   v_left integer := 0;
+  v_rows integer;
 begin
   if auth.uid() is null or v_wedding is null or not public.has_permission(v_wedding, 'guests', 'write') then
     raise exception 'forbidden' using errcode = '42501';
@@ -313,8 +318,9 @@ begin
       select e from jsonb_array_elements(p_items) e
       order by case when jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'id') = 'string' then (e ->> 'id')::uuid end
     loop
+      -- `token` is mandatory (REV-51): a missing key is not "no row now"
       if jsonb_typeof(v_item) <> 'object' or jsonb_typeof(v_item -> 'id') is distinct from 'string'
-         or jsonb_typeof(v_item -> 'token') not in ('string', 'null') then
+         or coalesce(jsonb_typeof(v_item -> 'token'), '') not in ('string', 'null') then
         raise exception 'invalid_items' using errcode = 'P0001';
       end if;
       v_id := (v_item ->> 'id')::uuid;
@@ -327,8 +333,8 @@ begin
         if jsonb_typeof(v_prev -> 'status') is distinct from 'string' or (v_prev ->> 'status') not in ('yes', 'no')
            or jsonb_typeof(v_prev -> 'source') is distinct from 'string' or (v_prev ->> 'source') not in ('guest', 'couple')
            or jsonb_typeof(v_prev -> 'answered_at') is distinct from 'string'
-           or jsonb_typeof(v_prev -> 'diet') not in ('array', 'null')
-           or jsonb_typeof(v_prev -> 'diet_note') not in ('string', 'null') then
+           or coalesce(jsonb_typeof(v_prev -> 'diet'), '') not in ('array', 'null')
+           or coalesce(jsonb_typeof(v_prev -> 'diet_note'), '') not in ('string', 'null') then
           raise exception 'invalid_items' using errcode = 'P0001';
         end if;
         v_status := v_prev ->> 'status';
@@ -340,7 +346,12 @@ begin
           raise exception 'invalid_items' using errcode = 'P0001';
         end if;
         v_diet := array(select d #>> '{}' from jsonb_array_elements(case when jsonb_typeof(v_prev -> 'diet') = 'array' then v_prev -> 'diet' else '[]'::jsonb end) d);
-        if v_answered > now() or not private.rsvp_diet_ok(v_diet) then
+        -- the same rules as the table CHECKs, stated here so a bad item is a clear invalid_items (SEC-11);
+        -- answered_at must be finite, sane (>= 2000) and not after the DB now() (SEC-12, P11)
+        if not isfinite(v_answered) or v_answered < timestamptz '2000-01-01 00:00:00+00' or v_answered > now()
+           or not private.rsvp_diet_ok(v_diet)
+           or (v_note is not null and (char_length(btrim(v_note)) < 1 or char_length(v_note) > 200))
+           or (v_status = 'no' and (cardinality(v_diet) > 0 or v_note is not null)) then
           raise exception 'invalid_items' using errcode = 'P0001';
         end if;
       end if;
@@ -366,8 +377,20 @@ begin
           set status = v_status, diet = v_diet, diet_note = v_note, source = v_source, answered_at = v_answered
           where id = v_id and wedding_id = v_wedding;
         else
+          -- a guest's submit may have inserted the row since the check, or the person may be gone: both
+          -- are "left", never a failure of the whole chunk (SEC-11). key share keeps the person in place.
           insert into public.rsvp_responses (id, wedding_id, status, diet, diet_note, source, answered_at)
-          values (v_id, v_wedding, v_status, v_diet, v_note, v_source, v_answered);
+          select v_id, v_wedding, v_status, v_diet, v_note, v_source, v_answered
+          from public.guests g
+          where g.id = v_id and g.wedding_id = v_wedding and g.deleted_at is null
+          for key share of g
+          on conflict (id) do nothing;
+          get diagnostics v_rows = row_count;
+          if v_rows = 0 then
+            perform set_config('r2y.rsvp_restore', 'off', true);
+            v_left := v_left + 1;
+            continue;
+          end if;
         end if;
         perform set_config('r2y.rsvp_restore', 'off', true);
       end if;
@@ -384,8 +407,9 @@ $$;
 
 -- rsvp_set_deadline(until, expected_version, now) -> { version, responses_until }   (AC9, BR6)
 -- until null removes it. A date before today (Europe/Rome day of p_now) -> `deadline_past`; today is
--- accepted (closes tonight at 23:59:59). expected_version = settings_version read (0 or null = no row
--- yet); a different one -> `deadline_changed`. Does not touch the "Ho capito" mark.
+-- accepted (closes tonight at 23:59:59); a non-finite date or one more than 3 years ahead ->
+-- `deadline_invalid`. expected_version = deadline_version read (0 or null = never set); a different one ->
+-- `deadline_changed`. Only this function moves deadline_version, so "Ho capito" never causes a false conflict.
 create function public.rsvp_set_deadline(p_until date, p_expected_version integer, p_now timestamptz default null)
 returns jsonb
 language plpgsql
@@ -400,8 +424,14 @@ begin
   if auth.uid() is null or v_wedding is null or not public.has_permission(v_wedding, 'guests', 'write') then
     raise exception 'forbidden' using errcode = '42501';
   end if;
-  if p_until is not null and p_until < (coalesce(p_now, now()) at time zone 'Europe/Rome')::date then
-    raise exception 'deadline_past' using errcode = 'P0001';
+  if p_until is not null then
+    -- finite and sane (SEC-12): the value is served to the public page; at most 3 years ahead
+    if not isfinite(p_until) or p_until > (coalesce(p_now, now()) at time zone 'Europe/Rome')::date + 1096 then
+      raise exception 'deadline_invalid' using errcode = 'P0001';
+    end if;
+    if p_until < (coalesce(p_now, now()) at time zone 'Europe/Rome')::date then
+      raise exception 'deadline_past' using errcode = 'P0001';
+    end if;
   end if;
   select s.* into v_cur from public.rsvp_settings s where s.wedding_id = v_wedding for update;
   if not found then
@@ -411,7 +441,7 @@ begin
     if p_until is null then
       return jsonb_build_object('version', 0, 'responses_until', null);
     end if;
-    insert into public.rsvp_settings (wedding_id, responses_until) values (v_wedding, p_until)
+    insert into public.rsvp_settings (wedding_id, responses_until, deadline_version) values (v_wedding, p_until, 1)
     on conflict (wedding_id) do nothing;
     get diagnostics v_rows = row_count;
     if v_rows = 0 then
@@ -419,15 +449,15 @@ begin
     end if;
     return jsonb_build_object('version', 1, 'responses_until', p_until);
   end if;
-  if coalesce(p_expected_version, 0) <> v_cur.version then
+  if coalesce(p_expected_version, 0) <> v_cur.deadline_version then
     raise exception 'deadline_changed' using errcode = 'P0001';
   end if;
   if v_cur.responses_until is not distinct from p_until then
-    return jsonb_build_object('version', v_cur.version, 'responses_until', v_cur.responses_until);
+    return jsonb_build_object('version', v_cur.deadline_version, 'responses_until', v_cur.responses_until);
   end if;
-  update public.rsvp_settings set responses_until = p_until where wedding_id = v_wedding
-  returning * into v_cur;
-  return jsonb_build_object('version', v_cur.version, 'responses_until', v_cur.responses_until);
+  update public.rsvp_settings set responses_until = p_until, deadline_version = deadline_version + 1
+  where wedding_id = v_wedding returning * into v_cur;
+  return jsonb_build_object('version', v_cur.deadline_version, 'responses_until', v_cur.responses_until);
 end;
 $$;
 
@@ -499,7 +529,7 @@ begin
       ) x), '[]'::jsonb),
     'responses_until', (select s.responses_until from public.rsvp_settings s where s.wedding_id = v_wedding),
     'deadline_closed', private.rsvp_deadline_closed(v_wedding, v_now),
-    'settings_version', coalesce((select s.version from public.rsvp_settings s where s.wedding_id = v_wedding), 0),
+    'deadline_version', coalesce((select s.deadline_version from public.rsvp_settings s where s.wedding_id = v_wedding), 0),
     'wedding_date', (select sc.date_from from public.decisions d
                      join public.date_scenarios sc on sc.option_id = d.chosen_option_id and sc.wedding_id = d.wedding_id
                      where d.wedding_id = v_wedding and d.key = 'date' and d.status = 'taken'),
@@ -616,7 +646,7 @@ begin
   for v_item in
     select e.value from jsonb_array_elements(p_answers) with ordinality e (value, n)
     where e.n = (select max(e2.n) from jsonb_array_elements(p_answers) with ordinality e2 (value, n) where e2.value ->> 'id' = e.value ->> 'id')
-    order by e.n
+    order by (e.value ->> 'id')::uuid  -- id order, like the couple's batches: no deadlock between them (SEC-13)
   loop
     v_id := (v_item ->> 'id')::uuid;
     v_status := case when jsonb_typeof(v_item -> 'status') = 'string' then v_item ->> 'status' end;

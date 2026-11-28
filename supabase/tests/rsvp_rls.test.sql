@@ -152,9 +152,9 @@ select is((select count(*)::int from public.rsvp_links where wedding_id = :'w1_w
 -- rsvp_status of the partner: contract shape
 select tests.login(:'w1_founder'::uuid);
 select is((select array_agg(k order by k) from jsonb_object_keys(public.rsvp_status()) k),
-  array['date_chosen_at', 'date_notice_dismissed_for', 'deadline_closed', 'expires_on', 'links', 'resend_guest_ids', 'responses_until', 'settings_version', 'wedding_date']::text[],
+  array['date_chosen_at', 'date_notice_dismissed_for', 'deadline_closed', 'deadline_version', 'expires_on', 'links', 'resend_guest_ids', 'responses_until', 'wedding_date']::text[],
   'rsvp_status: the three old keys (identical superset, P12) + the six of FEAT-2026-005');
-select is((public.rsvp_status() - array['responses_until', 'deadline_closed', 'settings_version', 'wedding_date', 'date_chosen_at', 'date_notice_dismissed_for']) ->> 'resend_guest_ids', '[]', 'old keys keep their values');
+select is((public.rsvp_status() - array['responses_until', 'deadline_closed', 'deadline_version', 'wedding_date', 'date_chosen_at', 'date_notice_dismissed_for']) ->> 'resend_guest_ids', '[]', 'old keys keep their values');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.rsvp_status() -> 'links' -> 0) k),
   array['created_at', 'group_id', 'guest_id', 'id', 'revoked_at', 'shared_at', 'working']::text[], 'rsvp_status: the link keys (no token, no hash)');
 select is(public.rsvp_status() -> 'links' -> 0 ->> 'working', 'true', 'the group link works (two live members, together, no date)');

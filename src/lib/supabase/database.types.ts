@@ -531,14 +531,14 @@ isOneToOne: false
                   ]
                 },"rsvp_settings": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"date_notice_dismissed_for": string | null,"responses_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"date_notice_dismissed_for": string | null,"deadline_version": number,"responses_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"deadline_version"?: number,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"date_notice_dismissed_for"?: string | null,"deadline_version"?: number,"responses_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
