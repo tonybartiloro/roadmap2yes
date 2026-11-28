@@ -16,18 +16,16 @@
  *  - AC13 queue: step 1, copy / WhatsApp / Condividi mark and move on, Salta / Ricomincia, singular,
  *         Annulla, the "Appena segnato" strip survives a refresh but not a reload, focus
  * Not here: the read-only user (only the partner role holds `guests` permissions, so no member can read
- * Invitati without writing: component tests cover it), expired links (they need the test clock; the
- * queue unit and component tests cover them) and the real iPhone (Gate C).
+ * Invitati without writing: component tests cover it), expired links (test clock: in
+ * `rsvp.tools.time.spec.ts`) and the real iPhone (Gate C).
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
-import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGuest,
   addRsvpLink,
-  chooseDate,
   currentRsvpLink,
   RSVP_CANARY,
   seedQueueRecipients,
@@ -573,31 +571,6 @@ test("queue step 1: 'Continua con quelli pronti' leaves the missing one out, 'Cr
     await db().from("guests").select("id").eq("wedding_id", w.weddingId).eq("first_name", "Gino")
   ).data![0]!;
   expect(await currentRsvpLink(w, { guestId: gino.id })).not.toBeNull();
-});
-
-test("after the links expire (date + 30 days) the queue entry is off and says why (AC13, R-04 AC12)", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const w = await seedWedding({
-    templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
-    scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "Settembre" }],
-  });
-  const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
-  await addRsvpLink(w, { guestId: mario }); // the link first, the date after (as rsvp.time.spec.ts)
-  await chooseDate(w, "2027-09-03");
-  await open(page, w);
-  await setNow(context, baseURL!, "2027-10-03T22:30:00Z"); // 00:30 in Rome on 4 October: expired
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
-  await altro(page).click();
-  const entry = dialog(page).getByRole("button", { name: /^Invia i link/ });
-  await expect(entry).toBeDisabled();
-  await expect(
-    dialog(page).getByText("I link sono scaduti: sposta la data per riattivarli.").first(),
-  ).toBeVisible();
 });
 
 // ------------------------------------------------------------------------------------- 320 px
