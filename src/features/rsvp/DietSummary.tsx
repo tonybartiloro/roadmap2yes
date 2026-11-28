@@ -31,7 +31,7 @@ function Disclosure({
         {label}
       </button>
       <div id={panelId} hidden={!open}>
-        {children}
+        {open ? children : null}
       </div>
     </div>
   );

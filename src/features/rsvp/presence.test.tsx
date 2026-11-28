@@ -119,7 +119,8 @@ describe("DietSummary", () => {
     render(<DietSummary summary={diet()} onShowInList={() => {}} />);
     const toggle = screen.getByRole("button", { name: "Riepilogo alimentare" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByTestId("diet-summary").parentElement?.hidden).toBe(true);
+    // Closed = not rendered (health data of third parties stays out of the DOM).
+    expect(screen.queryByTestId("diet-summary")).toBeNull();
     await userEvent.click(toggle);
     expect(screen.getByText("3 persone su 30 con preferenze")).toBeTruthy();
     expect(screen.getByText("Vegano · 0")).toBeTruthy();

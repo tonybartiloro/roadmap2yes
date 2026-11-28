@@ -285,6 +285,7 @@ export function QueueSheet({
   const total = state.total;
   const done = phase === "queue" && !expired && state.current === null && total > 0;
   const skipped = skippedCount(state);
+  const droppedTotal = state.order.filter((id) => state.status[id] === "dropped").length;
   const shownUrl = entry && "url" in entry ? entry.url : null;
   const message =
     current && shownUrl
@@ -403,8 +404,17 @@ export function QueueSheet({
                 <h3 ref={focusRef} tabIndex={-1} className="text-lg font-semibold outline-none">
                   {skipped > 0
                     ? `${skipped === 1 ? "Ne resta" : "Ne restano"} ${skipped} che hai saltato`
-                    : "Hai mandato tutti i link"}
+                    : droppedTotal > 0
+                      ? "Fatto"
+                      : "Hai mandato tutti i link"}
                 </h3>
+                {droppedTotal > 0 ? (
+                  <p className="text-base">
+                    {droppedTotal === 1
+                      ? "1 non si è potuto mandare: il suo link non funziona più o era già condiviso."
+                      : `${droppedTotal} non si sono potuti mandare: il loro link non funziona più o era già condiviso.`}
+                  </p>
+                ) : null}
                 {skipped > 0 ? (
                   <Button type="button" onClick={() => dispatch({ type: "restart" })}>
                     Ricomincia dai saltati

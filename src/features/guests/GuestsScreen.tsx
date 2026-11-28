@@ -36,7 +36,6 @@ import { GroupModeDialog } from "@/features/rsvp/GroupModeDialog";
 import { DietSummary } from "@/features/rsvp/DietSummary";
 import { LinkSheet } from "@/features/rsvp/LinkSheet";
 import { PresenceCard } from "@/features/rsvp/PresenceCard";
-import { queueInput } from "@/features/rsvp/queue";
 import { QueueSheet } from "@/features/rsvp/QueueSheet";
 import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
 import {
@@ -199,6 +198,17 @@ export function GuestsScreen({
     () => filterGuests(live, effective, { groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
     [live, effective, groups, tables, lookup],
   );
+  // The queue's order and first names: built once while the queue is open, never per render.
+  const queueOpen = sheet?.kind === "queue";
+  const queue = useMemo(() => {
+    if (!queueOpen || !model) return null;
+    const byId = new Map(live.map((g) => [g.id, g.firstName]));
+    return {
+      recipients: queueOrder(model.recipients, live, groups),
+      firstNamesOf: (recipient: Recipient) =>
+        recipient.memberIds.map((id) => byId.get(id)).filter((n): n is string => n !== undefined),
+    };
+  }, [queueOpen, model, live, groups]);
   // The CSV carries presence and preferences only when the RSVP data was read (P10).
   const csvRsvp = useMemo(
     () =>
@@ -237,8 +247,7 @@ export function GuestsScreen({
     tables.filter((t) => t.deletedAt).length;
   const createAll =
     rsvp && rsvpNow && model ? createAllTargets(model.recipients, rsvp.snapshot, rsvpNow) : null;
-  const queueExpired =
-    rsvp && rsvpNow && model ? queueInput(model.recipients, rsvp.snapshot, rsvpNow).expired : false;
+  const queueExpired = createAll?.disabled ?? false;
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
 
@@ -786,15 +795,13 @@ export function GuestsScreen({
       {linkSheet ? (
         <LinkSheet key={linkSheet.recipient.id} {...linkSheet} onOpenChange={closeSheet} />
       ) : null}
-      {rsvp && model && sheet?.kind === "queue" ? (
+      {rsvp && queue ? (
         <QueueSheet
-          recipients={queueOrder(model.recipients, live, groups)}
+          recipients={queue.recipients}
           snapshot={rsvp.snapshot}
           dateChosen={rsvp.snapshot.expiresOn !== null}
           couple={rsvp.couple}
-          firstNamesOf={(recipient) =>
-            live.filter((g) => recipient.memberIds.includes(g.id)).map((g) => g.firstName)
-          }
+          firstNamesOf={queue.firstNamesOf}
           onOpenChange={closeSheet}
         />
       ) : null}

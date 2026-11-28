@@ -1180,6 +1180,30 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
     });
 
+    it("the queue follows the list: groups by name, then loose people, 'separate' one by one", async () => {
+      const f = fixture();
+      rsvpActions.getLinkUrlAction.mockResolvedValue(ok({ url: "https://example.test/rsvp/x" }));
+      renderRsvp(f, {
+        snapshot: snap({
+          links: [
+            link({ id: "l1", groupId: "g1" }),
+            link({ id: "l2", guestId: f.anna.id }),
+            link({ id: "l3", guestId: f.paolo.id }),
+            link({ id: "l4", guestId: f.sara.id }),
+          ],
+        }),
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+      await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
+      const titles: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const dialog = await screen.findByRole("dialog", { name: "Invia i link" });
+        titles.push(within(dialog).getByRole("heading", { level: 3 }).textContent ?? "");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Salta" }));
+      }
+      expect(titles).toEqual(["Anna Rossi", "Paolo Rossi", "Famiglia Rossi", "Sara Bianchi"]);
+    });
+
     it("an RSVP filter counts in the Filtri badge", async () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
