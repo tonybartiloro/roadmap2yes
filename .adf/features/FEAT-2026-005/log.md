@@ -61,3 +61,4 @@
 
 ## F5 Release 2 (PR2) — 2026-11-28
 - All reviews closed (code-4..7, security-2/3, design-2), QA `qa-2.md` green. Phase F5 for release 2. Gate C: same standing authorization as release 1 (already recorded with `adf gate c`); the release-manager approves the `migrate` job right after the merge as per checklist 34-41, under that authorization.
+- PR #10 first CI: e2e-mobile/e2e-full red on 2 new PR2 specs (bare test ids matching the hidden streamed copy, same as PR #9). QA swept all specs (f7b90aa); the rerun exposed a real app defect (undo toast id reused after remount → no undo on a second "Segna presenza") fixed in 41e9c91 with a regression test. Reviewed (17baf69). Not merged yet; nothing in production; migration not run.
