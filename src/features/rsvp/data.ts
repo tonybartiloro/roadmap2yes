@@ -1,12 +1,22 @@
 import { randomUUID } from "node:crypto";
 import type { ActionResult, VersionedResult } from "@/features/decisions/types";
 import { mapDbError, versioned, type Db, type RsvpMode } from "@/features/guests/data";
+import { addDays, isPlainDate, todayInRome } from "@/lib/dates/plain-date";
 import { allPages, chunk, PageReadError } from "@/lib/supabase/all-pages";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { LINK_ERROR, SHARE_ERROR, STALE_MESSAGE, type SharedPrevious } from "./constants";
 import { deriveRsvpToken, hashRsvpToken, rsvpUrl } from "./token";
-import type { PresenceStatus, RsvpLink, RsvpResponse, RsvpSnapshot } from "./view";
+import {
+  restoreItemsOf,
+  type MarkChanged,
+  type PresenceStatus,
+  type ResponseRow,
+  type RestoreItem,
+  type RsvpLink,
+  type RsvpResponse,
+  type RsvpSnapshot,
+} from "./view";
 
 /**
  * Couple side of RSVP: reads (`loadRsvp`) and writes (links, "Condiviso", mode) with the USER'S
@@ -31,6 +41,12 @@ export class RsvpLoadError extends Error {
 }
 
 const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "42883", "PGRST205", "PGRST202"]);
+
+/**
+ * Key of `rsvp_status` that carries the deadline's concurrency token. REV-50 moves it from
+ * `settings_version` to `deadline_version` (migration pending): this is the one place to switch.
+ */
+const DEADLINE_VERSION_KEY = "deadline_version";
 
 const asString = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
@@ -59,23 +75,21 @@ export async function loadRsvp(db: Db, now: Date): Promise<RsvpSnapshot | null> 
     if (status.error.code && NOT_MIGRATED_CODES.has(status.error.code)) return null;
     throw new RsvpLoadError(status.error);
   }
-  const body = status.data as {
-    expires_on?: unknown;
-    links?: unknown;
-    resend_guest_ids?: unknown;
-  } | null;
-  if (!body || !Array.isArray(body.links) || !Array.isArray(body.resend_guest_ids)) {
+  const body = status.data as Record<string, unknown> | null;
+  if (!body || !Array.isArray(body["links"]) || !Array.isArray(body["resend_guest_ids"])) {
     throw new RsvpLoadError(null);
   }
+  const links = body["links"] as unknown[];
+  const resendIds = body["resend_guest_ids"] as unknown[];
   let rows: Pick<
     Tables<"rsvp_responses">,
-    "id" | "status" | "diet" | "diet_note" | "answered_at"
+    "id" | "status" | "diet" | "diet_note" | "answered_at" | "source" | "updated_at"
   >[];
   try {
     rows = await allPages((from, to) =>
       db
         .from("rsvp_responses")
-        .select("id, status, diet, diet_note, answered_at")
+        .select("id, status, diet, diet_note, answered_at, source, updated_at")
         .order("id")
         .range(from, to),
     );
@@ -93,15 +107,31 @@ export async function loadRsvp(db: Db, now: Date): Promise<RsvpSnapshot | null> 
             diet: r.diet,
             dietNote: r.diet_note,
             answeredAt: r.answered_at,
+            source: r.source === "guest" ? ("guest" as const) : ("couple" as const),
+            // opaque: a string from the database to the client and back, never a Date (QA-30)
+            updatedAt: r.updated_at,
           },
         ]
       : [],
   );
+  // P6/P12: the new key tells that the migration is there. Without it the couple-side writes are
+  // hidden and no deadline exists, whatever else the old function answered.
+  const writesReady = Object.hasOwn(body, "responses_until");
   return {
-    expiresOn: asString(body.expires_on),
-    links: body.links.flatMap((l) => toLink(l) ?? []),
-    resendGuestIds: body.resend_guest_ids.filter((id): id is string => typeof id === "string"),
+    expiresOn: asString(body["expires_on"]),
+    links: links.flatMap((l) => toLink(l) ?? []),
+    resendGuestIds: resendIds.filter((id): id is string => typeof id === "string"),
     responses,
+    writesReady,
+    responsesUntil: writesReady ? asString(body["responses_until"]) : null,
+    deadlineClosed: writesReady && body["deadline_closed"] === true,
+    deadlineVersion:
+      writesReady && typeof body[DEADLINE_VERSION_KEY] === "number"
+        ? body[DEADLINE_VERSION_KEY]
+        : 0,
+    weddingDate: writesReady ? asString(body["wedding_date"]) : null,
+    dateChosenAt: writesReady ? asString(body["date_chosen_at"]) : null,
+    dateNoticeDismissedFor: writesReady ? asString(body["date_notice_dismissed_for"]) : null,
   };
 }
 
@@ -112,7 +142,18 @@ const MESSAGES: Readonly<Record<string, string>> = {
   link_not_found: "Questo link non c'è più. Ho ricaricato la pagina.",
   link_not_working: "Questo link ora non copre nessuno: ricarica la pagina.",
   invalid_previous: "Non posso annullare questa azione: ricarica la pagina.",
+  guest_not_found: "Questa persona non c'è più. Ho ricaricato la pagina.",
+  guest_deleted: "Questa persona è stata eliminata: ripristinala prima di cambiare la presenza.",
+  invalid_response: "La risposta non è valida: controlla presenza e preferenze.",
+  deadline_invalid: "Questa data non è valida: scegline una entro tre anni da oggi.",
+  deadline_past: "Questa data è già passata. Scegline una da oggi in poi.",
+  deadline_changed: "Il tuo partner ha appena cambiato la scadenza. Controlla e salva di nuovo.",
+  date_changed: "La data è cambiata nel frattempo. Ho ricaricato la pagina.",
 };
+
+export const PRESENCE_ERROR = "Non sono riuscito a salvare la presenza. Riprova.";
+const DEADLINE_ERROR = "Non sono riuscito a salvare la scadenza. Riprova.";
+const NOTICE_ERROR = "Non sono riuscito a nascondere l'avviso. Riprova.";
 
 function failure(
   error: { code?: string; message?: string } | null,
@@ -279,4 +320,257 @@ export function setGroupMode(
     { rsvp_mode: input.mode },
     (row) => ({ name: row.name, rsvpMode: row.rsvp_mode, version: row.version }),
   );
+}
+
+// ---------------------------------------------------------------- answers written by the couple
+
+const isStr = (v: unknown): v is string => typeof v === "string";
+
+/**
+ * The generated types give every RPC argument as `string` even where the function accepts null
+ * ("In attesa", no token, no deadline): the one cast, here, so the call sites stay honest.
+ */
+const nullable = (v: string | null): string => v as string;
+
+/** Same bound as `rsvp_set_deadline`: at most 3 years (1096 days) ahead. */
+const DEADLINE_MAX_DAYS_AHEAD = 1096;
+
+/** An answer as the RPCs return it; `undefined` = malformed (never trusted, never partially used). */
+function toRow(raw: unknown): ResponseRow | undefined {
+  const r = raw as Record<string, unknown> | null;
+  if (
+    !r ||
+    (r["status"] !== "yes" && r["status"] !== "no") ||
+    !Array.isArray(r["diet"]) ||
+    !r["diet"].every(isStr) ||
+    !(r["diet_note"] === null || isStr(r["diet_note"])) ||
+    (r["source"] !== "guest" && r["source"] !== "couple") ||
+    !isStr(r["answered_at"]) ||
+    !isStr(r["updated_at"])
+  ) {
+    return undefined;
+  }
+  return {
+    status: r["status"],
+    diet: r["diet"],
+    diet_note: r["diet_note"],
+    source: r["source"],
+    answered_at: r["answered_at"],
+    updated_at: r["updated_at"],
+  };
+}
+
+/** `null` stays `null`, a valid answer is mapped, anything else is `undefined` (= failure). */
+const toRowOrNull = (raw: unknown): ResponseRow | null | undefined =>
+  raw === null ? null : toRow(raw);
+
+export interface SetResponseOutcome {
+  changed: boolean;
+  previous: ResponseRow | null;
+  response: ResponseRow | null;
+}
+
+/** The answer changed since it was read (AC5): `current` is what is stored now (`null` = gone). */
+export interface ResponseConflictResult {
+  ok: false;
+  code: "conflict";
+  message: string;
+  current: ResponseRow | null;
+}
+
+const CONFLICT_MESSAGE = "La risposta è cambiata nel frattempo.";
+
+/**
+ * Writes the answer of one person (AC4-AC6). `status` null = "In attesa" (the row is deleted).
+ * `expected` is the `updatedAt` read, UNTOUCHED, or null when there was no answer: a different
+ * stored one is a `conflict` (never an overwrite). Works at any time: the deadline and the link
+ * expiry do not matter (AC4). Needs `guests/write` (the DB answers `forbidden`).
+ */
+export async function setResponse(
+  db: Db,
+  input: {
+    guestId: string;
+    status: PresenceStatus | null;
+    diet: readonly string[];
+    dietNote: string | null;
+    expected: string | null;
+  },
+): Promise<ActionResult<SetResponseOutcome> | ResponseConflictResult> {
+  const result = await db.rpc("rsvp_set_response", {
+    p_guest_id: input.guestId,
+    p_status: nullable(input.status),
+    p_diet: [...input.diet],
+    p_diet_note: nullable(input.dietNote),
+    p_expected: nullable(input.expected),
+  });
+  const body = result.data as Record<string, unknown> | null;
+  if (result.error || !body) return failure(result.error, PRESENCE_ERROR);
+  if (body["ok"] === false && body["conflict"] === true) {
+    const current = toRowOrNull(body["current"]);
+    if (current === undefined) return failure(null, PRESENCE_ERROR);
+    return { ok: false, code: "conflict", message: CONFLICT_MESSAGE, current };
+  }
+  const previous = toRowOrNull(body["previous"]);
+  const response = toRowOrNull(body["response"]);
+  if (
+    body["ok"] !== true ||
+    typeof body["changed"] !== "boolean" ||
+    previous === undefined ||
+    response === undefined
+  ) {
+    return failure(null, PRESENCE_ERROR);
+  }
+  return { ok: true, data: { changed: body["changed"], previous, response } };
+}
+
+/** The RPCs take at most 1000 ids / items per call. */
+export const PRESENCE_BATCH = 1000;
+
+const PARTIAL_MARK: ActionResult<never> = {
+  ok: false,
+  code: "partial",
+  message: "Ne ho segnate solo alcune. Ricarica la pagina e controlla.",
+};
+
+export interface MarkPresenceOutcome {
+  changed: MarkChanged[];
+  unchanged: number;
+  /** Not of this wedding, deleted or unknown: counted together, never told apart. */
+  skipped: number;
+}
+
+function toChanged(raw: unknown): MarkChanged | undefined {
+  const c = raw as Record<string, unknown> | null;
+  if (!c || !isStr(c["id"]) || !(c["token"] === null || isStr(c["token"]))) return undefined;
+  const previous = toRowOrNull(c["previous"]);
+  return previous === undefined ? undefined : { id: c["id"], previous, token: c["token"] };
+}
+
+/**
+ * "Segna presenza" (AC7): batches of 1000 ids, each its own transaction. Whoever already has the
+ * value is left as is (BR8). BEST EFFORT across batches: when a later batch fails the earlier ones
+ * are rolled back with `rsvp_restore_responses` (as `bulkGuests` does); if that cannot restore all
+ * of them (a concurrent edit, a dropped connection) the result is `partial`. On success `changed`
+ * is what `restoreResponses` needs for Annulla: it holds health data and reaches only a caller
+ * with `guests/write`.
+ */
+export async function markPresence(
+  db: Db,
+  input: { ids: readonly string[]; status: PresenceStatus | null },
+): Promise<ActionResult<MarkPresenceOutcome>> {
+  const done: MarkChanged[] = [];
+  let unchanged = 0;
+  let skipped = 0;
+  for (const ids of chunk([...new Set(input.ids)], PRESENCE_BATCH)) {
+    const result = await db.rpc("rsvp_mark_presence", {
+      p_ids: ids,
+      p_status: nullable(input.status),
+    });
+    const body = result.data as Record<string, unknown> | null;
+    const changed = body && Array.isArray(body["changed"]) ? body["changed"].map(toChanged) : null;
+    if (
+      result.error ||
+      !body ||
+      !changed ||
+      changed.includes(undefined) ||
+      typeof body["unchanged"] !== "number" ||
+      typeof body["skipped"] !== "number"
+    ) {
+      if (done.length > 0) {
+        const rolledBack = await restoreAll(db, restoreItemsOf(done));
+        if (!rolledBack.ok || rolledBack.data.restored < done.length) return PARTIAL_MARK;
+      }
+      return failure(result.error ?? null, PRESENCE_ERROR);
+    }
+    done.push(...(changed as MarkChanged[]));
+    unchanged += body["unchanged"];
+    skipped += body["skipped"];
+  }
+  return { ok: true, data: { changed: done, unchanged, skipped } };
+}
+
+/** Result of one restore call: `left` = changed meanwhile or gone, not touched (BR7). */
+export interface RestoreOutcome {
+  restored: number;
+  left: number;
+}
+
+/**
+ * Annulla of an answer or a "Segna presenza": up to 1000 items, each put back only if its answer is
+ * still the one the action left (`token`). Origin and date come back too (D7). The client calls it
+ * in chunks (`restoreChunks`) and stops at the first failure.
+ */
+export async function restoreResponses(
+  db: Db,
+  input: { items: readonly RestoreItem[] },
+): Promise<ActionResult<RestoreOutcome>> {
+  const result = await db.rpc("rsvp_restore_responses", {
+    p_items: input.items as unknown as Json,
+  });
+  const body = result.data as { restored?: unknown; left?: unknown } | null;
+  if (result.error || !body || typeof body.restored !== "number" || typeof body.left !== "number") {
+    return failure(result.error, "Non sono riuscito ad annullare. Riprova.");
+  }
+  return { ok: true, data: { restored: body.restored, left: body.left } };
+}
+
+async function restoreAll(
+  db: Db,
+  items: readonly RestoreItem[],
+): Promise<ActionResult<RestoreOutcome>> {
+  let restored = 0;
+  let left = 0;
+  for (const part of chunk([...items], PRESENCE_BATCH)) {
+    const result = await restoreResponses(db, { items: part });
+    if (!result.ok) return result;
+    restored += result.data.restored;
+    left += result.data.left;
+  }
+  return { ok: true, data: { restored, left } };
+}
+
+// ---------------------------------------------------------------- deadline and date notice
+
+/**
+ * "Scadenza delle risposte" (AC9): `until` a plain date, or null to remove it. `expectedVersion` =
+ * `deadlineVersion` read (0 = never set). Codes: `deadline_past`, `deadline_changed`. `now` decides
+ * what "past" is (Europe/Rome day), so it is the server clock, never a parameter of the request.
+ */
+export async function setDeadline(
+  db: Db,
+  input: { until: string | null; expectedVersion: number; now: Date },
+): Promise<ActionResult<{ version: number; responsesUntil: string | null }>> {
+  // Same bounds as the database (SEC-12), checked first so the answer is the fixed text of the code.
+  if (
+    input.until !== null &&
+    (!isPlainDate(input.until) ||
+      input.until > addDays(todayInRome(input.now), DEADLINE_MAX_DAYS_AHEAD))
+  ) {
+    return failure({ code: "P0001", message: "deadline_invalid" });
+  }
+  const result = await db.rpc("rsvp_set_deadline", {
+    p_until: nullable(input.until),
+    p_expected_version: input.expectedVersion,
+    p_now: input.now.toISOString(),
+  });
+  const body = result.data as { version?: unknown; responses_until?: unknown } | null;
+  if (result.error || !body || typeof body.version !== "number") {
+    return failure(result.error, DEADLINE_ERROR);
+  }
+  return {
+    ok: true,
+    data: { version: body.version, responsesUntil: asString(body.responses_until) },
+  };
+}
+
+/** "Ho capito" (AC14): valid only for the CURRENT `chosen_at`, otherwise `date_changed`. */
+export async function dismissDateNotice(
+  db: Db,
+  input: { chosenAt: string },
+): Promise<ActionResult<{ dismissedFor: string }>> {
+  const result = await db.rpc("rsvp_dismiss_date_notice", { p_chosen_at: input.chosenAt });
+  const body = result.data as { date_notice_dismissed_for?: unknown } | null;
+  const dismissedFor = asString(body?.date_notice_dismissed_for);
+  if (result.error || dismissedFor === null) return failure(result.error, NOTICE_ERROR);
+  return { ok: true, data: { dismissedFor } };
 }

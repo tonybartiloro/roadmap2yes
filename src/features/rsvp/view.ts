@@ -22,12 +22,35 @@ export interface RsvpLink {
   createdAt: string;
 }
 
+/** Who wrote an answer: the guest (public page) or the couple (R-07). */
+export type ResponseSource = "guest" | "couple";
+
 export interface RsvpResponse {
   guestId: string;
   status: PresenceStatus;
   diet: string[];
   dietNote: string | null;
   answeredAt: string;
+  /** Always set by `loadRsvp`; optional only so older fixtures keep compiling. */
+  source?: ResponseSource;
+  /**
+   * Concurrency token of the answer: the database `updated_at` as an OPAQUE string (microseconds).
+   * Never parse it into a `Date` (it would lose them and every write would conflict, QA-30).
+   */
+  updatedAt?: string;
+}
+
+/**
+ * An answer as the RPCs return it (snake_case, handed back to them unchanged: `updated_at` is the
+ * token of `setResponse`, the rest is what `restoreResponses` needs).
+ */
+export interface ResponseRow {
+  status: PresenceStatus;
+  diet: string[];
+  diet_note: string | null;
+  source: ResponseSource;
+  answered_at: string;
+  updated_at: string;
 }
 
 /** What `loadRsvp` hands to the screens. */
@@ -38,6 +61,23 @@ export interface RsvpSnapshot {
   /** People of a shared link that no working link covers now ("Da rimandare"). */
   resendGuestIds: string[];
   responses: RsvpResponse[];
+  /**
+   * The database has the couple-side RPCs and the deadline (key `responses_until` of `rsvp_status`).
+   * Absent or false = old schema: every write is hidden and the fields below are empty (P6, P12).
+   */
+  writesReady?: boolean;
+  /** "Scadenza delle risposte": last day guests can answer, `null` = none. */
+  responsesUntil?: PlainDate | null;
+  /** Decided by the database with the `p_now` of the request: the one source of "closed". */
+  deadlineClosed?: boolean;
+  /** Concurrency token of the deadline, bumped only by `setDeadline` (0 = never set). */
+  deadlineVersion?: number;
+  /** Date of the taken "date" decision (first day), `null` while not chosen. */
+  weddingDate?: PlainDate | null;
+  /** `chosen_at` of the taken "date" decision, opaque string. */
+  dateChosenAt?: string | null;
+  /** The `chosen_at` for which "Ho capito" was pressed (BR9), opaque string. */
+  dateNoticeDismissedFor?: string | null;
 }
 
 // ---------------------------------------------------------------- recipients
@@ -271,6 +311,9 @@ export function whatsappText(input: {
   firstNames: readonly string[];
   couple: readonly string[];
   url: string;
+  /** Day after which answers are closed (`effectiveDeadline(...)?.on`); needs `now`. */
+  deadline?: PlainDate | null;
+  now?: Date;
 }): string {
   const names = greetingNames(input.firstNames);
   const hello = names ? `Ciao ${names}!` : "Ciao a tutti!";
@@ -281,7 +324,19 @@ export function whatsappText(input: {
       : couple.length === 1
         ? `${couple[0]} si sposa e vorrebbe`
         : "Ci sposiamo e vorremmo";
-  return `${hello} ${who} sapere se ci sarete. Rispondi da qui, ci vuole un minuto: ${input.url}`;
+  // "Rispondi entro il 12 giugno." only while the deadline is not past (ARC-15): after it the
+  // sentence would promise something the page no longer allows.
+  const by =
+    input.deadline && input.now && !isExpired(input.deadline, input.now)
+      ? ` Rispondi entro il ${formatDayMonth(input.deadline)}.`
+      : "";
+  return `${hello} ${who} sapere se ci sarete.${by} Rispondi da qui, ci vuole un minuto: ${input.url}`;
+}
+
+/** "12 giugno" of a plain date: the one wording of a deadline day (banner, row, WhatsApp). */
+export function formatDayMonth(date: PlainDate): string {
+  const [, month, day] = date.split("-");
+  return `${Number(day)} ${MONTHS_LONG[Number(month) - 1]}`;
 }
 
 /** `<a href>` of the WhatsApp button: no JavaScript needed, one tap on iOS too. */
@@ -296,4 +351,205 @@ export function resendNames(guestIds: readonly string[], guests: readonly GuestV
     const g = byId.get(id);
     return g ? [fullName(g)] : [];
   });
+}
+
+// ---------------------------------------------------------------- deadline (AC9, AC10)
+
+export interface EffectiveDeadline {
+  on: PlainDate;
+  /** What closes first: the couple's deadline or the end of the links. */
+  by: "deadline" | "links";
+}
+
+/**
+ * The day after which a guest can no longer answer: the deadline, or the links expiry when that
+ * comes first. `null` while no deadline is set (the links expiry alone is not announced).
+ */
+export function effectiveDeadline(
+  snapshot: Pick<RsvpSnapshot, "responsesUntil" | "expiresOn">,
+): EffectiveDeadline | null {
+  const until = snapshot.responsesUntil ?? null;
+  if (until === null) return null;
+  const links = snapshot.expiresOn;
+  return links !== null && links < until
+    ? { on: links, by: "links" }
+    : { on: until, by: "deadline" };
+}
+
+export type DeadlineWarning =
+  { kind: "after_wedding"; on: PlainDate } | { kind: "after_links"; on: PlainDate };
+
+/**
+ * Non blocking warnings of a deadline being chosen. At most ONE: the first that applies wins
+ * (after the wedding date, then after the links expiry). Empty without a deadline.
+ */
+export function deadlineWarnings(
+  until: PlainDate | null,
+  snapshot: Pick<RsvpSnapshot, "weddingDate" | "expiresOn">,
+): DeadlineWarning[] {
+  if (until === null) return [];
+  const wedding = snapshot.weddingDate ?? null;
+  if (wedding !== null && until > wedding) return [{ kind: "after_wedding", on: wedding }];
+  if (snapshot.expiresOn !== null && until > snapshot.expiresOn) {
+    return [{ kind: "after_links", on: snapshot.expiresOn }];
+  }
+  return [];
+}
+
+export function deadlineWarningText(warning: DeadlineWarning): string {
+  return warning.kind === "after_wedding"
+    ? `È dopo la data del matrimonio (${formatDayMonth(warning.on)}).`
+    : `I link scadono il ${formatDayMonth(warning.on)}: vale quella data.`;
+}
+
+// ---------------------------------------------------------------- date notice (AC14, BR9)
+
+const INSTANT_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Orders two database instants (ISO strings) to the MICROSECOND: `Date` keeps milliseconds only, and
+ * the notice counts "answered strictly before the date was chosen". `null` = not an instant.
+ */
+export function compareInstants(a: string, b: string): number | null {
+  const key = (value: string): [number, number] | null => {
+    const m = INSTANT_RE.exec(value);
+    if (!m) return null;
+    const seconds = Date.parse(`${m[1]}${m[3]}`);
+    return Number.isNaN(seconds)
+      ? null
+      : [seconds, Number((m[2] ?? "").padEnd(6, "0").slice(0, 6))];
+  };
+  const [ka, kb] = [key(a), key(b)];
+  if (!ka || !kb) return null;
+  return ka[0] !== kb[0] ? Math.sign(ka[0] - kb[0]) : Math.sign(ka[1] - kb[1]);
+}
+
+/**
+ * "{N} persone hanno risposto prima che la data fosse scelta": live people whose answer is older than
+ * the `chosen_at` of the date decision. 0 when there is no taken date, when "Ho capito" was pressed
+ * for THIS `chosen_at`, or on an old schema. An answer at exactly `chosen_at` is not counted.
+ */
+export function dateNoticeCount(
+  snapshot: Pick<RsvpSnapshot, "responses" | "dateChosenAt" | "dateNoticeDismissedFor">,
+  guests: readonly Pick<GuestView, "id" | "deletedAt">[],
+): number {
+  const chosen = snapshot.dateChosenAt ?? null;
+  if (chosen === null) return 0;
+  const dismissed = snapshot.dateNoticeDismissedFor ?? null;
+  if (dismissed !== null && compareInstants(dismissed, chosen) === 0) return 0;
+  const alive = new Set(guests.filter((g) => g.deletedAt === null).map((g) => g.id));
+  let count = 0;
+  for (const r of responsesById(snapshot.responses).values()) {
+    if (alive.has(r.guestId) && compareInstants(r.answeredAt, chosen) === -1) count += 1;
+  }
+  return count;
+}
+
+// ---------------------------------------------------------------- "Segna presenza" (AC7, D10)
+
+/** What marking `ids` as `status` will do, from the snapshot the person sees ("in base a quello che vedi"). */
+export interface MarkPresencePreview {
+  /** People of the selection (without repeats). */
+  total: number;
+  /** Will change: they get the value (or lose the answer for `null`). */
+  toChange: number;
+  /** Of those, who had already answered... */
+  alreadyAnswered: number;
+  /** ...and how many of those answered themselves ("dall'invitato"). */
+  answeredByGuest: number;
+  /** Diet preferences that will be cleared (No and "In attesa" clear them). */
+  preferencesCleared: number;
+  /** Already have the value: stay as they are, origin and date included (BR8). */
+  unchanged: number;
+}
+
+export function markPresencePreview(
+  ids: readonly string[],
+  status: PresenceStatus | null,
+  responses: readonly RsvpResponse[],
+): MarkPresencePreview {
+  const byId = responsesById(responses);
+  const out: MarkPresencePreview = {
+    total: 0,
+    toChange: 0,
+    alreadyAnswered: 0,
+    answeredByGuest: 0,
+    preferencesCleared: 0,
+    unchanged: 0,
+  };
+  for (const id of new Set(ids)) {
+    out.total += 1;
+    const current = byId.get(id);
+    if ((current?.status ?? null) === status) {
+      out.unchanged += 1;
+      continue;
+    }
+    out.toChange += 1;
+    if (!current) continue;
+    out.alreadyAnswered += 1;
+    if (current.source === "guest") out.answeredByGuest += 1;
+    // `yes` keeps the preferences of who is already yes (they are `unchanged`); the others have none.
+    if (status !== "yes" && (current.diet.length > 0 || current.dietNote !== null)) {
+      out.preferencesCleared += 1;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Annulla in chunks (P7, QA-29)
+
+/** One person of `rsvp_mark_presence`'s `changed`: what the answer was and the token it left. */
+export interface MarkChanged {
+  id: string;
+  previous: ResponseRow | null;
+  /** `updated_at` the write left (opaque), `null` after a delete. */
+  token: string | null;
+}
+
+/** One item of `rsvp_restore_responses`. `previous` is the answer without its token. */
+export interface RestoreItem {
+  id: string;
+  token: string | null;
+  previous: Omit<ResponseRow, "updated_at"> | null;
+}
+
+export const RESTORE_CHUNK = 1000;
+export const RESTORE_CHUNK_SMALL = 500;
+/** A server action body above 1 MB is refused: stay under 800 KB measured (QA-29). */
+export const RESTORE_BODY_LIMIT = 800 * 1024;
+
+export function restoreItemsOf(changed: readonly MarkChanged[]): RestoreItem[] {
+  return changed.map(({ id, previous, token }) => ({
+    id,
+    token,
+    previous: previous
+      ? {
+          status: previous.status,
+          diet: previous.diet,
+          diet_note: previous.diet_note,
+          source: previous.source,
+          answered_at: previous.answered_at,
+        }
+      : null,
+  }));
+}
+
+/**
+ * The calls of an Annulla: chunks of 1000; a chunk whose serialized body is over 800 KB (notes full
+ * of emoji) is split in 500s. Measured, not guessed.
+ */
+export function restoreChunks(items: readonly RestoreItem[]): RestoreItem[][] {
+  const encoder = new TextEncoder();
+  const chunks: RestoreItem[][] = [];
+  for (let i = 0; i < items.length; i += RESTORE_CHUNK) {
+    const part = items.slice(i, i + RESTORE_CHUNK);
+    if (encoder.encode(JSON.stringify({ items: part })).length <= RESTORE_BODY_LIMIT) {
+      chunks.push(part);
+      continue;
+    }
+    for (let j = 0; j < part.length; j += RESTORE_CHUNK_SMALL) {
+      chunks.push(part.slice(j, j + RESTORE_CHUNK_SMALL));
+    }
+  }
+  return chunks;
 }

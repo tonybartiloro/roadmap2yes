@@ -189,6 +189,7 @@ describe("export (AC42, AC60, plan §10)", () => {
         "guestTables",
         "rsvpResponses",
         "rsvpLinks",
+        "rsvpSettings",
       ]),
     );
     expect(Object.keys(json.budget)).toEqual(["versions", "categories", "items", "payments"]);
@@ -198,6 +199,12 @@ describe("export (AC42, AC60, plan §10)", () => {
   it("carries the RSVP answers and link states (empty when absent), CSV unchanged (AC13)", () => {
     expect(json.rsvpResponses).toEqual([]);
     expect(json.rsvpLinks).toEqual([]);
+    expect(json.rsvpSettings).toEqual({ responsesUntil: null });
+    const withDeadline = buildExport(
+      { ...input, rsvpSettings: { responsesUntil: "2027-06-12" } },
+      now,
+    );
+    expect(JSON.parse(withDeadline.json).rsvpSettings).toEqual({ responsesUntil: "2027-06-12" });
     const withRsvp = buildExport(
       {
         ...input,

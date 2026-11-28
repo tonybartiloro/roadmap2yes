@@ -130,9 +130,9 @@ const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "P
  */
 export async function gatherRsvp(
   db: Db,
-): Promise<Required<Pick<ExportInput, "rsvpResponses" | "rsvpLinks">>> {
+): Promise<Required<Pick<ExportInput, "rsvpResponses" | "rsvpLinks" | "rsvpSettings">>> {
   try {
-    const [responses, links] = await Promise.all([
+    const [responses, links, settings] = await Promise.all([
       allRows("presenze", (from, to) =>
         db
           .from("rsvp_responses")
@@ -147,8 +147,24 @@ export async function gatherRsvp(
           .order("id")
           .range(from, to),
       ),
+      // One row per wedding at most (RLS scopes it); no row = no deadline.
+      db
+        .from("rsvp_settings")
+        .select("responses_until")
+        .limit(1)
+        .maybeSingle()
+        .then((r) => {
+          if (r.error) throw new ExportLoadError("scadenza delle risposte", r.error);
+          return r.data;
+        }),
     ]);
     return {
+      rsvpSettings: {
+        responsesUntil:
+          settings?.responses_until && isPlainDate(settings.responses_until)
+            ? settings.responses_until
+            : null,
+      },
       rsvpResponses: responses.map((r) => ({
         guestId: r.id,
         status: r.status,
@@ -169,7 +185,9 @@ export async function gatherRsvp(
   } catch (error) {
     const cause = error instanceof ExportLoadError ? error.cause : error;
     const code = (cause as { code?: string } | null)?.code;
-    if (code && NOT_MIGRATED_CODES.has(code)) return { rsvpResponses: [], rsvpLinks: [] };
+    if (code && NOT_MIGRATED_CODES.has(code)) {
+      return { rsvpResponses: [], rsvpLinks: [], rsvpSettings: { responsesUntil: null } };
+    }
     throw new ExportLoadError(
       "presenze",
       undefined,

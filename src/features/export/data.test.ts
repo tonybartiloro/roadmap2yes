@@ -131,11 +131,30 @@ describe("gatherRsvp (AC13, QA-16)", () => {
     expect(selected.join(" ")).not.toMatch(/token_hash|\*/);
   });
 
+  it("reads the deadline of the answers (AC15) and a missing settings table is no deadline", async () => {
+    const maybe = (data: unknown, error: Reply["error"] = null) => {
+      const db = fakeDb(empty);
+      const from = db.from.bind(db);
+      db.from = ((table: string) => {
+        const b = from(table as never) as unknown as Record<string, unknown>;
+        if (table === "rsvp_settings") b["maybeSingle"] = async () => ({ data, error });
+        return b;
+      }) as never;
+      return db;
+    };
+    expect((await gatherRsvp(maybe({ responses_until: "2027-06-12" }))).rsvpSettings).toEqual({
+      responsesUntil: "2027-06-12",
+    });
+    expect((await gatherRsvp(maybe(null))).rsvpSettings).toEqual({ responsesUntil: null });
+    const missing = await gatherRsvp(maybe(null, { code: "42P01", message: "x" }));
+    expect(missing.rsvpSettings).toEqual({ responsesUntil: null });
+  });
+
   it("missing tables give empty lists; another failure is a fixed error without cause", async () => {
     const missing: Reply = { data: null, error: { code: "42P01", message: "x" } };
     expect(
       await gatherRsvp(fakeDb(empty, { rsvp_responses: missing, rsvp_links: missing })),
-    ).toEqual({ rsvpResponses: [], rsvpLinks: [] });
+    ).toEqual({ rsvpResponses: [], rsvpLinks: [], rsvpSettings: { responsesUntil: null } });
     const boom: Reply = { data: null, error: { code: "XX000", message: `boom ${PERSONAL}` } };
     const error = await gatherRsvp(fakeDb(empty, { rsvp_responses: boom })).catch(
       (e: unknown) => e,

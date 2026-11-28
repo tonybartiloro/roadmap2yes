@@ -4,9 +4,14 @@ import { LINK_ERROR } from "./constants";
 import {
   CREATE_BATCH,
   createLinks,
+  dismissDateNotice,
+  loadRsvp,
+  markPresence,
   markShared,
   revokeLink,
   rotateLink,
+  setDeadline,
+  setResponse,
   unmarkShared,
 } from "./data";
 
@@ -105,6 +110,228 @@ describe("error mapping (AC12): fixed texts by code, never the database message"
       ok: false,
       code: "link_not_working",
     });
+  });
+});
+
+const G = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+const ROW = {
+  status: "yes",
+  diet: ["vegan"],
+  diet_note: null,
+  source: "couple",
+  answered_at: "2027-01-01T10:00:00.123456+00:00",
+  updated_at: "2027-01-01T10:00:00.654321+00:00",
+};
+
+/** `rpc` plus a paged `from("rsvp_responses")` for `loadRsvp`. */
+function loadDb(status: unknown, rows: unknown[] = []) {
+  return {
+    rpc: async () => ({ data: status, error: null }),
+    from: () => {
+      const b: Record<string, unknown> = {};
+      for (const n of ["select", "order"]) b[n] = () => b;
+      b["range"] = async () => ({ data: rows, error: null });
+      return b;
+    },
+  } as unknown as Db;
+}
+
+describe("loadRsvp (P6, P12, QA-30)", () => {
+  const base = { expires_on: null, links: [], resend_guest_ids: [] };
+  it("writesReady=false on an old schema: no deadline, nothing to write", async () => {
+    const snap = await loadRsvp(loadDb({ ...base, weddingDate: "x" }), NOW);
+    expect(snap).toMatchObject({
+      writesReady: false,
+      responsesUntil: null,
+      deadlineClosed: false,
+      deadlineVersion: 0,
+      weddingDate: null,
+      dateChosenAt: null,
+      dateNoticeDismissedFor: null,
+    });
+  });
+  it("reads the new keys and keeps updated_at as the opaque string, microseconds included", async () => {
+    const snap = await loadRsvp(
+      loadDb(
+        {
+          ...base,
+          responses_until: "2027-06-12",
+          deadline_closed: true,
+          deadline_version: 3,
+          wedding_date: "2027-09-03",
+          date_chosen_at: "2027-03-01T10:00:00.5+00:00",
+          date_notice_dismissed_for: null,
+        },
+        [
+          {
+            id: G(1),
+            status: "yes",
+            diet: [],
+            diet_note: null,
+            answered_at: ROW.answered_at,
+            source: "guest",
+            updated_at: ROW.updated_at,
+          },
+        ],
+      ),
+      NOW,
+    );
+    expect(snap).toMatchObject({
+      writesReady: true,
+      responsesUntil: "2027-06-12",
+      deadlineClosed: true,
+      weddingDate: "2027-09-03",
+      deadlineVersion: 3,
+    });
+    expect(snap!.responses[0]).toMatchObject({
+      source: "guest",
+      updatedAt: "2027-01-01T10:00:00.654321+00:00",
+    });
+  });
+});
+
+describe("setResponse", () => {
+  const input = {
+    guestId: G(1),
+    status: "yes" as const,
+    diet: ["vegan"],
+    dietNote: null,
+    expected: "2027-01-01T10:00:00.654321+00:00",
+  };
+  it("passes the token untouched and returns both rows", async () => {
+    const { db, calls } = fakeDb(() => ({
+      data: { ok: true, changed: true, previous: null, response: ROW },
+      error: null,
+    }));
+    expect(await setResponse(db, input)).toEqual({
+      ok: true,
+      data: { changed: true, previous: null, response: ROW },
+    });
+    expect(calls[0]!.args["p_expected"]).toBe("2027-01-01T10:00:00.654321+00:00");
+  });
+  it("a conflict carries the current row, or null when it is gone", async () => {
+    const r = (current: unknown) =>
+      setResponse(
+        fakeDb(() => ({ data: { ok: false, conflict: true, current }, error: null })).db,
+        input,
+      );
+    expect(await r(ROW)).toMatchObject({ ok: false, code: "conflict", current: ROW });
+    expect(await r(null)).toMatchObject({ ok: false, code: "conflict", current: null });
+  });
+  it("maps the business codes to fixed texts and a malformed body to a failure", async () => {
+    const run = (e: RpcReply) => setResponse(fakeDb(() => e).db, input);
+    expect(await run(error("P0001", "guest_deleted"))).toMatchObject({ code: "guest_deleted" });
+    expect(await run(error("P0001", "invalid_response"))).toMatchObject({
+      code: "invalid_response",
+    });
+    expect(await run(error("42501", "forbidden"))).toMatchObject({ code: "forbidden" });
+    expect(
+      await run({
+        data: { ok: true, changed: true, previous: null, response: { status: "maybe" } },
+        error: null,
+      }),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("markPresence batches (AC7)", () => {
+  const ids = Array.from({ length: 2500 }, (_, i) => G(i));
+  const changedOf = (args: Record<string, unknown>) =>
+    (args["p_ids"] as string[]).map((id) => ({ id, previous: null, token: ROW.updated_at }));
+  it("runs 1000/1000/500 and adds up", async () => {
+    const { db, calls } = fakeDb((_n, args) => ({
+      data: { changed: changedOf(args), unchanged: 0, skipped: 1 },
+      error: null,
+    }));
+    const result = await markPresence(db, { ids: [...ids, ids[0]!], status: "yes" });
+    expect(calls.map((c) => (c.args["p_ids"] as string[]).length)).toEqual([1000, 1000, 500]);
+    expect(result).toMatchObject({ ok: true, data: { unchanged: 0, skipped: 3 } });
+    expect(result.ok && result.data.changed).toHaveLength(2500);
+  });
+  it("a failing second batch rolls the first back with restore; all restored = plain failure", async () => {
+    let n = 0;
+    const { db, calls } = fakeDb((name, args) => {
+      if (name === "rsvp_restore_responses")
+        return { data: { restored: (args["p_items"] as unknown[]).length, left: 0 }, error: null };
+      return ++n === 2
+        ? error("XX000", "boom")
+        : { data: { changed: changedOf(args), unchanged: 0, skipped: 0 }, error: null };
+    });
+    expect(await markPresence(db, { ids, status: "no" })).toMatchObject({
+      ok: false,
+      code: "unknown",
+    });
+    expect(calls.map((c) => c.name)).toEqual([
+      "rsvp_mark_presence",
+      "rsvp_mark_presence",
+      "rsvp_restore_responses",
+    ]);
+    expect((calls[2]!.args["p_items"] as unknown[]).length).toBe(1000);
+  });
+  it("a rollback that restores fewer is 'partial'", async () => {
+    let n = 0;
+    const { db } = fakeDb((name, args) => {
+      if (name === "rsvp_restore_responses")
+        return { data: { restored: 10, left: 990 }, error: null };
+      return ++n === 2
+        ? error("XX000", "boom")
+        : { data: { changed: changedOf(args), unchanged: 0, skipped: 0 }, error: null };
+    });
+    expect(await markPresence(db, { ids, status: "no" })).toMatchObject({
+      ok: false,
+      code: "partial",
+    });
+  });
+});
+
+describe("deadline and date notice", () => {
+  it("setDeadline sends the day, the version and the server clock; maps its codes", async () => {
+    const { db, calls } = fakeDb(() => ({
+      data: { version: 2, responses_until: "2027-06-12" },
+      error: null,
+    }));
+    expect(await setDeadline(db, { until: "2027-06-12", expectedVersion: 1, now: NOW })).toEqual({
+      ok: true,
+      data: { version: 2, responsesUntil: "2027-06-12" },
+    });
+    expect(calls[0]!.args).toEqual({
+      p_until: "2027-06-12",
+      p_expected_version: 1,
+      p_now: NOW.toISOString(),
+    });
+    for (const code of ["deadline_past", "deadline_changed"]) {
+      expect(
+        await setDeadline(fakeDb(() => error("P0001", code)).db, {
+          until: null,
+          expectedVersion: 0,
+          now: NOW,
+        }),
+      ).toMatchObject({ code });
+    }
+  });
+  it("setDeadline refuses a non date or one more than 3 years ahead, without calling the database", async () => {
+    const { db, calls } = fakeDb(() => ({
+      data: { version: 1, responses_until: null },
+      error: null,
+    }));
+    for (const until of ["2031-01-10", "9999-12-31", "not-a-date", "2027-02-30"]) {
+      expect(await setDeadline(db, { until, expectedVersion: 0, now: NOW })).toMatchObject({
+        ok: false,
+        code: "deadline_invalid",
+      });
+    }
+    expect(calls).toHaveLength(0);
+    // 2027-01-10 + 1096 days = 2030-01-10: the last accepted day
+    expect(
+      await setDeadline(db, { until: "2030-01-10", expectedVersion: 0, now: NOW }),
+    ).toMatchObject({ ok: true });
+  });
+  it("dismissDateNotice maps date_changed", async () => {
+    expect(
+      await dismissDateNotice(fakeDb(() => error("P0001", "date_changed")).db, {
+        chosenAt: "2027-03-01T10:00:00+00:00",
+      }),
+    ).toMatchObject({ code: "date_changed" });
   });
 });
 
