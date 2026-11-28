@@ -347,6 +347,40 @@ Checklist di FEAT-2026-005, prima PR. Solo codice del client: nessuna migrazione
 
 **Rollback**: Instant Rollback di Vercel alla deploy precedente. Non c'è schema da correggere.
 
+### Rilascio R-07 PR2 (migrazione, scritture, scadenza)
+
+Checklist di FEAT-2026-005, seconda PR, solo dopo che PR1 è in produzione e verde. Ha una migrazione (`rsvp_settings` e RPC). Nessun feature flag: finché nessuno imposta la scadenza, la pagina pubblica non cambia. Nessuno staging remoto: `migrate.yml` gira solo da `main`, quindi la preview non ha la migrazione e le scritture lì restano nascoste.
+
+**Prima del merge**
+
+- [ ] CI verde, con pgTAP sulla migrazione, più l'etichetta `e2e-full` e il job `e2e-full` verde (QA-28).
+- [ ] Verifica in locale sullo stack Supabase con la migrazione, a tutti i livelli di test, e compatibilità provata nei due sensi: chiavi vecchie come sovrainsieme in pgTAP, `degraded` negli e2e.
+- [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
+
+**Al merge** (Vercel e `migrate.yml` partono in parallelo, `migrate.yml:17-19`)
+
+1. Parte il deploy di produzione di Vercel.
+2. Il release manager approva **subito** il job `migrate` nell'environment `production` (come per R-04), poi lo segue fino al verde.
+3. Per qualche minuto le scritture restano nascoste, senza messaggi (DES-96). È atteso: il codice vecchio sullo schema nuovo ignora le chiavi nuove, il codice nuovo sullo schema vecchio ha `writesReady=false` e scadenza assente.
+
+**Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine:
+
+34. Il job `migrate` è verde sulla migrazione di PR2.
+35. Risposta a mano "da voi", poi **Annulla**: lo stato torna come prima.
+36. **Segna presenza** su 2 persone, poi **Annulla**.
+37. Scadenza = oggi: il foglio dice "stasera alle 23:59"; il link in incognito mostra "Rispondi entro". Poi **togliere la scadenza**.
+38. Nel pannello Supabase, l'ultima riga di `audit_log` per `rsvp_responses` non contiene `status` né `diet`; per `rsvp_settings` c'è la riga della scadenza.
+39. Opzioni > Esporta: il JSON contiene la scadenza.
+40. `curl -I` sul link: `X-Robots-Tag`, `Referrer-Policy` e `Cache-Control` invariati.
+41. **Elimina definitivamente** l'invitato finto. Nessun dato di prova resta in produzione.
+
+**Rollback di R-07 PR2** (decisione P13)
+
+- **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Schema e dati restano.
+- **Stato degradato**: il codice di PR1 non conosce la scadenza, ma il database continua ad applicarla in `rsvp_submit`. Con una scadenza passata la pagina mostra il modulo e l'invio dà la vista neutra "link non funzionante": le risposte **non** si riaprono e nessun dato si perde. La scadenza non si tocca mai in automatico.
+- Il release manager scrive questo stato nel log del rilascio e lo dice subito allo sviluppatore.
+- **Schema**: si corregge solo con una migrazione nuova, in avanti.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -399,3 +433,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-28 | FEAT-2026-004 | `RSVP_LINK_SECRET` tra le variabili e i segreti da ruotare; ruotare non revoca; runbook di revoca totale |
 | 2026-11-28 | FEAT-2026-004 | Checklist di rilascio R-04 (controlli 20-26), prova QA-17 che il seed non gira in remoto, rollback |
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8) |
+| 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
