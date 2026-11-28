@@ -3,6 +3,7 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  CalendarClock,
   CheckSquare,
   History,
   Link2,
@@ -34,12 +35,18 @@ import {
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
 import { GroupModeDialog } from "@/features/rsvp/GroupModeDialog";
 import { DietSummary } from "@/features/rsvp/DietSummary";
+import { DateNotice } from "@/features/rsvp/DateNotice";
+import { DeadlineSheet } from "@/features/rsvp/DeadlineSheet";
 import { LinkSheet } from "@/features/rsvp/LinkSheet";
-import { PresenceCard } from "@/features/rsvp/PresenceCard";
+import { MarkPresenceDialog } from "@/features/rsvp/MarkPresenceDialog";
+import { deadlineRowText, PresenceCard } from "@/features/rsvp/PresenceCard";
 import { QueueSheet } from "@/features/rsvp/QueueSheet";
 import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
+import { todayInRome } from "@/lib/dates/plain-date";
 import {
   createAllTargets,
+  dateNoticeCount,
+  effectiveDeadline,
   linkOf,
   linkState,
   linkStateText,
@@ -113,6 +120,8 @@ type Sheet_ =
   | { kind: "mode"; groupId: string }
   | { kind: "createAll" }
   | { kind: "queue" }
+  | { kind: "markPresence" }
+  | { kind: "deadline" }
   | null;
 
 /** What the couple-side RSVP needs from the page; absent while the schema is not migrated. */
@@ -249,6 +258,14 @@ export function GuestsScreen({
   const createAll =
     rsvp && rsvpNow && model ? createAllTargets(model.recipients, rsvp.snapshot, rsvpNow) : null;
   const queueExpired = createAll?.disabled ?? false;
+  // R-07 PR2: the couple-side writes need `guests/write` and a migrated schema (P12).
+  const writesReady = rsvp?.snapshot.writesReady === true;
+  const canWriteRsvp = Boolean(rsvp?.canWrite) && writesReady;
+  const canSetDeadline = canWriteRsvp;
+  const noticeCount = useMemo(
+    () => (rsvp ? dateNoticeCount(rsvp.snapshot, live) : 0),
+    [rsvp, live],
+  );
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
 
@@ -376,6 +393,15 @@ export function GuestsScreen({
           },
         ]
       : []),
+    ...(canSetDeadline
+      ? [
+          {
+            label: "Scadenza delle risposte",
+            icon: <CalendarClock aria-hidden />,
+            onSelect: () => setSheet({ kind: "deadline" }),
+          },
+        ]
+      : []),
     ...menuActions,
   ];
 
@@ -401,6 +427,8 @@ export function GuestsScreen({
       presence: entry.presence,
       response: rsvp.snapshot.responses.find((r) => r.guestId === guest.id) ?? null,
       invite,
+      canWrite: rsvp.canWrite,
+      writesReady,
     };
   }
 
@@ -435,6 +463,8 @@ export function GuestsScreen({
             couple: rsvp.couple,
             resendNames: state.kind === "resend" ? resendNames(state.guestIds, live) : [],
             canWrite: rsvp.canWrite,
+            // The day answers close (null: no deadline, or already closed).
+            deadline: snapshot.deadlineClosed ? null : (effectiveDeadline(snapshot)?.on ?? null),
           };
         })()
       : null;
@@ -557,6 +587,23 @@ export function GuestsScreen({
                   presence={visible.presence}
                   onPresenceChange={(presence) => setFilters({ ...filters, presence })}
                   {...(rsvp.canWrite ? { onSendLinks: () => setSheet({ kind: "queue" }) } : {})}
+                  {...(writesReady && rsvpNow
+                    ? {
+                        deadline: deadlineRowText(
+                          rsvp.snapshot,
+                          todayInRome(rsvpNow),
+                          canSetDeadline,
+                        ),
+                      }
+                    : {})}
+                  {...(canSetDeadline ? { onDeadline: () => setSheet({ kind: "deadline" }) } : {})}
+                />
+              ) : null}
+              {rsvp ? (
+                <DateNotice
+                  count={noticeCount}
+                  chosenAt={rsvp.snapshot.dateChosenAt ?? null}
+                  canWrite={canWriteRsvp}
                 />
               ) : null}
               {diet ? (
@@ -651,6 +698,7 @@ export function GuestsScreen({
 
       {tab === "tables" ? null : selecting ? (
         <SelectionBar
+          {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
           tables={liveTables}
           onAssignTable={(tableId) =>
             run(async () => {
@@ -798,6 +846,24 @@ export function GuestsScreen({
       ) : null}
       {linkSheet ? (
         <LinkSheet key={linkSheet.recipient.id} {...linkSheet} onOpenChange={closeSheet} />
+      ) : null}
+      {rsvp && canWriteRsvp && sheet?.kind === "markPresence" ? (
+        <MarkPresenceDialog
+          ids={selectedIds}
+          responses={rsvp.snapshot.responses}
+          onOpenChange={closeSheet}
+          onDone={stopSelecting}
+        />
+      ) : null}
+      {rsvp && rsvpNow && canSetDeadline && sheet?.kind === "deadline" ? (
+        <DeadlineSheet
+          responsesUntil={rsvp.snapshot.responsesUntil ?? null}
+          version={rsvp.snapshot.deadlineVersion ?? 0}
+          weddingDate={rsvp.snapshot.weddingDate ?? null}
+          expiresOn={rsvp.snapshot.expiresOn}
+          today={todayInRome(rsvpNow)}
+          onOpenChange={closeSheet}
+        />
       ) : null}
       {rsvp && queue ? (
         <QueueSheet
