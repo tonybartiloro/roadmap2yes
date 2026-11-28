@@ -129,9 +129,11 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await expect(sheet.getByRole("button", { name: /^Crea link per tutti/ })).toBeDisabled();
+  // two entries say it now: "Crea link per tutti" and "Invia i link" (R-07)
   await expect(
     sheet.getByText("I link sono scaduti: sposta la data per riattivarli."),
-  ).toBeVisible();
+  ).toHaveCount(2);
+  await expect(sheet.getByRole("button", { name: /^Invia i link/ })).toBeDisabled();
   await page.keyboard.press("Escape");
 
   // the date moves: the list says the link works again (still "Da condividere"), the link opens
