@@ -155,7 +155,7 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
     await addTask(w, { title: "Compito", due: romeDate(10) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
-    await page.getByTestId("filters-button").click();
+    await page.getByTestId("filters-button").filter({ visible: true }).click();
     let findings = await axeFindings(page);
     expect(findings, `filters\n${describeFindings(findings)}`).toEqual([]);
     await page.keyboard.press("Escape");
@@ -282,18 +282,23 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
 
         await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
         await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
-        const panel = page.getByTestId("diet-summary");
+        const panel = page.getByTestId("diet-summary").filter({ visible: true });
         await panel.getByRole("button", { name: "Vegano · 1" }).click();
         await check(`${theme} / Sì on, summary open`);
         await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
 
-        await page.getByTestId("filters-button").click();
-        await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
+        await page.getByTestId("filters-button").filter({ visible: true }).click();
+        await expect(
+          page.getByRole("dialog").getByRole("heading", { name: "Risposte" }),
+        ).toBeVisible();
         await check(`${theme} / filters`);
         await page.keyboard.press("Escape");
 
         await page.getByRole("button", { name: "Altro", exact: true }).click();
-        await page.getByRole("dialog").getByRole("button", { name: /^Invia i link/ }).click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: /^Invia i link/ })
+          .click();
         const queue = page.getByRole("dialog", { name: "Invia i link" });
         await expect(queue.getByText(/non hanno un link che funziona/)).toBeVisible();
         await check(`${theme} / queue step 1`);

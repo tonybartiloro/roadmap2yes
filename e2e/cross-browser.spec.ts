@@ -69,7 +69,7 @@ test("the Percorso at 390 px: phases, filters and a task sheet", async ({ page }
   const viewport = page.viewportSize()!;
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
 
-  await page.getByTestId("filters-button").click();
+  await page.getByTestId("filters-button").filter({ visible: true }).click();
   await expect(page.getByTestId("filters-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await page
@@ -164,15 +164,19 @@ test("RSVP tools: the Presenze card filters, the dietary summary opens, the shee
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
-  const card = page.getByTestId("presence-card");
+  const card = page.getByTestId("presence-card").filter({ visible: true });
   await expect(card).toContainText(/9 adulti\s*·\s*2 bambini\s*·\s*1 neonato\s*·\s*11 posti/);
   await card.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
-  await expect(page.getByTestId("guests-count")).toHaveText("12 di 42 persone");
+  await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
+    "12 di 42 persone",
+  );
   await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
   await expect(page.getByText("4 persone su 12 con preferenze")).toBeVisible();
   await page.getByRole("button", { name: "Mostra nell'elenco" }).click();
-  await expect(page.getByTestId("guests-count")).toHaveText("4 di 42 persone");
-  await page.getByTestId("filters-button").click();
+  await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
+    "4 di 42 persone",
+  );
+  await page.getByTestId("filters-button").filter({ visible: true }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
   // design 1.2: "Mostra N" always at the bottom and visible
   await expect(
@@ -198,7 +202,10 @@ test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Con
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Invia i link/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Invia i link/ })
+    .click();
   const queue = page.getByRole("dialog", { name: "Invia i link" });
   const heading = queue.getByRole("heading", { level: 3 });
   const counter = queue.getByText(/^Ne (resta|restano) \d+ su \d+$/);

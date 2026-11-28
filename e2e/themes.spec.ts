@@ -199,10 +199,10 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.waitForLoadState("networkidle");
       // 1. the list with an active filter (chip) and the summary notice of the table over capacity
-      await page.getByTestId("filters-button").click();
+      await page.getByTestId("filters-button").filter({ visible: true }).click();
       await page.getByRole("dialog").getByRole("radio", { name: "Tony" }).click();
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("filter-chips")).toBeVisible();
+      await expect(page.getByTestId("filter-chips").filter({ visible: true })).toBeVisible();
       await check(`${at} / filter chips`);
       // 2. selection mode with one person selected
       await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -258,17 +258,24 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     // the active toggle is the filled one: its contrast is the risky one
     await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
-    await page.getByTestId("diet-summary").getByRole("button", { name: "Vegano · 1" }).click();
+    await page
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
+      .getByRole("button", { name: "Vegano · 1" })
+      .click();
     await check(`${theme} / card with Sì on, summary open`);
     await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
 
-    await page.getByTestId("filters-button").click();
+    await page.getByTestId("filters-button").filter({ visible: true }).click();
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Risposte" })).toBeVisible();
     await check(`${theme} / filters`);
     await page.keyboard.press("Escape");
 
     await page.getByRole("button", { name: "Altro", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /^Invia i link/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Invia i link/ })
+      .click();
     const queue = page.getByRole("dialog", { name: "Invia i link" });
     await expect(queue.getByText(/non hanno un link che funziona/)).toBeVisible();
     await check(`${theme} / queue step 1`);

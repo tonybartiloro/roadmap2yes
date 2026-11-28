@@ -48,8 +48,8 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const db = () => serviceClient();
 const noScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const count = (page: Page) => page.getByTestId("guests-count");
-const card = (page: Page) => page.getByTestId("presence-card");
+const count = (page: Page) => page.getByTestId("guests-count").filter({ visible: true });
+const card = (page: Page) => page.getByTestId("presence-card").filter({ visible: true });
 const row = (page: Page, name: string) => page.getByTestId("guest-row").filter({ hasText: name });
 const altro = (page: Page) => page.getByRole("button", { name: "Altro", exact: true });
 
@@ -58,7 +58,7 @@ async function openMenu(page: Page, item: string | RegExp) {
   await dialog(page).getByRole("button", { name: item }).click();
 }
 async function openFilters(page: Page) {
-  await page.getByTestId("filters-button").click();
+  await page.getByTestId("filters-button").filter({ visible: true }).click();
   await expect(dialog(page).getByRole("heading", { name: "Filtri" })).toBeVisible();
 }
 const diet = (page: Page) => page.getByRole("button", { name: "Riepilogo alimentare" });
@@ -159,7 +159,9 @@ test("a zero is text, not a button; an empty card says 'Ancora nessun sì' and, 
   }
   await open(page, w);
 
-  await expect(card(page).getByRole("button", { name: "In attesa 3, mostra solo loro" })).toBeVisible();
+  await expect(
+    card(page).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+  ).toBeVisible();
   for (const word of ["Sì", "No"]) {
     await expect(card(page).getByTestId(`presence-${word === "Sì" ? "yes" : "no"}`)).toHaveText(
       new RegExp(`${word}\\s*0`),
@@ -170,7 +172,9 @@ test("a zero is text, not a button; an empty card says 'Ancora nessun sì' and, 
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toBeVisible();
 
   await diet(page).click();
-  await expect(page.getByTestId("diet-summary").getByText("Ancora nessun sì")).toBeVisible();
+  await expect(
+    page.getByTestId("diet-summary").filter({ visible: true }).getByText("Ancora nessun sì"),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mostra nell'elenco" })).toHaveCount(0);
 
   // the empty state leads to the queue, whose step 1 says what is missing; "Non ora" closes it
@@ -194,7 +198,12 @@ test("a Sì with no preference says so; once a link exists the 'no link yet' lin
   await expect(card(page)).toContainText(/1 adulto\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*1 posto/);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toHaveCount(0);
   await diet(page).click();
-  await expect(page.getByTestId("diet-summary").getByText("Nessuna preferenza indicata")).toBeVisible();
+  await expect(
+    page
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
+      .getByText("Nessuna preferenza indicata"),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mostra nell'elenco" })).toHaveCount(0);
 });
 
@@ -212,22 +221,31 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
     sheet.getByRole("button", { name: `Mostra ${n} ${n === 1 ? "persona" : "persone"}` });
   await expect(show(42)).toBeVisible();
 
-  await sheet.getByRole("radiogroup", { name: "Presenza" }).getByRole("radio", { name: "Sì" }).click();
+  await sheet
+    .getByRole("radiogroup", { name: "Presenza" })
+    .getByRole("radio", { name: "Sì" })
+    .click();
   await expect(show(12)).toBeVisible();
   await sheet.getByRole("checkbox", { name: "Con preferenze alimentari" }).check();
   await expect(show(d.withPrefs)).toBeVisible(); // only people who come, with a diet or a note
   await expect(sheet.getByText("Solo persone che vengono.")).toBeVisible();
-  await expect(page.getByTestId("filters-button")).toContainText("(2)");
+  await expect(page.getByTestId("filters-button").filter({ visible: true })).toContainText("(2)");
 
   // "No" with preferences is empty: preferences exist only with Sì
-  await sheet.getByRole("radiogroup", { name: "Presenza" }).getByRole("radio", { name: "No" }).click();
+  await sheet
+    .getByRole("radiogroup", { name: "Presenza" })
+    .getByRole("radio", { name: "No" })
+    .click();
   await expect(show(0)).toBeVisible();
   await sheet.getByRole("checkbox", { name: "Con preferenze alimentari" }).uncheck();
   await expect(show(5)).toBeVisible();
 
   // link: the group's link is shared, the two loose people have none
   const link = sheet.getByRole("radiogroup", { name: "Link" });
-  await sheet.getByRole("radiogroup", { name: "Presenza" }).getByRole("radio", { name: "Tutti" }).click();
+  await sheet
+    .getByRole("radiogroup", { name: "Presenza" })
+    .getByRole("radio", { name: "Tutti" })
+    .click();
   await link.getByRole("radio", { name: "Condiviso", exact: true }).click();
   await expect(show(40)).toBeVisible();
   await link.getByRole("radio", { name: "Nessun link" }).click();
@@ -238,7 +256,9 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
 
   await show(2).click();
   await expect(count(page)).toHaveText("2 di 42 persone");
-  await expect(page.getByRole("button", { name: "Rimuovi filtro Link: Nessun link" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Rimuovi filtro Link: Nessun link" }),
+  ).toBeVisible();
   await expect(row(page, "Libera Uno")).toBeVisible();
   await expect(row(page, "Libero Due")).toBeVisible();
 
@@ -247,7 +267,7 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   await expect(show(42)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(count(page)).toHaveText("42 persone");
-  await expect(page.getByTestId("filter-chips")).toHaveCount(0);
+  await expect(page.getByTestId("filter-chips").filter({ visible: true })).toHaveCount(0);
 });
 
 test("dietary summary: closed, names under each diet, notes in full, 'Mostra nell'elenco', never remembered (AC8)", async ({
@@ -258,13 +278,16 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await open(page, w);
 
   await expect(diet(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByTestId("diet-summary")).toBeHidden();
+  await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
   await diet(page).click();
-  const panel = page.getByTestId("diet-summary");
+  const panel = page.getByTestId("diet-summary").filter({ visible: true });
   await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByText("4 persone su 12 con preferenze")).toBeVisible(); // infants count (D12)
   for (const label of ["Vegetariano · 1", "Vegano · 1", "Senza lattosio · 1"]) {
-    await expect(panel.getByRole("button", { name: label })).toHaveAttribute("aria-expanded", "false");
+    await expect(panel.getByRole("button", { name: label })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   }
   await expect(panel.getByText("Senza glutine · 0")).toBeVisible(); // a zero is text
   await expect(panel.getByRole("button", { name: /Senza glutine/ })).toHaveCount(0);
@@ -273,8 +296,12 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await expect(
     panel.getByText(`Prova2 Esempio2: Allergia alle noci ${RSVP_CANARY}`, { exact: true }),
   ).toBeVisible();
-  await expect(panel.getByText("Prova3 Esempio3: Intollerante al nichel", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Conta anche i neonati. Le note degli invitati sono a parte.")).toBeVisible();
+  await expect(
+    panel.getByText("Prova3 Esempio3: Intollerante al nichel", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("Conta anche i neonati. Le note degli invitati sono a parte."),
+  ).toBeVisible();
   await expect(panel.getByText("Prova1 Esempio1", { exact: true })).toBeHidden();
   await panel.getByRole("button", { name: "Vegetariano · 1" }).click();
   await expect(panel.getByText("Prova1 Esempio1", { exact: true })).toBeVisible();
@@ -284,14 +311,16 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   // the button filters the list and leaves the summary open
   await panel.getByRole("button", { name: "Mostra nell'elenco" }).click();
   await expect(count(page)).toHaveText(`${d.withPrefs} di 42 persone`);
-  await expect(page.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
+  ).toBeVisible();
   await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
   await expect(card(page).getByRole("button", { name: "Sì 12, mostra solo loro" })).toBeVisible();
 
   // health data of other people: closed again after a reload
   await page.reload();
   await expect(diet(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByTestId("diet-summary")).toBeHidden();
+  await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
 });
 
 test("CSV: the menu says what it holds, the file has 10 columns, no request carries a note; the reimport ignores them and changes no answer (AC12)", async ({
@@ -314,12 +343,16 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
   const csv = Buffer.concat(chunks).toString("utf8");
-  await expect(page.getByText(/^File salvato: roadmap2yes-invitati-\d{4}-\d{2}-\d{2}\.csv$/)).toBeVisible();
+  await expect(
+    page.getByText(/^File salvato: roadmap2yes-invitati-\d{4}-\d{2}-\d{2}\.csv$/),
+  ).toBeVisible();
 
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   const lines = csv.slice(1).split("\r\n").filter(Boolean);
   expect(lines).toHaveLength(43);
-  expect(lines[0]).toBe("nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari");
+  expect(lines[0]).toBe(
+    "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+  );
   const of = (name: string) => lines.find((l) => l.startsWith(`${name};`))!;
   expect(of("Prova1;Esempio1")).toMatch(/;sì;Vegetariano$/);
   expect(of("Prova2;Esempio2")).toContain(`;sì;"Vegano; Allergia alle noci ${RSVP_CANARY}"`);
@@ -329,7 +362,9 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   expect(of("Prova30;Esempio30")).toMatch(/;;$/); // in attesa: both cells empty
   expect(of("Libera;Uno")).toMatch(/;;$/);
   // the file is made in the browser: nothing was sent anywhere with a note in it
-  expect(requests.filter((r) => r.includes(RSVP_CANARY) || /preferenze|allergi/i.test(r))).toEqual([]);
+  expect(requests.filter((r) => r.includes(RSVP_CANARY) || /preferenze|allergi/i.test(r))).toEqual(
+    [],
+  );
 
   // reimport: the two columns are ignored and said so, and not one answer moves
   const before = await answersOf(w);
@@ -343,14 +378,25 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
   await expect(
     dialog(page).getByRole("note").filter({
-      hasText: "Le colonne «presenza» e «preferenze alimentari» vengono ignorate: le risposte si cambiano dall'app.",
+      hasText:
+        "Le colonne «presenza» e «preferenze alimentari» vengono ignorate: le risposte si cambiano dall'app.",
     }),
   ).toBeVisible();
   await expect(dialog(page).getByText(/Da correggere 0/)).toBeVisible();
-  await dialog(page).getByRole("button", { name: /^Importa 42 invitati/ }).click();
+  await dialog(page)
+    .getByRole("button", { name: /^Importa 42 invitati/ })
+    .click();
   await expect(page.getByText("42 invitati importati.", { exact: true })).toBeVisible();
   await expect
-    .poll(async () => (await db().from("guests").select("id", { count: "exact", head: true }).eq("wedding_id", w.weddingId)).count)
+    .poll(
+      async () =>
+        (
+          await db()
+            .from("guests")
+            .select("id", { count: "exact", head: true })
+            .eq("wedding_id", w.weddingId)
+        ).count,
+    )
     .toBe(84);
   expect(await answersOf(w)).toEqual(before);
 
@@ -359,8 +405,12 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   await openMenu(page, "Importa");
   await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;sì;Vegano");
   await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
-  await expect(dialog(page).getByRole("note").filter({ hasText: "vengono ignorate" })).toBeVisible();
-  await dialog(page).getByRole("button", { name: /^Importa 1 invitato/ }).click();
+  await expect(
+    dialog(page).getByRole("note").filter({ hasText: "vengono ignorate" }),
+  ).toBeVisible();
+  await dialog(page)
+    .getByRole("button", { name: /^Importa 1 invitato/ })
+    .click();
   await expect(page.getByText("1 invitato importato.", { exact: true })).toBeVisible();
   expect(await answersOf(w)).toEqual(before);
 });
@@ -373,7 +423,9 @@ test("CSV with nobody answered: still 10 columns, both cells empty (AC12)", asyn
   await open(page, w);
   await altro(page).click();
   const waiting = page.waitForEvent("download");
-  await dialog(page).getByRole("button", { name: /^Esporta CSV/ }).click();
+  await dialog(page)
+    .getByRole("button", { name: /^Esporta CSV/ })
+    .click();
   const chunks: Buffer[] = [];
   for await (const chunk of await (await waiting).createReadStream()) chunks.push(chunk as Buffer);
   const lines = Buffer.concat(chunks).toString("utf8").slice(1).split("\r\n").filter(Boolean);
@@ -530,11 +582,16 @@ test("queue with Web Share: 'Condividi' sits between WhatsApp and Copia; a cance
   expect(await sharedAt(recipients.find((r) => r.name === name)!.link.linkId)).toBeNull();
 
   await page.evaluate(() => {
-    Object.defineProperty(navigator, "share", { configurable: true, value: () => Promise.resolve() });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: () => Promise.resolve(),
+    });
   });
   await q.getByRole("button", { name: "Condividi" }).click();
   await expect(strip(page)).toHaveText(`Appena segnato: ${name}`);
-  await expect.poll(() => sharedAt(recipients.find((r) => r.name === name)!.link.linkId)).not.toBeNull();
+  await expect
+    .poll(() => sharedAt(recipients.find((r) => r.name === name)!.link.linkId))
+    .not.toBeNull();
 });
 
 test("queue step 1: 'Continua con quelli pronti' leaves the missing one out, 'Crea i link mancanti' makes its link and goes on; the menu entry sits by 'Crea link per tutti' (AC13)", async ({
@@ -552,7 +609,9 @@ test("queue step 1: 'Continua con quelli pronti' leaves the missing one out, 'Cr
   const at = labels.findIndex((l) => l.startsWith("Crea link per tutti"));
   expect(at).toBeGreaterThanOrEqual(0);
   expect(labels[at + 1]).toMatch(/^Invia i link/);
-  await dialog(page).getByRole("button", { name: /^Invia i link/ }).click();
+  await dialog(page)
+    .getByRole("button", { name: /^Invia i link/ })
+    .click();
   const q = queue(page);
   await expect(q.getByText("1 destinatario non ha un link che funziona.")).toBeVisible();
   await expect(q.getByText("La data non è ancora decisa", { exact: false })).toBeVisible();
@@ -587,7 +646,10 @@ test.describe("320 px", () => {
 
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
     for (const key of ["yes", "no", "pending"]) {
-      const box = (await page.getByTestId(`presence-${key}`).boundingBox())!;
+      const box = (await page
+        .getByTestId(`presence-${key}`)
+        .filter({ visible: true })
+        .boundingBox())!;
       expect(box.height, key).toBeGreaterThanOrEqual(44);
       expect(box.width, key).toBeGreaterThanOrEqual(44);
     }
@@ -605,7 +667,11 @@ test.describe("320 px", () => {
     expect(first.y).toBeLessThan(2 * 740);
 
     await diet(page).click();
-    await page.getByTestId("diet-summary").getByRole("button", { name: "Vegano · 1" }).click();
+    await page
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
+      .getByRole("button", { name: "Vegano · 1" })
+      .click();
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
 
     await openFilters(page);
