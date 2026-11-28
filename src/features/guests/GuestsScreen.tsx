@@ -39,7 +39,7 @@ import { DateNotice } from "@/features/rsvp/DateNotice";
 import { DeadlineSheet } from "@/features/rsvp/DeadlineSheet";
 import { LinkSheet } from "@/features/rsvp/LinkSheet";
 import { MarkPresenceDialog } from "@/features/rsvp/MarkPresenceDialog";
-import { deadlineRowText, PresenceCard } from "@/features/rsvp/PresenceCard";
+import { deadlineRowLabel, deadlineRowText, PresenceCard } from "@/features/rsvp/PresenceCard";
 import { QueueSheet } from "@/features/rsvp/QueueSheet";
 import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
 import { todayInRome } from "@/lib/dates/plain-date";
@@ -161,6 +161,7 @@ export function GuestsScreen({
   const names = importNames ?? partners;
   const actions = useGuestActions();
   const filtersButton = useRef<HTMLButtonElement>(null);
+  const presenceTitleRef = useRef<HTMLHeadingElement>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
   const [list, setList] = useState<ListState>({ shown: {}, open: {} });
   const [selecting, setSelecting] = useState(false);
@@ -262,6 +263,10 @@ export function GuestsScreen({
   const writesReady = rsvp?.snapshot.writesReady === true;
   const canWriteRsvp = Boolean(rsvp?.canWrite) && writesReady;
   const canSetDeadline = canWriteRsvp;
+  const deadlineRow =
+    rsvp && writesReady && rsvpNow
+      ? deadlineRowText(rsvp.snapshot, todayInRome(rsvpNow), canSetDeadline)
+      : null;
   const noticeCount = useMemo(
     () => (rsvp ? dateNoticeCount(rsvp.snapshot, live) : 0),
     [rsvp, live],
@@ -464,6 +469,8 @@ export function GuestsScreen({
             resendNames: state.kind === "resend" ? resendNames(state.guestIds, live) : [],
             canWrite: rsvp.canWrite,
             // The day answers close (null: no deadline, or already closed).
+            closed: snapshot.deadlineClosed === true,
+            now: rsvpNow,
             deadline: snapshot.deadlineClosed ? null : (effectiveDeadline(snapshot)?.on ?? null),
           };
         })()
@@ -587,15 +594,8 @@ export function GuestsScreen({
                   presence={visible.presence}
                   onPresenceChange={(presence) => setFilters({ ...filters, presence })}
                   {...(rsvp.canWrite ? { onSendLinks: () => setSheet({ kind: "queue" }) } : {})}
-                  {...(writesReady && rsvpNow
-                    ? {
-                        deadline: deadlineRowText(
-                          rsvp.snapshot,
-                          todayInRome(rsvpNow),
-                          canSetDeadline,
-                        ),
-                      }
-                    : {})}
+                  {...(deadlineRow ? { deadline: deadlineRow } : {})}
+                  titleRef={presenceTitleRef}
                   {...(canSetDeadline ? { onDeadline: () => setSheet({ kind: "deadline" }) } : {})}
                 />
               ) : null}
@@ -604,6 +604,7 @@ export function GuestsScreen({
                   count={noticeCount}
                   chosenAt={rsvp.snapshot.dateChosenAt ?? null}
                   canWrite={canWriteRsvp}
+                  onFocusTarget={() => presenceTitleRef.current?.focus()}
                 />
               ) : null}
               {diet ? (
@@ -862,6 +863,7 @@ export function GuestsScreen({
           weddingDate={rsvp.snapshot.weddingDate ?? null}
           expiresOn={rsvp.snapshot.expiresOn}
           today={todayInRome(rsvpNow)}
+          returnFocusLabels={[...(deadlineRow ? [deadlineRowLabel(deadlineRow)] : []), "Altro"]}
           onOpenChange={closeSheet}
         />
       ) : null}
@@ -872,6 +874,7 @@ export function GuestsScreen({
           dateChosen={rsvp.snapshot.expiresOn !== null}
           couple={rsvp.couple}
           firstNamesOf={queue.firstNamesOf}
+          {...(rsvpNow ? { now: rsvpNow } : {})}
           onOpenChange={closeSheet}
         />
       ) : null}

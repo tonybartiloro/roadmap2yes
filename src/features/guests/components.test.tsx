@@ -1222,6 +1222,16 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         expect(await screen.findByRole("dialog", { name: "Scadenza delle risposte" })).toBeTruthy();
       });
 
+      it("closing the deadline sheet puts the focus back on the card row that opened it", async () => {
+        renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-06-12" }) });
+        const row = screen.getByRole("button", { name: "Risposte aperte fino al 12 giu" });
+        await userEvent.click(row);
+        await screen.findByRole("dialog", { name: "Scadenza delle risposte" });
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(document.activeElement).toBe(row));
+        expect(screen.getByRole("heading", { name: "Presenze" }).tabIndex).toBe(-1);
+      });
+
       it("the row says open until, today, or closed", () => {
         renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-06-12" }) });
         expect(screen.getByText(/Risposte aperte fino al 12 giu/)).toBeTruthy();

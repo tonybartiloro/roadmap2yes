@@ -14,6 +14,10 @@ const TOGGLES = [
   { key: "pending", word: "In attesa", Icon: Clock },
 ] as const;
 
+/** The row as one string: also its `aria-label` (the focus returns to it by that label). */
+export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>
+  row.action ? `${row.text} · ${row.action}` : row.text;
+
 /**
  * Text of the deadline row (design §1.1): "Risposte aperte fino al 12 giu", "Le risposte si chiudono
  * stasera alle 23:59", "Risposte chiuse dal 12 giu"; with no deadline "Nessuna scadenza delle
@@ -53,6 +57,7 @@ export function PresenceCard({
   onSendLinks,
   deadline,
   onDeadline,
+  titleRef,
 }: {
   counts: PresenceCounts;
   /** At least one link exists (not revoked). */
@@ -64,6 +69,8 @@ export function PresenceCard({
   deadline?: { text: string; action: string | null } | null;
   /** Given only to who can write: the row becomes a button that opens "Scadenza delle risposte". */
   onDeadline?: () => void;
+  /** The "Presenze" title takes the focus when the date notice goes away (`tabIndex=-1`). */
+  titleRef?: React.Ref<HTMLHeadingElement>;
 }) {
   const detail = [
     plural(counts.yesAdults, "adulto", "adulti"),
@@ -77,7 +84,9 @@ export function PresenceCard({
       className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3"
       data-testid="presence-card"
     >
-      <h2 className="text-base font-semibold">Presenze</h2>
+      <h2 ref={titleRef} tabIndex={-1} className="text-base font-semibold outline-none">
+        Presenze
+      </h2>
       <div className="grid grid-cols-3 gap-2">
         {TOGGLES.map(({ key, word, Icon }) => {
           const n = counts[key];
@@ -148,13 +157,11 @@ export function PresenceCard({
         onDeadline ? (
           <button
             type="button"
+            aria-label={deadlineRowLabel(deadline)}
             onClick={onDeadline}
             className="text-primary focus-visible:ring-ring -mx-1 flex min-h-11 items-center justify-between gap-2 rounded-md px-1 text-left text-base focus-visible:ring-2 focus-visible:outline-none"
           >
-            <span>
-              {deadline.text}
-              {deadline.action ? ` · ${deadline.action}` : ""}
-            </span>
+            <span>{deadlineRowLabel(deadline)}</span>
             <ChevronRight aria-hidden className="size-5 shrink-0" />
           </button>
         ) : (
