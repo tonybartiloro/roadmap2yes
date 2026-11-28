@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RsvpClosed } from "./RsvpClosed";
+import { RsvpClosedGate } from "./RsvpClosedGate";
 import { RsvpForm, type RsvpAction } from "./RsvpForm";
 import { deadlineDayText } from "./format";
 import type { Person } from "./state";
@@ -89,6 +90,23 @@ describe("RsvpClosed (server render, no JavaScript)", () => {
     expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf("<h1"));
     expect(html.indexOf("<div")).toBeLessThan(html.indexOf('role="alert"'));
     expect(html.slice(0, html.indexOf('role="alert"'))).not.toMatch(/<h1|<p|<ul/);
+  });
+});
+
+describe("RsvpClosedGate", () => {
+  it("a plain load is the note banner (idle state); the form is never rendered", () => {
+    const html = renderToString(
+      <RsvpClosedGate
+        action={async () => ({ status: "idle" })}
+        couple={COUPLE}
+        dateLabel="x"
+        locationLabel="y"
+        people={[ANNA]}
+        deadlineOn="2027-06-12"
+      />,
+    );
+    expect(html).toContain('role="note"');
+    expect(html).not.toContain("<form");
   });
 });
 
