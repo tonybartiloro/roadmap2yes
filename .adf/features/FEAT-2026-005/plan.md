@@ -208,3 +208,12 @@ Forme già in uso: dominio puro + test, RPC `SECURITY DEFINER` (P0001/42501), se
 | 2026-11-28 | F3: token della scadenza separato (`deadline_version`, REV-50/SEC-10); errore `deadline_invalid` (SEC-12); "Segna presenza" a lotti dal client con annullamento automatico se un lotto fallisce (tutto o niente) ed esito sconosciuto in caso di errore di rete (REV-71); messaggio WhatsApp con una sola frase "Rispondi da qui entro il {data}" (DES-113) e articoli "l'8/all'8" (DES-110); avviso "Le risposte sono chiuse" anche nel foglio del link | review e design check in F3 | coordinatore (autorizzazione permanente dello sviluppatore) |
 
 ## Outcome
+
+**Rilascio 1 (PR1, solo client)** — in produzione dal 2026-11-28: PR #9 unita con squash (b382a16), CI verde compreso `e2e-full`, deploy Vercel pronto, controlli senza credenziali superati. Controlli 27-33 (con accesso in produzione) affidati allo sviluppatore.
+
+**Rilascio 2 (PR2, migrazione + scritture + scadenza)** — PR2 pronta: S4-S7 costruiti e revisionati (codice: code-4..7; sicurezza: security-2, security-3; design: design-2), QA integrato `reviews/qa-2.md` verde (pgTAP 2180, unit 1732, integrazione/acceptance 1029, e2e 432/433 con 1 skip previsto). Merge su `main` = produzione con la migrazione additiva `20261204100000_rsvp_couple.sql`; esito registrato in `log.md` e, dopo il merge, nel F0 della feature successiva.
+
+**Seguiti**:
+- pgTAP: il test 59 di `rsvp_public` è stato reso robusto (conteggio a delta) in T10.
+- Gate C manuale (sviluppatore): iPhone (safe area sotto le barre di selezione e filtri, campo data nativo), foglio di condivisione e passaggio a WhatsApp, VoiceOver/TalkBack, membro in sola lettura, "Segna presenza" su 5000 persone nel browser.
+- Da FEAT-2026-004: DES-63, ordine del saluto nel messaggio WhatsApp, DES-62.
