@@ -122,7 +122,8 @@ export function SelectionBar({
           Scegli almeno una persona per usare le azioni.
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      {/* From 768 px the panel is 28 rem: a 2 x 2 grid, never one button alone on a second row. */}
+      <div className="flex flex-wrap gap-2 md:grid md:grid-cols-2">
         {onMarkPresence ? (
           <>
             <Button type="button" disabled={none || busy} onClick={onMarkPresence}>

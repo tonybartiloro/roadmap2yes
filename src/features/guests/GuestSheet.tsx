@@ -28,6 +28,7 @@ import {
 import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { addGuestAction, updateGuestAction } from "./actions";
 import type { GroupView, GuestValues, GuestView, TableView } from "./data";
 import { formatConflictValue, GUEST_FIELD_LABELS } from "./field-labels";
@@ -209,6 +210,23 @@ export function GuestSheet({
   onDelete: (guest: GuestView) => void;
   onStale: () => void;
 }) {
+  const returnFocusToOpener = useFocusReturn(open, []);
+  /**
+   * Focus goes back to the row that opened the sheet (DES-111): the opener if it is still the same
+   * element, otherwise the row of the same person (rows are rebuilt after the refresh that follows
+   * Salva), found by its visible name. Only a new person (no row yet) is left to Radix.
+   */
+  function onCloseAutoFocus(event: Event) {
+    returnFocusToOpener(event);
+    if (event.defaultPrevented || !guest) return;
+    const name = fullName(guest);
+    const row = [
+      ...document.querySelectorAll<HTMLElement>('[data-testid="guest-row"] button'),
+    ].find((b) => b.textContent?.includes(name));
+    if (!row) return;
+    event.preventDefault();
+    row.focus();
+  }
   const [form, setForm] = useState<Form>(() => initialForm(guest, groups, groupId, tables));
   const [errors, setErrors] = useState<GuestErrors & { group?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -450,7 +468,11 @@ export function GuestSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
-        <PanelContent className="max-h-[92dvh] overflow-y-auto" aria-describedby="guest-sheet-hint">
+        <PanelContent
+          className="max-h-[92dvh] overflow-y-auto"
+          aria-describedby="guest-sheet-hint"
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           <SheetHeader>
             <SheetTitle>{guest ? "Modifica l'invitato" : "Nuovo invitato"}</SheetTitle>
             <SheetDescription id="guest-sheet-hint" className="sr-only">

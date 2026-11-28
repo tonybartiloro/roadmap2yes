@@ -33,6 +33,17 @@ export function deadlineDayText(on: string): string {
   return Number.isNaN(parsed.getTime()) ? "" : DAY_FORMAT.format(parsed);
 }
 
+/**
+ * A day phrase with its Italian article: "il 12 giugno", "l'8 giugno", "l'11 dic"; with `"al"`:
+ * "al 12 giugno", "all'8 giugno". `day` starts with the day number ("8 dic", "11 giugno"): only 8
+ * and 11 take the elided form. The ONE place for every deadline string (DES-110).
+ */
+export function withArticle(day: string, kind: "il" | "al" = "il"): string {
+  const elided = /^(8|11)(\D|$)/.test(day);
+  if (kind === "al") return `${elided ? "all'" : "al "}${day}`;
+  return `${elided ? "l'" : "il "}${day}`;
+}
+
 /** "Villa Aurora, Tivoli"; null -> "Luogo da confermare". */
 export function locationText(location: { name: string; comune: string | null } | null): string {
   if (!location) return LOCATION_TBC;

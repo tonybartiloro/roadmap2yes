@@ -16,6 +16,7 @@ import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { setDeadlineAction } from "./actions";
+import { withArticle } from "./public/format";
 import { deadlineWarnings, deadlineWarningText, formatDayMonth } from "./view";
 
 const FIELD_ID = "deadline-date";
@@ -80,7 +81,7 @@ export function DeadlineSheet({
       : version === changedAt
         ? "Il tuo partner ha appena cambiato la scadenza. Controlla e salva di nuovo."
         : responsesUntil
-          ? `Il tuo partner ha appena cambiato la scadenza: ora è il ${formatDayMonth(responsesUntil)}. Controlla e salva di nuovo.`
+          ? `Il tuo partner ha appena cambiato la scadenza: ora è ${withArticle(formatDayMonth(responsesUntil))}. Controlla e salva di nuovo.`
           : "Il tuo partner ha appena tolto la scadenza. Controlla e salva di nuovo.";
 
   async function save(until: PlainDate | null) {

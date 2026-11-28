@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GroupView, GuestView } from "@/features/guests/data";
+import { withArticle } from "./public/format";
 import {
   compareInstants,
   createAllTargets,
@@ -263,15 +264,41 @@ describe("WhatsApp text", () => {
   it("lists the names of the people to resend to", () => {
     expect(resendNames(["a", "zz"], [guest("a", null)])).toEqual(["A Rossi"]);
   });
-  it("adds 'Rispondi entro il {data}.' while the deadline is not past, 'oggi' included (AC10)", () => {
+  it("adds 'entro il {data}' to the one 'Rispondi' sentence while the deadline is not past, 'oggi' included (AC10, DES-113)", () => {
     const base = { ...input, firstNames: ["Anna"], deadline: "2027-06-12" };
-    expect(whatsappText({ ...base, now: new Date("2027-06-12T21:30:00Z") })).toContain(
-      "sapere se ci sarete. Rispondi entro il 12 giugno. Rispondi da qui",
+    const text = whatsappText({ ...base, now: new Date("2027-06-12T21:30:00Z") });
+    expect(text).toContain(
+      "sapere se ci sarete. Rispondi da qui entro il 12 giugno, ci vuole un minuto: ",
+    );
+    expect(text.match(/Rispondi/g)).toHaveLength(1);
+    // the elided article of 8 and 11 (DES-110)
+    expect(whatsappText({ ...base, deadline: "2027-12-08", now: NOW })).toContain(
+      "entro l'8 dicembre,",
+    );
+    expect(whatsappText({ ...base, deadline: "2027-12-11", now: NOW })).toContain(
+      "entro l'11 dicembre,",
     );
     // 2027-06-12 22:00Z is already the 13th in Rome: past
     expect(whatsappText({ ...base, now: new Date("2027-06-12T22:00:00Z") })).not.toContain("entro");
     expect(whatsappText({ ...base, deadline: null, now: NOW })).not.toContain("entro");
     expect(whatsappText({ ...input, firstNames: ["Anna"] })).not.toContain("entro");
+  });
+});
+
+describe("withArticle (DES-110)", () => {
+  it("elides before 8 and 11 only, long or short month", () => {
+    expect(withArticle("8 dic")).toBe("l'8 dic");
+    expect(withArticle("11 dicembre")).toBe("l'11 dicembre");
+    expect(withArticle("12 giugno")).toBe("il 12 giugno");
+    expect(withArticle("18 giugno")).toBe("il 18 giugno");
+    expect(withArticle("1 mag")).toBe("il 1 mag");
+    expect(withArticle("28 mar")).toBe("il 28 mar");
+    expect(withArticle("8 dic", "al")).toBe("all'8 dic");
+    expect(withArticle("11 dic", "al")).toBe("all'11 dic");
+    expect(withArticle("12 dic", "al")).toBe("al 12 dic");
+    expect(deadlineWarningText({ kind: "after_links", on: "2027-10-08" })).toBe(
+      "I link scadono l'8 ottobre: vale quella data.",
+    );
   });
 });
 

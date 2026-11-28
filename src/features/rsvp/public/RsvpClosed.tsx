@@ -4,7 +4,7 @@ import { Lock, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
 import { RsvpSummary } from "./RsvpSummary";
-import { deadlineDayText } from "./format";
+import { deadlineDayText, withArticle } from "./format";
 import type { Person } from "./state";
 
 /**
@@ -34,7 +34,7 @@ export function RsvpClosed({
     if (refused) banner.current?.focus();
   }, [refused]);
   const Icon = refused ? TriangleAlert : Lock;
-  const closedOn = `Le risposte si sono chiuse il ${deadlineDayText(deadlineOn)}.`;
+  const closedOn = `Le risposte si sono chiuse ${withArticle(deadlineDayText(deadlineOn))}.`;
   const text = `${refused ? `${closedOn} Quello che hai appena scelto non è stato salvato.` : closedOn} Per cambiare qualcosa scrivi a chi ti ha invitato.`;
 
   return (
@@ -43,7 +43,7 @@ export function RsvpClosed({
         ref={banner}
         role={refused ? "alert" : "note"}
         tabIndex={refused ? -1 : undefined}
-        className={`border-border bg-card flex items-start gap-3 rounded-lg p-4 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 ${refused ? "border-4 border-double" : "border"}`}
+        className={`border-border bg-card focus-visible:ring-ring flex items-start gap-3 rounded-lg p-4 focus-visible:ring-2 focus-visible:ring-offset-2 ${refused ? "border-4 border-double" : "border"}`}
         data-testid="rsvp-closed-banner"
       >
         <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />

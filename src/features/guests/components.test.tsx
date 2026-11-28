@@ -1318,7 +1318,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         const box = (await screen.findByRole("textbox", {
           name: "Messaggio",
         })) as HTMLTextAreaElement;
-        expect(box.value).toContain("Rispondi entro il 12 giugno.");
+        expect(box.value).toContain("Rispondi da qui entro il 12 giugno, ci vuole un minuto");
       });
     });
 

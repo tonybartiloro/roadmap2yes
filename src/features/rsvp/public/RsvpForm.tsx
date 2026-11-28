@@ -9,7 +9,7 @@ import { RsvpPersonCard } from "./RsvpPersonCard";
 import { RsvpSummary } from "./RsvpSummary";
 import { RsvpClosed } from "./RsvpClosed";
 import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
-import { coupleNames, deadlineDayText } from "./format";
+import { coupleNames, deadlineDayText, withArticle } from "./format";
 import {
   IDLE,
   MESSAGES,
@@ -137,7 +137,7 @@ export function RsvpForm({
       <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel}>
         {deadlineOn ? (
           <p className="font-medium" data-testid="rsvp-deadline">
-            Rispondi entro il {deadlineDayText(deadlineOn)}.
+            Rispondi entro {withArticle(deadlineDayText(deadlineOn))}.
           </p>
         ) : null}
       </RsvpHeader>

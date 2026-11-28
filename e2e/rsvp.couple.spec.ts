@@ -170,19 +170,25 @@ test("No clears the preferences with a warning; 'Annulla' brings back answer, pr
   const w = await start();
   const { ids, link } = await family(w);
   const [anna] = ids as [string, string];
-  await submitRsvp(link, [{ id: anna, status: "yes", diet: ["vegetarian"], diet_note: "Senza uova" }]);
+  await submitRsvp(link, [
+    { id: anna, status: "yes", diet: ["vegetarian"], diet_note: "Senza uova" },
+  ]);
   const original = (await storedAnswers(w))[0]!;
   await as(page, w.wedding.founder);
 
   await row(page, "Anna Rossi").click();
   await choose(page, "No");
-  await expect(dialog(page).getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
+  await expect(
+    dialog(page).getByText("Le preferenze di Anna Rossi verranno cancellate."),
+  ).toBeVisible();
   await dialog(page).getByRole("button", { name: "Salva", exact: true }).click();
   const saved = toasts(page).getByText(
     "Modifiche salvate. Le preferenze di Anna Rossi sono state cancellate.",
   );
   await expect(saved).toBeVisible();
-  await expect.poll(async () => (await storedAnswers(w))[0]).toMatchObject({ status: "no", diet: [] });
+  await expect
+    .poll(async () => (await storedAnswers(w))[0])
+    .toMatchObject({ status: "no", diet: [] });
   await toasts(page).getByRole("button", { name: "Annulla" }).click();
   await expect(toasts(page).getByText("Risposta di Anna Rossi ripristinata.")).toBeVisible();
   const back = (await storedAnswers(w))[0]!;
@@ -196,7 +202,15 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
 }) => {
   const w = await start();
   const { ids, link } = await family(w, ["Anna", "Luca", "Marta", "Nico", "Olga", "Piero", "Rita"]);
-  const [anna, luca, marta, nico, olga] = ids as [string, string, string, string, string, string, string];
+  const [anna, luca, marta, nico, olga] = ids as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
   await submitRsvp(link, [
     { id: anna, status: "yes", diet: ["vegan"] }, // the guest's, with a preference
     { id: luca, status: "no" }, // already No
@@ -232,7 +246,9 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
   await expect
     .poll(async () => (await storedAnswers(w)).filter((r) => r.status === "no").length)
     .toBe(7);
-  expect((await storedAnswers(w)).every((r) => r.diet.length === 0 && r.diet_note === null)).toBe(true);
+  expect((await storedAnswers(w)).every((r) => r.diet.length === 0 && r.diet_note === null)).toBe(
+    true,
+  );
 
   // Annulla: every answer as it was, origin and date included (the one already No was not touched)
   await toasts(page).getByRole("button", { name: "Annulla" }).click();
@@ -288,8 +304,12 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   // Jessica's sheet was opened before: her save is refused with the new date, nothing is overwritten
   await stale.getByLabel("Rispondono entro il", { exact: true }).fill(day(3));
   await stale.getByRole("button", { name: "Salva", exact: true }).click();
-  await expect(stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è il /)).toBeVisible();
-  await expect(card(jessica.page).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
+  await expect(
+    stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è il /),
+  ).toBeVisible();
+  await expect(
+    card(jessica.page).getByText("Le risposte si chiudono stasera alle 23:59"),
+  ).toBeVisible();
   await jessica.page.keyboard.press("Escape");
 
   // the link sheet says it too, to both
@@ -297,9 +317,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
     await p.reload();
     await expect(card(p).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
     await p.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
-    await expect(
-      dialog(p).getByText("Le risposte si chiudono stasera alle 23:59."),
-    ).toBeVisible();
+    await expect(dialog(p).getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
     await p.keyboard.press("Escape");
   }
 
@@ -336,7 +354,8 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispon
   await expect(queue.getByRole("heading", { level: 3 })).toBeVisible();
   const href = (await queue.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
   const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
-  expect(text).toMatch(/ Rispondi entro (il |l')\d{1,2} [a-z]+\.( |$)/);
+  expect(text).toMatch(/ Rispondi da qui entro (il |l')\d{1,2} [a-z]+, ci vuole un minuto: /);
+  expect(text.match(/Rispondi/g)).toHaveLength(1);
   expect(text).toMatch(/\/rsvp\/[A-Za-z0-9_-]{43}$/);
   await expect(queue.getByRole("note")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -352,7 +371,7 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispon
   ).toBeVisible();
   // the queue still works: copy/WhatsApp are there and the message no longer asks to answer by a date
   const closedHref = (await closed.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
-  expect(decodeURIComponent(closedHref)).not.toContain("Rispondi entro");
+  expect(decodeURIComponent(closedHref)).not.toContain(" entro ");
   expect(recipients).toHaveLength(3);
 });
 
@@ -374,7 +393,8 @@ test("the date notice: shown to both partners, 'Ho capito' hides it for both, th
   await as(jessica.page, w.partnerB!.user);
 
   const notice = (p: Page) => p.getByTestId("date-notice");
-  const text = "2 persone hanno risposto prima che la data fosse scelta: forse non la conoscevano, rimanda il link se serve.";
+  const text =
+    "2 persone hanno risposto prima che la data fosse scelta: forse non la conoscevano, rimanda il link se serve.";
   await expect(notice(page)).toContainText(text);
   await expect(notice(jessica.page)).toContainText(text);
 

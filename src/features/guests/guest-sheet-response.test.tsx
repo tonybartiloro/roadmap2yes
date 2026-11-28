@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
@@ -452,5 +453,42 @@ describe("response in the person sheet", () => {
     cleanup();
     sheet({}, { guest: null });
     expect(screen.queryByRole("radio", { name: "Sì" })).toBeNull();
+  });
+
+  it("after closing, focus returns to the row of the person even when the rows were rebuilt (DES-111)", async () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      const [rev, setRev] = useState(0);
+      return (
+        <ul>
+          <li data-testid="guest-row">
+            <button key={rev} type="button" onClick={() => setOpen(true)}>
+              Mario Rossi
+            </button>
+          </li>
+          {open ? (
+            <GuestSheet
+              open
+              onOpenChange={() => {
+                setRev((r) => r + 1); // the refresh after Salva rebuilds the row
+                setOpen(false);
+              }}
+              guest={GUEST}
+              groups={[]}
+              guests={[GUEST]}
+              partners={PARTNERS}
+              onDelete={vi.fn()}
+              onStale={vi.fn()}
+            />
+          ) : null}
+        </ul>
+      );
+    }
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mario Rossi" })),
+    );
   });
 });

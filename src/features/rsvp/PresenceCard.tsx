@@ -2,6 +2,7 @@
 
 import { Check, ChevronRight, Clock, X } from "lucide-react";
 import { formatDayMonth as shortDay, plural } from "@/components/format";
+import { withArticle } from "./public/format";
 import { Button } from "@/components/ui/button";
 import type { RsvpPresenceFilter } from "@/domain/guests";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -33,13 +34,13 @@ export function deadlineRowText(
   if (!effective)
     return canWrite ? { text: "Nessuna scadenza delle risposte", action: "Imposta" } : null;
   if (snapshot.deadlineClosed) {
-    return { text: `Risposte chiuse il ${shortDay(effective.on)}`, action: null };
+    return { text: `Risposte chiuse ${withArticle(shortDay(effective.on))}`, action: null };
   }
   return {
     text:
       effective.on === today
         ? "Le risposte si chiudono stasera alle 23:59"
-        : `Risposte aperte fino al ${shortDay(effective.on)}`,
+        : `Risposte aperte fino ${withArticle(shortDay(effective.on), "al")}`,
     action: null,
   };
 }

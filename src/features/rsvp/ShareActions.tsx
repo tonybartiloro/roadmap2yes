@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
+import { withArticle } from "./public/format";
 import { formatDayMonth, whatsappHref } from "./view";
 
 /** Shown while the wedding date is not chosen (BR8); the link sheet and the queue say it the same way. */
@@ -19,7 +20,7 @@ export function deadlineLine(deadline: PlainDate | null | undefined, now: Date):
   if (today > deadline) return null;
   return today === deadline
     ? "Le risposte si chiudono stasera alle 23:59."
-    : `Le risposte si chiudono il ${formatDayMonth(deadline)}.`;
+    : `Le risposte si chiudono ${withArticle(formatDayMonth(deadline))}.`;
 }
 
 /**

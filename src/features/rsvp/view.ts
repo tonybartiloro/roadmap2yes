@@ -1,6 +1,7 @@
 import { MONTHS_LONG, formatLongDate } from "@/components/format";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { GroupView, GuestView } from "@/features/guests/data";
+import { withArticle } from "./public/format";
 
 /**
  * Pure rules of the couple side of RSVP (plan "Regole in SQL"): who a link is FOR (recipients), the
@@ -324,13 +325,13 @@ export function whatsappText(input: {
       : couple.length === 1
         ? `${couple[0]} si sposa e vorrebbe`
         : "Ci sposiamo e vorremmo";
-  // "Rispondi entro il 12 giugno." only while the deadline is not past (ARC-15): after it the
-  // sentence would promise something the page no longer allows.
+  // "entro il 12 giugno" only while the deadline is not past (ARC-15): after it the sentence would
+  // promise something the page no longer allows. One "Rispondi" sentence, with or without it.
   const by =
     input.deadline && input.now && !isExpired(input.deadline, input.now)
-      ? ` Rispondi entro il ${formatDayMonth(input.deadline)}.`
+      ? ` entro ${withArticle(formatDayMonth(input.deadline))}`
       : "";
-  return `${hello} ${who} sapere se ci sarete.${by} Rispondi da qui, ci vuole un minuto: ${input.url}`;
+  return `${hello} ${who} sapere se ci sarete. Rispondi da qui${by}, ci vuole un minuto: ${input.url}`;
 }
 
 /** "12 giugno" of a plain date: the one wording of a deadline day (banner, row, WhatsApp). */
@@ -399,7 +400,7 @@ export function deadlineWarnings(
 export function deadlineWarningText(warning: DeadlineWarning): string {
   return warning.kind === "after_wedding"
     ? `È dopo la data del matrimonio (${formatDayMonth(warning.on)}).`
-    : `I link scadono il ${formatDayMonth(warning.on)}: vale quella data.`;
+    : `I link scadono ${withArticle(formatDayMonth(warning.on))}: vale quella data.`;
 }
 
 // ---------------------------------------------------------------- date notice (AC14, BR9)
