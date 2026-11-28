@@ -275,7 +275,9 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.goto("/invitati");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByTestId("presence-card")).toBeVisible();
+        // By role: while the page streams in, React still holds a hidden copy of the server HTML
+        // (`<div hidden id="S:n">`), which a test id also matches but the accessibility tree does not.
+        await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
         await check(`${theme} / card`);
 
         await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();

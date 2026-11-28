@@ -253,7 +253,8 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     await page.goto("/invitati");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
-    await expect(page.getByTestId("presence-card")).toBeVisible();
+    // By role, not by test id: see the note in a11y.spec.ts (hidden streamed copy of the HTML).
+    await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
     // the active toggle is the filled one: its contrast is the risky one
     await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
