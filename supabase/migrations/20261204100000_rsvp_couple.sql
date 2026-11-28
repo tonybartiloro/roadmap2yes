@@ -512,6 +512,145 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------------------------
+-- Public surface (T10): rsvp_page + `deadline`, rsvp_submit refuses when closed
+-- ---------------------------------------------------------------------------------------------
+
+-- rsvp_page: same closed key set + `deadline: {on, closed} | null` (AC10). Nothing else changes.
+create or replace function public.rsvp_page(p_token_hash bytea, p_ip_key bytea default null, p_now timestamptz default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_link record;
+  v_w uuid;
+  v_until date;
+begin
+  if p_ip_key is not null and octet_length(p_ip_key) <> 32 then
+    raise exception 'invalid_key' using errcode = 'P0001';
+  end if;
+  select * into v_link from private.rsvp_resolve(p_token_hash, p_now);
+  if not found then
+    perform private.rsvp_attempts_gc();
+    if p_ip_key is not null then
+      perform private.rsvp_hit_ip(p_ip_key);
+    end if;
+    return jsonb_build_object('ok', false);
+  end if;
+  v_w := v_link.wedding_id;
+  select s.responses_until into v_until from public.rsvp_settings s where s.wedding_id = v_w;
+  return jsonb_build_object(
+    'ok', true,
+    'couple', jsonb_build_array(
+      (select p.first_name from public.wedding_partners p where p.wedding_id = v_w and p.slot = 'A'),
+      (select p.first_name from public.wedding_partners p where p.wedding_id = v_w and p.slot = 'B')),
+    'date', (select s.date_from from public.decisions d
+             join public.date_scenarios s on s.option_id = d.chosen_option_id and s.wedding_id = d.wedding_id
+             where d.wedding_id = v_w and d.key = 'date' and d.status = 'taken'),
+    'location', (select jsonb_build_object('name', o.title, 'comune', o.comune) from public.decisions d
+                 join public.decision_options o on o.id = d.chosen_option_id and o.wedding_id = d.wedding_id
+                 where d.wedding_id = v_w and d.key = 'location' and d.status = 'taken'),
+    'theme_id', (select w.theme_id from public.weddings w where w.id = v_w),
+    'deadline', case when v_until is null then null
+                else jsonb_build_object('on', v_until, 'closed', private.rsvp_deadline_closed(v_w, p_now)) end,
+    'people', private.rsvp_people_json(v_link.link_id, v_w, p_now));
+end;
+$$;
+
+-- rsvp_submit: right after the link is resolved (before validation, limiter and writes) a closed deadline
+-- answers { ok:false, closed:true, deadline:{on, closed:true}, people } and writes nothing, so a late and
+-- even malformed submit is "closed" and never consumes the limit (P4). The restore flag is forced off
+-- first (D7). Everything else is as in 20261203200000.
+create or replace function public.rsvp_submit(p_token_hash bytea, p_ip_key bytea, p_answers jsonb, p_now timestamptz default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_link record;
+  v_hit record;
+  v_item jsonb;
+  v_ids uuid[];
+  v_id uuid;
+  v_status text;
+  v_diet text[];
+  v_note text;
+  v_seen timestamptz;
+  v_prev timestamptz;
+  v_found boolean;
+  v_changed uuid[] := '{}';
+begin
+  perform set_config('r2y.rsvp_restore', 'off', true);
+  if p_ip_key is not null and octet_length(p_ip_key) <> 32 then
+    raise exception 'invalid_key' using errcode = 'P0001';
+  end if;
+  select * into v_link from private.rsvp_resolve(p_token_hash, p_now);
+  if not found then
+    perform private.rsvp_attempts_gc();
+    if p_ip_key is not null then
+      perform private.rsvp_hit_ip(p_ip_key);
+    end if;
+    return jsonb_build_object('ok', false);
+  end if;
+
+  if private.rsvp_deadline_closed(v_link.wedding_id, p_now) then
+    return jsonb_build_object('ok', false, 'closed', true,
+      'deadline', jsonb_build_object('on', (select s.responses_until from public.rsvp_settings s where s.wedding_id = v_link.wedding_id), 'closed', true),
+      'people', private.rsvp_people_json(v_link.link_id, v_link.wedding_id, p_now));
+  end if;
+
+  if p_answers is null or jsonb_typeof(p_answers) <> 'array' or jsonb_array_length(p_answers) not between 1 and 100
+     or exists (select 1 from jsonb_array_elements(p_answers) e where not private.rsvp_item_ok(e)) then
+    raise exception 'invalid_answers' using errcode = 'P0001';
+  end if;
+
+  perform private.rsvp_attempts_gc();
+  select * into v_hit from private.rsvp_hit_link(v_link.link_id);
+  if not v_hit.allowed then
+    return jsonb_build_object('ok', false, 'blocked', true, 'retry_after_seconds', v_hit.retry_after_seconds);
+  end if;
+
+  select coalesce(array_agg(c.guest_id), '{}'::uuid[]) into v_ids from private.rsvp_cover(v_link.wedding_id, v_link.link_id, p_now) c;
+  for v_item in
+    select e.value from jsonb_array_elements(p_answers) with ordinality e (value, n)
+    where e.n = (select max(e2.n) from jsonb_array_elements(p_answers) with ordinality e2 (value, n) where e2.value ->> 'id' = e.value ->> 'id')
+    order by e.n
+  loop
+    v_id := (v_item ->> 'id')::uuid;
+    v_status := case when jsonb_typeof(v_item -> 'status') = 'string' then v_item ->> 'status' end;
+    if v_status is null or not (v_id = any (v_ids)) then
+      continue;
+    end if;
+    if v_status = 'yes' then
+      v_diet := case when jsonb_typeof(v_item -> 'diet') = 'array'
+                     then array(select d #>> '{}' from jsonb_array_elements(v_item -> 'diet') d) else '{}'::text[] end;
+      v_note := case when jsonb_typeof(v_item -> 'diet_note') = 'string' then v_item ->> 'diet_note' end;
+    else
+      v_diet := '{}';
+      v_note := null;
+    end if;
+    v_seen := case when jsonb_typeof(v_item -> 'seen_at') = 'string' then (v_item ->> 'seen_at')::timestamptz end;
+    select r.answered_at, true into v_prev, v_found from public.rsvp_responses r where r.id = v_id and r.wedding_id = v_link.wedding_id;
+    if coalesce(v_found, false) then
+      if v_prev is distinct from v_seen then v_changed := v_changed || v_id; end if;
+    elsif v_seen is not null then
+      v_changed := v_changed || v_id;
+    end if;
+    v_found := null;
+    insert into public.rsvp_responses (id, wedding_id, status, diet, diet_note)
+    values (v_id, v_link.wedding_id, v_status, v_diet, v_note)
+    on conflict (id) do update set status = excluded.status, diet = excluded.diet, diet_note = excluded.diet_note;
+  end loop;
+
+  return jsonb_build_object('ok', true,
+    'people', private.rsvp_people_json(v_link.link_id, v_link.wedding_id, p_now),
+    'changed_meanwhile', to_jsonb(v_changed));
+end;
+$$;
+
+-- ---------------------------------------------------------------------------------------------
 -- EXECUTE: the new functions only for who must (create or replace keeps the grants of the old ones).
 -- ---------------------------------------------------------------------------------------------
 

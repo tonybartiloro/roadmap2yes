@@ -4,7 +4,7 @@
 -- tested with the real roles.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(146);
+select plan(182);
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('pub-' || p, 'sha256') $$;
 create function pg_temp.ik(p text) returns bytea language sql as $$ select extensions.digest('ip-' || p, 'sha256') $$;
@@ -64,8 +64,9 @@ select 'c6000000-0000-4000-8000-000000000001'::uuid as mario, 'c6000000-0000-400
   'c6000000-0000-4000-8000-000000000003'::uuid as neo, 'c6000000-0000-4000-8000-000000000006'::uuid as lia,
   'c6000000-0000-4000-8000-000000000009'::uuid as mario2 \gset
 
--- other suites (acceptance) may leave limiter rows in the local database: count against a baseline
-select count(*) as n from private.rsvp_attempts \gset base_
+-- other suites (acceptance, e2e) may leave limiter rows in the local database, and the cleanup run by the
+-- RPCs deletes the old ones between two reads (QA-1): this file only counts the rows IT creates, i.e. the
+-- ones whose window starts in this transaction (window_start defaults to now() = the transaction start).
 
 -- ===== Grants: service_role only =========================================================================
 select tests.login_anon();
@@ -91,7 +92,9 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'private':
 
 -- ===== rsvp_page: closed key set, no leaks (AC3) =========================================================
 select public.rsvp_page(pg_temp.h('gt'), null) as pg \gset a_
-select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: EXACTLY these keys');
+select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: EXACTLY these keys (the old six + deadline, AC10)');
+select is(pg_temp.keys(:'a_pg'::jsonb - 'deadline'), array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'P12: without deadline it is the identical old key set (old code ignores the new key)');
+select is(:'a_pg'::jsonb -> 'deadline', 'null'::jsonb, 'no deadline set: the key is there, null');
 select is(pg_temp.keys(:'a_pg'::jsonb -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'status']::text[], 'each person: EXACTLY these keys (opaque id, names, category, answer)');
 select is((:'a_pg'::jsonb ->> 'ok'), 'true', 'a working link');
 select is(:'a_pg'::jsonb -> 'couple', '["Anna", "Bruno"]'::jsonb, 'the couple: first names only, in slot order');
@@ -101,7 +104,7 @@ select is((select array_agg(e ->> 'id' order by e ->> 'first_name') from jsonb_a
 select is((select array_agg(e ->> 'category' order by e ->> 'first_name') from jsonb_array_elements(:'a_pg'::jsonb -> 'people') e), array['child', 'adult', 'infant']::text[], 'categories: child, adult, infant');
 select is((select count(*)::int from jsonb_array_elements(:'a_pg'::jsonb -> 'people') e where e ->> 'status' is null and e -> 'diet' = '[]'::jsonb and e ->> 'diet_note' is null and e ->> 'answered_at' is null), 3, 'nobody has answered: "In attesa"');
 select is(:'a_pg'::text ~* 'segretissim|example\.test|\+39|Estraneo|Sara|Bianchi|Dormiente|Lia|Verdi|"side"|"phone"|"email"|"notes"|table|group', false, 'no contact, note, side, table, group or other guest anywhere in the answer');
-select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null)) , array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'the personal link of a person in a "separate" group works with the same keys');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null)) , array['couple', 'date', 'deadline', 'location', 'ok', 'people', 'theme_id']::text[], 'the personal link of a person in a "separate" group works with the same keys');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('sara'), null)), array['c6000000-0000-4000-8000-000000000004']::text[], 'and covers only that person');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('lia'), null)), array['c6000000-0000-4000-8000-000000000006']::text[], 'a loose person: only themselves');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('gt2'), null)), array['c6000000-0000-4000-8000-000000000009']::text[], 'other wedding: only its own person (same names, no crossing)');
@@ -156,7 +159,7 @@ select is(public.rsvp_gate(pg_temp.h('revoked'), null) ->> 'theme_id', null, 'ga
 select throws_ok($$select public.rsvp_page(extensions.digest('x', 'sha256'), '\x00'::bytea)$$, 'P0001', 'invalid_key', 'a malformed IP key is a server bug: invalid_key');
 select throws_ok($$select public.rsvp_gate(extensions.digest('x', 'sha256'), '\x00'::bytea)$$, 'P0001', 'invalid_key', 'gate: same');
 select throws_ok($$select public.rsvp_submit(extensions.digest('x', 'sha256'), '\x00'::bytea, '[]')$$, 'P0001', 'invalid_key', 'submit: same');
-select is((select count(*)::int from private.rsvp_attempts), :base_n::int, 'no limiter row added so far: null IP key means no IP limit, and gate never writes');
+select is((select count(*)::int from private.rsvp_attempts where window_start >= now()), 0, 'no limiter row added so far: null IP key means no IP limit, and gate never writes');
 
 -- ===== Limits (BR9, QA-2, QA-11) =========================================================================
 select count(*) filter (where r = '{"ok": false}'::jsonb) as neutral from (select public.rsvp_page(pg_temp.h('bad-' || i), pg_temp.ik('k1')) r from generate_series(1, 9) i) x \gset l1_
@@ -171,11 +174,11 @@ select is(public.rsvp_page(pg_temp.h('gt'), pg_temp.ik('k1')) ->> 'ok', 'true', 
 select is((select failed_count from private.rsvp_attempts where key_hash = pg_temp.ik('k1')), 10, 'a working link does not consume the IP counter');
 select is(public.rsvp_page(pg_temp.h('bad-11'), pg_temp.ik('k1')), '{"ok": false}'::jsonb, 'a blocked IP still gets the neutral page answer');
 select is((select failed_count from private.rsvp_attempts where key_hash = pg_temp.ik('k1')), 10, 'a locked key is not extended or counted further');
-select count(*) as n from private.rsvp_attempts \gset rows0_
+select count(*) as n from private.rsvp_attempts where window_start >= now() \gset rows0_
 select count(*) as n from (select public.rsvp_gate(pg_temp.h('bad-g' || i), pg_temp.ik('k3')) from generate_series(1, 30) i) x \gset gate_
-select is((select count(*)::int from private.rsvp_attempts), :rows0_n::int, 'rsvp_gate writes nothing, even for 30 invalid links (QA-11)');
+select is((select count(*)::int from private.rsvp_attempts where window_start >= now()), :rows0_n::int, 'rsvp_gate writes nothing, even for 30 invalid links (QA-11)');
 select count(*) as n from (select public.rsvp_page(pg_temp.h('bad-n' || i), null) from generate_series(1, 30) i) x \gset nul_
-select is((select count(*)::int from private.rsvp_attempts), :rows0_n::int, 'null IP key: 30 invalid links leave no counter (no IP limit, P5)');
+select is((select count(*)::int from private.rsvp_attempts where window_start >= now()), :rows0_n::int, 'null IP key: 30 invalid links leave no counter (no IP limit, P5)');
 select count(*) as n from (select public.rsvp_page(pg_temp.h('gt'), pg_temp.ik('k2')) from generate_series(1, 30) i) x \gset ok_
 select is((select count(*)::int from private.rsvp_attempts where key_hash = pg_temp.ik('k2')), 0, 'valid links from an IP leave no counter');
 update private.rsvp_attempts set locked_until = now() - interval '1 second', window_start = now() - interval '1 hour' where key_hash = pg_temp.ik('k1');
@@ -313,6 +316,75 @@ select is(public.rsvp_submit(pg_temp.h('lia'), null, jsonb_build_array(pg_temp.a
 -- dead links submitted from an IP feed the IP limit
 select count(*) as n from (select public.rsvp_submit(pg_temp.h('dead-' || i), pg_temp.ik('k8'), jsonb_build_array(pg_temp.ans(:'mario'::uuid, 'yes'))) from generate_series(1, 10) i) x \gset dead_
 select is(public.rsvp_gate(pg_temp.h('dead-x'), pg_temp.ik('k8')) ->> 'blocked', 'true', 'dead links tried through submit count on the IP too');
+
+-- ===== Deadline (FEAT-2026-005, AC10, AC11, P4, P12): rsvp_page.deadline and the "closed" submit ============
+-- W1's date is reopened here, so no link expires: only the deadline decides. Rome is UTC+2 in June.
+insert into public.rsvp_settings (wedding_id, responses_until) values (:'w1_wedding'::uuid, date '2027-06-12');
+select pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 21:59:59+00')) as k \gset dl_
+select is(:'dl_k'::text, '{couple,date,deadline,location,ok,people,theme_id}', 'rsvp_page keeps EXACTLY the closed key set, the deadline included');
+select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 21:59:59+00') -> 'deadline', '{"on": "2027-06-12", "closed": false}'::jsonb, 'before the deadline: {on, closed:false} (23:59:59 Rome)');
+select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') -> 'deadline', '{"on": "2027-06-12", "closed": true}'::jsonb, 'one second later: closed (00:00 Rome), computed in the database');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') -> 'deadline'), array['closed', 'on']::text[], 'deadline: exactly on and closed');
+select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') ->> 'ok', 'true', 'a closed page is still the page (read only: the client shows the answers)');
+select is(pg_temp.ids(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00')), array['c6000000-0000-4000-8000-000000000004']::text[], 'with the people of the link');
+update public.rsvp_settings set responses_until = date '2027-03-27' where wedding_id = :'w1_wedding'::uuid;
+select is((public.rsvp_page(pg_temp.h('sara'), null, '2027-03-27 22:59:59+00') -> 'deadline' ->> 'closed') || ':' || (public.rsvp_page(pg_temp.h('sara'), null, '2027-03-27 23:00:00+00') -> 'deadline' ->> 'closed'), 'false:true', 'DST starts: 2027-03-27 22:59:59Z open / 23:00Z closed');
+update public.rsvp_settings set responses_until = date '2027-03-28' where wedding_id = :'w1_wedding'::uuid;
+select is((public.rsvp_page(pg_temp.h('sara'), null, '2027-03-28 21:59:59+00') -> 'deadline' ->> 'closed') || ':' || (public.rsvp_page(pg_temp.h('sara'), null, '2027-03-28 22:00:00+00') -> 'deadline' ->> 'closed'), 'false:true', '2027-03-28: 21:59:59Z open / 22:00Z closed');
+update public.rsvp_settings set responses_until = date '2027-10-31' where wedding_id = :'w1_wedding'::uuid;
+select is((public.rsvp_page(pg_temp.h('sara'), null, '2027-10-31 22:59:59+00') -> 'deadline' ->> 'closed') || ':' || (public.rsvp_page(pg_temp.h('sara'), null, '2027-10-31 23:00:00+00') -> 'deadline' ->> 'closed'), 'false:true', 'DST ends: 2027-10-31 22:59:59Z open / 23:00Z closed');
+update public.rsvp_settings set responses_until = date '2027-06-12' where wedding_id = :'w1_wedding'::uuid;
+select is(public.rsvp_page(pg_temp.h('gt2'), null, '2027-06-12 22:00:00+00') -> 'deadline', 'null'::jsonb, 'another wedding without a deadline: null (the deadline is per wedding)');
+update public.rsvp_settings set responses_until = null where wedding_id = :'w1_wedding'::uuid;
+select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') -> 'deadline', 'null'::jsonb, 'a row without a date: deadline null');
+update public.rsvp_settings set responses_until = date '2027-06-12' where wedding_id = :'w1_wedding'::uuid;
+
+-- submit after the deadline: refused before validation and the limiter, nothing written (AC11, P4)
+select count(*) as n from public.audit_log \gset cl_aud_
+select count(*) as n from public.rsvp_responses \gset cl_resp_
+select count(*) as n from private.rsvp_attempts where window_start >= now() \gset cl_lim_
+select public.rsvp_submit(pg_temp.h('sara'), pg_temp.ik('cl'), jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'yes', array['vegan'], 'Nota tardiva fittizia')), '2027-06-12 22:00:00+00') as r \gset cl1_
+select is(pg_temp.keys(:'cl1_r'::jsonb), array['closed', 'deadline', 'ok', 'people']::text[], 'closed submit: exactly ok, closed, deadline, people');
+select is((:'cl1_r'::jsonb ->> 'ok') || ':' || (:'cl1_r'::jsonb ->> 'closed'), 'false:true', 'ok false, closed true');
+select is(:'cl1_r'::jsonb -> 'deadline', '{"on": "2027-06-12", "closed": true}'::jsonb, 'with the deadline');
+select is(pg_temp.ids(:'cl1_r'::jsonb), array['c6000000-0000-4000-8000-000000000004']::text[], 'and the people of the link, with their saved answers (nothing of the late choice)');
+select is((select count(*) from public.rsvp_responses), :'cl_resp_n'::bigint, 'closed submit: no answer written');
+select is((select count(*) from public.audit_log), :'cl_aud_n'::bigint, 'and nothing audited');
+select is((select count(*)::int from private.rsvp_attempts where window_start >= now()), :cl_lim_n::int, 'the limiter is untouched (neither the link key nor the IP key)');
+select is(pg_temp.keys(public.rsvp_submit(pg_temp.h('sara'), null, '[]', '2027-06-12 22:00:00+00')), array['closed', 'deadline', 'ok', 'people']::text[], 'a malformed payload after the deadline is "closed", not invalid_answers (P4)');
+select is(public.rsvp_submit(pg_temp.h('sara'), null, null, '2027-06-12 22:00:00+00') ->> 'closed', 'true', 'and so is a null payload');
+select is(public.rsvp_submit(pg_temp.h('revoked'), pg_temp.ik('cl2'), '[]', '2027-06-12 22:00:00+00'), '{"ok": false}'::jsonb, 'a link that does not work is the neutral answer even when closed (nothing leaks)');
+select is((select failed_count from private.rsvp_attempts where key_hash = pg_temp.ik('cl2')), 1, 'and it still feeds the IP limit');
+-- the last second of the day is still open; moving the deadline forward or removing it reopens at once
+select is(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'yes')), '2027-06-12 21:59:59+00') ->> 'ok', 'true', 'at 23:59:59 Rome the submit is accepted');
+update public.rsvp_settings set responses_until = date '2027-07-01' where wedding_id = :'w1_wedding'::uuid;
+select is(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'no')), '2027-06-12 22:00:00+00') ->> 'ok', 'true', 'deadline moved forward: the same instant now accepts (AC11)');
+update public.rsvp_settings set responses_until = null where wedding_id = :'w1_wedding'::uuid;
+select is(public.rsvp_page(pg_temp.h('sara'), null, '2030-01-01 12:00:00+00') -> 'deadline', 'null'::jsonb, 'deadline removed: the page has no deadline');
+select is(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'yes')), '2030-01-01 12:00:00+00') ->> 'ok', 'true', 'and the submit works');
+-- the answers saved before the deadline are in the closed answer; nothing else changed in the keys of the other outcomes (P12)
+update public.rsvp_settings set responses_until = date '2027-06-12' where wedding_id = :'w1_wedding'::uuid;
+select is(pg_temp.keys(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'yes')), '2027-06-10 12:00:00+00')), array['changed_meanwhile', 'ok', 'people']::text[], 'open: the old success keys, unchanged');
+select is(public.rsvp_submit(pg_temp.h('nope'), null, '[]', '2027-06-10 12:00:00+00'), '{"ok": false}'::jsonb, 'unknown: the old neutral answer, unchanged');
+select throws_ok($$select public.rsvp_submit(extensions.digest('pub-sara', 'sha256'), null, '[]', '2027-06-10 12:00:00+00')$$, 'P0001', 'invalid_answers', 'before the deadline validation is unchanged');
+-- the closed deadline never reaches the rate limiter: a link at its limit still answers "closed"
+update public.rsvp_settings set responses_until = null where wedding_id = :'w1_wedding'::uuid;
+select count(*) as n from (select public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'no'))) from generate_series(1, 25) i) x \gset cl_burn_
+select is(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'no'))) ->> 'blocked', 'true', 'fixture: the link of Sara is at its limit');
+update public.rsvp_settings set responses_until = date '2027-06-12' where wedding_id = :'w1_wedding'::uuid;
+select is(public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'no')), '2027-06-12 22:00:00+00') ->> 'closed', 'true', 'closed is decided before the limiter: "closed", not "blocked"');
+-- the restore flag is forced off by the public submit (D7): a preset flag must not keep an old date
+update public.rsvp_settings set responses_until = null where wedding_id = :'w1_wedding'::uuid;
+update private.rsvp_attempts set locked_until = null, failed_count = 0 where key_hash = extensions.digest('d6000000-0000-4000-8000-000000000002', 'sha256');
+update public.rsvp_responses set status = 'no', diet = '{}', diet_note = null where id = 'c6000000-0000-4000-8000-000000000004';
+alter table public.rsvp_responses disable trigger user;
+update public.rsvp_responses set answered_at = timestamptz '2026-03-12 10:00:00+00' where id = 'c6000000-0000-4000-8000-000000000004';
+alter table public.rsvp_responses enable trigger user;
+select set_config('r2y.rsvp_restore', 'on', true);
+select public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000004', 'yes'))) ->> 'ok' as ok \gset fl_
+select is(:'fl_ok'::text, 'true', 'fixture: the submit went through');
+select is((select source || ':' || (answered_at = now())::text from public.rsvp_responses where id = 'c6000000-0000-4000-8000-000000000004'), 'guest:true', 'rsvp_submit with the flag preset on: source guest and the date of now(), never the old one (D7)');
+select is(current_setting('r2y.rsvp_restore'), 'off', 'and the flag is off afterwards');
 
 -- ===== Audit: no answer or preference value anywhere (AC14) ===============================================
 select is((select count(*)::int from public.audit_log a where a.table_name in ('rsvp_responses', 'rsvp_links')
