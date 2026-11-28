@@ -44,3 +44,4 @@
 ## F5 Release 1 (PR1) — 2026-11-28
 - `adf verify` pass on 608312c (lint, typecheck, test, build). Ready-to-release stop skipped: standing authorization (Gate A entry). Phase F5 for release 1; it returns to F3 for PR2 (D8).
 - Gate C recorded with the developer's advance approval ("vai avanti fino al rilascio in produzione senza chiedermi mai nulla"). Covers release 1; release 2 is covered by the same authorization and is logged separately.
+- PR #9 opened (release-manager). CI: checks, db, secrets, preview green; `e2e-mobile`/`e2e-full` red on `a11y.spec.ts:259` and `themes.spec.ts:231`: strict-mode `getByTestId('presence-card')` matched 2 nodes — the live card and the hidden streamed copy (`<div hidden id="S:n">`) still in the DOM on slower CI. App renders one card. Fix in specs only: visible/role-scoped locators (aaa2784, 605ec42). Not merged; nothing in production yet.
