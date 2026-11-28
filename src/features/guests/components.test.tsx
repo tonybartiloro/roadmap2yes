@@ -1123,7 +1123,8 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Altro" }));
     const button = screen.getByRole("button", { name: /^Crea link per tutti/ });
     expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/I link sono scaduti/)).toBeTruthy();
+    // "Invia i link" gives the same reason.
+    expect(screen.getAllByText(/I link sono scaduti/).length).toBe(2);
   });
 
   it("without permission the states stay and the actions are hidden", async () => {
@@ -1151,6 +1152,87 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(within(section).getByText(/Ultima risposta: 5 gennaio, dall'invitato/)).toBeTruthy();
     expect(within(section).getByText("Invito: risponde con il gruppo Famiglia Rossi")).toBeTruthy();
     expect(within(section).getByRole("button", { name: "Apri link" })).toBeTruthy();
+  });
+
+  describe("R-07 couple tools (AC1-AC3, AC8, AC12, AC13)", () => {
+    it("the Presenze card counts the whole list and each number filters it", async () => {
+      const f = fixture();
+      renderRsvp(f, {
+        snapshot: snap({
+          links: [link({ groupId: "g1" })],
+          responses: [answer(f.mario.id, "yes"), answer(f.anna.id, "no")],
+        }),
+      });
+      const card = screen.getByRole("region", { name: "Presenze" });
+      expect(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeTruthy();
+      expect(
+        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+      ).toBeTruthy();
+      expect(within(card).queryByText("Non hai ancora mandato nessun link")).toBeNull();
+      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      expect(screen.getByTestId("guests-count").textContent).toBe("1 di 5 persone");
+      expect(screen.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeTruthy();
+      // The numbers do not follow the filter (D3).
+      expect(
+        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+      ).toBeTruthy();
+      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
+    });
+
+    it("'Mostra nell'elenco' of the dietary summary sets the preferences filter", async () => {
+      const f = fixture();
+      renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
+      await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+      expect(screen.getByText("1 persona su 1 con preferenze")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Mostra nell'elenco" }));
+      expect(
+        screen.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
+      ).toBeTruthy();
+      expect(screen.getByTestId("guests-count").textContent).toBe("1 di 5 persone");
+      expect(screen.getByTestId("diet-summary")).toBeTruthy();
+    });
+
+    it("with no link the card offers 'Invia i link', which opens the queue at step 1", async () => {
+      renderRsvp(fixture());
+      expect(screen.queryByRole("region", { name: "Presenze" })).toBeNull();
+      cleanup();
+      renderRsvp(fixture(), {});
+      expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
+      const dialog = await screen.findByRole("dialog", { name: "Invia i link" });
+      expect(
+        within(dialog).getByRole("button", { name: /^Crea i link mancanti \(4\)/ }),
+      ).toBeTruthy();
+    });
+
+    it("'Invia i link' is in Altro after 'Crea link per tutti', and off after the expiry", async () => {
+      renderRsvp(fixture(), { snapshot: snap({ expiresOn: "2026-12-31" }) });
+      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+      const send = screen.getByRole("button", { name: /^Invia i link/ }) as HTMLButtonElement;
+      expect(send.disabled).toBe(true);
+      expect(screen.getAllByText(/I link sono scaduti/).length).toBe(2);
+    });
+
+    it("read only: the card and the summary show, with no way to send", async () => {
+      renderRsvp(fixture(), { canWrite: false });
+      expect(screen.getByRole("region", { name: "Presenze" })).toBeTruthy();
+      expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Riepilogo alimentare" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Invia i link" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+      expect(screen.queryByRole("button", { name: /^Invia i link/ })).toBeNull();
+    });
+
+    it("the export says what the file holds, by whether the RSVP data was read (AC12)", async () => {
+      renderRsvp(fixture(), {});
+      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+      expect(screen.getByText(/Include presenze e preferenze alimentari/)).toBeTruthy();
+      cleanup();
+      renderRsvp(fixture());
+      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+      expect(screen.getByText(/Presenze non disponibili ora/)).toBeTruthy();
+    });
   });
 
   it("'Annulla importazione' says how many people stay (DES-28)", async () => {
