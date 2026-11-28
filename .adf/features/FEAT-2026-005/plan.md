@@ -56,7 +56,7 @@ Forme già in uso: dominio puro + test, RPC `SECURITY DEFINER` (P0001/42501), se
 | `rsvp_set_deadline(p_until date, p_expected_version int, p_now timestamptz default null) → jsonb` | null = toglie. Data < oggi (Europe/Rome di `p_now`) → `deadline_past`; versione diversa → `deadline_changed`. → `{version, responses_until}` |
 | `rsvp_dismiss_date_notice(p_chosen_at timestamptz) → jsonb` | Salva `date_notice_dismissed_for` solo se è uguale all'attuale `chosen_at` della data; altrimenti `date_changed` |
 
-- **`rsvp_status(p_now)`** (il parametro c'è già) aggiunge `responses_until`, `deadline_closed` (calcolato con `p_now`), `settings_version`, `wedding_date`, `date_chosen_at`, `date_notice_dismissed_for`. Le chiavi sono nuove, quindi il codice vecchio le ignora.
+- **`rsvp_status(p_now)`** (il parametro c'è già) aggiunge `responses_until`, `deadline_closed` (calcolato con `p_now`), `deadline_version` (gettone della scadenza, mosso solo da `rsvp_set_deadline`, REV-50/SEC-10), `wedding_date`, `date_chosen_at`, `date_notice_dismissed_for`. Le chiavi sono nuove, quindi il codice vecchio le ignora.
 - **Orologio (P11).** I test di AC14/BR9 fissano `answered_at` e `chosen_at`: in pgTAP via service role o col flag, in e2e con gli helper `setAnsweredAt`/`setDateChosenAt` di `seed.ts` (come `moveDate`). Le fixture usano date fisse del 2027 con `p_now`, oppure offset dal `now` del test; mai `now()` reale contro date fisse (REV-41).
 - **`rsvp_page`** aggiunge solo `deadline: {on, closed} | null` (AC10).
 - **`rsvp_submit`**: subito dopo la risoluzione del link, prima di validazione, limitatore e scritture, se le risposte sono chiuse restituisce `{ok:false, closed:true, deadline:{on, closed:true}, people}` (P4). Il resto è invariato.

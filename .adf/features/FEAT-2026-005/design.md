@@ -124,6 +124,7 @@ I messaggi che hai già mandato restano come sono: chi apre il link vede sempre 
 ```
 - Avvisi (`role="status"`, uno solo, vale il primo): "È dopo la data del matrimonio ({data})." · "I link scadono il {data}: vale quella data."
 - Oggi: nessuna conferma extra, solo la riga "Le risposte si chiudono stasera alle 23:59." (DES-76 in parte, brief). Data passata: errore sul campo "Questa data è già passata. Scegline una da oggi in poi." (stesso testo per `deadline_past` del server, a mezzanotte).
+- `deadline_invalid` (data oltre 3 anni o non valida): sul campo "Scegli una data entro i prossimi 3 anni." (REV-50 seguito, SEC-12)
 - `deadline_changed`: "Il tuo partner ha appena cambiato la scadenza: ora è il {data}. Controlla e salva di nuovo." con il campo aggiornato. "Togli la scadenza" solo se esiste; riuscito: toast "Scadenza tolta."; salvato: "Scadenza salvata." Errore generico: `role="alert"` "Non sono riuscito a salvare la scadenza. Riprova."; il foglio resta aperto. "Un attimo…" durante il salvataggio. Focus: all'apertura sul campo data; alla chiusura sull'apritore. Sola lettura: nessun foglio, solo la riga.
 
 ## 6. Avviso data (`DateNotice.tsx`) [PR2]
