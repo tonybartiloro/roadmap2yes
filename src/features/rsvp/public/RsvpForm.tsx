@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { LinkUnavailable } from "./LinkUnavailable";
 import { RsvpPersonCard } from "./RsvpPersonCard";
 import { RsvpSummary } from "./RsvpSummary";
-import { DATE_TBC, LOCATION_TBC, coupleNameList, coupleNames, coupleTitle } from "./format";
+import { RsvpClosed } from "./RsvpClosed";
+import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
+import { coupleNames, deadlineDayText } from "./format";
 import {
   IDLE,
   MESSAGES,
@@ -36,12 +38,15 @@ export function RsvpForm({
   couple,
   dateLabel,
   locationLabel,
+  deadlineOn = null,
   people: initialPeople,
 }: {
   action: RsvpAction;
   couple: [string | null, string | null];
   dateLabel: string;
   locationLabel: string;
+  /** "YYYY-MM-DD" of the last open day, or null: shows "Rispondi entro il ..." */
+  deadlineOn?: string | null;
   people: Person[];
 }) {
   const [serverState, formAction] = useActionState(action, IDLE);
@@ -76,6 +81,19 @@ export function RsvpForm({
   }, [errorKind, live]);
 
   if (state.status === "unavailable") return <LinkUnavailable moveFocus />;
+  // Closed while the form was open: nothing was saved, the whole page becomes the read-only view.
+  if (state.status === "closed") {
+    return (
+      <RsvpClosed
+        couple={couple}
+        dateLabel={dateLabel}
+        locationLabel={locationLabel}
+        people={state.people}
+        deadlineOn={state.deadlineOn}
+        refused
+      />
+    );
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,16 +134,13 @@ export function RsvpForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-[30px] leading-9">{coupleTitle(couple)}</h1>
-        <p>{dateLabel}</p>
-        <p>{locationLabel}</p>
-        {dateLabel === DATE_TBC || locationLabel === LOCATION_TBC ? (
-          <p className="text-muted-foreground mt-2">
-            Puoi rispondere adesso e cambiare quando vuoi.
+      <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel}>
+        {deadlineOn ? (
+          <p className="font-medium" data-testid="rsvp-deadline">
+            Rispondi entro il {deadlineDayText(deadlineOn)}.
           </p>
         ) : null}
-      </header>
+      </RsvpHeader>
       {known ? (
         <>
           <RsvpSummary
@@ -152,13 +167,7 @@ export function RsvpForm({
       ) : (
         form
       )}
-      <footer className="text-muted-foreground flex flex-col gap-2 text-sm">
-        <p>
-          Le risposte le vedono solo {label}, servono per organizzare il matrimonio; per farle
-          cancellare scrivi a {coupleNameList(couple).length === 2 ? "loro" : "chi ti ha invitato"}.
-        </p>
-        <p>Manca qualcuno o c&apos;è un nome sbagliato? Scrivi a chi ti ha invitato.</p>
-      </footer>
+      <RsvpFooter couple={couple} />
     </div>
   );
 }

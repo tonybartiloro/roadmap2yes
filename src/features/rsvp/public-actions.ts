@@ -42,6 +42,8 @@ export async function submitRsvp(
       return { status: "saved", people: result.people, changed: result.changedMeanwhile };
     case "neutral":
       return { status: "unavailable" };
+    case "closed":
+      return { status: "closed", people: result.people, deadlineOn: result.deadlineOn };
     case "blocked":
       return { status: "error", kind: "blocked", values: parsed.values };
     case "invalid":

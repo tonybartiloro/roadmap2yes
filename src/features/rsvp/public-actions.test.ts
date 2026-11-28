@@ -43,6 +43,15 @@ describe("submitRsvp", () => {
     });
   });
 
+  it("maps a refused late submit to the closed state with the saved people", async () => {
+    submit.mockResolvedValue({ state: "closed", deadlineOn: "2027-03-09", people: [] });
+    expect(await submitRsvp(TOKEN, IDLE, yes)).toEqual({
+      status: "closed",
+      people: [],
+      deadlineOn: "2027-03-09",
+    });
+  });
+
   it("never touches the DB for a malformed token or zero choices", async () => {
     expect(await submitRsvp("short", IDLE, yes)).toEqual({ status: "unavailable" });
     const none = await submitRsvp(TOKEN, IDLE, form([["p", A]]));

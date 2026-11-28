@@ -26,11 +26,18 @@ export type RsvpPerson = {
   answered_at: string | null;
 };
 
-/** Exactly the AC3 data; the theme id is the gate's business (proxy), not the page's. */
+/** The response deadline as the guest sees it: `on` = "YYYY-MM-DD" (Europe/Rome day, last open day). */
+export type RsvpDeadline = { on: string; closed: boolean };
+
+/**
+ * Exactly the AC3 data plus the deadline (AC10); the theme id is the gate's business (proxy), not the
+ * page's. `deadline` is null with no deadline AND on the old schema, which has no such key (P12).
+ */
 export type RsvpPageData = {
   couple: [string | null, string | null];
   date: string | null;
   location: { name: string; comune: string | null } | null;
+  deadline: RsvpDeadline | null;
   people: RsvpPerson[];
 };
 
@@ -52,6 +59,8 @@ export type PageResult =
 export type SubmitResult =
   | { state: "ok"; people: RsvpPerson[]; changedMeanwhile: string[] }
   | { state: "neutral" }
+  /** Responses are closed (AC11): nothing was written; `people` = what is saved. */
+  | { state: "closed"; deadlineOn: string; people: RsvpPerson[] }
   | { state: "blocked"; retryAfterSeconds: number }
   | { state: "invalid" }
   | { state: "retry" };
@@ -97,6 +106,17 @@ function pickPeople(raw: unknown): RsvpPerson[] | null {
   return people.every((p): p is RsvpPerson => p !== null) ? people : null;
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `undefined`/`null` = no deadline (null; old schema included); anything malformed = `undefined`. */
+function pickDeadline(raw: unknown): RsvpDeadline | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (!isObj(raw)) return undefined;
+  const { on, closed } = raw;
+  if (typeof on !== "string" || !DAY.test(on) || typeof closed !== "boolean") return undefined;
+  return { on, closed };
+}
+
 function pickPage(data: Obj): RsvpPageData | null {
   const people = pickPeople(data["people"]);
   const couple = data["couple"];
@@ -111,7 +131,9 @@ function pickPage(data: Obj): RsvpPageData | null {
     if (!isObj(loc) || typeof loc["name"] !== "string" || comune === undefined) return null;
     location = { name: loc["name"], comune };
   }
-  return { couple: [a, b], date, location, people };
+  const deadline = pickDeadline(data["deadline"]);
+  if (deadline === undefined) return null;
+  return { couple: [a, b], date, location, deadline, people };
 }
 
 function ipKeyFor(ip: string | null): string | null {
@@ -210,6 +232,12 @@ export async function rsvpSubmit(input: {
         people,
         changedMeanwhile: changed.filter((id): id is string => typeof id === "string"),
       };
+    }
+    if (data["closed"] === true) {
+      const deadline = pickDeadline(data["deadline"]);
+      const people = pickPeople(data["people"]);
+      if (!deadline || !people) return { state: "retry" };
+      return { state: "closed", deadlineOn: deadline.on, people };
     }
     if (data["blocked"] === true) {
       const seconds = Number(data["retry_after_seconds"]);

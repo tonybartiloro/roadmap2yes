@@ -32,6 +32,8 @@ export type RsvpFormState =
   | { status: "error"; kind: ErrorKind; values: FormValues }
   /** The server's saved state; `changed` = people whose answer was changed by someone else meanwhile. */
   | { status: "saved"; people: Person[]; changed: string[] }
+  /** The responses closed while the form was open: nothing saved, `people` = what is saved (AC11). */
+  | { status: "closed"; people: Person[]; deadlineOn: string }
   /** The link stopped working while the form was open: the whole page is replaced (DES-25). */
   | { status: "unavailable" };
 
