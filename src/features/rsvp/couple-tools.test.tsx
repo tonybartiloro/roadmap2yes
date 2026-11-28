@@ -226,21 +226,40 @@ describe("MarkPresenceDialog", () => {
     expect(options.duration).toBeGreaterThanOrEqual(10_000);
   });
 
-  it("a failure after some batches says how many were marked and keeps the dialog open", async () => {
+  it("a later batch failing rolls back the earlier ones: all or nothing", async () => {
+    const first = outcome(1000);
     actions.markPresenceAction
-      .mockResolvedValueOnce(outcome(1000))
+      .mockResolvedValueOnce(first)
       .mockResolvedValueOnce(fail("generic", "Non sono riuscito a salvare la presenza. Riprova."));
+    actions.restoreResponsesAction.mockResolvedValueOnce(ok({ restored: 1000, left: 0 }));
     const props = open(idsOf(2500), { responses: [] });
     await userEvent.click(screen.getByRole("radio", { name: "No" }));
     await userEvent.click(primary());
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Ne ho segnate 1000 su 2500. Ricarica la pagina e controlla.",
+        "Non ho segnato nessuno: qualcosa non ha funzionato. Riprova.",
       ),
     );
+    const items = actions.restoreResponsesAction.mock.calls[0]![0].items as { id: string }[];
+    expect(items.map((i) => i.id)).toEqual(first.data.changed.map((c) => c.id));
     expect(nav.refresh).toHaveBeenCalled();
     expect(props.onOpenChange).not.toHaveBeenCalled();
     expect(screen.queryByText(/Segno…/)).toBeNull(); // buttons are back
+  });
+
+  it("when the rollback cannot finish it says how many stayed marked", async () => {
+    actions.markPresenceAction
+      .mockResolvedValueOnce(outcome(1000))
+      .mockResolvedValueOnce(fail("generic"));
+    actions.restoreResponsesAction.mockResolvedValueOnce(fail("generic"));
+    open(idsOf(2500), { responses: [] });
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await userEvent.click(primary());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Ne sono rimaste segnate 1000 su 2500. Ricarica la pagina e controlla.",
+      ),
+    );
   });
 
   it("a first-batch failure shows the fixed message of the server", async () => {
@@ -300,7 +319,7 @@ describe("usePresenceActions: Annulla", () => {
     expect(nav.refresh).toHaveBeenCalledOnce();
   });
 
-  it("says 'Un attimo…' while it runs and ignores a second press", async () => {
+  it("says 'Ripristino…' while it runs and ignores a second press", async () => {
     const { options } = await markThenGrab(10);
     let release: (v: unknown) => void = () => {};
     actions.restoreResponsesAction.mockImplementation(
@@ -308,7 +327,7 @@ describe("usePresenceActions: Annulla", () => {
     );
     await press(options);
     const running = vi.mocked(toast).mock.calls.at(-1)!;
-    expect((running[1] as unknown as ToastOptions).action.label).toBe("Un attimo…");
+    expect((running[1] as unknown as ToastOptions).action.label).toBe("Ripristino…");
     expect((running[1] as unknown as ToastOptions).id).toBe(options.id);
     await press(options); // the first toast's button pressed again
     expect(actions.restoreResponsesAction).toHaveBeenCalledOnce();

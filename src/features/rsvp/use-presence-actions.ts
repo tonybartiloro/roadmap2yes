@@ -67,7 +67,7 @@ function undoneText(restored: number, left: number): string {
 /**
  * "Segna presenza" from the client (DES-90, PO-1): the people go to the server in batches of 1000
  * so `progress` can say "N di M"; the result is a toast with "Annulla" (>= 10 s) that restores in
- * chunks (`restoreChunks`), says "Un attimo…" while it runs and STOPS at the first chunk that
+ * chunks (`restoreChunks`), says "Ripristino…" while it runs and STOPS at the first chunk that
  * fails, telling how many came back. One `router.refresh()` at the end of each run.
  */
 export function usePresenceActions() {
@@ -87,7 +87,7 @@ export function usePresenceActions() {
       toast(message, {
         id,
         duration: Infinity,
-        action: { label: "Un attimo…", onClick: (event) => event.preventDefault() },
+        action: { label: "Ripristino…", onClick: (event) => event.preventDefault() },
       });
       let restored = 0;
       let left = 0;
@@ -130,6 +130,21 @@ export function usePresenceActions() {
     });
   }
 
+  /** Puts back what earlier batches wrote; resolves how many people are still marked. */
+  async function rollBack(changed: readonly MarkChanged[]): Promise<number> {
+    let restored = 0;
+    for (const chunk of restoreChunks(restoreItemsOf(changed))) {
+      try {
+        const result = await restoreResponsesAction({ items: chunk });
+        if (!result.ok) break;
+        restored += result.data.restored;
+      } catch {
+        break;
+      }
+    }
+    return changed.length - restored;
+  }
+
   /** Resolves true when every batch worked (the dialog closes), false after the error toast. */
   async function mark(ids: readonly string[], status: PresenceStatus | null): Promise<boolean> {
     if (running.current) return false;
@@ -151,12 +166,20 @@ export function usePresenceActions() {
           result = { ok: false, code: "network", message: NETWORK };
         }
         if (!result.ok) {
-          // Earlier batches stay saved (the server undoes only its own call): say how many.
-          toast.error(
-            done > 0
-              ? `Ne ho segnate ${changed.length} su ${total}. Ricarica la pagina e controlla.`
-              : result.message,
-          );
+          // All or nothing: the batches already saved are rolled back (the server undid its own call).
+          const remaining = changed.length > 0 ? await rollBack(changed) : 0;
+          if (result.code === "partial") toast.error(result.message);
+          else if (remaining > 0) {
+            toast.error(
+              `Ne sono rimaste segnate ${remaining} su ${total}. Ricarica la pagina e controlla.`,
+            );
+          } else {
+            toast.error(
+              done > 0
+                ? "Non ho segnato nessuno: qualcosa non ha funzionato. Riprova."
+                : result.message,
+            );
+          }
           if (done > 0 || result.code === "partial") router.refresh();
           return false;
         }
