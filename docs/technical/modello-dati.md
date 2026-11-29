@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è in otto migrazioni additive in `supabase/migrations/`:
+Il modello è in dieci migrazioni additive in `supabase/migrations/`:
 
 | File | Contenuto |
 |---|---|
@@ -9,6 +9,8 @@ Il modello è in otto migrazioni additive in `supabase/migrations/`:
 | `20261201300000_budget_notifications.sql` | Budget, pagamenti, preferenze e log delle notifiche, funzioni dei job |
 | `20261202100000_guests.sql` | Invitati, gruppi e tavoli; area di permessi `guests` con l'azione `delete`; RPC di famiglia e di massa (FEAT-2026-003, ADR-0002) |
 | `20261202200000_guests_import.sql` | Importazione in blocco (`import_guests`) e annullamento del lotto (`undo_guest_import`) |
+| `20261203100000_rsvp.sql` | Conferme di presenza con link personale: schema, regole in SQL, RPC della coppia (FEAT-2026-004, R-04, ADR-0003) |
+| `20261203200000_rsvp_public.sql` | Superficie pubblica dell'RSVP: limitatore e le tre RPC pubbliche, solo per `service_role` (FEAT-2026-004, R-04, ADR-0003) |
 | `20261204100000_rsvp_couple.sql` | Risposte della coppia, annulla con ripristino d'origine, scadenza delle risposte, chiusura della pagina pubblica (FEAT-2026-005, R-07) |
 | `20261205100000_location_costs.sql` | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08) |
 | `20261206100000_location_costs_per_unit.sql` | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09) |
