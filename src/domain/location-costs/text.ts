@@ -31,7 +31,7 @@ export function forPeopleText(p: People): string {
 export const SOURCE_TEXT: Record<EstimateSource, string> = {
   guest_list: "dalla lista invitati",
   rsvp_yes: "da chi ha detto sì",
-  manual: "scritti da voi",
+  manual: "scritti a mano",
 };
 
 /** "80 adulti, 10 bambini, 2 neonati · dalla lista invitati". */
