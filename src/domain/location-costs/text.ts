@@ -5,14 +5,24 @@ import type { CostItem, EstimateSource, People, PerPersonPrices } from "./types"
 const plural = (n: number, one: string, many: string): string =>
   `${groupThousands(String(n))} ${n === 1 ? one : many}`;
 
-const WHO: Record<LinePart["who"], readonly [string, string]> = {
+const WHO: Record<Exclude<LinePart["who"], "units">, readonly [string, string]> = {
   adults: ["adulto", "adulti"],
   children: ["bambino", "bambini"],
   infants: ["neonato", "neonati"],
 };
 
+/** "30 × € 40": the quantity names no unit (a plain number, grouped). */
+export const unitsText = (quantity: number, unitCents: number): string =>
+  `${groupThousands(String(quantity))} × ${formatEuroNb(unitCents)}`;
+
 const partText = (p: LinePart): string =>
-  `${plural(p.count, ...WHO[p.who])} × ${formatEuroNb(p.unitCents)}`;
+  p.who === "units"
+    ? unitsText(p.count, p.unitCents)
+    : `${plural(p.count, ...WHO[p.who])} × ${formatEuroNb(p.unitCents)}`;
+
+/** Shown when the chosen number has 0 people (AC4); costs not tied to the number still count. */
+export const NO_PEOPLE_MESSAGE =
+  "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.";
 
 /** "80 adulti, 10 bambini, 2 neonati". */
 export function peopleText(p: People): string {
@@ -82,8 +92,18 @@ export function pricesSummary(prices: PerPersonPrices): string {
 
 const SUMMARY_ITEMS = 3;
 
-function itemSummary(item: CostItem): string {
+/**
+ * One element of "Altri costi" as text, the single helper of the conflict dialog and "Confronta 2"
+ * (DES-3). "summary": "Ospiti solo al party 30 × € 40"; "compare": "Ospiti solo al party · 30 × € 40"
+ * (no "= total", D8). The other kinds read the same in both: "Open bar € 10 a persona (bambini € 5)".
+ * An optional extra ends with " (solo se lo vuoi)".
+ */
+export function itemText(item: CostItem, style: "summary" | "compare" = "summary"): string {
   const optional = item.included ? "" : " (solo se lo vuoi)";
+  if (item.kind === "per_unit") {
+    const sep = style === "compare" ? " · " : " ";
+    return `${item.name}${sep}${unitsText(item.quantity, item.amountCents)}${optional}`;
+  }
   if (item.kind === "one_off")
     return `${item.name} ${formatEuroNb(item.amountCents)} una volta sola${optional}`;
   const child =
@@ -94,7 +114,7 @@ function itemSummary(item: CostItem): string {
 /** Conflict summary: "3 costi: Open bar € 10 a persona (bambini € 5), …" (first three, then "…"). */
 export function itemsSummary(items: readonly CostItem[]): string {
   if (items.length === 0) return "Nessun costo";
-  const shown = items.slice(0, SUMMARY_ITEMS).map(itemSummary);
+  const shown = items.slice(0, SUMMARY_ITEMS).map((item) => itemText(item));
   if (items.length > SUMMARY_ITEMS) shown.push("…");
   return `${plural(items.length, "costo", "costi")}: ${shown.join(", ")}`;
 }

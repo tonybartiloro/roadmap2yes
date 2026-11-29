@@ -1,11 +1,13 @@
 import { MAX_CENTS } from "@/lib/money";
-import type { CostItem } from "./types";
+import { MAX_QUANTITY, type CostItem } from "./types";
 
 /**
  * Validation of `cost_items`, aligned with the DB check `private.cost_items_ok` (QA-10). The shared
  * case table `cost-items.cases.ts` is what both engines must agree on. Rules:
  * - an array of at most 30 elements with unique ids;
- * - each element has EXACTLY the keys id, name, kind, amountCents, childAmountCents, included;
+ * - each element has the keys id, name, kind, amountCents, childAmountCents, included, plus
+ *   `quantity`: required for `per_unit` (integer 0..9999, childAmountCents null), absent or null
+ *   for the other kinds (normalised to six keys on read; `toStoredItems` writes them as six);
  * - id: lowercase canonical uuid text (8-4-4-4-12);
  * - name: stored already trimmed (COST_NAME_TRIM_CHARS at both ends), 1..80 code points
  *   (`char_length` in PG, `[...s].length` here);
@@ -48,6 +50,10 @@ const KEYS = ["id", "name", "kind", "amountCents", "childAmountCents", "included
 export const isCents = (v: unknown): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= MAX_AMOUNT_CENTS;
 
+/** Quantity of a `per_unit` cost: an integer 0..MAX_QUANTITY (`^[0-9]{1,4}$` in the DB). */
+export const isQuantity = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_QUANTITY;
+
 export type CostItemIssue =
   | "not_array"
   | "too_many"
@@ -59,13 +65,17 @@ export type CostItemIssue =
   | "kind"
   | "amount"
   | "child_amount"
+  | "quantity"
   | "included";
 
 function parseItem(raw: unknown): CostItem | CostItemIssue {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "not_object";
   const o = raw as Record<string, unknown>;
   const keys = Object.keys(o);
-  if (keys.length !== KEYS.length || !KEYS.every((k) => keys.includes(k))) return "keys";
+  const hasQuantity = keys.includes("quantity");
+  if (keys.length !== KEYS.length + (hasQuantity ? 1 : 0) || !KEYS.every((k) => keys.includes(k))) {
+    return "keys";
+  }
   if (typeof o.id !== "string" || !UUID.test(o.id)) return "id";
   const name = o.name;
   if (
@@ -78,12 +88,26 @@ function parseItem(raw: unknown): CostItem | CostItemIssue {
   ) {
     return "name";
   }
-  if (o.kind !== "per_person" && o.kind !== "one_off") return "kind";
+  if (o.kind !== "per_person" && o.kind !== "one_off" && o.kind !== "per_unit") return "kind";
   if (!isCents(o.amountCents)) return "amount";
   const child = o.childAmountCents;
   if (child !== null && !isCents(child)) return "child_amount";
-  if (child !== null && o.kind === "one_off") return "child_amount";
+  if (child !== null && o.kind !== "per_person") return "child_amount";
   if (typeof o.included !== "boolean") return "included";
+  if (o.kind === "per_unit") {
+    if (!isQuantity(o.quantity)) return "quantity";
+    return {
+      id: o.id,
+      name,
+      kind: "per_unit",
+      amountCents: o.amountCents,
+      childAmountCents: null,
+      quantity: o.quantity,
+      included: o.included,
+    };
+  }
+  // The other kinds accept `quantity: null` (or no key) and normalise to six keys.
+  if (hasQuantity && o.quantity !== null) return "quantity";
   return {
     id: o.id,
     name,
@@ -112,6 +136,32 @@ export function validateCostItems(value: unknown): CostItemsResult {
     items.push(parsed);
   }
   return { ok: true, items };
+}
+
+/** One element as stored in the jsonb: six keys, seven (with `quantity`) for `per_unit`. */
+export interface StoredCostItem {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: CostItem["kind"];
+  readonly amountCents: number;
+  readonly childAmountCents: number | null;
+  readonly included: boolean;
+  readonly quantity?: number;
+}
+
+/** What is written to `cost_items`: exactly the keys of each kind, never extra ones. */
+export function toStoredItems(items: readonly CostItem[]): StoredCostItem[] {
+  return items.map((item): StoredCostItem => {
+    const base = {
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+      amountCents: item.amountCents,
+      childAmountCents: item.kind === "per_person" ? item.childAmountCents : null,
+      included: item.included,
+    };
+    return item.kind === "per_unit" ? { ...base, quantity: item.quantity } : base;
+  });
 }
 
 /**
