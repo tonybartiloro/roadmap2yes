@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { formatEuroBig, formatEuroNb } from "@/lib/money";
-import { hasTotal, sortByEstimate, withExtrasText, type Estimate } from "@/domain/location-costs";
+import {
+  fixedCents,
+  hasTotal,
+  sortByEstimate,
+  withExtrasText,
+  type Estimate,
+} from "@/domain/location-costs";
 import { computeFor, PeopleChange, type PeopleNames } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
 import type { OptionView } from "@/features/decisions/types";
@@ -12,15 +18,11 @@ interface Entry {
   estimate: Estimate;
 }
 
-/** One-off costs that count in the total, added up. */
-const oneOffTotal = (est: Estimate): bigint =>
-  est.lines.reduce((sum, l) => (l.kind === "one_off" ? sum + l.cents : sum), 0n);
-
 function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
   const { option, estimate: est } = entry;
   const { state } = est;
   const adult = option.pricePerPerson.adultCents;
-  const once = oneOffTotal(est);
+  const fixed = fixedCents(est);
   const extras = withExtrasText(est);
   return (
     <li className="border-border flex flex-col gap-0.5 border-t py-2 first:border-t-0">
@@ -48,7 +50,7 @@ function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
         <div className="text-muted-foreground flex flex-col text-sm tabular-nums">
           {extras ? <span>{extras}</span> : null}
           {adult !== null ? <span>Prezzo adulti {formatEuroNb(adult)}</span> : null}
-          {once > 0n ? <span>Una volta sola {formatEuroBig(once)}</span> : null}
+          {fixed > 0n ? <span>Costi fissi {formatEuroBig(fixed)}</span> : null}
           {state === "no_people" ? <span>Nessuna persona nel numero scelto</span> : null}
         </div>
       ) : state === "incomplete" ? (

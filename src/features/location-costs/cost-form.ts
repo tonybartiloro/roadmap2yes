@@ -1,22 +1,24 @@
 import {
   MAX_COST_ITEMS,
   MAX_COST_NAME_LENGTH,
+  MAX_QUANTITY,
+  NO_PEOPLE_MESSAGE,
   costNameLength,
-  normalizeCostName,
-  validateCostItems,
-  type CostItem,
-  type CostKind,
-  type PerPersonPrices,
-} from "@/domain/location-costs";
-import {
   forPeopleText,
   hasTotal,
+  isQuantity,
+  normalizeCostName,
   totalText,
+  unitsText,
+  validateCostItems,
   withExtrasText,
+  type CostItem,
+  type CostKind,
   type Estimate,
   type People,
+  type PerPersonPrices,
 } from "@/domain/location-costs";
-import { MONEY_ERROR_MESSAGE, formatCents, parseEuroToCents } from "@/lib/money";
+import { MONEY_ERROR_MESSAGE, formatCents, formatEuroBig, parseEuroToCents } from "@/lib/money";
 
 /** What the "Costi" section holds while the partner types: text as typed, one row per cost. */
 export interface CostRowForm {
@@ -26,6 +28,8 @@ export interface CostRowForm {
   kind: "" | CostKind;
   amount: string;
   childAmount: string;
+  /** Only for "A quantità": digits as typed. */
+  quantity: string;
   included: boolean;
 }
 
@@ -36,7 +40,7 @@ export interface CostsFormState {
   rows: CostRowForm[];
 }
 
-export type RowField = "name" | "kind" | "amount" | "childAmount";
+export type RowField = "name" | "kind" | "amount" | "childAmount" | "quantity";
 export type PriceField = "adult" | "child" | "infant";
 
 export interface CostsErrors {
@@ -64,6 +68,7 @@ export function costsToFormState(
       kind: item.kind,
       amount: centsText(item.amountCents),
       childAmount: centsText(item.childAmountCents),
+      quantity: item.kind === "per_unit" ? String(item.quantity) : "",
       included: item.included,
     })),
   };
@@ -90,8 +95,39 @@ export function newCostRow(): CostRowForm {
     kind: "",
     amount: "",
     childAmount: "",
+    quantity: "",
     included: true,
   };
+}
+
+/** Changing "Come si paga" keeps only the fields of the new kind (AC2); amount and name stay. */
+export function rowForKind(kind: CostKind): Partial<CostRowForm> {
+  if (kind === "per_person") return { kind, quantity: "" };
+  if (kind === "per_unit") return { kind, childAmount: "" };
+  return { kind, childAmount: "", quantity: "" };
+}
+
+const QUANTITY_EMPTY_ERROR = "Scrivi la quantità, ad esempio 30.";
+const QUANTITY_ERROR = `La quantità è un numero intero da 0 a ${MAX_QUANTITY}.`;
+
+/** `null` = blank, `undefined` = not a valid quantity, else the integer 0..9999. */
+function quantityOf(text: string): number | null | undefined {
+  const t = text.trim();
+  if (t === "") return null;
+  if (!/^[0-9]{1,4}$/.test(t)) return undefined;
+  const n = Number(t);
+  return isQuantity(n) ? n : undefined;
+}
+
+/** "30 × € 40 = € 1.200" once price and quantity of an "A quantità" row can be read, else `null`. */
+export function rowLiveText(row: CostRowForm): string | null {
+  if (row.kind !== "per_unit") return null;
+  const unit = cents(row.amount);
+  const quantity = quantityOf(row.quantity);
+  if (unit === null || unit === undefined || quantity === null || quantity === undefined) {
+    return null;
+  }
+  return `${unitsText(quantity, unit)} = ${formatEuroBig(BigInt(quantity) * BigInt(unit))}`;
 }
 
 const ROW_MONEY_ERROR = `${MONEY_ERROR_MESSAGE}.`;
@@ -136,18 +172,23 @@ export function parseCosts(state: CostsFormState): CostsParse {
     if (amount === undefined || amount === null) rowErrors.amount = ROW_MONEY_ERROR;
     const child = row.kind === "per_person" ? cents(row.childAmount) : null;
     if (child === undefined) rowErrors.childAmount = ROW_MONEY_ERROR;
+    const quantity = row.kind === "per_unit" ? quantityOf(row.quantity) : null;
+    if (row.kind === "per_unit" && quantity === null) rowErrors.quantity = QUANTITY_EMPTY_ERROR;
+    else if (quantity === undefined) rowErrors.quantity = QUANTITY_ERROR;
     if (Object.keys(rowErrors).length > 0) {
       errors.rows[row.id] = rowErrors;
       continue;
     }
-    items.push({
-      id: row.id,
-      name,
-      kind: row.kind as CostKind,
-      amountCents: amount as number,
-      childAmountCents: child as number | null,
-      included: row.included,
-    });
+    const base = { id: row.id, name, amountCents: amount as number, included: row.included };
+    items.push(
+      row.kind === "per_unit"
+        ? { ...base, kind: "per_unit", childAmountCents: null, quantity: quantity as number }
+        : {
+            ...base,
+            kind: row.kind as "per_person" | "one_off",
+            childAmountCents: child as number | null,
+          },
+    );
   }
 
   if (state.rows.length > MAX_COST_ITEMS) {
@@ -178,14 +219,17 @@ export function lenientCosts(state: CostsFormState): {
   for (const row of state.rows) {
     const amount = cents(row.amount);
     if (row.kind === "" || amount === null || amount === undefined) continue;
-    const child = row.kind === "per_person" ? value(row.childAmount) : null;
+    const base = { id: row.id, name: row.name, amountCents: amount, included: row.included };
+    if (row.kind === "per_unit") {
+      const quantity = quantityOf(row.quantity);
+      if (quantity === null || quantity === undefined) continue;
+      items.push({ ...base, kind: "per_unit", childAmountCents: null, quantity });
+      continue;
+    }
     items.push({
-      id: row.id,
-      name: row.name,
+      ...base,
       kind: row.kind,
-      amountCents: amount,
-      childAmountCents: child,
-      included: row.included,
+      childAmountCents: row.kind === "per_person" ? value(row.childAmount) : null,
     });
   }
   return {
@@ -218,7 +262,7 @@ export function liveTotalText(est: Estimate, people: People | null): string {
       const total = hasTotal(est) ? totalText(est) : null;
       const first =
         est.state === "no_people"
-          ? [total, "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola"]
+          ? [total, NO_PEOPLE_MESSAGE.replace(/\.$/, "")]
           : [total && forPeople ? `${total} ${forPeople}` : total];
       return [...first, extras].filter(Boolean).join(". ");
     }
