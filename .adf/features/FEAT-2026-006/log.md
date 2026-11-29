@@ -24,3 +24,12 @@
 ## Requirements stop (Gate A via roadmap) — 2026-11-29
 - Developer: per-person "Altri costi" need distinct adult and child prices; no "Costo indicativo" was ever entered (conversion stays defensive, no reminder); the estimate MUST be linked to the Budget (D12 → In, link defined by the team); date/season prices Out (D13); one PR (D15). Other proposals confirmed.
 - Standing authorization (this feature only): "ora vai via dritto fino in produzione" → the coordinator proceeds through Gate B, ready-to-release, Gate C, PR, merge to main (= production) and the additive migration without asking. Hooks, permission blocks and the never-commit rules (real guest data, secrets, `.env`) still apply; a destructive migration would still stop.
+
+## F2 plan — 2026-11-29
+- Architect wrote `plan.md` (5 steps, T1-T13, critical points: one additive migration `20261205100000_location_costs.sql` — price columns + `cost_items` jsonb on `decision_options`, `location_estimates` table, `location_estimate_counts()` aggregate RPC without guest rows/diet data, `budget_items.location_option_id` with one live item per location, guards; conversion as `private.convert_cost_cents()` behind a transaction flag; no new service or dependency; code rollback via Vercel, schema forward-only).
+- Release fact checked by the architect: the `production` environment has no required reviewers; `migrate.yml` runs on merge in parallel with the Vercel deploy (as in R-07 PR #10); docs saying "con approvazione" corrected in T13.
+- Challenge: QA (`reviews/f2-qa.md`, QA-1..12, 3 blocking: degraded proxy for the new schema, BigInt oracle/boundaries, BR7 proof), PO (`f2-product-owner.md`, PO-1..5), designer (`f2-designer.md`, DES-17..24; `design.md` final). Architect accepted all but DES-17 (partly) and DES-23 (follow-up).
+- Coordinator decisions under the standing authorization: design final before S3; stale-tab `cost_cents` window accepted; "Porta nel Budget" writes the confirmed amount; comment-only fix in `migrate.yml` kept.
+
+## Gate B — 2026-11-29
+- Approved by the coordinator under the developer's standing authorization ("ora vai via dritto fino in produzione"); covers routine git work, push, the PR and the merge to main (= production). Repository is public: fake data only.
