@@ -817,7 +817,7 @@ export function linkHost(link: string | null): string | null {
 
 /** "Open bar € 10 a persona (bambini € 5) (solo se lo vuoi)": one line of "Altri costi". */
 function costLine(item: CostItem): string {
-  return itemText(item, "summary");
+  return itemText(item, "compare");
 }
 
 /** Same rows for both options, key/value as in the cards (AC17). */

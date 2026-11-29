@@ -880,7 +880,7 @@ describe("comparisonRows (AC17)", () => {
       items: [
         "Open bar € 10 a persona (bambini € 5)",
         "Sala € 10 una volta sola (solo se lo vuoi)",
-        "Ospiti solo al party 30 × € 40",
+        "Ospiti solo al party · 30 × € 40",
       ],
     });
     expect(rows[6]!.cells).toEqual([
