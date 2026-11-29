@@ -25,6 +25,7 @@ vi.stubGlobal(
 import { OptionFormSheet, type OptionFormApi } from "@/features/decisions/OptionFormSheet";
 import type { OptionView } from "@/features/decisions/types";
 import { parseCosts, newCostRow, newUuid, EMPTY_COSTS, type CostsFormState } from "./cost-form";
+import { NBSP } from "@/lib/money";
 import { CostsSection } from "./CostsSection";
 import type { EstimateContext } from "./types";
 
@@ -532,14 +533,18 @@ describe("OptionFormSheet costs", () => {
     await user.click(screen.getByRole("button", { name: "Salva" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByText("Vedi cosa è cambiato"));
+    // The summaries use U+00A0 after "€" (DES-F1): compare them as the product writes them.
     const text = dialog.textContent ?? "";
+    const nb = (expected: string) => expected.replaceAll("€ ", `€${NBSP}`);
     expect(text).toContain("Prezzi a persona");
-    expect(text).toContain("Adulti € 95 · Bambini come gli adulti · Neonati gratis");
-    expect(text).toContain("Adulti € 120 · Bambini come gli adulti · Neonati € 0");
+    expect(text).toContain(nb("Adulti € 95 · Bambini come gli adulti · Neonati gratis"));
+    expect(text).toContain(nb("Adulti € 120 · Bambini come gli adulti · Neonati € 0"));
     expect(text).toContain("Altri costi");
-    expect(text).toContain("1 costo: Open bar € 10 a persona (bambini € 5)");
+    expect(text).toContain(nb("1 costo: Open bar € 10 a persona (bambini € 5)"));
     expect(text).toContain(
-      "3 costi: Open bar € 10 a persona (bambini € 5), Affitto sala € 2.000 una volta sola, Fuochi € 1.500 una volta sola (solo se lo vuoi)",
+      nb(
+        "3 costi: Open bar € 10 a persona (bambini € 5), Affitto sala € 2.000 una volta sola, Fuochi € 1.500 una volta sola (solo se lo vuoi)",
+      ),
     );
   });
 });
