@@ -1,0 +1,548 @@
+-- FEAT-2026-006 / T2: location costs. AC2, AC3, AC7, AC10, AC12, AC14, AC15; BR7; QA-3, QA-4, QA-6, QA-8,
+-- QA-10, QA-12 (f2-qa.md). Covers: cost_items_ok cases (copy of cost-items.cases.ts), prices and grants,
+-- costs only on location, history (field names only), deleted-option guard and restore, the BR7 conversion
+-- on old-style rows inserted here (same triggers as the migration), counts RPC, location_estimates, the
+-- Budget link (uniform error, immutability, one live item, no write from Scelte), and old-code patches.
+-- Security matrix (7 roles) is T4's. All names are FAKE.
+begin;
+select plan(185);
+
+-- Helpers ---------------------------------------------------------------------------------------
+create temp table ctx (k text primary key, v text);
+-- "{key}" in a SQL string is replaced with the registered value
+create function pg_temp.sub(p text) returns text language plpgsql as $$
+declare r record;
+begin
+  for r in select * from ctx loop p := replace(p, '{' || r.k || '}', r.v); end loop;
+  return p;
+end $$;
+create function pg_temp.login_as(p_who text) returns void language plpgsql as $$
+begin
+  if p_who = 'anon' then perform tests.login_anon();
+  else perform tests.login((select v::uuid from ctx where k = 'u_' || p_who)); end if;
+end $$;
+-- Runs a statement as a user (f, f2, fam, pl, st, anon); role and claims are reset, errors re-raised.
+create function pg_temp.run(p_sql text, p_who text default 'f') returns void language plpgsql as $$
+declare v_sql text := pg_temp.sub(p_sql);
+begin
+  perform pg_temp.login_as(p_who);
+  begin
+    execute v_sql;
+  exception when others then
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claim.sub', '', true);
+    raise;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+-- Same, for a query returning one jsonb value.
+create function pg_temp.c(p_sql text, p_who text default 'f') returns jsonb language plpgsql as $$
+declare v_sql text := pg_temp.sub(p_sql); v jsonb;
+begin
+  perform pg_temp.login_as(p_who);
+  begin
+    execute v_sql into v;
+  exception when others then
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claim.sub', '', true);
+    raise;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  return v;
+end $$;
+-- One cost with overridable parts
+create function pg_temp.it(
+  p_id text default '11111111-1111-4111-8111-111111111111', p_name text default 'Catering',
+  p_kind text default 'per_person', p_amount jsonb default '1000', p_child jsonb default 'null',
+  p_included jsonb default 'true') returns jsonb language sql as $$
+  select jsonb_build_object('id', p_id, 'name', p_name, 'kind', p_kind, 'amountCents', p_amount,
+    'childAmountCents', p_child, 'included', p_included) $$;
+-- n valid costs with distinct ids and 80-char names
+create function pg_temp.many(n int) returns jsonb language sql as $$
+  select coalesce(jsonb_agg(pg_temp.it(gen_random_uuid()::text, repeat('x', 79) || (i % 10)::text, 'one_off', to_jsonb(100000000000::bigint))), '[]'::jsonb)
+  from generate_series(1, n) i $$;
+
+-- 1. cost_items_ok: the shared cases (QA-10) --------------------------------------------------------
+-- COPY of src/domain/location-costs/cost-items.cases.ts (T3): keep the two tables aligned. Rules in both:
+-- exactly six keys; id = lowercase uuid text; name 1..80 code points, no leading/trailing whitespace of
+-- JS trim (NBSP, tab, newline, ...); amounts integer JSON numbers 0..1e11 (100.0 and "100" refused);
+-- childAmountCents null or (per_person and an amount); included boolean; at most 30, distinct ids.
+create temp table cc (n serial, label text, j jsonb, expected boolean);
+-- Items below are the exact `json` of each case (non-ASCII as \u escapes); the lists of 30/31 items and the
+-- 80/81 emoji names are built in SQL with the same content as the TS helpers (many(n), repeat).
+insert into cc (label, j, expected)
+select 'ts: ' || label, j::jsonb, case when label = 'amount written 1e2' then true else expected end
+from (values
+  ('empty array', $j$[]$j$, true),
+  ('per person with child amount', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500'))::text, true),
+  ('per person, child amount null', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar'))::text, true),
+  ('one off', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'one_off'))::text, true),
+  ('optional extra', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500', 'false'))::text, true),
+  ('amount 0 is a price', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '0', '0'))::text, true),
+  ('amount at the cap 1e11', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '100000000000', '100000000000'))::text, true),
+  ('id with lowercase hex letters', jsonb_build_array(pg_temp.it('abcdef01-0000-4000-8000-00000000000a', 'Open bar'))::text, true),
+  ('two items, distinct ids', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"Open bar","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true},{"id":"00000000-0000-4000-8000-000000000002","name":"Fuochi","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true}]$j$, true),
+  ('exactly 30 items', (select jsonb_agg(pg_temp.it('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'), 'Open bar', 'per_person', '1000', '500')) from generate_series(1, 30) i)::text, true),
+  ('name of 1 character', jsonb_build_array(pg_temp.it(p_name => 'a'))::text, true),
+  ('name of 80 characters', jsonb_build_array(pg_temp.it(p_name => repeat('a', 80)))::text, true),
+  ('name of 80 emoji (160 UTF-16 units)', jsonb_build_array(pg_temp.it(p_name => repeat('😀', 80)))::text, true),
+  ('name of 16 ZWJ family emoji (80 code points)', jsonb_build_array(pg_temp.it(p_name => repeat('👨' || E'‍' || '👩' || E'‍' || '👧', 16)))::text, true),
+  ('NBSP inside the name', jsonb_build_array(pg_temp.it(p_name => E'Open bar'))::text, true),
+  ('newline and tab inside the name', jsonb_build_array(pg_temp.it(p_name => E'Open\nbar\tx'))::text, true),
+  ('cost_items is an object', $j${"a":1}$j$, false),
+  ('cost_items is null', $j$null$j$, false),
+  ('cost_items is a string', $j$"[]"$j$, false),
+  ('31 items', (select jsonb_agg(pg_temp.it('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'), 'Open bar', 'per_person', '1000', '500')) from generate_series(1, 31) i)::text, false),
+  ('null element', $j$[null]$j$, false),
+  ('element is an array', $j$[[]]$j$, false),
+  ('element is a string', $j$["Open bar"]$j$, false),
+  ('duplicate ids', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"Open bar","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true},{"id":"00000000-0000-4000-8000-000000000001","name":"Altro","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true}]$j$, false),
+  ('id is not a uuid', jsonb_build_array(pg_temp.it('not-a-uuid'))::text, false),
+  ('id in uppercase', jsonb_build_array(pg_temp.it('ABCDEF01-0000-4000-8000-00000000000A'))::text, false),
+  ('id without hyphens', jsonb_build_array(pg_temp.it('00000000000040008000000000000001'))::text, false),
+  ('id is a number', jsonb_build_array(pg_temp.it() || '{"id": 1}')::text, false),
+  ('unknown extra key', jsonb_build_array(pg_temp.it() || '{"note": "x"}')::text, false),
+  ('missing key childAmountCents', jsonb_build_array(pg_temp.it() - 'childAmountCents')::text, false),
+  ('missing key included', jsonb_build_array(pg_temp.it() - 'included')::text, false),
+  ('name of 81 characters', jsonb_build_array(pg_temp.it(p_name => repeat('a', 81)))::text, false),
+  ('name of 81 emoji', jsonb_build_array(pg_temp.it(p_name => repeat('😀', 81)))::text, false),
+  ('empty name', jsonb_build_array(pg_temp.it(p_name => ''))::text, false),
+  ('name of only spaces', jsonb_build_array(pg_temp.it(p_name => '   '))::text, false),
+  ('name of only NBSP', jsonb_build_array(pg_temp.it(p_name => E'  '))::text, false),
+  ('name of only tab and newline', jsonb_build_array(pg_temp.it(p_name => E'\t\n'))::text, false),
+  ('name with leading space (stored untrimmed)', jsonb_build_array(pg_temp.it(p_name => ' Open bar'))::text, false),
+  ('name with trailing NBSP (stored untrimmed)', jsonb_build_array(pg_temp.it(p_name => E'Open bar '))::text, false),
+  ('name with trailing newline (stored untrimmed)', jsonb_build_array(pg_temp.it(p_name => E'Open bar\n'))::text, false),
+  ('name 80 characters plus a trailing space', jsonb_build_array(pg_temp.it(p_name => repeat('a', 80) || ' '))::text, false),
+  ('name is a number', jsonb_build_array(pg_temp.it() || '{"name": 5}')::text, false),
+  ('name is null', jsonb_build_array(pg_temp.it() || '{"name": null}')::text, false),
+  ('kind unknown', jsonb_build_array(pg_temp.it(p_kind => 'per_head'))::text, false),
+  ('kind in another case', jsonb_build_array(pg_temp.it(p_kind => 'One_Off'))::text, false),
+  ('amount negative', jsonb_build_array(pg_temp.it(p_amount => '-1'))::text, false),
+  ('amount over the cap (1e11 + 1)', jsonb_build_array(pg_temp.it(p_amount => '100000000001'))::text, false),
+  ('amount is a float 100.5', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":100.5,"childAmountCents":null,"included":true}]$j$, false),
+  ('amount written 100.0', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":100.0,"childAmountCents":null,"included":true}]$j$, false),
+  -- sqlOnly in the TS list: jsonb normalises 1e2 to the number 100, so PostgreSQL cannot tell it from 100
+  -- and accepts it (expected true below); the app never sends it (JSON.parse gives the integer 100)
+  ('amount written 1e2', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":1e2,"childAmountCents":null,"included":true}]$j$, false),
+  ('amount is a string', jsonb_build_array(pg_temp.it(p_amount => '"100"'))::text, false),
+  ('amount is null', jsonb_build_array(pg_temp.it(p_amount => 'null'))::text, false),
+  ('amount is a boolean', jsonb_build_array(pg_temp.it(p_amount => 'true'))::text, false),
+  ('child amount negative', jsonb_build_array(pg_temp.it(p_child => '-1'))::text, false),
+  ('child amount over the cap', jsonb_build_array(pg_temp.it(p_child => '100000000001'))::text, false),
+  ('child amount is a float', jsonb_build_array(pg_temp.it(p_child => '0.5'))::text, false),
+  ('child amount is a string', jsonb_build_array(pg_temp.it(p_child => '"5"'))::text, false),
+  ('child amount on a one_off', jsonb_build_array(pg_temp.it(p_kind => 'one_off', p_child => '500'))::text, false),
+  ('included is a string', jsonb_build_array(pg_temp.it(p_included => '"true"'))::text, false),
+  ('included is a number', jsonb_build_array(pg_temp.it(p_included => '1'))::text, false),
+  ('included is null', jsonb_build_array(pg_temp.it(p_included => 'null'))::text, false)
+) as t (label, j, expected);
+select is(private.cost_items_ok(j), expected, 'cost_items_ok: ' || label) from cc order by n;
+select is(private.cost_items_ok(null), false, 'cost_items_ok: SQL null refused');
+
+-- 2. Fixtures -----------------------------------------------------------------------------------
+select * from tests.make_wedding('lc1') \gset w1_
+select * from tests.make_wedding('lc2') \gset w2_
+select tests.make_user('lc.family@example.test') as fam \gset
+select tests.make_user('lc.planner@example.test') as pl \gset
+select tests.make_user('lc.stranger@example.test') as st \gset
+insert into public.memberships (wedding_id, user_id, role)
+values (:'w1_wedding'::uuid, :'fam'::uuid, 'family'), (:'w1_wedding'::uuid, :'pl'::uuid, 'planner');
+-- the planner gets Budget (read and write) but nothing on decisions or guests: the QA-4 probe
+insert into private.role_permissions (role, area, action)
+values ('planner', 'budget', 'read'), ('planner', 'budget', 'write');
+insert into ctx values ('u_f', :'w1_founder'), ('u_f2', :'w2_founder'), ('u_fam', :'fam'), ('u_pl', :'pl'),
+  ('u_st', :'st'), ('w1', :'w1_wedding'), ('w2', :'w2_wedding');
+select private.ensure_decisions(:'w1_wedding'::uuid);
+select private.ensure_decisions(:'w2_wedding'::uuid);
+select id as ll from public.decisions where wedding_id = :'w1_wedding'::uuid and key = 'location' \gset
+select id as dd from public.decisions where wedding_id = :'w1_wedding'::uuid and key = 'date' \gset
+select id as ll2 from public.decisions where wedding_id = :'w2_wedding'::uuid and key = 'location' \gset
+insert into ctx values ('ll', :'ll'), ('dd', :'dd'), ('ll2', :'ll2');
+
+-- 3. Grants and columns (AC15, old code keeps working) ---------------------------------------------
+select ok(has_column_privilege('authenticated', 'public.decision_options', 'cost_cents', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.decision_options', 'cost_cents', 'INSERT'),
+  'cost_cents keeps its insert and update grants (old code)');
+select ok(has_column_privilege('authenticated', 'public.decision_options', 'cost_items', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.decision_options', 'price_adult_cents', 'INSERT')
+  and has_column_privilege('authenticated', 'public.decision_options', 'price_child_cents', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.decision_options', 'price_infant_cents', 'UPDATE'),
+  'the four new columns are grantable by insert and update');
+select ok(not has_column_privilege('anon', 'public.decision_options', 'cost_items', 'SELECT'),
+  'anon reads nothing of decision_options');
+select ok(has_column_privilege('authenticated', 'public.budget_items', 'location_option_id', 'INSERT')
+  and not has_column_privilege('authenticated', 'public.budget_items', 'location_option_id', 'UPDATE'),
+  'location_option_id: insert yes, update no');
+select ok(not has_table_privilege('authenticated', 'public.location_estimates', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.location_estimates', 'TRUNCATE')
+  and not has_table_privilege('anon', 'public.location_estimates', 'SELECT'),
+  'location_estimates: no delete for anybody, nothing for anon');
+select ok(has_function_privilege('authenticated', 'public.location_estimate_counts()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.location_estimate_counts()', 'EXECUTE'),
+  'location_estimate_counts: authenticated only');
+select ok(not has_function_privilege('authenticated', 'private.convert_cost_cents()', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.convert_cost_cents()', 'EXECUTE'),
+  'convert_cost_cents: no EXECUTE for the API');
+
+-- 4. Prices and costs: writes, checks, costs only on location (AC2, AC15) ----------------------------
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, price_adult_cents, price_child_cents, cost_items)
+  values ('{ll}', '{w1}', 'Villa Finta', 10000, 5000,
+    '[{"id":"11111111-1111-4111-8111-111111111111","name":"Catering","kind":"per_person","amountCents":1000,"childAmountCents":null,"included":true}]')
+$q$)$t$, 'a partner inserts a location with prices and costs through the API');
+select id as oa from public.decision_options where title = 'Villa Finta' \gset
+insert into ctx values ('oa', :'oa');
+select is((select price_adult_cents || '/' || price_child_cents || '/' || coalesce(price_infant_cents::text, 'null')
+  from public.decision_options where id = :'oa'), '10000/5000/null', 'prices stored, infant price empty = null');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, price_adult_cents) values ('{dd}', '{w1}', 'Data con prezzo', 100)
+$q$)$t$, 'P0001', 'costs_location_only', 'a price on a non-location decision is refused');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, cost_items) values ('{dd}', '{w1}', 'Data con costi',
+    '[{"id":"11111111-1111-4111-8111-111111111111","name":"Catering","kind":"one_off","amountCents":1,"childAmountCents":null,"included":true}]')
+$q$)$t$, 'P0001', 'costs_location_only', 'costs on a non-location decision are refused');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, price_adult_cents, cost_items) values ('{dd}', '{w1}', 'Data pulita', null, '[]')
+$q$)$t$, 'empty prices and empty costs are fine on any decision');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set price_infant_cents = 5 where title = 'Data pulita'
+$q$)$t$, 'P0001', 'costs_location_only', 'an update that adds a price to a non-location option is refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set price_adult_cents = 100000000001 where id = '{oa}'
+$q$)$t$, '23514', null, 'price above 1e11 refused by the database');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set price_child_cents = -1 where id = '{oa}'
+$q$)$t$, '23514', null, 'negative price refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '[{"id":"11111111-1111-4111-8111-111111111111","name":"x","kind":"one_off","amountCents":1,"childAmountCents":null,"included":true,"extra":1}]'
+  where id = '{oa}'
+$q$)$t$, '23514', null, 'an unknown key in a cost is refused by the database (direct PostgREST path)');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '[{"id":"11111111-1111-4111-8111-111111111111","name":"x","kind":"one_off","amountCents":100.0,"childAmountCents":null,"included":true}]'
+  where id = '{oa}'
+$q$)$t$, '23514', null, 'a float amount is refused by the database');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '{}' where id = '{oa}'
+$q$)$t$, '23514', null, 'cost_items must be an array');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = null where id = '{oa}'
+$q$)$t$, '23502', null, 'cost_items is not null');
+select is((select jsonb_array_length(cost_items) from public.decision_options where id = :'oa'), 1,
+  'refused writes left the costs as they were');
+select pg_temp.many(31)::text as big31 \gset
+insert into ctx values ('big31', :'big31');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '{big31}'::jsonb where id = '{oa}'
+$q$)$t$, '23514', null, 'more than 30 costs refused');
+
+-- 5. History (AC14, QA-8) ------------------------------------------------------------------------------
+select count(*) as ev0 from public.decision_events where option_id = :'oa' and kind = 'option_updated' \gset
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set price_adult_cents = 12000 where id = '{oa}'$q$)$t$,
+  'change the adult price');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'oa' and kind = 'option_updated'
+  order by id desc limit 1), '["per_person_prices"]'::jsonb, 'the event names per_person_prices, no amounts');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set price_adult_cents = 12000, price_child_cents = 5000 where id = '{oa}'$q$)$t$,
+  'save the same prices again');
+select is((select count(*)::int from public.decision_events where option_id = :'oa' and kind = 'option_updated'), :ev0 + 1,
+  'unchanged prices write no event');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set price_infant_cents = 0 where id = '{oa}'$q$)$t$,
+  'infant price from empty to 0');
+select is((select count(*)::int from public.decision_events where option_id = :'oa' and kind = 'option_updated'), :ev0 + 2,
+  'null to 0 is a change');
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '[{"id":"11111111-1111-4111-8111-111111111111","name":"Catering","kind":"per_person","amountCents":1500,"childAmountCents":null,"included":true}]'
+  where id = '{oa}'
+$q$)$t$, 'change a cost amount');
+select is((select payload from public.decision_events where option_id = :'oa' and kind = 'option_updated' order by id desc limit 1),
+  '{"fields": ["cost_items"]}'::jsonb, 'the event names cost_items and carries no name or amount');
+select pg_temp.many(30)::text as big \gset
+insert into ctx values ('big', :'big');
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set title = 'Villa Finta 2', notes = 'una nota', price_child_cents = 1, cost_items = '{big}'::jsonb
+  where id = '{oa}'
+$q$)$t$, 'change many fields and 30 costs together');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'oa' and kind = 'option_updated'
+  order by id desc limit 1), '["title", "notes", "per_person_prices", "cost_items"]'::jsonb, 'all the changed field names, in order');
+select ok((select octet_length(payload::text) < 4000 and payload::text !~ 'xxxx'
+  from public.decision_events where option_id = :'oa' and kind = 'option_updated' order by id desc limit 1),
+  'the payload stays small and holds no cost name');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]', cost_cents = 777 where id = '{oa}'$q$)$t$,
+  'old code patch: cost_cents (plus emptying the costs)');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'oa' and kind = 'option_updated'
+  order by id desc limit 1), '["cost_cents", "cost_items"]'::jsonb, 'the old cost_cents field is still recorded');
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '{big}'::jsonb where id = '{oa}'$q$)$t$, 'costs back to 30');
+-- old code on a location with costs: only cost_cents in the patch -> costs intact, version bumps
+select version as v_old from public.decision_options where id = :'oa' \gset
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set title = title, cost_cents = 888 where id = '{oa}'$q$)$t$,
+  'old-style patch (title and cost_cents only)');
+select is((select jsonb_array_length(cost_items) from public.decision_options where id = :'oa'), 30, 'the costs are intact after the old patch');
+select is((select version from public.decision_options where id = :'oa'), :v_old + 1, 'and the version went up');
+select is((select cost_cents from public.decision_options where id = :'oa'), 888::bigint, 'cost_cents still written by old code');
+
+-- 6. BR7 conversion on old-style rows (QA-6, option B) --------------------------------------------------
+-- Old-style rows: only cost_cents, no cost_items (what the old code inserted); the function runs through
+-- the same triggers as in the migration.
+insert into public.decision_options (decision_id, wedding_id, title, cost_cents) values
+  (:'ll'::uuid, :'w1_wedding'::uuid, 'Leg zero', 0),
+  (:'ll'::uuid, :'w1_wedding'::uuid, 'Leg 123456', 123456),
+  (:'ll'::uuid, :'w1_wedding'::uuid, 'Leg deleted', 5000),
+  (:'ll'::uuid, :'w1_wedding'::uuid, 'Leg null', null),
+  (:'dd'::uuid, :'w1_wedding'::uuid, 'Leg date', 999);
+insert into public.decision_options (decision_id, wedding_id, title, cost_cents, cost_items)
+values (:'ll'::uuid, :'w1_wedding'::uuid, 'Leg already', 777,
+  '[{"id":"22222222-2222-4222-8222-222222222222","name":"Gia fatto","kind":"one_off","amountCents":1,"childAmountCents":null,"included":false}]');
+update public.decision_options set deleted_at = now() where title = 'Leg deleted';
+select count(*)::int as eligible from public.decision_options o join public.decisions d on d.id = o.decision_id
+  where d.type = 'location' and o.cost_cents is not null and o.cost_items = '[]'::jsonb \gset
+select count(*)::int as ev1 from public.decision_events \gset
+select version as ver_l123 from public.decision_options where title = 'Leg 123456' \gset
+select version as ver_ldel from public.decision_options where title = 'Leg deleted' \gset
+select version as ver_lnull from public.decision_options where title = 'Leg null' \gset
+select private.convert_cost_cents() as conv1 \gset
+select is(:conv1, :eligible, 'convert_cost_cents returns the rows converted (location, cost_cents set, no costs)');
+select ok(:eligible >= 3, 'at least the three old-style location rows of this test were eligible');
+select is((select jsonb_array_length(cost_items) from public.decision_options where title = 'Leg 123456') = 1
+  and (select cost_items -> 0 ->> 'name' from public.decision_options where title = 'Leg 123456') = 'Costo indicativo'
+  and (select cost_items -> 0 ->> 'kind' from public.decision_options where title = 'Leg 123456') = 'one_off'
+  and (select (cost_items -> 0 ->> 'amountCents')::bigint from public.decision_options where title = 'Leg 123456') = 123456
+  and (select (cost_items -> 0 ->> 'included')::boolean from public.decision_options where title = 'Leg 123456')
+  and (select jsonb_typeof(cost_items -> 0 -> 'childAmountCents') from public.decision_options where title = 'Leg 123456') = 'null',
+  true, 'one counted one-off cost "Costo indicativo" with the same amount');
+select is((select (cost_items -> 0 ->> 'amountCents')::bigint from public.decision_options where title = 'Leg zero'), 0::bigint,
+  'cost_cents 0 is converted too (0 is not empty)');
+select is((select jsonb_array_length(cost_items) from public.decision_options where title = 'Leg deleted'), 1,
+  'a deleted option is converted too');
+select isnt((select deleted_at from public.decision_options where title = 'Leg deleted'), null, 'and stays deleted');
+select is((select cost_cents from public.decision_options where title = 'Leg 123456'), 123456::bigint, 'cost_cents is left intact');
+select is((select version from public.decision_options where title = 'Leg 123456'), :ver_l123 + 1, 'the version goes up (an open sheet gets the conflict)');
+select is((select version from public.decision_options where title = 'Leg deleted'), :ver_ldel + 1, 'also for the deleted option');
+select is((select version from public.decision_options where title = 'Leg null'), :ver_lnull, 'a row without cost_cents is not touched');
+select is((select cost_items -> 0 ->> 'name' from public.decision_options where title = 'Leg already'), 'Gia fatto',
+  'an option that already has costs is not touched');
+select is((select cost_items from public.decision_options where title = 'Leg date'), '[]'::jsonb,
+  'a non-location option is not touched');
+select is((select count(*)::int from public.decision_events), :ev1, 'no history event is written by the conversion');
+select is(current_setting('r2y.cost_convert'), 'off', 'the transaction flag is lowered again');
+select is(private.convert_cost_cents(), 0, 'a second run converts nothing (idempotent)');
+select is((select version from public.decision_options where title = 'Leg 123456'), :ver_l123 + 1, 'and bumps nothing');
+select is((select count(*)::int from public.decision_events), :ev1, 'and still writes no event');
+select throws_ok($t$select pg_temp.run($q$select private.convert_cost_cents()$q$)$t$, '42501', null,
+  'the API cannot call the conversion');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set title = 'x' where title = 'Leg deleted'$q$)$t$,
+  'P0001', 'option_deleted', 'with the flag lowered a deleted option is protected again');
+
+-- 7. Deleted options: no edits except restore (AC15, QA-12) --------------------------------------------
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where id = '{oa}'$q$)$t$,
+  'delete a location option');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set title = 'Cambiato' where id = '{oa}'$q$)$t$,
+  'P0001', 'option_deleted', 'a deleted option title cannot change');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set price_adult_cents = 1 where id = '{oa}'$q$)$t$,
+  'P0001', 'option_deleted', 'nor its prices');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]' where id = '{oa}'$q$)$t$,
+  'P0001', 'option_deleted', 'nor its costs');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_cents = 5 where id = '{oa}'$q$)$t$,
+  'P0001', 'option_deleted', 'nor cost_cents (old code)');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set notes = 'n', pros = '{a}' where id = '{oa}'$q$)$t$,
+  'P0001', 'option_deleted', 'nor notes or pros');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set title = title where id = '{oa}'$q$)$t$,
+  'a write that changes no business field is let through');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null, title = 'Villa Ripristinata', price_adult_cents = 20000 where id = '{oa}'$q$)$t$,
+  'restore together with a change is allowed (QA-12)');
+select is((select title || '/' || price_adult_cents || '/' || (deleted_at is null)::text from public.decision_options where id = :'oa'),
+  'Villa Ripristinata/20000/true', 'the option is restored with the change');
+select is((select (payload ->> 'restored')::boolean from public.decision_events where option_id = :'oa' and kind = 'option_added'
+  order by id desc limit 1), true, 'the restore is in the history as before');
+
+-- 8. The chosen location and the Budget link (D12, AC10, AC12, QA-4) -----------------------------------
+insert into public.decision_options (decision_id, wedding_id, title) values (:'ll2'::uuid, :'w2_wedding'::uuid, 'Villa Altrui');
+select id as ow2 from public.decision_options where title = 'Villa Altrui' \gset
+update public.decision_options set status = 'chosen' where id = :'ow2'::uuid;
+select id as odate from public.decision_options where title = 'Data pulita' \gset
+update public.decision_options set status = 'chosen' where id = :'odate'::uuid;
+insert into public.budget_categories (wedding_id, name) values (:'w1_wedding'::uuid, 'Location') returning id as cat1 \gset
+insert into ctx values ('ow2', :'ow2'), ('odate', :'odate'), ('cat1', :'cat1');
+-- a candidate that will be discarded: 'Leg zero' (now live), deleted later for QA-12
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'Location: Villa', 100, '{oa}')$q$)$t$, 'P0001', 'location_not_chosen',
+  'a candidate location cannot be linked');
+select lives_ok($t$select pg_temp.run($q$select public.choose_option('{ll}', '{oa}')$q$)$t$, 'choose the location');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'x', 100, gen_random_uuid())$q$)$t$, 'P0001', 'location_not_chosen',
+  'a missing option gives location_not_chosen');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'x', 100, '{ow2}')$q$)$t$, 'P0001', 'location_not_chosen',
+  'an option of another wedding gives the same error (no leak)');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'x', 100, '{odate}')$q$)$t$, 'P0001', 'location_not_chosen',
+  'an option of a non-location decision gives the same error');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  select '{w1}', '{cat1}', 'x', 100, id from public.decision_options where title = 'Leg 123456'$q$)$t$, 'P0001', 'location_not_chosen',
+  'a discarded option gives the same error');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'x', 100, '{oa}')$q$, 'pl')$t$, 'P0001', 'location_not_chosen',
+  'budget/write without decisions/read gets the same error, not a probe of the option');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'x', 100, '{oa}')$q$, 'fam')$t$, 'P0001', 'location_not_chosen',
+  'a family user linking gets the same uniform error (the trigger runs before RLS)');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents)
+  values ('{w1}', '{cat1}', 'x', 100)$q$, 'fam')$t$, '42501', null,
+  'a family user cannot insert a budget item at all');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'Location: Villa', 4200000, '{oa}')$q$)$t$, 'the partner links the chosen location');
+select id as it1 from public.budget_items where description = 'Location: Villa' \gset
+insert into ctx values ('it1', :'it1');
+select is((select location_option_id from public.budget_items where id = :'it1'::uuid), :'oa'::uuid, 'the link is stored');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'Doppia', 100, '{oa}')$q$)$t$, '23505', null, 'a second live item for the same location is refused (23505)');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents) values ('{w1}', '{cat1}', 'Senza link', 100)$q$)$t$,
+  'old code: an item without the link is inserted as before');
+select throws_ok($t$select pg_temp.run($q$update public.budget_items set location_option_id = null where id = '{it1}'$q$)$t$,
+  '42501', null, 'the link cannot be updated through the API');
+select throws_ok(format($$update public.budget_items set location_option_id = null where id = %L$$, :'it1'),
+  '23000', 'immutable_column', 'the link is immutable even for the owner (guard)');
+select lives_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = now() where id = '{it1}'$q$)$t$, 'delete the linked item');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
+  values ('{w1}', '{cat1}', 'Location: di nuovo', 4300000, '{oa}')$q$)$t$, 'after deleting the item the location can be brought again');
+select throws_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = null where id = '{it1}'$q$)$t$,
+  '23505', null, 'restoring the old item while another is live fails with 23505 (Annulla)');
+select id as it2 from public.budget_items where description = 'Location: di nuovo' \gset
+insert into ctx values ('it2', :'it2');
+select lives_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = now() where id = '{it2}'$q$)$t$, 'delete the second item');
+select lives_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = null where id = '{it1}'$q$)$t$,
+  'Annulla restores the first item and its link');
+select is((select location_option_id from public.budget_items where id = :'it1'::uuid), :'oa'::uuid, 'with the link');
+
+-- Scelte never writes the Budget (BR6, PO-2): reopen, delete and restore leave items and categories alone
+select string_agg(id::text || ':' || version || ':' || planned_cents || ':' || (deleted_at is null)::text, ',' order by id) as snap0
+  from public.budget_items where wedding_id = :'w1_wedding'::uuid \gset
+select count(*)::int as cats0 from public.budget_categories where wedding_id = :'w1_wedding'::uuid \gset
+select count(*)::int as aud0 from public.audit_log where wedding_id = :'w1_wedding'::uuid and table_name in ('budget_items', 'budget_categories') \gset
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where title = 'Leg zero'$q$)$t$,
+  'delete a discarded option while the decision is taken');
+select lives_ok($t$select pg_temp.run($q$select public.reopen_decision('{ll}', 'Ripensiamoci')$q$)$t$,
+  'reopen the decision (a deleted discarded option gets status candidate, QA-12)');
+select is((select status || ':' || (deleted_at is not null)::text from public.decision_options where title = 'Leg zero'),
+  'candidate:true', 'the deleted option went back to candidate and stayed deleted');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where id = '{oa}'$q$)$t$,
+  'delete the formerly chosen location');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null where id = '{oa}'$q$)$t$, 'restore it');
+select is((select string_agg(id::text || ':' || version || ':' || planned_cents || ':' || (deleted_at is null)::text, ',' order by id)
+  from public.budget_items where wedding_id = :'w1_wedding'::uuid), :'snap0', 'no budget item was touched by choose, reopen, delete or restore');
+select is((select count(*)::int from public.budget_categories where wedding_id = :'w1_wedding'::uuid), :cats0,
+  'no budget category was created or changed');
+select is((select count(*)::int from public.audit_log where wedding_id = :'w1_wedding'::uuid and table_name in ('budget_items', 'budget_categories')),
+  :aud0, 'and the budget audit has no new row');
+
+-- 9. location_estimate_counts (AC3, AC7, QA-3) ----------------------------------------------------------
+-- W1: live 3 adults, 2 children, 1 infant; answers: adult yes/no/none, child yes/none, infant yes; two deleted
+-- guests (an adult with a yes and a child) that count nowhere.
+insert into public.guests (id, wedding_id, first_name, category, deleted_at) values
+  ('a1000000-0000-4000-8000-000000000001', :'w1_wedding'::uuid, 'Ada', 'adult', null),
+  ('a1000000-0000-4000-8000-000000000002', :'w1_wedding'::uuid, 'Bea', 'adult', null),
+  ('a1000000-0000-4000-8000-000000000003', :'w1_wedding'::uuid, 'Cleo', 'adult', null),
+  ('a1000000-0000-4000-8000-000000000004', :'w1_wedding'::uuid, 'Dino', 'child', null),
+  ('a1000000-0000-4000-8000-000000000005', :'w1_wedding'::uuid, 'Elia', 'child', null),
+  ('a1000000-0000-4000-8000-000000000006', :'w1_wedding'::uuid, 'Fede', 'infant', null),
+  ('a1000000-0000-4000-8000-000000000007', :'w1_wedding'::uuid, 'Gina', 'adult', now()),
+  ('a1000000-0000-4000-8000-000000000008', :'w1_wedding'::uuid, 'Hugo', 'child', now());
+insert into public.rsvp_responses (id, wedding_id, status) values
+  ('a1000000-0000-4000-8000-000000000001', :'w1_wedding'::uuid, 'yes'),
+  ('a1000000-0000-4000-8000-000000000002', :'w1_wedding'::uuid, 'no'),
+  ('a1000000-0000-4000-8000-000000000004', :'w1_wedding'::uuid, 'yes'),
+  ('a1000000-0000-4000-8000-000000000006', :'w1_wedding'::uuid, 'yes'),
+  ('a1000000-0000-4000-8000-000000000007', :'w1_wedding'::uuid, 'yes'),
+  ('a1000000-0000-4000-8000-000000000008', :'w1_wedding'::uuid, 'yes');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f'),
+  '{"guestList": {"adult": 3, "child": 2, "infant": 1}, "yes": {"adult": 1, "child": 1, "infant": 1}}'::jsonb,
+  'counts: live people per category, and only the live "yes" ones');
+select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::jsonb, 'family (no guests/read) gets null');
+select is(pg_temp.c('select public.location_estimate_counts()', 'pl'), null::jsonb, 'planner without guests/read gets null');
+select is(pg_temp.c('select public.location_estimate_counts()', 'st'), null::jsonb, 'a user without any wedding gets null');
+select throws_ok($t$select pg_temp.run($q$select public.location_estimate_counts()$q$, 'anon')$t$, '42501', null, 'anon cannot call it');
+select is(jsonb_typeof(pg_temp.c('select public.location_estimate_counts()', 'f')), 'object', 'the result is aggregates only (one object)');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.c('select public.location_estimate_counts()', 'f')) k),
+  array['guestList', 'yes'], 'with exactly the two keys');
+-- W2: 1200 live people (700 adults, 300 children, 200 infants), 600 "yes" (350/150/100), some "no", 50 deleted
+-- adults with a yes: more than 1000 rows, nothing truncated, no leak between weddings.
+insert into public.guests (id, wedding_id, first_name, category)
+  select ('b2000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, :'w2_wedding'::uuid, 'Bulk' || n,
+    case when n <= 700 then 'adult' when n <= 1000 then 'child' else 'infant' end
+  from generate_series(1, 1200) n;
+insert into public.guests (id, wedding_id, first_name, category, deleted_at)
+  select ('b3000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, :'w2_wedding'::uuid, 'Gone' || n, 'adult', now()
+  from generate_series(1, 50) n;
+insert into public.rsvp_responses (id, wedding_id, status)
+  select g.id, g.wedding_id, case when substr(g.first_name, 1, 4) = 'Bulk' and right(g.first_name, 1) in ('0', '2', '4', '6', '8') then 'yes' else
+      case when substr(g.first_name, 1, 4) = 'Bulk' and right(g.first_name, 1) = '5' then 'no' else 'yes' end end
+  from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Gone%';
+insert into public.rsvp_responses (id, wedding_id, status)
+  select g.id, g.wedding_id, case when substr(g.first_name, 5)::int % 2 = 0 then 'yes' else 'no' end
+  from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Bulk%' and substr(g.first_name, 5)::int % 5 in (0, 2, 4, 6, 8, 1, 3);
+select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'guestList',
+  '{"adult": 700, "child": 300, "infant": 200}'::jsonb, 'W2: 1200 live people counted, deleted ones excluded');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'yes',
+  (select jsonb_build_object(
+    'adult', count(*) filter (where g.category = 'adult' and r.status = 'yes'),
+    'child', count(*) filter (where g.category = 'child' and r.status = 'yes'),
+    'infant', count(*) filter (where g.category = 'infant' and r.status = 'yes'))
+   from public.guests g join public.rsvp_responses r on r.id = g.id
+   where g.wedding_id = :'w2_wedding'::uuid and g.deleted_at is null),
+  'W2: the yes counts equal an independent count over more than 1000 rows');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList' ->> 'adult', '3',
+  'W1 is unaffected by W2 (isolation)');
+
+-- 10. location_estimates (AC3, ARC-5) -------------------------------------------------------------------
+select count(*)::int as ev2 from public.decision_events where wedding_id = :'w1_wedding'::uuid \gset
+select lives_ok($t$select pg_temp.run($q$insert into public.location_estimates (wedding_id, source) values ('{w1}', 'guest_list')$q$)$t$,
+  'a partner creates the estimate setting');
+select lives_ok($t$select pg_temp.run($q$
+  update public.location_estimates set source = 'manual', manual_adults = 80, manual_children = 10, manual_infants = 2 where wedding_id = '{w1}'$q$)$t$,
+  'manual numbers');
+select lives_ok($t$select pg_temp.run($q$update public.location_estimates set source = 'rsvp_yes' where wedding_id = '{w1}'$q$)$t$,
+  'another source');
+select is((select manual_adults || '/' || manual_children || '/' || manual_infants || '/' || source || '/' || version
+  from public.location_estimates where wedding_id = :'w1_wedding'::uuid), '80/10/2/rsvp_yes/3',
+  'the manual numbers are kept when the source changes (BR5); the version counts the saves');
+select throws_ok($t$select pg_temp.run($q$update public.location_estimates set manual_adults = 10000 where wedding_id = '{w1}'$q$)$t$,
+  '23514', null, 'more than 9999 people refused');
+select throws_ok($t$select pg_temp.run($q$update public.location_estimates set manual_infants = -1 where wedding_id = '{w1}'$q$)$t$,
+  '23514', null, 'negative people refused');
+select throws_ok($t$select pg_temp.run($q$update public.location_estimates set source = 'whatever' where wedding_id = '{w1}'$q$)$t$,
+  '23514', null, 'unknown source refused');
+select throws_ok($t$select pg_temp.run($q$delete from public.location_estimates where wedding_id = '{w1}'$q$)$t$,
+  '42501', null, 'nobody deletes the setting');
+select throws_ok($t$select pg_temp.run($q$insert into public.location_estimates (wedding_id, source) values ('{w1}', 'manual')$q$, 'fam')$t$,
+  '42501', null, 'family cannot write it');
+select throws_ok($t$select pg_temp.run($q$insert into public.location_estimates (wedding_id, source) values ('{w2}', 'manual')$q$, 'st')$t$,
+  '42501', null, 'a stranger cannot write it');
+select is(pg_temp.c('select to_jsonb(count(*)) from public.location_estimates', 'fam'), '0'::jsonb, 'family reads nothing');
+select is(pg_temp.c('select to_jsonb(count(*)) from public.location_estimates', 'f2'), '0'::jsonb, 'another wedding reads nothing');
+select is(pg_temp.c('select to_jsonb(count(*)) from public.location_estimates', 'f'), '1'::jsonb, 'the partner reads the row');
+select throws_ok($t$select pg_temp.run($q$select count(*) from public.location_estimates$q$, 'anon')$t$, '42501', null, 'anon cannot read it');
+select is((select count(*)::int from public.decision_events where wedding_id = :'w1_wedding'::uuid), :ev2,
+  'the setting writes nothing in the decision history (AC14)');
+select is((select count(*)::int from public.audit_log where table_name = 'location_estimates' and wedding_id = :'w1_wedding'::uuid), 3,
+  'but it is in the audit log (1 insert + 2 updates)');
+
+select * from finish();
+rollback;
