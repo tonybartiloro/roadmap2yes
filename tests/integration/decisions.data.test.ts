@@ -540,10 +540,10 @@ describe("Scelte data layer", () => {
       const current = stale.conflict.current!;
       expect(current["pricePerPerson"]).toEqual({ ...prices, adultCents: 10_000 });
       expect(formatConflictValue("pricePerPerson", current["pricePerPerson"])).toBe(
-        "Adulti € 100 · Bambini come gli adulti · Neonati gratis",
+        "Adulti €\u00a0100 · Bambini come gli adulti · Neonati gratis",
       );
       expect(formatConflictValue("costItems", current["costItems"])).toBe(
-        "1 costo: Open bar secretissimo € 12,34 a persona (bambini € 5)",
+        "1 costo: Open bar secretissimo €\u00a012,34 a persona (bambini €\u00a05)",
       );
       expect(current).not.toHaveProperty("costCents");
     });

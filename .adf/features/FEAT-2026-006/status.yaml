@@ -17,7 +17,7 @@ environments:
   staging: pending           # pending | deployed <date> | not-applicable
   production: pending
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/11"
   brief: ""
   plan: ""
   docs_functional: "docs/functional/scelte.md, docs/functional/budget.md, docs/functional/esportazione.md"
