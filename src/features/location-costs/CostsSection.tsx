@@ -66,6 +66,13 @@ export function CostsSection({
   const [announce, setAnnounce] = useState("");
   const [shown, setShown] = useState<LiveCosts>(() => lenientCosts(state));
 
+  // Rows whose kind changed since `errors` was produced: their old errors no longer apply (DES-1).
+  const [dropped, setDropped] = useState<{ of: CostsErrors; ids: readonly string[] }>({
+    of: errors,
+    ids: [],
+  });
+  const droppedIds = dropped.of === errors ? dropped.ids : [];
+
   const live = useMemo(() => lenientCosts(state), [state]);
   // Live total: after 800 ms without typing, or at once on blur (see `onBlurCapture`).
   useEffect(() => {
@@ -181,8 +188,13 @@ export function CostsSection({
                 uid={uid}
                 row={row}
                 index={index}
-                errors={errors.rows[row.id] ?? {}}
-                onChange={(patch) => setRow(row.id, patch)}
+                errors={droppedIds.includes(row.id) ? {} : (errors.rows[row.id] ?? {})}
+                onChange={(patch) => {
+                  if (patch.kind !== undefined && !droppedIds.includes(row.id)) {
+                    setDropped({ of: errors, ids: [...droppedIds, row.id] });
+                  }
+                  setRow(row.id, patch);
+                }}
                 onRemove={() => remove(index)}
               />
             ))}

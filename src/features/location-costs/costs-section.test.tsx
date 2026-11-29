@@ -738,6 +738,26 @@ describe("OptionFormSheet costs", () => {
     expect(props.api.updateOption).not.toHaveBeenCalled();
   });
 
+  it("changing a row's kind drops that row's old errors (DES-1)", async () => {
+    const user = userEvent.setup();
+    renderSheet({ option: option({ costItems: [] }) });
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    const item = within(screen.getByTestId("cost-list")).getByRole("listitem");
+    await user.type(within(item).getByLabelText("Nome"), "Ospiti");
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    await user.type(within(item).getByLabelText("Prezzo unitario"), "40");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(within(item).getByText("Scrivi la quantità, ad esempio 30.")).toBeTruthy();
+
+    await user.click(within(item).getByRole("radio", { name: "A persona" }));
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    expect(within(item).queryByText("Scrivi la quantità, ad esempio 30.")).toBeNull();
+    expect(within(item).getByLabelText("Quantità").getAttribute("aria-invalid")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(within(item).getByText("Scrivi la quantità, ad esempio 30.")).toBeTruthy();
+  });
+
   it("invalid_costs keeps the sheet open with what was written", async () => {
     const user = userEvent.setup();
     const updateOption = vi.fn().mockResolvedValue({
