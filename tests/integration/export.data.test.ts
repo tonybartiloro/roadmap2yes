@@ -349,7 +349,18 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       childAmountCents: null,
       included: false,
     },
+    {
+      id: "00000000-0000-4000-8000-0000000000c3",
+      name: "Sedie",
+      kind: "per_unit",
+      amountCents: 500,
+      childAmountCents: null,
+      quantity: 120,
+      included: true,
+    },
   ];
+  /** What the export writes: `quantity` on every item, null for the old kinds (AC9). */
+  const exported = costItems.map((c) => ({ quantity: null, ...c }));
   let w: TestWedding;
   let kept: string;
   let gone: string;
@@ -381,6 +392,7 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
         price_adult_cents: 9000,
         price_child_cents: 4500,
         cost_items: costItems,
+        cost_items_writer: 2, // the BR2 guard: this sheet carries a per_unit
         cost_cents: 123400,
       })
       .in("id", [kept, gone]);
@@ -458,7 +470,7 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       const o = doc.decisionOptions.find((x) => x.id === id)!;
       expect(o.deleted).toBe(deleted);
       expect(o.pricePerPerson).toEqual({ adultCents: 9000, childCents: 4500, infantCents: null });
-      expect(o.costItems).toEqual(costItems);
+      expect(o.costItems).toEqual(exported);
       expect(o.costCents).toBe(123400); // historical value, untouched
     }
     expect(doc.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBe(kept);
@@ -540,14 +552,14 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       failing({ ...ALL, options: false, estimate: false }, "42703"),
     );
     expect(onlyLinks.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBeNull();
-    expect(onlyLinks.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(costItems);
+    expect(onlyLinks.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(exported);
     expect(onlyLinks.locationEstimate).not.toBeNull();
 
     const onlyEstimate = await exportDoc(
       failing({ ...ALL, options: false, links: false }, "42P01"),
     );
     expect(onlyEstimate.locationEstimate).toBeNull();
-    expect(onlyEstimate.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(costItems);
+    expect(onlyEstimate.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(exported);
     expect(onlyEstimate.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBe(kept);
   });
 
@@ -569,7 +581,7 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
     }
   });
 
-  it("copies the stored cost items as they are, even ones the app would not parse", async () => {
+  it("copies the stored cost items, even ones the app would not parse, adding only quantity", async () => {
     const stored = [{ id: "x", name: "Vecchio", kind: "boh", amountCents: 1 }];
     const db = {
       from: (table: string) => {
@@ -603,6 +615,8 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       rpc: w.founderClient.rpc.bind(w.founderClient),
     } as unknown as typeof w.founderClient;
     const doc = await exportDoc(db);
-    expect(doc.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(stored);
+    expect(doc.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(
+      stored.map((s) => ({ ...s, quantity: null })),
+    );
   });
 });

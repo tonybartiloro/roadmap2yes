@@ -170,6 +170,13 @@ function guestsCsvOf(input: ExportInput): string {
   return guestsToCsv(input.guests, input.guestGroups, { a: nameOf("A"), b: nameOf("B") }, rsvp);
 }
 
+/** Every cost item carries `quantity`: the stored integer, or null (old kinds, R-08 rows) (AC9). */
+function withQuantity(item: unknown): unknown {
+  if (!item || typeof item !== "object") return item;
+  const q = (item as { quantity?: unknown }).quantity;
+  return { ...item, quantity: typeof q === "number" && Number.isInteger(q) ? q : null };
+}
+
 /** JSON document with every wedding datum (plan §10). `now` only stamps `exportedAt`. */
 export function buildExportJson(input: ExportInput, now: Date): string {
   const optionById = new Map(input.decisionOptions.map((o) => [o.id, o]));
@@ -192,7 +199,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
   const decisionOptions = input.decisionOptions.map((o) => ({
     ...o,
     pricePerPerson: o.pricePerPerson ?? { adultCents: null, childCents: null, infantCents: null },
-    costItems: o.costItems ?? [],
+    costItems: (o.costItems ?? []).map(withQuantity),
   }));
   const budgetItems = input.budgetItems.map((i) => ({
     ...i,
