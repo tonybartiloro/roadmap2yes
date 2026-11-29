@@ -14,6 +14,9 @@
 --     new.cost_items_writer < 2 -> P0001 `cost_items_outdated`: the statement aborts, nothing is written, the
 --     version does not move. The new code sends cost_items_writer = 2 only when its sheet showed a per_unit.
 --     The trigger then always stores 1 (the handshake is per write, never kept).
+--   * The guard applies to EVERY writer, service_role and plain SQL included: a seed or helper that drops a
+--     per_unit must send cost_items_writer = 2. A 7-key per_person/one_off with `quantity: null` is valid but
+--     is hidden by the R-08 reader and NOT guarded: only the new code writes (six keys); nothing may write it.
 
 -- One cost: the six keys, plus `quantity` for per_unit (and an optional null one for the other kinds).
 create or replace function private.cost_item_ok(e jsonb)

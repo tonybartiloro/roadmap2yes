@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(255);
+select plan(256);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -691,7 +691,12 @@ select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost
   'G7: and a per_unit can be added');
 
 -- G9: a member without decisions/write cannot touch the row, handshake or not (RLS, as today)
+-- family gets decisions/read only here (REV-1): it can SEE the row but not write it. Removed right after, so
+-- the earlier "family has no decisions/read" assertions stay as they are.
+insert into private.role_permissions (role, area, action) values ('family', 'decisions', 'read');
 select version as g9v from public.decision_options where id = :'og' \gset
+select is(pg_temp.c($$select to_jsonb(count(*)) from public.decision_options where id = '{og}'$$, 'fam'), '1'::jsonb,
+  'G9: the read-only member sees the row');
 select lives_ok($t$select pg_temp.run($q$
   update public.decision_options set cost_items = '{lq}'::jsonb, cost_items_writer = 2 where id = '{og}'$q$, 'fam')$t$,
   'G9: the family update matches no row');
@@ -700,6 +705,7 @@ select is((select version || '/' || (cost_items = pg_temp.cx('lpq') or jsonb_pat
 select throws_ok($t$select pg_temp.run($q$
   update public.decision_options set cost_items_writer = 2 where id = '{og}'$q$, 'anon')$t$, '42501', null,
   'G9: anon is refused');
+delete from private.role_permissions where role = 'family' and area = 'decisions' and action = 'read';
 
 -- Old validator (R-08): the same update on a per_unit list is a 23514, in a subtransaction that is rolled back
 create function pg_temp.old_validator_probe() returns text language plpgsql as $$
