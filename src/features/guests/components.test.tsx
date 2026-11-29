@@ -655,7 +655,7 @@ describe("family (AC5)", () => {
     actions.createFamilyAction.mockResolvedValue(ok({ groupId: "g", guestIds: ["a", "b"] }));
     renderScreen();
     await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
-    await userEvent.click(screen.getByRole("button", { name: "Una famiglia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Un gruppo" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Nome del gruppo" }),
       "Famiglia Rossi",
@@ -666,7 +666,7 @@ describe("family (AC5)", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Nome (persona 1)" }), "Mario");
     await userEvent.type(screen.getByRole("textbox", { name: "Nome (persona 2)" }), "Luca");
     await userEvent.selectOptions(screen.getByLabelText("Tipo (persona 2)"), "child");
-    await userEvent.click(screen.getByRole("button", { name: "Salva la famiglia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salva il gruppo" }));
     await waitFor(() => expect(actions.createFamilyAction).toHaveBeenCalled());
     expect(actions.createFamilyAction).toHaveBeenCalledWith({
       name: "Famiglia Rossi",

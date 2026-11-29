@@ -1,6 +1,6 @@
 # Conferme di presenza
 
-Ogni famiglia o gruppo di invitati può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi a mano, con Copia link, Condividi o WhatsApp, anche uno dopo l'altro dalla coda **Invia i link**. Finché le email sono spente, è l'unico modo per far arrivare il link. Le risposte le vedi in Invitati, persona per persona, e a colpo d'occhio nella scheda **Presenze**.
+Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi a mano, con Copia link, Condividi o WhatsApp, anche uno dopo l'altro dalla coda **Invia i link**. Finché le email sono spente, è l'unico modo per far arrivare il link. Le risposte le vedi in Invitati, persona per persona, e a colpo d'occhio nella scheda **Presenze**.
 
 ## Cosa vede l'invitato
 
@@ -147,3 +147,4 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-11-28 | FEAT-2026-004 | Prima stesura: pagina dell'invitato, link e stati in Invitati, modalità del gruppo, scadenza, dati e privacy |
 | 2026-11-28 | FEAT-2026-005 | PR1: coda "Invia i link", scheda Presenze e riepilogo alimentare in Invitati, CSV con presenza e preferenze; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte scritte dalla coppia con Annulla, Segna presenza, scadenza delle risposte (23:59), avviso data; pagina chiusa in sola lettura; voci di "Non c'è ancora" non più vere tolte |
+| 2026-11-29 | FEAT-2026-008 | "Gruppo" al posto di "famiglia o gruppo" (R-13) |

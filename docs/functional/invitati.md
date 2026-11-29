@@ -1,6 +1,6 @@
 # Invitati
 
-La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, raggruppati per famiglia o per gruppo. Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
+La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, raggruppati in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
 
 ## Riepilogo
 
@@ -13,7 +13,7 @@ In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 
 
 ## Aggiungere una persona
 
-Tocca **+ Aggiungi** in basso a destra e scegli **Una persona** oppure **Una famiglia**.
+Tocca **+ Aggiungi** in basso a destra e scegli **Una persona** oppure **Un gruppo**.
 
 Per una persona compili:
 
@@ -31,9 +31,9 @@ Se esiste già una persona con lo stesso nome e cognome compare un avviso, per e
 
 Per modificare una persona tocca la sua riga. Il modulo è lo stesso, con **Elimina** in fondo. Se nel frattempo l'altro partner ha cambiato la stessa persona, compare il dialogo di conflitto: l'app non sovrascrive in silenzio quello che ha cambiato lui.
 
-## Famiglie e gruppi
+## Gruppi
 
-**Una famiglia** (o **Nuova famiglia**) crea il gruppo e le sue persone in un solo salvataggio:
+**Un gruppo** apre **Nuovo gruppo**, che crea il gruppo e le sue persone in un solo salvataggio:
 
 1. dai un nome al gruppo, per esempio "Famiglia Rossi";
 2. scegli il lato una volta sola;
@@ -166,3 +166,4 @@ Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati de
 | 2026-11-28 | FEAT-2026-004 | Presenze e link per persona e gruppo; Annulla importazione non tocca chi ha risposto o ha un link; Elimina definitivamente cancella risposte e link |
 | 2026-11-28 | FEAT-2026-005 | PR1: scheda Presenze, filtri Risposte, riepilogo alimentare, coda Invia i link; CSV con presenza e preferenze alimentari, ignorate all'importazione |
 | 2026-11-28 | FEAT-2026-005 | PR2: Segna presenza e Assegna… nella barra della selezione; riga della scadenza e avviso data nella scheda; risposta a mano dal foglio |
+| 2026-11-29 | FEAT-2026-008 | "Una famiglia" diventa "Un gruppo": una sola parola per i gruppi di invitati (R-13) |
