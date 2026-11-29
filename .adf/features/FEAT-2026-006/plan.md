@@ -204,5 +204,6 @@ La PR porta l'etichetta `e2e-full`. Il progetto `time` non serve: non c'è logic
 | Date | Change | Why | Approved by |
 |---|---|---|---|
 | 2026-11-29 | Round F2: conversione richiamabile (P8); errore uniforme nel trigger del collegamento e `decisions/read`; `canBring`/`estimateChanged` per stato; seed solo senza categorie; avviso a due posti con conferma; sonda solo su "tabella assente"; forma dell'esportazione (P9); test plan su QA-1..12; T1 fatto | QA-1..12, PO-1..5, DES-17..22, DES-24 | coordinatore (D16) |
+| 2026-11-29 | F3 S1: `private.cost_items_ok(jsonb)` eseguibile da `authenticated` (unica funzione privata negli oracoli), perché il CHECK su una tabella scritta direttamente dall'API richiede EXECUTE; validatore puro DEFINER senza accesso ai dati. `1e2` in `cost_items` accettato dal DB (jsonb lo normalizza a 100); il client non può produrlo (JSON di JS scrive 100), quindi nessuna divergenza reale (REV-4). `linkState(item, option, est?)` con stima facoltativa per lo stato "stima cambiata". `core_schema.test.sql` aggiornato da T2, `qa_cross_wedding.test.sql` da T4 | T2, T3 | coordinatore (D16) |
 
 ## Outcome

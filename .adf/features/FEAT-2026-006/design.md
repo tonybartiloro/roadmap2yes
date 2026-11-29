@@ -65,6 +65,9 @@ Gruppo di scelta: "La lista invitati (80 adulti, 10 bambini, 2 neonati)", "Chi h
 | Totale | "Totale stimato € 9.600" · "per 92 persone" · "Con gli extra a scelta: € 13.000" |
 | Calcolo | "80 adulti × € 95 = € 7.600" · "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" · "Affitto sala · una volta sola · € 2.000" · "Fuochi · solo se lo vuoi · € 1.500" |
 | Composizione | "80 adulti, 10 bambini, 2 neonati · dalla lista invitati" |
+| Fonte (dopo "·") | "dalla lista invitati" · "da chi ha detto sì" · "scritti a mano" (sostituisce "scritti da voi": niente "voi", R1 §7.1) |
+| Riassunti nel conflitto | "Adulti € 95 · Bambini come gli adulti · Neonati gratis" · "Nessun prezzo a persona" · "Adulti da inserire" · "Nessun costo" · "3 costi: …" (approvati) |
+| Motivi di "Porta nel Budget" disattivato | "Per ora i costi si possono solo leggere." · "Inserisci i costi per portare la stima nel Budget." · "Numero non disponibile: non si può calcolare la stima." · "Il totale supera il limite del Budget (€ 1 miliardo)." (approvati) |
 | Vuoti | "Costi da inserire" · "Aggiungi i costi" · "Incompleta: manca il prezzo a persona" · "Numero non disponibile" |
 | Confronto | "Costi a confronto" · "Dal più economico" |
 | Errori | "Scrivi il nome del costo" · "Scegli come si paga" · "Inserisci un importo in euro, ad esempio 1.500,00." |
