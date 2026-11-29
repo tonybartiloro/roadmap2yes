@@ -1,0 +1,554 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { countGuests, type Guest } from "@/domain/guests";
+import { linkState } from "@/domain/location-costs";
+import { seedDefaultCategories, removeCategory, removeItem } from "@/features/budget/data";
+import {
+  addOption,
+  chooseOption,
+  loadDecisionDetail,
+  removeOption,
+  reopenDecision,
+} from "@/features/decisions/data";
+import type { OptionInput } from "@/features/decisions/types";
+import { loadGuests } from "@/features/guests/data";
+import {
+  bringToBudget,
+  computeEstimate,
+  defaultCategoryId,
+  loadBudgetLinks,
+  loadEstimateContext,
+  loadLinkedLocations,
+  loadLiveCategories,
+  LocationCostsLoadError,
+  setEstimate,
+  updatePlannedFromEstimate,
+  type Db,
+} from "@/features/location-costs/data";
+import { loadRsvp } from "@/features/rsvp/data";
+import { presenceCounts, type RsvpIndex } from "@/features/rsvp/summary";
+import {
+  addPartnerB,
+  createUser,
+  createWedding,
+  serviceClient,
+  signInAs,
+  type TestPartnerB,
+  type TestWedding,
+} from "../support/supabase";
+
+/**
+ * T5: the location-costs data layer against the real database, with the users' own clients (RLS and
+ * the T2 triggers decide). Nothing here mocks Supabase, except the one fake that stands for an old schema.
+ */
+const NOW = new Date("2027-01-10T10:00:00Z");
+const TODAY = "2026-11-24";
+const place = (title: string): OptionInput => ({
+  title,
+  comune: "Lucca",
+  link: null,
+  notes: null,
+  pros: [],
+  cons: [],
+  costCents: null,
+});
+
+async function setup() {
+  const wedding = await createWedding();
+  const partner = await addPartnerB(wedding);
+  const done = await wedding.founderClient.rpc("complete_onboarding", {
+    p_scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "3 settembre 2027" }],
+  });
+  if (done.error) throw new Error(`complete_onboarding failed: ${done.error.message}`);
+  return { wedding, partner };
+}
+
+async function locationDetail(w: TestWedding) {
+  const view = await loadDecisionDetail(w.founderClient, "location", {
+    userId: w.founder.id,
+    today: TODAY,
+  });
+  if (!view) throw new Error("location decision missing");
+  return view;
+}
+
+/** A location with the given adult price (cents) and, optionally, chosen. */
+async function newLocation(
+  w: TestWedding,
+  title: string,
+  adultCents: number | null,
+  choose = true,
+) {
+  const decision = await locationDetail(w);
+  const added = await addOption(w.founderClient, { decisionId: decision.id, option: place(title) });
+  if (!added.ok) throw new Error("addOption failed");
+  const id = added.data.optionId;
+  const patched = await w.founderClient
+    .from("decision_options")
+    .update({ price_adult_cents: adultCents })
+    .eq("id", id);
+  if (patched.error) throw new Error(`prices failed: ${patched.error.message}`);
+  if (choose) {
+    const fresh = await locationDetail(w);
+    const chosen = await chooseOption(w.founderClient, w.founder.id, {
+      decisionId: fresh.id,
+      optionId: id,
+      expectedVersion: fresh.version,
+    });
+    if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
+  }
+  return id;
+}
+
+const manual = (adults: number, children = 0, infants = 0) => ({ adults, children, infants });
+
+describe("location costs: estimate context and setting", () => {
+  let wedding: TestWedding;
+  let partner: TestPartnerB;
+  let family: Db;
+  const db = () => wedding.founderClient as Db;
+
+  beforeAll(async () => {
+    ({ wedding, partner } = await setup());
+    const fam = await createUser();
+    await serviceClient()
+      .from("memberships")
+      .insert({ wedding_id: wedding.weddingId, user_id: fam.id, role: "family" });
+    family = (await signInAs(fam)) as Db;
+  }, 60_000);
+
+  it("without a saved choice: no setting, zero counts, writes ready", async () => {
+    const ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(ctx).toMatchObject({ setting: null, writesReady: true });
+    expect(ctx.counts).toEqual({
+      guestList: { adult: 0, child: 0, infant: 0 },
+      yes: { adult: 0, child: 0, infant: 0 },
+    });
+  });
+
+  it("keeps the manual numbers while another source is chosen, last write wins, shows who", async () => {
+    expect(
+      await setEstimate(db(), {
+        weddingId: wedding.weddingId,
+        source: "manual",
+        manual: manual(80, 10, 2),
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await setEstimate(db(), { weddingId: wedding.weddingId, source: "guest_list" }),
+    ).toMatchObject({ ok: true });
+    let ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(ctx.setting).toMatchObject({
+      source: "guest_list",
+      manualAdults: 80,
+      manualChildren: 10,
+      manualInfants: 2,
+      updatedBy: wedding.founder.id,
+    });
+    // the partner writes without looking at a version: no conflict, their name is the writer's
+    const b = await setEstimate(partner.client as Db, {
+      weddingId: wedding.weddingId,
+      source: "rsvp_yes",
+    });
+    expect(b).toEqual({ ok: true, data: { updatedBy: partner.user.id } });
+    ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(ctx.setting).toMatchObject({
+      source: "rsvp_yes",
+      updatedBy: partner.user.id,
+      manualAdults: 80,
+    });
+  });
+
+  it("refuses a number out of range and a role without decisions/write", async () => {
+    const out = await setEstimate(db(), {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(10_000),
+    });
+    expect(out).toMatchObject({
+      ok: false,
+      code: "invalid_number",
+      message: "Scrivi un numero da 0 a 9999",
+    });
+    const denied = await setEstimate(family, {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(5),
+    });
+    expect(denied).toMatchObject({
+      ok: false,
+      code: "forbidden",
+      message: "Non puoi cambiare il numero.",
+    });
+    expect((await loadEstimateContext(db(), wedding.weddingId)).setting?.manualAdults).toBe(80);
+  });
+
+  it("a role without guests/read gets counts = null, and the estimate is unavailable (AC7)", async () => {
+    const ctx = await loadEstimateContext(family, wedding.weddingId);
+    expect(ctx.counts).toBeNull();
+    const priced = { adultCents: 5000, childCents: null, infantCents: null };
+    expect(
+      computeEstimate(priced, [], {
+        ...ctx,
+        setting: {
+          source: "guest_list",
+          manualAdults: null,
+          manualChildren: null,
+          manualInfants: null,
+          updatedBy: null,
+        },
+      }).state,
+    ).toBe("unavailable");
+  });
+
+  it("AC8: a guest added and answered by the partner changes the numbers, nothing is saved", async () => {
+    const before = await loadEstimateContext(db(), wedding.weddingId);
+    const g = await serviceClient()
+      .from("guests")
+      .insert({ wedding_id: wedding.weddingId, first_name: "Ospite", category: "child" })
+      .select("id")
+      .single();
+    await serviceClient()
+      .from("rsvp_responses")
+      .insert({ id: g.data!.id, wedding_id: wedding.weddingId, status: "yes" });
+    const after = await loadEstimateContext(partner.client as Db, wedding.weddingId);
+    expect(after.counts?.guestList.child).toBe(1);
+    expect(after.counts?.yes.child).toBe(1);
+    expect(after.setting).toEqual(before.setting);
+  });
+
+  it("old schema: only 'table missing' is the old schema, any other error is a loading error (QA-1)", async () => {
+    const fake = (code: string) =>
+      new Proxy(db(), {
+        get(target, prop) {
+          if (prop !== "from")
+            return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+          return (table: string) =>
+            table === "location_estimates"
+              ? {
+                  select: () => ({
+                    eq: () => ({
+                      maybeSingle: async () => ({ data: null, error: { message: "x", code } }),
+                    }),
+                  }),
+                }
+              : target.from(table as "weddings");
+        },
+      }) as Db;
+    for (const code of ["PGRST205", "42P01"]) {
+      expect(await loadEstimateContext(fake(code), wedding.weddingId)).toMatchObject({
+        writesReady: false,
+        setting: null,
+      });
+    }
+    for (const code of ["42501", "PGRST301", "XX000"]) {
+      await expect(loadEstimateContext(fake(code), wedding.weddingId)).rejects.toBeInstanceOf(
+        LocationCostsLoadError,
+      );
+    }
+  });
+});
+
+describe("location costs: parity of location_estimate_counts with the guest list code", () => {
+  let wedding: TestWedding;
+
+  async function parity() {
+    const db = wedding.founderClient as Db;
+    const snapshot = await loadGuests(db);
+    const rsvp = (await loadRsvp(db, NOW))!;
+    const index: RsvpIndex = new Map(
+      rsvp.responses.map((r) => [
+        r.guestId,
+        { presence: r.status, diet: [], dietNote: null, link: "none" as const },
+      ]),
+    );
+    const counts = countGuests(snapshot.guests as Guest[]);
+    const presence = presenceCounts(snapshot.guests, index);
+    const rpc = (await loadEstimateContext(db, wedding.weddingId)).counts;
+    expect(rpc).toEqual({
+      guestList: { adult: counts.adult, child: counts.child, infant: counts.infant },
+      yes: { adult: presence.yesAdults, child: presence.yesChildren, infant: presence.yesInfants },
+    });
+    return { snapshot, rpc: rpc! };
+  }
+
+  async function addGuests(from: number, count: number) {
+    const categories = ["adult", "adult", "adult", "child", "infant"] as const;
+    const rows = Array.from({ length: count }, (_, k) => {
+      const i = from + k;
+      return {
+        wedding_id: wedding.weddingId,
+        first_name: `G${i}`,
+        category: categories[i % 5]!,
+        deleted_at: i % 11 === 0 ? "2027-01-01T00:00:00Z" : null,
+      };
+    });
+    const ids: string[] = [];
+    for (let at = 0; at < rows.length; at += 500) {
+      const res = await serviceClient()
+        .from("guests")
+        .insert(rows.slice(at, at + 500))
+        .select("id");
+      if (res.error) throw new Error(`guests: ${res.error.message}`);
+      ids.push(...res.data.map((r) => r.id));
+    }
+    // yes / no / no answer, deleted guests with a yes included
+    const answers = ids.flatMap((id, k) =>
+      (from + k) % 3 === 2
+        ? []
+        : [{ id, wedding_id: wedding.weddingId, status: (from + k) % 3 === 0 ? "yes" : "no" }],
+    );
+    for (let at = 0; at < answers.length; at += 500) {
+      const res = await serviceClient()
+        .from("rsvp_responses")
+        .insert(answers.slice(at, at + 500));
+      if (res.error) throw new Error(`answers: ${res.error.message}`);
+    }
+  }
+
+  beforeAll(async () => {
+    wedding = (await setup()).wedding;
+  }, 60_000);
+
+  it("is the same on a small mixed set (deleted guests with a yes are out)", async () => {
+    await addGuests(0, 40);
+    const { snapshot, rpc } = await parity();
+    expect(snapshot.guests.some((g) => g.deletedAt !== null)).toBe(true);
+    expect(rpc.yes.adult + rpc.yes.child + rpc.yes.infant).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("is the same above 1000 rows (no truncation)", async () => {
+    await addGuests(40, 1460);
+    const { snapshot, rpc } = await parity();
+    expect(snapshot.guests.length).toBe(1500);
+    expect(rpc.guestList.adult + rpc.guestList.child + rpc.guestList.infant).toBeGreaterThan(1000);
+  }, 120_000);
+});
+
+describe("location costs: bring to Budget and link", () => {
+  let wedding: TestWedding;
+  let partner: TestPartnerB;
+  const db = () => wedding.founderClient as Db;
+  const bring = (
+    optionId: string,
+    extra: { plannedCents?: number; categoryId?: string | null; client?: Db } = {},
+  ) =>
+    bringToBudget(extra.client ?? db(), {
+      optionId,
+      categoryId: extra.categoryId,
+      description: "Location: Villa",
+      plannedCents: extra.plannedCents ?? 960_000,
+    });
+
+  beforeAll(async () => {
+    ({ wedding, partner } = await setup());
+    await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(2) });
+  }, 60_000);
+
+  it("seeds the predefined categories only with no category, and uses 'Location' (BR8, PO-2)", async () => {
+    expect(await loadLiveCategories(db(), wedding.weddingId)).toEqual([]);
+    const id = await newLocation(wedding, "Villa", 4_800);
+    const res = await bring(id);
+    expect(res.ok).toBe(true);
+    const categories = await loadLiveCategories(db(), wedding.weddingId);
+    expect(categories.length).toBeGreaterThan(1);
+    const loc = categories.find((c) => c.defaultKey === "location")!;
+    expect(defaultCategoryId(categories)).toBe(loc.id);
+    if (res.ok) expect(res.data.categoryId).toBe(loc.id);
+    const links = await loadBudgetLinks(db(), wedding.weddingId);
+    expect(links).toEqual([
+      expect.objectContaining({
+        locationOptionId: id,
+        status: "planned",
+        plannedCents: 960_000,
+        categoryId: loc.id,
+      }),
+    ]);
+  });
+
+  it("writes the confirmed amount, not the computed one (BR6)", async () => {
+    // the estimate is 2 x 4.800 = 9.600 cents; the user confirmed 960.000: that is what is written
+    const links = await loadBudgetLinks(db(), wedding.weddingId);
+    expect(links[0]!.plannedCents).toBe(960_000);
+  });
+
+  it("a second bring is 'already linked' and leaves one item", async () => {
+    const id = (await loadBudgetLinks(db(), wedding.weddingId))[0]!.locationOptionId;
+    expect(await bring(id)).toMatchObject({
+      ok: false,
+      code: "already_linked",
+      message: "È già nel Budget.",
+    });
+    expect(await loadBudgetLinks(db(), wedding.weddingId)).toHaveLength(1);
+  });
+
+  it("with the predefined 'Location' deleted: first live category, none is recreated", async () => {
+    const w2 = (await setup()).wedding;
+    const d2 = w2.founderClient as Db;
+    await seedDefaultCategories(d2);
+    const before = await loadLiveCategories(d2, w2.weddingId);
+    const locRow = (
+      await d2
+        .from("budget_categories")
+        .select("id, version")
+        .eq("default_key", "location")
+        .single()
+    ).data!;
+    expect(
+      (await removeCategory(d2, w2.founder.id, { categoryId: locRow.id, version: locRow.version }))
+        .ok,
+    ).toBe(true);
+    await setEstimate(d2, { weddingId: w2.weddingId, source: "manual", manual: manual(1) });
+    const id = await newLocation(w2, "Casale", 1_000);
+    const res = await bringToBudget(d2, {
+      optionId: id,
+      description: "Location: Casale",
+      plannedCents: 1_000,
+    });
+    const after = await loadLiveCategories(d2, w2.weddingId);
+    expect(after.map((c) => c.id)).toEqual(
+      before.filter((c) => c.id !== locRow.id).map((c) => c.id),
+    );
+    expect(res.ok && res.data.categoryId).toBe(after[0]!.id);
+    const all = await d2.from("budget_categories").select("id").eq("wedding_id", w2.weddingId);
+    expect(all.data).toHaveLength(before.length);
+  }, 60_000);
+
+  it("refuses per canBring (empty, too large) and a location that is not chosen", async () => {
+    const w = (await setup()).wedding;
+    const d = w.founderClient as Db;
+    await seedDefaultCategories(d);
+    const empty = await newLocation(w, "Vuota", null, false);
+    const candidate = await newLocation(w, "Candidata", 100, false);
+    expect(
+      await bringToBudget(d, { optionId: empty, description: "x", plannedCents: 1 }),
+    ).toMatchObject({ ok: false, code: "empty" });
+    const big = await newLocation(w, "Enorme", 100_000_000_000);
+    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(2) });
+    expect(
+      await bringToBudget(d, { optionId: big, description: "x", plannedCents: 1 }),
+    ).toMatchObject({ ok: false, code: "too_large" });
+    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(1) });
+    const limit = await bringToBudget(d, {
+      optionId: big,
+      description: "x",
+      plannedCents: 100_000_000_000,
+    });
+    expect(limit.ok).toBe(true);
+    expect(
+      await bringToBudget(d, { optionId: candidate, description: "x", plannedCents: 100 }),
+    ).toMatchObject({
+      ok: false,
+      code: "location_not_chosen",
+      message: "Solo la location scelta si porta nel Budget.",
+    });
+    expect(
+      await bringToBudget(d, {
+        optionId: "00000000-0000-4000-8000-000000000000",
+        description: "x",
+        plannedCents: 1,
+      }),
+    ).toMatchObject({ code: "location_not_chosen" });
+  }, 60_000);
+
+  it("two partners bring together: exactly one item, the others 'already linked'; again after deleting it", async () => {
+    const s = await setup();
+    const w = s.wedding;
+    const b = s.partner.client as Db;
+    const d = w.founderClient as Db;
+    await seedDefaultCategories(d);
+    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(3) });
+    const id = await newLocation(w, "Corsa", 100);
+    for (let round = 0; round < 2; round += 1) {
+      const results = await Promise.all(
+        Array.from({ length: 6 }, (_, k) =>
+          bringToBudget(k % 2 ? b : d, {
+            optionId: id,
+            description: "Location: Corsa",
+            plannedCents: 300,
+          }),
+        ),
+      );
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.code === "already_linked")).toBe(
+        true,
+      );
+      const links = await loadBudgetLinks(d, w.weddingId);
+      expect(links).toHaveLength(1);
+      if (round === 0) {
+        const removed = await removeItem(d, w.founder.id, {
+          itemId: links[0]!.id,
+          version: links[0]!.version,
+        });
+        expect(removed.ok).toBe(true);
+        expect(await loadBudgetLinks(d, w.weddingId)).toEqual([]);
+      }
+    }
+  }, 60_000);
+
+  it("updates only the planned amount with the Budget's versioned update, and conflicts like the Budget", async () => {
+    const link = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    const ok = await updatePlannedFromEstimate(db(), wedding.founder.id, {
+      itemId: link.id,
+      version: link.version,
+      plannedCents: 1_020_000,
+    });
+    expect(ok).toMatchObject({ ok: true, data: { version: link.version + 1 } });
+    const stale = await updatePlannedFromEstimate(partner.client as Db, partner.user.id, {
+      itemId: link.id,
+      version: link.version,
+      plannedCents: 5,
+    });
+    expect(stale).toMatchObject({ ok: false, code: "conflict" });
+    if (!stale.ok && "conflict" in stale) {
+      expect(stale.conflict.current).toMatchObject({
+        plannedCents: 1_020_000,
+        description: "Location: Villa",
+      });
+      expect(stale.conflict.changedByName).not.toBeNull();
+    }
+    const now = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    expect(now.plannedCents).toBe(1_020_000);
+    expect(now.version).toBe(link.version + 1);
+  });
+
+  it("link states: linked, stale, not chosen, deleted, none", async () => {
+    const link = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    const state = async () => {
+      const { options, context } = await loadLinkedLocations(db(), wedding.weddingId, [
+        link.locationOptionId,
+      ]);
+      const o = options[0]!;
+      const est = computeEstimate(o.prices, o.costItems, context!);
+      const current = (await loadBudgetLinks(db(), wedding.weddingId))[0] ?? null;
+      return linkState(current, { status: o.status, deletedAt: o.deletedAt }, est);
+    };
+    // planned 10.200 euro, estimate 2 x 48 = 96 euro: changed
+    expect(await state()).toBe("stale");
+    const fresh = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    await updatePlannedFromEstimate(db(), wedding.founder.id, {
+      itemId: fresh.id,
+      version: fresh.version,
+      plannedCents: 9_600,
+    });
+    expect(await state()).toBe("linked");
+    const detail = await locationDetail(wedding);
+    const reopened = await reopenDecision(db(), wedding.founder.id, {
+      decisionId: detail.id,
+      reason: "Ripensamento",
+      expectedVersion: detail.version,
+    });
+    expect(reopened.ok).toBe(true);
+    expect(await state()).toBe("not_chosen");
+    const opt = (await locationDetail(wedding)).options.find(
+      (o) => o.id === link.locationOptionId,
+    )!;
+    expect(
+      (await removeOption(db(), wedding.founder.id, { optionId: opt.id, version: opt.version })).ok,
+    ).toBe(true);
+    expect(await state()).toBe("deleted");
+    const item = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    await removeItem(db(), wedding.founder.id, { itemId: item.id, version: item.version });
+    expect(await loadBudgetLinks(db(), wedding.weddingId)).toEqual([]);
+    expect(linkState(null, { status: "chosen", deletedAt: null })).toBe("none");
+  }, 60_000);
+});
