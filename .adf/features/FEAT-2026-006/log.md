@@ -52,3 +52,9 @@
 ## F3 S4 — 2026-11-29
 - T10 Budget link UI and Budget integration (a4b4dd2, 17b1656): "Porta nel Budget" dialog, "Vedi nel Budget", `EstimateChangedHint` on card and Budget item with confirmation, states for no-longer-chosen/deleted location, reminder for another linked location; REV-10 dedupe (`updateItemPlanned` exported from `budget/data.ts`); reads moved to `location-costs/reads.ts` (no cycle); `loadBudget` reads linked locations only on the category page.
 - Review `reviews/code-4.md`: REV-31..35 should, REV-36/37 nits; all closed (b8b82e5). Accepted notes: deleted-location reminder covered by e2e, focus after "Sì, aggiorna" stays on the toast. design.md §States aligned to "chiedi a {partner}".
+
+## F3 S5, integration, QA and design — 2026-11-29
+- T11 QA tests (c0fd33c, 67998ec, ab5e43d): `e2e/location-costs.spec.ts`, acceptance `location-costs.test.ts` (concurrency 10 rounds, old payloads, `rpc/set_config` unreachable), old-schema proxy location mode. T12 docs (6e1faa8, c9b6f93). T13 release docs (1ae2663, 9b44b35).
+- Review `reviews/code-5.md`: REV-38..44 should, REV-45..47 nits, REV-48 question; all closed (6b385bd, verified by execution in qa-1).
+- QA `reviews/qa-1.md`: round 1 pgTAP 2550, unit 1945, integration+acceptance 1100 (2 pre-existing skips), e2e 481 pass / 1 skip (mobile 230, desktop 216, degraded 12, webkit-smoke 9, time 9, email-off 5); round 2 after design fixes: unit 1952, targeted e2e 138 pass / 1 skip. No app defects.
+- Design `reviews/design-1.md`: DES-F1..F3 should (NBSP after "€" in location-costs texts and Budget link amounts, full-width breakdown, 0-people state/group), DES-F4..F9 notes; all closed (3fc0163). `formatEuro` left unchanged app-wide; new `formatEuroNb`.
