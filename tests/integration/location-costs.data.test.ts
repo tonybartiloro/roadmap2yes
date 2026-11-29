@@ -49,7 +49,8 @@ const place = (title: string): OptionInput => ({
   notes: null,
   pros: [],
   cons: [],
-  costCents: null,
+  pricePerPerson: { adultCents: null, childCents: null, infantCents: null },
+  costItems: [],
 });
 
 async function setup() {
