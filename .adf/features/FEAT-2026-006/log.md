@@ -38,3 +38,8 @@
 - T2 migration `20261205100000_location_costs.sql` + `location_costs.test.sql` (188) + types (47f0e2b, 9a8d421, de1ea09, 2a5d202); T3 pure domain + `formatEuroBig` (ec52672, 121151c, 89db441); T4 QA security matrix 7 roles (1f27dee). Extra: `service_role` EXECUTE on `cost_items_ok` (seed via secret key needs it), `core_schema`/`qa_cross_wedding`/`rls-api` oracles updated.
 - Review `reviews/code-1.md`: REV-1 blocking (decisions fixture vs regenerated types, fixed by T7 d1fcc71), REV-2..4 should, REV-5..9 nits; all closed (bb27410); REV-6 pgTAP price cap boundary waived as nit. Designer approved the domain texts, "scritti da voi" → "scritti a mano".
 - db:test 30 files / 2550 pass. `adf verify` deferred to the end of S2 (typecheck waits for T7, in progress).
+
+## F3 S2 — 2026-11-29
+- T5 location-costs data/actions (0116d01, b133d91, cb5718a), T6 export (468c4d5, 0aedca6), T7 decisions layer (d1fcc71, ed6ae95, 26e1c83, 213a49c). Server enforces `canBring`, confirmed amount, seed only without categories, one link per location, "Aggiorna il previsto" only on a linked `planned` item.
+- Review `reviews/code-2.md`: REV-10..13 should, REV-14..17 nits; all closed (a2a9fbe) except REV-10 (dedupe of the Budget versioned update) moved to S4/T10. Reviewer questions answered: `not_planned` on the server; old-schema page saved after the migration = accepted window (P10).
+- `adf verify` runs at integration: the working tree carries in-flight S3/S4 work while steps overlap.
