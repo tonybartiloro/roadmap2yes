@@ -143,8 +143,10 @@ test.describe("insert prices and costs (AC1, AC2, AC4-AC6)", () => {
     await rent.fill("2000");
     await expect(live).toContainText(`Totale stimato ${ROSA_TOTAL}`, { timeout: 10_000 });
 
-    // AC5/AC6: the calculation, row by row; the rows add up to the total
-    await live.getByText("Mostra il calcolo").click();
+    // AC5/AC6: the calculation, row by row; the rows add up to the total. It sits in the
+    // visible total block, which is not a live region (DES-F5): only the total is announced.
+    const view = sheet.getByTestId("total-view");
+    await view.getByText("Mostra il calcolo").click();
     for (const line of [
       "80 adulti × € 95 = € 7.600",
       "10 bambini × € 45 = € 450",
@@ -152,9 +154,9 @@ test.describe("insert prices and costs (AC1, AC2, AC4-AC6)", () => {
       "Affitto sala · una volta sola · € 2.000",
       "Fuochi · solo se lo vuoi · € 1.500",
     ]) {
-      await expect(live.getByText(line, { exact: true })).toBeVisible();
+      await expect(view.getByText(line, { exact: true })).toBeVisible();
     }
-    await expect(live.getByText("80 adulti, 10 bambini, 2 neonati · scritti a mano")).toBeVisible();
+    await expect(view.getByText("80 adulti, 10 bambini, 2 neonati · scritti a mano")).toBeVisible();
 
     // an invalid amount keeps today's message and nothing is saved
     await sheet.getByLabel("Neonati", { exact: true }).fill("abc");
