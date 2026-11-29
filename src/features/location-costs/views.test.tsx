@@ -11,7 +11,23 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
-vi.mock("./actions", () => ({ setEstimateAction: mocks.setEstimateAction }));
+vi.mock("./actions", () => ({
+  setEstimateAction: mocks.setEstimateAction,
+  bringToBudgetAction: vi.fn(),
+  updatePlannedFromEstimateAction: vi.fn(),
+}));
+vi.mock("@/features/decisions/actions", () => ({
+  addNoteAction: vi.fn(),
+  addOptionAction: vi.fn(),
+  chooseOptionAction: vi.fn(),
+  removeOptionAction: vi.fn(),
+  reopenDecisionAction: vi.fn(),
+  restoreOptionAction: vi.fn(),
+  setReactionAction: vi.fn(),
+  setReferenceAction: vi.fn(),
+  updateOptionAction: vi.fn(),
+  updateScenarioAction: vi.fn(),
+}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
   "ResizeObserver",
@@ -24,8 +40,9 @@ vi.stubGlobal(
 
 import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
 import { CompareOptions } from "@/features/decisions/CompareOptions";
+import { DecisionDetail } from "@/features/decisions/DecisionDetail";
 import { OptionCard } from "@/features/decisions/OptionCard";
-import type { OptionView } from "@/features/decisions/types";
+import type { DecisionDetailView, OptionView } from "@/features/decisions/types";
 import { CostCompare } from "./CostCompare";
 import { EstimateSummary } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
@@ -34,6 +51,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 const NAMES = { partnerName: "Jessica", meName: "Tony" };
+const ZERO = { adult: 0, child: 0, infant: 0 };
 const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
 const adults = (euro: number): PerPersonPrices => ({
   adultCents: euro * 100,
@@ -147,9 +165,75 @@ describe("EstimateSummary states", () => {
     expect(screen.getByText("Con gli extra a scelta: € 12.050")).toBeTruthy();
   });
 
-  it("the live variant is a polite status", () => {
-    render(<EstimateSummary live prices={adults(95)} items={[]} context={ctx()} {...NAMES} />);
-    expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
+  it("totals past 2^53 stay exact in the DOM (summary, Costi a confronto, Confronta 2)", () => {
+    // (1 price + 25 per-person costs) × 1e11 cents × 9999 adults + 1 cent = 25.997.400.000.000.001
+    // cents, beyond 2^53 and odd: a `Number` would round it.
+    const big = { ...NO_PRICES, adultCents: 100_000_000_000 };
+    const items = [
+      ...Array.from({ length: 25 }, (_, i) =>
+        item({ id: `p${i}`, name: `P${i}`, kind: "per_person", amountCents: 100_000_000_000 }),
+      ),
+      item({ id: "cent", name: "Un centesimo", amountCents: 1 }),
+    ];
+    const manual = {
+      source: "manual" as const,
+      manualAdults: 9999,
+      manualChildren: 0,
+      manualInfants: 0,
+      updatedBy: null,
+    };
+    const context = ctx({ setting: manual });
+    const exact = "€ 259.974.000.000.000,01";
+    summary(big, items, context);
+    expect(headline()).toBe(`Totale stimato ${exact}`);
+    cleanup();
+    const a = option("a", "Enorme", { pricePerPerson: big, costItems: items });
+    render(<CostCompare options={[a]} context={context} {...NAMES} />);
+    expect(screen.getByText(exact)).toBeTruthy();
+    cleanup();
+    render(
+      <CompareOptions
+        a={a}
+        b={option("b", "Altra")}
+        type="location"
+        reference={null}
+        context={context}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(exact)).toBeTruthy();
+  });
+
+  it("a stale writer name never survives: it follows the prop", () => {
+    const setting = {
+      source: "rsvp_yes" as const,
+      manualAdults: null,
+      manualChildren: null,
+      manualInfants: null,
+      updatedBy: "u",
+    };
+    const { rerender } = render(
+      <EstimateSummary
+        prices={adults(95)}
+        items={[]}
+        context={ctx({ setting })}
+        {...NAMES}
+        writerName="Tony"
+      />,
+    );
+    rerender(
+      <EstimateSummary
+        prices={adults(95)}
+        items={[]}
+        context={ctx({ setting })}
+        {...NAMES}
+        writerName="Jessica"
+      />,
+    );
+    return userEvent.click(screen.getByRole("button", { name: /Cambia/ })).then(async () => {
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Cambiato da Jessica")).toBeTruthy();
+    });
   });
 
   it("old schema: read-only, the legacy total survives, no 'Cambia' and no 'Aggiungi i costi'", () => {
@@ -274,6 +358,37 @@ describe("GuestCountDialog through 'Cambia'", () => {
     expect(document.activeElement).toBe(cambia);
   });
 
+  it("band over 120 with no saved choice: 120 is prefilled with the 'correggi' hint, nothing saved", async () => {
+    const { dialog } = await openDialog(
+      ctx({ counts: { guestList: ZERO, yes: ZERO }, band: "over_120" }),
+    );
+    expect(
+      within(dialog)
+        .getByRole("radio", { name: /Scrivo io i numeri/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect((within(dialog).getByLabelText("Adulti") as HTMLInputElement).value).toBe("120");
+    expect(within(dialog).getByText("120 dalla fascia che avevi indicato: correggi")).toBeTruthy();
+    expect(mocks.setEstimateAction).not.toHaveBeenCalled();
+  });
+
+  it("no readable counts and no saved choice: starts on manual, so Salva never freezes an off source", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const { dialog } = await openDialog(ctx({ counts: null }));
+    expect(
+      within(dialog)
+        .getByRole("radio", { name: /Scrivo io i numeri/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(within(dialog).queryByText(/\(predefinita\)/)).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText("Adulti"), "60");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(mocks.setEstimateAction).toHaveBeenCalledWith({
+      source: "manual",
+      manual: { adults: 60, children: 0, infants: 0 },
+    });
+  });
+
   it("without readable counts the list and yes sources are off", async () => {
     const { dialog } = await openDialog(ctx({ counts: null }));
     expect(
@@ -321,7 +436,7 @@ describe("CostCompare", () => {
     renderCompare([nothing, partial, dear, cheap, gone]);
     const box = screen.getByTestId("cost-compare");
     const titles = within(box)
-      .getAllByRole("heading", { level: 3 })
+      .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
     expect(titles).toEqual(["Dal più economico", "Incompleta", "Costi da inserire"]);
     const order = within(box)
@@ -362,9 +477,32 @@ describe("CostCompare", () => {
     expect(renderCompare([cheap], ctx({ writesReady: false })).container.textContent).toBe("");
   });
 
-  it("with the number unreadable says 'Numero non disponibile' for each", () => {
-    renderCompare([cheap, dear], ctx({ counts: null }));
-    expect(screen.getAllByText("Numero non disponibile").length).toBeGreaterThanOrEqual(2);
+  it("with the number unreadable: a 'Numero non disponibile' group, never under 'Costi da inserire'", () => {
+    renderCompare([cheap, dear, nothing], ctx({ counts: null }));
+    const titles = within(screen.getByTestId("cost-compare"))
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(titles).toEqual(["Numero non disponibile", "Costi da inserire"]);
+    expect(screen.getAllByText("Numero non disponibile").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a no_people row keeps its one-off total and says so", () => {
+    const zero = ctx({
+      counts: { guestList: ZERO, yes: ZERO },
+      setting: {
+        source: "guest_list",
+        manualAdults: null,
+        manualChildren: null,
+        manualInfants: null,
+        updatedBy: null,
+      },
+    });
+    renderCompare(
+      [option("h", "Solo sala", { pricePerPerson: adults(50), costItems: [HALL] })],
+      zero,
+    );
+    expect(screen.getByText("€ 2.000")).toBeTruthy();
+    expect(screen.getByText("Nessuna persona nel numero scelto")).toBeTruthy();
   });
 });
 
@@ -408,5 +546,64 @@ describe("Mounts in the Scelte components", () => {
     );
     expect(screen.queryByText("Totale stimato")).toBeNull();
     expect(screen.queryByText("Costo indicativo")).toBeNull();
+  });
+});
+
+describe("DecisionDetail wired with location costs", () => {
+  const setting = {
+    source: "rsvp_yes" as const,
+    manualAdults: null,
+    manualChildren: null,
+    manualInfants: null,
+    updatedBy: "u",
+  };
+  function view(): DecisionDetailView {
+    return {
+      id: "d-loc",
+      weddingId: "w",
+      key: "location",
+      type: "location",
+      question: "Dove vi sposate?",
+      status: "open",
+      state: "open",
+      version: 1,
+      chosenOptionId: null,
+      chosenAt: null,
+      chosenByName: null,
+      options: [
+        option("a", "Villa Piccola", { pricePerPerson: adults(50) }),
+        option("b", "Villa Vuota"),
+      ],
+      events: [],
+      reference: null,
+      manualReferenceId: null,
+      changedCounts: {},
+      locationChoices: [],
+      locationCosts: {
+        context: ctx({ setting }),
+        links: [],
+        categories: [],
+        estimateWriterName: "Jessica",
+      },
+      partnerName: "Jessica",
+      meName: "Tony",
+    };
+  }
+
+  it("shows Costi a confronto above the cards, the card rows, the writer, and 'Aggiungi i costi' opens the sheet", async () => {
+    render(<DecisionDetail view={view()} />);
+    const compare = screen.getByTestId("cost-compare");
+    const card = screen.getByTestId("option-a");
+    expect(compare.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByText("Totale stimato")).toBeTruthy();
+    expect(within(card).getByText("€ 2.000")).toBeTruthy(); // 40 yes × € 50
+    const empty = screen.getByTestId("option-b");
+    // "Cambiato da" reaches the card's dialog
+    await userEvent.click(within(card).getByRole("button", { name: /Cambia/ }));
+    expect(within(await screen.findByRole("dialog")).getByText("Cambiato da Jessica")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    await userEvent.click(within(empty).getByRole("button", { name: "Aggiungi i costi" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getAllByText("Costi").length).toBeGreaterThan(0);
   });
 });

@@ -251,6 +251,13 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
     );
   }
 
+  /** Names for the "Per quante persone?" dialogs; `writerName` ("Cambiato da") is the last writer. */
+  const names = {
+    partnerName: view.partnerName,
+    meName: view.meName,
+    writerName: view.locationCosts?.estimateWriterName ?? null,
+  };
+
   /** Budget link of the CHOSEN location (DES-21): "Porta"/"Vedi nel Budget" and the changed-estimate notice. */
   function budgetFor(option: OptionView): ReactNode {
     const costs = view.locationCosts;
@@ -350,13 +357,6 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
   }
 
   const chosenItem = chosen ? toScenarioItem(chosen, view) : null;
-  // Location only. `writerName` ("Cambiato da") is not in the view yet: the dialog adds it after a
-  // save made here (see the T8 report).
-  const names = {
-    partnerName: view.partnerName,
-    meName: view.meName,
-    writerName: view.locationCosts?.estimateWriterName ?? null,
-  };
   const chosenText = chosenItem ? scenarioDateText(chosenItem) : (chosen?.title ?? "");
 
   return (
@@ -521,6 +521,7 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           locationChoices={view.locationChoices}
           partnerName={view.partnerName}
           meName={view.meName}
+          estimateWriterName={view.locationCosts?.estimateWriterName ?? null}
           costContext={view.locationCosts?.context ?? null}
           api={formApi}
           onSaved={(message) => toast(message)}

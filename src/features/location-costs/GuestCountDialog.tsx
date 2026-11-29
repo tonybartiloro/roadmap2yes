@@ -62,19 +62,21 @@ function parseDraft(draft: Draft): People | null {
 interface FormProps {
   context: EstimateContext;
   partnerName: string;
-  meName: string;
   /** Who changed the number last, when known ("Cambiato da {nome}"). */
   writerName: string | null;
-  onDone: (changedBy: string | null) => void;
+  onDone: () => void;
   onCancel: () => void;
 }
 
-function Form({ context, partnerName, meName, writerName, onDone, onCancel }: FormProps) {
+function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps) {
   const router = useRouter();
   const uid = useId();
   const resolved = resolvePeople(context.setting, context.counts, context.band);
   const { counts, setting } = context;
-  const [source, setSource] = useState<EstimateSource>(resolved.source);
+  // Nothing readable and nothing chosen yet: do not preselect (and then freeze, D2) a source that is off.
+  const [source, setSource] = useState<EstimateSource>(
+    !setting && counts === null ? "manual" : resolved.source,
+  );
   const [draft, setDraft] = useState<Draft>(
     toDraft(
       setting
@@ -127,7 +129,7 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
       people ? `Ora le stime usano ${headCount(people)} persone.` : "Numero per le stime cambiato.",
     );
     router.refresh();
-    onDone(meName);
+    onDone();
   }
 
   const emptyManual = source === "manual" && FIELDS.every(([key]) => draft[key].trim() === "");
@@ -153,7 +155,7 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
             <span className="min-w-0 break-words">
               {o.label}
               {o.detail ? ` (${o.detail})` : ""}
-              {resolved.isDefault && o.value === resolved.source ? " (predefinita)" : ""}
+              {resolved.isDefault && !o.off && o.value === resolved.source ? " (predefinita)" : ""}
             </span>
           </label>
         ))}
@@ -177,12 +179,12 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
               </div>
             ))}
           </div>
-          {emptyManual ? (
+          {!setting && resolved.needsReview ? (
             <p className="text-muted-foreground text-sm">
-              {resolved.needsReview
-                ? "120 dalla fascia che avevi indicato: correggi"
-                : "Quante persone pensi di invitare?"}
+              120 dalla fascia che avevi indicato: correggi
             </p>
+          ) : emptyManual ? (
+            <p className="text-muted-foreground text-sm">Quante persone pensi di invitare?</p>
           ) : null}
         </div>
       ) : null}
@@ -215,14 +217,11 @@ export function GuestCountDialog({
   open,
   onOpenChange,
   returnFocus,
-  onChanged,
   ...form
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocus?: RefObject<HTMLElement | null>;
-  /** After a successful save, with the name of who saved ("Cambiato da {nome}"). */
-  onChanged?: (name: string) => void;
 } & Omit<FormProps, "onDone" | "onCancel">) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -232,14 +231,7 @@ export function GuestCountDialog({
           returnFocus?.current?.focus();
         }}
       >
-        <Form
-          {...form}
-          onDone={(name) => {
-            if (name) onChanged?.(name);
-            onOpenChange(false);
-          }}
-          onCancel={() => onOpenChange(false)}
-        />
+        <Form {...form} onDone={() => onOpenChange(false)} onCancel={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

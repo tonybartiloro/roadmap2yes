@@ -68,7 +68,7 @@ function Group({
   if (entries.length === 0) return null;
   return (
     <section className="flex flex-col">
-      <h3 className="text-muted-foreground text-base font-semibold">{title}</h3>
+      <h2 className="text-muted-foreground text-base font-semibold">{title}</h2>
       <ul>
         {entries.map((e) => (
           <EntryRow key={e.option.id} entry={e} discarded={discarded} />
@@ -80,8 +80,9 @@ function Group({
 
 /**
  * "Costi a confronto" (AC9, D11): every live location with its total, cheapest first, then the
- * incomplete ones, then those with nothing to compare; discarded ones in a closed part. Open when at
- * least two locations have costs. Hidden on the old schema (read-only, as before).
+ * incomplete ones, then those whose number is unreadable, then those with no costs; discarded ones
+ * in a closed part. Open at mount when at least two locations have costs; after that the user's own
+ * toggle wins (no auto-toggle when a save changes the data). Hidden on the old schema (read-only, as before).
  */
 export function CostCompare({
   options,
@@ -104,9 +105,8 @@ export function CostCompare({
     (e) => e.estimate.state === "complete" || e.estimate.state === "no_people",
   );
   const incomplete = sorted.filter((e) => e.estimate.state === "incomplete");
-  const rest = sorted.filter(
-    (e) => e.estimate.state === "empty" || e.estimate.state === "unavailable",
-  );
+  const noNumber = sorted.filter((e) => e.estimate.state === "unavailable");
+  const empty = sorted.filter((e) => e.estimate.state === "empty");
   return (
     <details
       open={open}
@@ -121,7 +121,8 @@ export function CostCompare({
         <PeopleChange context={context} resolved={resolved} showSource {...names} />
         <Group title="Dal più economico" entries={best} />
         <Group title="Incompleta" entries={incomplete} />
-        <Group title="Costi da inserire" entries={rest} />
+        <Group title="Numero non disponibile" entries={noNumber} />
+        <Group title="Costi da inserire" entries={empty} />
         {dropped.length > 0 ? (
           <details data-testid="cost-compare-discarded">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">

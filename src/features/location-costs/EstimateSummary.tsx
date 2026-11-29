@@ -21,7 +21,8 @@ import type { EstimateContext } from "./types";
 /** Who the dialogs speak about; the same three values everywhere the number can be changed. */
 export interface PeopleNames {
   partnerName: string;
-  meName: string;
+  /** No longer used by the views ("Cambiato da" comes from `writerName`); kept so callers compile. */
+  meName?: string;
   /** Who changed the number last, when the page knows it. */
   writerName?: string | null;
 }
@@ -52,7 +53,6 @@ export function PeopleChange({
   resolved,
   showSource = false,
   partnerName,
-  meName,
   writerName = null,
 }: PeopleNames & {
   context: EstimateContext;
@@ -60,7 +60,6 @@ export function PeopleChange({
   showSource?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [changedBy, setChangedBy] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const text = resolved.people
     ? `${forPeopleText(resolved.people)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
@@ -87,9 +86,7 @@ export function PeopleChange({
             returnFocus={button}
             context={context}
             partnerName={partnerName}
-            meName={meName}
-            writerName={changedBy ?? writerName}
-            onChanged={setChangedBy}
+            writerName={writerName}
           />
         </>
       ) : null}
@@ -100,14 +97,13 @@ export function PeopleChange({
 /**
  * The total of a location (AC5-AC7) with its people, the extras and "Mostra il calcolo". Used on the
  * card (`bare`: the row label already says "Totale stimato") and at the end of the cost sheet
- * (`live`: a polite status, so the total is read out without moving the focus).
+ * (whose `CostsSection` wraps it in the polite status).
  */
 export function EstimateSummary({
   prices,
   items,
   context,
   bare = false,
-  live = false,
   onAddCosts,
   ...names
 }: PeopleNames & {
@@ -115,7 +111,6 @@ export function EstimateSummary({
   items: readonly CostItem[];
   context: EstimateContext;
   bare?: boolean;
-  live?: boolean;
   /** Empty state: "Aggiungi i costi" (the card opens the sheet; the sheet itself passes nothing). */
   onAddCosts?: () => void;
 }) {
@@ -174,7 +169,6 @@ export function EstimateSummary({
       className="flex min-w-0 flex-col gap-1 break-words"
       data-testid="estimate-summary"
       data-state={state}
-      {...(live ? { role: "status", "aria-live": "polite" as const } : {})}
     >
       {body}
     </div>
