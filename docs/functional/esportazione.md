@@ -8,7 +8,7 @@ In **Opzioni > Esporta** trovate quattro pulsanti. Ognuno scarica un file separa
 
 | File | Contenuto |
 |---|---|
-| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte. |
+| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte. |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
 | Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
@@ -29,6 +29,24 @@ Il CSV degli invitati usa le stesse colonne dell'importazione: reimportandolo in
 
 **Dati di terzi.** Gli invitati hanno nome, telefono, email e note: sono dati di persone che non usano l'app. Il CSV contiene anche presenze e preferenze alimentari, che possono essere dati sulla salute: custodiscilo con cura. Tenete i file in un posto sicuro e non mandateli a chi non deve vederli. Un file già scaricato non si aggiorna da solo: se poi elimini un invitato definitivamente, la copia che hai scaricato resta sul tuo dispositivo finché non la cancelli tu.
 
+## Location e costi nel file JSON
+
+Nel JSON completo ogni location sta in `decisionOptions`, e ha:
+
+- `pricePerPerson`: `adultCents`, `childCents` e `infantCents`, in centesimi. `null` vuol dire campo vuoto: per bambini e neonati, vuoto non è zero.
+- `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola"), `amountCents`, `childAmountCents` (`null` vuol dire come gli adulti, o non si applica), `included` (`true` vuol dire che conta nel totale).
+- `costCents`: il vecchio "Costo indicativo". Non si aggiorna più: il valore nuovo sta in `costItems`.
+
+Le location eliminate portano i loro costi, come ogni altro campo.
+
+Il file non contiene totali. I totali si ricalcolano dai prezzi, dai costi e dal numero di persone. Il numero per le stime è in `locationEstimate`: la fonte (`guest_list` per la lista invitati, `rsvp_yes` per chi ha detto sì, `manual` per "Scrivo io i numeri") e i numeri scritti a mano (`manualAdults`, `manualChildren`, `manualInfants`). Se non avete mai scelto una fonte, `locationEstimate` è `null`, perché la predefinita non si salva. Il file non contiene i conteggi degli invitati.
+
+Ogni voce del Budget (`budget.items`) ha `locationOptionId`: l'id della location da cui è stata portata, o `null`.
+
+## Versione del file
+
+`schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce.
+
 ## Promemoria dell'ultimo export
 
 L'app ricorda la data dell'ultimo export. Dopo 30 giorni, la Home ve lo segnala con "ultimo export: N giorni fa".
@@ -47,3 +65,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-11-28 | FEAT-2026-004 | JSON completo con `rsvpResponses` e `rsvpLinks` (senza link); il CSV degli invitati non cambia |
 | 2026-11-28 | FEAT-2026-005 | PR1: CSV degli invitati con presenza e preferenze alimentari (quando le risposte sono lette) e avviso "custodiscilo con cura" |
 | 2026-11-28 | FEAT-2026-005 | PR2: JSON completo con `rsvpSettings` (la scadenza) |
+| 2026-11-29 | FEAT-2026-006 | JSON completo con `pricePerPerson`, `costItems`, `locationEstimate` e `budget.items[].locationOptionId`; `costCents` non più aggiornato; regola di versione (`schemaVersion` resta 1) |

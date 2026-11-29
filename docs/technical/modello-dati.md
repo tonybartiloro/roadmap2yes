@@ -57,7 +57,7 @@ Il fondatore non è una tabella: è `app_metadata.r2y_founder = true`, impostato
 | Tabella | Scopo | Note |
 |---|---|---|
 | `decisions` | Le domande (data, location) | Stato e opzione scelta |
-| `decision_options` | Le opzioni candidate | Campi leggeri in R1; `deleted_at` |
+| `decision_options` | Le opzioni candidate | Campi leggeri in R1; `deleted_at`; dal FEAT-2026-006 prezzi a persona e `cost_items` (solo `location`, vedi sotto) |
 | `date_scenarios` | Date o periodi candidati | `kind`, `date_from`, `date_to`, `location_option_id` (facoltativo). Chiave composta verso `decision_options(id, wedding_id)`; un trigger verifica che l'opzione appartenga a una decisione di tipo `location` e non sia cancellata |
 | `decision_events` | Storico delle decisioni | Solo inserimenti, scritto da trigger e RPC |
 | `option_reactions` | "Preferisco" / "Dubbioso" | Solo le proprie righe |
@@ -153,6 +153,86 @@ Regola di tempo (P11): `p_now` dal server (`resolveNow()`) dove il tempo decide 
 | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_link_matches` | `SECURITY DEFINER`, `guests/write` | Scritture dei link. Create e rotate rifiutano dopo la scadenza. `rsvp_link_matches` confronta l'hash senza leggerlo. `rsvp_mark_shared` restituisce il valore precedente per Annulla |
 | `rsvp_gate`, `rsvp_page`, `rsvp_submit` | `SECURITY DEFINER`, solo `service_role` | Pagina pubblica. Insiemi di chiavi chiusi; `p_now` solo dal server. `rsvp_submit` salva una riga per persona (vince l'ultimo), ignora gli id fuori dal destinatario e rispetta i limiti del BR9 |
 
+## Costi delle location (FEAT-2026-006)
+
+Migrazione `supabase/migrations/20261205100000_location_costs.sql`. È **additiva**: nuove colonne, una tabella, nuove funzioni, un indice unico e `create or replace` dei trigger di `decision_options` e della guardia di `budget_items`. Non si toglie nulla: `decision_options.cost_cents` mantiene colonna, grant e valori, perché il codice vecchio lo scrive ancora. Si va solo in avanti: una correzione è una nuova migrazione. Il codice e il calcolo sono descritti in [Architettura](architettura.md#costi-delle-location-location-costs).
+
+### Colonne di `decision_options`
+
+| Colonna | Tipo | Regola |
+|---|---|---|
+| `price_adult_cents`, `price_child_cents`, `price_infant_cents` | `bigint` | `null` oppure 0..100000000000 (1e11, check di colonna). `null` è "vuoto", 0 è un prezzo |
+| `cost_items` | `jsonb not null default '[]'` | Check `decision_options_cost_items_ok`: `private.cost_items_ok(cost_items)` |
+
+Grant di colonna: `insert` e `update` sulle quattro colonne per `authenticated`.
+
+`cost_items` è un array di al massimo 30 elementi con `id` distinti. Ogni elemento ha **esattamente** sei chiavi:
+
+| Chiave | Regola |
+|---|---|
+| `id` | Testo uuid in minuscolo (8-4-4-4-12) |
+| `name` | Da 1 a 80 code point, già senza spazi ai bordi (l'insieme di `String.trim` di JavaScript) |
+| `kind` | `per_person` oppure `one_off` |
+| `amountCents` | Intero JSON 0..1e11 |
+| `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off` e per "come gli adulti" |
+| `included` | Booleano. `false` = extra a scelta, fuori dal totale |
+
+Gli importi sono numeri JSON interi. `100` è accettato, `100.0` e `"100"` sono rifiutati, `1e2` è accettato e salvato come `100`. Le stesse regole stanno in `src/domain/location-costs/items.ts`. La copia pgTAP dei casi è descritta in [Sviluppo locale e test](sviluppo-locale-e-test.md#costi-delle-location-feat-2026-006).
+
+### Trigger di `decision_options`
+
+- **`options_before_write`**:
+  - prezzi o `cost_items` non vuoti su una decisione che non è `location` → `costs_location_only`;
+  - una riga eliminata che resta eliminata non cambia più i campi di business (titolo, comune, link, note, pro, contro, `cost_cents`, i tre prezzi, `cost_items`) → `option_deleted`. `status` è escluso di proposito, perché `reopen_decision` lo scrive anche sulle righe eliminate. Solo il ripristino può cambiare la riga, più la conversione sotto.
+- **`options_after_write`**: `option_updated` elenca i campi con i nomi `per_person_prices` (uno dei tre prezzi cambiato) e `cost_items`. Il payload contiene solo nomi: nessun importo e nessun nome di costo, così resta sotto i 4000 byte con qualunque numero di costi.
+
+### Conversione di `cost_cents` (BR7)
+
+`private.convert_cost_cents()` è `SECURITY DEFINER` e non ha `EXECUTE` per i ruoli API. Per le opzioni `location`, eliminate comprese, con `cost_cents` valorizzato e `cost_items = '[]'`, scrive un costo `"Costo indicativo"` di tipo `one_off`, con `amountCents = cost_cents`, `childAmountCents = null` e `included = true`.
+
+- Accende il flag di transazione `r2y.cost_convert` (`set_config(…, true)`): mentre è acceso, lo storico non scrive e la guardia delle eliminate lascia passare la riga.
+- È idempotente e lascia `cost_cents` intatto. La versione sale apposta, così un foglio aperto riceve il conflitto.
+- La migrazione la chiama come ultimo statement, dopo tutti i trigger. In produzione ci si aspetta 0 righe.
+- Il test pgTAP la richiama su righe vecchie che inserisce lui stesso, con gli stessi trigger.
+
+### `location_estimates`
+
+Una riga per matrimonio, con `wedding_id` come chiave primaria. Il modello è quello di `rsvp_settings`.
+
+| Colonna | Regola |
+|---|---|
+| `source` | `guest_list`, `rsvp_yes` oppure `manual` |
+| `manual_adults`, `manual_children`, `manual_infants` | `integer` null, 0..9999. Restano quando la fonte cambia (BR5) |
+| `version`, `created_*`, `updated_*` | Versione con `bump_version`, guardia `guard_row`, audit completo (solo numeri) |
+
+RLS: lettura con `decisions/read`, insert e update con `decisions/write`, nessun `DELETE`. La tabella non contiene totali né stime. Il cambio di fonte non entra in `decision_events`.
+
+### `location_estimate_counts()`
+
+Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È eseguibile solo da `authenticated`. Lavora sul matrimonio del chiamante (`private.current_wedding_id()`):
+
+- senza `guests/read` restituisce `null` (nell'app: "Numero non disponibile");
+- altrimenti restituisce `{"guestList": {"adult", "child", "infant"}, "yes": {"adult", "child", "infant"}}`. `guestList` conta gli invitati vivi per categoria; `yes` conta quelli con risposta `yes`.
+
+È un solo scan con una sola riga in uscita: nessuna riga di invitato, nessun nome, nessuna preferenza alimentare.
+
+### `budget_items.location_option_id`
+
+- Colonna `uuid` con chiave composta `(location_option_id, wedding_id)` verso `decision_options(id, wedding_id)`.
+- Indice unico parziale `budget_items_one_per_location` sulle voci vive: al massimo una voce viva per location. Due "Porta nel Budget" quasi simultanei ne danno una sola, e il secondo riceve `23505`, che l'app mostra come "È già nel Budget". Una voce eliminata libera la location.
+- Grant solo di `insert`. `budget_items_guard` usa `guard_row('location_option_id')`: il collegamento non cambia più. Nessun trigger della migrazione scrive in `budget_items` (BR6).
+- **`budget_item_guard_location`** (`BEFORE INSERT`, `SECURITY DEFINER`, solo con collegamento): serve `decisions/read` sul matrimonio e un'opzione viva, `chosen`, di una decisione `location` dello stesso matrimonio. La riga dell'opzione è bloccata con `FOR SHARE`, così una riapertura o un'eliminazione concorrente aspetta. Ogni rifiuto dà lo **stesso** errore `location_not_chosen`: opzione inesistente, altro matrimonio, senza `decisions/read`, non location, non scelta, eliminata.
+- Il ripristino di una voce non ha controlli extra, salvo l'indice unico (`23505`).
+
+### Codici di errore
+
+| Codice | Quando | Dove |
+|---|---|---|
+| `costs_location_only` | Prezzi o costi su una decisione diversa da `location` | `options_before_write` |
+| `option_deleted` | Modifica di un'opzione eliminata, salvo ripristino e conversione | `options_before_write` |
+| `location_not_chosen` | Collegamento non possibile, sempre uguale | `budget_item_guard_location` |
+| `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location | Indice unico parziale |
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -164,18 +244,19 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `memberships`, `user_wedding_state`, `account_events` | Nessuna | RPC (per esempio `record_seen`, `dismiss_welcome`) |
 | `invitations` | Nessuna (lettura senza `token_hash`) | `create_invitation`, `rotate_invitation`, `revoke_invitation` |
 | `decisions` | Domanda | `choose_option`, `reopen_decision`, `add_decision_note` |
-| `decision_options`, `date_scenarios` | Campi di business e `deleted_at` | Stato tramite trigger |
+| `decision_options`, `date_scenarios` | Campi di business e `deleted_at`; per `decision_options` anche prezzi a persona e `cost_items` (solo location) | Stato tramite trigger |
+| `location_estimates` | `source` e numeri manuali (grant di colonna), nessun `DELETE` | — |
 | `decision_events` | Nessuna | Trigger e RPC |
 | `tasks` | Inserimento di compiti dell'utente; modifica di titolo, note, categoria, scadenza, assegnatario, promemoria, stato, cancellazione logica | `insert_template_tasks`, `acknowledge_task_review`, `sync_timeline`. Trigger su `due_overridden`, completamento e campi di modello |
 | `option_reactions`, `notification_preferences` | Solo le proprie righe (`user_id = auth.uid()`) | — |
 | `budget_versions` | Nessuna | Append-only |
-| `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at` | `move_budget_items` per spostare le voci |
+| `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT` | `move_budget_items` per spostare le voci |
 | `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo`, `import_guests`, `undo_guest_import` |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
-Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `record_export`, `dismiss_welcome`, `last_heartbeat`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, e le funzioni `job_*`.
+Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `record_export`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, e le funzioni `job_*`.
 
 ## Regole non negoziabili
 
@@ -192,3 +273,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-25 | FEAT-2026-003 | Tabelle `guests`, `guest_groups`, `guest_tables`; permesso `guests` con `delete`; RPC di famiglia, di massa e di importazione |
 | 2026-11-28 | FEAT-2026-004 | Tabelle `rsvp_links`, `rsvp_link_people`, `rsvp_responses`, `rsvp_mode` su `guest_groups`; RPC dei link e pubbliche; `undo_guest_import` salta chi ha risposto o un link |
 | 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004) |
+| 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |

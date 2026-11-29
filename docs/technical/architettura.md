@@ -21,8 +21,8 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 | Cartella | Contenuto |
 |---|---|
 | `src/app` | Route: pagine pubbliche `(public)`, onboarding, area `(app)`, route API del cron |
-| `src/features` | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `budget`, `home`, `notifications`, `export`, `jobs`, `guide` |
-| `src/domain` | Funzioni pure del dominio (Percorso, budget, promemoria, esportazione), con `today` e `now` come parametri |
+| `src/features` | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `location-costs`, `budget`, `home`, `notifications`, `export`, `jobs`, `guide` |
+| `src/domain` | Funzioni pure del dominio (Percorso, budget, costi delle location, promemoria, esportazione), con `today` e `now` come parametri |
 | `src/lib` | Infrastruttura: client Supabase (`lib/supabase`), email (`lib/email`), configurazione (`app-config.ts`), orologio (`clock.ts`) |
 | `src/content` | Contenuti: catalogo delle tappe, categorie di budget, frasi di stile, codici deboli |
 | `supabase/migrations` | Migrazioni SQL, additive |
@@ -111,6 +111,31 @@ Scritture della coppia (PR2, ADR-0004): risposta a mano, Segna presenza, Annulla
 
 Regole di invariante: `p_now` arriva dal server (`resolveNow()`) e mai da un parametro del client; il cookie di test `r2y-test-now` vale solo con `E2E_CLOCK` e senza `VERCEL`. Le RPC pubbliche sono solo per `service_role`. La pagina pubblica non ha un `loading.tsx`, perché uno streaming darebbe 200 a un link morto.
 
+## Costi delle location (`location-costs`)
+
+Costruito come il modulo invitati: dominio puro, letture e scritture con server action, e il database decide con RLS e RPC. Il modello è in [Modello dati](modello-dati.md#costi-delle-location-feat-2026-006), la sicurezza in [Sicurezza](sicurezza.md#costi-delle-location-feat-2026-006).
+
+| Parte | Dove | Cosa fa |
+|---|---|---|
+| Dominio puro | `src/domain/location-costs` | `estimate.ts` (totale in `bigint`, stati, righe), `people.ts` (fonte e predefinita del numero, fascia), `items.ts` (validazione di `cost_items` come il database), `budget-link.ts` (stati del collegamento, `canBring`, `estimateChanged`), `text.ts` (testi delle righe e del conflitto). Nessuna chiamata di rete |
+| Letture | `src/features/location-costs/reads.ts`, `data.ts` | `loadEstimateContext` (sonda su `location_estimates` e RPC `location_estimate_counts`), `loadBudgetLinks`, `loadLinkedLocations` (solo se ci sono voci collegate) |
+| Scritture | `actions.ts`, `data.ts`, `schemas.ts` | Server action con zod. `setEstimate` aggiorna la riga, o la inserisce se il matrimonio non ce l'ha ancora, mandando solo le colonne cambiate, senza controllo di versione (vince l'ultimo); `bringToBudget` sceglie la categoria tra quelle vive e crea le predefinite solo se non ce n'è nessuna; `updatePlannedFromEstimate` usa `versionedUpdate` |
+| Scelte | `src/features/location-costs/` (`CostsSection`, `EstimateSummary`, `CostBreakdown`, `GuestCountDialog`, `CostCompare`, `BudgetLinkControl`, `BudgetLinkDialog`, `EstimateChangedHint`) e `src/features/decisions/` | Il foglio ospita `CostsSection`, le card e il dettaglio mostrano le viste del totale, `CompareOptions` aggiunge le righe di costo. Etichette del conflitto e dello storico in `field-labels.ts` |
+| Budget | `src/features/budget/` (`CategoryDetail`, `ItemSheet`, `data.ts`) | `EstimateChangedHint` nella voce collegata, passato come slot a `ItemSheet`. La lettura del Budget carica le location collegate |
+
+Regole del modulo:
+
+- **Importi.** Centesimi interi 0..1e11 nel database e nel dominio. Il totale si calcola in `bigint`, senza float, e solo dove si mostra: non si salva, non si esporta e non passa come prop. Un `bigint` non si serializza nel passaggio server → client, quindi le viste ricevono prezzi e costi come numeri JSON. `formatEuroBig` in `src/lib/money.ts` formatta un `bigint` in modo esatto oltre 2^53.
+- **Tetto del Budget.** Nel dominio (`BUDGET_CAP`) e nel database il Budget accetta fino a 1e11 centesimi (€ 1 miliardo). Oltre, "Porta nel Budget" è disattivato con il motivo, e l'avviso di stima cambiata non compare.
+- **Lettura tollerante, scrittura rigida.** `costItemsFromJson` scarta in lettura gli elementi non validi, così una riga anomala non fa crollare la pagina. La sola via di scrittura è `validateCostItems`, che accetta esattamente ciò che accetta il database.
+- **Stime non salvate.** Il numero per le stime è la fonte e i numeri scritti a mano. La fonte predefinita si calcola ogni volta. Le letture dei conteggi passano dalla RPC, mai da righe di invitati.
+
+Compatibilità nei due sensi (ARC-1):
+
+- **Codice nuovo su schema vecchio.** La sonda su `location_estimates` dà `writesReady = false` solo per "tabella assente" (`PGRST205` o `42P01`): ogni altro errore resta un errore di caricamento. Le scritture sono nascoste, `cost_cents` diventa un costo virtuale "Costo indicativo" di sola lettura, e senza la RPC il numero è "Numero non disponibile". L'esportazione legge le tabelle nuove con un ripiego (`gatherLocationCosts`): se la tabella o la colonna non ci sono, le chiavi restano nel file con `null` e `[]`. Ogni altro errore fa fallire l'esportazione con il suo messaggio, senza file parziale.
+- **Codice vecchio su schema nuovo.** `cost_cents` resta leggibile e scrivibile, le colonne nuove hanno un default, `budget_items` è letto con `select *` e inserito senza collegamento. Un rollback dell'app mostra i costi che c'erano prima. Lo schema non torna indietro.
+- **Rilascio.** Migrazione e deploy partono insieme al merge. Nei minuti di differenza valgono le regole sopra.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -134,3 +159,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-25 | FEAT-2026-003 | Modulo invitati: dominio, letture, scritture, importazione ed esportazione; Guida in Opzioni; link Aiuto |
 | 2026-11-28 | FEAT-2026-005 | PR2: scritture della coppia, scadenza, pagina pubblica chiusa; `writesReady` per lo schema vecchio |
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |
+| 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
