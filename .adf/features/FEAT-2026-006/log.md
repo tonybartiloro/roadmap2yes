@@ -62,3 +62,10 @@
 ## F4 documentation — 2026-11-29
 - Docs by T12/T13 (functional `scelte.md`, `budget.md`, `esportazione.md` with the export version rule; technical `modello-dati.md`, `sicurezza.md`, `architettura.md`, `sviluppo-locale-e-test.md`, `ambienti-e-rilascio.md` with checks 42-51; ADR-0001 follow-up note). Coordinator aligned `scelte.md` with the design-check fixes. `plan.md → Outcome` filled with follow-ups.
 - Ready-to-release stop skipped under the standing authorization (D16); Gate C likewise.
+
+## F5 delivery — 2026-11-29
+- Gate C recorded under the standing authorization (D16). PR #11 opened with `e2e-full` (empty commit 17f0528 to rerun after the label cancelled the first run, R-04 precedent).
+- CI round 1 red: `db` (integration `decisions.data.test.ts:542` still expected a plain space after "€" — DES-F1 introduced U+00A0; QA round 2 had not rerun integration) and `e2e-mobile` (2 tests: the sheet's live text had lost "per N persone" after DES-F5 — real a11y defect; spec read the calculation from the live region). Fixes: integration test NBSP, app 631086f `liveTotalText` with people and state texts, spec reads `total-view`. Local: integration 1100 pass, location-costs e2e 36/36 mobile+desktop. CI round 2 (4a21f2a) all green: checks, db, e2e-mobile, e2e-full, secrets, Vercel preview.
+- Squash-merged by the coordinator (f147919). `migrate.yml` run 46274853777 green: `20261205100000_location_costs.sql` applied. Vercel production dpl_GEK2wVzcZBfyye8XHSxaWhrZVELn READY.
+- Post-deploy 42-45 (release checks) by the coordinator: migrate green; `curl -I` on `/`, `/login`, `/scelte/location`, `/budget` → 307 to `/accesso` with CSP, HSTS, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy` unchanged; `/accesso` 200; no error/warning runtime logs in the last 30 minutes. Checks 46-51 (signed in) are left to the developer.
+- Runbook line about the old-schema window corrected (no head count shown, not "Numero non disponibile").

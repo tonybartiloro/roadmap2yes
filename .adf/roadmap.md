@@ -20,7 +20,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-02 | Guida d'uso nell'app | S | R-01 | done | FEAT-2026-002 |
 | R-03 | Invitati: anagrafica, gruppi/famiglie, tavoli facoltativi | L | R-01 | done | FEAT-2026-003 |
 | R-04 | Conferme di presenza (RSVP) con link personale | L | R-03 | done | FEAT-2026-004 |
-| R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | in-progress | FEAT-2026-006 |
+| R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | done | FEAT-2026-006 |
 | R-05 | Lista nozze | M | R-01 | todo | |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |

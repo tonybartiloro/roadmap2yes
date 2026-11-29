@@ -404,7 +404,7 @@ Checklist di FEAT-2026-006, una PR. Ha **una migrazione** additiva (`20261205100
 
 1. Parte il deploy di produzione di Vercel.
 2. Il job `migrate` parte da solo nell'environment `production` (nessuna approvazione, come in R-07 PR #10): il release manager lo segue fino al verde.
-3. Per qualche minuto il codice nuovo può girare sullo schema vecchio: "Costi" in sola lettura e "Numero non disponibile", nessun avviso nel Budget. È atteso.
+3. Per qualche minuto il codice nuovo può girare sullo schema vecchio: "Costi" in sola lettura senza numero di persone, nessun avviso nel Budget. È atteso.
 
 **Compatibilità nei due sensi**
 
