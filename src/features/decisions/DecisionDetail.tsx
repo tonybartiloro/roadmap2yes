@@ -305,7 +305,11 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
   const chosenItem = chosen ? toScenarioItem(chosen, view) : null;
   // Location only. `writerName` ("Cambiato da") is not in the view yet: the dialog adds it after a
   // save made here (see the T8 report).
-  const names = { partnerName: view.partnerName, meName: view.meName };
+  const names = {
+    partnerName: view.partnerName,
+    meName: view.meName,
+    writerName: view.locationCosts?.estimateWriterName ?? null,
+  };
   const chosenText = chosenItem ? scenarioDateText(chosenItem) : (chosen?.title ?? "");
 
   return (
@@ -469,6 +473,8 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           option={form.mode === "edit" ? form.option : null}
           locationChoices={view.locationChoices}
           partnerName={view.partnerName}
+          meName={view.meName}
+          costContext={view.locationCosts?.context ?? null}
           api={formApi}
           onSaved={(message) => toast(message)}
           onStale={refresh}
