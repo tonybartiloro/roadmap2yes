@@ -458,8 +458,8 @@ Checklist di FEAT-2026-007, una PR. Ha **una migrazione** additiva (`20261206100
 Quelli dello sviluppatore, con una location finta (`@example.test` o simile) da cancellare alla fine:
 
 55. Aggiungi un costo "A quantità" (prezzo e quantità): il totale e la ripartizione tornano; riaprendo il foglio il costo c'è.
-56. "Costi fissi" conta insieme i costi fissi e quelli a quantità.
-57. Scegli la location e "Porta nel Budget"; cambia la quantità: il Budget mostra "stima cambiata".
+56. In "Costi a confronto" la riga della location mostra "Costi fissi" = i costi "Una volta sola" più quelli "A quantità" (ciascuno contato come importo × quantità).
+57. Scegli la location e "Porta nel Budget"; cambia la quantità: il Budget mostra "La stima della location è cambiata".
 58. Opzioni > Esporta: il JSON ha `quantity` su ogni costo (numero per "A quantità", `null` per gli altri).
 59. **Elimina** la location finta e la voce del Budget collegata. Nessun dato di prova resta in produzione.
 
