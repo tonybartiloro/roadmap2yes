@@ -3,15 +3,15 @@ id: FEAT-2026-008
 title: "Invitati: una sola parola, gruppo"
 type: change
 size: XS
-phase: F0                # F0 | F1 | F2 | F3 | F4 | F5 | done | cancelled
+phase: F5
 branch: change/FEAT-2026-008-gruppi
 ticket: ""
 roadmap: R-13
 created: 2026-11-29
 updated: 2026-11-29
 gates:
-  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
-  b_plan: pending
+  a_requirements: "skipped 2026-11-29"
+  b_plan: "skipped 2026-11-29"
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:
   staging: pending           # pending | deployed <date> | not-applicable

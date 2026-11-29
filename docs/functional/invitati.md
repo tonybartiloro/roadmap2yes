@@ -1,6 +1,6 @@
 # Invitati
 
-La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, raggruppati in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
+La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, divisi in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
 
 ## Riepilogo
 
