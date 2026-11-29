@@ -33,3 +33,7 @@
 ## F4 documentazione — 2026-11-29
 - technical-writer: `docs/functional/{scelte,esportazione,budget}.md`, `docs/technical/modello-dati.md`; release-manager: `docs/technical/ambienti-e-rilascio.md` → "Rilascio R-09" (controlli 52-59). Testi verificati contro l'app dal revisore (code-4).
 - Fermata "pronto al rilascio" saltata per l'autorizzazione D2 ("si, fino in produzione").
+
+## F5 consegna — 2026-11-29
+- PR #12 con etichetta `e2e-full`; il primo giro è stato annullato dall'etichetta (come in R-08), rilanciato con un commit vuoto: checks, db, e2e-mobile, e2e-full, secrets e Vercel verdi.
+- Gate C approvato sotto l'autorizzazione D2; merge squash 480d66a; `migrate.yml` successo; Vercel produzione pronto; controlli anonimi verdi, nessun log di errore. Feature chiusa (done), R-09 done, nella F0 di FEAT-2026-008 (R-13).
