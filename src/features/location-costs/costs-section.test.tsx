@@ -318,7 +318,7 @@ describe("OptionFormSheet costs", () => {
     expect(screen.getByText("Scegli come si paga")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toMatch(/Controlla i campi/);
     const items = within(screen.getByTestId("cost-list")).getAllByRole("listitem");
-    const name =within(items[items.length - 1]!).getByLabelText("Nome");
+    const name = within(items[items.length - 1]!).getByLabelText("Nome");
     expect(name.getAttribute("aria-invalid")).toBe("true");
     expect(name.getAttribute("aria-describedby")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(name));
