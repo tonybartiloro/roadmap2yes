@@ -412,7 +412,7 @@ test.describe("states and comparison (AC5, AC7, AC9)", () => {
     const once = card(page, "Solo una volta");
     await expect(once).toContainText("€ 2.000");
     await expect(once).toContainText(
-      "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.",
+      "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.",
     );
     await once.getByRole("button", { name: /^Cambia/ }).click();
     await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
@@ -455,7 +455,7 @@ test.describe("states and comparison (AC5, AC7, AC9)", () => {
       "Prezzo adulti € 95",
     );
     await expect(compare.locator("li").filter({ hasText: "Villa Rosa" })).toContainText(
-      "Una volta sola € 2.000",
+      "Costi fissi € 2.000",
     );
     await expect(compare.locator("li").filter({ hasText: "Castello Alto" })).toContainText(
       "€ 11.800",
@@ -800,6 +800,142 @@ test.describe("Porta nel Budget and the changed estimate (AC10-AC12)", () => {
   });
 });
 
+test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
+  test("main flow: add the cost, total and calculation, Costi a confronto, Confronta 2, choose, Porta nel Budget, change the quantity, 'stima cambiata', reopen", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 0 });
+    await addLocation(w, "Castello Alto", {
+      prices: { adult: 12000 },
+      costItems: [{ name: "Affitto castello", kind: "one_off", amountCents: 100_000 }],
+    });
+    await page.goto("/scelte/location");
+    await page.getByRole("button", { name: "Aggiungi un'opzione" }).first().click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByLabel("Nome", { exact: true }).fill("Villa Rosa");
+    await sheet.getByLabel("Adulti", { exact: true }).fill("95");
+
+    // AC1: the third radio, nothing preselected, the quantity fields appear only for it
+    await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
+    const row = costRows(sheet).nth(0);
+    const group = row.getByRole("radiogroup", { name: "Come si paga" });
+    await expect(group.getByRole("radio")).toHaveCount(3);
+    await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(row.getByLabel("Quantità", { exact: true })).toHaveCount(0);
+    await row.getByLabel("Nome").fill("Ospiti solo al party");
+    await group.getByRole("radio", { name: "A quantità" }).click();
+    await expect(row.getByLabel("Quantità", { exact: true })).toHaveAttribute("inputmode", "numeric");
+    await expect(row.getByLabel("Importo bambini")).toHaveCount(0);
+
+    // AC2: quantity errors, then valid values
+    const quantity = row.getByLabel("Quantità", { exact: true });
+    await row.getByLabel("Prezzo unitario").fill("40");
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(sheet.getByText("Scrivi la quantità, ad esempio 30.")).toBeVisible();
+    await quantity.fill("3.5");
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(sheet.getByText("La quantità è un numero intero da 0 a 9999.")).toBeVisible();
+    await quantity.fill("30");
+    await expect(row.getByTestId("unit-row-total")).toHaveText("30 × € 40 = € 1.200");
+
+    // AC3: live total keeps "per N persone"; the quantity does not depend on the number
+    const live = sheet.getByTestId("live-total");
+    await expect(live).toContainText("Totale stimato € 9.750", { timeout: 10_000 }); // 7.600 + 950 + 1.200
+    await expect(live).toContainText("per 90 persone");
+    await sheet.getByTestId("total-view").getByText("Mostra il calcolo").click();
+    await expect(
+      sheet.getByTestId("total-view").getByText("Ospiti solo al party · 30 × € 40 = € 1.200", { exact: true }),
+    ).toBeVisible();
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    const rosa = card(page, "Villa Rosa");
+    await expect(rosa).toContainText("€ 9.750");
+
+    // AC6/AC7: Costi a confronto and Confronta 2
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await expect(compare).toContainText("Costi fissi € 1.200");
+    await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+    await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+    await page.getByRole("button", { name: "Confronta 2" }).click();
+    const table = page.getByTestId("compare");
+    await expect(
+      table.locator("tr").filter({ has: page.locator("th[scope=row]", { hasText: /^Altri costi$/ }) }),
+    ).toContainText("Ospiti solo al party · 30 × € 40");
+    await page.keyboard.press("Escape");
+
+    // AC9/AC10: choose, bring, change the quantity -> the notice, nothing written by itself
+    await chooseInUi(page, "Villa Rosa");
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-amount")).toContainText("Previsto € 9.750");
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(rosa.getByTestId("budget-link")).toContainText("È nel Budget: € 9.750 previsti");
+    const edit = await openEdit(page, "Villa Rosa");
+    await edit.getByLabel("Quantità", { exact: true }).fill("40");
+    await expect(edit.getByTestId("unit-row-total").first()).toHaveText("40 × € 40 = € 1.600");
+    await edit.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rosa.getByTestId("estimate-changed")).toContainText(
+      "La stima della location è cambiata: € 10.150 (nel Budget € 9.750)",
+    );
+
+    // reopening shows what was saved, six keys on the old kinds and seven on per_unit
+    const again = await openEdit(page, "Villa Rosa");
+    await expect(again.getByLabel("Quantità", { exact: true })).toHaveValue("40");
+    await expect(again.getByLabel("Prezzo unitario")).toHaveValue(/40/);
+    const saved = await serviceClient()
+      .from("decision_options")
+      .select("cost_items")
+      .eq("wedding_id", w.weddingId)
+      .eq("title", "Villa Rosa")
+      .single();
+    expect(saved.data!.cost_items).toEqual([
+      expect.objectContaining({ kind: "per_unit", amountCents: 4000, quantity: 40, included: true }),
+    ]);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("a saved per_unit cost can be removed from the sheet (the sheet saw it: writer handshake), and the seed with the old guard needs the writer", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const id = await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9500 },
+      costItems: [
+        { name: "Torta", kind: "per_unit", amountCents: 500, quantity: 12 },
+        { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
+      ],
+    });
+    // REV-2: a writer that did not see the per_unit cost cannot remove it, not even with the secret key
+    const refused = await serviceClient()
+      .from("decision_options")
+      .update({ cost_items: costItemsOnly(w, "Affitto sala") })
+      .eq("id", id);
+    expect(refused.error?.message).toBe("cost_items_outdated");
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    await sheet.getByRole("button", { name: "Elimina Torta" }).click();
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const after = await serviceClient().from("decision_options").select("cost_items").eq("id", id).single();
+    expect((after.data!.cost_items as { name: string }[]).map((c) => c.name)).toEqual(["Affitto sala"]);
+  });
+});
+
+/** An old-guard probe: only the named costs, six keys, fresh ids (a removal of every per_unit cost). */
+function costItemsOnly(_w: SeededWedding, name: string) {
+  return [
+    {
+      id: "00000000-0000-4000-8000-0000000000aa",
+      name,
+      kind: "one_off",
+      amountCents: 200_000,
+      childAmountCents: null,
+      included: true,
+    },
+  ];
+}
+
 test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
   test("the other partner saved the same location: the dialog reads 'Prezzi a persona' and 'Altri costi', nothing is overwritten silently (AC13)", async ({
     page,
@@ -823,6 +959,15 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
             childAmountCents: 700,
             included: true,
           },
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            name: "Torta",
+            kind: "per_unit",
+            amountCents: 4000,
+            childAmountCents: null,
+            included: true,
+            quantity: 30,
+          },
         ],
       })
       .eq("id", rosaId);
@@ -836,7 +981,9 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     await expect(conflict).toContainText("Altri costi");
     await expect(conflict).toContainText("Adulti € 100 · Bambini € 45 · Neonati gratis"); // mine
     await expect(conflict).toContainText("Adulti € 110 · Bambini come gli adulti · Neonati gratis"); // hers
-    await expect(conflict).toContainText("1 costo: Open bar € 15 a persona (bambini € 7)");
+    await expect(conflict).toContainText(
+      "2 costi: Open bar € 15 a persona (bambini € 7), Torta 30 × € 40", // AC8: a per_unit reads as "30 × € 40"
+    );
     const row = await serviceClient()
       .from("decision_options")
       .select("price_adult_cents")
@@ -867,10 +1014,32 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
         actor_id: w.wedding.founder.id,
         payload: { title: "Villa Rosa", fields: ["cost_cents"] },
       });
+    // FEAT-2026-007: a per_unit cost on the same location; its quantity changes below
+    const withUnit = await serviceClient()
+      .from("decision_options")
+      .update({
+        cost_items: [
+          ...(
+            await serviceClient().from("decision_options").select("cost_items").eq("id", rosaId).single()
+          ).data!.cost_items as Record<string, string | number | boolean | null>[],
+          {
+            id: "00000000-0000-4000-8000-0000000000bb",
+            name: "Torta",
+            kind: "per_unit",
+            amountCents: 4000,
+            childAmountCents: null,
+            included: true,
+            quantity: 31,
+          },
+        ],
+      })
+      .eq("id", rosaId);
+    expect(withUnit.error).toBeNull();
     await page.goto("/scelte/location");
     const sheet = await openEdit(page, "Villa Rosa");
     await sheet.getByLabel("Adulti", { exact: true }).fill("99");
     await sheet.getByRole("button", { name: "Elimina Fuochi" }).click();
+    await sheet.getByLabel("Quantità", { exact: true }).fill("37");
     await sheet.getByRole("button", { name: "Salva", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.reload();
@@ -880,6 +1049,8 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     await expect(history).toContainText("costo indicativo"); // the old event
     await expect(history).not.toContainText("€ 99");
     await expect(history).not.toContainText("Fuochi");
+    await expect(history).not.toContainText("Torta"); // AC14: no names, amounts or quantities
+    await expect(history).not.toContainText(/quantity|× 37|37 ×/);
     const events = await serviceClient()
       .from("decision_events")
       .select("payload")
@@ -896,7 +1067,10 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     const rosaId = await addLocation(w, "Villa Rosa", {
       costCents: 450_000,
       prices: { adult: 9500, child: 4500 },
-      costItems: ROSA_COSTS,
+      costItems: [
+        ...ROSA_COSTS,
+        { name: "Torta", kind: "per_unit", amountCents: 4000, quantity: 30 },
+      ],
     });
     await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
     await chooseLocationOption(w, rosaId);
@@ -924,12 +1098,23 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
         c["amountCents"],
         c["childAmountCents"],
         c["included"],
+        c["quantity"], // AC9: null on the old kinds, the integer on per_unit
       ]),
     ).toEqual([
-      ["Open bar", "per_person", 1000, 500, true],
-      ["Affitto sala", "one_off", 200_000, null, true],
-      ["Fuochi", "one_off", 150_000, null, false],
+      ["Open bar", "per_person", 1000, 500, true, null],
+      ["Affitto sala", "one_off", 200_000, null, true, null],
+      ["Fuochi", "one_off", 150_000, null, false, null],
+      ["Torta", "per_unit", 4000, null, true, 30],
     ]);
+    // storage keeps six keys on the old kinds (R-08 readers) and seven on per_unit
+    const stored = await serviceClient()
+      .from("decision_options")
+      .select("cost_items")
+      .eq("id", rosaId)
+      .single();
+    expect(
+      (stored.data!.cost_items as Record<string, unknown>[]).map((c) => Object.keys(c).length),
+    ).toEqual([6, 6, 6, 7]);
     expect(option["costCents"]).toBe(450_000);
     expect(doc["locationEstimate"]).toMatchObject({ source: "manual" });
     expect(JSON.stringify(doc["locationEstimate"])).toContain("80");
@@ -979,6 +1164,30 @@ test.describe("big totals (BR2, AC10)", () => {
     ).toBeVisible();
     await bring.focus();
     await expect(bring).toBeFocused();
+    await bring.click({ force: true });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await linkedBudgetItems(w, id)).toEqual([]);
+  });
+
+  test("30 per_unit costs of 9.999 x the top price are exact in the card (30 x 9999 x 1e11); the Budget command stays disabled (FEAT-2026-007)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 0, children: 0, infants: 0 });
+    const items: SeedCostItem[] = Array.from({ length: 30 }, (_, i) => ({
+      name: `Unita ${i + 1}`,
+      kind: "per_unit",
+      amountCents: 100_000_000_000,
+      quantity: 9999,
+    }));
+    const id = await addLocation(w, "Palazzo Quantita", { costItems: items });
+    await chooseLocationOption(w, id);
+    await page.goto("/scelte/location");
+    const palazzo = card(page, "Palazzo Quantita");
+    // 30 x 9.999 x 1e11 cents = 29.997.000.000.000.000 cents = € 299.970.000.000.000,00
+    await expect(palazzo).toContainText("€ 299.970.000.000.000");
+    const bring = palazzo.getByRole("button", { name: "Porta nel Budget" });
+    await expect(bring).toHaveAttribute("aria-disabled", "true");
     await bring.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await linkedBudgetItems(w, id)).toEqual([]);

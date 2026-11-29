@@ -360,6 +360,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
       { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
       { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
       { name: "Fuochi", kind: "one_off", amountCents: 150_000, included: false },
+      { name: "Torta", kind: "per_unit", amountCents: 4000, quantity: 30 }, // FEAT-2026-007
     ],
   });
   await addLocation(w, "Castello Alto", {
