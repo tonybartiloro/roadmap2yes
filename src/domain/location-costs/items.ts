@@ -9,8 +9,10 @@ import type { CostItem } from "./types";
  * - id: lowercase canonical uuid text (8-4-4-4-12);
  * - name: stored already trimmed (COST_NAME_TRIM_CHARS at both ends), 1..80 code points
  *   (`char_length` in PG, `[...s].length` here);
- * - amounts: integers 0..1e11 written as plain digits in the JSON (`^[0-9]+$` on the jsonb text),
- *   so `100.0`, `1e2` and `"100"` are refused (the JS engine cannot see the first two: sqlOnly);
+ * - amounts: integers 0..1e11 (`^[0-9]+$` on the jsonb text). `100.0` is refused by the DB (jsonb
+ *   keeps its scale; JS cannot see it: sqlOnly), `1e2` is ACCEPTED by the DB (jsonb normalises it
+ *   to `100`) and by JS (`JSON.parse`), `"100"` and `100.5` are refused by both;
+ * - a name never holds U+0000 or an unpaired surrogate (the jsonb cast itself fails: `castError`);
  * - childAmountCents: integer or null, and null for `one_off`; included: boolean.
  */
 export const MAX_COST_ITEMS = 30;
@@ -39,7 +41,10 @@ export function normalizeCostName(raw: string): string {
 
 export const costNameLength = (name: string): number => [...name].length;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** jsonb refuses U+0000 and unpaired surrogates at cast time (22P05/22P02): refuse them here. */
+const UNPAIRED_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KEYS = ["id", "name", "kind", "amountCents", "childAmountCents", "included"] as const;
 
 export const isCents = (v: unknown): v is number =>
@@ -69,7 +74,9 @@ function parseItem(raw: unknown): CostItem | CostItemIssue {
     typeof name !== "string" ||
     name !== normalizeCostName(name) ||
     costNameLength(name) < 1 ||
-    costNameLength(name) > MAX_COST_NAME_LENGTH
+    costNameLength(name) > MAX_COST_NAME_LENGTH ||
+    name.includes("\u0000") ||
+    UNPAIRED_SURROGATE.test(name)
   ) {
     return "name";
   }

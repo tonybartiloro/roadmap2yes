@@ -2,14 +2,18 @@
  * Shared case list for `cost_items` validation (QA-10): consumed by `location-costs.test.ts`
  * against `validateCostItems`, and copied (commented) into the pgTAP of T2 against
  * `private.cost_items_ok`. `json` is the exact jsonb text to cast in SQL.
- * `sqlOnly`: the JSON text carries something JS cannot see after `JSON.parse` (`100.0`, `1e2`):
- * the unit test skips it, pgTAP must still refuse it.
+ * `valid` is the expected result in BOTH engines, with no per-engine override.
+ * `sqlOnly`: the JSON text carries something JS cannot see after `JSON.parse` (`100.0`): the unit
+ * test skips it, pgTAP must still refuse it.
+ * `castError`: PG refuses the text already at `::jsonb` (U+0000, unpaired surrogates, SQLSTATE
+ * 22P05/22P02), before the check runs: pgTAP asserts a cast error (`throws_ok`), not `false`.
  */
 export interface CostItemsCase {
   readonly name: string;
   readonly json: string;
   readonly valid: boolean;
   readonly sqlOnly?: boolean;
+  readonly castError?: boolean;
 }
 
 const ID_1 = "00000000-0000-4000-8000-000000000001";
@@ -37,8 +41,13 @@ const rawAmount = (literal: string): string =>
   `[{"id":"${ID_1}","name":"X","kind":"one_off","amountCents":${literal},"childAmountCents":null,"included":true}]`;
 
 const valid = (name: string, json: string): CostItemsCase => ({ name, json, valid: true });
-const invalid = (name: string, json: string, sqlOnly = false): CostItemsCase =>
-  sqlOnly ? { name, json, valid: false, sqlOnly } : { name, json, valid: false };
+const invalid = (name: string, json: string, sqlOnly = false, castError = false): CostItemsCase => ({
+  name,
+  json,
+  valid: false,
+  ...(sqlOnly ? { sqlOnly } : {}),
+  ...(castError ? { castError } : {}),
+});
 
 export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   valid("empty array", "[]"),
@@ -47,6 +56,7 @@ export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   valid("one off", arr(item({ kind: "one_off", childAmountCents: null }))),
   valid("optional extra", arr(item({ included: false }))),
   valid("amount 0 is a price", arr(item({ amountCents: 0, childAmountCents: 0 }))),
+  valid("amount written 1e2", rawAmount("1e2")), // jsonb normalises it to 100: accepted by both
   valid("amount at the cap 1e11", arr(item({ amountCents: 100000000000, childAmountCents: 100000000000 }))),
   valid("id with lowercase hex letters", arr(item({}, "abcdef01-0000-4000-8000-00000000000a"))),
   valid("two items, distinct ids", arr(item({}, ID_1), item({ name: "Fuochi" }, ID_2))),
@@ -91,7 +101,9 @@ export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   invalid("amount over the cap (1e11 + 1)", arr(item({ amountCents: 100000000001 }))),
   invalid("amount is a float 100.5", rawAmount("100.5")),
   invalid("amount written 100.0", rawAmount("100.0"), true),
-  invalid("amount written 1e2", rawAmount("1e2"), true),
+  invalid("name with U+0000", `[{"id":"${ID_1}","name":"a\\u0000b","kind":"one_off","amountCents":1,"childAmountCents":null,"included":true}]`, false, true),
+  invalid("name with an unpaired high surrogate", `[{"id":"${ID_1}","name":"a\\ud800b","kind":"one_off","amountCents":1,"childAmountCents":null,"included":true}]`, false, true),
+  invalid("name with an unpaired low surrogate", `[{"id":"${ID_1}","name":"a\\udc00b","kind":"one_off","amountCents":1,"childAmountCents":null,"included":true}]`, false, true),
   invalid("amount is a string", arr(item({ amountCents: "100" }))),
   invalid("amount is null", arr(item({ amountCents: null }))),
   invalid("amount is a boolean", arr(item({ amountCents: true }))),

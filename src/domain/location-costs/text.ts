@@ -1,8 +1,9 @@
-import { formatEuro, formatEuroBig } from "@/lib/money";
+import { formatEuro, formatEuroBig, groupThousands } from "@/lib/money";
 import type { Estimate, Line, LinePart } from "./estimate";
 import type { CostItem, EstimateSource, People, PerPersonPrices } from "./types";
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string): string =>
+  `${groupThousands(String(n))} ${n === 1 ? one : many}`;
 
 const WHO: Record<LinePart["who"], readonly [string, string]> = {
   adults: ["adulto", "adulti"],
@@ -48,7 +49,9 @@ export function lineText(line: Line): string {
   if (line.kind === "price") return calc;
   const name = line.name ?? "";
   if (line.optional) {
-    return `${name} · solo se lo vuoi · ${line.kind === "one_off" ? total : calc}`;
+    const detail =
+      line.kind === "one_off" ? total : line.parts.length > 0 ? calc : `a persona · ${total}`;
+    return `${name} · solo se lo vuoi · ${detail}`;
   }
   if (line.kind === "one_off") return `${name} · una volta sola · ${total}`;
   return line.parts.length > 0 ? `${name} · ${calc}` : `${name} · a persona · ${total}`;

@@ -93,7 +93,8 @@ function decimalsToCents(integer: string, decimals: string): MoneyParseResult {
   return toCents(integer, decimals);
 }
 
-function groupThousands(digits: string): string {
+/** "1048576" -> "1.048.576" (also for head counts). */
+export function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 

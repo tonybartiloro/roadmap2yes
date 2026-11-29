@@ -15,6 +15,7 @@ import {
   itemsSummary,
   lineText,
   linkState,
+  peopleText,
   normalizeCostName,
   pricesSummary,
   resolvePeople,
@@ -406,9 +407,22 @@ describe("text (AC5, AC13)", () => {
     expect(lineText(estimate(prices(1), [openBar], people(0)).lines[0]!)).toBe("Open bar · a persona · € 0");
   });
 
-  it("amounts beyond 2^53 are exact in the text", () => {
+  it("optional per-person cost with nobody counted is readable (REV-2)", () => {
+    const optional = cost({ name: "Open bar", kind: "per_person", amountCents: 1000, included: false });
+    const est = estimate(prices(9500), [optional], people(0, 0, 2));
+    expect(lineText(est.excluded[0]!)).toBe("Open bar · solo se lo vuoi · a persona · € 0");
+  });
+
+  it("prices at exactly the cap and 0 are exact", () => {
+    const cap = estimate(prices(MAX_CENTS, MAX_CENTS, MAX_CENTS), [], people(2, 3, 4));
+    expect(cap.total).toBe(5n * BigInt(MAX_CENTS) + 4n * BigInt(MAX_CENTS));
+    expect(estimate(prices(0, 0, 0), [], people(2, 3, 4)).total).toBe(0n);
+  });
+
+  it("amounts beyond 2^53 are exact in the text, counts are grouped", () => {
     const est = estimate(prices(8_589_934_592), [cost({ amountCents: 1 })], people(1_048_576));
-    expect(lineText(est.lines[0]!)).toBe("1048576 adulti × € 85.899.345,92 = € 90.071.992.547.409,92");
+    expect(lineText(est.lines[0]!)).toBe("1.048.576 adulti × € 85.899.345,92 = € 90.071.992.547.409,92");
+    expect(peopleText(people(1200, 10, 2))).toBe("1.200 adulti, 10 bambini, 2 neonati");
     expect(withExtrasText(est)).toBeNull();
   });
 

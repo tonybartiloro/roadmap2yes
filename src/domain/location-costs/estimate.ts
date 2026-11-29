@@ -131,7 +131,10 @@ export function estimate(
 /** Compares two bigints without ever going through `Number`. */
 export const compareBig = (a: bigint, b: bigint): number => (a < b ? -1 : a > b ? 1 : 0);
 
-const rank = (state: EstimateState): number =>
+// `unavailable` shares the last group on purpose: the guest number is shared, so it applies to
+// every location with costs at once and there is nothing to order. The view (T8) may still label
+// it "Numero non disponibile" rather than "Costi da inserire".
+const rank =(state: EstimateState): number =>
   state === "complete" || state === "no_people" ? 0 : state === "incomplete" ? 1 : 2;
 
 /**
