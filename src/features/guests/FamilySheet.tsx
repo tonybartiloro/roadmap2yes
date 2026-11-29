@@ -43,7 +43,7 @@ export function suggestedSurname(groupName: string): string {
 }
 
 /**
- * "Nuova famiglia" (AC5): the group name, one side for everyone and several people, saved in ONE
+ * "Nuovo gruppo" (AC5, R-13: was "Nuova famiglia"): the group name, one side for everyone and several people, saved in ONE
  * request. Rows left completely empty are ignored; errors show on the row that has them.
  */
 export function FamilySheet({
@@ -105,7 +105,7 @@ export function FamilySheet({
     });
     setPending(false);
     if (!result.ok) return setFormError(result.message);
-    toast(`Famiglia aggiunta: ${result.data.guestIds.length} persone.`);
+    toast(`Gruppo aggiunto: ${result.data.guestIds.length} persone.`);
     onOpenChange(false);
   }
 
@@ -113,7 +113,7 @@ export function FamilySheet({
     <Sheet open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <PanelContent className="max-h-[92dvh] overflow-y-auto" aria-describedby="family-hint">
         <SheetHeader>
-          <SheetTitle>Nuova famiglia</SheetTitle>
+          <SheetTitle>Nuovo gruppo</SheetTitle>
           <SheetDescription id="family-hint">
             Il gruppo e tutte le persone si salvano insieme.
           </SheetDescription>
@@ -131,7 +131,7 @@ export function FamilySheet({
               />
             )}
           </Field>
-          <Field label="Lato di tutta la famiglia">
+          <Field label="Lato di tutto il gruppo">
             {(control) => (
               <NativeSelect
                 {...control}
@@ -223,7 +223,7 @@ export function FamilySheet({
           ) : null}
           <SheetFooter>
             <Button type="submit" disabled={pending}>
-              {pending ? "Un attimo…" : "Salva la famiglia"}
+              {pending ? "Un attimo…" : "Salva il gruppo"}
             </Button>
             <Button
               type="button"

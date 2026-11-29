@@ -12,7 +12,7 @@ Dalla barra in basso (su tablet e PC, a sinistra), sei voci:
 - **Percorso**: la lista delle tappe del matrimonio, raggruppate per urgenza, con le scadenze calcolate sulla data di riferimento.
 - **Scelte**: le decisioni da prendere (per ora la data e la location), con le opzioni, il confronto e lo storico.
 - **Budget**: il totale, le categorie, le voci e i pagamenti.
-- **Invitati**: le persone che invitate, con famiglie, lato e conteggi. Vedi [Invitati](invitati.md).
+- **Invitati**: le persone che invitate, con gruppi, lato e conteggi. Vedi [Invitati](invitati.md).
 - **Opzioni** (l'icona a ingranaggio): in cima la **Guida**, cioè queste stesse pagine, lette dentro l'app; poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, esportazione, informazioni ed Esci.
 
 In cima a ogni sezione c'è il link **Aiuto**: apre la pagina della Guida su quella sezione. Se non sai dove trovare qualcosa, parti dalla Guida in Opzioni.
@@ -33,3 +33,4 @@ Fornitori, RSVP e link personali per gli invitati, lista nozze, la disposizione 
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni" |
 | 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione |
+| 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |

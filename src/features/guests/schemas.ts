@@ -118,7 +118,7 @@ export const schemas = {
     guests: z
       .array(guestInputSchema)
       .min(1, "Aggiungi almeno una persona.")
-      .max(MAX_FAMILY, `Una famiglia può avere al massimo ${MAX_FAMILY} persone.`),
+      .max(MAX_FAMILY, `Un gruppo può avere al massimo ${MAX_FAMILY} persone.`),
   }),
   entity: z.object({ kind, id: uuid, version }),
   purge: z.object({ kind, id: uuid }),

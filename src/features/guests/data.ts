@@ -102,7 +102,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   table_deleted: "Questo tavolo è stato eliminato: scegline un altro.",
   invalid_target: "Questo gruppo o tavolo non c'è più: scegline un altro.",
   not_found: "Questo elemento non c'è più. Ho ricaricato la pagina.",
-  too_many_rows: "Una famiglia può avere al massimo 100 persone.",
+  too_many_rows: "Un gruppo può avere al massimo 100 persone.",
   invalid_previous: "Non posso annullare questa azione: ricarica la pagina.",
   not_deleted: "Puoi eliminare per sempre solo ciò che è già tra gli eliminati.",
   not_migrated: "Gli invitati non sono ancora pronti: riprova tra un minuto.",
@@ -321,7 +321,7 @@ export async function addGroup(
     : { ok: true, data: { groupId: inserted.data.id } };
 }
 
-/** "Nuova famiglia" / "Aggiungi un gruppo intero": the group and its people in ONE transaction (AC5). */
+/** "Nuovo gruppo" (add menu) / "Aggiungi un gruppo intero": the group and its people in ONE transaction (AC5). */
 export async function createFamily(
   db: Db,
   input: { name: string; side: GuestSide | null; guests: readonly GuestValues[] },

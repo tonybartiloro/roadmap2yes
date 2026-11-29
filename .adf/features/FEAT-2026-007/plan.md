@@ -131,3 +131,6 @@ Etichetta `e2e-full` sulla PR (axe e temi). Niente progetto `time`.
 | 2026-11-29 | Round F2: regola della guardia e G1-G10; casi e test aggiunti; proxy e2e tolto; un solo riassunto del conflitto; P3 (risposte in `reviews/`) | QA-1..10, DES-1..4 | coordinatore (D2) |
 
 ## Outcome
+
+- In produzione il 2026-11-29: PR #12, squash 480d66a. Migrazione `20261206100000_location_costs_per_unit.sql` applicata da `migrate.yml` (successo); deploy Vercel pronto; controlli anonimi 52-54 verdi (307 → `/accesso` con CSP, HSTS, `X-Frame-Options: DENY`, `X-Robots-Tag`, `Referrer-Policy`; `/accesso` 200; nessun log di errore o avviso). Controlli 55-59 da utente collegato lasciati allo sviluppatore.
+- Seguiti: REV-3 (il test di parità confronta anche la validità attesa, non solo i nomi dei casi); DES-2 (intestazione "per 0 persone" in Costi a confronto con 0 persone, come in R-08); quantità presa dagli invitati solo al party (R-10); operatori a prezzo agevolato (R-14).

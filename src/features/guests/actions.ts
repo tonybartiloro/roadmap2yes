@@ -79,7 +79,7 @@ export async function updateGroupAction(input: unknown): Promise<VersionedResult
   return refreshed(await data.updateGroup(ctx.db, ctx.userId, parsed.data));
 }
 
-/** "Nuova famiglia" / "Aggiungi un gruppo intero": group and people in one transaction. */
+/** "Nuovo gruppo" (add menu) / "Aggiungi un gruppo intero": group and people in one transaction. */
 export async function createFamilyAction(
   input: unknown,
 ): Promise<ActionResult<{ groupId: string; guestIds: string[] }>> {

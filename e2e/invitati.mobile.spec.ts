@@ -8,7 +8,7 @@
  *  - AC2   name required (Italian message), phone/email rules, tel/email fields, saved to the list
  *  - AC3   "Salva e aggiungi un altro" keeps type, side and group, clears the name, focus on the name
  *  - AC4   the options are the partners' names, "Entrambi", "Non indicato"; the stored value is A/B/both/null
- *  - AC5   "Nuova famiglia", "Nuovo gruppo…", "Aggiungi persona" from the group; group summary
+ *  - AC5   "Nuovo gruppo" (ex "Nuova famiglia"), "Nuovo gruppo…", "Aggiungi persona" from the group; group summary
  *  - AC7   multiple selection, "Seleziona tutti i N filtrati", assign / delete with Annulla
  *  - AC8   summary (infants counted, deleted never), "Per lato", "12 di 42" with filters
  *  - AC9   search, filters sheet, chips, "Azzera filtri"
@@ -154,23 +154,23 @@ test("a family in one save, then 'Aggiungi persona' from the group; the group sh
   await expect(row(page, "Capo")).toBeVisible();
 
   await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
-  await sheet(page).getByRole("button", { name: "Una famiglia" }).click();
+  await sheet(page).getByRole("button", { name: "Un gruppo" }).click();
   const form = sheet(page);
-  await expect(form.getByRole("heading", { name: "Nuova famiglia" })).toBeVisible();
+  await expect(form.getByRole("heading", { name: "Nuovo gruppo" })).toBeVisible();
   // no person at all: refused
   await form.getByLabel("Nome del gruppo").fill("Famiglia Verdi");
-  await form.getByRole("button", { name: "Salva la famiglia" }).click();
+  await form.getByRole("button", { name: "Salva il gruppo" }).click();
   await expect(form.getByText("Aggiungi almeno una persona.")).toBeVisible();
 
-  await form.getByLabel("Lato di tutta la famiglia").selectOption({ label: "Tony" });
+  await form.getByLabel("Lato di tutto il gruppo").selectOption({ label: "Tony" });
   await form.getByLabel("Nome (persona 1)", { exact: true }).fill("Gino");
   await expect(form.getByLabel("Cognome (persona 1)", { exact: true })).toHaveValue("Verdi");
   await form.getByLabel("Nome (persona 2)", { exact: true }).fill("Rita");
   await form.getByRole("button", { name: "Aggiungi un'altra riga" }).click();
   await form.getByLabel("Nome (persona 3)", { exact: true }).fill("Lulù");
   await form.getByLabel("Tipo (persona 3)", { exact: true }).selectOption({ label: "Bambino" });
-  await form.getByRole("button", { name: "Salva la famiglia" }).click();
-  await expect(page.getByText("Famiglia aggiunta: 3 persone.")).toBeVisible();
+  await form.getByRole("button", { name: "Salva il gruppo" }).click();
+  await expect(page.getByText("Gruppo aggiunto: 3 persone.")).toBeVisible();
 
   await expect(
     page.getByRole("heading", { level: 2, name: /^Famiglia Verdi, 2 adulti, 1 bambino/ }),

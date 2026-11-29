@@ -3,7 +3,7 @@ id: FEAT-2026-007
 title: "Location: altri costi a quantità"
 type: change
 size: S
-phase: F5
+phase: done
 branch: change/FEAT-2026-007-costi-a-quantita
 ticket: ""
 roadmap: R-09
@@ -12,12 +12,12 @@ updated: 2026-11-29
 gates:
   a_requirements: "approved 2026-11-29 via roadmap R-09"
   b_plan: "approved 2026-11-29 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-11-29 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-11-29"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/12"
   brief: ""
   plan: ""
   docs_functional: docs/functional/scelte.md

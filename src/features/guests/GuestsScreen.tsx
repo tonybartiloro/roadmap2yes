@@ -764,7 +764,7 @@ export function GuestsScreen({
             <SheetHeader>
               <SheetTitle>Aggiungi</SheetTitle>
               <SheetDescription id="add-hint">
-                Una persona o un&apos;intera famiglia.
+                Una persona o un gruppo intero.
               </SheetDescription>
             </SheetHeader>
             <Button
@@ -783,7 +783,7 @@ export function GuestsScreen({
               onClick={() => setSheet({ kind: "family" })}
             >
               <UsersRound aria-hidden />
-              Una famiglia
+              Un gruppo
             </Button>
           </PanelContent>
         </Sheet>
