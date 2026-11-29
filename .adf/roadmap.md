@@ -23,7 +23,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | todo | |
 | R-05 | Lista nozze | M | R-01 | todo | |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
-| R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | in-progress | FEAT-2026-005 |
+| R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 

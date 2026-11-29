@@ -62,3 +62,7 @@
 ## F5 Release 2 (PR2) — 2026-11-28
 - All reviews closed (code-4..7, security-2/3, design-2), QA `qa-2.md` green. Phase F5 for release 2. Gate C: same standing authorization as release 1 (already recorded with `adf gate c`); the release-manager approves the `migrate` job right after the merge as per checklist 34-41, under that authorization.
 - PR #10 first CI: e2e-mobile/e2e-full red on 2 new PR2 specs (bare test ids matching the hidden streamed copy, same as PR #9). QA swept all specs (f7b90aa); the rerun exposed a real app defect (undo toast id reused after remount → no undo on a second "Segna presenza") fixed in 41e9c91 with a regression test. Reviewed (17baf69). Not merged yet; nothing in production; migration not run.
+- Release 2 done: PR #10 squash-merged 8558ba9; CI all green (e2e-mobile rerun once for a runner port clash, `db:start` bind error, not a test failure); `migrate.yml` db push production green (no approval gate pending, nothing approved by the team); Vercel production READY (dpl_31qEqDi13rifBZuDSvFnNUbWszif); credential-free checks ok (headers identical to release 1, neutral public 404, logs clean). Checks 35-41 (signed-in, fake guest, deadline set and removed at once) left to the developer. Final closure (phase done, R-07 done) to be written by the next feature's F0.
+
+## Closed — 2026-11-29
+- Closed in the F0 of FEAT-2026-006 (R-08): phase `done`, both releases in production (PR #9 b382a16, PR #10 8558ba9), R-07 `done`, `plan.md → Outcome` complete. Final log commits brought over from the feature branch (squash merges).
