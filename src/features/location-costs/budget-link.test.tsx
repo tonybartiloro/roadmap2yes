@@ -501,3 +501,23 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     expect(screen.queryByText(/La location collegata/)).toBeNull();
   });
 });
+
+describe("ReopenSheet: the Budget item stays (DES-F8)", () => {
+  it("says so only when the chosen location has a Budget item", async () => {
+    const { ReopenSheet } = await import("@/features/decisions/ReopenSheet");
+    const { rerender } = render(
+      <ReopenSheet open onOpenChange={() => {}} onConfirm={vi.fn()} type="location" />,
+    );
+    expect(screen.queryByText(/La voce nel Budget resta com'è\./)).toBeNull();
+    rerender(
+      <ReopenSheet
+        open
+        onOpenChange={() => {}}
+        onConfirm={vi.fn()}
+        type="location"
+        budgetItemStays
+      />,
+    );
+    expect(screen.getByText(/La voce nel Budget resta com'è\./)).toBeTruthy();
+  });
+});

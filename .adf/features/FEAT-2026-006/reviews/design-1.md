@@ -26,6 +26,8 @@ Verdict: the design is implemented faithfully; no blocking finding. 0 blocking, 
 | DES-F8 | note | The Riapri la scelta dialog does not say that the voice in the Budget stays as it is. The user only learns it on the Budget screen. | Add to the existing sentence when a linked voice exists: "La voce nel Budget resta com'è." |
 | DES-F9 | note | Footer order of the confirm dialogs: visually "Sì, aggiorna" is above "No" (reverse column) but the initial focus is on "No" and Tab goes upward. Same in the other sheets of the app, so acceptable, but worth a look. | None required; optionally focus the primary action in Aggiorna il previsto. |
 
+Response (T10, DES-F8): fixed. `ReopenSheet` takes `budgetItemStays`; `DecisionDetail` passes it when the chosen location has a live linked item, and the description gets " La voce nel Budget resta com'è." (wording as proposed). Component test in `budget-link.test.tsx`.
+
 Response (T7, DES-F7): fixed in `comparisonRows`. The "Altri costi" cell is now `{kind: "list", tone: "plain", items}` with one cost per line; `CompareOptions` already renders that shape as a list, so no view change is needed.
 
 ## Not checked (and why)

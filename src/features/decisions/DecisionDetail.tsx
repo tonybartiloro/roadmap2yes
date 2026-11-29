@@ -559,6 +559,10 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
         <ReopenSheet
           open
           type={view.type}
+          budgetItemStays={
+            view.locationCosts?.links.some((l) => l.locationOptionId === view.chosenOptionId) ??
+            false
+          }
           onOpenChange={(next) => {
             if (!next) setReopening(false);
           }}
