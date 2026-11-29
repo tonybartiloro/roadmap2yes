@@ -1,4 +1,5 @@
 import type { BudgetCategory, BudgetItem, ItemStatus, Payment, PaymentKind } from "@/domain/budget";
+import type { EstimateContext, LinkedLocation } from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { Cents } from "@/lib/money";
 
@@ -23,6 +24,8 @@ export interface CategoryView extends BudgetCategory {
 
 export interface ItemView extends BudgetItem {
   readonly version: number;
+  /** The location this item came from ("Porta nel Budget"); absent or `null` for a plain item. */
+  readonly locationOptionId?: string | null;
 }
 
 export interface PaymentView extends Payment {
@@ -49,6 +52,12 @@ export interface BudgetSnapshot {
   /** Live payments of live items. */
   readonly payments: readonly PaymentView[];
   readonly partnerName: string;
+  /**
+   * The locations behind linked items and the estimate context, for "La stima della location è
+   * cambiata" (FEAT-2026-006). Plain JSON: the estimate is computed where it is shown.
+   */
+  readonly linkedLocations?: readonly LinkedLocation[];
+  readonly estimateContext?: EstimateContext | null;
 }
 
 export type { ItemStatus, PaymentKind, PlainDate };

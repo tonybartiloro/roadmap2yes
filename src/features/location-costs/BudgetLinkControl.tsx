@@ -1,0 +1,102 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import {
+  BRING_BLOCK_TEXT,
+  canBring,
+  type CostItem,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
+import { formatEuro } from "@/lib/money";
+import { BudgetLinkDialog, type BroughtItem } from "./BudgetLinkDialog";
+import { computeFor } from "./EstimateSummary";
+import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
+
+/**
+ * On the card of the CHOSEN location only (DES-21): "Porta nel Budget" (disabled with the reason
+ * when `canBring` says no, but still focusable), or "Vedi nel Budget" once the item exists.
+ */
+export function BudgetLinkControl({
+  option,
+  link,
+  context,
+  categories,
+  otherLocationTitle,
+  partnerName,
+}: {
+  option: {
+    id: string;
+    title: string;
+    prices: PerPersonPrices;
+    costItems: readonly CostItem[];
+  };
+  /** The live Budget item of this location, if any. */
+  link: BudgetLink | null;
+  context: EstimateContext;
+  categories: readonly LiveCategory[];
+  otherLocationTitle: string | null;
+  partnerName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // Shown at once after "Porta"; the refreshed page then brings the real link.
+  const [brought, setBrought] = useState<BroughtItem | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const reasonId = useId();
+
+  const existing = link
+    ? { categoryId: link.categoryId, plannedCents: link.plannedCents }
+    : brought;
+  if (existing) {
+    return (
+      <div className="flex flex-col items-start gap-1" data-testid="budget-link">
+        <p className="tabular-nums">È nel Budget: {formatEuro(existing.plannedCents)} previsti</p>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href={`/budget/${existing.categoryId}`}>Vedi nel Budget</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const { estimate } = computeFor(option.prices, option.costItems, context);
+  const allowed = canBring(estimate, context.writesReady);
+  return (
+    <div className="flex flex-col items-start gap-1" data-testid="budget-link">
+      <Button
+        ref={button}
+        type="button"
+        variant="outline"
+        aria-disabled={allowed.ok ? undefined : true}
+        aria-describedby={allowed.ok ? undefined : reasonId}
+        className={allowed.ok ? undefined : "opacity-60"}
+        onClick={() => {
+          if (allowed.ok) setOpen(true);
+        }}
+      >
+        Porta nel Budget
+      </Button>
+      {allowed.ok ? null : (
+        <p id={reasonId} className="text-muted-foreground text-sm">
+          {BRING_BLOCK_TEXT[allowed.reason]}
+        </p>
+      )}
+      {allowed.ok && open ? (
+        <BudgetLinkDialog
+          open
+          onOpenChange={setOpen}
+          returnFocus={button}
+          optionId={option.id}
+          title={option.title}
+          prices={option.prices}
+          items={option.costItems}
+          context={context}
+          categories={categories}
+          otherLocationTitle={otherLocationTitle}
+          partnerName={partnerName}
+          onBrought={setBrought}
+        />
+      ) : null}
+    </div>
+  );
+}

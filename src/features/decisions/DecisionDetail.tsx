@@ -24,7 +24,9 @@ import {
   updateOptionAction,
   updateScenarioAction,
 } from "./actions";
+import { BudgetLinkControl } from "@/features/location-costs/BudgetLinkControl";
 import { CostCompare } from "@/features/location-costs/CostCompare";
+import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import { ChooseSheet } from "./ChooseSheet";
 import { CompareOptions } from "./CompareOptions";
 import { HistoryList } from "./HistoryList";
@@ -249,6 +251,48 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
     );
   }
 
+  /** Budget link of the CHOSEN location (DES-21): "Porta"/"Vedi nel Budget" and the changed-estimate notice. */
+  function budgetFor(option: OptionView): ReactNode {
+    const costs = view.locationCosts;
+    if (!costs) return null;
+    const link = costs.links.find((l) => l.locationOptionId === option.id) ?? null;
+    const other = costs.links.find((l) => l.locationOptionId !== option.id);
+    const otherTitle = other
+      ? (view.options.find((o) => o.id === other.locationOptionId)?.title ?? null)
+      : null;
+    return (
+      <div className="flex flex-col gap-3">
+        <BudgetLinkControl
+          option={{
+            id: option.id,
+            title: option.title,
+            prices: option.pricePerPerson,
+            costItems: option.costItems,
+          }}
+          link={link}
+          context={costs.context}
+          categories={costs.categories}
+          otherLocationTitle={otherTitle}
+          partnerName={view.partnerName}
+        />
+        {link ? (
+          <EstimateChangedHint
+            place="card"
+            item={link}
+            option={{
+              status: option.status,
+              deletedAt: null,
+              prices: option.pricePerPerson,
+              costItems: option.costItems,
+            }}
+            context={costs.context}
+            partnerName={view.partnerName}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
   function renderOptions(options: readonly OptionView[], areDiscarded: boolean): ReactNode {
     if (isDate) {
       const items = options.flatMap((o) => {
@@ -293,6 +337,9 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
                     onAddCosts: (o: OptionView) => setForm({ mode: "edit", option: o }),
                   },
                 }
+              : {})}
+            {...(!areDiscarded && option.id === view.chosenOptionId && view.status === "taken"
+              ? { budget: budgetFor(option) }
               : {})}
           >
             {areDiscarded ? <ReactionButtons option={option} disabled /> : actionsFor(option)}

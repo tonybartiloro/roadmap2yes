@@ -1,4 +1,5 @@
 import type { BudgetInput, ItemStatus, PaymentKind } from "@/domain/budget";
+import type { EstimateContext, LinkedLocation } from "@/features/location-costs/types";
 import { displayName } from "@/lib/display-name";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { formatCents, MONEY_ERROR_MESSAGE, parseEuroToCents, type Cents } from "@/lib/money";
@@ -134,6 +135,8 @@ export function buildSnapshot(input: {
   payments: readonly Tables<"payments">[];
   partners: readonly PartnerRow[];
   meUserId: string;
+  /** Locations behind linked items (only loaded when an item is linked). */
+  linked?: { options: LinkedLocation[]; context: EstimateContext | null };
 }): BudgetSnapshot {
   const names = nameBook(input.partners, input.meUserId);
 
@@ -175,6 +178,8 @@ export function buildSnapshot(input: {
       plannedCents: i.planned_cents,
       agreedCents: i.agreed_cents,
       version: i.version,
+      // `select *` on a schema without the column leaves it undefined.
+      locationOptionId: i.location_option_id ?? null,
     }));
   const liveItems = new Set(items.map((i) => i.id));
 
@@ -199,6 +204,9 @@ export function buildSnapshot(input: {
     items,
     payments,
     partnerName: names.partner,
+    ...(input.linked
+      ? { linkedLocations: input.linked.options, estimateContext: input.linked.context }
+      : {}),
   };
 }
 

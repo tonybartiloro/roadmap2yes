@@ -13,15 +13,10 @@ import {
   type GuestBandValue,
   type PerPersonPrices,
 } from "@/domain/location-costs";
-import { seedDefaultCategories } from "@/features/budget/data";
-import { mapDbError as mapBudgetError, nameBook, type PartnerRow } from "@/features/budget/model";
-import type { Database, Tables } from "@/lib/supabase/database.types";
+import { seedDefaultCategories, updateItemPlanned } from "@/features/budget/data";
+import { mapDbError as mapBudgetError } from "@/features/budget/model";
+import type { Database } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import {
-  versionedUpdate,
-  VersionedUpdateError,
-  type VersionedPatch,
-} from "@/lib/supabase/versioned-update";
 import type {
   ActionResult,
   BringInput,
@@ -392,26 +387,15 @@ export async function bringToBudget(
   }
 }
 
-function itemFields(row: Tables<"budget_items">): Record<string, unknown> {
-  return {
-    description: row.description,
-    status: row.status,
-    plannedCents: row.planned_cents,
-    agreedCents: row.agreed_cents,
-    version: row.version,
-  };
-}
-
 /**
- * "Aggiorna il previsto" (AC11): writes only `planned_cents` of the linked item with the optimistic
- * update; a conflict has the Budget's own shape (its dialog opens, DES-19).
+ * "Aggiorna il previsto" (AC11): writes only `planned_cents` of the linked item through the Budget's
+ * own `updateItemPlanned` (one contract: errors and the conflict shape its dialog reads, DES-19).
  */
 export async function updatePlannedFromEstimate(
   db: Db,
   userId: string,
   input: { itemId: string; version: number; plannedCents: number },
 ): Promise<VersionedResult> {
-  const patch: VersionedPatch<"budget_items"> = { planned_cents: input.plannedCents };
   try {
     // Only a live, linked item still "Previsto" follows the estimate (AC11, AC12): enforced here, not in the UI.
     // A status change bumps the version, so a change between this read and the write still conflicts.
@@ -433,28 +417,8 @@ export async function updatePlannedFromEstimate(
         "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
       );
     }
-    const result = await versionedUpdate(db, "budget_items", input.itemId, input.version, patch);
-    if (!result.conflict) return { ok: true, data: { version: result.row.version } };
-    const partners = await db
-      .from("wedding_partners")
-      .select("user_id, first_name, last_name, label");
-    const names = nameBook((partners.data ?? []) as PartnerRow[], userId);
-    return {
-      ok: false,
-      code: "conflict",
-      message: "Qualcuno ha modificato questo elemento mentre lo guardavi.",
-      conflict: {
-        current: result.current ? itemFields(result.current) : null,
-        changedByName: result.changedBy ? names.nameOf(result.changedBy) : null,
-        changedAt: result.changedAt,
-      },
-    };
-  } catch (e) {
-    if (e instanceof VersionedUpdateError) {
-      const net = infra(e);
-      if (net) return net;
-      if (e.code === "42501") return fail("forbidden", BUDGET_DENIED);
-    }
+    return await updateItemPlanned(db, userId, input);
+  } catch {
     return fail("unknown", GENERIC_SAVE);
   }
 }
