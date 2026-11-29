@@ -158,6 +158,26 @@ describe("location costs: estimate context and setting", () => {
     });
   });
 
+  it("the first write of a wedding (insert) races safely: both partners succeed, one row (REV-3)", async () => {
+    const s = await setup();
+    const results = await Promise.all(
+      [s.wedding.founderClient, s.partner.client, s.wedding.founderClient, s.partner.client].map(
+        (c, k) =>
+          setEstimate(c as Db, {
+            weddingId: s.wedding.weddingId,
+            source: "manual",
+            manual: manual(10 + k),
+          }),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    const rows = await serviceClient()
+      .from("location_estimates")
+      .select("wedding_id")
+      .eq("wedding_id", s.wedding.weddingId);
+    expect(rows.data).toHaveLength(1);
+  }, 60_000);
+
   it("refuses a number out of range and a role without decisions/write", async () => {
     const out = await setEstimate(db(), {
       weddingId: wedding.weddingId,
