@@ -3,6 +3,10 @@
 import { useId } from "react";
 import { MoveRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { withExtrasText } from "@/domain/location-costs";
+import { computeFor } from "@/features/location-costs/EstimateSummary";
+import type { EstimateContext } from "@/features/location-costs/types";
+import { formatEuroBig } from "@/lib/money";
 import { comparisonRows, type CompareCell } from "./model";
 import { ProConList, SafeLink } from "./OptionCard";
 import type { OptionView, ReferenceView } from "./types";
@@ -10,6 +14,24 @@ import type { OptionView, ReferenceView } from "./types";
 /** Sticky label column with a visible right edge while the table scrolls (none from 768 px). */
 const STICKY =
   "bg-card sticky left-0 z-10 shadow-[4px_0_6px_-4px_var(--foreground)] md:shadow-none";
+
+/** The total as plain text: amount and "con gli extra" on two lines, or the reason there is none. */
+function totalCell(option: OptionView, context: EstimateContext): CompareCell {
+  const { estimate } = computeFor(option.pricePerPerson, option.costItems, context);
+  switch (estimate.state) {
+    case "empty":
+      return { kind: "empty" };
+    case "unavailable":
+      return { kind: "text", text: "Numero non disponibile" };
+    case "incomplete":
+      return { kind: "text", text: "Incompleta: manca il prezzo a persona" };
+    default:
+      return {
+        kind: "text",
+        text: [formatEuroBig(estimate.total), withExtrasText(estimate)].filter(Boolean).join("\n"),
+      };
+  }
+}
 
 function Cell({ cell }: { cell: CompareCell }) {
   switch (cell.kind) {
@@ -42,16 +64,27 @@ export function CompareOptions({
   b,
   type,
   reference,
+  context = null,
   onClose,
 }: {
   a: OptionView;
   b: OptionView;
   type: string;
   reference: ReferenceView | null;
+  /** Location only: adds the "Totale stimato" row (AC9). */
+  context?: EstimateContext | null;
   onClose: () => void;
 }) {
   const headingId = useId();
   const rows = comparisonRows(a, b, type, reference);
+  if (context) {
+    const at = rows.findIndex((r) => r.label === "Altri costi");
+    const cell = (o: OptionView): CompareCell => totalCell(o, context);
+    rows.splice(at < 0 ? rows.length : at + 1, 0, {
+      label: "Totale stimato",
+      cells: [cell(a), cell(b)],
+    });
+  }
   return (
     <section aria-labelledby={headingId} data-testid="compare" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">

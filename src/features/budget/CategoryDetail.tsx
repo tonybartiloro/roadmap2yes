@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
+import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
 import {
@@ -152,6 +153,20 @@ export function CategoryDetail({
     return result;
   }
 
+  /** The linked location's notice (FEAT-2026-006): the same component as on the Scelte card. */
+  const hintFor = (item: ItemView): ReactNode => {
+    const location = snapshot.linkedLocations?.find((l) => l.id === item.locationOptionId);
+    if (!item.locationOptionId || !location || !snapshot.estimateContext) return null;
+    return (
+      <EstimateChangedHint
+        place="budget"
+        item={item}
+        option={location}
+        context={snapshot.estimateContext}
+        partnerName={snapshot.partnerName}
+      />
+    );
+  };
   const sheetItem = sheet?.kind === "item" ? sheet.item : null;
   const paymentsOf = (item: ItemView) => snapshot.payments.filter((p) => p.itemId === item.id);
 
@@ -269,6 +284,8 @@ export function CategoryDetail({
                       ) : null}
                     </div>
                   </div>
+
+                  {hintFor(item)}
 
                   {itemPayments.length > 0 ? (
                     <ul className="border-border flex flex-col border-t" aria-label="Pagamenti">
@@ -403,6 +420,7 @@ export function CategoryDetail({
           item={sheetItem}
           partnerName={snapshot.partnerName}
           onStale={refresh}
+          hint={sheetItem ? hintFor(sheetItem) : null}
         />
       ) : null}
       {sheet?.kind === "payment" ? (

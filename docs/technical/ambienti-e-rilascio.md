@@ -136,7 +136,7 @@ Il repository è pubblico. Le CI di pull request non usano alcun segreto (il wor
 
 | Environment | Usato da | Segreti (Secrets) | Variabili (Variables, non segrete) | Reviewer richiesti |
 |---|---|---|---|---|
-| `production` | `migrate.yml` (push su `main`, solo se ci sono migrazioni) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | `SUPABASE_PROJECT_REF` | **Sì**: l'approvazione è il Gate C |
+| `production` | `migrate.yml` (push su `main`, solo se ci sono migrazioni) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | `SUPABASE_PROJECT_REF` | No (verificato il 2026-11-29: solo la regola dei branch). Il Gate C si dà prima del merge: il merge **è** la produzione |
 | `staging` | `migrate.yml` (avvio manuale), `keepalive.yml` (ping settimanale) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY` | `SUPABASE_PROJECT_REF`, `NEXT_PUBLIC_SUPABASE_URL` | No |
 | `production-keepalive` | `keepalive.yml` (controllo settimanale) | `SUPABASE_SECRET_KEY` | `NEXT_PUBLIC_SUPABASE_URL` | No, di proposito: il controllo settimanale non deve aspettare un'approvazione |
 
@@ -253,7 +253,7 @@ Il percorso è:
 1. Pull request: la CI deve essere verde (lint, typecheck, unit, build, pgTAP, integration, e2e mobile, gitleaks).
 2. Vercel crea la **preview**, collegata al progetto Supabase di staging, con le email spente. Il preview è protetto da Deployment Protection. Prima del merge si controlla anche la Guida: `/guida` e `/guida/budget` (vedi punto 12 dei controlli post-deploy).
 3. **Gate C**: approvazione del proprietario, dopo aver provato la preview.
-4. **Merge su `main`**: parte il deploy di produzione di Vercel e, in parallelo, `migrate.yml` in produzione (con approvazione del reviewer, se ci sono migrazioni).
+4. **Merge su `main`**: parte il deploy di produzione di Vercel e, in parallelo, `migrate.yml` in produzione (se ci sono migrazioni; nessuna approvazione da dare, parte da sola).
 5. Controlli post-deploy (sotto).
 
 ### Controlli post-deploy
@@ -294,7 +294,7 @@ Checklist di FEAT-2026-004. Nessun feature flag: finché la coppia non crea un l
 **Al merge** (Vercel e `migrate.yml` partono in parallelo)
 
 1. Parte il deploy di produzione di Vercel.
-2. `migrate.yml` applica le due migrazioni di R-04 nell'environment `production`, con l'approvazione del reviewer.
+2. `migrate.yml` applica le due migrazioni di R-04 nell'environment `production`, senza approvazione (parte da sola al merge).
 3. Per qualche minuto la lista Invitati è senza stati RSVP e la pagina pubblica dà la risposta neutra (nessun link esiste ancora). È atteso.
 
 **Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine:
@@ -357,10 +357,10 @@ Checklist di FEAT-2026-005, seconda PR, solo dopo che PR1 è in produzione e ver
 - [ ] Verifica in locale sullo stack Supabase con la migrazione, a tutti i livelli di test, e compatibilità provata nei due sensi: chiavi vecchie come sovrainsieme in pgTAP, `degraded` negli e2e.
 - [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
 
-**Al merge** (Vercel e `migrate.yml` partono in parallelo, `migrate.yml:17-19`)
+**Al merge** (Vercel e `migrate.yml` partono in parallelo, commento "Ordering" di `migrate.yml`)
 
 1. Parte il deploy di produzione di Vercel.
-2. Il release manager approva **subito** il job `migrate` nell'environment `production` (come per R-04), poi lo segue fino al verde.
+2. Il job `migrate` parte da solo nell'environment `production` (nessuna approvazione, come in PR #10): il release manager lo segue fino al verde.
 3. Per qualche minuto le scritture restano nascoste, senza messaggi (DES-96). È atteso: il codice vecchio sullo schema nuovo ignora le chiavi nuove, il codice nuovo sullo schema vecchio ha `writesReady=false` e scadenza assente.
 
 **Controlli post-deploy**, con un invitato finto (nome ed email `@example.test`) da cancellare alla fine.
@@ -382,6 +382,57 @@ Preparazione (dopo il controllo 34): crea l'invitato finto con almeno 2 persone 
 - **Stato degradato**: il codice di PR1 non conosce la scadenza, ma il database continua ad applicarla in `rsvp_submit`. Con una scadenza passata la pagina mostra il modulo e l'invio dà la vista neutra "link non funzionante": le risposte **non** si riaprono e nessun dato si perde. La scadenza non si tocca mai in automatico.
 - Il release manager scrive questo stato nel log del rilascio e lo dice subito allo sviluppatore.
 - **Schema**: si corregge solo con una migrazione nuova, in avanti.
+
+### Rilascio R-08 (costi delle location)
+
+Checklist di FEAT-2026-006, una PR. Ha **una migrazione** additiva (`20261205100000_location_costs.sql`). Nessun feature flag, nessun servizio o dipendenza nuovi.
+
+**Cosa arriva**
+
+- `decision_options`: prezzi per adulto, bambino e neonato (`price_*_cents`) e le voci di costo (`cost_items`, jsonb).
+- Tabella `location_estimates` (con RLS) e funzione `location_estimate_counts()`, che dà solo i conteggi, senza righe di invitati né diete.
+- `budget_items.location_option_id`: il collegamento tra una location scelta e una voce del Budget.
+- Funzione `private.convert_cost_cents()`, chiamata alla fine della migrazione per convertire i `cost_cents` esistenti.
+- Nell'app: "Costi" della location, "Per quante persone?", "Costi a confronto", "Porta nel Budget" e "Aggiorna il previsto"; l'esportazione ha le chiavi nuove.
+
+**Prima del merge**
+
+- [ ] CI verde, con pgTAP sulla migrazione, più l'etichetta `e2e-full` e il job `e2e-full` verde.
+- [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
+
+**Al merge** (Vercel e `migrate.yml` partono in parallelo, commento "Ordering" di `migrate.yml`; ciascuno dei due può finire per primo)
+
+1. Parte il deploy di produzione di Vercel.
+2. Il job `migrate` parte da solo nell'environment `production` (nessuna approvazione, come in R-07 PR #10): il release manager lo segue fino al verde.
+3. Per qualche minuto il codice nuovo può girare sullo schema vecchio: "Costi" in sola lettura e "Numero non disponibile", nessun avviso nel Budget. È atteso.
+
+**Compatibilità nei due sensi**
+
+- **Codice nuovo sullo schema vecchio**: Scelte con `writesReady = false`; le voci del Budget non hanno `location_option_id`; l'esportazione ha le chiavi nuove vuote (`pricePerPerson: { adultCents: null, childCents: null, infantCents: null }`, `costItems: []`, `locationEstimate: null`, `locationOptionId: null`), senza errori.
+- **Codice vecchio sullo schema nuovo**: grant e `cost_cents` intatti, le patch vecchie non toccano le colonne nuove, esportazione a colonne vecchie.
+
+**Come si verifica che la migrazione sia applicata.** Il job `migrate` è verde (controllo 42) e, dal lato app, "Costi" è modificabile invece che in sola lettura. Nessun SQL in produzione.
+
+**Controlli post-deploy.** Quelli del release manager (senza accesso):
+
+42. Il job `migrate` è verde sulla migrazione `20261205100000_location_costs.sql` (dry-run e applicazione, senza errori).
+43. `curl -I` sulla home e sulle pagine pubbliche: `X-Robots-Tag`, `Referrer-Policy` e le altre intestazioni invariate.
+44. Le pagine pubbliche si caricano, senza pagina d'errore.
+45. Nei log di Vercel, dopo il deploy e dopo `migrate`, nessun errore nuovo sulle route di Scelte, Budget ed Esportazione.
+
+Quelli dello sviluppatore, con una location finta (nome `@example.test` o simile) da cancellare alla fine:
+
+46. Aggiungi costi alla location finta (a persona, fissi): il totale e la ripartizione tornano.
+47. "Per quante persone?": cambiando il numero, totale e ripartizione si aggiornano. Nessun dato di invitati o diete compare.
+48. "Costi a confronto": la location finta compare con i suoi numeri accanto alle altre.
+49. Scegli la location e "Porta nel Budget": nasce una voce collegata, con l'importo visto. Poi cambia un costo, "Aggiorna il previsto" chiede la conferma con i due importi.
+50. Opzioni > Esporta: il JSON contiene le chiavi nuove (`pricePerPerson`, `costItems`, `locationEstimate`, `locationOptionId`).
+51. **Elimina** la location finta e la voce del Budget collegata. Nessun dato di prova resta in produzione.
+
+**Rollback di R-08**
+
+- **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Schema e dati restano: il codice vecchio gira sullo schema nuovo.
+- **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata.
 
 ## Rollback
 
@@ -436,3 +487,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-28 | FEAT-2026-004 | Checklist di rilascio R-04 (controlli 20-26), prova QA-17 che il seed non gira in remoto, rollback |
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8) |
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
+| 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |

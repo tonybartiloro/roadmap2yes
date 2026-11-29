@@ -18,7 +18,7 @@ select is(
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_wedding()', 'dismiss_welcome()', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'has_permission(uuid,text,text)', 'import_guests(jsonb)', 'insert_template_tasks(jsonb)',
-    'last_heartbeat(text)',
+    'last_heartbeat(text)', 'location_estimate_counts()',
     'move_budget_items(uuid,uuid)', 'record_export()', 'record_seen()',
     'reopen_decision(uuid,text,integer)', 'revoke_invitation(uuid)',
     'rotate_invitation(uuid,bytea)',
@@ -49,11 +49,13 @@ select is(
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
 
+-- The one exception: the CHECK of decision_options.cost_items runs as the writing user (pure validator,
+-- no data access; its inner helpers are reached through its DEFINER rights).
 select is(
-  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and p.prokind = 'f'
      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
-  0, 'no private function is executable by anon/authenticated');
+  array['cost_items_ok']::text[], 'no private function is executable by anon/authenticated, except cost_items_ok (CHECK)');
 
 select ok(not has_schema_privilege('authenticated', 'private', 'usage')
   and not has_schema_privilege('anon', 'private', 'usage'), 'private schema is not usable by API roles');
@@ -95,14 +97,18 @@ select is(
     'budget_items.agreed_cents', 'budget_items.deleted_at', 'budget_items.description',
     'budget_items.planned_cents', 'budget_items.status',
     'date_scenarios.date_from', 'date_scenarios.date_to', 'date_scenarios.kind', 'date_scenarios.location_option_id',
-    'decision_options.comune', 'decision_options.cons', 'decision_options.cost_cents', 'decision_options.deleted_at',
-    'decision_options.link', 'decision_options.notes', 'decision_options.pros', 'decision_options.title',
+    'decision_options.comune', 'decision_options.cons', 'decision_options.cost_cents', 'decision_options.cost_items',
+    'decision_options.deleted_at', 'decision_options.link', 'decision_options.notes',
+    'decision_options.price_adult_cents', 'decision_options.price_child_cents', 'decision_options.price_infant_cents',
+    'decision_options.pros', 'decision_options.title',
     'decisions.question',
     'guest_groups.deleted_at', 'guest_groups.name', 'guest_groups.rsvp_mode',
     'guest_tables.capacity', 'guest_tables.deleted_at', 'guest_tables.name', 'guest_tables.pos_x',
     'guest_tables.pos_y', 'guest_tables.shape',
     'guests.category', 'guests.deleted_at', 'guests.email', 'guests.first_name', 'guests.group_id',
     'guests.last_name', 'guests.notes', 'guests.phone', 'guests.side', 'guests.table_id',
+    'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
+    'location_estimates.source',
     'notification_preferences.digest_enabled', 'notification_preferences.reminders_enabled',
     'option_reactions.reaction',
     'payments.amount_cents', 'payments.deleted_at', 'payments.due_date', 'payments.kind',
@@ -122,18 +128,21 @@ select is(
     'budget_categories.assigned_cents', 'budget_categories.default_key', 'budget_categories.name',
     'budget_categories.sort_order', 'budget_categories.wedding_id',
     'budget_items.agreed_cents', 'budget_items.category_id', 'budget_items.description',
-    'budget_items.planned_cents', 'budget_items.status', 'budget_items.wedding_id',
+    'budget_items.location_option_id', 'budget_items.planned_cents', 'budget_items.status', 'budget_items.wedding_id',
     'budget_versions.reason', 'budget_versions.total_cents', 'budget_versions.wedding_id',
     'date_scenarios.date_from', 'date_scenarios.date_to', 'date_scenarios.kind',
     'date_scenarios.location_option_id', 'date_scenarios.option_id', 'date_scenarios.wedding_id',
-    'decision_options.comune', 'decision_options.cons', 'decision_options.cost_cents',
-    'decision_options.decision_id', 'decision_options.link', 'decision_options.notes', 'decision_options.pros',
-    'decision_options.title', 'decision_options.wedding_id',
+    'decision_options.comune', 'decision_options.cons', 'decision_options.cost_cents', 'decision_options.cost_items',
+    'decision_options.decision_id', 'decision_options.link', 'decision_options.notes',
+    'decision_options.price_adult_cents', 'decision_options.price_child_cents', 'decision_options.price_infant_cents',
+    'decision_options.pros', 'decision_options.title', 'decision_options.wedding_id',
     'guest_groups.name', 'guest_groups.wedding_id',
     'guest_tables.capacity', 'guest_tables.name', 'guest_tables.pos_x', 'guest_tables.pos_y',
     'guest_tables.shape', 'guest_tables.wedding_id',
     'guests.category', 'guests.email', 'guests.first_name', 'guests.group_id', 'guests.last_name',
     'guests.notes', 'guests.phone', 'guests.side', 'guests.table_id', 'guests.wedding_id',
+    'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
+    'location_estimates.source', 'location_estimates.wedding_id',
     'notification_preferences.digest_enabled', 'notification_preferences.reminders_enabled',
     'notification_preferences.user_id', 'notification_preferences.wedding_id',
     'option_reactions.option_id', 'option_reactions.reaction', 'option_reactions.user_id',

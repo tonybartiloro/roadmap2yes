@@ -159,6 +159,17 @@ Dove stanno i test del modulo, per livello:
 - **Orologio nei test**: le date fisse sono del 2027 e vanno con un `p_now` esplicito. Mai `now()` reale contro date fisse (REV-41). `npm run test:tz` esegue le unit con `TZ=UTC` e `TZ=America/Los_Angeles`.
 - **Compatibilità nei due sensi (P12)**: il codice nuovo su schema vecchio è coperto da `degraded`, il codice vecchio su schema nuovo dalle chiavi sovrainsieme in pgTAP. Su una PR non c'è staging remoto: la verifica è lo stack locale con la migrazione più `e2e-full`.
 
+## Costi delle location (FEAT-2026-006)
+
+- **Migrazione e pgTAP**: `npm run db:reset && npm run db:test`. `supabase/tests/location_costs.test.sql` copre il contratto: la validazione di `cost_items` con la copia dei casi di `cost-items.cases.ts`, prezzi e grant, eventi e guardie (compreso il ripristino), la conversione BR7 su righe vecchie inserite dal test e chiamando `private.convert_cost_cents()`, il collegamento con l'indice unico, i conteggi.
+- **Parità da tenere a mano**: la tabella di casi in `location_costs.test.sql` è una **copia** di `src/domain/location-costs/cost-items.cases.ts` (QA-10). Non c'è un controllo automatico: se cambiate una regola di `items.ts` o del check, cambiate entrambe le tabelle e i casi.
+- **Matrice di sicurezza**: `supabase/tests/qa_location_costs_security.test.sql` confronta sette ruoli (anonimo, altro matrimonio, family, planner, sola lettura su `decisions` e su `budget`, partner) con tabelle, colonne e RPC. `qa_catalog_matrix.test.sql` ha l'elenco delle funzioni eseguibili e include `location_estimate_counts`, mentre `qa_cross_wedding.test.sql` controlla il confine tra matrimoni.
+- **Unit** (`npm test`): `src/domain/location-costs/location-costs.test.ts` (stati, limiti 0 e 1e11, somma delle righe, valori oltre 2^53 con un riferimento scritto nel test, ordine del confronto, `canBring` ed `estimateChanged`), `src/lib/money.test.ts` per `formatEuroBig`, e i test dei componenti in `src/features/location-costs/` (`views.test.tsx`, `costs-section.test.tsx`, `budget-link.test.tsx`).
+- **Integration** (`npm run test:integration`, con lo stack locale): `tests/integration/location-costs.data.test.ts` (parità di `location_estimate_counts` con `countGuests` e `presenceCounts` sugli stessi dati, anche oltre 1000 righe), `location-costs.actions.test.ts`, `budget.data.test.ts` (collegamento) ed `export.data.test.ts` (chiavi nuove e ripiego).
+- **Acceptance** (`npm run test:integration`, dopo `npm run build`): `tests/acceptance/location-costs.test.ts` con dieci "Porta nel Budget" concorrenti (QA-5), il payload letterale del codice vecchio (QA-7) e le regole RLS via API.
+- **E2E** (`E2E_PORT=3300 npm run e2e`): `e2e/location-costs.spec.ts` (il flusso completo gira sia su `mobile` a 360 px sia su `desktop`; 320 px solo per il layout). `e2e/degraded.spec.ts` ha la modalità `location` di `startOldSchemaProxy`: `location_estimates` risponde `PGRST205`, la RPC `PGRST202`, e le nuove colonne di `decision_options` mancano. Una sonda con errore diverso (`probeError`) non deve essere presa per "schema vecchio" (QA-1). `e2e/a11y.spec.ts` e `e2e/themes.spec.ts` fanno axe e la prova dei temi, e `e2e/cross-browser.spec.ts` un totale oltre 2^53 in WebKit. I casi del piano di QA (QA-11) sono in `.adf/features/FEAT-2026-006/reviews/f2-qa.md`.
+- **Dati**: solo dati finti. Il seed di prova è in `e2e/support/seed.ts`; nessuna cifra reale.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -180,6 +191,7 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-28 | FEAT-2026-005 | PR2: pgTAP della coppia e matrice QA, acceptance, integration, e2e `time` e `degraded`, clock rule |
+| 2026-11-29 | FEAT-2026-006 | Costi delle location: pgTAP di contratto e sicurezza (copia dei casi di `cost_items`, da tenere a mano), unit, integration, acceptance e e2e con la modalità `location` del proxy |
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: seed `05_rsvp.sql`, pgTAP, unit, integration ed e2e del modulo, limiti locali (IP sintetico) |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura: suite, progetti e2e, matrice dei temi, limiti noti (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |

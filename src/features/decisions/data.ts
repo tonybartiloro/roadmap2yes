@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TimelineTask } from "@/domain/timeline";
 import type { PlainDate } from "@/lib/dates/plain-date";
-import type { Database, Tables } from "@/lib/supabase/database.types";
+import type { Database, Json, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { versionedUpdate, VersionedUpdateError } from "@/lib/supabase/versioned-update";
 import {
@@ -11,12 +11,20 @@ import {
   GENERIC_ERROR,
   mapDbError,
   nameBook,
+  optionCostItems,
+  optionPrices,
   type PartnerRow,
 } from "./model";
+import {
+  loadBudgetLinks,
+  loadEstimateContext,
+  loadLiveCategories,
+} from "@/features/location-costs/data";
 import type {
   ActionResult,
   DecisionDetailView,
   DecisionListItem,
+  LocationCostsView,
   OptionInput,
   ScenarioInput,
   VersionedResult,
@@ -102,6 +110,26 @@ function toTimelineTask(row: Tables<"tasks">): TimelineTask {
   };
 }
 
+/**
+ * Estimate context, Budget links and live categories for the location page. A failed read is a
+ * loading error, except what `location-costs` itself treats as "old schema" (QA-1).
+ */
+async function loadLocationCosts(db: Db, weddingId: string): Promise<LocationCostsView> {
+  try {
+    const [context, links, categories] = await Promise.all([
+      loadEstimateContext(db, weddingId),
+      loadBudgetLinks(db, weddingId),
+      loadLiveCategories(db, weddingId),
+    ]);
+    return { context, links, categories };
+  } catch (error) {
+    throw new DecisionsLoadError(
+      "Scelte: costi",
+      error instanceof Error ? (error.cause ?? error) : error,
+    );
+  }
+}
+
 /** The decision with its options, history, reactions and, for the date, the reference. `null` if absent. */
 export async function loadDecisionDetail(
   db: Db,
@@ -114,6 +142,7 @@ export async function loadDecisionDetail(
   );
   if (!decision) return null;
   const isDate = decision.type === "date";
+  const isLocation = decision.key === "location";
 
   const [options, events, partners, wedding, locationDecision, tasks] = await Promise.all([
     db.from("decision_options").select("*").eq("decision_id", decision.id),
@@ -142,7 +171,7 @@ export async function loadDecisionDetail(
   const optionIds = optionRows.map((o) => o.id);
   const locationDecisionRow = mustMaybe(locationDecision, "location");
 
-  const [scenarios, reactions, locationOptions] = await Promise.all([
+  const [scenarios, reactions, locationOptions, costs] = await Promise.all([
     isDate
       ? db.from("date_scenarios").select("*").in("option_id", optionIds)
       : Promise.resolve({ data: [] as Tables<"date_scenarios">[], error: null }),
@@ -156,6 +185,7 @@ export async function loadDecisionDetail(
           data: [] as { id: string; title: string; status: string; deleted_at: string | null }[],
           error: null,
         }),
+    isLocation ? loadLocationCosts(db, decision.wedding_id) : Promise.resolve(null),
   ]);
 
   return buildDetailView({
@@ -170,6 +200,7 @@ export async function loadDecisionDetail(
         ?.manual_reference_option_id ?? null,
     locationOptions: must(locationOptions, "location"),
     tasks: must(tasks, "compiti").map(toTimelineTask),
+    costs,
     meUserId: context.userId,
     today: context.today,
   });
@@ -313,7 +344,12 @@ export async function setReference(
   };
 }
 
-function optionColumns(input: OptionInput) {
+/**
+ * The columns of an option write. Prices and costs go only with `writesReady` (the migration is
+ * there); on the old schema they are left out and the costs stay read-only. `cost_cents` is never
+ * written any more: the new code ignores it (BR7), the old column stays as it was.
+ */
+function optionColumns(input: OptionInput, writesReady: boolean) {
   return {
     title: input.title,
     comune: input.comune,
@@ -321,8 +357,38 @@ function optionColumns(input: OptionInput) {
     notes: input.notes,
     pros: input.pros,
     cons: input.cons,
-    cost_cents: input.costCents,
+    ...(writesReady
+      ? {
+          price_adult_cents: input.pricePerPerson.adultCents,
+          price_child_cents: input.pricePerPerson.childCents,
+          price_infant_cents: input.pricePerPerson.infantCents,
+          // CostItem has no index signature, so it is not `Json` to the compiler: same shape.
+          cost_items: input.costItems as unknown as NonNullable<Json>,
+        }
+      : {}),
   };
+}
+
+/** "Table missing": the migration of the location costs is not applied yet. */
+const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
+
+/**
+ * Can the costs be written? Only a `location` carries costs: any other decision leaves the columns
+ * out (no probe, nothing can block saving a date). For a location, same probe as
+ * `loadEstimateContext` (a read of `location_estimates`): only "table missing" means the old
+ * schema; any other error is an error of the write.
+ */
+async function costsWritable(
+  db: Db,
+  decisionType: string | null | undefined,
+): Promise<
+  { ok: true; ready: boolean } | { ok: false; error: { code?: string; message: string } }
+> {
+  if (decisionType !== "location") return { ok: true, ready: false };
+  const probe = await db.from("location_estimates").select("wedding_id").limit(1);
+  if (!probe.error) return { ok: true, ready: true };
+  if (probe.error.code && TABLE_MISSING.has(probe.error.code)) return { ok: true, ready: false };
+  return { ok: false, error: probe.error };
 }
 
 /**
@@ -355,12 +421,14 @@ export async function addOption(
       : input.scenario
         ? defaultScenarioTitle(input.scenario)
         : input.option.title;
+  const writable = await costsWritable(db, decision.data.type);
+  if (!writable.ok) return failure(writable.error);
   const inserted = await db
     .from("decision_options")
     .insert({
       wedding_id: weddingId,
       decision_id: input.decisionId,
-      ...optionColumns({ ...input.option, title }),
+      ...optionColumns({ ...input.option, title }, writable.ready),
     })
     .select("id")
     .single();
@@ -400,7 +468,11 @@ export async function addOption(
   return { ok: true, data: { optionId } };
 }
 
-function optionFields(row: Tables<"decision_options">): Record<string, unknown> {
+/** The other partner's row for the conflict dialog: costs as the view shows them (virtual on old schema). */
+function optionFields(
+  row: Tables<"decision_options">,
+  writesReady: boolean,
+): Record<string, unknown> {
   return {
     title: row.title,
     comune: row.comune,
@@ -408,7 +480,8 @@ function optionFields(row: Tables<"decision_options">): Record<string, unknown> 
     notes: row.notes,
     pros: row.pros,
     cons: row.cons,
-    costCents: row.cost_cents,
+    pricePerPerson: optionPrices(row),
+    costItems: optionCostItems(row, writesReady),
     version: row.version,
   };
 }
@@ -450,17 +523,26 @@ export async function updateOption(
   input: { optionId: string; version: number; option: OptionInput },
 ): Promise<VersionedResult> {
   try {
+    const owner = await db
+      .from("decision_options")
+      // The hint picks the owning decision: `decisions.chosen_option_id` points back, so a bare embed is ambiguous.
+      .select("decisions!decision_options_decision_id_wedding_id_fkey(type)")
+      .eq("id", input.optionId)
+      .maybeSingle();
+    if (owner.error) return failure(owner.error);
+    const writable = await costsWritable(db, owner.data?.decisions?.type);
+    if (!writable.ok) return failure(writable.error);
     const result = await versionedUpdate(
       db,
       "decision_options",
       input.optionId,
       input.version,
-      optionColumns(input.option),
+      optionColumns(input.option, writable.ready),
     );
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     return conflictResult(
       db,
-      result.current ? optionFields(result.current) : null,
+      result.current ? optionFields(result.current, writable.ready) : null,
       result.changedBy,
       result.changedAt,
       userId,

@@ -15,7 +15,10 @@ import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fix
 import {
   addGuest,
   addGuestGroup,
+  addLocation,
   addRsvpLink,
+  chooseLocationOption,
+  setEstimateNumber,
   addTask,
   deadlineVersionOf,
   middayOf,
@@ -316,4 +319,51 @@ test("Home, Scelte and Budget open without horizontal scroll", async ({ page }) 
       `${route} scrolls sideways`,
     ).toBeLessThanOrEqual(0);
   }
+});
+
+/**
+ * FEAT-2026-006 T11 (QA-2f): a total beyond 2^53 cents on the engine of an iPhone. BigInt arithmetic and
+ * its formatting must give the exact digits (a float would print ...700.040 or similar), the cost
+ * sheet opens with its live total, and the Budget command is disabled with its reason.
+ */
+test("Location costs: a total beyond 2^53 is exact, the sheet and the live total work, no horizontal scroll", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false });
+  await setEstimateNumber(w, { source: "manual", adults: 9999, children: 0, infants: 0 });
+  // 9.999 x 1e11 + 30 x 9.999 x (1e11 - 1) = 30.996.899.999.700.030 cents
+  const huge = await addLocation(w, "Reggia Immensa", {
+    prices: { adult: 100_000_000_000 },
+    costItems: Array.from({ length: 30 }, (_, i) => ({
+      name: `Voce ${i + 1}`,
+      kind: "per_person" as const,
+      amountCents: 99_999_999_999,
+    })),
+  });
+  await chooseLocationOption(w, huge);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/scelte/location");
+  const card = page
+    .locator("[data-testid^='option-']")
+    .filter({ hasText: "Reggia Immensa" })
+    .filter({ visible: true })
+    .first();
+  await expect(card).toContainText("€ 309.968.999.997.000,30");
+  await expect(card).toContainText("per 9.999 persone");
+  await expect(card.getByRole("button", { name: "Porta nel Budget" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(card.getByText("Il totale supera il limite del Budget (€ 1 miliardo).")).toBeVisible();
+  await card.getByRole("button", { name: "Modifica", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByTestId("cost-counter")).toHaveText("30 di 30 costi");
+  await expect(sheet.getByTestId("live-total")).toContainText("€ 309.968.999.997.000,30", {
+    timeout: 10_000,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
 });

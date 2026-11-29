@@ -1,4 +1,5 @@
 import type { BudgetInput, ItemStatus, PaymentKind } from "@/domain/budget";
+import type { EstimateContext, LinkedLocation } from "@/features/location-costs/types";
 import { displayName } from "@/lib/display-name";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { formatCents, MONEY_ERROR_MESSAGE, parseEuroToCents, type Cents } from "@/lib/money";
@@ -88,7 +89,16 @@ export function mapDbError(error: { code?: string; message?: string } | null | u
   if (error.code === "42501") return { code: "forbidden", message: ERROR_MESSAGES["forbidden"]! };
   // Check constraint (amount range, name length): the forms already say why, this is the net.
   if (error.code === "23514") return { code: "invalid_amount", message: MONEY_ERROR_MESSAGE };
-  if (error.code === "23505") return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
+  if (error.code === "23505") {
+    // Undo of a removed linked item while its location already has another live one (AC12).
+    if ((error.message ?? "").includes("budget_items_one_per_location")) {
+      return {
+        code: "already_linked",
+        message: "Questa location è già nel Budget con un'altra voce.",
+      };
+    }
+    return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
+  }
   const code = (error.message ?? "").trim();
   const text = ERROR_MESSAGES[code];
   if (text) return { code, message: text };
@@ -134,6 +144,8 @@ export function buildSnapshot(input: {
   payments: readonly Tables<"payments">[];
   partners: readonly PartnerRow[];
   meUserId: string;
+  /** Locations behind linked items (only loaded when an item is linked). */
+  linked?: { options: LinkedLocation[]; context: EstimateContext | null };
 }): BudgetSnapshot {
   const names = nameBook(input.partners, input.meUserId);
 
@@ -175,6 +187,8 @@ export function buildSnapshot(input: {
       plannedCents: i.planned_cents,
       agreedCents: i.agreed_cents,
       version: i.version,
+      // `select *` on a schema without the column leaves it undefined.
+      locationOptionId: i.location_option_id ?? null,
     }));
   const liveItems = new Set(items.map((i) => i.id));
 
@@ -199,6 +213,9 @@ export function buildSnapshot(input: {
     items,
     payments,
     partnerName: names.partner,
+    ...(input.linked
+      ? { linkedLocations: input.linked.options, estimateContext: input.linked.context }
+      : {}),
   };
 }
 

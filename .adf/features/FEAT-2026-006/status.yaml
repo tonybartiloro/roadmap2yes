@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-006
+title: "Location: costi a persona, extra e totale stimato"
+type: feature
+size: M
+phase: F5
+branch: feature/FEAT-2026-006-location-costi
+ticket: ""
+roadmap: R-08
+created: 2026-11-29
+updated: 2026-11-29
+gates:
+  a_requirements: "approved 2026-11-29 via roadmap R-08"
+  b_plan: "approved 2026-11-29 by tonybartiloro"
+  c_production: "approved 2026-11-29 by tonybartiloro"
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/11"
+  brief: ""
+  plan: ""
+  docs_functional: "docs/functional/scelte.md, docs/functional/budget.md, docs/functional/esportazione.md"
+  docs_technical: "docs/technical/modello-dati.md, docs/technical/sicurezza.md, docs/technical/architettura.md, docs/technical/ambienti-e-rilascio.md"

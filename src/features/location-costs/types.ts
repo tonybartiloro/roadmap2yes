@@ -1,0 +1,67 @@
+import type {
+  CostItem,
+  EstimateCounts,
+  EstimateSetting,
+  EstimateSource,
+  GuestBandValue,
+  PerPersonPrices,
+} from "@/domain/location-costs";
+
+export type { ActionResult, VersionedResult } from "@/features/decisions/types";
+
+/**
+ * Everything the estimates need besides the option itself (T5). Plain JSON, no bigint: totals are
+ * computed where they are shown (ARC-6).
+ */
+export interface EstimateContext {
+  /** `null` = no choice saved yet: the default of D2 applies. */
+  readonly setting: EstimateSetting | null;
+  /** `null` = numbers not readable (no `guests/read`, or the RPC is not there yet). */
+  readonly counts: EstimateCounts | null;
+  readonly band: GuestBandValue | null;
+  /** `false` only when the migration is missing (table absent): costs are read-only. */
+  readonly writesReady: boolean;
+}
+
+export interface SetEstimateInput {
+  weddingId: string;
+  source: EstimateSource;
+  /** Optional: the saved manual numbers stay when omitted (BR5). */
+  manual?: { adults: number; children: number; infants: number };
+}
+
+export interface BringInput {
+  optionId: string;
+  /** From the dialog (live categories already loaded); omitted = "Location" else the first live. */
+  categoryId?: string | null;
+  description: string;
+  /** The amount the user saw and confirmed (BR6): never recomputed by the server. */
+  plannedCents: number;
+}
+
+export interface BudgetLink {
+  readonly id: string;
+  readonly version: number;
+  readonly status: "planned" | "agreed" | "cancelled";
+  /** The item's own description and agreed amount: the Budget's conflict dialog shows them. */
+  readonly description: string;
+  readonly agreedCents: number | null;
+  readonly plannedCents: number;
+  readonly categoryId: string;
+  readonly locationOptionId: string;
+}
+
+export interface LinkedLocation {
+  readonly id: string;
+  readonly title: string;
+  readonly status: "candidate" | "chosen" | "discarded";
+  readonly deletedAt: string | null;
+  readonly prices: PerPersonPrices;
+  readonly costItems: CostItem[];
+}
+
+export interface LiveCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly defaultKey: string | null;
+}

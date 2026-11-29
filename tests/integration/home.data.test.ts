@@ -205,7 +205,8 @@ describe("Home (T14) on the local stack", () => {
         notes: null,
         pros: [],
         cons: [],
-        costCents: null,
+        pricePerPerson: { adultCents: null, childCents: null, infantCents: null },
+        costItems: [],
       },
     });
     if (!loc.ok) throw new Error(loc.message);
@@ -252,7 +253,8 @@ describe("Home (T14) on the local stack", () => {
         notes: null,
         pros: [],
         cons: [],
-        costCents: null,
+        pricePerPerson: { adultCents: null, childCents: null, infantCents: null },
+        costItems: [],
       },
       scenario: {
         kind: "fixed",

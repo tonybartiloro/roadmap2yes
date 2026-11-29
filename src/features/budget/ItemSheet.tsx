@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { MoneyInput } from "@/components/MoneyInput";
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,10 @@ export function ItemSheet({
   item,
   partnerName,
   onStale,
+  hint = null,
 }: {
+  /** The linked location's "stima cambiata" notice, for a linked item. */
+  hint?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categoryId: string;
@@ -136,6 +139,8 @@ export function ItemSheet({
               l&apos;importo.
             </SheetDescription>
           </SheetHeader>
+
+          {hint ? <div className="px-4">{hint}</div> : null}
 
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             {Object.keys(errors).length > 0 ? (

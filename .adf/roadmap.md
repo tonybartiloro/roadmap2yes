@@ -5,7 +5,7 @@
      Approving the roadmap approves the requirements of every item at high level (gate A for its features);
      each feature still needs its plan approved (gate B). Adding or changing items needs the developer's approval again. -->
 
-Approval: approved 2026-11-26 by tonybartiloro
+Approval: approved 2026-11-29 by tonybartiloro
 
 Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001](../docs/adr/0001-stack-auth-ambienti.md)
 
@@ -20,11 +20,14 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-02 | Guida d'uso nell'app | S | R-01 | done | FEAT-2026-002 |
 | R-03 | Invitati: anagrafica, gruppi/famiglie, tavoli facoltativi | L | R-01 | done | FEAT-2026-003 |
 | R-04 | Conferme di presenza (RSVP) con link personale | L | R-03 | done | FEAT-2026-004 |
+| R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | in-progress | FEAT-2026-006 |
 | R-05 | Lista nozze | M | R-01 | todo | |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
-| R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | in-progress | FEAT-2026-005 |
+| R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
+
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve.
 
 ## Details
 
@@ -70,3 +73,10 @@ Separata da R-04 durante la F1 di FEAT-2026-004 per decisione dello sviluppatore
 - **Scope:** riepilogo "Presenze" in Invitati (Sì con adulti/bambini/neonati e posti, No, In attesa) cliccabile come filtro; filtri Presenza, Con preferenze alimentari, Link; risposta inserita a mano dalla coppia e "Segna presenza" multipla (conferma e Annulla che ripristina anche le preferenze); riepilogo alimentare sui soli Sì; scadenza delle risposte facoltativa (fine giornata Europe/Rome, poi pagina pubblica in sola lettura); colonne presenza e preferenze nel CSV degli invitati, ignorate dall'importazione; coda "Invia i link" per condividere i link uno dopo l'altro; avviso se la data viene scelta dopo le prime risposte.
 - **Main acceptance criteria (high level):** i numeri delle presenze tornano con la lista e ignorano gli eliminati; ogni filtro è usabile da tastiera e lettore di schermo; una risposta a mano non sovrascrive in silenzio quella dell'invitato (dialogo di conflitto); dopo la scadenza l'invitato non può più cambiare le risposte, la coppia sì; nessuna preferenza persa senza conferma e Annulla; CSV con andata e ritorno dell'anagrafica invariata.
 - **Out:** avvisi di nuove risposte (email o Home), invio automatico dei link, filtro "Risposte degli ultimi 7 giorni" (da valutare).
+
+### R-08 — Location: costi a persona, extra e totale stimato
+Aggiunta dallo sviluppatore il 2026-11-29, come prima voce da fare: oggi una location candidata ha un solo "Costo indicativo" in euro, senza dire se è a persona o in totale, e gli extra si possono scrivere solo nelle note. È una parte della "scheda location" rimandata dopo la release R2.
+- **Goal:** la coppia confronta le location candidate su quanto costerebbero davvero, con il proprio numero di invitati.
+- **Scope:** per ogni location candidata (le opzioni della scelta "Location" di R-01): prezzo a persona con importi distinti per adulti e bambini (neonati da decidere in F1); costi fissi una tantum (per esempio l'affitto della sala); voci extra con nome e importo, ognuna a persona o una tantum, facoltative e incluse o no nel totale; totale stimato calcolato su un numero di invitati (fascia dell'onboarding, lista invitati di R-03 o Sì delle risposte: da decidere in F1); confronto dei totali tra le location candidate; cosa succede al "Costo indicativo" già inserito (da decidere in F1, senza perdere dati); dati inclusi nell'esportazione.
+- **Main acceptance criteria (high level):** inserire, modificare ed eliminare prezzi ed extra di una location; il totale stimato torna con i prezzi, gli extra e il numero di invitati usato, che è sempre visibile; si capisce a colpo d'occhio cosa è a persona e cosa è una tantum; i due partner vedono gli stessi dati e un conflitto non sovrascrive in silenzio; tutto usabile da telefono, tastiera e lettore di schermo.
+- **Out:** anagrafica dei fornitori, confronto completo data × location, pagamenti e acconti della location (restano nel Budget di R-01; un collegamento al Budget è da decidere in F1), preventivi in PDF o allegati.

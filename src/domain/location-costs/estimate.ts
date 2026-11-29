@@ -1,0 +1,178 @@
+import type { CostItem, People, PerPersonPrices } from "./types";
+
+export type EstimateState = "empty" | "incomplete" | "complete" | "no_people" | "unavailable";
+
+/** One factor of a calculation row: `count` people at `unitCents` each. */
+export interface LinePart {
+  readonly who: "adults" | "children" | "infants";
+  readonly count: number;
+  readonly unitCents: number;
+}
+
+/**
+ * One row of the breakdown. `kind: "price"` rows are the per-person prices (no name, one part);
+ * `per_person` and `one_off` rows come from the costs. `cents` is exactly the sum of
+ * `count * unitCents` of the parts (or the amount, for `one_off`).
+ */
+export interface Line {
+  readonly id: string;
+  readonly name: string | null;
+  readonly kind: "price" | "per_person" | "one_off";
+  readonly parts: readonly LinePart[];
+  readonly cents: bigint;
+  /** `true` for extras left out of the total ("Solo se lo vuoi"). */
+  readonly optional: boolean;
+}
+
+export interface Estimate {
+  readonly state: EstimateState;
+  /** Sum of `lines` (counted rows only). 0n for `empty` and `unavailable`. */
+  readonly total: bigint;
+  /** Total plus the optional extras; `null` when there are none. */
+  readonly withExtras: bigint | null;
+  readonly lines: readonly Line[];
+  /** Optional extras (`included: false`). */
+  readonly excluded: readonly Line[];
+}
+
+function big(n: number): bigint {
+  if (!Number.isSafeInteger(n) || n < 0) throw new RangeError(`Not a non-negative integer: ${n}`);
+  return BigInt(n);
+}
+
+const sum = (lines: readonly Line[]): bigint => lines.reduce((acc, l) => acc + l.cents, 0n);
+
+const part = (who: LinePart["who"], count: number, unitCents: number): LinePart => ({
+  who,
+  count,
+  unitCents,
+});
+
+const partCents = (p: LinePart): bigint => big(p.count) * big(p.unitCents);
+
+function priceLines(prices: PerPersonPrices, people: People): Line[] {
+  const rows: { id: string; part: LinePart }[] = [];
+  if (prices.adultCents !== null && people.adults > 0) {
+    rows.push({ id: "price-adults", part: part("adults", people.adults, prices.adultCents) });
+  }
+  // Empty child price = same as adults (D5); with no adult price there is nothing to charge.
+  const childUnit = prices.childCents ?? prices.adultCents;
+  if (childUnit !== null && people.children > 0) {
+    rows.push({ id: "price-children", part: part("children", people.children, childUnit) });
+  }
+  // Empty infant price = free (D4).
+  if (prices.infantCents !== null && people.infants > 0) {
+    rows.push({ id: "price-infants", part: part("infants", people.infants, prices.infantCents) });
+  }
+  return rows.map(({ id, part: p }) => ({
+    id,
+    name: null,
+    kind: "price",
+    parts: [p],
+    cents: partCents(p),
+    optional: false,
+  }));
+}
+
+function itemLine(item: CostItem, people: People): Line {
+  const base = { id: item.id, name: item.name, optional: !item.included };
+  if (item.kind === "one_off") {
+    return { ...base, kind: "one_off", parts: [], cents: big(item.amountCents) };
+  }
+  // Per-person costs count adults and children, never infants (D6).
+  const parts: LinePart[] = [];
+  if (people.adults > 0) parts.push(part("adults", people.adults, item.amountCents));
+  if (people.children > 0) {
+    parts.push(part("children", people.children, item.childAmountCents ?? item.amountCents));
+  }
+  return {
+    ...base,
+    kind: "per_person",
+    parts,
+    cents: parts.reduce((a, p) => a + partCents(p), 0n),
+  };
+}
+
+const NONE: Pick<Estimate, "total" | "withExtras" | "lines" | "excluded"> = {
+  total: 0n,
+  withExtras: null,
+  lines: [],
+  excluded: [],
+};
+
+/**
+ * Estimated total of a location (AC4-AC7, BR2, BR3). Exact: all arithmetic is `bigint`.
+ * `people === null` means the numbers cannot be read (no `guests/read`).
+ */
+export function estimate(
+  prices: PerPersonPrices,
+  items: readonly CostItem[],
+  people: People | null,
+): Estimate {
+  const noPrices =
+    prices.adultCents === null && prices.childCents === null && prices.infantCents === null;
+  if (noPrices && items.length === 0) return { ...NONE, state: "empty" };
+  if (people === null) return { ...NONE, state: "unavailable" };
+
+  const itemLines = items.map((item) => ({ item, line: itemLine(item, people) }));
+  const lines = [
+    ...priceLines(prices, people),
+    ...itemLines.filter((x) => x.item.included).map((x) => x.line),
+  ];
+  const excluded = itemLines.filter((x) => !x.item.included).map((x) => x.line);
+  const total = sum(lines);
+  const headCount = people.adults + people.children + people.infants;
+  const state: EstimateState =
+    headCount === 0 ? "no_people" : prices.adultCents === null ? "incomplete" : "complete";
+  return {
+    state,
+    total,
+    withExtras: excluded.length > 0 ? total + sum(excluded) : null,
+    lines,
+    excluded,
+  };
+}
+
+/** Compares two bigints without ever going through `Number`. */
+export const compareBig = (a: bigint, b: bigint): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Whether the total is a real figure to show and to rank (DES-F3). With 0 people a location whose
+ * costs are all per-person has total 0 only because nobody is counted: no "€ 0", the view shows
+ * the "Nessuna persona nel numero scelto" message (no "per 0 persone") instead. `empty` and
+ * `unavailable` never have a total.
+ */
+export function hasTotal(est: Estimate): boolean {
+  if (est.state === "complete" || est.state === "incomplete") return true;
+  return est.state === "no_people" && est.total > 0n;
+}
+
+// Groups: 0 = a real total (complete, or no_people with one-off costs), 1 = incomplete and
+// no_people without a figure (like "Incompleta"), 2 = the rest. `unavailable` shares the last
+// group on purpose: the guest number is shared, so it applies to every location with costs at
+// once and there is nothing to order. The view (T8) may label it "Numero non disponibile".
+const rank = (est: Estimate): number => {
+  if (est.state === "complete" || (est.state === "no_people" && est.total > 0n)) return 0;
+  return est.state === "incomplete" || est.state === "no_people" ? 1 : 2;
+};
+
+/**
+ * "Costi a confronto" order (AC9): complete (and no_people with a figure) cheapest first, then
+ * incomplete (and no_people without a figure), then the ones with nothing to compare. Stable: equal totals and the last two groups keep input order.
+ */
+export function sortByEstimate<T extends { readonly estimate: Estimate }>(
+  entries: readonly T[],
+): T[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => {
+      const byRank = rank(a.entry.estimate) - rank(b.entry.estimate);
+      if (byRank !== 0) return byRank;
+      const byTotal =
+        rank(a.entry.estimate) === 0
+          ? compareBig(a.entry.estimate.total, b.entry.estimate.total)
+          : 0;
+      return byTotal !== 0 ? byTotal : a.index - b.index;
+    })
+    .map((x) => x.entry);
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGuestsCsv } from "@/domain/guests/csv-import";
+import type { CostItem } from "@/domain/location-costs/types";
 import {
   CSV_BOM,
   buildExport,
@@ -194,6 +195,66 @@ describe("export (AC42, AC60, plan §10)", () => {
     );
     expect(Object.keys(json.budget)).toEqual(["versions", "categories", "items", "payments"]);
     expect(json.tasks).toHaveLength(3);
+  });
+
+  it("carries location costs as stored, null / [] on the old schema (AC16, BR7)", () => {
+    // `input` has none of the new fields: the keys are there, empty, and nothing fails
+    expect(json.schemaVersion).toBe(1);
+    expect(json.locationEstimate).toBeNull();
+    expect(json.decisionOptions[0].pricePerPerson).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
+    });
+    expect(json.decisionOptions[0].costItems).toEqual([]);
+    expect(json.budget.items[0].locationOptionId).toBeNull();
+
+    const costItems: CostItem[] = [
+      {
+        id: "c1",
+        name: "Menu",
+        kind: "per_person",
+        amountCents: 9000,
+        childAmountCents: 4500,
+        included: true,
+      },
+    ];
+    const full = JSON.parse(
+      buildExport(
+        {
+          ...input,
+          decisionOptions: [
+            // a deleted location keeps its costs in the export
+            {
+              id: "o2",
+              title: "Masseria Blu",
+              deleted: true,
+              costItems,
+              pricePerPerson: { adultCents: 9000, childCents: 4500, infantCents: null },
+            },
+          ],
+          budgetItems: [{ ...input.budgetItems[0]!, locationOptionId: "o2" }],
+          locationEstimate: {
+            source: "manual",
+            manualAdults: 80,
+            manualChildren: 5,
+            manualInfants: null,
+          },
+        },
+        now,
+      ).json,
+    );
+    expect(full.decisionOptions[0]).toMatchObject({ deleted: true, costItems });
+    expect(full.decisionOptions[0].pricePerPerson.adultCents).toBe(9000);
+    expect(full.budget.items[0].locationOptionId).toBe("o2");
+    expect(full.locationEstimate).toEqual({
+      source: "manual",
+      manualAdults: 80,
+      manualChildren: 5,
+      manualInfants: null,
+    });
+    // never a computed total
+    expect(JSON.stringify([full.decisionOptions, full.locationEstimate])).not.toMatch(/total/i);
   });
 
   it("carries the RSVP answers and link states (empty when absent), CSV unchanged (AC13)", () => {

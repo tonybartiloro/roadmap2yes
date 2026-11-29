@@ -187,20 +187,32 @@ export function buildExportJson(input: ExportInput, now: Date): string {
         : null,
     };
   });
+  // Location costs (FEAT-2026-006): stored facts only, never computed totals. Old schema or an
+  // option without them: the keys are there with null / [] (never an error, deleted ones included).
+  const decisionOptions = input.decisionOptions.map((o) => ({
+    ...o,
+    pricePerPerson: o.pricePerPerson ?? { adultCents: null, childCents: null, infantCents: null },
+    costItems: o.costItems ?? [],
+  }));
+  const budgetItems = input.budgetItems.map((i) => ({
+    ...i,
+    locationOptionId: i.locationOptionId ?? null,
+  }));
   const doc = {
     schemaVersion: EXPORT_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
     wedding: input.wedding,
     partners: input.partners,
     decisions: input.decisions,
-    decisionOptions: input.decisionOptions,
+    decisionOptions,
+    locationEstimate: input.locationEstimate ?? null,
     decisionEvents: input.decisionEvents,
     dateScenarios,
     tasks: input.tasks,
     budget: {
       versions: input.budgetVersions,
       categories: input.budgetCategories,
-      items: input.budgetItems,
+      items: budgetItems,
       payments: input.payments,
     },
     // Deleted ones ("Eliminati di recente") are in, marked `deleted: true` (AC22).

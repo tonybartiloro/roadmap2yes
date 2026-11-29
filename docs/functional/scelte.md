@@ -25,9 +25,74 @@ Una data prima del 3 settembre 2027 mostra un avviso, ma non vi blocca.
 
 ## Location
 
-La location è una scelta a sé. Ogni opzione ha un nome, un comune, un link, delle note, pro e contro (con icone + e −) e un costo indicativo facoltativo. Il confronto completo tra data e location arriverà nelle prossime versioni: per ora una data può essere **collegata** a una location candidata, e in quel caso la location compare ovunque compaia la data.
+La location è una scelta a sé. Ogni opzione ha un nome, un comune, un link, delle note, pro e contro (con icone + e −) e i **costi**: il prezzo a persona e gli altri costi, con il totale stimato. Il confronto completo tra data e location arriverà nelle prossime versioni: per ora una data può essere **collegata** a una location candidata, e in quel caso la location compare ovunque compaia la data.
 
 Se cancellate una location collegata, il collegamento si toglie da solo e lo storico lo registra. Una location scartata resta visibile come "(scartata)".
+
+## Costi di una location
+
+Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio si salva con un solo **Salva**.
+
+**Prezzo a persona.** Tre campi facoltativi, in euro come nel Budget: **Adulti**, **Bambini** e **Neonati**.
+
+- Bambini vuoto vuol dire "come gli adulti", e sotto il campo leggete "Vuoto: come gli adulti".
+- Neonati vuoto vuol dire gratis, e sotto il campo leggete "Vuoto: gratis".
+- Lo zero è un prezzo vero, diverso dal campo vuoto.
+
+**Altri costi.** Ogni costo ha un nome (obbligatorio, fino a 80 caratteri), **Come si paga** e un importo.
+
+- **A persona**: si moltiplica per gli adulti e per i bambini. I neonati non contano. Per i bambini potete scrivere un **Importo bambini**: vuoto vuol dire come gli adulti.
+- **Una volta sola**: una cifra unica, per esempio l'affitto della sala.
+
+Non c'è un tipo preselezionato: dovete scegliere. Con **Contalo nel totale** acceso (il predefinito) il costo entra nel totale. Spento, diventa "Solo se lo vuoi" e resta fuori dal totale.
+
+Potete inserire fino a 30 costi per location: il contatore ("3 di 30 costi") vi dice a che punto siete. Eliminare un costo non chiede conferma, ma niente è salvato finché non premete **Salva**. Se una riga ha un errore, il messaggio è accanto a quella riga, per esempio "Scrivi il nome del costo" o "Scegli come si paga".
+
+## Numero per le stime
+
+Il numero di persone per il calcolo è uno solo per tutto il matrimonio: vale per tutte le location e per entrambi. Lo scegliete con **Cambia**, accanto al numero, tra tre fonti:
+
+- **La lista invitati**: le persone vive in Invitati, per adulti, bambini e neonati.
+- **Chi ha detto sì**: solo le risposte "sì" alla presenza (vedi [Conferme di presenza](conferme-di-presenza.md)).
+- **Scrivo io i numeri**: tre numeri interi, da 0 a 9999.
+
+Finché non scegliete, la fonte è quella predefinita, segnata "(predefinita)": la lista invitati, se ha almeno una persona. Altrimenti è "Scrivo io i numeri", precompilato con la fascia di invitati indicata all'inizio: "Fino a 50" dà 50 adulti, "Da 50 a 80" dà 80, "Da 80 a 120" dà 120. "Oltre 120" dà 120 e vi chiede di correggerli. Con "Non lo so ancora" i campi restano vuoti. I numeri precompilati non si salvano finché non scegliete una fonte.
+
+"Scrivo io i numeri" conserva i suoi numeri anche quando passate a un'altra fonte. Dopo un cambio compare "Cambiato da" con il nome di chi l'ha fatto: vince l'ultimo salvataggio. Il cambio del numero non entra nello storico della scelta. I totali si aggiornano alla prossima apertura della pagina, perché il totale non viene mai salvato.
+
+Se il vostro account non può leggere gli invitati, il numero è "Numero non disponibile" e l'app non calcola il totale.
+
+## Totale stimato
+
+Su ogni card di location c'è il **Totale stimato**, con il numero di persone e la fonte, per esempio "Totale stimato € 9.600 · per 92 persone". È la somma di:
+
+- i prezzi a persona: adulti per il prezzo adulti, bambini per il prezzo bambini (o come gli adulti), neonati per il prezzo neonati (o gratis);
+- i costi "A persona" contati, per adulti e bambini;
+- i costi "Una volta sola" contati.
+
+Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850". La somma delle righe è il totale.
+
+Il totale può essere in uno di questi stati:
+
+- **Costi da inserire**: non c'è ancora né un prezzo né un costo. Chi può scrivere trova **Aggiungi i costi**.
+- **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti.
+- **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola". Se la location ha solo costi a persona, al posto di "€ 0" compare il messaggio. Con **Cambia** cambiate il numero.
+- **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
+
+## Costi a confronto
+
+Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
+
+Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**.
+
+## Location scartate, eliminate e costo indicativo
+
+- Una location **scartata** conserva i suoi costi e il suo totale.
+- Una location **eliminata** non si modifica più. L'app risponde "Questa opzione è stata eliminata: rimettila tra le opzioni per modificarla." I suoi costi e il suo totale escono dal confronto e dai totali, e tornano con il ripristino.
+- Il vecchio campo **Costo indicativo** non c'è più. Se una location aveva un importo salvato con quel campo, lo trovate come un costo chiamato "Costo indicativo", **Una volta sola**, contato nel totale, con lo stesso importo.
+- Lo storico della scelta registra "Prezzi a persona" e "Altri costi" quando li cambiate, senza importi e senza nomi dei costi. Gli eventi scritti prima restano leggibili, anche quelli con "Costo indicativo".
+
+Chi può solo leggere vede costi, totali e confronto come gli altri. I comandi per cambiare restano visibili: se li usa, l'app dice che non può modificare le scelte.
 
 ## Confronto
 
@@ -36,7 +101,7 @@ Su telefono "Confronta 2" apre una tabella con le etichette fisse a sinistra: po
 ## Scegliere, riaprire e annotare
 
 - **Scegliere**: si fa con "Scegli" dall'opzione, dopo una conferma con il riepilogo della conseguenza.
-- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta".
+- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta". Se riaprite la location ed era già nel Budget, la conferma ricorda "La voce nel Budget resta com'è."
 - **Aggiungere una nota**: si accoda allo storico. Le voci già scritte non si modificano, né si cancellano.
 
 Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Tony ha impostato il 14 maggio 2028 come riferimento provvisorio".
@@ -50,3 +115,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Ton
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
+| 2026-11-29 | FEAT-2026-006 | Location: Costi (prezzo a persona, altri costi), numero per le stime, totale stimato, Costi a confronto, Confronta 2 con i costi; "Costo indicativo" sostituito |

@@ -4,14 +4,15 @@ import {
   lastExport,
   type LastExport,
   type ExportBundle,
+  type ExportBudgetItem,
   type ExportDateScenario,
   type ExportInput,
+  type ExportLocationEstimate,
   type ExportOption,
   type ExportTask,
 } from "@/domain/export";
 import type {
   BudgetCategory,
-  BudgetItem,
   BudgetVersion,
   ItemStatus,
   Payment,
@@ -203,6 +204,91 @@ export async function gatherRsvp(
   }
 }
 
+/** Missing table or column: code deployed before the location-costs migration. */
+const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
+  ...NOT_MIGRATED_CODES,
+  "42703",
+  "PGRST204",
+]);
+
+type LocationCosts = {
+  readonly options: ReadonlyMap<string, Pick<ExportOption, "pricePerPerson" | "costItems">>;
+  readonly budgetLinks: ReadonlyMap<string, string | null>;
+  readonly estimate: ExportLocationEstimate | null;
+};
+
+/**
+ * Location costs, read on their OWN with a fallback (as REV-63 for `rsvp_settings`): new code on the
+ * old schema has options and budget items but not the new columns/table, and that must not break
+ * the export. A missing table/column leaves that part empty; any other failure is an
+ * `ExportLoadError` without cause. Deleted options are read too (their costs stay in the file).
+ */
+export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
+  const missing = (e: { code?: string }): boolean => !!e.code && COSTS_NOT_MIGRATED.has(e.code);
+  const options = new Map<string, Pick<ExportOption, "pricePerPerson" | "costItems">>();
+  const budgetLinks = new Map<string, string | null>();
+  let estimate: ExportLocationEstimate | null = null;
+  try {
+    const [opts, items, est] = await Promise.all([
+      allRows("costi delle location", (from, to) =>
+        db
+          .from("decision_options")
+          .select("id, price_adult_cents, price_child_cents, price_infant_cents, cost_items")
+          .order("id")
+          .range(from, to),
+      ).catch(swallow(missing, [])),
+      allRows("voci collegate alle location", (from, to) =>
+        db.from("budget_items").select("id, location_option_id").order("id").range(from, to),
+      ).catch(swallow(missing, [])),
+      db
+        .from("location_estimates")
+        .select("source, manual_adults, manual_children, manual_infants")
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    for (const o of opts) {
+      options.set(o.id, {
+        pricePerPerson: {
+          adultCents: o.price_adult_cents,
+          childCents: o.price_child_cents,
+          infantCents: o.price_infant_cents,
+        },
+        // As stored (the DB check already validates it): a backup copies, it does not filter.
+        costItems: Array.isArray(o.cost_items) ? o.cost_items : [],
+      });
+    }
+    for (const i of items) budgetLinks.set(i.id, i.location_option_id);
+    if (est.error) {
+      if (!missing(est.error)) throw est.error;
+    } else if (est.data) {
+      estimate = {
+        source: est.data.source,
+        manualAdults: est.data.manual_adults,
+        manualChildren: est.data.manual_children,
+        manualInfants: est.data.manual_infants,
+      };
+    }
+  } catch (error) {
+    throw new ExportLoadError(
+      "costi delle location",
+      undefined,
+      error instanceof ExportLoadError ? error.infra : classifyDbError(error),
+    );
+  }
+  return { options, budgetLinks, estimate };
+}
+
+/** Turns a "not migrated" failure of a paged read into `fallback`; rethrows anything else. */
+function swallow<T>(missing: (e: { code?: string }) => boolean, fallback: T) {
+  return (error: unknown): T => {
+    if (error instanceof ExportLoadError) {
+      const cause = error.cause as { code?: string } | null;
+      if (cause && missing(cause)) return fallback;
+    }
+    throw error;
+  };
+}
+
 /** Everything of the wedding, mapped to the plain shapes of `domain/export`. */
 export async function gatherExportInput(db: Db): Promise<ExportInput> {
   const weddingResult = await db.from("weddings").select(WEDDING_COLUMNS).limit(1).maybeSingle();
@@ -304,6 +390,8 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     ),
   ]);
 
+  const costs = await gatherLocationCosts(db);
+
   const nameOfSlot = new Map(
     partners.map((p) => [
       p.slot,
@@ -362,6 +450,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     title: o.title,
     deleted: o.deleted_at !== null,
     status: o.status,
+    ...costs.options.get(o.id),
     ...{
       decisionId: o.decision_id,
       comune: o.comune,
@@ -403,7 +492,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     deleted: c.deleted_at !== null,
     sortOrder: c.sort_order,
   }));
-  const budgetItems: BudgetItem[] = items.map((i) => ({
+  const budgetItems: ExportBudgetItem[] = items.map((i) => ({
     id: i.id,
     categoryId: i.category_id,
     description: i.description,
@@ -411,6 +500,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     plannedCents: i.planned_cents,
     agreedCents: i.agreed_cents,
     deleted: i.deleted_at !== null,
+    locationOptionId: costs.budgetLinks.get(i.id) ?? null,
   }));
   const budgetPayments: Payment[] = payments.map((p) => ({
     id: p.id,
@@ -429,6 +519,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
   return {
     ...guestData,
     ...rsvpData,
+    locationEstimate: costs.estimate,
     wedding,
     partners: exportPartners,
     decisions,

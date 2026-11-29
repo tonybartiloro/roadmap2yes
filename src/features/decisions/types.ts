@@ -1,3 +1,5 @@
+import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
+import type { BudgetLink, EstimateContext, LiveCategory } from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
 /**
@@ -37,7 +39,13 @@ export interface OptionView {
   notes: string | null;
   pros: string[];
   cons: string[];
-  costCents: number | null;
+  /** The three per-person prices (location only; all `null` elsewhere). */
+  pricePerPerson: PerPersonPrices;
+  /**
+   * The other costs. On the old schema (`writesReady = false`) a stored `cost_cents` shows up here
+   * as one virtual one-off "Costo indicativo" with the same total (BR7), read-only.
+   */
+  costItems: CostItem[];
   status: OptionStatus;
   version: number;
   /** Only for `date` decisions. */
@@ -82,6 +90,18 @@ export interface LocationChoice {
   title: string;
 }
 
+/** What the location page needs besides the options (T7): plain JSON, totals are computed where shown. */
+export interface LocationCostsView {
+  /** People setting, counts, band and `writesReady` (false = old schema: costs read-only). */
+  context: EstimateContext;
+  /** Live Budget items that come from a location of this wedding. */
+  links: BudgetLink[];
+  /** Live categories in order, for "Porta nel Budget". */
+  categories: LiveCategory[];
+  /** Who set the number of people last ("Cambiato da {nome}", D3); `null` = nobody or unknown. */
+  estimateWriterName?: string | null;
+}
+
 export interface DecisionDetailView {
   id: string;
   weddingId: string;
@@ -104,6 +124,8 @@ export interface DecisionDetailView {
   changedCounts: Record<string, number>;
   /** Candidate locations a date can be linked to (AC60). */
   locationChoices: LocationChoice[];
+  /** Only for the `location` decision; `null` for every other. */
+  locationCosts: LocationCostsView | null;
   partnerName: string;
   meName: string;
 }
@@ -142,7 +164,12 @@ export interface OptionInput {
   notes: string | null;
   pros: string[];
   cons: string[];
-  costCents: number | null;
+  /**
+   * Prices and costs of a location. Key order matters for the conflict dialog (it compares with
+   * `JSON.stringify`): build them as `PerPersonPrices` / `CostItem` declare their keys.
+   */
+  pricePerPerson: PerPersonPrices;
+  costItems: CostItem[];
 }
 
 export interface ScenarioInput {

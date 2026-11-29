@@ -24,6 +24,9 @@ import {
   updateOptionAction,
   updateScenarioAction,
 } from "./actions";
+import { BudgetLinkControl } from "@/features/location-costs/BudgetLinkControl";
+import { CostCompare } from "@/features/location-costs/CostCompare";
+import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import { ChooseSheet } from "./ChooseSheet";
 import { CompareOptions } from "./CompareOptions";
 import { HistoryList } from "./HistoryList";
@@ -248,6 +251,55 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
     );
   }
 
+  /** Names for the "Per quante persone?" dialogs; `writerName` ("Cambiato da") is the last writer. */
+  const names = {
+    partnerName: view.partnerName,
+    meName: view.meName,
+    writerName: view.locationCosts?.estimateWriterName ?? null,
+  };
+
+  /** Budget link of the CHOSEN location (DES-21): "Porta"/"Vedi nel Budget" and the changed-estimate notice. */
+  function budgetFor(option: OptionView): ReactNode {
+    const costs = view.locationCosts;
+    if (!costs) return null;
+    const link = costs.links.find((l) => l.locationOptionId === option.id) ?? null;
+    // The reminder names the other live item by ITS description: its location may be deleted (AC12).
+    const other = costs.links.find(
+      (l) => l.locationOptionId !== option.id && l.status !== "cancelled",
+    );
+    return (
+      <div className="flex flex-col gap-3">
+        <BudgetLinkControl
+          option={{
+            id: option.id,
+            title: option.title,
+            prices: option.pricePerPerson,
+            costItems: option.costItems,
+          }}
+          link={link}
+          context={costs.context}
+          categories={costs.categories}
+          otherItemDescription={other?.description ?? null}
+          partnerName={view.partnerName}
+        />
+        {link ? (
+          <EstimateChangedHint
+            place="card"
+            item={link}
+            option={{
+              status: option.status,
+              deletedAt: null,
+              prices: option.pricePerPerson,
+              costItems: option.costItems,
+            }}
+            context={costs.context}
+            partnerName={view.partnerName}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
   function renderOptions(options: readonly OptionView[], areDiscarded: boolean): ReactNode {
     if (isDate) {
       const items = options.flatMap((o) => {
@@ -284,6 +336,18 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
             option={option}
             chosen={option.id === view.chosenOptionId}
             discarded={areDiscarded}
+            {...(view.locationCosts
+              ? {
+                  costs: {
+                    ...names,
+                    context: view.locationCosts.context,
+                    onAddCosts: (o: OptionView) => setForm({ mode: "edit", option: o }),
+                  },
+                }
+              : {})}
+            {...(!areDiscarded && option.id === view.chosenOptionId && view.status === "taken"
+              ? { budget: budgetFor(option) }
+              : {})}
           >
             {areDiscarded ? <ReactionButtons option={option} disabled /> : actionsFor(option)}
           </OptionCard>
@@ -420,8 +484,13 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           b={comparing[1]!}
           type={view.type}
           reference={view.reference}
+          context={view.locationCosts?.context ?? null}
           onClose={() => setShowCompare(false)}
         />
+      ) : null}
+
+      {view.locationCosts && view.options.length > 0 ? (
+        <CostCompare options={view.options} context={view.locationCosts.context} {...names} />
       ) : null}
 
       {active.length > 0 ? renderOptions(active, false) : null}
@@ -451,6 +520,9 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           option={form.mode === "edit" ? form.option : null}
           locationChoices={view.locationChoices}
           partnerName={view.partnerName}
+          meName={view.meName}
+          estimateWriterName={view.locationCosts?.estimateWriterName ?? null}
+          costContext={view.locationCosts?.context ?? null}
           api={formApi}
           onSaved={(message) => toast(message)}
           onStale={refresh}
@@ -487,6 +559,10 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
         <ReopenSheet
           open
           type={view.type}
+          budgetItemStays={
+            view.locationCosts?.links.some((l) => l.locationOptionId === view.chosenOptionId) ??
+            false
+          }
           onOpenChange={(next) => {
             if (!next) setReopening(false);
           }}

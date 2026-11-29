@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
+import { loadLinkedLocations } from "@/features/location-costs/reads";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -102,7 +103,7 @@ async function loadPartners(db: Db): Promise<PartnerRow[]> {
  */
 export async function loadBudget(
   db: Db,
-  context: { userId: string; seedMissing?: boolean },
+  context: { userId: string; seedMissing?: boolean; withLinkedLocations?: boolean },
 ): Promise<BudgetSnapshot> {
   const weddingId = await currentWeddingId(db);
   if (context.seedMissing) await seedFor(db, weddingId);
@@ -113,14 +114,25 @@ export async function loadBudget(
     db.from("payments").select("*").eq("wedding_id", weddingId).is("deleted_at", null),
     loadPartners(db),
   ]);
+  const itemRows = must(items, "voci");
+  // The locations behind linked items (FEAT-2026-006): read only when an item is linked, so a
+  // Budget without links, or on the old schema, costs nothing more.
+  const optionIds = itemRows.flatMap((i) => (i.location_option_id ? [i.location_option_id] : []));
+  // Opt-in: only the category page shows the notice, so the overview and Home never pay for it
+  // (and never fail because of it).
+  const linked =
+    context.withLinkedLocations && optionIds.length > 0
+      ? await loadLinkedLocations(db, weddingId, optionIds)
+      : undefined;
   return buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),
     categories: must(categories, "categorie"),
-    items: must(items, "voci"),
+    items: itemRows,
     payments: must(payments, "pagamenti"),
     partners,
     meUserId: context.userId,
+    ...(linked ? { linked } : {}),
   });
 }
 
@@ -410,6 +422,27 @@ export async function updateItem(
     input.itemId,
     input.version,
     itemPatch(input.item),
+    itemFields,
+  );
+}
+
+/**
+ * Patch-only: writes just `planned_cents` (FEAT-2026-006 "Aggiorna il previsto"), so the other
+ * partner's edits to description, status or agreed are never clobbered. A conflict has the same
+ * shape as `updateItem`'s, so the Budget's dialog reads it.
+ */
+export async function updateItemPlanned(
+  db: Db,
+  userId: string,
+  input: { itemId: string; version: number; plannedCents: number },
+): Promise<VersionedResult> {
+  return versioned(
+    db,
+    userId,
+    "budget_items",
+    input.itemId,
+    input.version,
+    { planned_cents: input.plannedCents },
     itemFields,
   );
 }

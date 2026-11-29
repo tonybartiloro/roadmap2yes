@@ -114,3 +114,4 @@
 
 ## Closed — 2026-11-28
 - Closed in the F0 of FEAT-2026-005: phase `done`, production deployed 2026-11-28, R-04 `done`, `plan.md → Outcome` completed.
+- 2026-11-29: PR #8 (QA-24, `.adf/project.md` e2e command with `E2E_ALL_SERVERS=1`) squash-merged by the coordinator at the developer's request (5fbe09f); Vercel production deploy green.

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
+  updatePlanned: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   actions: {
     addCategoryAction: vi.fn(),
@@ -30,6 +31,11 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("./actions", () => mocks.actions);
+vi.mock("@/features/location-costs/actions", () => ({
+  setEstimateAction: vi.fn(),
+  bringToBudgetAction: vi.fn(),
+  updatePlannedFromEstimateAction: mocks.updatePlanned,
+}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 // Radix radio items measure themselves; jsdom has no ResizeObserver.
 vi.stubGlobal(
@@ -727,5 +733,110 @@ describe("T13 review round 1", () => {
       ),
     );
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Pagamento segnato come pagato."));
+  });
+});
+
+describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
+  const OPTION_ID = "6f0c0000-0000-4000-8000-000000000001";
+  const linkedItem: ItemView = {
+    id: "item-loc",
+    categoryId: "loc",
+    description: "Location: Villa Bella",
+    status: "planned",
+    plannedCents: 800_000,
+    agreedCents: null,
+    version: 3,
+    locationOptionId: OPTION_ID,
+  };
+  // 80 adults + 10 children at 100 euro = 9.000 euro.
+  const location = {
+    id: OPTION_ID,
+    title: "Villa Bella",
+    status: "chosen" as const,
+    deletedAt: null,
+    prices: { adultCents: 10_000, childCents: null, infantCents: null },
+    costItems: [],
+  };
+  const estimateContext = {
+    setting: null,
+    counts: {
+      guestList: { adult: 80, child: 10, infant: 2 },
+      yes: { adult: 40, child: 0, infant: 0 },
+    },
+    band: null,
+    writesReady: true,
+  };
+  const linked = (over: Partial<BudgetSnapshot> = {}) =>
+    snapshot({
+      items: [linkedItem],
+      linkedLocations: [location],
+      estimateContext,
+      ...over,
+    });
+  const page = (s: BudgetSnapshot) => (
+    <CategoryDetail snapshot={s} categoryId="loc" today={TODAY} />
+  );
+
+  it("changed estimate: the notice on the item, a confirmation with both amounts, then the write", async () => {
+    mocks.updatePlanned.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(page(linked()));
+    expect(
+      screen.getByText("La stima della location è cambiata: € 9.000 (nel Budget € 8.000)"),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    expect(screen.getByText("Il previsto passa da € 8.000 a € 9.000?")).toBeTruthy();
+    expect(mocks.updatePlanned).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
+    await waitFor(() =>
+      expect(mocks.updatePlanned).toHaveBeenCalledWith({
+        itemId: "item-loc",
+        version: 3,
+        plannedCents: 900_000,
+      }),
+    );
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
+    );
+  });
+
+  it("the same notice in the item sheet", async () => {
+    render(page(linked()));
+    await userEvent.click(screen.getByRole("button", { name: "Modifica «Location: Villa Bella»" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Modifica la voce" }));
+    expect(
+      sheet.getByText("La stima della location è cambiata: € 9.000 (nel Budget € 8.000)"),
+    ).toBeTruthy();
+  });
+
+  it("estimate equal to the planned amount, agreed or cancelled item: no notice", () => {
+    const { rerender } = render(
+      page(linked({ items: [{ ...linkedItem, plannedCents: 900_000 }] })),
+    );
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+    rerender(page(linked({ items: [{ ...linkedItem, status: "agreed", agreedCents: 1 }] })));
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+    rerender(page(linked({ items: [{ ...linkedItem, status: "cancelled" }] })));
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+  });
+
+  it("location no longer chosen or deleted: a state text and no 'Aggiorna il previsto'", () => {
+    const { rerender } = render(
+      page(linked({ linkedLocations: [{ ...location, status: "candidate" }] })),
+    );
+    expect(screen.getByText("La location collegata non è più scelta")).toBeTruthy();
+    rerender(
+      page(linked({ linkedLocations: [{ ...location, deletedAt: "2026-11-29T10:00:00Z" }] })),
+    );
+    expect(screen.getByText("La location collegata è stata eliminata")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
+  });
+
+  it("a plain item, or a location the viewer cannot read: nothing extra", () => {
+    render(page(snapshot({ items: [{ ...linkedItem, locationOptionId: null }] })));
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+    cleanup();
+    render(page(linked({ linkedLocations: [] })));
+    expect(screen.queryByTestId("estimate-changed")).toBeNull();
+    expect(screen.queryByText(/La location collegata/)).toBeNull();
   });
 });

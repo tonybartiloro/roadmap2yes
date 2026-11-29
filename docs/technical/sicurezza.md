@@ -284,6 +284,17 @@ Le risposte inserite da `authenticated` passano solo dalle RPC della coppia (ved
 - **Concorrenza.** Il gettone è `updated_at`, come stringa opaca: il client non lo parsa e non lo converte in `Date`, che perderebbe i microsecondi.
 - **Orologio.** `p_now` viene dal server; gli istanti timbrati sono sempre `now()` del database.
 
+## Costi delle location (FEAT-2026-006)
+
+I costi e il numero per le stime seguono le regole delle decisioni. La voce del Budget segue quelle del Budget. Il modello è in [Modello dati](modello-dati.md#costi-delle-location-feat-2026-006).
+
+- **Permessi.** Prezzi e `cost_items` si leggono con `decisions/read` e si scrivono con `decisions/write` del proprio matrimonio. `location_estimates` segue la stessa area. Anonimi e altri matrimoni sono negati. La voce del Budget si crea solo con `budget/write`, e il trigger chiede in più `decisions/read`: chi ha solo il Budget non può collegare una scelta che non vede.
+- **Errore uniforme.** `location_not_chosen` è lo stesso per opzione inesistente, di un altro matrimonio, non leggibile, non location, non scelta o eliminata. Chi chiama non può capire quale caso sia. Il codice `23505` non è un errore di permesso: significa che la location ha già una voce viva nel Budget (l'app dice "È già nel Budget").
+- **Solo aggregati.** `location_estimate_counts()` non restituisce mai una riga di invitato, un nome o una preferenza alimentare. Senza `guests/read` restituisce `null`, mai zero: un "nessuna persona" falso sarebbe un dato sbagliato. Il calcolo usa le stesse regole di Invitati e Presenze, con un test di parità.
+- **Funzioni `private`.** L'unica funzione dello schema `private` eseguibile dai ruoli API è `private.cost_items_ok(jsonb)`, per `authenticated` e `service_role`: lo chiama il check di colonna con i diritti di chi scrive. Le altre (`cents_json_ok`, `cost_item_ok`, `convert_cost_cents`, `budget_item_guard_location`) non sono eseguibili dai ruoli API. Le usano trigger o altre funzioni `SECURITY DEFINER`, tutte con `search_path` fissato.
+- **Storico e audit.** Lo storico di una scelta registra solo i nomi dei campi (`per_person_prices`, `cost_items`), mai importi o nomi di costi. `location_estimates` è in audit per intero, perché contiene solo numeri e nessun dato personale. Il totale non si salva in nessuna tabella e non si scrive nell'audit.
+- **Conversione.** `convert_cost_cents()` accende `r2y.cost_convert` solo dentro la propria transazione e lo spegne prima di uscire. Lo storico tace mentre è acceso e nessun altro percorso lo imposta.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -304,3 +315,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-11-25 | FEAT-2026-003 | Dati personali degli invitati (ADR-0002): permesso `delete`, `DELETE` solo su righe eliminate, audit senza dati personali, nessun valore nei log, residuo REV-8 |
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte della coppia solo da RPC; eccezione D7 per il ripristino dell'origine (ADR-0004); dati sanitari fuori da audit e log |
 | 2026-11-28 | FEAT-2026-004 | Pagina pubblica RSVP (ADR-0003): token derivato, quinto ambito della chiave segreta, limiti, intestazioni per tipo di pagina, residui REV-114..126; `RSVP_LINK_SECRET` tra i segreti |
+| 2026-11-29 | FEAT-2026-006 | Costi delle location: RLS su `decisions` e `budget`, errore uniforme `location_not_chosen`, conteggi solo aggregati, `private.cost_items_ok` come unica funzione `private` eseguibile dai ruoli API, storico con soli nomi di campo |

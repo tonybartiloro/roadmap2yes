@@ -42,24 +42,103 @@ const NEW_STATUS_KEYS = [
   "date_notice_dismissed_for",
 ] as const;
 
-export type OldSchemaProxy = StubSupabase & { stripped: () => number };
+export type OldSchemaProxy = StubSupabase & {
+  stripped: () => number;
+  /** Requests the location mode answered itself as the old schema would (missing table / RPC / column). */
+  refused: () => number;
+  /** Writes (POST/PATCH) that carried a new location column: the new code must never send one. */
+  newColumnWrites: () => number;
+};
+
+/** What a read of `location_estimates` answers in "probe error" mode: NOT "table missing" (QA-1). */
+export type ProbeError = { status: number; code: string; message: string };
+
+export type OldSchemaOptions = {
+  port?: number;
+  /** Old R-07 PR2 shape of `rsvp_status` / `rsvp_page` (default on: what the first proxy did). */
+  rsvp?: boolean;
+  /**
+   * FEAT-2026-006 location mode (QA-1): no `location_estimates` table (PGRST205), no
+   * `location_estimate_counts` RPC (PGRST202), the new columns of `decision_options` and
+   * `budget_items` stripped from `select=*` (42703 when a select names them, PGRST204 when a write
+   * sends them). With `probeError` the table read fails with that error instead: a loading error,
+   * which must NOT be taken for "old schema".
+   */
+  location?: boolean | { probeError?: ProbeError };
+};
+
+const NEW_OPTION_COLUMNS = [
+  "price_adult_cents",
+  "price_child_cents",
+  "price_infant_cents",
+  "cost_items",
+];
+const LOCATION_COLUMN = "location_option_id";
+
+const pgrst = (status: number, code: string, message: string) => ({
+  status,
+  body: { code, details: null, hint: null, message },
+});
+
+/** The table a PostgREST path addresses (`/rest/v1/<table>`), or null for RPC and other paths. */
+function tableOf(path: string): string | null {
+  const m = /^\/rest\/v1\/([a-z_]+)$/.exec(path);
+  return m ? m[1]! : null;
+}
+
+/** The new column a select or a body names for this table, if any. */
+function newColumnIn(table: string | null, text: string): string | null {
+  const names =
+    table === "decision_options"
+      ? NEW_OPTION_COLUMNS
+      : table === "budget_items"
+        ? [LOCATION_COLUMN]
+        : [];
+  return names.find((n) => new RegExp(`\\b${n}\\b`).test(text)) ?? null;
+}
+
+/** Deletes the new columns from every row of a PostgREST answer; returns how many keys went. */
+function stripNewColumns(value: unknown, table: string | null): number {
+  let removed = 0;
+  if (Array.isArray(value)) {
+    for (const v of value) removed += stripNewColumns(v, table);
+  } else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    const names =
+      table === "budget_items" ? [...NEW_OPTION_COLUMNS, LOCATION_COLUMN] : NEW_OPTION_COLUMNS;
+    for (const k of names) {
+      if (k in o) {
+        delete o[k];
+        removed += 1;
+      }
+    }
+    for (const v of Object.values(o)) removed += stripNewColumns(v, table);
+  }
+  return removed;
+}
 
 /**
- * A transparent proxy to the REAL local Supabase that answers `rsvp_status` and `rsvp_page` the way the
- * schema BEFORE FEAT-2026-005 PR2 did: without the keys the migration added. The app (new code) then
- * runs against what production looks like in the minutes between the deploy and `migrate` (P12):
- * writes hidden, no deadline, no error. Everything else is forwarded as is, auth included, so a person
- * can sign in through it. Listens on the port of E2E_DEGRADED_SUPABASE_URL (the `degraded` server).
+ * A transparent proxy to the REAL local Supabase that answers the way an OLDER schema did, so the new
+ * code runs against what production looks like in the minutes between the deploy and `migrate` (P12):
+ *  - `rsvp` (default): `rsvp_status` and `rsvp_page` without the keys FEAT-2026-005 PR2 added;
+ *  - `location`: FEAT-2026-006 not migrated (see `OldSchemaOptions`).
+ * Everything else is forwarded as is, auth included, so a person can sign in through it. Listens on the
+ * port of E2E_DEGRADED_SUPABASE_URL (the `degraded` server).
  */
 export async function startOldSchemaProxy(
   backend: string,
-  options: { port?: number } = {},
+  options: OldSchemaOptions = {},
 ): Promise<OldSchemaProxy> {
   const port =
     options.port ??
     Number(new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port);
+  const rsvp = options.rsvp ?? true;
+  const location = Boolean(options.location);
+  const probeError = typeof options.location === "object" ? options.location.probeError : undefined;
   let count = 0;
   let stripped = 0;
+  let refused = 0;
+  let newColumnWrites = 0;
   const server: Server = createServer((request, response) => {
     count += 1;
     const chunks: Buffer[] = [];
@@ -69,18 +148,94 @@ export async function startOldSchemaProxy(
         try {
           const headers = new Headers();
           for (const [k, v] of Object.entries(request.headers)) {
-            if (v === undefined || ["host", "connection", "content-length", "accept-encoding"].includes(k)) continue;
+            if (
+              v === undefined ||
+              ["host", "connection", "content-length", "accept-encoding"].includes(k)
+            )
+              continue;
             headers.set(k, Array.isArray(v) ? v.join(", ") : v);
           }
           const method = request.method ?? "GET";
-          const body = chunks.length > 0 && method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined;
-          const upstream = await fetch(`${backend}${request.url}`, { method, headers, ...(body ? { body } : {}), redirect: "manual" });
+          const body =
+            chunks.length > 0 && method !== "GET" && method !== "HEAD"
+              ? Buffer.concat(chunks)
+              : undefined;
+          const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
+          const path = parsed.pathname;
+          const table = tableOf(path);
+
+          if (location) {
+            let refusal: { status: number; body: unknown } | null = null;
+            if (path === "/rest/v1/location_estimates") {
+              refusal = probeError
+                ? pgrst(probeError.status, probeError.code, probeError.message)
+                : pgrst(
+                    404,
+                    "PGRST205",
+                    "Could not find the table 'public.location_estimates' in the schema cache",
+                  );
+            } else if (path === "/rest/v1/rpc/location_estimate_counts") {
+              refusal = pgrst(
+                404,
+                "PGRST202",
+                "Could not find the function public.location_estimate_counts without parameters in the schema cache",
+              );
+            } else if (table === "decision_options" || table === "budget_items") {
+              if (method === "GET" || method === "HEAD") {
+                const named = newColumnIn(
+                  table,
+                  `${parsed.searchParams.get("select") ?? ""} ${[...parsed.searchParams.keys()].join(" ")}`,
+                );
+                if (named) refusal = pgrst(400, "42703", `column ${table}.${named} does not exist`);
+              } else if (body) {
+                const named = newColumnIn(table, body.toString("utf8"));
+                if (named) {
+                  newColumnWrites += 1;
+                  refusal = pgrst(
+                    400,
+                    "PGRST204",
+                    `Could not find the '${named}' column of '${table}' in the schema cache`,
+                  );
+                }
+              }
+            }
+            if (refusal) {
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
+              return;
+            }
+          }
+
+          const upstream = await fetch(`${backend}${request.url}`, {
+            method,
+            headers,
+            ...(body ? { body } : {}),
+            redirect: "manual",
+          });
           let payload = Buffer.from(await upstream.arrayBuffer());
-          const path = (request.url ?? "").split("?")[0];
-          if (upstream.ok && (path === "/rest/v1/rpc/rsvp_status" || path === "/rest/v1/rpc/rsvp_page")) {
+          if (location && upstream.ok && path.startsWith("/rest/v1/") && payload.length > 0) {
+            try {
+              const json = JSON.parse(payload.toString("utf8")) as unknown;
+              const removed = stripNewColumns(json, table);
+              if (removed > 0) {
+                stripped += removed;
+                payload = Buffer.from(JSON.stringify(json));
+              }
+            } catch {
+              /* not JSON: forward as is */
+            }
+          }
+          if (
+            rsvp &&
+            upstream.ok &&
+            (path === "/rest/v1/rpc/rsvp_status" || path === "/rest/v1/rpc/rsvp_page")
+          ) {
             const json = JSON.parse(payload.toString("utf8")) as Record<string, unknown> | null;
             if (json && typeof json === "object") {
-              for (const key of path.endsWith("rsvp_status") ? NEW_STATUS_KEYS : (["deadline"] as const)) {
+              for (const key of path.endsWith("rsvp_status")
+                ? NEW_STATUS_KEYS
+                : (["deadline"] as const)) {
                 if (key in json) {
                   delete json[key];
                   stripped += 1;
@@ -91,7 +246,10 @@ export async function startOldSchemaProxy(
           }
           const out: Record<string, string> = {};
           upstream.headers.forEach((v, k) => {
-            if (!["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)) out[k] = v;
+            if (
+              !["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)
+            )
+              out[k] = v;
           });
           response.writeHead(upstream.status, out);
           response.end(payload);
@@ -110,6 +268,8 @@ export async function startOldSchemaProxy(
     url: `http://127.0.0.1:${port}`,
     requests: () => count,
     stripped: () => stripped,
+    refused: () => refused,
+    newColumnWrites: () => newColumnWrites,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

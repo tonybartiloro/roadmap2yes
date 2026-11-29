@@ -1,5 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { gatherExportInput, loadLastExport, prepareExport } from "@/features/export/data";
+import {
+  ExportLoadError,
+  gatherExportInput,
+  loadLastExport,
+  prepareExport,
+} from "@/features/export/data";
 import { addDays, todayInRome } from "@/lib/dates/plain-date";
 import {
   addPartnerB,
@@ -322,5 +327,282 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
     if (!result.ok) throw new Error(result.message);
     expect(result.bundle.json).not.toContain("Estraneo");
     expect(result.bundle.guestsCsv).not.toContain("Estraneo");
+  });
+});
+
+/** FEAT-2026-006 T6 (AC16, BR7): location costs in the JSON, with a fallback on the old schema. */
+describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local stack", () => {
+  const costItems = [
+    {
+      id: "00000000-0000-4000-8000-0000000000c1",
+      name: "Menu",
+      kind: "per_person",
+      amountCents: 9000,
+      childAmountCents: 4500,
+      included: true,
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000c2",
+      name: "Fuochi",
+      kind: "one_off",
+      amountCents: 50000,
+      childAmountCents: null,
+      included: false,
+    },
+  ];
+  let w: TestWedding;
+  let kept: string;
+  let gone: string;
+  let itemId: string;
+
+  beforeAll(async () => {
+    w = await createWedding();
+    const a = w.founderClient;
+    const done = await a.rpc("complete_onboarding", {
+      p_scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "3 settembre 2027" }],
+    });
+    if (done.error) throw new Error(`complete_onboarding: ${done.error.message}`);
+    const d = await a.from("decisions").select("id").eq("key", "location").single();
+    if (d.error) throw new Error(`decisions: ${d.error.message}`);
+    const options = await a
+      .from("decision_options")
+      .insert([
+        { wedding_id: w.weddingId, decision_id: d.data.id, title: "Villa viva" },
+        { wedding_id: w.weddingId, decision_id: d.data.id, title: "Villa eliminata" },
+      ])
+      .select("id, title");
+    if (options.error) throw new Error(`options: ${options.error.message}`);
+    kept = options.data.find((o) => o.title === "Villa viva")!.id;
+    gone = options.data.find((o) => o.title === "Villa eliminata")!.id;
+    const admin = serviceClient();
+    const priced = await admin
+      .from("decision_options")
+      .update({
+        price_adult_cents: 9000,
+        price_child_cents: 4500,
+        cost_items: costItems,
+        cost_cents: 123400,
+      })
+      .in("id", [kept, gone]);
+    if (priced.error) throw new Error(`prices: ${priced.error.message}`);
+    const removed = await admin
+      .from("decision_options")
+      .update({ deleted_at: NOW.toISOString() })
+      .eq("id", gone);
+    if (removed.error) throw new Error(`delete: ${removed.error.message}`);
+    // a budget item can only be linked to a chosen location (set up with the service client)
+    const chosen = await admin.from("decision_options").update({ status: "chosen" }).eq("id", kept);
+    if (chosen.error) throw new Error(`chosen: ${chosen.error.message}`);
+    const category = await a
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: "Location" })
+      .select("id")
+      .single();
+    if (category.error) throw new Error(`category: ${category.error.message}`);
+    const item = await a
+      .from("budget_items")
+      .insert({
+        wedding_id: w.weddingId,
+        category_id: category.data.id,
+        description: "Villa",
+        planned_cents: 100,
+        location_option_id: kept,
+      })
+      .select("id")
+      .single();
+    if (item.error) throw new Error(`item: ${item.error.message}`);
+    itemId = item.data.id;
+  });
+
+  it("is null for the estimate while none is saved, then carries source and manual counts", async () => {
+    const before = await prepareExport(w.founderClient, NOW);
+    if (!before.ok) throw new Error(before.message);
+    expect(JSON.parse(before.bundle.json).locationEstimate).toBeNull();
+    const saved = await serviceClient()
+      .from("location_estimates")
+      .insert({ wedding_id: w.weddingId, source: "manual", manual_adults: 80, manual_children: 5 });
+    if (saved.error) throw new Error(`estimate: ${saved.error.message}`);
+    const after = await prepareExport(w.founderClient, NOW);
+    if (!after.ok) throw new Error(after.message);
+    expect(JSON.parse(after.bundle.json).locationEstimate).toEqual({
+      source: "manual",
+      manualAdults: 80,
+      manualChildren: 5,
+      manualInfants: null,
+    });
+  });
+
+  it("exports prices, cost items as stored and the budget link; deleted locations keep them", async () => {
+    const result = await prepareExport(w.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as {
+      schemaVersion: number;
+      decisionOptions: {
+        id: string;
+        deleted: boolean;
+        costCents: number | null;
+        pricePerPerson: {
+          adultCents: number | null;
+          childCents: number | null;
+          infantCents: number | null;
+        };
+        costItems: unknown[];
+      }[];
+      budget: { items: { id: string; locationOptionId: string | null }[] };
+    };
+    expect(doc.schemaVersion).toBe(1);
+    for (const [id, deleted] of [
+      [kept, false],
+      [gone, true],
+    ] as const) {
+      const o = doc.decisionOptions.find((x) => x.id === id)!;
+      expect(o.deleted).toBe(deleted);
+      expect(o.pricePerPerson).toEqual({ adultCents: 9000, childCents: 4500, infantCents: null });
+      expect(o.costItems).toEqual(costItems);
+      expect(o.costCents).toBe(123400); // historical value, untouched
+    }
+    expect(doc.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBe(kept);
+  });
+
+  type Reads = { options: boolean; links: boolean; estimate: boolean };
+  const ALL: Reads = { options: true, links: true, estimate: true };
+
+  /** The founder's client where only the chosen NEW reads fail with `code`. */
+  function failing(reads: Reads, code: string): typeof w.founderClient {
+    const real = w.founderClient;
+    return new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== "from") return Reflect.get(target, prop, receiver);
+        return (table: string) => {
+          const builder = target.from(table as "decision_options");
+          if (table === "location_estimates" && reads.estimate) {
+            const fail = { data: null, error: { message: "gone", code } };
+            const chain: Record<string, unknown> = {};
+            chain.select = () => chain;
+            chain.limit = () => chain;
+            chain.maybeSingle = () => Promise.resolve(fail);
+            return chain;
+          }
+          return new Proxy(builder, {
+            get(b, p, r) {
+              if (p !== "select") return Reflect.get(b, p, r);
+              return (cols: string) => {
+                const asked =
+                  (reads.options && cols.includes("price_adult_cents")) ||
+                  (reads.links && table === "budget_items" && cols.includes("location_option_id"));
+                if (!asked) return b.select(cols);
+                const fail = { data: null, error: { message: "gone", code } };
+                const chain: Record<string, unknown> = {};
+                chain.order = () => chain;
+                chain.range = () => Promise.resolve(fail);
+                return chain;
+              };
+            },
+          });
+        };
+      },
+    });
+  }
+
+  type Doc = {
+    locationEstimate: unknown;
+    decisionOptions: { id: string; pricePerPerson: unknown; costItems: unknown[] }[];
+    budget: { items: { id: string; locationOptionId: string | null }[] };
+  };
+  async function exportDoc(db: typeof w.founderClient): Promise<Doc> {
+    const result = await prepareExport(db, NOW);
+    if (!result.ok) throw new Error(result.message);
+    return JSON.parse(result.bundle.json) as Doc;
+  }
+
+  it("works on the old schema: missing table and columns give null and [] without an error", async () => {
+    const doc = await exportDoc(failing(ALL, "42703"));
+    expect(doc.locationEstimate).toBeNull();
+    expect(doc.decisionOptions.length).toBeGreaterThanOrEqual(2);
+    expect(doc.decisionOptions[0]?.costItems).toEqual([]);
+    expect(doc.decisionOptions[0]?.pricePerPerson).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
+    });
+    expect(doc.budget.items[0]?.locationOptionId).toBeNull();
+  });
+
+  it("each new read falls back on its own, the others keep their data", async () => {
+    const onlyOptions = await exportDoc(
+      failing({ ...ALL, links: false, estimate: false }, "42703"),
+    );
+    expect(onlyOptions.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual([]);
+    expect(onlyOptions.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBe(kept);
+    expect(onlyOptions.locationEstimate).not.toBeNull();
+
+    const onlyLinks = await exportDoc(
+      failing({ ...ALL, options: false, estimate: false }, "42703"),
+    );
+    expect(onlyLinks.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBeNull();
+    expect(onlyLinks.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(costItems);
+    expect(onlyLinks.locationEstimate).not.toBeNull();
+
+    const onlyEstimate = await exportDoc(
+      failing({ ...ALL, options: false, links: false }, "42P01"),
+    );
+    expect(onlyEstimate.locationEstimate).toBeNull();
+    expect(onlyEstimate.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(costItems);
+    expect(onlyEstimate.budget.items.find((i) => i.id === itemId)?.locationOptionId).toBe(kept);
+  });
+
+  it("any other failure of a new read is a load error with no cause (42501)", async () => {
+    for (const reads of [
+      { options: true, links: false, estimate: false },
+      { options: false, links: true, estimate: false },
+      { options: false, links: false, estimate: true },
+    ]) {
+      const db = failing(reads, "42501");
+      const error = await gatherExportInput(db).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(ExportLoadError);
+      expect((error as ExportLoadError).cause).toBeUndefined();
+      const result = await prepareExport(db, NOW);
+      expect(result.ok).toBe(false);
+    }
+  });
+
+  it("copies the stored cost items as they are, even ones the app would not parse", async () => {
+    const stored = [{ id: "x", name: "Vecchio", kind: "boh", amountCents: 1 }];
+    const db = {
+      from: (table: string) => {
+        const chain: Record<string, unknown> = {};
+        if (table !== "decision_options") return w.founderClient.from(table as "weddings");
+        const real = w.founderClient.from("decision_options");
+        return new Proxy(real, {
+          get(b, p, r) {
+            if (p !== "select") return Reflect.get(b, p, r);
+            return (cols: string) => {
+              if (!cols.includes("cost_items")) return b.select(cols);
+              chain.order = () => chain;
+              chain.range = () =>
+                Promise.resolve({
+                  data: [
+                    {
+                      id: kept,
+                      price_adult_cents: null,
+                      price_child_cents: null,
+                      price_infant_cents: null,
+                      cost_items: stored,
+                    },
+                  ],
+                  error: null,
+                });
+              return chain;
+            };
+          },
+        });
+      },
+      rpc: w.founderClient.rpc.bind(w.founderClient),
+    } as unknown as typeof w.founderClient;
+    const doc = await exportDoc(db);
+    expect(doc.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(stored);
   });
 });
