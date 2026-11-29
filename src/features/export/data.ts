@@ -18,7 +18,6 @@ import type {
   Payment,
   PaymentKind,
 } from "@/domain/budget";
-import { costItemsFromJson } from "@/domain/location-costs";
 import { GuestsLoadError, loadGuests } from "@/features/guests/data";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { displayName } from "@/lib/display-name";
@@ -254,7 +253,8 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
           childCents: o.price_child_cents,
           infantCents: o.price_infant_cents,
         },
-        costItems: costItemsFromJson(o.cost_items),
+        // As stored (the DB check already validates it): a backup copies, it does not filter.
+        costItems: Array.isArray(o.cost_items) ? o.cost_items : [],
       });
     }
     for (const i of items) budgetLinks.set(i.id, i.location_option_id);

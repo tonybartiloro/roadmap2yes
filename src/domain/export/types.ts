@@ -1,6 +1,5 @@
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { GuestCategory, GuestSide } from "@/domain/guests/types";
-import type { CostItem } from "@/domain/location-costs/types";
 import type { BudgetCategory, BudgetItem, BudgetVersion, Payment } from "@/domain/budget/types";
 
 type Row = Readonly<Record<string, unknown>>;
@@ -43,7 +42,7 @@ export interface ExportOption {
   /** Locations only; absent when the columns do not exist yet (old schema). */
   readonly pricePerPerson?: ExportPricePerPerson;
   /** Cost items as stored (never computed totals); absent on the old schema. */
-  readonly costItems?: readonly CostItem[];
+  readonly costItems?: readonly unknown[];
 }
 
 /** The saved people estimate of the wedding (source and manual counts), never a computed total. */
