@@ -58,3 +58,7 @@
 - Review `reviews/code-5.md`: REV-38..44 should, REV-45..47 nits, REV-48 question; all closed (6b385bd, verified by execution in qa-1).
 - QA `reviews/qa-1.md`: round 1 pgTAP 2550, unit 1945, integration+acceptance 1100 (2 pre-existing skips), e2e 481 pass / 1 skip (mobile 230, desktop 216, degraded 12, webkit-smoke 9, time 9, email-off 5); round 2 after design fixes: unit 1952, targeted e2e 138 pass / 1 skip. No app defects.
 - Design `reviews/design-1.md`: DES-F1..F3 should (NBSP after "€" in location-costs texts and Budget link amounts, full-width breakdown, 0-people state/group), DES-F4..F9 notes; all closed (3fc0163). `formatEuro` left unchanged app-wide; new `formatEuroNb`.
+
+## F4 documentation — 2026-11-29
+- Docs by T12/T13 (functional `scelte.md`, `budget.md`, `esportazione.md` with the export version rule; technical `modello-dati.md`, `sicurezza.md`, `architettura.md`, `sviluppo-locale-e-test.md`, `ambienti-e-rilascio.md` with checks 42-51; ADR-0001 follow-up note). Coordinator aligned `scelte.md` with the design-check fixes. `plan.md → Outcome` filled with follow-ups.
+- Ready-to-release stop skipped under the standing authorization (D16); Gate C likewise.
