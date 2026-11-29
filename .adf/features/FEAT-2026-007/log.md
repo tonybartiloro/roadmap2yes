@@ -9,3 +9,14 @@
 - Size: S — un nuovo tipo dentro `cost_items` già esistente: una migrazione che sostituisce il controllo `private.cost_items_ok`, dominio, modulo, calcolo, testi, export, documenti. Nessuna nuova tabella, nessun nuovo servizio.
 - Team: product-owner (brief), architect (plan), qa-engineer, designer, developer, reviewer, technical-writer, release-manager.
 - Evidenze: `src/domain/location-costs/types.ts:6` (`CostKind`), `supabase/migrations/20261205100000_location_costs.sql:41-64` (controllo con chiavi esatte e kind in per_person/one_off), `src/domain/location-costs/estimate.ts`, `src/features/location-costs/cost-form.ts`.
+
+## F1 definizione — 2026-11-29
+- product-owner: brief con AC1-AC11, BR1-BR3, D1-D12; nessuna domanda aperta per lo sviluppatore. Obiezione propria accolta: BR2 (il lettore R-08 scarta i costi sconosciuti e "Salva" riscrive la lista → rischio di perdita silenziosa con codice vecchio).
+- Gate A: voce di roadmap R-09 approvata dallo sviluppatore (2026-11-29) + autorizzazione permanente D2; nessuna fermata (S, autorizzazione).
+
+## F2 piano — 2026-11-29
+- architect: plan.md, 3 step / 8 compiti; migrazione additiva `20261206100000_location_costs_per_unit.sql` (validatore esteso, colonna `cost_items_writer`, guardia nel trigger per BR2 con "stretta di mano"). Nessun nuovo servizio o dipendenza.
+- designer: design.md finale (copy di "A quantità", "Costi fissi", messaggio 0 persone, `cost_items_outdated`); f2-designer DES-1..4 accolte.
+- qa-engineer: f2-qa QA-1 (bloccante: regola della guardia) e QA-2..10; tutte accolte, QA-3 come taglio del proxy "schema R-08".
+- Domanda di business P3 (rollback: totali più bassi e location con costi "A quantità" non modificabili finché si torna avanti) decisa dal coordinatore: sì, sotto D2.
+- Gate B: approvato sotto l'autorizzazione permanente D2 ("si, fino in produzione"), senza fermata.
