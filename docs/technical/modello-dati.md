@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è in cinque migrazioni additive in `supabase/migrations/`:
+Il modello è in otto migrazioni additive in `supabase/migrations/`:
 
 | File | Contenuto |
 |---|---|
