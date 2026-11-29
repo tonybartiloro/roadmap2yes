@@ -76,12 +76,12 @@ Il totale può essere in uno di questi stati:
 
 - **Costi da inserire**: non c'è ancora né un prezzo né un costo. Chi può scrivere trova **Aggiungi i costi**.
 - **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti.
-- **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola". Con **Cambia** cambiate il numero.
+- **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola". Se la location ha solo costi a persona, al posto di "€ 0" compare il messaggio. Con **Cambia** cambiate il numero.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
 ## Costi a confronto
 
-Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
+Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
 
 Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**.
 
@@ -101,7 +101,7 @@ Su telefono "Confronta 2" apre una tabella con le etichette fisse a sinistra: po
 ## Scegliere, riaprire e annotare
 
 - **Scegliere**: si fa con "Scegli" dall'opzione, dopo una conferma con il riepilogo della conseguenza.
-- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta".
+- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta". Se riaprite la location ed era già nel Budget, la conferma ricorda "La voce nel Budget resta com'è."
 - **Aggiungere una nota**: si accoda allo storico. Le voci già scritte non si modificano, né si cancellano.
 
 Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Tony ha impostato il 14 maggio 2028 come riferimento provvisorio".
