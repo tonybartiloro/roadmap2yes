@@ -1,0 +1,432 @@
+import { describe, expect, it } from "vitest";
+import { formatEuroBig, MAX_CENTS } from "@/lib/money";
+import { COST_ITEMS_CASES } from "./cost-items.cases";
+import {
+  BUDGET_CAP,
+  BRING_BLOCK_TEXT,
+  COST_NAME_TRIM_CHARS,
+  bandPrefill,
+  canBring,
+  compositionText,
+  costItemsFromJson,
+  estimate,
+  estimateChanged,
+  forPeopleText,
+  itemsSummary,
+  lineText,
+  linkState,
+  normalizeCostName,
+  pricesSummary,
+  resolvePeople,
+  sortByEstimate,
+  validateCostItems,
+  withExtrasText,
+  type CostItem,
+  type Estimate,
+  type EstimateCounts,
+  type EstimateSetting,
+  type People,
+  type PerPersonPrices,
+} from "./index";
+
+const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+const prices = (adultCents: number | null, childCents: number | null = null, infantCents: number | null = null): PerPersonPrices => ({ adultCents, childCents, infantCents });
+const people = (adults: number, children = 0, infants = 0): People => ({ adults, children, infants });
+let seq = 0;
+const cost = (over: Partial<CostItem> = {}): CostItem => {
+  seq += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+    name: `Costo ${seq}`,
+    kind: "one_off",
+    amountCents: 0,
+    childAmountCents: null,
+    included: true,
+    ...over,
+  };
+};
+
+/** Naive reference written straight from AC4: no lines, no states, plain bigint. */
+function reference(p: PerPersonPrices, items: readonly CostItem[], n: People) {
+  const A = BigInt(n.adults);
+  const C = BigInt(n.children);
+  const I = BigInt(n.infants);
+  const adult = BigInt(p.adultCents ?? 0);
+  let counted = A * adult + C * BigInt(p.childCents ?? p.adultCents ?? 0) + I * BigInt(p.infantCents ?? 0);
+  let extras = 0n;
+  for (const it of items) {
+    const v =
+      it.kind === "one_off"
+        ? BigInt(it.amountCents)
+        : A * BigInt(it.amountCents) + C * BigInt(it.childAmountCents ?? it.amountCents);
+    if (it.included) counted += v;
+    else extras += v;
+  }
+  return { counted, extras };
+}
+
+const sumLines = (e: Estimate) => e.lines.reduce((a, l) => a + l.cents, 0n);
+
+describe("estimate: states", () => {
+  it("empty: no price and no cost (never 0)", () => {
+    const e = estimate(NO_PRICES, [], people(80));
+    expect(e).toMatchObject({ state: "empty", total: 0n, withExtras: null, lines: [], excluded: [] });
+  });
+
+  it("empty wins over unavailable people; unavailable once there is something to count", () => {
+    expect(estimate(NO_PRICES, [], null).state).toBe("empty");
+    expect(estimate(prices(9500), [], null)).toMatchObject({ state: "unavailable", total: 0n });
+    expect(estimate(NO_PRICES, [cost({ amountCents: 1 })], null).state).toBe("unavailable");
+  });
+
+  it("incomplete: costs but no adult price and people > 0 (partial total)", () => {
+    const e = estimate(NO_PRICES, [cost({ amountCents: 200000 })], people(80));
+    expect(e.state).toBe("incomplete");
+    expect(e.total).toBe(200000n);
+    expect(estimate(prices(null, 500), [], people(0, 0, 3)).state).toBe("incomplete");
+  });
+
+  it("no_people: 0 people count only the one-off costs", () => {
+    const e = estimate(prices(9500), [cost({ amountCents: 200000 }), cost({ kind: "per_person", amountCents: 1000 })], people(0));
+    expect(e.state).toBe("no_people");
+    expect(e.total).toBe(200000n);
+    expect(sumLines(e)).toBe(e.total);
+  });
+
+  it("complete: adult price present", () => {
+    expect(estimate(prices(0), [], people(10)).state).toBe("complete");
+  });
+
+  it("0 is a price, different from empty", () => {
+    const e = estimate(prices(0), [], people(10));
+    expect(e.state).toBe("complete");
+    expect(e.total).toBe(0n);
+    expect(estimate(NO_PRICES, [cost({ amountCents: 0 })], people(10)).state).toBe("incomplete");
+  });
+});
+
+describe("estimate: AC4 rules", () => {
+  it("child price empty = adults; infants empty = free", () => {
+    const e = estimate(prices(9500), [], people(80, 10, 2));
+    expect(e.total).toBe(80n * 9500n + 10n * 9500n);
+    expect(e.lines.map((l) => l.id)).toEqual(["price-adults", "price-children"]);
+  });
+
+  it("own child price and infant price", () => {
+    const e = estimate(prices(9500, 4000, 1000), [], people(80, 10, 2));
+    expect(e.total).toBe(760000n + 40000n + 2000n);
+    expect(e.lines).toHaveLength(3);
+  });
+
+  it("child price 0 is free, not 'as adults'", () => {
+    expect(estimate(prices(9500, 0), [], people(1, 10)).total).toBe(9500n);
+  });
+
+  it("per-person costs count adults and children, never infants; child amount optional", () => {
+    const withChild = cost({ kind: "per_person", amountCents: 1000, childAmountCents: 500 });
+    const same = cost({ kind: "per_person", amountCents: 1000 });
+    expect(estimate(prices(0), [withChild], people(80, 10, 2)).total).toBe(85000n);
+    expect(estimate(prices(0), [same], people(80, 10, 2)).total).toBe(90000n);
+  });
+
+  it("one-off costs ignore the people", () => {
+    expect(estimate(prices(0), [cost({ amountCents: 200000 })], people(80, 10, 2)).total).toBe(200000n);
+  });
+
+  it("optional extras are outside the total and reported apart", () => {
+    const fuochi = cost({ name: "Fuochi", amountCents: 150000, included: false });
+    const openBar = cost({ name: "Open bar", kind: "per_person", amountCents: 1000, included: false });
+    const e = estimate(prices(9500), [cost({ amountCents: 200000 }), fuochi, openBar], people(80, 10, 2));
+    expect(e.total).toBe(80n * 9500n + 10n * 9500n + 200000n);
+    expect(e.withExtras).toBe(e.total + 150000n + 90000n);
+    expect(e.excluded.map((l) => l.name)).toEqual(["Fuochi", "Open bar"]);
+    expect(e.excluded.every((l) => l.optional)).toBe(true);
+    expect(e.lines.every((l) => !l.optional)).toBe(true);
+    expect(estimate(prices(9500), [], people(1)).withExtras).toBeNull();
+  });
+
+  it("the sum of the lines is the total, in every state", () => {
+    const items = [cost({ amountCents: 5 }), cost({ kind: "per_person", amountCents: 7, childAmountCents: 3 })];
+    for (const p of [people(0), people(3, 2, 1), people(0, 4, 0), people(5)]) {
+      for (const pr of [NO_PRICES, prices(100), prices(100, 50, 25)]) {
+        const e = estimate(pr, items, p);
+        expect(sumLines(e)).toBe(e.total);
+      }
+    }
+  });
+
+  it("rejects non-integer inputs instead of guessing", () => {
+    expect(() => estimate(prices(1.5), [], people(1))).toThrow(RangeError);
+  });
+});
+
+describe("estimate: bigint precision (QA-2)", () => {
+  it("hard-coded literals", () => {
+    // 9999 adults + 9999 children at the 1e11 cap, plus 30 per-person costs at the cap.
+    const items = Array.from({ length: 30 }, () => cost({ kind: "per_person", amountCents: 100_000_000_000 }));
+    const e = estimate(prices(100_000_000_000), items, people(9999, 9999));
+    // (1 + 30) * 1e11 * 19998 = 61993800000000000
+    expect(e.total).toBe(61_993_800_000_000_000n);
+    expect(formatEuroBig(e.total)).toBe("€ 619.938.000.000.000");
+  });
+
+  it("30 one-off costs at 1e11", () => {
+    const items = Array.from({ length: 30 }, () => cost({ amountCents: 100_000_000_000 }));
+    expect(estimate(prices(0), items, people(1)).total).toBe(3_000_000_000_000n);
+  });
+
+  it("exactly 2^53 and 2^53 + 1 cents", () => {
+    // 2^20 adults x 2^33 cents = 2^53; the list can go beyond 9999.
+    const base = estimate(prices(8_589_934_592), [], people(1_048_576));
+    expect(base.total).toBe(9_007_199_254_740_992n);
+    const plus = estimate(prices(8_589_934_592), [cost({ amountCents: 1 })], people(1_048_576));
+    expect(plus.total).toBe(9_007_199_254_740_993n);
+    expect(formatEuroBig(plus.total)).toBe("€ 90.071.992.547.409,93");
+  });
+
+  it("list beyond 9999 people", () => {
+    expect(estimate(prices(1), [], people(123_456, 7, 0)).total).toBe(123_463n);
+  });
+
+  it("matches a naive reference on 500 seeded random cases", () => {
+    let s = 20261129;
+    const rnd = (): number => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const int = (max: number) => Math.floor(rnd() * (max + 1));
+    const cents = () => (rnd() < 0.3 ? int(100_000) : int(MAX_CENTS));
+    const maybe = () => (rnd() < 0.4 ? null : cents());
+    for (let i = 0; i < 500; i += 1) {
+      const p = prices(maybe(), maybe(), maybe());
+      const items = Array.from({ length: int(30) }, () =>
+        cost({ kind: rnd() < 0.5 ? "per_person" : "one_off", amountCents: cents(), childAmountCents: rnd() < 0.5 ? null : cents(), included: rnd() < 0.7 }),
+      ).map((c) => (c.kind === "one_off" ? { ...c, childAmountCents: null } : c));
+      const n = people(int(20_000), int(20_000), int(500));
+      const e = estimate(p, items, n);
+      const ref = reference(p, items, n);
+      if (e.state === "empty") continue;
+      expect(e.total).toBe(ref.counted);
+      expect(sumLines(e)).toBe(ref.counted);
+      if (e.withExtras !== null) expect(e.withExtras).toBe(ref.counted + ref.extras);
+    }
+  });
+});
+
+describe("sortByEstimate (AC9)", () => {
+  const entry = (name: string, e: Estimate) => ({ name, estimate: e });
+  const complete = (name: string, adult: number) => entry(name, estimate(prices(adult), [], people(10)));
+  const incomplete = (name: string) => entry(name, estimate(NO_PRICES, [cost({ amountCents: 5 })], people(10)));
+  const empty = (name: string) => entry(name, estimate(NO_PRICES, [], people(10)));
+
+  it("complete cheapest first, then incomplete, then empty; stable", () => {
+    const sorted = sortByEstimate([empty("e1"), incomplete("i1"), complete("c-mid", 200), complete("c-low", 100), incomplete("i2"), empty("e2"), complete("c-tie", 200)]);
+    expect(sorted.map((x) => x.name)).toEqual(["c-low", "c-mid", "c-tie", "i1", "i2", "e1", "e2"]);
+  });
+
+  it("totals one cent apart above 2^53 keep their order", () => {
+    const hi = entry("hi", estimate(prices(8_589_934_592), [cost({ amountCents: 1 })], people(1_048_576)));
+    const lo = entry("lo", estimate(prices(8_589_934_592), [], people(1_048_576)));
+    expect(Number(hi.estimate.total)).toBe(Number(lo.estimate.total));
+    expect(sortByEstimate([hi, lo]).map((x) => x.name)).toEqual(["lo", "hi"]);
+    expect(sortByEstimate([lo, hi]).map((x) => x.name)).toEqual(["lo", "hi"]);
+  });
+
+  it("does not mutate the input", () => {
+    const input = [complete("b", 2), complete("a", 1)];
+    sortByEstimate(input);
+    expect(input.map((x) => x.name)).toEqual(["b", "a"]);
+  });
+});
+
+describe("people (D1, D2, BR3, BR5)", () => {
+  const counts: EstimateCounts = { guestList: { adult: 80, child: 10, infant: 2 }, yes: { adult: 50, child: 5, infant: 1 } };
+  const manual = (over: Partial<EstimateSetting> = {}): EstimateSetting => ({ source: "manual", manualAdults: 70, manualChildren: 4, manualInfants: null, updatedBy: "u1", ...over });
+
+  it("bandPrefill", () => {
+    expect(bandPrefill("up_to_50")).toEqual({ people: people(50), needsReview: false });
+    expect(bandPrefill("50_80")?.people).toEqual(people(80));
+    expect(bandPrefill("80_120")?.people).toEqual(people(120));
+    expect(bandPrefill("over_120")).toEqual({ people: people(120), needsReview: true });
+    expect(bandPrefill("unknown")).toBeNull();
+    expect(bandPrefill(null)).toBeNull();
+  });
+
+  it("default: the list if it has people", () => {
+    expect(resolvePeople(null, counts, "50_80")).toEqual({ people: people(80, 10, 2), source: "guest_list", isDefault: true, writerId: null, needsReview: false });
+  });
+
+  it("default: empty list falls back to the band, as manual numbers", () => {
+    const zero: EstimateCounts = { guestList: { adult: 0, child: 0, infant: 0 }, yes: { adult: 0, child: 0, infant: 0 } };
+    expect(resolvePeople(null, zero, "50_80")).toMatchObject({ people: people(80), source: "manual", isDefault: true });
+    expect(resolvePeople(null, zero, "over_120")).toMatchObject({ people: people(120), needsReview: true });
+    expect(resolvePeople(null, zero, "unknown")).toMatchObject({ people: people(0), source: "manual" });
+  });
+
+  it("default with unreadable counts: people null", () => {
+    expect(resolvePeople(null, null, "50_80")).toMatchObject({ people: null, isDefault: true });
+  });
+
+  it("explicit sources", () => {
+    expect(resolvePeople({ ...manual(), source: "rsvp_yes" }, counts, "50_80")).toMatchObject({ people: people(50, 5, 1), source: "rsvp_yes", isDefault: false, writerId: "u1" });
+    expect(resolvePeople({ ...manual(), source: "guest_list" }, counts, null).people).toEqual(people(80, 10, 2));
+  });
+
+  it("manual keeps its own numbers whatever the counts (BR5); null = 0", () => {
+    expect(resolvePeople(manual(), counts, "50_80").people).toEqual(people(70, 4, 0));
+    expect(resolvePeople(manual(), null, null).people).toEqual(people(70, 4, 0));
+    expect(resolvePeople(manual({ manualAdults: null, manualChildren: null }), counts, null).people).toEqual(people(0));
+  });
+
+  it("list or yes source with unreadable counts: people null", () => {
+    expect(resolvePeople({ ...manual(), source: "guest_list" }, null, null).people).toBeNull();
+    expect(resolvePeople({ ...manual(), source: "rsvp_yes" }, null, null).people).toBeNull();
+  });
+});
+
+describe("cost_items validation (QA-10, shared cases)", () => {
+  const jsCases = COST_ITEMS_CASES.filter((c) => !c.sqlOnly);
+  it.each(jsCases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    expect(validateCostItems(JSON.parse(c.json)).ok).toBe(c.valid);
+  });
+
+  it("has valid and invalid cases, with unique names", () => {
+    expect(COST_ITEMS_CASES.some((c) => c.valid)).toBe(true);
+    expect(COST_ITEMS_CASES.filter((c) => !c.valid).length).toBeGreaterThan(30);
+    expect(new Set(COST_ITEMS_CASES.map((c) => c.name)).size).toBe(COST_ITEMS_CASES.length);
+  });
+
+  it("reports the issue and the index", () => {
+    const bad = JSON.parse(`[${JSON.stringify(cost())},{"x":1}]`);
+    expect(validateCostItems(bad)).toEqual({ ok: false, issue: "keys", index: 1 });
+  });
+
+  it("returns the parsed items", () => {
+    const c = cost({ name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 });
+    expect(validateCostItems([c])).toEqual({ ok: true, items: [c] });
+  });
+
+  it("normalizeCostName trims exactly the String.trim set, by code point", () => {
+    expect(normalizeCostName("  Open bar\n\t")).toBe("Open bar");
+    expect(normalizeCostName("😀 x 😀")).toBe("😀 x 😀");
+    expect(normalizeCostName(" 　﻿")).toBe("");
+    expect(normalizeCostName("a b")).toBe("a b");
+    for (const ch of COST_NAME_TRIM_CHARS) expect(ch.trim()).toBe("");
+    expect(COST_NAME_TRIM_CHARS.length).toBe(25);
+    for (let code = 0; code < 0x10000; code += 1) {
+      const ch = String.fromCharCode(code);
+      expect(COST_NAME_TRIM_CHARS.includes(ch)).toBe(ch.trim() === "");
+    }
+  });
+
+  it("costItemsFromJson never throws: drops what it does not know", () => {
+    const good = cost({ name: "Fuochi" });
+    expect(costItemsFromJson(null)).toEqual([]);
+    expect(costItemsFromJson({ a: 1 })).toEqual([]);
+    expect(costItemsFromJson([null, 5, "x", { id: 1 }, good, good])).toEqual([good]);
+  });
+});
+
+describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
+  const e = (adult: number | null, items: CostItem[] = [], n: People | null = people(10)) => estimate(prices(adult), items, n);
+  const item = (plannedCents: number, status: "planned" | "agreed" | "cancelled" = "planned") => ({ status, plannedCents });
+  const chosen = { status: "chosen", deletedAt: null } as const;
+
+  it("canBring: states", () => {
+    expect(canBring(e(100), true)).toEqual({ ok: true });
+    expect(canBring(e(null, [cost({ amountCents: 5 })]), true)).toEqual({ ok: true });
+    expect(canBring(e(100, [], people(0)), true)).toEqual({ ok: true });
+    expect(canBring(e(null), true)).toEqual({ ok: false, reason: "empty" });
+    expect(canBring(e(100, [], null), true)).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("canBring: writesReady and the 1e11 cap", () => {
+    expect(canBring(e(100), false)).toEqual({ ok: false, reason: "no_schema" });
+    const atCap = estimate(NO_PRICES, [cost({ amountCents: MAX_CENTS })], people(0));
+    expect(atCap.total).toBe(BUDGET_CAP);
+    expect(canBring(atCap, true)).toEqual({ ok: true });
+    const over = estimate(NO_PRICES, [cost({ amountCents: MAX_CENTS }), cost({ amountCents: 1 })], people(0));
+    expect(canBring(over, true)).toEqual({ ok: false, reason: "too_large" });
+    expect(BRING_BLOCK_TEXT.too_large).toBe("Il totale supera il limite del Budget (€ 1 miliardo).");
+  });
+
+  it("estimateChanged: only planned items with complete or incomplete estimates and a different total", () => {
+    expect(estimateChanged(item(1000), e(100))).toBe(false);
+    expect(estimateChanged(item(999), e(100))).toBe(true);
+    expect(estimateChanged(item(999, "agreed"), e(100))).toBe(false);
+    expect(estimateChanged(item(999, "cancelled"), e(100))).toBe(false);
+    expect(estimateChanged(null, e(100))).toBe(false);
+    expect(estimateChanged(item(1), e(null))).toBe(false);
+    expect(estimateChanged(item(1), e(100, [], null))).toBe(false);
+    expect(estimateChanged(item(1), e(100, [], people(0)))).toBe(false);
+    expect(estimateChanged(item(1), e(null, [cost({ amountCents: 5 })]))).toBe(true);
+  });
+
+  it("estimateChanged: cap 1e11 and 1e11 + 1", () => {
+    const at = estimate(prices(0), [cost({ amountCents: MAX_CENTS })], people(1));
+    const over = estimate(prices(0), [cost({ amountCents: MAX_CENTS }), cost({ amountCents: 1 })], people(1));
+    expect(estimateChanged(item(5), at)).toBe(true);
+    expect(estimateChanged(item(5), over)).toBe(false);
+    expect(estimateChanged(item(MAX_CENTS), at)).toBe(false);
+  });
+
+  it("linkState: the five states", () => {
+    const est = e(100);
+    expect(linkState(null, chosen, est)).toBe("none");
+    expect(linkState(item(1000), chosen, est)).toBe("linked");
+    expect(linkState(item(1000), chosen)).toBe("linked");
+    expect(linkState(item(999), chosen, est)).toBe("stale");
+    expect(linkState(item(999, "agreed"), chosen, est)).toBe("linked");
+    expect(linkState(item(999), { status: "candidate", deletedAt: null }, est)).toBe("not_chosen");
+    expect(linkState(item(999), { status: "discarded", deletedAt: null }, est)).toBe("not_chosen");
+    expect(linkState(item(999), { status: "chosen", deletedAt: "2026-11-29T10:00:00Z" }, est)).toBe("deleted");
+    expect(linkState(item(999), { status: "candidate", deletedAt: "2026-11-29T10:00:00Z" }, est)).toBe("deleted");
+  });
+});
+
+describe("text (AC5, AC13)", () => {
+  const openBar = cost({ name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 });
+  const sala = cost({ name: "Affitto sala", amountCents: 200000 });
+  const fuochi = cost({ name: "Fuochi", amountCents: 150000, included: false });
+
+  it("calculation rows follow the design copy", () => {
+    const est = estimate(prices(9500), [openBar, sala, fuochi], people(80, 0, 2));
+    expect(est.lines.map(lineText)).toEqual(["80 adulti × € 95 = € 7.600", "Open bar · 80 adulti × € 10 = € 800", "Affitto sala · una volta sola · € 2.000"]);
+    expect(est.excluded.map(lineText)).toEqual(["Fuochi · solo se lo vuoi · € 1.500"]);
+    const withKids = estimate(NO_PRICES, [openBar], people(80, 10));
+    expect(lineText(withKids.lines[0]!)).toBe("Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850");
+  });
+
+  it("singular forms, cents, optional per-person, no people", () => {
+    const est = estimate(prices(9550, 1, 100), [{ ...openBar, included: false }], people(1, 1, 1));
+    expect(est.lines.map(lineText)).toEqual(["1 adulto × € 95,50 = € 95,50", "1 bambino × € 0,01 = € 0,01", "1 neonato × € 1 = € 1"]);
+    expect(lineText(est.excluded[0]!)).toBe("Open bar · solo se lo vuoi · 1 adulto × € 10 + 1 bambino × € 5 = € 15");
+    expect(lineText(estimate(prices(1), [openBar], people(0)).lines[0]!)).toBe("Open bar · a persona · € 0");
+  });
+
+  it("amounts beyond 2^53 are exact in the text", () => {
+    const est = estimate(prices(8_589_934_592), [cost({ amountCents: 1 })], people(1_048_576));
+    expect(lineText(est.lines[0]!)).toBe("1048576 adulti × € 85.899.345,92 = € 90.071.992.547.409,92");
+    expect(withExtrasText(est)).toBeNull();
+  });
+
+  it("people, composition and extras", () => {
+    expect(compositionText(people(80, 10, 2), "guest_list")).toBe("80 adulti, 10 bambini, 2 neonati · dalla lista invitati");
+    expect(forPeopleText(people(80, 10, 2))).toBe("per 92 persone");
+    expect(forPeopleText(people(1))).toBe("per 1 persona");
+    const est = estimate(prices(9500), [fuochi], people(1));
+    expect(withExtrasText(est)).toBe("Con gli extra a scelta: € 1.595");
+  });
+
+  it("conflict summaries", () => {
+    expect(pricesSummary(prices(9500))).toBe("Adulti € 95 · Bambini come gli adulti · Neonati gratis");
+    expect(pricesSummary(prices(9500, 4000, 0))).toBe("Adulti € 95 · Bambini € 40 · Neonati € 0");
+    expect(pricesSummary(NO_PRICES)).toBe("Nessun prezzo a persona");
+    expect(itemsSummary([])).toBe("Nessun costo");
+    expect(itemsSummary([openBar, sala, fuochi])).toBe("3 costi: Open bar € 10 a persona (bambini € 5), Affitto sala € 2.000 una volta sola, Fuochi € 1.500 una volta sola (solo se lo vuoi)");
+    expect(itemsSummary([openBar, sala, fuochi, openBar])).toMatch(/^4 costi: .*, …$/);
+    expect(itemsSummary([sala])).toBe("1 costo: Affitto sala € 2.000 una volta sola");
+  });
+});

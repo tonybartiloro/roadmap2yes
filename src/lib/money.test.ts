@@ -5,6 +5,7 @@ import {
   formatCents,
   formatCentsPlain,
   formatEuro,
+  formatEuroBig,
   parseEuroToCents,
 } from "./money";
 
@@ -102,5 +103,30 @@ describe("formatting", () => {
 
   it("rejects non-integer cents", () => {
     expect(() => formatCents(1.5)).toThrow(RangeError);
+  });
+});
+
+describe("formatEuroBig (FEAT-2026-006, ARC-6)", () => {
+  it("matches formatEuro for every safe value", () => {
+    for (const cents of [0, 1, 5, 9, 10, 99, 100, 101, 9550, 120000, 120050, 123456, 100_000_000_000]) {
+      expect(formatEuroBig(BigInt(cents))).toBe(formatEuro(cents));
+    }
+    for (const cents of [-1, -100, -150, -123456]) {
+      expect(formatEuroBig(BigInt(cents))).toBe(formatEuro(cents));
+    }
+    expect(formatEuroBig(BigInt(Number.MAX_SAFE_INTEGER))).toBe(formatEuro(Number.MAX_SAFE_INTEGER));
+  });
+
+  it("uses the app format", () => {
+    expect(formatEuroBig(1234500n)).toBe("€ 12.345");
+    expect(formatEuroBig(9550n)).toBe("€ 95,50");
+    expect(formatEuroBig(5n)).toBe("€ 0,05");
+  });
+
+  it("is exact beyond 2^53", () => {
+    expect(formatEuroBig(9007199254740992n)).toBe("€ 90.071.992.547.409,92");
+    expect(formatEuroBig(9007199254740993n)).toBe("€ 90.071.992.547.409,93");
+    expect(formatEuroBig(59994000000000000n)).toBe("€ 599.940.000.000.000");
+    expect(formatEuroBig(-9007199254740993n)).toBe("€ -90.071.992.547.409,93");
   });
 });

@@ -117,6 +117,19 @@ export function formatEuro(cents: Cents): string {
   return `€ ${cents % 100 === 0 ? text.slice(0, -3) : text}`;
 }
 
+/**
+ * Same text as `formatEuro`, but for a `bigint` amount: exact beyond 2^53 (estimated totals,
+ * FEAT-2026-006 ARC-6). Never goes through `Number`, except for the 0-99 cents remainder.
+ */
+export function formatEuroBig(cents: bigint): string {
+  const negative = cents < 0n;
+  const abs = negative ? -cents : cents;
+  const remainder = Number(abs % 100n);
+  const euros = groupThousands(String(abs / 100n));
+  const sign = negative ? "-" : "";
+  return `€ ${sign}${euros}${remainder === 0 ? "" : `,${String(remainder).padStart(2, "0")}`}`;
+}
+
 /** "1500,00": no thousands separator, for CSV cells that spreadsheets must read as numbers. */
 export function formatCentsPlain(cents: Cents): string {
   assertCents(cents);
