@@ -1,0 +1,22 @@
+# FEAT-2026-006 — decision log
+
+<!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
+
+## F0 intake — 2026-11-29
+- Request: roadmap item R-08 "Location: costi a persona, extra e totale stimato", added by the developer on 2026-11-29 and put first ("è la prima cosa che mi serve"). Trigger: the developer asked whether the location "Costo indicativo" is per person and whether extras (per person or one-off) can be added; today an option has only `decision_options.cost_cents`, and extras go in the notes.
+- Size: M — one capability (costs of a candidate location and their total), additive data model change on the location options, money arithmetic and a comparison view; no third-party personal data, no public page, no new service.
+- Team: product-owner, architect, designer (UI), developer(s), reviewer, qa-engineer, technical-writer, release-manager.
+- Housekeeping: FEAT-2026-005 closed (phase `done`, R-07 `done`, final log commits brought over from its branch since main has the squash merges); PR #8 (QA-24) recorded in the FEAT-2026-004 log. The roadmap change for R-08 is on this branch (43fbfc1), it reaches main with this feature's PR.
+- Standing authorization of FEAT-2026-005 does not apply here: normal stops (roadmap requirements stop, Gate B, ready-to-release, Gate C).
+- Code findings (for the team):
+  - Location = `decisions.type = 'location'` (seeded key/type, `supabase/migrations/20261201200000_decisions_timeline.sql:392-393`). `decision_options` (M:56-78): title, comune, link, notes, pros/cons, `cost_cents bigint 0..1e11` (M:68), soft delete, `version` + `bump_version`/`guard_row`/audit triggers (M:408-439). Options are written directly to the table (column grants M:797/799, RLS area `decisions`), not via RPC; `private.options_after_write` logs `option_updated {fields}` from a hardcoded field list (M:589-599). Date candidates may link a location (`date_scenarios.location_option_id`, M:94-115).
+  - App: `src/features/decisions/model.ts:95-185` (form values, `parseEuroToCents` from `src/lib/money.ts:49`), `schemas.ts:24`, `data.ts:316-460` (`versionedUpdate`, conflict payload), `OptionFormSheet.tsx:487-524` (location fields, "Costo indicativo (facoltativo)"), `OptionCard.tsx:101`, `field-labels.ts:14,42,52`, `CompareOptions.tsx:40-54` + `model.ts:732-812` (compare exactly 2 options, display only, no totals; cap in `DecisionDetail.tsx:203-209`).
+  - Guest numbers: onboarding band `weddings.guest_band` (`up_to_50|50_80|80_120|over_120|unknown`, `core.sql:111`, labels `src/features/onboarding/model.ts:191-200`); real list `countGuests` → `{total, adult, child, infant}` (`src/domain/guests/counts.ts:15-31`); RSVP `presenceCounts` → `{yes, yesAdults, yesChildren, yesInfants, seats}` (`src/features/rsvp/summary.ts:78-113`).
+  - Budget (`20261201300000_budget_notifications.sql`): versions, categories, items (planned/agreed), payments, all bigint cents ≤1e11, area `budget`; no link to decisions/options today.
+  - Export JSON: options with `costCents` (`src/features/export/data.ts:241-243, 360-376`), `EXPORT_SCHEMA_VERSION = 1` (`src/domain/export/build.ts:10`).
+  - Docs: `docs/functional/scelte.md:26-34`, `budget.md`, `onboarding.md:13,31`, `docs/technical/modello-dati.md:60,167,187`.
+
+## F1 definition — 2026-11-29
+- Product-owner wrote the brief (15 AC, BR1-BR6); challenge by architect (`reviews/f1-architect.md`, ARC-1..13, 2 blocking: compatibility both ways, guest counts without loading guest rows/diet data) and designer (`reviews/f1-designer.md`, DES-1..16; `design.md` draft). PO round: 28 accepted, DES-16 rejected (follow-up). Questions merged into D1-D15, applied as "(proposta)".
+- Brief is 17 KB vs 15 KB target for M (round answers + 15 decisions): to be condensed after the requirements stop.
+- Note for F2: the architect states `migrate.yml` waits for the production environment approval; in R-07 it ran without a pending approval. The plan must check the workflow and state the release order on facts.
