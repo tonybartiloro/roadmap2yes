@@ -357,7 +357,7 @@ Checklist di FEAT-2026-005, seconda PR, solo dopo che PR1 è in produzione e ver
 - [ ] Verifica in locale sullo stack Supabase con la migrazione, a tutti i livelli di test, e compatibilità provata nei due sensi: chiavi vecchie come sovrainsieme in pgTAP, `degraded` negli e2e.
 - [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
 
-**Al merge** (Vercel e `migrate.yml` partono in parallelo, `migrate.yml:17-19`)
+**Al merge** (Vercel e `migrate.yml` partono in parallelo, commento "Ordering" di `migrate.yml`)
 
 1. Parte il deploy di produzione di Vercel.
 2. Il job `migrate` parte da solo nell'environment `production` (nessuna approvazione, come in PR #10): il release manager lo segue fino al verde.
@@ -400,7 +400,7 @@ Checklist di FEAT-2026-006, una PR. Ha **una migrazione** additiva (`20261205100
 - [ ] CI verde, con pgTAP sulla migrazione, più l'etichetta `e2e-full` e il job `e2e-full` verde.
 - [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
 
-**Al merge** (Vercel e `migrate.yml` partono in parallelo, `migrate.yml:17-19`; ciascuno dei due può finire per primo)
+**Al merge** (Vercel e `migrate.yml` partono in parallelo, commento "Ordering" di `migrate.yml`; ciascuno dei due può finire per primo)
 
 1. Parte il deploy di produzione di Vercel.
 2. Il job `migrate` parte da solo nell'environment `production` (nessuna approvazione, come in R-07 PR #10): il release manager lo segue fino al verde.
@@ -408,7 +408,7 @@ Checklist di FEAT-2026-006, una PR. Ha **una migrazione** additiva (`20261205100
 
 **Compatibilità nei due sensi**
 
-- **Codice nuovo sullo schema vecchio**: Scelte con `writesReady = false`; le voci del Budget non hanno `location_option_id`; l'esportazione ha le chiavi nuove vuote (`pricePerPerson: null`, `costItems: []`, `locationEstimate: null`, `locationOptionId: null`), senza errori.
+- **Codice nuovo sullo schema vecchio**: Scelte con `writesReady = false`; le voci del Budget non hanno `location_option_id`; l'esportazione ha le chiavi nuove vuote (`pricePerPerson: { adultCents: null, childCents: null, infantCents: null }`, `costItems: []`, `locationEstimate: null`, `locationOptionId: null`), senza errori.
 - **Codice vecchio sullo schema nuovo**: grant e `cost_cents` intatti, le patch vecchie non toccano le colonne nuove, esportazione a colonne vecchie.
 
 **Come si verifica che la migrazione sia applicata.** Il job `migrate` è verde (controllo 42) e, dal lato app, "Costi" è modificabile invece che in sola lettura. Nessun SQL in produzione.

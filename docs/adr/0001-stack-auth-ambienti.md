@@ -136,3 +136,8 @@
   - gitleaks sulla cronologia;
   - email `@example.test` in tutto il repo.
 - **Revisione**: round di sicurezza su chiave segreta, policy, nuovi entry point e migrazioni additive; checklist della configurazione Auth remota a ogni rilascio.
+
+## Follow-up FEAT-2026-006
+
+Nota di follow-up, senza modificare le decisioni sopra:
+- 2026-11-29: l'environment `production` non ha reviewer richiesti (solo la regola dei branch): `migrate.yml` parte da solo al merge, in parallelo al deploy di Vercel. Il "con approvazione" del punto sulle migrazioni è superato; vedi `docs/technical/ambienti-e-rilascio.md`.
