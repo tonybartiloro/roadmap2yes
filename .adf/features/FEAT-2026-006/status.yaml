@@ -3,7 +3,7 @@ id: FEAT-2026-006
 title: "Location: costi a persona, extra e totale stimato"
 type: feature
 size: M
-phase: F4
+phase: F5
 branch: feature/FEAT-2026-006-location-costi
 ticket: ""
 roadmap: R-08
@@ -12,7 +12,7 @@ updated: 2026-11-29
 gates:
   a_requirements: "approved 2026-11-29 via roadmap R-08"
   b_plan: "approved 2026-11-29 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-11-29 by tonybartiloro"
 environments:
   staging: pending           # pending | deployed <date> | not-applicable
   production: pending
