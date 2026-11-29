@@ -794,7 +794,9 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
         plannedCents: 900_000,
       }),
     );
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a € 9.000"));
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
+    );
   });
 
   it("the same notice in the item sheet", async () => {

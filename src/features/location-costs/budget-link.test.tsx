@@ -152,7 +152,9 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     const d = within(dialog());
     expect((d.getByLabelText("Categoria") as HTMLSelectElement).value).toBe("cat-loc");
     expect(d.getByTestId("bring-description").textContent).toBe("Location: Villa Bella");
-    expect(d.getByTestId("bring-amount").textContent).toBe("Previsto € 9.000 · per 92 persone");
+    expect(d.getByTestId("bring-amount").textContent).toBe(
+      "Previsto €\u00a09.000 · per 92 persone",
+    );
     expect(d.getByText("Gli extra a scelta (€ 1.500) non sono contati")).toBeTruthy();
     expect(d.getByText(/Il Budget non cambia da solo/)).toBeTruthy();
     expect(d.queryByText(/Incompleta/)).toBeNull();
@@ -169,7 +171,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     await user.click(bring());
     const d = within(dialog());
     expect(d.getByText("Incompleta: manca il prezzo a persona")).toBeTruthy();
-    expect(d.getByTestId("bring-amount").textContent).toContain("Previsto € 2.000");
+    expect(d.getByTestId("bring-amount").textContent).toContain("Previsto €\u00a02.000");
     expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
       false,
     );
@@ -379,7 +381,9 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Un attimo…" }),
     ).toBeTruthy();
     resolve({ ok: true, data: { version: 5 } });
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a € 9.000"));
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
+    );
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
@@ -421,7 +425,9 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
         plannedCents: 900_000,
       }),
     );
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a € 9.000"));
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith("Previsto aggiornato a €\u00a09.000"),
+    );
   });
 
   it("a refusal says who to ask; a vanished or no longer planned item reloads", async () => {

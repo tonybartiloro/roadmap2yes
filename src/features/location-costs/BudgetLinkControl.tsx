@@ -9,7 +9,7 @@ import {
   type CostItem,
   type PerPersonPrices,
 } from "@/domain/location-costs";
-import { formatEuro } from "@/lib/money";
+import { formatEuroNb } from "@/lib/money";
 import { BudgetLinkDialog, type BroughtItem } from "./BudgetLinkDialog";
 import { computeFor } from "./EstimateSummary";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
@@ -63,7 +63,7 @@ export function BudgetLinkControl({
   if (existing) {
     return (
       <div className="flex flex-col items-start gap-1" data-testid="budget-link">
-        <p className="tabular-nums">È nel Budget: {formatEuro(existing.plannedCents)} previsti</p>
+        <p className="tabular-nums">È nel Budget: {formatEuroNb(existing.plannedCents)} previsti</p>
         <Button asChild variant="outline" className="min-h-11">
           <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
             Vedi nel Budget

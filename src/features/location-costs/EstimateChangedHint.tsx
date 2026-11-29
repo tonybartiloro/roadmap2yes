@@ -16,7 +16,7 @@ import { linkState, type CostItem, type PerPersonPrices } from "@/domain/locatio
 import { formatConflictValue, ITEM_FIELD_LABELS } from "@/features/budget/field-labels";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { VersionedResult } from "@/features/budget/types";
-import { formatEuro, formatEuroBig } from "@/lib/money";
+import { formatEuroBig, formatEuroNb } from "@/lib/money";
 import { updatePlannedFromEstimateAction } from "./actions";
 import { computeFor } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
@@ -91,7 +91,7 @@ export function EstimateChangedHint({
   // `stale` implies a total within the Budget cap, so it fits a number exactly.
   const plannedCents = Number(estimate.total);
   const fresh = formatEuroBig(estimate.total);
-  const old = formatEuro(item.plannedCents);
+  const old = formatEuroNb(item.plannedCents);
 
   const denied = `Non puoi modificare il Budget: chiedi a ${partnerName}.`;
   function done(result: VersionedResult) {
