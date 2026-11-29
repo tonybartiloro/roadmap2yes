@@ -21,8 +21,12 @@ import {
   addRsvpLink,
   addTask,
   blockRsvpIp,
+  bringLocation,
   chooseDate,
   chooseLocation,
+  chooseLocationOption,
+  linkedBudgetItems,
+  setEstimateNumber,
   deadlineVersionOf,
   middayOf,
   romeDate,
@@ -103,7 +107,8 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
       comune: "Siena",
       pros: ["Giardino"],
       cons: ["Lontana"],
-      costCents: 450_000,
+      prices: { adult: 9500, child: 4500 },
+      costItems: [{ name: "Affitto sala", kind: "one_off", amountCents: 200_000 }],
     });
     await addLocation(w, "Castello Alto", { comune: "Arezzo" });
     await addTask(w, { title: "Compito in ritardo", due: romeDate(-3) });
@@ -389,6 +394,114 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await check(`${theme} / closed guest page`);
+      }
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+});
+
+/**
+ * FEAT-2026-006 T11 (QA-11): the new surfaces of the location costs, light and dark, in the default
+ * theme and in Velluto: the sheet with costs (also with errors and the calculation open), the card
+ * with its estimate and the Budget link, "Costi a confronto", "Confronta 2", "Per quante persone?",
+ * "Porta nel Budget", "Aggiorna il previsto", the changed-estimate notice in the Budget. The 12-theme
+ * matrix is in `themes.spec.ts`.
+ */
+test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: sheet, card, comparison, dialogs, Budget notice (default theme and Velluto)`, async ({
+      page,
+    }) => {
+      const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+      const rosa = await addLocation(w, "Villa Rosa", {
+        comune: "Siena",
+        prices: { adult: 9500, child: 4500 },
+        costItems: [
+          { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+          { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
+          { name: "Fuochi", kind: "one_off", amountCents: 150_000, included: false },
+        ],
+      });
+      await addLocation(w, "Castello Alto", {
+        prices: { adult: 12000 },
+        costItems: [{ name: "Affitto castello", kind: "one_off", amountCents: 100_000 }],
+      });
+      await addLocation(w, "Casale Verde", {
+        costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }],
+      });
+      await addLocation(w, "Fienile");
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.emulateMedia({ colorScheme: scheme });
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await page.waitForLoadState("networkidle");
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+      };
+      const rosaCard = () =>
+        page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+
+      for (const theme of ["giardino", "velluto"]) {
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await page.goto("/scelte/location");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByTestId("cost-compare").filter({ visible: true })).toBeVisible();
+        await check(`${theme} / list: Costi a confronto and the cards`);
+        await rosaCard().getByText("Mostra il calcolo").click();
+        await check(`${theme} / card with the calculation open`);
+
+        await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+        await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+        await page.getByRole("button", { name: "Confronta 2" }).click();
+        await expect(page.getByTestId("compare")).toBeVisible();
+        await check(`${theme} / Confronta 2`);
+        await page.getByRole("button", { name: "Chiudi il confronto" }).click();
+
+        await rosaCard().getByRole("button", { name: "Modifica", exact: true }).click();
+        const sheet = page.getByRole("dialog");
+        await expect(sheet.getByTestId("live-total")).toContainText("Totale stimato");
+        await check(`${theme} / the sheet with costs`);
+        await sheet.getByRole("button", { name: "Aggiungi un costo" }).click(); // an empty row, then its errors
+        await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+        await expect(sheet.getByText("Scrivi il nome del costo")).toBeVisible();
+        await check(`${theme} / the sheet with row errors`);
+        await sheet.getByRole("button", { name: /^Cambia/ }).click();
+        await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
+        await check(`${theme} / Per quante persone?`);
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        const discard = page.getByRole("alertdialog");
+        if (await discard.isVisible().catch(() => false)) await discard.getByRole("button", { name: /Scarta|Esci|Chiudi/ }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+
+      // the Budget side needs the chosen location
+      await chooseLocationOption(w, rosa);
+      for (const theme of ["giardino", "velluto"]) {
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await page.goto("/scelte/location");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await rosaCard().getByRole("button", { name: "Porta nel Budget" }).click();
+        await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toBeVisible();
+        await check(`${theme} / Porta nel Budget`);
+        await page.keyboard.press("Escape");
+        // a linked item with a stale figure: the notice on the card, its confirmation, and in the Budget
+        const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+        await page.reload();
+        await expect(rosaCard().getByTestId("estimate-changed")).toBeVisible();
+        await check(`${theme} / card with the changed-estimate notice and the Budget link`);
+        await rosaCard().getByRole("button", { name: "Aggiorna il previsto" }).click();
+        await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toBeVisible();
+        await check(`${theme} / Aggiorna il previsto`);
+        await page.keyboard.press("Escape");
+        await page.goto(`/budget/${(await linkedBudgetItems(w, rosa))[0]!.category_id}`);
+        await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toBeVisible();
+        await check(`${theme} / Budget category with the notice`);
+        // the next round starts without the item
+        const removed = await w.wedding.founderClient.from("budget_items").update({ deleted_at: new Date().toISOString() }).eq("id", itemId);
+        expect(removed.error).toBeNull();
       }
       expect(failures, failures.join("\n\n")).toEqual([]);
     });

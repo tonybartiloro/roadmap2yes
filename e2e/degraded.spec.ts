@@ -252,3 +252,166 @@ test.describe("new code on the old schema (P12)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-006 T11 (QA-1, NFR compatibility): the NEW code against the schema from BEFORE the location
+ * costs, the minutes between the deploy and `migrate`. The proxy has no `location_estimates` table and
+ * no `location_estimate_counts` RPC, strips the new columns from `select *` and refuses (42703 / PGRST204)
+ * what names them. Scelte keeps working read-only, the old single cost is shown as "Costo indicativo",
+ * the Budget has no notices, the export falls back, and nothing the new code writes names a new column.
+ * A probe failing for any OTHER reason is a loading error, never "old schema".
+ */
+test.describe("new code on the schema before the location costs (QA-1)", () => {
+  async function stack() {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const { serviceClient } = await import("./support/fixtures");
+    return { backend: stackEnv().url, loginAs, uniqueIp, seed: { ...seed, serviceClient } };
+  }
+  const problemsOf = (page: import("@playwright/test").Page) => {
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(`console: ${message.text()}`);
+    });
+    return problems;
+  };
+
+  test("Scelte opens read-only: 'Costo indicativo' survives, no new fields, no comparison, no Budget command, a save never names a new column", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, location: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      const rosa = await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
+      await seed.addLocation(w, "Castello Alto", { costCents: 600_000 });
+      const problems = problemsOf(page);
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/scelte/location");
+      await expect(page.getByRole("heading", { level: 1, name: "Dove ci sposiamo?" })).toBeVisible();
+      expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      await expect(page.getByText("Non riesco a mostrarti le scelte")).toHaveCount(0);
+
+      const card = page
+        .locator("[data-testid^='option-']")
+        .filter({ hasText: "Villa Rosa" })
+        .filter({ visible: true })
+        .first();
+      await expect(card).toContainText("€ 4.500"); // the old cost, as the total of a one-off
+      await expect(card.getByRole("button", { name: /^Cambia/ })).toHaveCount(0); // no number to change
+      await card.getByText("Mostra il calcolo").click();
+      await expect(card.getByText("Costo indicativo · una volta sola · € 4.500")).toBeVisible();
+      await expect(page.getByTestId("cost-compare")).toHaveCount(0); // "Costi a confronto" needs the new schema
+
+      // the sheet: costs are only read, nothing to type, and a plain edit still saves
+      await card.getByRole("button", { name: "Modifica", exact: true }).click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByText("Per ora i costi si possono solo leggere.")).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Aggiungi un costo" })).toHaveCount(0);
+      await expect(sheet.getByLabel("Adulti", { exact: true })).toHaveCount(0);
+      await sheet.getByLabel("Comune").fill("Siena");
+      await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const saved = await seed.serviceClient().from("decision_options").select("comune,cost_cents,price_adult_cents,cost_items").eq("id", rosa).single();
+      expect(saved.data).toEqual({ comune: "Siena", cost_cents: 450_000, price_adult_cents: null, cost_items: [] });
+      expect(proxy.newColumnWrites(), "the new code must not send a new column on the old schema").toBe(0);
+
+      // the chosen location: the Budget command is there but disabled, with the reason; nothing opens
+      await seed.chooseLocationOption(w, rosa);
+      await page.reload();
+      const chosen = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      const bring = chosen.getByRole("button", { name: "Porta nel Budget" });
+      await expect(bring).toHaveAttribute("aria-disabled", "true");
+      await expect(chosen.getByText("Per ora i costi si possono solo leggere.")).toBeVisible();
+      await bring.click({ force: true });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(proxy.newColumnWrites()).toBe(0);
+      expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("the Budget opens with no notice and no error, even for an item brought from a location; the export falls back to empty new keys", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, location: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 2_000_000 });
+      const rosa = await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
+      await seed.chooseLocationOption(w, rosa);
+      await seed.bringLocation(w, rosa, "Villa Rosa", 450_000);
+      const categoryId = await seed.budgetCategoryId(w, "location");
+      const problems = problemsOf(page);
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/budget");
+      await expect(page.getByTestId("budget-total")).toBeVisible();
+      await page.goto(`/budget/${categoryId}`);
+      await expect(page.getByText("Location: Villa Rosa").filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
+      await expect(page.getByText(/La location collegata/)).toHaveCount(0);
+      await expect(page.getByText("Non riesco")).toHaveCount(0);
+      expect(proxy.stripped(), "the proxy stripped the link column").toBeGreaterThan(0);
+
+      await page.goto("/altro/esporta");
+      const waiting = page.waitForEvent("download");
+      await page.getByTestId("export-json").click();
+      const file = await waiting;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      expect(doc["schemaVersion"]).toBe(1);
+      const option = doc["decisionOptions"].find((o: Record<string, unknown>) => o["title"] === "Villa Rosa");
+      expect(option["costCents"]).toBe(450_000); // the old keys are all there
+      expect(option["pricePerPerson"]).toEqual({ adultCents: null, childCents: null, infantCents: null });
+      expect(option["costItems"]).toEqual([]);
+      expect(doc["locationEstimate"]).toBeNull();
+      const item = doc["budget"]["items"].find((i: Record<string, unknown>) => i["description"] === "Location: Villa Rosa");
+      expect(item["locationOptionId"]).toBeNull();
+      expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("a probe that fails for another reason is a loading error, never 'solo leggere'", async ({ page }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, {
+      rsvp: false,
+      location: { probeError: { status: 403, code: "42501", message: "permission denied for table location_estimates" } },
+    });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/scelte/location");
+      await expect(page.getByText("Non riesco a mostrarti le scelte")).toBeVisible();
+      await expect(page.getByText("Per ora i costi si possono solo leggere.")).toHaveCount(0);
+      await expect(page.getByText("Villa Rosa")).toHaveCount(0); // no half page with the wrong mode
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("a probe that answers 500 (no PostgREST table error) is a loading error too, not the read-only mode", async ({ page }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, {
+      rsvp: false,
+      location: { probeError: { status: 500, code: "XX000", message: "internal error" } },
+    });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/scelte/location");
+      await expect(page.getByText("Non riesco a mostrarti le scelte")).toBeVisible();
+      await expect(page.getByText("Per ora i costi si possono solo leggere.")).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

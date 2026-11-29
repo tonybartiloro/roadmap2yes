@@ -38,7 +38,15 @@ async function addLocationOption(
   await page.getByRole("button", { name: "Aggiungi un'opzione" }).first().click();
   await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByLabel("Comune").fill(comune);
-  if (extra.cost) await page.getByLabel("Costo indicativo (facoltativo)").fill(extra.cost);
+  if (extra.cost) {
+    // FEAT-2026-006: "Costo indicativo" is gone; the same figure is a one-off cost of the Costi section
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
+    const row = sheet.getByTestId("cost-list").locator("> li").first();
+    await row.getByLabel("Nome").fill("Affitto sala");
+    await row.getByRole("radio", { name: "Una volta sola" }).click();
+    await row.getByLabel("Importo", { exact: true }).fill(extra.cost);
+  }
   if (extra.pro) await page.getByLabel("Pro").fill(extra.pro);
   if (extra.con) await page.getByLabel("Contro").fill(extra.con);
   await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
@@ -63,9 +71,11 @@ test.describe("options and comparison (AC17)", () => {
     const castello = optionCard(page, "Castello Alto");
     // identical rows on every card
     for (const card of [rosa, castello]) {
-      for (const label of ["Comune", "Costo indicativo", "Link", "Pro", "Contro", "Note"]) {
+      for (const label of ["Comune", "Totale stimato", "Link", "Pro", "Contro", "Note"]) {
         await expect(card.getByText(label, { exact: true }).first()).toBeVisible();
       }
+      // FEAT-2026-006: the single "Costo indicativo" row is replaced by the estimate
+      await expect(card.getByText("Costo indicativo")).toHaveCount(0);
     }
     await expect(rosa).toContainText(/€\s?4\.500/);
     // pros and cons carry an icon AND the text (not colour alone)

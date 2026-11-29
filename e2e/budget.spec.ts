@@ -18,7 +18,15 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { romeDate, seedWedding, type SeededWedding } from "./support/seed";
+import {
+  addLocation,
+  bringLocation,
+  chooseLocationOption,
+  romeDate,
+  seedWedding,
+  setEstimateNumber,
+  type SeededWedding,
+} from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -335,5 +343,64 @@ test.describe("items, payments, bars and warnings (AC35, AC36, AC37)", () => {
       .insert({ wedding_id: w.weddingId, total_cents: 1_000_000, reason: "test" });
     await page.reload();
     await expect(page.getByTestId("budget-warnings")).toContainText(/oltre/);
+  });
+});
+
+/**
+ * FEAT-2026-006 T11 (AC11): an item brought from the chosen location shows "La stima della location è
+ * cambiata" in the category AND in its own sheet; "Aggiorna il previsto" asks first and writes only the
+ * amount; the Budget never moves by itself; an agreed item shows no notice.
+ */
+test.describe("item linked to a location (AC11)", () => {
+  test("the notice in the category and in the item sheet; the update asks, writes the amount and the totals follow", async ({
+    page,
+  }) => {
+    const w = await seedWedding({ budgetCents: 5_000_000 });
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    const rosa = await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9500, child: 4500 },
+      costItems: [
+        { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+        { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
+      ],
+    }); // € 10.900
+    await chooseLocationOption(w, rosa);
+    const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000); // the Budget says € 10.000
+    const locationCategory = await categoryId(w, "location");
+    await loginAs(page, w.wedding.founder, uniqueIp());
+
+    // the Budget has not moved by itself, whatever the estimate says
+    await page.goto(`/budget/${locationCategory}`);
+    const row = page.getByTestId(`item-${itemId}`).filter({ visible: true });
+    await expect(row).toContainText("Previsto € 10.000");
+    await expect(row.getByTestId("estimate-changed")).toContainText(
+      "La stima della location è cambiata: € 10.900 (nel Budget € 10.000)",
+    );
+
+    // the same notice inside the item sheet
+    await row.getByRole("button", { name: "Modifica «Location: Villa Rosa»" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByTestId("estimate-changed")).toBeVisible();
+    await sheet.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    const ask = page.getByRole("dialog", { name: "Aggiorna il previsto" });
+    await expect(ask).toContainText("Il previsto passa da € 10.000 a € 10.900?");
+    await ask.getByRole("button", { name: "Sì, aggiorna" }).click();
+    await expect(page.getByText("Previsto aggiornato a € 10.900")).toBeVisible();
+    const after = await serviceClient().from("budget_items").select("planned_cents,description,status").eq("id", itemId).single();
+    expect(after.data).toEqual({ planned_cents: 1_090_000, description: "Location: Villa Rosa", status: "planned" });
+    await page.keyboard.press("Escape");
+    await expect(row.getByTestId("estimate-changed")).toHaveCount(0);
+    await expect(row).toContainText("Previsto € 10.900");
+
+    // "Concordato": no notice even when the estimate moves again
+    const change = await w.wedding.founderClient.from("decision_options").update({ price_adult_cents: 11_000 }).eq("id", rosa);
+    expect(change.error).toBeNull();
+    await page.reload();
+    await expect(page.getByTestId(`item-${itemId}`).filter({ visible: true }).getByTestId("estimate-changed")).toBeVisible();
+    const agreed = await serviceClient().from("budget_items").update({ status: "agreed", agreed_cents: 1_100_000 }).eq("id", itemId);
+    expect(agreed.error).toBeNull();
+    await page.reload();
+    await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
+    await noOverflow(page);
   });
 });

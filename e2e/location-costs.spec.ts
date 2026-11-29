@@ -1,0 +1,999 @@
+/**
+ * QA T11 (FEAT-2026-006, QA-11): location costs, the estimate and the Budget link, end to end.
+ * Full flow on mobile 360; the desktop project repeats it (cheap) and is the one that matters for
+ * "Costi a confronto" and "Confronta 2". Old schema: degraded.spec.ts. Axe and themes: a11y / themes.
+ *
+ * AC map
+ *  - AC1, AC2, AC4-AC6  prices and costs in the sheet, one Salva, live total and calculation
+ *  - AC3, AC8           "Per quante persone?" over the open sheet, "Cambiato da", lists follow the guests
+ *  - AC5, AC7, AC9      card, states, "Costi a confronto" order, "Confronta 2" rows
+ *  - AC10-AC12          Porta nel Budget, changed estimate and Aggiorna il previsto, states, Annulla
+ *  - AC13, AC14         conflict text and history
+ *  - AC16               the JSON export
+ *  - BR2                a total beyond 2^53 is exact; the Budget refuses it beyond € 1 miliardo
+ * Locators are by role or `.filter({ visible: true })`: a streamed page keeps a hidden `S:` copy.
+ */
+import type { Locator, Page } from "@playwright/test";
+import { loginAs } from "./support/auth";
+import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import {
+  addGuest,
+  addLocation,
+  bringLocation,
+  chooseLocationOption,
+  linkedBudgetItems,
+  seedGuests,
+  seedWedding,
+  setEstimateNumber,
+  type SeededWedding,
+  type SeedCostItem,
+} from "./support/seed";
+
+test.describe.configure({ timeout: 90_000 });
+
+const noOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+const card = (page: Page, title: string) =>
+  page
+    .locator("[data-testid^='option-']")
+    .filter({ hasText: title })
+    .filter({ visible: true })
+    .first();
+
+/** Villa Rosa: 80 adulti × € 95 + 10 bambini × € 45, Open bar, Affitto sala, Fuochi (a scelta). */
+const ROSA_COSTS: SeedCostItem[] = [
+  { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+  { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
+  { name: "Fuochi", kind: "one_off", amountCents: 150_000, included: false },
+];
+const ROSA_TOTAL = "€ 10.900"; // 7.600 + 450 + 850 + 2.000
+const ROSA_WITH_EXTRAS = "€ 12.400";
+
+async function seedRosa(w: SeededWedding, title = "Villa Rosa") {
+  await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+  return addLocation(w, title, {
+    comune: "Siena",
+    prices: { adult: 9500, child: 4500 },
+    costItems: ROSA_COSTS,
+  });
+}
+
+async function fresh(page: Page, options: { guests?: number } = {}) {
+  const w = await seedWedding({ templateTasks: false });
+  if (options.guests) await seedGuests(w, options.guests);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  return w;
+}
+
+const costRows = (sheet: Locator) => sheet.getByTestId("cost-list").locator("> li");
+
+async function openEdit(page: Page, title: string): Promise<Locator> {
+  await card(page, title).getByRole("button", { name: "Modifica", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "Modifica" })).toBeVisible();
+  return sheet;
+}
+
+async function chooseInUi(page: Page, title: string) {
+  await card(page, title).getByRole("button", { name: "Scegli", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma la scelta" }).click();
+  await expect(page.getByTestId("decision-status")).toHaveText("Presa");
+}
+
+test.describe("insert prices and costs (AC1, AC2, AC4-AC6)", () => {
+  test("a new location: hints, three costs, live total with the calculation, one Salva, then the card", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    await page.goto("/scelte/location");
+    await page.getByRole("button", { name: "Aggiungi un'opzione" }).first().click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByLabel("Nome", { exact: true }).fill("Villa Rosa");
+    await expect(sheet.getByLabel(/Costo indicativo/)).toHaveCount(0); // the old field is gone
+
+    // AC1: three optional prices, hints under the empty ones
+    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(1);
+    await expect(sheet.getByText("Vuoto: gratis")).toHaveCount(1);
+    await sheet.getByLabel("Adulti", { exact: true }).fill("95");
+    await sheet.getByLabel("Bambini", { exact: true }).fill("45");
+    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(0);
+    await expect(
+      sheet.getByText("Nessun altro costo. Aggiungi affitto sala, open bar…"),
+    ).toBeVisible();
+
+    // AC2: add a cost, the focus lands on its name; nothing is preselected in "Come si paga"
+    const add = sheet.getByRole("button", { name: "Aggiungi un costo" });
+    await add.click();
+    const rows = costRows(sheet);
+    await expect(rows.nth(0).getByLabel("Nome")).toBeFocused();
+    await expect(rows.nth(0).getByRole("radio", { checked: true })).toHaveCount(0);
+    await rows.nth(0).getByLabel("Nome").fill("Open bar");
+    await rows.nth(0).getByRole("radio", { name: "A persona" }).click();
+    await expect(rows.nth(0).getByText("Conta adulti e bambini, non i neonati.")).toBeVisible();
+    await rows.nth(0).getByLabel("Importo", { exact: true }).fill("10");
+    await rows.nth(0).getByLabel("Importo bambini").fill("5");
+
+    await add.click();
+    await rows.nth(1).getByLabel("Nome").fill("Affitto sala");
+    await rows.nth(1).getByRole("radio", { name: "Una volta sola" }).click();
+    await expect(rows.nth(1).getByLabel("Importo bambini")).toHaveCount(0); // only "A persona"
+    await rows.nth(1).getByLabel("Importo", { exact: true }).fill("2000");
+
+    await add.click();
+    await rows.nth(2).getByLabel("Nome").fill("Fuochi");
+    await rows.nth(2).getByRole("radio", { name: "Una volta sola" }).click();
+    await rows.nth(2).getByLabel("Importo", { exact: true }).fill("1500");
+    await expect(rows.nth(2).getByRole("switch")).toBeChecked(); // "Contalo nel totale" on by default
+    await rows.nth(2).getByRole("switch").click();
+    await expect(rows.nth(2).getByText("Solo se lo vuoi")).toBeVisible();
+    await expect(sheet.getByTestId("cost-counter")).toHaveText("3 di 30 costi");
+
+    // the live total: a polite status, after a pause, and the focus does not move
+    const live = sheet.getByTestId("live-total");
+    await expect(live).toHaveAttribute("aria-live", "polite");
+    await expect(live).toContainText(`Totale stimato ${ROSA_TOTAL}`, { timeout: 10_000 });
+    await expect(live).toContainText("per 92 persone");
+    await expect(live).toContainText(`Con gli extra a scelta: ${ROSA_WITH_EXTRAS}`);
+    const rent = rows.nth(1).getByLabel("Importo", { exact: true });
+    await rent.fill("2500");
+    await expect(live).toContainText("€ 11.400", { timeout: 10_000 });
+    await expect(rent).toBeFocused();
+    await rent.fill("2000");
+    await expect(live).toContainText(`Totale stimato ${ROSA_TOTAL}`, { timeout: 10_000 });
+
+    // AC5/AC6: the calculation, row by row; the rows add up to the total
+    await live.getByText("Mostra il calcolo").click();
+    for (const line of [
+      "80 adulti × € 95 = € 7.600",
+      "10 bambini × € 45 = € 450",
+      "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850",
+      "Affitto sala · una volta sola · € 2.000",
+      "Fuochi · solo se lo vuoi · € 1.500",
+    ]) {
+      await expect(live.getByText(line, { exact: true })).toBeVisible();
+    }
+    await expect(live.getByText("80 adulti, 10 bambini, 2 neonati · scritti a mano")).toBeVisible();
+
+    // an invalid amount keeps today's message and nothing is saved
+    await sheet.getByLabel("Neonati", { exact: true }).fill("abc");
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(
+      sheet.getByText("Inserisci un importo in euro, ad esempio 1.500,00").first(),
+    ).toBeVisible();
+    expect(
+      (await serviceClient().from("decision_options").select("id").eq("wedding_id", w.weddingId))
+        .data,
+    ).toEqual([]);
+    await sheet.getByLabel("Neonati", { exact: true }).fill("");
+
+    // one Salva for the whole location
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    const rosa = card(page, "Villa Rosa");
+    await expect(rosa).toContainText(ROSA_TOTAL);
+    await expect(rosa).toContainText("per 92 persone");
+    await expect(rosa).toContainText(`Con gli extra a scelta: ${ROSA_WITH_EXTRAS}`);
+    await rosa.getByText("Mostra il calcolo").click();
+    await expect(
+      rosa.getByText("Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850"),
+    ).toBeVisible();
+
+    const saved = await serviceClient()
+      .from("decision_options")
+      .select("price_adult_cents,price_child_cents,price_infant_cents,cost_items,cost_cents")
+      .eq("wedding_id", w.weddingId)
+      .single();
+    expect(saved.data).toMatchObject({
+      price_adult_cents: 9500,
+      price_child_cents: 4500,
+      price_infant_cents: null,
+      cost_cents: null,
+    });
+    expect(saved.data!.cost_items).toEqual([
+      expect.objectContaining({
+        name: "Open bar",
+        kind: "per_person",
+        amountCents: 1000,
+        childAmountCents: 500,
+        included: true,
+      }),
+      expect.objectContaining({
+        name: "Affitto sala",
+        kind: "one_off",
+        amountCents: 200_000,
+        childAmountCents: null,
+        included: true,
+      }),
+      expect.objectContaining({
+        name: "Fuochi",
+        kind: "one_off",
+        amountCents: 150_000,
+        included: false,
+      }),
+    ]);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("delete a cost: the focus moves on, 'Costo eliminato' is announced, nothing is saved until Salva (AC2)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await page.goto("/scelte/location");
+    const before = await serviceClient()
+      .from("decision_options")
+      .select("version")
+      .eq("id", rosaId)
+      .single();
+
+    let sheet = await openEdit(page, "Villa Rosa");
+    await expect(sheet.getByTestId("cost-counter")).toHaveText("3 di 30 costi");
+    await sheet.getByRole("button", { name: "Elimina Open bar" }).click();
+    await expect(sheet.getByTestId("cost-counter")).toHaveText("2 di 30 costi");
+    await expect(costRows(sheet).nth(0).getByLabel("Nome")).toBeFocused(); // the row that took its place
+    await expect(sheet.getByTestId("cost-announcer")).toHaveText("Costo eliminato");
+    await sheet.getByRole("button", { name: "Elimina Fuochi" }).click();
+    await expect(sheet.getByRole("button", { name: "Aggiungi un costo" })).toBeFocused(); // no next row
+
+    // closing without Salva keeps every cost
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("alertdialog");
+    if (await discard.isVisible().catch(() => false))
+      await discard.getByRole("button", { name: /Scarta|Esci|Chiudi/ }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const untouched = await serviceClient()
+      .from("decision_options")
+      .select("version,cost_items")
+      .eq("id", rosaId)
+      .single();
+    expect(untouched.data!.version).toBe(before.data!.version);
+    expect(untouched.data!.cost_items).toHaveLength(3);
+    sheet = await openEdit(page, "Villa Rosa");
+    await expect(sheet.getByTestId("cost-counter")).toHaveText("3 di 30 costi");
+
+    // a real change: one Salva, one new version
+    await sheet.getByRole("button", { name: "Elimina Open bar" }).click();
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const after = await serviceClient()
+      .from("decision_options")
+      .select("version,cost_items")
+      .eq("id", rosaId)
+      .single();
+    expect(after.data!.version).toBe(before.data!.version + 1);
+    expect(after.data!.cost_items).toHaveLength(2);
+    await expect(card(page, "Villa Rosa")).toContainText("€ 10.050"); // 8.050 + 2.000
+  });
+
+  test("the limit of 30: the button stays focusable but disabled, with the message and no 31st row (AC2)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 10, children: 0, infants: 0 });
+    const items = Array.from({ length: 29 }, (_, i) => ({
+      name: `Costo di prova ${i + 1}`,
+      kind: "one_off" as const,
+      amountCents: 1000,
+    }));
+    await addLocation(w, "Villa Piena", { prices: { adult: 1000 }, costItems: items });
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Piena");
+    const add = sheet.getByRole("button", { name: "Aggiungi un costo" });
+    await expect(add).not.toHaveAttribute("aria-disabled", "true");
+    await add.click();
+    await expect(sheet.getByTestId("cost-counter")).toHaveText("30 di 30 costi");
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(sheet.getByText("Hai raggiunto il massimo di 30 costi")).toBeVisible();
+    await add.click({ force: true }); // aria-disabled: Playwright would wait for "enabled" forever
+    await expect(costRows(sheet)).toHaveCount(30);
+  });
+});
+
+test.describe("Per quante persone? (AC3, AC8)", () => {
+  test("opens over the sheet without losing it, saves for the wedding, the focus returns; the partner reads 'Cambiato da'", async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const w = await fresh(page, { guests: 12 });
+    await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9500, child: 4500 },
+      costItems: ROSA_COSTS,
+    });
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    await sheet.getByLabel("Nome", { exact: true }).first().fill("Villa Rosa Alta"); // an unsaved edit
+    await expect(sheet.getByTestId("live-total")).toContainText("per 12 persone");
+
+    const open = sheet.getByRole("button", { name: /^Cambia/ });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
+    await expect(dialog.getByText("Vale per tutte le location e per Jessica.")).toBeVisible();
+    // the default is marked; the lists show their own numbers
+    await expect(dialog.getByTestId("source-guest_list")).toContainText(
+      "La lista invitati (11 adulti, 1 bambino, 0 neonati) (predefinita)",
+    );
+    await expect(dialog.getByTestId("source-rsvp_yes")).toContainText(
+      "Chi ha detto sì (0 adulti, 0 bambini, 0 neonati)",
+    );
+    await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
+    await expect(dialog.getByText("Quante persone pensi di invitare?")).toBeVisible();
+    const adults = dialog.getByRole("textbox", { name: "Adulti" });
+    await adults.fill("100000"); // refused: 0-9999
+    await dialog.getByRole("button", { name: "Salva" }).click();
+    await expect(dialog.getByText("Scrivi un numero da 0 a 9999")).toBeVisible();
+    await adults.fill("100");
+    await dialog.getByRole("textbox", { name: "Bambini" }).fill("0");
+    await dialog.getByRole("textbox", { name: "Neonati" }).fill("0");
+    await dialog.getByRole("button", { name: "Salva" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // the sheet is still open with the unsaved edit, the focus is back on "Cambia"
+    await expect(sheet.getByLabel("Nome", { exact: true }).first()).toHaveValue("Villa Rosa Alta");
+    await expect(open).toBeFocused();
+    await expect(sheet.getByTestId("live-total")).toContainText("per 100 persone", {
+      timeout: 10_000,
+    });
+    const row = await serviceClient()
+      .from("location_estimates")
+      .select("source,manual_adults,manual_children,manual_infants,updated_by")
+      .eq("wedding_id", w.weddingId)
+      .single();
+    expect(row.data).toMatchObject({
+      source: "manual",
+      manual_adults: 100,
+      manual_children: 0,
+      manual_infants: 0,
+      updated_by: w.wedding.founder.id,
+    });
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("alertdialog");
+    if (await discard.isVisible().catch(() => false))
+      await discard.getByRole("button", { name: /Scarta|Esci|Chiudi/ }).click();
+
+    // every card says 100 now; the other partner opens the dialog from the card and sees who changed it
+    await expect(card(page, "Villa Rosa")).toContainText("per 100 persone", { timeout: 10_000 });
+    const b = await newSession(browser, testInfo);
+    await loginAs(b.page, w.partnerB!.user, uniqueIp());
+    await b.page.goto("/scelte/location");
+    await expect(card(b.page, "Villa Rosa")).toContainText("per 100 persone");
+    await card(b.page, "Villa Rosa")
+      .getByRole("button", { name: /^Cambia/ })
+      .click();
+    await expect(b.page.getByRole("dialog", { name: "Per quante persone?" })).toContainText(
+      "Cambiato da Tony",
+    );
+    await b.context.close();
+  });
+
+  test("from the guest list: the totals follow the guests on the next opening and nothing is stored (AC8)", async ({
+    page,
+  }) => {
+    const w = await fresh(page, { guests: 10 }); // 9 adults and 1 child
+    await setEstimateNumber(w, { source: "guest_list" });
+    await addLocation(w, "Villa Rosa", { prices: { adult: 9500 }, costItems: ROSA_COSTS });
+    await page.goto("/scelte/location");
+    await expect(card(page, "Villa Rosa")).toContainText("per 10 persone");
+    await expect(card(page, "Villa Rosa")).toContainText("dalla lista invitati");
+    await seedGuests(w, 2);
+    await addGuest(w, { firstName: "Tolto", lastName: "Via", deleted: true });
+    await page.reload();
+    await expect(card(page, "Villa Rosa")).toContainText("per 12 persone"); // the deleted one is not counted
+    const row = await serviceClient()
+      .from("location_estimates")
+      .select("source,manual_adults")
+      .eq("wedding_id", w.weddingId)
+      .single();
+    expect(row.data).toEqual({ source: "guest_list", manual_adults: null });
+  });
+});
+
+test.describe("states and comparison (AC5, AC7, AC9)", () => {
+  test("every state of the total is reachable and readable, 'Aggiungi i costi' opens the sheet", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    await addLocation(w, "Senza costi");
+    await addLocation(w, "Senza prezzo", {
+      costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }],
+    });
+    await page.goto("/scelte/location");
+    const empty = card(page, "Senza costi");
+    await expect(empty).toContainText("Costi da inserire");
+    await expect(empty).not.toContainText("€ 0");
+    await expect(card(page, "Senza prezzo")).toContainText("Incompleta: manca il prezzo a persona");
+    await empty.getByRole("button", { name: "Aggiungi i costi" }).click();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Modifica" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await setEstimateNumber(w, { source: "manual", adults: 0, children: 0, infants: 0 });
+    await addLocation(w, "Solo una volta", {
+      costItems: [{ name: "Affitto sala", kind: "one_off", amountCents: 200_000 }],
+    });
+    await page.reload();
+    const once = card(page, "Solo una volta");
+    await expect(once).toContainText("€ 2.000");
+    await expect(once).toContainText(
+      "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.",
+    );
+    await once.getByRole("button", { name: /^Cambia/ }).click();
+    await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
+  });
+
+  test("Costi a confronto: cheapest first, then Incompleta, then Costi da inserire; discarded closed; names link to the cards", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosa = await seedRosa(w);
+    const castello = await addLocation(w, "Castello Alto", {
+      prices: { adult: 12000 },
+      costItems: [{ name: "Affitto castello", kind: "one_off", amountCents: 100_000 }],
+    });
+    await addLocation(w, "Casale Verde", {
+      costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }],
+    });
+    await addLocation(w, "Fienile", {});
+    await page.goto("/scelte/location");
+
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await expect(compare).toHaveJSProperty("open", true); // at least two locations have costs
+    await expect(compare.getByText("per 92 persone · scritti a mano")).toBeVisible();
+    await expect(compare.getByRole("button", { name: /^Cambia/ })).toBeVisible();
+    const order = await compare.locator("h2, h3, li > div > a").allInnerTexts();
+    expect(order).toEqual([
+      "Dal più economico",
+      "Villa Rosa",
+      "Castello Alto",
+      "Incompleta",
+      "Casale Verde",
+      "Costi da inserire",
+      "Fienile",
+    ]);
+    await expect(compare.locator("li").filter({ hasText: "Villa Rosa" })).toContainText(ROSA_TOTAL);
+    await expect(compare.locator("li").filter({ hasText: "Villa Rosa" })).toContainText(
+      `Con gli extra a scelta: ${ROSA_WITH_EXTRAS}`,
+    );
+    await expect(compare.locator("li").filter({ hasText: "Villa Rosa" })).toContainText(
+      "Prezzo adulti € 95",
+    );
+    await expect(compare.locator("li").filter({ hasText: "Villa Rosa" })).toContainText(
+      "Una volta sola € 2.000",
+    );
+    await expect(compare.locator("li").filter({ hasText: "Castello Alto" })).toContainText(
+      "€ 11.800",
+    );
+    await expect(compare.locator("li").filter({ hasText: "Casale Verde" })).toContainText(
+      "Manca il prezzo a persona",
+    );
+
+    // the name is a link to the card
+    await compare.getByRole("link", { name: "Castello Alto" }).click();
+    await expect(page).toHaveURL(new RegExp(`#option-${castello}$`));
+
+    // choosing one makes the others discarded: they leave the list for a closed part
+    expect(rosa).toBeTruthy();
+    await chooseInUi(page, "Villa Rosa");
+    const after = page.getByTestId("cost-compare").filter({ visible: true });
+    const discarded = after.getByTestId("cost-compare-discarded");
+    await expect(discarded).toContainText("Scartate (3)");
+    await expect(discarded).not.toHaveJSProperty("open", true);
+    await discarded.locator("summary").click();
+    await expect(discarded).toContainText("Castello Alto (scartata)");
+    await expect(discarded).toContainText("€ 11.800"); // costs stay visible on a discarded location (BR4)
+  });
+
+  test("Confronta 2 swaps 'Costo indicativo' for the price rows and the total", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedRosa(w);
+    await addLocation(w, "Castello Alto", {
+      prices: { adult: 12000 },
+      costItems: [{ name: "Affitto castello", kind: "one_off", amountCents: 100_000 }],
+    });
+    await page.goto("/scelte/location");
+    await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+    await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+    await page.getByRole("button", { name: "Confronta 2" }).click();
+    const compare = page.getByTestId("compare");
+    const rows = await compare.locator("th[scope=row]").allInnerTexts();
+    expect(rows).not.toContain("Costo indicativo");
+    for (const label of [
+      "Prezzo adulti",
+      "Prezzo bambini",
+      "Prezzo neonati",
+      "Altri costi",
+      "Totale stimato",
+    ]) {
+      expect(rows).toContain(label);
+    }
+    const line = (label: string) =>
+      compare
+        .locator("tr")
+        .filter({ has: page.locator("th[scope=row]", { hasText: new RegExp(`^${label}$`) }) });
+    await expect(line("Prezzo adulti")).toContainText("€ 95");
+    await expect(line("Prezzo adulti")).toContainText("€ 120");
+    await expect(line("Totale stimato")).toContainText(ROSA_TOTAL);
+    await expect(line("Totale stimato")).toContainText(
+      `Con gli extra a scelta: ${ROSA_WITH_EXTRAS}`,
+    );
+    await expect(line("Totale stimato")).toContainText("€ 11.800");
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0); // the table scrolls in its own region
+  });
+});
+
+test.describe("Porta nel Budget and the changed estimate (AC10-AC12)", () => {
+  test("choose, bring (category, amount without extras), change a price, the notice, Aggiorna il previsto", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await addLocation(w, "Castello Alto", { prices: { adult: 12000 } });
+    await page.goto("/scelte/location");
+    // before the choice there is no Budget command at all (DES-21)
+    await expect(page.getByRole("button", { name: "Porta nel Budget" })).toHaveCount(0);
+    await chooseInUi(page, "Villa Rosa");
+
+    const rosa = card(page, "Villa Rosa");
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByLabel("Categoria")).toHaveValue(/.+/);
+    await expect(dialog.getByLabel("Categoria").locator("option:checked")).toHaveText("Location");
+    await expect(dialog.getByTestId("bring-description")).toHaveText("Location: Villa Rosa");
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(
+      `Previsto ${ROSA_TOTAL} · per 92 persone`,
+    );
+    await expect(dialog.getByText("Gli extra a scelta (€ 1.500) non sono contati")).toBeVisible();
+    await expect(
+      dialog.getByText("Il Budget non cambia da solo: potrai aggiornarlo quando vuoi."),
+    ).toBeVisible();
+
+    // without the confirmation nothing changes
+    await dialog.getByRole("button", { name: "Annulla" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rosa.getByRole("button", { name: "Porta nel Budget" })).toBeFocused();
+    expect(await linkedBudgetItems(w, rosaId)).toEqual([]);
+
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    await page
+      .getByRole("dialog", { name: "Porta nel Budget" })
+      .getByRole("button", { name: "Porta nel Budget" })
+      .click();
+    await expect(page.getByText("Portata nel Budget")).toBeVisible();
+    await expect(rosa.getByTestId("budget-link")).toContainText("È nel Budget: € 10.900 previsti");
+    await expect(rosa.getByRole("link", { name: "Vedi nel Budget" })).toBeVisible();
+    const items = await linkedBudgetItems(w, rosaId);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      description: "Location: Villa Rosa",
+      status: "planned",
+      planned_cents: 1_090_000,
+    });
+    await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0); // same figure: no notice
+
+    // a price changes: the notice on the card, nothing written by itself
+    let sheet = await openEdit(page, "Villa Rosa");
+    await sheet.getByLabel("Adulti", { exact: true }).fill("105");
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const notice = rosa.getByTestId("estimate-changed");
+    await expect(notice).toContainText(
+      "La stima della location è cambiata: € 11.700 (nel Budget € 10.900)",
+    );
+    expect((await linkedBudgetItems(w, rosaId))[0]!.planned_cents).toBe(1_090_000);
+
+    // Aggiorna il previsto asks first
+    await notice.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    const ask = page.getByRole("dialog", { name: "Aggiorna il previsto" });
+    await expect(ask).toContainText("Il previsto passa da € 10.900 a € 11.700?");
+    await ask.getByRole("button", { name: "No" }).click();
+    expect((await linkedBudgetItems(w, rosaId))[0]!.planned_cents).toBe(1_090_000);
+    await notice.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await page
+      .getByRole("dialog", { name: "Aggiorna il previsto" })
+      .getByRole("button", { name: "Sì, aggiorna" })
+      .click();
+    await expect(page.getByText("Previsto aggiornato a € 11.700")).toBeVisible();
+    await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
+    await expect(rosa.getByTestId("budget-link")).toContainText("È nel Budget: € 11.700 previsti");
+    expect((await linkedBudgetItems(w, rosaId))[0]!.planned_cents).toBe(1_170_000);
+    sheet = page.getByRole("dialog");
+    await expect(sheet).toHaveCount(0);
+
+    // the same notice sits on the item in the Budget, and "Concordato" shows none
+    const categoryId = (await linkedBudgetItems(w, rosaId))[0]!.category_id;
+    const bump = await w.wedding.founderClient
+      .from("decision_options")
+      .update({ price_adult_cents: 11_000 })
+      .eq("id", rosaId);
+    expect(bump.error).toBeNull();
+    await page.goto(`/budget/${categoryId}`);
+    const inBudget = page.getByTestId("estimate-changed").filter({ visible: true });
+    await expect(inBudget).toContainText(
+      "La stima della location è cambiata: € 12.100 (nel Budget € 11.700)",
+    );
+    const itemId = (await linkedBudgetItems(w, rosaId))[0]!.id;
+    const agreed = await serviceClient()
+      .from("budget_items")
+      .update({ status: "agreed", agreed_cents: 1_100_000 })
+      .eq("id", itemId);
+    expect(agreed.error).toBeNull();
+    await page.reload();
+    await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toHaveCount(0);
+  });
+
+  test("two confirmations at once make one item: the second sees 'È già nel Budget' (AC10)", async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await chooseLocationOption(w, rosaId);
+    await page.goto("/scelte/location");
+    const b = await newSession(browser, testInfo);
+    await loginAs(b.page, w.partnerB!.user, uniqueIp());
+    await b.page.goto("/scelte/location");
+    for (const p of [page, b.page]) {
+      await card(p, "Villa Rosa").getByRole("button", { name: "Porta nel Budget" }).click();
+    }
+    await page
+      .getByRole("dialog", { name: "Porta nel Budget" })
+      .getByRole("button", { name: "Porta nel Budget" })
+      .click();
+    await expect(page.getByText("Portata nel Budget")).toBeVisible();
+    await b.page
+      .getByRole("dialog", { name: "Porta nel Budget" })
+      .getByRole("button", { name: "Porta nel Budget" })
+      .click();
+    await expect(b.page.getByText("È già nel Budget")).toBeVisible();
+    await expect(b.page.getByRole("dialog", { name: "Porta nel Budget" })).toHaveCount(0);
+    await expect(
+      card(b.page, "Villa Rosa").getByRole("link", { name: "Vedi nel Budget" }),
+    ).toBeVisible();
+    expect(await linkedBudgetItems(w, rosaId)).toHaveLength(1);
+    await b.context.close();
+  });
+
+  test("the item changed meanwhile: Aggiorna il previsto opens the Budget's conflict dialog and writes nothing silently (AC11)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await chooseLocationOption(w, rosaId);
+    const itemId = await bringLocation(w, rosaId, "Villa Rosa", 1_000_000); // stale: the estimate is € 10.900
+    await page.goto("/scelte/location");
+    const notice = card(page, "Villa Rosa").getByTestId("estimate-changed");
+    await expect(notice).toContainText("(nel Budget € 10.000)");
+    // the partner edits the item before the confirmation
+    const theirs = await w
+      .partnerB!.client.from("budget_items")
+      .update({ description: "Location: Villa Rosa (caparra versata)" })
+      .eq("id", itemId);
+    expect(theirs.error).toBeNull();
+    await notice.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await page
+      .getByRole("dialog", { name: "Aggiorna il previsto" })
+      .getByRole("button", { name: "Sì, aggiorna" })
+      .click();
+    const conflict = page.getByRole("alertdialog");
+    await expect(conflict).toContainText("Jessica ha modificato questo elemento");
+    const row = await serviceClient()
+      .from("budget_items")
+      .select("planned_cents")
+      .eq("id", itemId)
+      .single();
+    expect(row.data!.planned_cents).toBe(1_000_000); // nothing was overwritten
+    await conflict.getByRole("button", { name: "Salva comunque" }).click();
+    await expect(page.getByText("Previsto aggiornato a € 10.900")).toBeVisible();
+    const done = await serviceClient()
+      .from("budget_items")
+      .select("planned_cents,description")
+      .eq("id", itemId)
+      .single();
+    expect(done.data).toEqual({
+      planned_cents: 1_090_000,
+      description: "Location: Villa Rosa (caparra versata)",
+    }); // only the amount moved
+  });
+
+  test("reopened, discarded and deleted locations, a deleted item and Annulla (AC12)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    const castelloId = await addLocation(w, "Castello Alto", { prices: { adult: 12000 } });
+    await chooseLocationOption(w, rosaId);
+    await bringLocation(w, rosaId, "Villa Rosa", 1_090_000);
+    const categoryId = (await linkedBudgetItems(w, rosaId))[0]!.category_id;
+
+    // reopened: the item stays as it is, with the state text and no "Aggiorna il previsto"
+    const reopened = await w.wedding.founderClient.rpc("reopen_decision", {
+      p_decision_id: (
+        await w.wedding.founderClient
+          .from("decisions")
+          .select("id")
+          .eq("wedding_id", w.weddingId)
+          .eq("type", "location")
+          .single()
+      ).data!.id,
+      p_reason: "Ripensamento",
+    });
+    expect(reopened.error).toBeNull();
+    const change = await w.wedding.founderClient
+      .from("decision_options")
+      .update({ price_adult_cents: 11_000 })
+      .eq("id", rosaId);
+    expect(change.error).toBeNull();
+    await page.goto(`/budget/${categoryId}`);
+    await expect(
+      page.getByText("La location collegata non è più scelta").filter({ visible: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aggiorna il previsto" })).toHaveCount(0);
+    expect((await linkedBudgetItems(w, rosaId))[0]!.planned_cents).toBe(1_090_000);
+
+    // another location chosen: the confirmation reminds the previous item
+    await page.goto("/scelte/location");
+    await chooseInUi(page, "Castello Alto");
+    await card(page, "Castello Alto").getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toContainText(
+      "Hai già «Location: Villa Rosa» nel Budget: annullala dal Budget se non serve più.",
+    );
+    await page.keyboard.press("Escape");
+
+    // the first location deleted: its item says so
+    await chooseLocationOption(w, castelloId).catch(() => undefined);
+    const gone = await w.wedding.founderClient
+      .from("decision_options")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", rosaId);
+    expect(gone.error).toBeNull();
+    await page.goto(`/budget/${categoryId}`);
+    await expect(
+      page.getByText("La location collegata è stata eliminata").filter({ visible: true }),
+    ).toBeVisible();
+
+    // the deleted location comes back with the item still there: nothing was lost (BR4)
+    expect(await linkedBudgetItems(w, rosaId)).toHaveLength(1);
+  });
+
+  test("the item deleted from the Budget frees its location; Annulla brings the item and its link back (AC12)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await chooseLocationOption(w, rosaId);
+    const itemId = await bringLocation(w, rosaId, "Villa Rosa", 1_090_000);
+    const db = w.wedding.founderClient;
+    await page.goto("/scelte/location");
+    await expect(
+      card(page, "Villa Rosa").getByRole("link", { name: "Vedi nel Budget" }),
+    ).toBeVisible();
+    const removed = await db
+      .from("budget_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", itemId);
+    expect(removed.error).toBeNull();
+    await page.reload();
+    await expect(
+      card(page, "Villa Rosa").getByRole("button", { name: "Porta nel Budget" }),
+    ).toBeVisible();
+    await expect(
+      card(page, "Villa Rosa").getByRole("link", { name: "Vedi nel Budget" }),
+    ).toHaveCount(0);
+    expect(await linkedBudgetItems(w, rosaId)).toEqual([]);
+    const back = await db.from("budget_items").update({ deleted_at: null }).eq("id", itemId); // what Annulla writes
+    expect(back.error).toBeNull();
+    await page.reload();
+    await expect(
+      card(page, "Villa Rosa").getByRole("link", { name: "Vedi nel Budget" }),
+    ).toBeVisible();
+    expect(await linkedBudgetItems(w, rosaId)).toHaveLength(1);
+  });
+});
+
+test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
+  test("the other partner saved the same location: the dialog reads 'Prezzi a persona' and 'Altri costi', nothing is overwritten silently (AC13)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    // Jessica saves first: other prices and one cost fewer
+    const theirs = await w
+      .partnerB!.client.from("decision_options")
+      .update({
+        price_adult_cents: 11_000,
+        price_child_cents: null,
+        cost_items: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            name: "Open bar",
+            kind: "per_person",
+            amountCents: 1500,
+            childAmountCents: 700,
+            included: true,
+          },
+        ],
+      })
+      .eq("id", rosaId);
+    expect(theirs.error).toBeNull();
+    await sheet.getByLabel("Adulti", { exact: true }).fill("100");
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    const conflict = page.getByRole("alertdialog");
+    await expect(conflict).toContainText("Jessica ha modificato questo elemento");
+    await conflict
+      .getByRole("button", { name: /Vedi|modifiche/i })
+      .first()
+      .click()
+      .catch(() => undefined);
+    await expect(conflict).toContainText("Prezzi a persona");
+    await expect(conflict).toContainText("Altri costi");
+    await expect(conflict).toContainText("Adulti € 100 · Bambini € 45 · Neonati gratis"); // mine
+    await expect(conflict).toContainText("Adulti € 110 · Bambini come gli adulti · Neonati gratis"); // hers
+    await expect(conflict).toContainText("1 costo: Open bar € 15 a persona (bambini € 7)");
+    const row = await serviceClient()
+      .from("decision_options")
+      .select("price_adult_cents")
+      .eq("id", rosaId)
+      .single();
+    expect(row.data!.price_adult_cents).toBe(11_000); // still hers
+    await conflict.getByRole("button", { name: "Annulla" }).click();
+  });
+
+  test("the history names the fields, never the amounts; old 'Costo indicativo' events stay readable (AC14)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await seedRosa(w);
+    await serviceClient()
+      .from("decision_events")
+      .insert({
+        wedding_id: w.weddingId,
+        decision_id: (
+          await serviceClient()
+            .from("decision_options")
+            .select("decision_id")
+            .eq("id", rosaId)
+            .single()
+        ).data!.decision_id,
+        option_id: rosaId,
+        kind: "option_updated",
+        actor_id: w.wedding.founder.id,
+        payload: { title: "Villa Rosa", fields: ["cost_cents"] },
+      });
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    await sheet.getByLabel("Adulti", { exact: true }).fill("99");
+    await sheet.getByRole("button", { name: "Elimina Fuochi" }).click();
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    const history = page.getByTestId("history").filter({ visible: true });
+    await expect(history).toContainText("Prezzi a persona");
+    await expect(history).toContainText("Altri costi");
+    await expect(history).toContainText("costo indicativo"); // the old event
+    await expect(history).not.toContainText("€ 99");
+    await expect(history).not.toContainText("Fuochi");
+    const events = await serviceClient()
+      .from("decision_events")
+      .select("payload")
+      .eq("option_id", rosaId)
+      .eq("kind", "option_updated");
+    const fields = events.data!.flatMap((e) => (e.payload as { fields?: string[] }).fields ?? []);
+    expect(fields).toEqual(expect.arrayContaining(["per_person_prices", "cost_items"]));
+  });
+
+  test("the JSON export carries prices, costs, the number and the link; costCents keeps its old value (AC16)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const rosaId = await addLocation(w, "Villa Rosa", {
+      costCents: 450_000,
+      prices: { adult: 9500, child: 4500 },
+      costItems: ROSA_COSTS,
+    });
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    await chooseLocationOption(w, rosaId);
+    await bringLocation(w, rosaId, "Villa Rosa", 1_090_000);
+    await page.goto("/altro/esporta");
+    const waiting = page.waitForEvent("download");
+    await page.getByTestId("export-json").click();
+    const file = await waiting;
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(doc["schemaVersion"]).toBe(1);
+    const option = doc["decisionOptions"].find(
+      (o: Record<string, unknown>) => o["title"] === "Villa Rosa",
+    );
+    expect(option["pricePerPerson"]).toEqual({
+      adultCents: 9500,
+      childCents: 4500,
+      infantCents: null,
+    });
+    expect(
+      option["costItems"].map((c: Record<string, unknown>) => [
+        c["name"],
+        c["kind"],
+        c["amountCents"],
+        c["childAmountCents"],
+        c["included"],
+      ]),
+    ).toEqual([
+      ["Open bar", "per_person", 1000, 500, true],
+      ["Affitto sala", "one_off", 200_000, null, true],
+      ["Fuochi", "one_off", 150_000, null, false],
+    ]);
+    expect(option["costCents"]).toBe(450_000);
+    expect(doc["locationEstimate"]).toMatchObject({ source: "manual" });
+    expect(JSON.stringify(doc["locationEstimate"])).toContain("80");
+    expect(
+      doc["budget"]["items"].find(
+        (i: Record<string, unknown>) => i["description"] === "Location: Villa Rosa",
+      )["locationOptionId"],
+    ).toBe(rosaId);
+    // computed totals are never exported (BR2)
+    expect(JSON.stringify([doc["decisionOptions"], doc["locationEstimate"]])).not.toMatch(
+      /total|1090000|1240000/i,
+    );
+  });
+});
+
+test.describe("big totals (BR2, AC10)", () => {
+  /** 30 per-person costs of € 999.999.999,99 and the top price, for 9.999 adults: beyond 2^53 cents. */
+  async function seedHuge(w: SeededWedding) {
+    await setEstimateNumber(w, { source: "manual", adults: 9999, children: 0, infants: 0 });
+    const items: SeedCostItem[] = Array.from({ length: 30 }, (_, i) => ({
+      name: `Voce ${i + 1} ${"x".repeat(70)}`, // 80 characters
+      kind: "per_person",
+      amountCents: 99_999_999_999,
+    }));
+    return addLocation(w, "Reggia Immensa", {
+      prices: { adult: 100_000_000_000 },
+      costItems: items,
+    });
+  }
+  // 9.999 × 1e11 + 30 × 9.999 × (1e11 - 1) = 30.996.899.999.700.030 cents
+  const HUGE = "€ 309.968.999.997.000,30";
+
+  test("a total beyond 2^53 is exact in the card; the Budget command is disabled with its reason, still focusable", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const id = await seedHuge(w);
+    await chooseLocationOption(w, id);
+    await page.goto("/scelte/location");
+    const reggia = card(page, "Reggia Immensa");
+    await expect(reggia).toContainText(HUGE);
+    await expect(reggia).toContainText("per 9.999 persone");
+    const bring = reggia.getByRole("button", { name: "Porta nel Budget" });
+    await expect(bring).toHaveAttribute("aria-disabled", "true");
+    await expect(
+      reggia.getByText("Il totale supera il limite del Budget (€ 1 miliardo)."),
+    ).toBeVisible();
+    await bring.focus();
+    await expect(bring).toBeFocused();
+    await bring.click({ force: true });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await linkedBudgetItems(w, id)).toEqual([]);
+  });
+
+  test("320 px: nothing scrolls sideways with 30 long names, a huge total and the sheet open", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedHuge(w);
+    await addLocation(w, "Villa Rosa", { prices: { adult: 9500 }, costItems: ROSA_COSTS });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/scelte/location");
+    await expect(card(page, "Reggia Immensa")).toContainText(HUGE);
+    expect(await noOverflow(page), "the list").toBeLessThanOrEqual(0);
+    const sheet = await openEdit(page, "Reggia Immensa");
+    await expect(sheet.getByTestId("live-total")).toContainText(HUGE, { timeout: 10_000 });
+    expect(await noOverflow(page), "the sheet").toBeLessThanOrEqual(0);
+    const wide = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(wide).toBeLessThanOrEqual(0);
+  });
+});

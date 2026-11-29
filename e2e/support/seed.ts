@@ -60,11 +60,43 @@ export async function decisionId(w: SeededWedding, type: "date" | "location"): P
   return row.data.id;
 }
 
-/** A candidate location (name, comune, pros/cons, rough cost) as the Scelte UI would add it. */
+/** One "Altro costo" of a location, as `cost_items` keeps it (FEAT-2026-006). */
+export type SeedCostItem = {
+  name: string;
+  kind: "per_person" | "one_off";
+  amountCents: number;
+  /** per_person only; omitted / null = "come gli adulti" */
+  childAmountCents?: number | null;
+  /** default true ("Contalo nel totale") */
+  included?: boolean;
+};
+
+/** The JSON of `cost_items` for the seed items, each with a fresh uuid. */
+export function costItemsJson(items: SeedCostItem[]) {
+  return items.map((item) => ({
+    id: randomUUID(),
+    name: item.name,
+    kind: item.kind,
+    amountCents: item.amountCents,
+    childAmountCents: item.kind === "per_person" ? (item.childAmountCents ?? null) : null,
+    included: item.included ?? true,
+  }));
+}
+
+/** A candidate location (name, comune, pros/cons, prices and costs) as the Scelte UI would add it. */
 export async function addLocation(
   w: SeededWedding,
   title: string,
-  extra: { comune?: string; pros?: string[]; cons?: string[]; costCents?: number } = {},
+  extra: {
+    comune?: string;
+    pros?: string[];
+    cons?: string[];
+    /** the legacy single cost: kept only so old-schema and old-code cases can be seeded */
+    costCents?: number;
+    /** per-person prices in cents (`null` / omitted = not set) */
+    prices?: { adult?: number | null; child?: number | null; infant?: number | null };
+    costItems?: SeedCostItem[];
+  } = {},
 ): Promise<string> {
   const inserted = await w.wedding.founderClient
     .from("decision_options")
@@ -76,10 +108,107 @@ export async function addLocation(
       pros: extra.pros ?? [],
       cons: extra.cons ?? [],
       cost_cents: extra.costCents ?? null,
+      ...(extra.prices
+        ? {
+            price_adult_cents: extra.prices.adult ?? null,
+            price_child_cents: extra.prices.child ?? null,
+            price_infant_cents: extra.prices.infant ?? null,
+          }
+        : {}),
+      ...(extra.costItems ? { cost_items: costItemsJson(extra.costItems) } : {}),
     })
     .select("id")
     .single();
   if (inserted.error) throw new Error(`seed: location: ${inserted.error.message}`);
+  return inserted.data.id;
+}
+
+/** The number for the estimates (D1), as "Per quante persone?" would save it. */
+export async function setEstimateNumber(
+  w: SeededWedding,
+  setting:
+    | { source: "guest_list" | "rsvp_yes" }
+    | { source: "manual"; adults: number; children: number; infants: number },
+): Promise<void> {
+  const patch = {
+    source: setting.source,
+    ...(setting.source === "manual"
+      ? {
+          manual_adults: setting.adults,
+          manual_children: setting.children,
+          manual_infants: setting.infants,
+        }
+      : {}),
+  };
+  // update, then insert when there is no row yet (what the app does: the grants allow no ON CONFLICT)
+  const db = w.wedding.founderClient;
+  const updated = await db
+    .from("location_estimates")
+    .update(patch)
+    .eq("wedding_id", w.weddingId)
+    .select("wedding_id");
+  if (updated.error) throw new Error(`seed: estimate number: ${updated.error.message}`);
+  if (updated.data.length === 0) {
+    const inserted = await db
+      .from("location_estimates")
+      .insert({ wedding_id: w.weddingId, ...patch });
+    if (inserted.error) throw new Error(`seed: estimate number: ${inserted.error.message}`);
+  }
+}
+
+/** The location taken as the chosen one (an existing option). */
+export async function chooseLocationOption(w: SeededWedding, optionId: string): Promise<void> {
+  const chosen = await w.wedding.founderClient.rpc("choose_option", {
+    p_decision_id: await decisionId(w, "location"),
+    p_option_id: optionId,
+  });
+  if (chosen.error) throw new Error(`seed: choose location: ${chosen.error.message}`);
+}
+
+/** The id of a default budget category (`location`, `catering`...). */
+export async function budgetCategoryId(w: SeededWedding, key: string): Promise<string> {
+  const row = await serviceClient()
+    .from("budget_categories")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .eq("default_key", key)
+    .single();
+  if (row.error) throw new Error(`seed: category ${key}: ${row.error.message}`);
+  return row.data.id;
+}
+
+/** The live Budget items linked to a location (at most one), read with the secret key. */
+export async function linkedBudgetItems(w: SeededWedding, optionId: string) {
+  const rows = await serviceClient()
+    .from("budget_items")
+    .select("id,description,status,planned_cents,category_id,version,deleted_at")
+    .eq("wedding_id", w.weddingId)
+    .eq("location_option_id", optionId)
+    .is("deleted_at", null);
+  if (rows.error) throw new Error(`seed: linked items: ${rows.error.message}`);
+  return rows.data;
+}
+
+/** The Budget item "Location: {title}" brought from a chosen location, as "Porta nel Budget" writes it. */
+export async function bringLocation(
+  w: SeededWedding,
+  optionId: string,
+  title: string,
+  plannedCents: number,
+): Promise<string> {
+  const inserted = await w.wedding.founderClient
+    .from("budget_items")
+    .insert({
+      wedding_id: w.weddingId,
+      category_id: await budgetCategoryId(w, "location"),
+      description: `Location: ${title}`,
+      planned_cents: plannedCents,
+      status: "planned",
+      location_option_id: optionId,
+    })
+    .select("id")
+    .single();
+  if (inserted.error) throw new Error(`seed: bring location: ${inserted.error.message}`);
   return inserted.data.id;
 }
 

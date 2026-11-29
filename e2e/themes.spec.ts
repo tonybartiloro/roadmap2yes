@@ -21,6 +21,9 @@ import {
   addGuestTable,
   addLocation,
   addTask,
+  bringLocation,
+  chooseLocationOption,
+  setEstimateNumber,
   romeDate,
   middayOf,
   seedCoupleTools,
@@ -341,6 +344,65 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
     await expect(page.getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
     await check(`${theme} / guest sheet, manual answer, warning`);
     await page.keyboard.press("Escape");
+  }
+  expect(failures, failures.join("\n\n")).toEqual([]);
+});
+
+test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confronto, the cards with the estimate and the notice, the cost sheet, Per quante persone?", async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+  const rosa = await addLocation(w, "Villa Rosa", {
+    prices: { adult: 9500, child: 4500 },
+    costItems: [
+      { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+      { name: "Affitto sala", kind: "one_off", amountCents: 200_000 },
+      { name: "Fuochi", kind: "one_off", amountCents: 150_000, included: false },
+    ],
+  });
+  await addLocation(w, "Castello Alto", {
+    prices: { adult: 12000 },
+    costItems: [{ name: "Affitto castello", kind: "one_off", amountCents: 100_000 }],
+  });
+  await addLocation(w, "Casale Verde", {
+    costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }],
+  });
+  await addLocation(w, "Fienile");
+  await chooseLocationOption(w, rosa);
+  await bringLocation(w, rosa, "Villa Rosa", 1_000_000); // stale on purpose: the notice shows
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  const failures: string[] = [];
+  const check = async (label: string) => {
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const findings = await axeFindings(page);
+    if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+  };
+  for (const theme of THEMES) {
+    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    expect(saved.error).toBeNull();
+    for (const scheme of ["light", "dark"] as const) {
+      const at = `${theme} / ${scheme}`;
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/scelte/location");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByTestId("cost-compare").filter({ visible: true })).toBeVisible();
+      const rosaCard = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      await expect(rosaCard.getByTestId("estimate-changed")).toBeVisible();
+      await rosaCard.getByText("Mostra il calcolo").click();
+      await check(`${at} / Costi a confronto and the cards`);
+      await rosaCard.getByRole("button", { name: "Modifica", exact: true }).click();
+      await expect(page.getByRole("dialog").getByTestId("live-total")).toContainText("Totale stimato");
+      await check(`${at} / the cost sheet`);
+      await page.getByRole("dialog").getByRole("button", { name: /^Cambia/ }).click();
+      await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
+      await check(`${at} / Per quante persone?`);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
   }
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
