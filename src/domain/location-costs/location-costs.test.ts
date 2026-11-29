@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatEuroBig, MAX_CENTS } from "@/lib/money";
+import { formatEuroBig, MAX_CENTS, NBSP } from "@/lib/money";
 import { COST_ITEMS_CASES } from "./cost-items.cases";
 import {
   BUDGET_CAP,
@@ -11,17 +11,18 @@ import {
   costItemsFromJson,
   estimate,
   estimateChanged,
+  hasTotal,
   forPeopleText,
-  itemsSummary,
-  lineText,
+  itemsSummary as rawItemsSummary,
+  lineText as rawLineText,
   linkState,
   peopleText,
   normalizeCostName,
-  pricesSummary,
+  pricesSummary as rawPricesSummary,
   resolvePeople,
   sortByEstimate,
   validateCostItems,
-  withExtrasText,
+  withExtrasText as rawWithExtrasText,
   type CostItem,
   type Estimate,
   type EstimateCounts,
@@ -203,7 +204,7 @@ describe("estimate: bigint precision (QA-2)", () => {
     const e = estimate(prices(100_000_000_000), items, people(9999, 9999));
     // (1 + 30) * 1e11 * 19998 = 61993800000000000
     expect(e.total).toBe(61_993_800_000_000_000n);
-    expect(formatEuroBig(e.total)).toBe("€ 619.938.000.000.000");
+    expect(formatEuroBig(e.total)).toBe("€\u00a0619.938.000.000.000");
   });
 
   it("30 one-off costs at 1e11", () => {
@@ -217,7 +218,7 @@ describe("estimate: bigint precision (QA-2)", () => {
     expect(base.total).toBe(9_007_199_254_740_992n);
     const plus = estimate(prices(8_589_934_592), [cost({ amountCents: 1 })], people(1_048_576));
     expect(plus.total).toBe(9_007_199_254_740_993n);
-    expect(formatEuroBig(plus.total)).toBe("€ 90.071.992.547.409,93");
+    expect(formatEuroBig(plus.total)).toBe("€\u00a090.071.992.547.409,93");
   });
 
   it("list beyond 9999 people", () => {
@@ -286,6 +287,24 @@ describe("sortByEstimate (AC9)", () => {
     expect(Number(hi.estimate.total)).toBe(Number(lo.estimate.total));
     expect(sortByEstimate([hi, lo]).map((x) => x.name)).toEqual(["lo", "hi"]);
     expect(sortByEstimate([lo, hi]).map((x) => x.name)).toEqual(["lo", "hi"]);
+  });
+
+  it("with 0 people a per-person-only location is not ranked first as € 0 (DES-F3)", () => {
+    const none = people(0);
+    const perPerson = entry("per-person", estimate(prices(9500), [cost({ kind: "per_person", amountCents: 1000 })], none));
+    const oneOff = entry("one-off", estimate(prices(9500), [cost({ amountCents: 200000 })], none));
+    const dearer = entry("one-off-dear", estimate(prices(9500), [cost({ amountCents: 300000 })], none));
+    expect(perPerson.estimate.state).toBe("no_people");
+    expect(hasTotal(perPerson.estimate)).toBe(false);
+    expect(hasTotal(oneOff.estimate)).toBe(true);
+    expect(sortByEstimate([perPerson, dearer, oneOff, empty("e")]).map((x) => x.name)).toEqual(["one-off", "one-off-dear", "per-person", "e"]);
+  });
+
+  it("hasTotal by state", () => {
+    expect(hasTotal(estimate(prices(1), [], people(1)))).toBe(true);
+    expect(hasTotal(estimate(NO_PRICES, [cost({ amountCents: 5 })], people(1)))).toBe(true);
+    expect(hasTotal(estimate(NO_PRICES, [], people(1)))).toBe(false);
+    expect(hasTotal(estimate(prices(1), [], null))).toBe(false);
   });
 
   it("does not mutate the input", () => {
@@ -502,6 +521,24 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
 });
 
 describe("text (AC5, AC13)", () => {
+  // The texts use a no-break space after "€" (DES-F1); the expectations below are written with a
+  // plain space and the dedicated test checks the NBSP itself.
+  const plain = (s: string | null): string | null => (s === null ? null : s.replaceAll(NBSP, " "));
+  const lineText = (l: Parameters<typeof rawLineText>[0]) => plain(rawLineText(l));
+  const withExtrasText = (e: Estimate) => plain(rawWithExtrasText(e));
+  const pricesSummary = (p: PerPersonPrices) => plain(rawPricesSummary(p));
+  const itemsSummary = (i: readonly CostItem[]) => plain(rawItemsSummary(i));
+
+  it("never wraps after the euro sign: no-break space (DES-F1)", () => {
+    const est = estimate(prices(9500), [cost({ amountCents: 200000 })], people(80));
+    for (const l of est.lines) expect(rawLineText(l)).toMatch(/€ \d/);
+    expect(rawLineText(est.lines[0]!)).not.toContain("€ ");
+    expect(rawLineText(est.lines[0]!)).toBe(`80 adulti × €${NBSP}95 = €${NBSP}7.600`);
+    expect(rawWithExtrasText(estimate(prices(1), [cost({ included: false, amountCents: 5 })], people(1)))).toBe(`Con gli extra a scelta: €${NBSP}0,06`);
+    expect(rawPricesSummary(prices(9500))).not.toContain("€ ");
+    expect(rawItemsSummary([cost({ amountCents: 5 })])).not.toContain("€ ");
+  });
+
   const openBar = cost({
     name: "Open bar",
     kind: "per_person",

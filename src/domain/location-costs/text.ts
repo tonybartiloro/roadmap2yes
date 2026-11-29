@@ -1,4 +1,4 @@
-import { formatEuro, formatEuroBig, groupThousands } from "@/lib/money";
+import { formatEuroNb, formatEuroBig, groupThousands } from "@/lib/money";
 import type { Estimate, Line, LinePart } from "./estimate";
 import type { CostItem, EstimateSource, People, PerPersonPrices } from "./types";
 
@@ -12,7 +12,7 @@ const WHO: Record<LinePart["who"], readonly [string, string]> = {
 };
 
 const partText = (p: LinePart): string =>
-  `${plural(p.count, ...WHO[p.who])} × ${formatEuro(p.unitCents)}`;
+  `${plural(p.count, ...WHO[p.who])} × ${formatEuroNb(p.unitCents)}`;
 
 /** "80 adulti, 10 bambini, 2 neonati". */
 export function peopleText(p: People): string {
@@ -70,13 +70,13 @@ export function pricesSummary(prices: PerPersonPrices): string {
     return "Nessun prezzo a persona";
   }
   const adults =
-    prices.adultCents === null ? "Adulti da inserire" : `Adulti ${formatEuro(prices.adultCents)}`;
+    prices.adultCents === null ? "Adulti da inserire" : `Adulti ${formatEuroNb(prices.adultCents)}`;
   const children =
     prices.childCents === null
       ? "Bambini come gli adulti"
-      : `Bambini ${formatEuro(prices.childCents)}`;
+      : `Bambini ${formatEuroNb(prices.childCents)}`;
   const infants =
-    prices.infantCents === null ? "Neonati gratis" : `Neonati ${formatEuro(prices.infantCents)}`;
+    prices.infantCents === null ? "Neonati gratis" : `Neonati ${formatEuroNb(prices.infantCents)}`;
   return [adults, children, infants].join(" · ");
 }
 
@@ -85,10 +85,10 @@ const SUMMARY_ITEMS = 3;
 function itemSummary(item: CostItem): string {
   const optional = item.included ? "" : " (solo se lo vuoi)";
   if (item.kind === "one_off")
-    return `${item.name} ${formatEuro(item.amountCents)} una volta sola${optional}`;
+    return `${item.name} ${formatEuroNb(item.amountCents)} una volta sola${optional}`;
   const child =
-    item.childAmountCents === null ? "" : ` (bambini ${formatEuro(item.childAmountCents)})`;
-  return `${item.name} ${formatEuro(item.amountCents)} a persona${child}${optional}`;
+    item.childAmountCents === null ? "" : ` (bambini ${formatEuroNb(item.childAmountCents)})`;
+  return `${item.name} ${formatEuroNb(item.amountCents)} a persona${child}${optional}`;
 }
 
 /** Conflict summary: "3 costi: Open bar € 10 a persona (bambini € 5), …" (first three, then "…"). */

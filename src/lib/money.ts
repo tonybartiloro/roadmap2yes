@@ -118,9 +118,18 @@ export function formatEuro(cents: Cents): string {
   return `€ ${cents % 100 === 0 ? text.slice(0, -3) : text}`;
 }
 
+/** No-break space: keeps "€" and the number on one line (DES-F1). */
+export const NBSP = String.fromCharCode(0xa0);
+
+/** `formatEuro` with a no-break space after "€" instead of a plain one. */
+export function formatEuroNb(cents: Cents): string {
+  return formatEuro(cents).replace("€ ", `€${NBSP}`);
+}
+
 /**
- * Same text as `formatEuro`, but for a `bigint` amount: exact beyond 2^53 (estimated totals,
- * FEAT-2026-006 ARC-6). Never goes through `Number`, except for the 0-99 cents remainder.
+ * Like `formatEuroNb` (`formatEuro` with a no-break space after "€"), but for a `bigint` amount:
+ * exact beyond 2^53 (estimated totals, FEAT-2026-006 ARC-6). Never goes through `Number`,
+ * except for the 0-99 cents remainder.
  */
 export function formatEuroBig(cents: bigint): string {
   const negative = cents < 0n;
@@ -128,7 +137,7 @@ export function formatEuroBig(cents: bigint): string {
   const remainder = Number(abs % 100n);
   const euros = groupThousands(String(abs / 100n));
   const sign = negative ? "-" : "";
-  return `€ ${sign}${euros}${remainder === 0 ? "" : `,${String(remainder).padStart(2, "0")}`}`;
+  return `€${NBSP}${sign}${euros}${remainder === 0 ? "" : `,${String(remainder).padStart(2, "0")}`}`;
 }
 
 /** "1500,00": no thousands separator, for CSV cells that spreadsheets must read as numbers. */

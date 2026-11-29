@@ -136,15 +136,29 @@ export function estimate(
 /** Compares two bigints without ever going through `Number`. */
 export const compareBig = (a: bigint, b: bigint): number => (a < b ? -1 : a > b ? 1 : 0);
 
-// `unavailable` shares the last group on purpose: the guest number is shared, so it applies to
-// every location with costs at once and there is nothing to order. The view (T8) may still label
-// it "Numero non disponibile" rather than "Costi da inserire".
-const rank = (state: EstimateState): number =>
-  state === "complete" || state === "no_people" ? 0 : state === "incomplete" ? 1 : 2;
+/**
+ * Whether the total is a real figure to show and to rank (DES-F3). With 0 people a location whose
+ * costs are all per-person has total 0 only because nobody is counted: no "€ 0", the view shows
+ * the "Nessuna persona nel numero scelto" message (no "per 0 persone") instead. `empty` and
+ * `unavailable` never have a total.
+ */
+export function hasTotal(est: Estimate): boolean {
+  if (est.state === "complete" || est.state === "incomplete") return true;
+  return est.state === "no_people" && est.total > 0n;
+}
+
+// Groups: 0 = a real total (complete, or no_people with one-off costs), 1 = incomplete and
+// no_people without a figure (like "Incompleta"), 2 = the rest. `unavailable` shares the last
+// group on purpose: the guest number is shared, so it applies to every location with costs at
+// once and there is nothing to order. The view (T8) may label it "Numero non disponibile".
+const rank = (est: Estimate): number => {
+  if (est.state === "complete" || (est.state === "no_people" && est.total > 0n)) return 0;
+  return est.state === "incomplete" || est.state === "no_people" ? 1 : 2;
+};
 
 /**
- * "Costi a confronto" order (AC9): complete (and no_people) cheapest first, then incomplete, then
- * the ones with nothing to compare. Stable: equal totals and the last two groups keep input order.
+ * "Costi a confronto" order (AC9): complete (and no_people with a figure) cheapest first, then
+ * incomplete (and no_people without a figure), then the ones with nothing to compare. Stable: equal totals and the last two groups keep input order.
  */
 export function sortByEstimate<T extends { readonly estimate: Estimate }>(
   entries: readonly T[],
@@ -152,10 +166,10 @@ export function sortByEstimate<T extends { readonly estimate: Estimate }>(
   return entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => {
-      const byRank = rank(a.entry.estimate.state) - rank(b.entry.estimate.state);
+      const byRank = rank(a.entry.estimate) - rank(b.entry.estimate);
       if (byRank !== 0) return byRank;
       const byTotal =
-        rank(a.entry.estimate.state) === 0
+        rank(a.entry.estimate) === 0
           ? compareBig(a.entry.estimate.total, b.entry.estimate.total)
           : 0;
       return byTotal !== 0 ? byTotal : a.index - b.index;
