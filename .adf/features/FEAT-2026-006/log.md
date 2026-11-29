@@ -43,3 +43,8 @@
 - T5 location-costs data/actions (0116d01, b133d91, cb5718a), T6 export (468c4d5, 0aedca6), T7 decisions layer (d1fcc71, ed6ae95, 26e1c83, 213a49c). Server enforces `canBring`, confirmed amount, seed only without categories, one link per location, "Aggiorna il previsto" only on a linked `planned` item.
 - Review `reviews/code-2.md`: REV-10..13 should, REV-14..17 nits; all closed (a2a9fbe) except REV-10 (dedupe of the Budget versioned update) moved to S4/T10. Reviewer questions answered: `not_planned` on the server; old-schema page saved after the migration = accepted window (P10).
 - `adf verify` runs at integration: the working tree carries in-flight S3/S4 work while steps overlap.
+
+## F3 S3 — 2026-11-29
+- T8 views (db741fd, 0bf2495, 14e3a9d, b40439e), T9 costs form (afd8e9f, 96c0a0f). T7 follow-ups `estimateWriterName` and three price rows in "Confronta 2" (213a49c).
+- Review `reviews/code-3.md`: REV-19..22 should, REV-23..30 nits; all closed (8eac5ae). Coordinator answers: only date/location decisions exist (costs gated on `location`); "Costi a confronto" keeps the user's open state.
+- T13 release checklist and outdated "con approvazione" lines fixed (1ae2663; checks 42-51; `migrate.yml` comment only).

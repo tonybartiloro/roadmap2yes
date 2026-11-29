@@ -36,7 +36,7 @@ Gruppo di scelta: "La lista invitati (80 adulti, 10 bambini, 2 neonati)", "Chi h
 | Totale incompleta | — | "Incompleta: manca il prezzo a persona" | — | — | — |
 | Dialog numero | "Un attimo…" | A mano vuoto: "Quante persone pensi di invitare?"; fascia "over 120": "120 dalla fascia che avevi indicato: correggi" | "Scrivi un numero da 0 a 9999" | toast | rifiuto: "Non puoi cambiare il numero." |
 | Costi a confronto | — | sezione assente senza location | — | lista | sola lettura = come ora |
-| Porta nel Budget | pulsante "Un attimo…" | nessuna categoria: si creano le predefinite | "Non è stato possibile portarla nel Budget. Riprova."; "Solo la location scelta si porta nel Budget." | toast + "Vedi nel Budget" | "Non puoi modificare il Budget" |
+| Porta nel Budget | pulsante "Un attimo…" | nessuna categoria: si creano le predefinite | "Non è stato possibile portarla nel Budget. Riprova."; "Solo la location scelta si porta nel Budget." | toast + "Vedi nel Budget" | "Non puoi modificare il Budget: chiedi a {partner}." |
 | Porta: totale > € 1 miliardo | — | pulsante disattivato, motivo sotto (`aria-describedby`): "Il totale supera il limite del Budget (€ 1 miliardo)." | — | — | — |
 | Avviso stima cambiata | — | assente se stato Concordato/Annullata, totale vuoto o numero non disponibile | conflitto Budget | toast "Previsto aggiornato a € 10.200" | rifiuto come sopra |
 | Voce collegata (non più scelta / eliminata) | — | — | — | testo di stato | — |
