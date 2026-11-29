@@ -3,7 +3,7 @@ id: FEAT-2026-007
 title: "Location: altri costi a quantità"
 type: change
 size: S
-phase: F4
+phase: F5
 branch: change/FEAT-2026-007-costi-a-quantita
 ticket: ""
 roadmap: R-09

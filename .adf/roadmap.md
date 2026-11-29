@@ -29,10 +29,11 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | todo | |
 | R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | todo | |
 | R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | S | R-01 | todo | |
+| R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | todo | |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09.
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi.
 
 ## Details
 
@@ -120,3 +121,11 @@ Aggiunta dallo sviluppatore il 2026-11-29: in Invitati "famiglia" e "gruppo" son
 - **Scope:** testi dell'interfaccia (per esempio "Una famiglia" → "Un gruppo", "Nuova famiglia" → "Nuovo gruppo", "Lato di tutta la famiglia"), pagina pubblica di risposta e guida (`docs/functional`); il modulo resta lo stesso (nome del gruppo, lato, righe delle persone). Nessun cambio di dati o di schema. Gli esempi di nome come "Famiglia Rossi" restano, perché sono nomi scelti dalla coppia.
 - **Main acceptance criteria (high level):** nessun testo dell'app chiama "famiglia" il gruppo; i test e la guida sono allineati; nessun cambio di comportamento.
 - **Out:** gruppi su due livelli (lo sviluppatore ha confermato che un livello va bene).
+
+### R-14 — Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati
+Aggiunta dallo sviluppatore il 2026-11-29: "gli operatori (es: fotografo, dj ecc..) devono poter essere conteggiati nel totale del costo della location ma con un prezzo agevolato che va imputato a mano per tutta la categoria (ma non devono risultare invitati)", da fare dopo.
+- **Goal:** il totale stimato di ogni location include i pasti degli operatori a un prezzo agevolato, senza che gli operatori entrino tra gli invitati o nel numero per le stime.
+- **Scope (da precisare in F1):** per ogni location un prezzo agevolato per gli operatori, scritto a mano una volta per tutta la categoria; il numero di operatori (scritto a mano, oppure preso dai fornitori di R-11 quando ci saranno); riga del calcolo e totale stimato, confronto, Budget ed esportazione lo includono; gli operatori non compaiono in Invitati, nelle conferme di presenza né nei conteggi degli ospiti.
+- **Nota:** con R-09 si può già scrivere un costo "A quantità" (per esempio "Pasti operatori · 4 × € 35"); R-14 serve a renderlo una voce dedicata, con il numero condiviso tra le location e collegato ai fornitori. Da decidere in F1 se basta R-09.
+- **Main acceptance criteria (high level):** il totale torna con prezzo agevolato × numero di operatori; gli operatori non cambiano i numeri degli invitati; tutto usabile da telefono, tastiera e lettore di schermo.
+- **Out:** anagrafica dei fornitori (R-11), prezzi diversi per singolo operatore (da decidere in F1).
