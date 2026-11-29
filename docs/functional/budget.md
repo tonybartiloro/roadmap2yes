@@ -63,7 +63,7 @@ Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, 
 
 Se riaprite la scelta, scartate la location o la eliminate, la voce resta com'è, con il testo "La location collegata non è più scelta" oppure "La location collegata è stata eliminata". In questi casi non c'è **Aggiorna il previsto**.
 
-Se scegliete un'altra location e la portate nel Budget, la conferma ricorda la voce precedente: potete annullarla dal Budget se non serve più. Se eliminate la voce, la location si può portare di nuovo. L'**Annulla** del Budget, che ripristina una voce eliminata, ripristina anche il collegamento: se nel frattempo la stessa location è già nel Budget, l'app lo segnala.
+Se scegliete un'altra location e la portate nel Budget, la conferma ricorda la voce precedente: potete annullarla dal Budget se non serve più. Se eliminate la voce, la location si può portare di nuovo. L'**Annulla** del Budget, che ripristina una voce eliminata, ripristina anche il collegamento: se nel frattempo la stessa location è già nel Budget, l'app lo segnala con "Questa location è già nel Budget con un'altra voce."
 
 Previsto, concordato e pagamenti si modificano nel Budget come per ogni altra voce.
 

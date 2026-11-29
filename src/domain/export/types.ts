@@ -39,9 +39,9 @@ export interface ExportOption {
   readonly title: string;
   readonly deleted?: boolean;
   readonly status?: string;
-  /** Locations only; absent when the columns do not exist yet (old schema). */
+  /** Locations only; all-null on the old schema (build.ts fills the key). */
   readonly pricePerPerson?: ExportPricePerPerson;
-  /** Cost items as stored (never computed totals); absent on the old schema. */
+  /** Cost items as stored (never computed totals); `[]` on the old schema. */
   readonly costItems?: readonly unknown[];
 }
 
