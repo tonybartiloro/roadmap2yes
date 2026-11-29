@@ -471,9 +471,8 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
         await check(`${theme} / Per quante persone?`);
         await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toHaveCount(0);
         await page.keyboard.press("Escape");
-        const discard = page.getByRole("alertdialog");
-        if (await discard.isVisible().catch(() => false)) await discard.getByRole("button", { name: /Scarta|Esci|Chiudi/ }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
       }
 

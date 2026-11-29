@@ -302,6 +302,12 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
         .first();
       await expect(card).toContainText("€ 4.500"); // the old cost, as the total of a one-off
       await expect(card.getByRole("button", { name: /^Cambia/ })).toHaveCount(0); // no number to change
+      // by design (`computeFor`, writesReady = false) the old schema has no head count at all: only the
+      // old one-off cost is counted, so there is neither "per N persone" nor "Numero non disponibile",
+      // and never "Nessuna persona" (REV-48; the unreadable-count state is covered in views.test.tsx)
+      for (const text of ["Numero non disponibile", "Nessuna persona", /per \d+ person/]) {
+        await expect(page.locator("main")).not.toContainText(text);
+      }
       await card.getByText("Mostra il calcolo").click();
       await expect(card.getByText("Costo indicativo · una volta sola · € 4.500")).toBeVisible();
       await expect(page.getByTestId("cost-compare")).toHaveCount(0); // "Costi a confronto" needs the new schema

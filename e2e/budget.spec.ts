@@ -400,6 +400,10 @@ test.describe("item linked to a location (AC11)", () => {
     const agreed = await serviceClient().from("budget_items").update({ status: "agreed", agreed_cents: 1_100_000 }).eq("id", itemId);
     expect(agreed.error).toBeNull();
     await page.reload();
+    // anchor first: the item rendered as agreed, then the notice must be absent
+    await expect(page.getByTestId(`item-${itemId}`).filter({ visible: true })).toContainText(
+      "Concordato € 11.000",
+    );
     await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
     await noOverflow(page);
   });

@@ -400,6 +400,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
       await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
       await check(`${at} / Per quante persone?`);
       await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
