@@ -20,3 +20,7 @@
 - Product-owner wrote the brief (15 AC, BR1-BR6); challenge by architect (`reviews/f1-architect.md`, ARC-1..13, 2 blocking: compatibility both ways, guest counts without loading guest rows/diet data) and designer (`reviews/f1-designer.md`, DES-1..16; `design.md` draft). PO round: 28 accepted, DES-16 rejected (follow-up). Questions merged into D1-D15, applied as "(proposta)".
 - Brief is 17 KB vs 15 KB target for M (round answers + 15 decisions): to be condensed after the requirements stop.
 - Note for F2: the architect states `migrate.yml` waits for the production environment approval; in R-07 it ran without a pending approval. The plan must check the workflow and state the release order on facts.
+
+## Requirements stop (Gate A via roadmap) — 2026-11-29
+- Developer: per-person "Altri costi" need distinct adult and child prices; no "Costo indicativo" was ever entered (conversion stays defensive, no reminder); the estimate MUST be linked to the Budget (D12 → In, link defined by the team); date/season prices Out (D13); one PR (D15). Other proposals confirmed.
+- Standing authorization (this feature only): "ora vai via dritto fino in produzione" → the coordinator proceeds through Gate B, ready-to-release, Gate C, PR, merge to main (= production) and the additive migration without asking. Hooks, permission blocks and the never-commit rules (real guest data, secrets, `.env`) still apply; a destructive migration would still stop.
