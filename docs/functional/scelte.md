@@ -43,10 +43,15 @@ Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio
 
 - **A persona**: si moltiplica per gli adulti e per i bambini. I neonati non contano. Per i bambini potete scrivere un **Importo bambini**: vuoto vuol dire come gli adulti.
 - **Una volta sola**: una cifra unica, per esempio l'affitto della sala.
+- **A quantità**: un prezzo unitario moltiplicato per una quantità che scrivete voi. Per esempio, gli ospiti che arrivano solo al party: **Prezzo unitario** € 40 e **Quantità** 30 danno "Ospiti solo al party · 30 × € 40 = € 1.200". La quantità è un numero intero da 0 a 9999 e non dipende dal numero di persone: cambiando il numero per le stime, l'importo non cambia. Non c'è un Importo bambini.
 
 Non c'è un tipo preselezionato: dovete scegliere. Con **Contalo nel totale** acceso (il predefinito) il costo entra nel totale. Spento, diventa "Solo se lo vuoi" e resta fuori dal totale.
 
+Con "A quantità" compaiono sotto i campi la riga del calcolo, appena prezzo e quantità sono scritti, e la nota "Non cambia con il numero di persone.". Se la quantità è vuota o non è un intero da 0 a 9999, il messaggio è accanto al campo: "Scrivi la quantità, ad esempio 30." oppure "La quantità è un numero intero da 0 a 9999.". Cambiando tipo restano solo i campi del tipo scelto: il prezzo scritto resta, l'importo bambini e la quantità no.
+
 Potete inserire fino a 30 costi per location: il contatore ("3 di 30 costi") vi dice a che punto siete. Eliminare un costo non chiede conferma, ma niente è salvato finché non premete **Salva**. Se una riga ha un errore, il messaggio è accanto a quella riga, per esempio "Scrivi il nome del costo" o "Scegli come si paga".
+
+Se la pagina è rimasta aperta su una versione precedente dell'app e la location ha un costo "A quantità", il salvataggio si ferma con questo avviso: "Questa location ha costi «A quantità» che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova." Il foglio resta aperto con quanto avete scritto. Ricaricando la pagina perdete il testo nel foglio: se vi serve, copiatelo prima.
 
 ## Numero per le stime
 
@@ -68,22 +73,23 @@ Su ogni card di location c'è il **Totale stimato**, con il numero di persone e 
 
 - i prezzi a persona: adulti per il prezzo adulti, bambini per il prezzo bambini (o come gli adulti), neonati per il prezzo neonati (o gratis);
 - i costi "A persona" contati, per adulti e bambini;
-- i costi "Una volta sola" contati.
+- i costi "Una volta sola" contati;
+- i costi "A quantità" contati, come prezzo unitario × quantità: non dipendono dal numero di persone.
 
-Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850". La somma delle righe è il totale.
+Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" o "Ospiti solo al party · 30 × € 40 = € 1.200". La somma delle righe è il totale.
 
 Il totale può essere in uno di questi stati:
 
 - **Costi da inserire**: non c'è ancora né un prezzo né un costo. Chi può scrivere trova **Aggiungi i costi**.
-- **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti.
-- **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola". Se la location ha solo costi a persona, al posto di "€ 0" compare il messaggio. Con **Cambia** cambiate il numero.
+- **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti. Con persone, questo vale anche se i costi sono solo "A quantità" o "Una volta sola".
+- **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola" e "A quantità" contati. Se il totale è più di € 0 lo vedete, con il messaggio "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.". Se la location ha solo costi a persona, al posto di "€ 0" compare solo il messaggio. Con **Cambia** cambiate il numero.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
 ## Costi a confronto
 
-Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
+Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
 
-Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**.
+Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento.
 
 ## Location scartate, eliminate e costo indicativo
 
@@ -116,3 +122,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Ton
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Location: Costi (prezzo a persona, altri costi), numero per le stime, totale stimato, Costi a confronto, Confronta 2 con i costi; "Costo indicativo" sostituito |
+| 2026-11-29 | FEAT-2026-007 | Location: "A quantità" come terzo tipo di costo (prezzo unitario × quantità, da 0 a 9999); "Costi fissi" sostituisce "Una volta sola" in Costi a confronto; messaggio di 0 persone; avviso di pagina non aggiornata |

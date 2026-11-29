@@ -40,7 +40,7 @@ Una location scelta si può portare nel Budget come voce. Dalla sua card in Scel
 
 - **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
 - **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone". Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque.
+- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone". Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
 
 Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi nel Budget**, che apre la voce. Il Budget non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
 
@@ -77,3 +77,4 @@ Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo d
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Voce collegata a una location: Porta nel Budget, Vedi nel Budget, avviso di stima cambiata con Aggiorna il previsto, stati di location non più scelta o eliminata |
+| 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata" |
