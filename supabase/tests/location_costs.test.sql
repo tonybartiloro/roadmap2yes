@@ -5,7 +5,7 @@
 -- Budget link (uniform error, immutability, one live item, no write from Scelte), and old-code patches.
 -- Security matrix (7 roles) is T4's. All names are FAKE.
 begin;
-select plan(185);
+select plan(188);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -77,7 +77,7 @@ create temp table cc (n serial, label text, j jsonb, expected boolean);
 -- Items below are the exact `json` of each case (non-ASCII as \u escapes); the lists of 30/31 items and the
 -- 80/81 emoji names are built in SQL with the same content as the TS helpers (many(n), repeat).
 insert into cc (label, j, expected)
-select 'ts: ' || label, j::jsonb, case when label = 'amount written 1e2' then true else expected end
+select 'ts: ' || label, j::jsonb, expected
 from (values
   ('empty array', $j$[]$j$, true),
   ('per person with child amount', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500'))::text, true),
@@ -85,6 +85,7 @@ from (values
   ('one off', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'one_off'))::text, true),
   ('optional extra', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500', 'false'))::text, true),
   ('amount 0 is a price', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '0', '0'))::text, true),
+  ('amount written 1e2', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":1e2,"childAmountCents":null,"included":true}]$j$, true),
   ('amount at the cap 1e11', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar', 'per_person', '100000000000', '100000000000'))::text, true),
   ('id with lowercase hex letters', jsonb_build_array(pg_temp.it('abcdef01-0000-4000-8000-00000000000a', 'Open bar'))::text, true),
   ('two items, distinct ids', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"Open bar","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true},{"id":"00000000-0000-4000-8000-000000000002","name":"Fuochi","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true}]$j$, true),
@@ -128,9 +129,7 @@ from (values
   ('amount over the cap (1e11 + 1)', jsonb_build_array(pg_temp.it(p_amount => '100000000001'))::text, false),
   ('amount is a float 100.5', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":100.5,"childAmountCents":null,"included":true}]$j$, false),
   ('amount written 100.0', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":100.0,"childAmountCents":null,"included":true}]$j$, false),
-  -- sqlOnly in the TS list: jsonb normalises 1e2 to the number 100, so PostgreSQL cannot tell it from 100
-  -- and accepts it (expected true below); the app never sends it (JSON.parse gives the integer 100)
-  ('amount written 1e2', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"one_off","amountCents":1e2,"childAmountCents":null,"included":true}]$j$, false),
+  -- ('amount written 1e2' is a valid case: jsonb normalises it to the number 100, same as JSON.parse)
   ('amount is a string', jsonb_build_array(pg_temp.it(p_amount => '"100"'))::text, false),
   ('amount is null', jsonb_build_array(pg_temp.it(p_amount => 'null'))::text, false),
   ('amount is a boolean', jsonb_build_array(pg_temp.it(p_amount => 'true'))::text, false),
@@ -145,6 +144,10 @@ from (values
 ) as t (label, j, expected);
 select is(private.cost_items_ok(j), expected, 'cost_items_ok: ' || label) from cc order by n;
 select is(private.cost_items_ok(null), false, 'cost_items_ok: SQL null refused');
+-- castError cases of the TS list: the text is refused already at ::jsonb (never reaches the CHECK)
+select throws_ok($$select '[{"name":"a\u0000b"}]'::jsonb$$, '22P05', null, 'cost_items cast: name with U+0000');
+select throws_ok($$select '[{"name":"a\ud800b"}]'::jsonb$$, '22P02', null, 'cost_items cast: name with an unpaired high surrogate');
+select throws_ok($$select '[{"name":"a\udc00b"}]'::jsonb$$, '22P02', null, 'cost_items cast: name with an unpaired low surrogate');
 
 -- 2. Fixtures -----------------------------------------------------------------------------------
 select * from tests.make_wedding('lc1') \gset w1_
@@ -197,7 +200,7 @@ select lives_ok($t$select pg_temp.run($q$
   values ('{ll}', '{w1}', 'Villa Finta', 10000, 5000,
     '[{"id":"11111111-1111-4111-8111-111111111111","name":"Catering","kind":"per_person","amountCents":1000,"childAmountCents":null,"included":true}]')
 $q$)$t$, 'a partner inserts a location with prices and costs through the API');
-select id as oa from public.decision_options where title = 'Villa Finta' \gset
+select id as oa from public.decision_options where wedding_id = :'w1_wedding'::uuid and title = 'Villa Finta' \gset
 insert into ctx values ('oa', :'oa');
 select is((select price_adult_cents || '/' || price_child_cents || '/' || coalesce(price_infant_cents::text, 'null')
   from public.decision_options where id = :'oa'), '10000/5000/null', 'prices stored, infant price empty = null');
@@ -363,9 +366,9 @@ select is((select (payload ->> 'restored')::boolean from public.decision_events 
 
 -- 8. The chosen location and the Budget link (D12, AC10, AC12, QA-4) -----------------------------------
 insert into public.decision_options (decision_id, wedding_id, title) values (:'ll2'::uuid, :'w2_wedding'::uuid, 'Villa Altrui');
-select id as ow2 from public.decision_options where title = 'Villa Altrui' \gset
+select id as ow2 from public.decision_options where wedding_id = :'w2_wedding'::uuid and title = 'Villa Altrui' \gset
 update public.decision_options set status = 'chosen' where id = :'ow2'::uuid;
-select id as odate from public.decision_options where title = 'Data pulita' \gset
+select id as odate from public.decision_options where wedding_id = :'w1_wedding'::uuid and title = 'Data pulita' \gset
 update public.decision_options set status = 'chosen' where id = :'odate'::uuid;
 insert into public.budget_categories (wedding_id, name) values (:'w1_wedding'::uuid, 'Location') returning id as cat1 \gset
 insert into ctx values ('ow2', :'ow2'), ('odate', :'odate'), ('cat1', :'cat1');
@@ -406,7 +409,7 @@ select throws_ok($t$select pg_temp.run($q$
 select lives_ok($t$select pg_temp.run($q$
   insert into public.budget_items (wedding_id, category_id, description, planned_cents, location_option_id)
   values ('{w1}', '{cat1}', 'Location: Villa', 4200000, '{oa}')$q$)$t$, 'the partner links the chosen location');
-select id as it1 from public.budget_items where description = 'Location: Villa' \gset
+select id as it1 from public.budget_items where wedding_id = :'w1_wedding'::uuid and description = 'Location: Villa' \gset
 insert into ctx values ('it1', :'it1');
 select is((select location_option_id from public.budget_items where id = :'it1'::uuid), :'oa'::uuid, 'the link is stored');
 select throws_ok($t$select pg_temp.run($q$
@@ -425,7 +428,7 @@ select lives_ok($t$select pg_temp.run($q$
   values ('{w1}', '{cat1}', 'Location: di nuovo', 4300000, '{oa}')$q$)$t$, 'after deleting the item the location can be brought again');
 select throws_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = null where id = '{it1}'$q$)$t$,
   '23505', null, 'restoring the old item while another is live fails with 23505 (Annulla)');
-select id as it2 from public.budget_items where description = 'Location: di nuovo' \gset
+select id as it2 from public.budget_items where wedding_id = :'w1_wedding'::uuid and description = 'Location: di nuovo' \gset
 insert into ctx values ('it2', :'it2');
 select lives_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = now() where id = '{it2}'$q$)$t$, 'delete the second item');
 select lives_ok($t$select pg_temp.run($q$update public.budget_items set deleted_at = null where id = '{it1}'$q$)$t$,
@@ -492,22 +495,19 @@ insert into public.guests (id, wedding_id, first_name, category, deleted_at)
   select ('b3000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, :'w2_wedding'::uuid, 'Gone' || n, 'adult', now()
   from generate_series(1, 50) n;
 insert into public.rsvp_responses (id, wedding_id, status)
-  select g.id, g.wedding_id, case when substr(g.first_name, 1, 4) = 'Bulk' and right(g.first_name, 1) in ('0', '2', '4', '6', '8') then 'yes' else
-      case when substr(g.first_name, 1, 4) = 'Bulk' and right(g.first_name, 1) = '5' then 'no' else 'yes' end end
+  select g.id, g.wedding_id, 'yes'
   from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Gone%';
+-- every Bulk person answers: even n = yes, odd n = no
 insert into public.rsvp_responses (id, wedding_id, status)
   select g.id, g.wedding_id, case when substr(g.first_name, 5)::int % 2 = 0 then 'yes' else 'no' end
-  from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Bulk%' and substr(g.first_name, 5)::int % 5 in (0, 2, 4, 6, 8, 1, 3);
+  from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Bulk%';
 select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'guestList',
   '{"adult": 700, "child": 300, "infant": 200}'::jsonb, 'W2: 1200 live people counted, deleted ones excluded');
 select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'yes',
-  (select jsonb_build_object(
-    'adult', count(*) filter (where g.category = 'adult' and r.status = 'yes'),
-    'child', count(*) filter (where g.category = 'child' and r.status = 'yes'),
-    'infant', count(*) filter (where g.category = 'infant' and r.status = 'yes'))
-   from public.guests g join public.rsvp_responses r on r.id = g.id
-   where g.wedding_id = :'w2_wedding'::uuid and g.deleted_at is null),
-  'W2: the yes counts equal an independent count over more than 1000 rows');
+  -- by hand: even n in 1..700 = 350 adults, in 701..1000 = 150 children, in 1001..1200 = 100 infants;
+  -- the 50 deleted adults with a yes do not count
+  '{"adult": 350, "child": 150, "infant": 100}'::jsonb,
+  'W2: the yes counts match the hand-computed literal over more than 1000 rows');
 select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList' ->> 'adult', '3',
   'W1 is unaffected by W2 (isolation)');
 
