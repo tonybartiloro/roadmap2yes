@@ -841,6 +841,34 @@ describe("comparisonRows (AC17)", () => {
     expect(rows[3]!.cells[0]).toEqual(text("Gratis"));
     expect(rows[2]!.cells[1]).toEqual({ kind: "empty" });
     expect(rows[4]!.cells).toEqual([{ kind: "empty" }, { kind: "empty" }]);
+    // "Altri costi": one line per cost (DES-F7)
+    const withCosts = comparisonRows(
+      {
+        ...base,
+        costItems: [
+          ITEM,
+          {
+            ...ITEM,
+            id: "x",
+            name: "Sala",
+            kind: "one_off",
+            childAmountCents: null,
+            included: false,
+          },
+        ],
+      },
+      base,
+      "location",
+      null,
+    );
+    expect(withCosts[4]!.cells[0]).toEqual({
+      kind: "list",
+      tone: "plain",
+      items: [
+        "Open bar € 10 a persona (bambini € 5)",
+        "Sala € 10 una volta sola (solo se lo vuoi)",
+      ],
+    });
     expect(rows[6]!.cells).toEqual([
       { kind: "list", tone: "pro", items: ["Giardino"] },
       { kind: "empty" },

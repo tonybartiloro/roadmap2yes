@@ -9,12 +9,7 @@ import {
   ROME_TIME_ZONE,
   type PlainDate,
 } from "@/lib/dates/plain-date";
-import {
-  costItemsFromJson,
-  itemsSummary,
-  type CostItem,
-  type PerPersonPrices,
-} from "@/domain/location-costs";
+import { costItemsFromJson, type CostItem, type PerPersonPrices } from "@/domain/location-costs";
 import { formatEuro } from "@/lib/money";
 import type { Tables } from "@/lib/supabase/database.types";
 import { EVENT_FIELD_LABELS } from "./field-labels";
@@ -813,6 +808,16 @@ export function linkHost(link: string | null): string | null {
   }
 }
 
+/** "Open bar € 10 a persona (bambini € 5) (solo se lo vuoi)": one line of "Altri costi". */
+function costLine(item: CostItem): string {
+  const child =
+    item.kind === "per_person" && item.childAmountCents !== null
+      ? ` (bambini ${formatEuro(item.childAmountCents)})`
+      : "";
+  const how = item.kind === "one_off" ? "una volta sola" : "a persona";
+  return `${item.name} ${formatEuro(item.amountCents)} ${how}${child}${item.included ? "" : " (solo se lo vuoi)"}`;
+}
+
 /** Same rows for both options, key/value as in the cards (AC17). */
 export function comparisonRows(
   a: OptionView,
@@ -858,7 +863,12 @@ export function comparisonRows(
     add("Prezzo adulti", (o) => euro(o.pricePerPerson.adultCents, null, o));
     add("Prezzo bambini", (o) => euro(o.pricePerPerson.childCents, "Come gli adulti", o));
     add("Prezzo neonati", (o) => euro(o.pricePerPerson.infantCents, "Gratis", o));
-    add("Altri costi", (o) => textCell(o.costItems.length > 0 ? itemsSummary(o.costItems) : null));
+    // One cost per line (DES-F7): the narrow column cannot hold a run-on sentence.
+    add("Altri costi", (o) =>
+      o.costItems.length > 0
+        ? { kind: "list", tone: "plain", items: o.costItems.map(costLine) }
+        : EMPTY,
+    );
     add("Link", (o) => {
       const host = linkHost(o.link);
       return host && o.link ? { kind: "link", href: o.link, text: host } : EMPTY;
