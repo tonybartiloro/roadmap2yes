@@ -263,10 +263,10 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
     const costs = view.locationCosts;
     if (!costs) return null;
     const link = costs.links.find((l) => l.locationOptionId === option.id) ?? null;
-    const other = costs.links.find((l) => l.locationOptionId !== option.id);
-    const otherTitle = other
-      ? (view.options.find((o) => o.id === other.locationOptionId)?.title ?? null)
-      : null;
+    // The reminder names the other live item by ITS description: its location may be deleted (AC12).
+    const other = costs.links.find(
+      (l) => l.locationOptionId !== option.id && l.status !== "cancelled",
+    );
     return (
       <div className="flex flex-col gap-3">
         <BudgetLinkControl
@@ -279,7 +279,7 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           link={link}
           context={costs.context}
           categories={costs.categories}
-          otherLocationTitle={otherTitle}
+          otherItemDescription={other?.description ?? null}
           partnerName={view.partnerName}
         />
         {link ? (

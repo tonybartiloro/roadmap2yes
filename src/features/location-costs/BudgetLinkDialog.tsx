@@ -44,7 +44,7 @@ export function BudgetLinkDialog({
   items,
   context,
   categories,
-  otherLocationTitle,
+  otherItemDescription,
   partnerName,
   onBrought,
 }: {
@@ -57,8 +57,8 @@ export function BudgetLinkDialog({
   items: readonly CostItem[];
   context: EstimateContext;
   categories: readonly LiveCategory[];
-  /** Title of another location that already has a live Budget item, for the reminder. */
-  otherLocationTitle: string | null;
+  /** Description of another live item from a location, for the reminder. */
+  otherItemDescription: string | null;
   partnerName: string;
   /** The item exists now (also when someone else created it first). */
   onBrought: (item: BroughtItem | null) => void;
@@ -164,10 +164,9 @@ export function BudgetLinkDialog({
           ) : null}
           {incomplete ? <p role="status">Incompleta: manca il prezzo a persona</p> : null}
         </div>
-        {otherLocationTitle ? (
+        {otherItemDescription ? (
           <p className="break-words">
-            Hai già «Location: {otherLocationTitle}» nel Budget: annullala dal Budget se non serve
-            più.
+            Hai già «{otherItemDescription}» nel Budget: annullala dal Budget se non serve più.
           </p>
         ) : null}
         {error ? (

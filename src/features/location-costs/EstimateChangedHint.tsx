@@ -27,9 +27,9 @@ export interface HintItem {
   version: number;
   status: "planned" | "agreed" | "cancelled";
   plannedCents: number;
-  /** For the conflict dialog of the Budget ("mine" side). */
-  description?: string;
-  agreedCents?: number | null;
+  /** Both are the item's own values: the Budget's conflict dialog ("mine" side) must not invent a diff. */
+  description: string;
+  agreedCents: number | null;
 }
 
 export interface HintOption {

@@ -513,7 +513,7 @@ describe("budget data: linked location items", () => {
     });
     expect(brought.ok).toBe(true);
 
-    const s = await loadBudget(db(), me());
+    const s = await loadBudget(db(), { ...me(), withLinkedLocations: true });
     const linked = s.items.find((i) => i.locationOptionId === optionId)!;
     expect(linked).toMatchObject({ description: "Location: Villa Bella", plannedCents: 123_400 });
     expect(s.linkedLocations).toEqual([
@@ -534,13 +534,79 @@ describe("budget data: linked location items", () => {
       expectedVersion: (await locationView()).version,
     });
     expect(reopened.ok).toBe(true);
-    expect((await loadBudget(db(), me())).linkedLocations?.[0]?.status).toBe("candidate");
+    expect(
+      (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedLocations?.[0]?.status,
+    ).toBe("candidate");
     // deleted: still readable, with `deletedAt`
     const opt = (await locationView()).options.find((o) => o.id === optionId)!;
     await removeOption(db(), wedding.founder.id, { optionId, version: opt.version });
-    const after = await loadBudget(db(), me());
+    const after = await loadBudget(db(), { ...me(), withLinkedLocations: true });
     expect(after.linkedLocations?.[0]?.deletedAt).not.toBeNull();
     expect(after.items.find((i) => i.id === linked.id)).toBeDefined();
+  }, 60_000);
+
+  it("the location data is opt-in (REV-35) and 'Annulla' of a removed linked item says the location is already there (REV-33)", async () => {
+    const detail = await locationView();
+    const added = await addOption(db(), {
+      decisionId: detail.id,
+      option: {
+        title: "Casale",
+        comune: null,
+        link: null,
+        notes: null,
+        pros: [],
+        cons: [],
+        pricePerPerson: { adultCents: null, childCents: null, infantCents: null },
+        costItems: [
+          {
+            id: "6f0c0000-0000-4000-8000-0000000000aa",
+            name: "Sala",
+            kind: "one_off",
+            amountCents: 50_000,
+            childAmountCents: null,
+            included: true,
+          },
+        ],
+      },
+    });
+    if (!added.ok) throw new Error("addOption failed");
+    const optionId = added.data.optionId;
+    const fresh = await locationView();
+    const chosen = await chooseOption(db(), wedding.founder.id, {
+      decisionId: fresh.id,
+      optionId,
+      expectedVersion: fresh.version,
+    });
+    expect(chosen.ok).toBe(true);
+    const bring = () =>
+      bringToBudget(db(), { optionId, description: "Location: Casale", plannedCents: 50_000 });
+    const first = await bring();
+    if (!first.ok) throw new Error(`bring failed: ${first.message}`);
+
+    // the overview and Home do not load the locations; only the category page asks for them
+    const plain = await loadBudget(db(), me());
+    expect(plain.items.some((i) => i.locationOptionId === optionId)).toBe(true);
+    expect(plain.linkedLocations).toBeUndefined();
+    expect(
+      (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedLocations,
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ id: optionId })]));
+
+    const removed = await removeItem(db(), wedding.founder.id, {
+      itemId: first.data.itemId,
+      version: first.data.version,
+    });
+    if (!removed.ok) throw new Error("removeItem failed");
+    expect((await bring()).ok).toBe(true);
+    expect(
+      await restoreItem(db(), wedding.founder.id, {
+        itemId: first.data.itemId,
+        version: removed.data.version,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "already_linked",
+      message: "Questa location è già nel Budget con un'altra voce.",
+    });
   }, 60_000);
 
   it("updateItemPlanned writes only the planned amount; a stale write is a conflict in updateItem's shape", async () => {

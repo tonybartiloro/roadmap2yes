@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
-import { loadLinkedLocations } from "@/features/location-costs/data";
+import { loadLinkedLocations } from "@/features/location-costs/reads";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -103,7 +103,7 @@ async function loadPartners(db: Db): Promise<PartnerRow[]> {
  */
 export async function loadBudget(
   db: Db,
-  context: { userId: string; seedMissing?: boolean },
+  context: { userId: string; seedMissing?: boolean; withLinkedLocations?: boolean },
 ): Promise<BudgetSnapshot> {
   const weddingId = await currentWeddingId(db);
   if (context.seedMissing) await seedFor(db, weddingId);
@@ -118,8 +118,12 @@ export async function loadBudget(
   // The locations behind linked items (FEAT-2026-006): read only when an item is linked, so a
   // Budget without links, or on the old schema, costs nothing more.
   const optionIds = itemRows.flatMap((i) => (i.location_option_id ? [i.location_option_id] : []));
+  // Opt-in: only the category page shows the notice, so the overview and Home never pay for it
+  // (and never fail because of it).
   const linked =
-    optionIds.length > 0 ? await loadLinkedLocations(db, weddingId, optionIds) : undefined;
+    context.withLinkedLocations && optionIds.length > 0
+      ? await loadLinkedLocations(db, weddingId, optionIds)
+      : undefined;
   return buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),

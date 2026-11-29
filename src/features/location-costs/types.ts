@@ -43,6 +43,9 @@ export interface BudgetLink {
   readonly id: string;
   readonly version: number;
   readonly status: "planned" | "agreed" | "cancelled";
+  /** The item's own description and agreed amount: the Budget's conflict dialog shows them. */
+  readonly description: string;
+  readonly agreedCents: number | null;
   readonly plannedCents: number;
   readonly categoryId: string;
   readonly locationOptionId: string;

@@ -89,7 +89,16 @@ export function mapDbError(error: { code?: string; message?: string } | null | u
   if (error.code === "42501") return { code: "forbidden", message: ERROR_MESSAGES["forbidden"]! };
   // Check constraint (amount range, name length): the forms already say why, this is the net.
   if (error.code === "23514") return { code: "invalid_amount", message: MONEY_ERROR_MESSAGE };
-  if (error.code === "23505") return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
+  if (error.code === "23505") {
+    // Undo of a removed linked item while its location already has another live one (AC12).
+    if ((error.message ?? "").includes("budget_items_one_per_location")) {
+      return {
+        code: "already_linked",
+        message: "Questa location è già nel Budget con un'altra voce.",
+      };
+    }
+    return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
+  }
   const code = (error.message ?? "").trim();
   const text = ERROR_MESSAGES[code];
   if (text) return { code, message: text };

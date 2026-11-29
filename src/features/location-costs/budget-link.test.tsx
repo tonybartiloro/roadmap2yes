@@ -89,7 +89,7 @@ function control(
       link={over.link ?? null}
       context={over.context ?? ctx()}
       categories={over.categories ?? CATEGORIES}
-      otherLocationTitle={over.other ?? null}
+      otherItemDescription={over.other ?? null}
       partnerName="Jessica"
     />,
   );
@@ -177,7 +177,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
 
   it("reminds the other location already in the Budget", async () => {
     const user = userEvent.setup();
-    control({ other: "Villa Y" });
+    control({ other: "Location: Villa Y" });
     await user.click(bring());
     expect(
       within(dialog()).getByText(
@@ -271,12 +271,27 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
   });
 
+  it("after 'Porta' the focus goes to 'Vedi nel Budget', not to the page top (REV-34)", async () => {
+    const user = userEvent.setup();
+    mocks.bringToBudgetAction.mockResolvedValue({
+      ok: true,
+      data: { itemId: "i", categoryId: "cat-a", version: 1 },
+    });
+    control();
+    await user.click(bring());
+    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    const link = await screen.findByRole("link", { name: "Vedi nel Budget" });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+
   it("an existing link: 'È nel Budget' and 'Vedi nel Budget', no Porta (AC10, AC12)", () => {
     control({
       link: {
         id: "item",
         version: 2,
         status: "planned",
+        description: "Location: Villa Bella",
+        agreedCents: null,
         plannedCents: 800_000,
         categoryId: "cat-loc",
         locationOptionId: OPTION_ID,
@@ -394,6 +409,10 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     const conflict = await screen.findByRole("alertdialog");
     expect(within(conflict).getByText(/Jessica ha modificato questo elemento/)).toBeTruthy();
     expect(mocks.toast.error).not.toHaveBeenCalled();
+    // only the planned amount differs: no invented row about the description (REV-31)
+    await user.click(within(conflict).getByRole("button", { name: "Vedi cosa è cambiato" }));
+    expect(within(conflict).getByText("Importo previsto")).toBeTruthy();
+    expect(within(conflict).queryByText("Descrizione")).toBeNull();
     await user.click(within(conflict).getByRole("button", { name: "Salva comunque" }));
     await waitFor(() =>
       expect(mocks.updatePlannedFromEstimateAction).toHaveBeenLastCalledWith({
@@ -468,7 +487,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
   });
 
   it.each([
-    ["chosen", { status: "discarded" as const }, "La location collegata non è più scelta"],
+    ["discarded", { status: "discarded" as const }, "La location collegata non è più scelta"],
     ["candidate", { status: "candidate" as const }, "La location collegata non è più scelta"],
     ["deleted", { deletedAt: "2026-11-29T10:00:00Z" }, "La location collegata è stata eliminata"],
   ])("Budget, location %s: the state text and no 'Aggiorna'", (_n, option, text) => {
