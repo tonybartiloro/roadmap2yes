@@ -84,7 +84,13 @@ export const schemas = {
     option: optionInputSchema,
     scenario: scenarioInputSchema.nullable().optional(),
   }),
-  updateOption: z.object({ optionId: uuid, version, option: optionInputSchema }),
+  updateOption: z.object({
+    optionId: uuid,
+    version,
+    option: optionInputSchema,
+    // BR2 handshake: true when the sheet has seen a `per_unit` cost (start list or conflict row).
+    unitCostsSeen: z.boolean().default(false),
+  }),
   updateScenario: z.object({
     scenarioId: uuid,
     version,

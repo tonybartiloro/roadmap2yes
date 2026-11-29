@@ -29,6 +29,12 @@ import {
   type EstimateSetting,
   type People,
   type PerPersonPrices,
+  type PerUnitCostItem,
+  type PersonCostItem,
+  fixedCents,
+  itemText,
+  toStoredItems,
+  NO_PEOPLE_MESSAGE,
 } from "./index";
 
 const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
@@ -43,7 +49,7 @@ const people = (adults: number, children = 0, infants = 0): People => ({
   infants,
 });
 let seq = 0;
-const cost = (over: Partial<CostItem> = {}): CostItem => {
+const cost = (over: Partial<PersonCostItem> = {}): CostItem => {
   seq += 1;
   return {
     id: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
@@ -54,6 +60,19 @@ const cost = (over: Partial<CostItem> = {}): CostItem => {
     included: true,
     ...over,
   };
+};
+const unitCost = (quantity: number, amountCents: number, over: Partial<PerUnitCostItem> = {}) => {
+  seq += 1;
+  return {
+    id: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+    name: `Unità ${seq}`,
+    kind: "per_unit",
+    amountCents,
+    childAmountCents: null,
+    quantity,
+    included: true,
+    ...over,
+  } satisfies PerUnitCostItem;
 };
 
 /** Naive reference written straight from AC4: no lines, no states, plain bigint. */
@@ -69,7 +88,9 @@ function reference(p: PerPersonPrices, items: readonly CostItem[], n: People) {
     const v =
       it.kind === "one_off"
         ? BigInt(it.amountCents)
-        : A * BigInt(it.amountCents) + C * BigInt(it.childAmountCents ?? it.amountCents);
+        : it.kind === "per_unit"
+          ? BigInt(it.quantity) * BigInt(it.amountCents)
+          : A * BigInt(it.amountCents) + C * BigInt(it.childAmountCents ?? it.amountCents);
     if (it.included) counted += v;
     else extras += v;
   }
@@ -291,13 +312,24 @@ describe("sortByEstimate (AC9)", () => {
 
   it("with 0 people a per-person-only location is not ranked first as € 0 (DES-F3)", () => {
     const none = people(0);
-    const perPerson = entry("per-person", estimate(prices(9500), [cost({ kind: "per_person", amountCents: 1000 })], none));
+    const perPerson = entry(
+      "per-person",
+      estimate(prices(9500), [cost({ kind: "per_person", amountCents: 1000 })], none),
+    );
     const oneOff = entry("one-off", estimate(prices(9500), [cost({ amountCents: 200000 })], none));
-    const dearer = entry("one-off-dear", estimate(prices(9500), [cost({ amountCents: 300000 })], none));
+    const dearer = entry(
+      "one-off-dear",
+      estimate(prices(9500), [cost({ amountCents: 300000 })], none),
+    );
     expect(perPerson.estimate.state).toBe("no_people");
     expect(hasTotal(perPerson.estimate)).toBe(false);
     expect(hasTotal(oneOff.estimate)).toBe(true);
-    expect(sortByEstimate([perPerson, dearer, oneOff, empty("e")]).map((x) => x.name)).toEqual(["one-off", "one-off-dear", "per-person", "e"]);
+    expect(sortByEstimate([perPerson, dearer, oneOff, empty("e")]).map((x) => x.name)).toEqual([
+      "one-off",
+      "one-off-dear",
+      "per-person",
+      "e",
+    ]);
   });
 
   it("hasTotal by state", () => {
@@ -400,7 +432,16 @@ describe("people (D1, D2, BR3, BR5)", () => {
 describe("cost_items validation (QA-10, shared cases)", () => {
   const jsCases = COST_ITEMS_CASES.filter((c) => !c.sqlOnly);
   it.each(jsCases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    expect(validateCostItems(JSON.parse(c.json)).ok).toBe(c.valid);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(c.json);
+    } catch (error) {
+      // `0030`, `+5`: not JSON at all, so PG refuses them already at the cast (castError).
+      expect(c.castError).toBe(true);
+      expect(error).toBeInstanceOf(SyntaxError);
+      return;
+    }
+    expect(validateCostItems(parsed).ok).toBe(c.valid);
   });
 
   it("has valid and invalid cases, with unique names", () => {
@@ -534,7 +575,11 @@ describe("text (AC5, AC13)", () => {
     for (const l of est.lines) expect(rawLineText(l)).toMatch(/€ \d/);
     expect(rawLineText(est.lines[0]!)).not.toContain("€ ");
     expect(rawLineText(est.lines[0]!)).toBe(`80 adulti × €${NBSP}95 = €${NBSP}7.600`);
-    expect(rawWithExtrasText(estimate(prices(1), [cost({ included: false, amountCents: 5 })], people(1)))).toBe(`Con gli extra a scelta: €${NBSP}0,06`);
+    expect(
+      rawWithExtrasText(
+        estimate(prices(1), [cost({ included: false, amountCents: 5 })], people(1)),
+      ),
+    ).toBe(`Con gli extra a scelta: €${NBSP}0,06`);
     expect(rawPricesSummary(prices(9500))).not.toContain("€ ");
     expect(rawItemsSummary([cost({ amountCents: 5 })])).not.toContain("€ ");
   });
@@ -627,3 +672,203 @@ describe("text (AC5, AC13)", () => {
     expect(itemsSummary([sala])).toBe("1 costo: Affitto sala € 2.000 una volta sola");
   });
 });
+
+describe("per_unit costs (FEAT-2026-007: AC2-AC6, AC8, AC10, BR1, BR3)", () => {
+  const plain = (s: string): string => s.replaceAll(NBSP, " ");
+  const party = unitCost(30, 4000, { name: "Ospiti solo al party" });
+
+  it("30 x € 40 = 120000n, whatever the people (BR3)", () => {
+    for (const n of [people(0), people(1), people(80, 10, 2), people(5000, 5000, 5000)]) {
+      const e = estimate(NO_PRICES, [party], n);
+      expect(e.total).toBe(120000n);
+      expect(e.lines[0]).toMatchObject({
+        kind: "per_unit",
+        parts: [{ who: "units", count: 30, unitCents: 4000 }],
+        cents: 120000n,
+      });
+    }
+  });
+
+  it("quantity 0 and unit price 0 are € 0, not an error", () => {
+    expect(estimate(NO_PRICES, [unitCost(0, 4000)], people(1)).total).toBe(0n);
+    expect(estimate(NO_PRICES, [unitCost(30, 0)], people(1)).total).toBe(0n);
+  });
+
+  it("switched off: outside the total, inside withExtras", () => {
+    const off = { ...party, included: false };
+    const e = estimate(prices(9500), [off], people(10));
+    expect(e.total).toBe(95000n);
+    expect(e.withExtras).toBe(95000n + 120000n);
+    expect(e.excluded).toHaveLength(1);
+    expect(e.excluded[0]).toMatchObject({ kind: "per_unit", optional: true, cents: 120000n });
+  });
+
+  it("changing the number of people changes only the per-person rows (row text is equal)", () => {
+    const a = estimate(prices(9500), [party], people(10));
+    const b = estimate(prices(9500), [party], people(200, 4, 1));
+    const row = (e: Estimate) => lineTextPlain(e.lines.find((l) => l.kind === "per_unit")!);
+    expect(row(a)).toBe(row(b));
+    expect(a.total - 10n * 9500n).toBe(b.total - 204n * 9500n);
+  });
+
+  it("state table: people x adult price x kind of cost, also at € 0 (QA-5)", () => {
+    const kinds = {
+      counted: (cents: number) => ({
+        items: [unitCost(30, cents)],
+        total: BigInt(30 * cents),
+        extras: null,
+      }),
+      off: (cents: number) => ({
+        items: [unitCost(30, cents, { included: false })],
+        total: 0n,
+        extras: BigInt(30 * cents),
+      }),
+      oneOff: (cents: number) => ({
+        items: [cost({ amountCents: cents })],
+        total: BigInt(cents),
+        extras: null,
+      }),
+    };
+    for (const n of [people(0), people(10)]) {
+      for (const adult of [9500, null]) {
+        for (const make of Object.values(kinds)) {
+          for (const cents of [4000, 0]) {
+            const { items, total, extras } = make(cents);
+            const e = estimate(prices(adult), items, n);
+            const priced = adult !== null && n.adults > 0 ? BigInt(adult * n.adults) : 0n;
+            const expectedState =
+              n.adults === 0 ? "no_people" : adult === null ? "incomplete" : "complete";
+            expect(e.state).toBe(expectedState);
+            expect(e.total).toBe(priced + total);
+            expect(e.withExtras).toBe(extras === null ? null : priced + total + extras);
+            expect(sumLines(e)).toBe(e.total);
+            expect(hasTotal(e)).toBe(expectedState !== "no_people" || e.total > 0n);
+          }
+        }
+      }
+    }
+  });
+
+  it("with 0 people a counted per-unit cost > € 0 is a figure; at € 0 it is not", () => {
+    expect(hasTotal(estimate(prices(9500), [party], people(0)))).toBe(true);
+    expect(hasTotal(estimate(prices(9500), [unitCost(0, 4000)], people(0)))).toBe(false);
+    expect(hasTotal(estimate(NO_PRICES, [party], null))).toBe(false);
+    expect(estimate(NO_PRICES, [party], null).state).toBe("unavailable");
+  });
+
+  it("30 x 9999 x 1e11 is exact beyond 2^53 (literal)", () => {
+    const items = Array.from({ length: 30 }, () => unitCost(9999, 100_000_000_000));
+    const e = estimate(NO_PRICES, items, people(0));
+    // 30 * 9999 * 1e11 = 29997000000000000 (> 2^53 = 9007199254740992)
+    expect(e.total).toBe(29_997_000_000_000_000n);
+    expect(formatEuroBig(e.total)).toBe(`€${NBSP}299.970.000.000.000`);
+  });
+
+  it("fixedCents sums counted one-off and per-unit rows only", () => {
+    const e = estimate(
+      prices(9500),
+      [
+        party,
+        cost({ amountCents: 200000 }),
+        cost({ kind: "per_person", amountCents: 1000 }),
+        unitCost(2, 100, { included: false }),
+      ],
+      people(10),
+    );
+    expect(fixedCents(e)).toBe(320000n);
+    expect(fixedCents(estimate(prices(9500), [], people(10)))).toBe(0n);
+  });
+
+  it("calculation rows follow the design copy, with U+00A0 after the euro sign", () => {
+    const e = estimate(
+      prices(9500),
+      [party, { ...party, included: false, name: "Extra" }],
+      people(1),
+    );
+    expect(plain(rawLineText(e.lines[1]!))).toBe("Ospiti solo al party · 30 × € 40 = € 1.200");
+    expect(rawLineText(e.lines[1]!)).toBe(`Ospiti solo al party · 30 × €${NBSP}40 = €${NBSP}1.200`);
+    expect(plain(rawLineText(e.excluded[0]!))).toBe(
+      "Extra · solo se lo vuoi · 30 × € 40 = € 1.200",
+    );
+    const edge = (q: number, c: number, name = "X") =>
+      plain(rawLineText(estimate(NO_PRICES, [unitCost(q, c, { name })], people(1)).lines[0]!));
+    expect(edge(1, 4000)).toBe("X · 1 × € 40 = € 40");
+    expect(edge(0, 4000)).toBe("X · 0 × € 40 = € 0");
+    expect(edge(30, 0)).toBe("X · 30 × € 0 = € 0");
+    expect(edge(9999, 100_000_000_000)).toBe("X · 9.999 × € 1.000.000.000 = € 9.999.000.000.000");
+  });
+
+  it("with 0 people the per-unit row is still a full calculation row", () => {
+    const e = estimate(NO_PRICES, [party], people(0));
+    expect(plain(rawLineText(e.lines[0]!))).toBe("Ospiti solo al party · 30 × € 40 = € 1.200");
+  });
+
+  it("one helper for the conflict summary and Confronta 2 (DES-3, AC6, AC8)", () => {
+    const off = { ...party, included: false };
+    expect(plain(itemText(party))).toBe("Ospiti solo al party 30 × € 40");
+    expect(plain(itemText(party, "compare"))).toBe("Ospiti solo al party · 30 × € 40");
+    expect(plain(itemText(off))).toBe("Ospiti solo al party 30 × € 40 (solo se lo vuoi)");
+    expect(plain(itemText(off, "compare"))).toBe(
+      "Ospiti solo al party · 30 × € 40 (solo se lo vuoi)",
+    );
+    expect(itemText(party)).toContain(`€${NBSP}40`);
+    const openBar = cost({
+      name: "Open bar",
+      kind: "per_person",
+      amountCents: 1000,
+      childAmountCents: 500,
+    });
+    const sala = cost({ name: "Affitto sala", amountCents: 200000 });
+    expect(plain(rawItemsSummary([openBar, party, sala]))).toBe(
+      "3 costi: Open bar € 10 a persona (bambini € 5), Ospiti solo al party 30 × € 40, Affitto sala € 2.000 una volta sola",
+    );
+    expect(plain(itemText(openBar, "compare"))).toBe("Open bar € 10 a persona (bambini € 5)");
+  });
+
+  it("0-people message is the design copy", () => {
+    expect(NO_PEOPLE_MESSAGE).toBe(
+      "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.",
+    );
+  });
+
+  it("toStoredItems writes the exact keys of each kind (AC2, AC10)", () => {
+    const openBar = cost({ kind: "per_person", amountCents: 1000, childAmountCents: 500 });
+    const sala = cost({ amountCents: 200000 });
+    const stored = toStoredItems([openBar, sala, party]);
+    expect(Object.keys(stored[0]!).sort()).toEqual(
+      ["amountCents", "childAmountCents", "id", "included", "kind", "name"].sort(),
+    );
+    expect(Object.keys(stored[1]!)).toHaveLength(6);
+    expect(stored[2]).toEqual({ ...party, childAmountCents: null, quantity: 30 });
+    expect(Object.keys(stored[2]!)).toHaveLength(7);
+    // What we write is what we accept back, unchanged.
+    expect(validateCostItems(JSON.parse(JSON.stringify(stored)))).toEqual({
+      ok: true,
+      items: [openBar, sala, party],
+    });
+  });
+
+  it("old kinds with quantity null are normalised to six keys on read", () => {
+    const raw = { ...cost({ name: "Fuochi" }), quantity: null };
+    const read = costItemsFromJson([raw]);
+    expect(Object.keys(read[0]!)).toHaveLength(6);
+    expect(read[0]).toMatchObject({ name: "Fuochi", kind: "one_off" });
+    expect(costItemsFromJson([{ ...raw, quantity: 5 }])).toEqual([]);
+  });
+
+  it("the tolerant reader keeps per-unit costs and drops invalid ones", () => {
+    const bad = { ...party, id: "00000000-0000-4000-8000-0000000000ff", quantity: 10000 };
+    expect(costItemsFromJson([party, bad])).toEqual([party]);
+  });
+
+  it("estimateChanged follows a per-unit price or quantity change (AC7)", () => {
+    const e1 = estimate(prices(0), [party], people(1));
+    expect(estimateChanged(item1(120000), e1)).toBe(false);
+    const e2 = estimate(prices(0), [{ ...party, quantity: 31 }], people(1));
+    expect(estimateChanged(item1(120000), e2)).toBe(true);
+  });
+});
+
+const lineTextPlain = (l: Parameters<typeof rawLineText>[0]): string =>
+  rawLineText(l).replaceAll(NBSP, " ");
+const item1 = (plannedCents: number) => ({ status: "planned", plannedCents }) as const;

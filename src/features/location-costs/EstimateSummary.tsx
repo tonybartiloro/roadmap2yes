@@ -6,6 +6,7 @@ import {
   estimate as estimateOf,
   forPeopleText,
   hasTotal,
+  NO_PEOPLE_MESSAGE,
   resolvePeople,
   SOURCE_TEXT,
   withExtrasText,
@@ -156,12 +157,7 @@ export function EstimateSummary({
           </p>
         ) : null}
         {legacy ? null : state === "no_people" ? (
-          <PeopleChange
-            context={context}
-            resolved={resolved}
-            text="Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola."
-            {...names}
-          />
+          <PeopleChange context={context} resolved={resolved} text={NO_PEOPLE_MESSAGE} {...names} />
         ) : (
           <PeopleChange context={context} resolved={resolved} showSource {...names} />
         )}

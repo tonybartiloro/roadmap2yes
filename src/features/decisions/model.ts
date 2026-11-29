@@ -9,7 +9,12 @@ import {
   ROME_TIME_ZONE,
   type PlainDate,
 } from "@/lib/dates/plain-date";
-import { costItemsFromJson, type CostItem, type PerPersonPrices } from "@/domain/location-costs";
+import {
+  costItemsFromJson,
+  itemText,
+  type CostItem,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
 import { formatEuro } from "@/lib/money";
 import type { Tables } from "@/lib/supabase/database.types";
 import { EVENT_FIELD_LABELS } from "./field-labels";
@@ -65,6 +70,8 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   not_a_date_option: "Questa opzione non è una data.",
   no_date_decision: "La scelta della data non esiste ancora.",
   forbidden: "Non puoi modificare le scelte.",
+  cost_items_outdated:
+    "Questa location ha costi «A quantità» che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.",
   costs_location_only: "I costi si possono inserire solo per le location.",
   option_deleted: "Questa opzione è stata eliminata: rimettila tra le opzioni per modificarla.",
 };
@@ -810,12 +817,7 @@ export function linkHost(link: string | null): string | null {
 
 /** "Open bar € 10 a persona (bambini € 5) (solo se lo vuoi)": one line of "Altri costi". */
 function costLine(item: CostItem): string {
-  const child =
-    item.kind === "per_person" && item.childAmountCents !== null
-      ? ` (bambini ${formatEuro(item.childAmountCents)})`
-      : "";
-  const how = item.kind === "one_off" ? "una volta sola" : "a persona";
-  return `${item.name} ${formatEuro(item.amountCents)} ${how}${child}${item.included ? "" : " (solo se lo vuoi)"}`;
+  return itemText(item, "compare");
 }
 
 /** Same rows for both options, key/value as in the cards (AC17). */

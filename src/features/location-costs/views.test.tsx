@@ -38,11 +38,17 @@ vi.stubGlobal(
   },
 );
 
-import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
+import type {
+  CostItem,
+  PersonCostItem,
+  PerPersonPrices,
+  PerUnitCostItem,
+} from "@/domain/location-costs";
 import { CompareOptions } from "@/features/decisions/CompareOptions";
 import { DecisionDetail } from "@/features/decisions/DecisionDetail";
 import { OptionCard } from "@/features/decisions/OptionCard";
 import type { DecisionDetailView, OptionView } from "@/features/decisions/types";
+import { NBSP } from "@/lib/money";
 import { CostCompare } from "./CostCompare";
 import { EstimateSummary } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
@@ -72,10 +78,22 @@ function ctx(overrides: Partial<EstimateContext> = {}): EstimateContext {
   };
 }
 
-const item = (over: Partial<CostItem> & Pick<CostItem, "id" | "name">): CostItem => ({
+const item = (
+  over: Partial<PersonCostItem> & Pick<PersonCostItem, "id" | "name">,
+): PersonCostItem => ({
   kind: "one_off",
   amountCents: 0,
   childAmountCents: null,
+  included: true,
+  ...over,
+});
+const unit = (
+  over: Partial<PerUnitCostItem> & Pick<PerUnitCostItem, "id" | "name">,
+): PerUnitCostItem => ({
+  kind: "per_unit",
+  amountCents: 4000,
+  childAmountCents: null,
+  quantity: 30,
   included: true,
   ...over,
 });
@@ -138,11 +156,51 @@ describe("EstimateSummary states", () => {
     summary(adults(95), [HALL], zero);
     expect(
       screen.getByText(
-        "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.",
+        "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.",
       ),
     ).toBeTruthy();
     expect(headline()).toBe("Totale stimato € 2.000");
     expect(screen.getByRole("button", { name: /Cambia/ })).toBeTruthy();
+  });
+
+  it("no_people with an 'A quantità' cost: its total and the new message, nothing per person", () => {
+    const zero = ctx({
+      counts: { guestList: ZERO, yes: ZERO },
+      setting: {
+        source: "guest_list",
+        manualAdults: null,
+        manualChildren: null,
+        manualInfants: null,
+        updatedBy: null,
+      },
+    });
+    summary(adults(95), [unit({ id: "party", name: "Ospiti solo al party" })], zero);
+    expect(headline()).toBe("Totale stimato € 1.200");
+    expect(screen.getByText(/contano solo i costi che non dipendono dal numero/)).toBeTruthy();
+    expect(screen.queryByText(/per 0 persone/)).toBeNull();
+  });
+
+  it("only 'A quantità' costs without the adult price are 'Incompleta', with people", () => {
+    summary(NO_PRICES, [unit({ id: "party", name: "Ospiti solo al party" })]);
+    expect(screen.getByText("Incompleta: manca il prezzo a persona")).toBeTruthy();
+  });
+
+  it("an 'A quantità' amount does not change with the number of people", () => {
+    const party = unit({ id: "party", name: "Ospiti solo al party" });
+    summary(adults(95), [party]);
+    expect(headline()).toBe("Totale stimato € 9.750"); // 90 × 95 + 1.200
+    cleanup();
+    summary(
+      adults(95),
+      [party],
+      ctx({
+        counts: {
+          guestList: { adult: 10, child: 0, infant: 0 },
+          yes: { adult: 10, child: 0, infant: 0 },
+        },
+      }),
+    );
+    expect(headline()).toBe("Totale stimato € 2.150"); // 10 × 95 + 1.200
   });
 
   it("no_people without a one-off cost: the message, never '€ 0' nor 'per 0 persone'", () => {
@@ -287,6 +345,25 @@ describe("CostBreakdown", () => {
     // 7.600 + 950 + 850 + 2.000 = 11.400, extras apart
     expect(within(details).getByText("Totale stimato € 11.400")).toBeTruthy();
     expect(text.indexOf("Totale stimato")).toBeLessThan(text.indexOf("Fuochi"));
+  });
+
+  it("an 'A quantità' row reads 'nome · 30 × € 40 = € 1.200', optional and 0 included", () => {
+    const prices: PerPersonPrices = { adultCents: 9500, childCents: null, infantCents: null };
+    summary(prices, [
+      unit({ id: "party", name: "Ospiti solo al party" }),
+      unit({ id: "off", name: "Navetta", included: false, quantity: 1 }),
+      unit({ id: "zero", name: "Gadget", quantity: 0 }),
+    ]);
+    const details = screen.getByTestId("cost-breakdown");
+    const row = (text: string) =>
+      within(details).getByText(
+        (_, el) => el?.tagName === "LI" && el.textContent?.replaceAll(NBSP, " ") === text,
+      );
+    expect(row("Ospiti solo al party · 30 × € 40 = € 1.200")).toBeTruthy();
+    expect(row("Navetta · solo se lo vuoi · 1 × € 40 = € 40")).toBeTruthy();
+    expect(row("Gadget · 0 × € 40 = € 0")).toBeTruthy();
+    // 90 × 95 + 1.200 + 0, the extra is apart
+    expect(within(details).getByText("Totale stimato € 9.750")).toBeTruthy();
   });
 });
 
@@ -481,7 +558,39 @@ describe("CostCompare", () => {
     expect(screen.getByText("€ 4.500")).toBeTruthy(); // 90 × 50
     expect(screen.getByText("Prezzo adulti € 50")).toBeTruthy();
     expect(screen.getByText("Con gli extra a scelta: € 14.300")).toBeTruthy(); // 90×120+2000+1500
-    expect(screen.getByText("Una volta sola € 2.000")).toBeTruthy();
+    expect(screen.getByText("Costi fissi € 2.000")).toBeTruthy();
+    expect(screen.queryByText(/Una volta sola/)).toBeNull();
+  });
+
+  it("'Costi fissi' adds once-only and 'A quantità' costs that count; extras and 0 stay out", () => {
+    const party = unit({ id: "party", name: "Ospiti solo al party" }); // 30 × 40 = 1.200
+    const off = unit({ id: "off", name: "Spento", included: false, quantity: 100 });
+    renderCompare([
+      option("a", "Con tutto", { pricePerPerson: adults(50), costItems: [HALL, party, off] }),
+      option("b", "Zero", {
+        pricePerPerson: adults(60),
+        costItems: [unit({ id: "z", name: "Zero", quantity: 0 }), FIREWORKS],
+      }),
+      option("c", "Scartata", {
+        status: "discarded",
+        pricePerPerson: adults(10),
+        costItems: [unit({ id: "d", name: "Dis", quantity: 10 })],
+      }),
+    ]);
+    const box = screen.getByTestId("cost-compare");
+    expect(
+      within(box)
+        .getAllByText(/Costi fissi/)
+        .map((e) => e.textContent?.replaceAll(NBSP, " ")),
+    ).toEqual([
+      "Costi fissi € 3.200", // 2.000 + 1.200, the optional extra is out
+      "Costi fissi € 400", // the discarded one is listed apart, still with its fixed costs
+    ]);
+    // Order unchanged (cheapest total first): 5.400 (Zero) before 7.700 (Con tutto).
+    const order = within(box)
+      .getAllByRole("link")
+      .map((a) => a.textContent);
+    expect(order).toEqual(["Zero", "Con tutto", "Scartata (scartata)"]);
   });
 
   it("is open with two locations with costs, closed with one; absent with none and on the old schema", () => {
@@ -563,6 +672,30 @@ describe("Mounts in the Scelte components", () => {
     const row = screen.getByRole("rowheader", { name: "Totale stimato" }).closest("tr")!;
     expect(within(row).getByText("€ 4.500")).toBeTruthy();
     expect(within(row).getByText("Incompleta: manca il prezzo a persona")).toBeTruthy();
+  });
+
+  it("'Confronta 2' reads the 'A quantità' cost as 'nome · 30 × € 40' (no total), (solo se lo vuoi) when off", () => {
+    const a = option("a", "Villa Piccola", {
+      costItems: [unit({ id: "p", name: "Ospiti solo al party" }), HALL],
+    });
+    const b = option("b", "Villa Grande", {
+      costItems: [unit({ id: "q", name: "Navetta", included: false })],
+    });
+    render(
+      <CompareOptions
+        a={a}
+        b={b}
+        type="location"
+        reference={null}
+        context={ctx()}
+        onClose={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole("rowheader", { name: "Altri costi" }).closest("tr")!;
+    const text = (row.textContent ?? "").replaceAll(NBSP, " ");
+    expect(text).toContain("Ospiti solo al party · 30 × € 40");
+    expect(text).not.toContain("= € 1.200");
+    expect(text).toContain("Navetta · 30 × € 40 (solo se lo vuoi)");
   });
 
   it("the card shows the 'Totale stimato' row for a location and no cost row otherwise", () => {

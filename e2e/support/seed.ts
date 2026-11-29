@@ -63,15 +63,17 @@ export async function decisionId(w: SeededWedding, type: "date" | "location"): P
 /** One "Altro costo" of a location, as `cost_items` keeps it (FEAT-2026-006). */
 export type SeedCostItem = {
   name: string;
-  kind: "per_person" | "one_off";
+  kind: "per_person" | "one_off" | "per_unit";
   amountCents: number;
   /** per_person only; omitted / null = "come gli adulti" */
   childAmountCents?: number | null;
   /** default true ("Contalo nel totale") */
   included?: boolean;
+  /** per_unit only (FEAT-2026-007): an integer 0..9999; the other kinds are stored with six keys */
+  quantity?: number;
 };
 
-/** The JSON of `cost_items` for the seed items, each with a fresh uuid. */
+/** The JSON of `cost_items` for the seed items, each with a fresh uuid. Six keys, plus `quantity` for per_unit. */
 export function costItemsJson(items: SeedCostItem[]) {
   return items.map((item) => ({
     id: randomUUID(),
@@ -80,6 +82,7 @@ export function costItemsJson(items: SeedCostItem[]) {
     amountCents: item.amountCents,
     childAmountCents: item.kind === "per_person" ? (item.childAmountCents ?? null) : null,
     included: item.included ?? true,
+    ...(item.kind === "per_unit" ? { quantity: item.quantity ?? 1 } : {}),
   }));
 }
 

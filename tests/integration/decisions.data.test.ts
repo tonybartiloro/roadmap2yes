@@ -13,7 +13,7 @@ import {
   updateOption,
   updateScenario,
 } from "@/features/decisions/data";
-import type { CostItem } from "@/domain/location-costs";
+import type { CostItem, PerUnitCostItem, PersonCostItem } from "@/domain/location-costs";
 import { describeEvent } from "@/features/decisions/model";
 import { formatConflictValue } from "@/features/decisions/field-labels";
 import type { DecisionDetailView, OptionInput } from "@/features/decisions/types";
@@ -45,7 +45,18 @@ const place = (title: string, extra: Partial<OptionInput> = {}): OptionInput => 
 
 const NO_PRICES = { adultCents: null, childCents: null, infantCents: null };
 const ITEM_ID = "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d";
-const costItem = (extra: Partial<CostItem> = {}): CostItem => ({
+const UNIT_ID = "0b9f3a6e-2d4c-4a8e-8f31-5c7d9e1a2b3c";
+const unitItem = (extra: Partial<PerUnitCostItem> = {}): PerUnitCostItem => ({
+  id: UNIT_ID,
+  name: "Ospiti solo al party",
+  kind: "per_unit",
+  amountCents: 4000,
+  childAmountCents: null,
+  included: true,
+  quantity: 30,
+  ...extra,
+});
+const costItem = (extra: Partial<PersonCostItem> = {}): CostItem => ({
   id: ITEM_ID,
   name: "Open bar",
   kind: "per_person",
@@ -650,6 +661,129 @@ describe("Scelte data layer", () => {
       expect(after.comune).toBe("Massa");
       expect(after.pricePerPerson).toEqual({ ...prices, adultCents: 10_000 });
       expect(after.costItems.map((c) => c.name)).toEqual(["Open bar secretissimo"]);
+    });
+  });
+
+  describe("costs 'A quantità' and the BR2 handshake (FEAT-2026-007)", () => {
+    let optionId: string;
+    const personKeys = ["amountCents", "childAmountCents", "id", "included", "kind", "name"];
+
+    async function raw() {
+      const { data, error } = await serviceClient()
+        .from("decision_options")
+        .select("cost_items, cost_items_writer, version")
+        .eq("id", optionId)
+        .single();
+      if (error) throw new Error(error.message);
+      return {
+        items: data.cost_items as Array<Record<string, unknown>>,
+        writer: data.cost_items_writer,
+        version: data.version,
+      };
+    }
+
+    const save = (
+      as: "a" | "b",
+      version: number,
+      costItems: CostItem[],
+      unitCostsSeen?: boolean,
+      client?: Db,
+    ) =>
+      updateOption(
+        client ?? (as === "a" ? wedding.founderClient : partnerB.client),
+        as === "a" ? wedding.founder.id : partnerB.user.id,
+        {
+          optionId,
+          version,
+          option: place("Villa Quantità", { costItems }),
+          ...(unitCostsSeen === undefined ? {} : { unitCostsSeen }),
+        },
+      );
+
+    it("writes per_unit with seven keys and the old kinds with six, handshake never stored", async () => {
+      const added = await addOption(wedding.founderClient, {
+        decisionId: (await detail("location")).id,
+        option: place("Villa Quantità", { costItems: [costItem(), unitItem()] }),
+      });
+      if (!added.ok) throw new Error(added.message);
+      optionId = added.data.optionId;
+      const { items, writer } = await raw();
+      expect(Object.keys(items[0]!).sort()).toEqual(personKeys);
+      expect(Object.keys(items[1]!).sort()).toEqual([...personKeys, "quantity"].sort());
+      expect(items[1]).toMatchObject({ kind: "per_unit", quantity: 30, childAmountCents: null });
+      expect(writer).toBe(1);
+    });
+
+    it("A, then B, then A again: the stored payload keeps its exact shape (QA-4)", async () => {
+      let { version } = await raw();
+      const byB = await save("b", version, [costItem({ name: "Open bar B" }), unitItem()], true);
+      expect(byB.ok).toBe(true);
+      version = (await raw()).version;
+      const byA = await save("a", version, [costItem(), unitItem({ quantity: 9999 })], true);
+      expect(byA.ok).toBe(true);
+      const { items, writer } = await raw();
+      expect(Object.keys(items[0]!).sort()).toEqual(personKeys);
+      expect(items[1]).toMatchObject({ kind: "per_unit", quantity: 9999 });
+      expect(writer).toBe(1);
+    });
+
+    it("removing or changing a per_unit without the handshake is refused, nothing written (AC11)", async () => {
+      const before = await raw();
+      // removed, and "same id, other kind" (per_unit turned into per_person)
+      for (const items of [[costItem()], [costItem(), costItem({ id: UNIT_ID })]]) {
+        const refused = await save("a", before.version, items);
+        expect(refused).toMatchObject({ ok: false, code: "cost_items_outdated" });
+        expect(refused.ok ? "" : refused.message).toContain("ricarica la pagina");
+      }
+      expect(await raw()).toEqual(before);
+    });
+
+    it("removing it with the handshake works, and the writer goes back to 1", async () => {
+      const { version } = await raw();
+      expect((await save("a", version, [costItem()], true)).ok).toBe(true);
+      const after = await raw();
+      expect(after.items.map((i) => i["kind"])).toEqual(["per_person"]);
+      expect(after.writer).toBe(1);
+    });
+
+    it("a sheet without per_unit, then the other session adds one: conflict that shows it, then a deliberate overwrite (QA-8)", async () => {
+      const { version } = await raw();
+      expect((await save("b", version, [costItem(), unitItem()])).ok).toBe(true);
+      const stale = await save("a", version, [costItem()], false);
+      expect(stale).toMatchObject({ ok: false, code: "conflict" });
+      if (stale.ok || !("conflict" in stale)) return;
+      expect(formatConflictValue("costItems", stale.conflict.current!["costItems"])).toContain(
+        "Ospiti solo al party 30 × € 40",
+      );
+      const current = stale.conflict.current!["version"] as number;
+      expect((await save("a", current, [costItem()], true)).ok).toBe(true);
+      expect((await raw()).items).toHaveLength(1);
+    });
+
+    it("on the old schema the costs are left out, handshake included (AC11)", async () => {
+      const { version } = await raw();
+      const noProbe = (db: Db): Db =>
+        new Proxy(db, {
+          get(target, prop) {
+            if (prop === "from") {
+              return (table: string) =>
+                table === "location_estimates"
+                  ? ({
+                      select: () => ({
+                        limit: () => Promise.resolve({ data: null, error: { code: "PGRST205" } }),
+                      }),
+                    } as never)
+                  : target.from(table as never);
+            }
+            return Reflect.get(target, prop);
+          },
+        });
+      const before = await raw();
+      const saved = await save("a", version, [unitItem()], true, noProbe(wedding.founderClient));
+      expect(saved.ok).toBe(true);
+      const after = await raw();
+      expect(after.items).toEqual(before.items);
+      expect(after.writer).toBe(1);
     });
   });
 });

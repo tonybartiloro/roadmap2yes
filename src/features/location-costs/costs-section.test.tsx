@@ -163,6 +163,7 @@ describe("parseCosts", () => {
           kind: "per_person",
           amount: "10",
           childAmount: "5",
+          quantity: "",
           included: true,
         },
         {
@@ -171,6 +172,7 @@ describe("parseCosts", () => {
           kind: "one_off",
           amount: "2.000",
           childAmount: "7",
+          quantity: "",
           included: false,
         },
       ],
@@ -191,7 +193,17 @@ describe("parseCosts", () => {
     const parsed = parseCosts({
       ...EMPTY_COSTS,
       adult: "abc",
-      rows: [{ id: ID_1, name: " ", kind: "", amount: "", childAmount: "", included: true }],
+      rows: [
+        {
+          id: ID_1,
+          name: " ",
+          kind: "",
+          amount: "",
+          childAmount: "",
+          quantity: "",
+          included: true,
+        },
+      ],
     });
     expect(parsed.ok).toBe(false);
     if (parsed.ok) return;
@@ -201,6 +213,56 @@ describe("parseCosts", () => {
       kind: "Scegli come si paga",
     });
     expect(parsed.errors.rows[ID_1]?.amount).toMatch(/importo in euro/);
+  });
+
+  const unitRow = (quantity: string, amount = "40"): CostsFormState => ({
+    ...EMPTY_COSTS,
+    rows: [
+      {
+        id: ID_1,
+        name: "Ospiti solo al party",
+        kind: "per_unit",
+        amount,
+        childAmount: "9",
+        quantity,
+        included: true,
+      },
+    ],
+  });
+
+  it("'A quantità': stored with quantity, child amount null; 0, 9999 and price 0 are valid", () => {
+    const parsed = parseCosts(unitRow("30"));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(JSON.stringify(parsed.items[0])).toBe(
+      `{"id":"${ID_1}","name":"Ospiti solo al party","kind":"per_unit","amountCents":4000,"childAmountCents":null,"quantity":30,"included":true}`,
+    );
+    for (const ok of [unitRow("0"), unitRow("9999"), unitRow("5", "0")]) {
+      expect(parseCosts(ok).ok).toBe(true);
+    }
+  });
+
+  it("'A quantità': the quantity errors of the design copy", () => {
+    const message = (q: string) => {
+      const parsed = parseCosts(unitRow(q));
+      return parsed.ok ? null : parsed.errors.rows[ID_1]?.quantity;
+    };
+    expect(message("")).toBe("Scrivi la quantità, ad esempio 30.");
+    for (const bad of ["3,5", "3.5", "-1", "10000", "abc"]) {
+      expect(message(bad)).toBe("La quantità è un numero intero da 0 a 9999.");
+    }
+    const noPrice = parseCosts(unitRow("3", ""));
+    expect(noPrice.ok).toBe(false);
+  });
+
+  it("a stray quantity text on another kind is never stored (no quantity key)", () => {
+    const parsed = parseCosts({
+      ...unitRow("30"),
+      rows: [{ ...unitRow("30").rows[0]!, kind: "one_off", quantity: "30" }],
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect("quantity" in parsed.items[0]!).toBe(false);
   });
 });
 
@@ -264,6 +326,64 @@ describe("CostsSection", () => {
     await user.click(within(item).getByRole("radio", { name: "Una volta sola" }));
     expect(within(item).queryByLabelText("Importo bambini")).toBeNull();
     expect(within(item).queryByText("Conta adulti e bambini, non i neonati.")).toBeNull();
+  });
+
+  it("'A quantità': third radio, Prezzo unitario + Quantità (numeric), live row, note, no child amount", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={EMPTY_COSTS} />);
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    const item = screen.getByRole("listitem");
+    expect(
+      within(item)
+        .getAllByRole("radio")
+        .map((r) => r.getAttribute("aria-checked")),
+    ).toEqual(["false", "false", "false"]);
+    expect(within(item).queryByLabelText("Quantità")).toBeNull();
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+
+    expect(within(item).queryByLabelText("Importo bambini")).toBeNull();
+    expect(within(item).queryByLabelText("Importo")).toBeNull();
+    const quantity = within(item).getByLabelText("Quantità");
+    expect(quantity.getAttribute("inputmode")).toBe("numeric");
+    expect(quantity.getAttribute("autocomplete")).toBe("off");
+    expect(within(item).getByLabelText("Prezzo unitario")).toBeTruthy();
+    expect(within(item).getByText("Per ogni unità, ad esempio 40")).toBeTruthy();
+    expect(within(item).getByText("Un numero da 0 a 9999")).toBeTruthy();
+    expect(within(item).getByText("Non cambia con il numero di persone.")).toBeTruthy();
+    expect(within(item).queryByTestId("unit-row-total")).toBeNull();
+
+    await user.type(within(item).getByLabelText("Prezzo unitario"), "40");
+    await user.type(quantity, "30");
+    const row = within(item).getByTestId("unit-row-total");
+    expect(row.textContent).toBe(`30 × €${NBSP}40 = €${NBSP}1.200`);
+    expect(row.closest("[aria-live]")).toBeNull();
+  });
+
+  it("changing the kind keeps only the new kind's fields; the price text stays", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={EMPTY_COSTS} />);
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    const item = screen.getByRole("listitem");
+    await user.click(within(item).getByRole("radio", { name: "A persona" }));
+    await user.type(within(item).getByLabelText("Importo"), "40");
+    await user.type(within(item).getByLabelText("Importo bambini"), "20");
+
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    expect((within(item).getByLabelText("Prezzo unitario") as HTMLInputElement).value).toBe(
+      "40,00",
+    );
+    expect((within(item).getByLabelText("Quantità") as HTMLInputElement).value).toBe("");
+    await user.type(within(item).getByLabelText("Quantità"), "30");
+
+    await user.click(within(item).getByRole("radio", { name: "A persona" }));
+    expect(within(item).queryByLabelText("Quantità")).toBeNull();
+    expect((within(item).getByLabelText("Importo bambini") as HTMLInputElement).value).toBe("");
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    expect((within(item).getByLabelText("Quantità") as HTMLInputElement).value).toBe("");
+
+    await user.click(within(item).getByRole("radio", { name: "Una volta sola" }));
+    expect(within(item).getByLabelText("Importo")).toBeTruthy();
+    expect(within(item).queryByLabelText("Quantità")).toBeNull();
   });
 
   it("'Contalo nel totale' is on by default; off says 'Solo se lo vuoi' in text", async () => {
@@ -350,10 +470,29 @@ describe("liveTotalText (same content as the visible summary)", () => {
   it("no people: the explanation, with the one-off total when there is one", () => {
     const zero = { adults: 0, children: 0, infants: 0 };
     expect(text({ ...none, adultCents: 9500 }, [], zero)).toBe(
-      "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola",
+      "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero",
     );
     expect(text({ ...none, adultCents: 9500 }, [hall], zero)).toBe(
-      "Totale stimato € 2.000. Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola",
+      "Totale stimato € 2.000. Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero",
+    );
+  });
+  it("'A quantità' keeps 'per N persone' and, with no people, the new message plus the total", () => {
+    const party = {
+      id: ID_3,
+      name: "Ospiti solo al party",
+      kind: "per_unit" as const,
+      amountCents: 4000,
+      childAmountCents: null,
+      quantity: 30,
+      included: true,
+    };
+    const prices = { ...none, adultCents: 9500 };
+    const live = (p: typeof people | null) =>
+      liveTotalText(estimate(prices, [party], p), p).replaceAll(NBSP, " ");
+    expect(live(people)).toBe("Totale stimato € 9.750 per 92 persone");
+    const zero = { adults: 0, children: 0, infants: 0 };
+    expect(live(zero)).toBe(
+      "Totale stimato € 1.200. Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero",
     );
   });
 });
@@ -471,7 +610,7 @@ describe("OptionFormSheet costs", () => {
   it("a name edit with the old schema keeps the stored costs as they are", async () => {
     const user = userEvent.setup();
     const props = renderSheet({ costContext: { ...CONTEXT, writesReady: false } });
-    await user.type(screen.getByLabelText("Nome"), " 2");
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
     await user.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(props.api.updateOption).toHaveBeenCalled());
     expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].option.costItems).toEqual(
@@ -545,6 +684,151 @@ describe("OptionFormSheet costs", () => {
     renderSheet({ decision: { id: "d-x", type: "other", status: "open" }, option: null });
     expect(screen.queryByText("Costi")).toBeNull();
     expect(screen.queryByLabelText("Adulti")).toBeNull();
+  });
+
+  const partyItem = {
+    id: "44444444-4444-4444-8444-444444444444",
+    name: "Ospiti solo al party",
+    kind: "per_unit" as const,
+    amountCents: 4000,
+    childAmountCents: null,
+    quantity: 30,
+    included: true,
+  };
+
+  it("sends unitCostsSeen only when the list the sheet started from has an 'A quantità' cost", async () => {
+    const user = userEvent.setup();
+    const plain = renderSheet();
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(plain.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(plain.api.updateOption).mock.calls[0]![0].unitCostsSeen).toBe(false);
+    cleanup();
+
+    const withUnit = renderSheet({
+      option: option({ costItems: [...option().costItems, partyItem] }),
+    });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(withUnit.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(withUnit.api.updateOption).mock.calls[0]![0];
+    expect(sent.unitCostsSeen).toBe(true);
+    expect(sent.option.costItems[3]).toEqual(partyItem);
+  });
+
+  it("'A quantità' errors sit next to the fields, first error focused, nothing is sent", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: option({ costItems: [] }) });
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    const item = within(screen.getByTestId("cost-list")).getByRole("listitem");
+    await user.type(within(item).getByLabelText("Nome"), "Ospiti");
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    await user.type(within(item).getByLabelText("Prezzo unitario"), "40");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+    const quantity = within(item).getByLabelText("Quantità");
+    expect(within(item).getByText("Scrivi la quantità, ad esempio 30.")).toBeTruthy();
+    expect(quantity.getAttribute("aria-invalid")).toBe("true");
+    expect(quantity.getAttribute("aria-describedby")).toContain("-error");
+    await waitFor(() => expect(document.activeElement).toBe(quantity));
+
+    await user.type(quantity, "10000");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(within(item).getByText("La quantità è un numero intero da 0 a 9999.")).toBeTruthy();
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+  });
+
+  it("changing a row's kind drops that row's old errors (DES-1)", async () => {
+    const user = userEvent.setup();
+    renderSheet({ option: option({ costItems: [] }) });
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    const item = within(screen.getByTestId("cost-list")).getByRole("listitem");
+    await user.type(within(item).getByLabelText("Nome"), "Ospiti");
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    await user.type(within(item).getByLabelText("Prezzo unitario"), "40");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(within(item).getByText("Scrivi la quantità, ad esempio 30.")).toBeTruthy();
+
+    await user.click(within(item).getByRole("radio", { name: "A persona" }));
+    await user.click(within(item).getByRole("radio", { name: "A quantità" }));
+    expect(within(item).queryByText("Scrivi la quantità, ad esempio 30.")).toBeNull();
+    expect(within(item).getByLabelText("Quantità").getAttribute("aria-invalid")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(within(item).getByText("Scrivi la quantità, ad esempio 30.")).toBeTruthy();
+  });
+
+  it("invalid_costs keeps the sheet open with what was written", async () => {
+    const user = userEvent.setup();
+    const updateOption = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "invalid_costs",
+      message: "Controlla i prezzi e i costi: un valore non è valido.",
+    });
+    const props = renderSheet({ api: api({ updateOption }) });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const alert = await screen.findByText("Controlla i prezzi e i costi: un valore non è valido.");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect((screen.getAllByLabelText("Nome")[0] as HTMLInputElement).value).toBe("Villa X 2");
+  });
+
+  it("cost_items_outdated: alert in the costs section, focused, sheet open, text kept (DES-2)", async () => {
+    const user = userEvent.setup();
+    const message =
+      "Questa location ha costi «A quantità» che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.";
+    const updateOption = vi
+      .fn()
+      .mockResolvedValue({ ok: false, code: "cost_items_outdated", message });
+    const props = renderSheet({ api: api({ updateOption }) });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const alert = await screen.findByText(message);
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(screen.getByTestId("cost-list").parentElement?.contains(alert)).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect((screen.getAllByLabelText("Nome")[0] as HTMLInputElement).value).toBe("Villa X 2");
+    expect(screen.queryByText(/Controlla i campi segnati/)).toBeNull();
+    expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+
+  it("conflict: the dialog shows the 'A quantità' cost and 'Salva comunque' sends unitCostsSeen", async () => {
+    const user = userEvent.setup();
+    const updateOption = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "conflict",
+        message: "conflitto",
+        conflict: {
+          current: {
+            title: "Villa X",
+            pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+            costItems: [partyItem, { ...partyItem, id: ID_1, included: false }],
+            version: 7,
+          },
+          changedByName: "Jessica",
+          changedAt: new Date().toISOString(),
+        },
+      })
+      .mockResolvedValue({ ok: true, data: { version: 8 } });
+    renderSheet({ api: api({ updateOption }) });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByText("Vedi cosa è cambiato"));
+    const text = (dialog.textContent ?? "").replaceAll(NBSP, " ");
+    expect(text).toContain(
+      "2 costi: Ospiti solo al party 30 × € 40, Ospiti solo al party 30 × € 40 (solo se lo vuoi)",
+    );
+    expect(updateOption.mock.calls[0]![0].unitCostsSeen).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: /Salva comunque/ }));
+    await waitFor(() => expect(updateOption).toHaveBeenCalledTimes(2));
+    expect(updateOption.mock.calls[1]![0]).toMatchObject({ version: 7, unitCostsSeen: true });
   });
 
   it("AC13: the conflict dialog reads prices and costs as text", async () => {

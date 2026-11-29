@@ -34,7 +34,7 @@ Il CSV degli invitati usa le stesse colonne dell'importazione: reimportandolo in
 Nel JSON completo ogni location sta in `decisionOptions`, e ha:
 
 - `pricePerPerson`: `adultCents`, `childCents` e `infantCents`, in centesimi. `null` vuol dire campo vuoto: per bambini e neonati, vuoto non è zero.
-- `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola"), `amountCents`, `childAmountCents` (`null` vuol dire come gli adulti, o non si applica), `included` (`true` vuol dire che conta nel totale).
+- `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola", `per_unit` è "a quantità"), `amountCents` (per "a quantità" è il prezzo unitario), `childAmountCents` (`null` vuol dire come gli adulti, o non si applica; per "a quantità" è sempre `null`), `included` (`true` vuol dire che conta nel totale), `quantity` (il numero scritto per "a quantità", intero da 0 a 9999; `null` per gli altri tipi).
 - `costCents`: il vecchio "Costo indicativo". Non si aggiorna più: il valore nuovo sta in `costItems`.
 
 Le location eliminate portano i loro costi, come ogni altro campo.
@@ -45,7 +45,7 @@ Ogni voce del Budget (`budget.items`) ha `locationOptionId`: l'id della location
 
 ## Versione del file
 
-`schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce.
+`schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce. Il tipo "a quantità" (`per_unit`) e la chiave `quantity` sono aggiunte: la versione resta 1.
 
 ## Promemoria dell'ultimo export
 
@@ -66,3 +66,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-11-28 | FEAT-2026-005 | PR1: CSV degli invitati con presenza e preferenze alimentari (quando le risposte sono lette) e avviso "custodiscilo con cura" |
 | 2026-11-28 | FEAT-2026-005 | PR2: JSON completo con `rsvpSettings` (la scadenza) |
 | 2026-11-29 | FEAT-2026-006 | JSON completo con `pricePerPerson`, `costItems`, `locationEstimate` e `budget.items[].locationOptionId`; `costCents` non più aggiornato; regola di versione (`schemaVersion` resta 1) |
+| 2026-11-29 | FEAT-2026-007 | `costItems`: tipo `per_unit` ("a quantità") con `amountCents` = prezzo unitario; chiave `quantity` su ogni costo (intero o `null`); `schemaVersion` resta 1 |

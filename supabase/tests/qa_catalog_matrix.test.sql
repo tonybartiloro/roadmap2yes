@@ -37,7 +37,7 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('decisions', 'wedding', '{}', '{}', '{question}', false),
   ('decision_options', 'wedding', '{}',
     '{comune,cons,cost_cents,cost_items,decision_id,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
-    '{comune,cons,cost_cents,cost_items,deleted_at,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
+    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
   ('date_scenarios', 'wedding', '{}',
     '{date_from,date_to,kind,location_option_id,option_id,wedding_id}',
     '{date_from,date_to,kind,location_option_id}', false),

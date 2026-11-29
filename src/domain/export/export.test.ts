@@ -244,7 +244,11 @@ describe("export (AC42, AC60, plan §10)", () => {
         now,
       ).json,
     );
-    expect(full.decisionOptions[0]).toMatchObject({ deleted: true, costItems });
+    // old kinds (stored without `quantity`) get `quantity: null`, nothing else changes
+    expect(full.decisionOptions[0]).toMatchObject({ deleted: true });
+    expect(full.decisionOptions[0].costItems).toEqual(
+      costItems.map((c) => ({ ...c, quantity: null })),
+    );
     expect(full.decisionOptions[0].pricePerPerson.adultCents).toBe(9000);
     expect(full.budget.items[0].locationOptionId).toBe("o2");
     expect(full.locationEstimate).toEqual({
@@ -255,6 +259,36 @@ describe("export (AC42, AC60, plan §10)", () => {
     });
     // never a computed total
     expect(JSON.stringify([full.decisionOptions, full.locationEstimate])).not.toMatch(/total/i);
+  });
+
+  it("exports `quantity` on every cost item, per_unit included, schemaVersion 1 (AC9)", () => {
+    const stored = [
+      {
+        id: "c1",
+        name: "Menu",
+        kind: "per_person",
+        amountCents: 9000,
+        childAmountCents: 4500,
+        included: true,
+      },
+      {
+        id: "c2",
+        name: "Sedie",
+        kind: "per_unit",
+        amountCents: 500,
+        childAmountCents: null,
+        quantity: 120,
+        included: true,
+      },
+    ];
+    const doc = JSON.parse(
+      buildExport(
+        { ...input, decisionOptions: [{ id: "o3", title: "Villa", costItems: stored }] },
+        now,
+      ).json,
+    );
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.decisionOptions[0].costItems).toEqual([{ ...stored[0], quantity: null }, stored[1]]);
   });
 
   it("carries the RSVP answers and link states (empty when absent), CSV unchanged (AC13)", () => {

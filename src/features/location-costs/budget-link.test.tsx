@@ -28,7 +28,7 @@ vi.stubGlobal(
   },
 );
 
-import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
+import type { CostItem, PersonCostItem, PerPersonPrices } from "@/domain/location-costs";
 import { BudgetLinkControl } from "./BudgetLinkControl";
 import { EstimateChangedHint, type HintItem, type HintOption } from "./EstimateChangedHint";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
@@ -54,7 +54,9 @@ function ctx(over: Partial<EstimateContext> = {}): EstimateContext {
   };
 }
 
-const cost = (over: Partial<CostItem> & Pick<CostItem, "id" | "name">): CostItem => ({
+const cost = (
+  over: Partial<PersonCostItem> & Pick<PersonCostItem, "id" | "name">,
+): PersonCostItem => ({
   kind: "one_off",
   amountCents: 0,
   childAmountCents: null,

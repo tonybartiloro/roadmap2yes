@@ -1,6 +1,6 @@
 /**
  * Shared case list for `cost_items` validation (QA-10): consumed by `location-costs.test.ts`
- * against `validateCostItems`, and copied (commented) into the pgTAP of T2 against
+ * against `validateCostItems`, and copied (commented) into the pgTAP of T1 against
  * `private.cost_items_ok`. `json` is the exact jsonb text to cast in SQL.
  * `valid` is the expected result in BOTH engines, with no per-engine override.
  * `sqlOnly`: the JSON text carries something JS cannot see after `JSON.parse` (`100.0`): the unit
@@ -29,7 +29,13 @@ const item = (over: Item = {}, id = ID_1): Item => ({
   included: true,
   ...over,
 });
+/** A `per_unit` element: unit price in `amountCents`, 7 keys, `childAmountCents: null`. */
+const unit = (over: Item = {}, id = ID_1): Item =>
+  item({ kind: "per_unit", childAmountCents: null, quantity: 30, amountCents: 4000, ...over }, id);
 const arr = (...items: unknown[]): string => JSON.stringify(items);
+/** Raw jsonb text with a literal quantity, for numbers JSON.stringify would normalise. */
+const rawQuantity = (literal: string): string =>
+  `[{"id":"${ID_1}","name":"X","kind":"per_unit","amountCents":4000,"childAmountCents":null,"included":true,"quantity":${literal}}]`;
 const many = (n: number): string =>
   JSON.stringify(
     Array.from({ length: n }, (_, i) =>
@@ -69,6 +75,20 @@ export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   valid("id with lowercase hex letters", arr(item({}, "abcdef01-0000-4000-8000-00000000000a"))),
   valid("two items, distinct ids", arr(item({}, ID_1), item({ name: "Fuochi" }, ID_2))),
   valid("exactly 30 items", many(30)),
+  valid("per unit, quantity 30", arr(unit())),
+  valid("per unit, quantity 0", arr(unit({ quantity: 0 }))),
+  valid("per unit, quantity 9999", arr(unit({ quantity: 9999 }))),
+  valid("per unit, unit price 0", arr(unit({ amountCents: 0 }))),
+  valid("per unit, unit price at the cap 1e11", arr(unit({ amountCents: 100000000000 }))),
+  valid("per unit, optional extra", arr(unit({ included: false }))),
+  valid("per unit mixed with the other kinds", arr(item({}, ID_1), unit({}, ID_2))),
+  valid("per unit, quantity written 1e2", rawQuantity("1e2")), // jsonb normalises it to 100
+  valid("per unit, quantity with a leading space", rawQuantity(" 30")),
+  valid("per person with quantity null", arr(item({ quantity: null }))),
+  valid(
+    "one off with quantity null",
+    arr(item({ kind: "one_off", childAmountCents: null, quantity: null })),
+  ),
   valid("name of 1 character", arr(item({ name: "a" }))),
   valid("name of 80 characters", arr(item({ name: "a".repeat(80) }))),
   valid("name of 80 emoji (160 UTF-16 units)", arr(item({ name: "😀".repeat(80) }))),
@@ -135,6 +155,37 @@ export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   invalid("child amount is a float", arr(item({ childAmountCents: 0.5 }))),
   invalid("child amount is a string", arr(item({ childAmountCents: "5" }))),
   invalid("child amount on a one_off", arr(item({ kind: "one_off", childAmountCents: 500 }))),
+  invalid("per unit, quantity 10000", arr(unit({ quantity: 10000 }))),
+  invalid("per unit, quantity -1", arr(unit({ quantity: -1 }))),
+  invalid("per unit, quantity 3.5", arr(unit({ quantity: 3.5 }))),
+  invalid("per unit, quantity is a string", arr(unit({ quantity: "30" }))),
+  invalid("per unit, quantity is a boolean", arr(unit({ quantity: true }))),
+  invalid("per unit, quantity absent (6 keys)", arr({ ...unit(), quantity: undefined })),
+  invalid("per unit, quantity null", arr(unit({ quantity: null }))),
+  invalid("per unit, quantity written 30.0", rawQuantity("30.0"), true),
+  invalid("per unit, quantity written 0030", rawQuantity("0030"), false, true),
+  invalid("per unit, quantity written +5", rawQuantity("+5"), false, true),
+  invalid("per unit, child amount 500", arr(unit({ childAmountCents: 500 }))),
+  invalid("per unit, child amount 0", arr(unit({ childAmountCents: 0 }))),
+  invalid(
+    "per unit, missing key childAmountCents",
+    arr({ ...unit(), childAmountCents: undefined }),
+  ),
+  invalid("per unit, unit price over the cap", arr(unit({ amountCents: 100000000001 }))),
+  invalid("per unit, unit price negative", arr(unit({ amountCents: -1 }))),
+  invalid("per unit, kind in another case", arr(unit({ kind: "Per_Unit" }))),
+  invalid("per unit, unknown extra key besides quantity", arr(unit({ note: "x" }))),
+  invalid("per person with quantity 5", arr(item({ quantity: 5 }))),
+  invalid("per person with quantity 0", arr(item({ quantity: 0 }))),
+  invalid(
+    "one off with quantity 5",
+    arr(item({ kind: "one_off", childAmountCents: null, quantity: 5 })),
+  ),
+  invalid(
+    "31 items with per unit",
+    JSON.stringify([...JSON.parse(many(30)), unit({}, "00000000-0000-4000-8000-000000000099")]),
+  ),
+  invalid("per unit duplicate ids", arr(unit({}, ID_1), unit({ name: "Altro" }, ID_1))),
   invalid("included is a string", arr(item({ included: "true" }))),
   invalid("included is a number", arr(item({ included: 1 }))),
   invalid("included is null", arr(item({ included: null }))),

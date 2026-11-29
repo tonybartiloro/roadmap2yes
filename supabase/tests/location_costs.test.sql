@@ -4,8 +4,10 @@
 -- on old-style rows inserted here (same triggers as the migration), counts RPC, location_estimates, the
 -- Budget link (uniform error, immutability, one live item, no write from Scelte), and old-code patches.
 -- Security matrix (7 roles) is T4's. All names are FAKE.
+-- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
+-- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(188);
+select plan(256);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -63,6 +65,10 @@ create function pg_temp.it(
   p_included jsonb default 'true') returns jsonb language sql as $$
   select jsonb_build_object('id', p_id, 'name', p_name, 'kind', p_kind, 'amountCents', p_amount,
     'childAmountCents', p_child, 'included', p_included) $$;
+-- One per_unit cost (7 keys) with overrides, for the shared cases
+create function pg_temp.u(p_over jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('id', '00000000-0000-4000-8000-000000000001', 'name', 'Open bar', 'kind', 'per_unit',
+    'amountCents', 4000, 'childAmountCents', null, 'included', true, 'quantity', 30) || p_over $$;
 -- n valid costs with distinct ids and 80-char names
 create function pg_temp.many(n int) returns jsonb language sql as $$
   select coalesce(jsonb_agg(pg_temp.it(gen_random_uuid()::text, repeat('x', 79) || (i % 10)::text, 'one_off', to_jsonb(100000000000::bigint))), '[]'::jsonb)
@@ -90,6 +96,17 @@ from (values
   ('id with lowercase hex letters', jsonb_build_array(pg_temp.it('abcdef01-0000-4000-8000-00000000000a', 'Open bar'))::text, true),
   ('two items, distinct ids', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"Open bar","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true},{"id":"00000000-0000-4000-8000-000000000002","name":"Fuochi","kind":"per_person","amountCents":1000,"childAmountCents":500,"included":true}]$j$, true),
   ('exactly 30 items', (select jsonb_agg(pg_temp.it('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'), 'Open bar', 'per_person', '1000', '500')) from generate_series(1, 30) i)::text, true),
+  ('per unit, quantity 30', jsonb_build_array(pg_temp.u())::text, true),
+  ('per unit, quantity 0', jsonb_build_array(pg_temp.u('{"quantity": 0}'))::text, true),
+  ('per unit, quantity 9999', jsonb_build_array(pg_temp.u('{"quantity": 9999}'))::text, true),
+  ('per unit, unit price 0', jsonb_build_array(pg_temp.u('{"amountCents": 0}'))::text, true),
+  ('per unit, unit price at the cap 1e11', jsonb_build_array(pg_temp.u('{"amountCents": 100000000000}'))::text, true),
+  ('per unit, optional extra', jsonb_build_array(pg_temp.u('{"included": false}'))::text, true),
+  ('per unit mixed with the other kinds', jsonb_build_array(pg_temp.it('00000000-0000-4000-8000-000000000001', 'Open bar'), pg_temp.u('{"id": "00000000-0000-4000-8000-000000000002"}'))::text, true),
+  ('per unit, quantity written 1e2', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"per_unit","amountCents":4000,"childAmountCents":null,"included":true,"quantity":1e2}]$j$, true),
+  ('per unit, quantity with a leading space', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"per_unit","amountCents":4000,"childAmountCents":null,"included":true,"quantity": 30}]$j$, true),
+  ('per person with quantity null', jsonb_build_array(pg_temp.it() || '{"quantity": null}')::text, true),
+  ('one off with quantity null', jsonb_build_array(pg_temp.it(p_kind => 'one_off') || '{"quantity": null}')::text, true),
   ('name of 1 character', jsonb_build_array(pg_temp.it(p_name => 'a'))::text, true),
   ('name of 80 characters', jsonb_build_array(pg_temp.it(p_name => repeat('a', 80)))::text, true),
   ('name of 80 emoji (160 UTF-16 units)', jsonb_build_array(pg_temp.it(p_name => repeat('😀', 80)))::text, true),
@@ -138,6 +155,27 @@ from (values
   ('child amount is a float', jsonb_build_array(pg_temp.it(p_child => '0.5'))::text, false),
   ('child amount is a string', jsonb_build_array(pg_temp.it(p_child => '"5"'))::text, false),
   ('child amount on a one_off', jsonb_build_array(pg_temp.it(p_kind => 'one_off', p_child => '500'))::text, false),
+  ('per unit, quantity 10000', jsonb_build_array(pg_temp.u('{"quantity": 10000}'))::text, false),
+  ('per unit, quantity -1', jsonb_build_array(pg_temp.u('{"quantity": -1}'))::text, false),
+  ('per unit, quantity 3.5', jsonb_build_array(pg_temp.u('{"quantity": 3.5}'))::text, false),
+  ('per unit, quantity is a string', jsonb_build_array(pg_temp.u('{"quantity": "30"}'))::text, false),
+  ('per unit, quantity is a boolean', jsonb_build_array(pg_temp.u('{"quantity": true}'))::text, false),
+  ('per unit, quantity absent (6 keys)', jsonb_build_array(pg_temp.u() - 'quantity')::text, false),
+  ('per unit, quantity null', jsonb_build_array(pg_temp.u('{"quantity": null}'))::text, false),
+  ('per unit, quantity written 30.0', $j$[{"id":"00000000-0000-4000-8000-000000000001","name":"X","kind":"per_unit","amountCents":4000,"childAmountCents":null,"included":true,"quantity":30.0}]$j$, false),
+  ('per unit, child amount 500', jsonb_build_array(pg_temp.u('{"childAmountCents": 500}'))::text, false),
+  ('per unit, child amount 0', jsonb_build_array(pg_temp.u('{"childAmountCents": 0}'))::text, false),
+  ('per unit, missing key childAmountCents', jsonb_build_array(pg_temp.u() - 'childAmountCents')::text, false),
+  ('per unit, unit price over the cap', jsonb_build_array(pg_temp.u('{"amountCents": 100000000001}'))::text, false),
+  ('per unit, unit price negative', jsonb_build_array(pg_temp.u('{"amountCents": -1}'))::text, false),
+  ('per unit, kind in another case', jsonb_build_array(pg_temp.u('{"kind": "Per_Unit"}'))::text, false),
+  ('per unit, unknown extra key besides quantity', jsonb_build_array(pg_temp.u('{"note": "x"}'))::text, false),
+  ('per person with quantity 5', jsonb_build_array(pg_temp.it() || '{"quantity": 5}')::text, false),
+  ('per person with quantity 0', jsonb_build_array(pg_temp.it() || '{"quantity": 0}')::text, false),
+  ('one off with quantity 5', jsonb_build_array(pg_temp.it(p_kind => 'one_off') || '{"quantity": 5}')::text, false),
+  ('31 items with per unit', (select jsonb_agg(e) from (select pg_temp.it('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'), 'Open bar', 'per_person', '1000', '500') as e from generate_series(1, 30) i
+     union all select pg_temp.u('{"id": "00000000-0000-4000-8000-000000000099"}')) s)::text, false),
+  ('per unit duplicate ids', jsonb_build_array(pg_temp.u(), pg_temp.u('{"name": "Altro"}'))::text, false),
   ('included is a string', jsonb_build_array(pg_temp.it(p_included => '"true"'))::text, false),
   ('included is a number', jsonb_build_array(pg_temp.it(p_included => '1'))::text, false),
   ('included is null', jsonb_build_array(pg_temp.it(p_included => 'null'))::text, false)
@@ -148,6 +186,8 @@ select is(private.cost_items_ok(null), false, 'cost_items_ok: SQL null refused')
 select throws_ok($$select '[{"name":"a\u0000b"}]'::jsonb$$, '22P05', null, 'cost_items cast: name with U+0000');
 select throws_ok($$select '[{"name":"a\ud800b"}]'::jsonb$$, '22P02', null, 'cost_items cast: name with an unpaired high surrogate');
 select throws_ok($$select '[{"name":"a\udc00b"}]'::jsonb$$, '22P02', null, 'cost_items cast: name with an unpaired low surrogate');
+select throws_ok($$select '[{"quantity":0030}]'::jsonb$$, '22P02', null, 'cost_items cast: per unit, quantity written 0030');
+select throws_ok($$select '[{"quantity":+5}]'::jsonb$$, '22P02', null, 'cost_items cast: per unit, quantity written +5');
 
 -- 2. Fixtures -----------------------------------------------------------------------------------
 select * from tests.make_wedding('lc1') \gset w1_
@@ -543,6 +583,152 @@ select is((select count(*)::int from public.decision_events where wedding_id = :
   'the setting writes nothing in the decision history (AC14)');
 select is((select count(*)::int from public.audit_log where table_name = 'location_estimates' and wedding_id = :'w1_wedding'::uuid), 3,
   'but it is in the audit log (1 insert + 2 updates)');
+
+-- 11. FEAT-2026-007: per_unit costs, BR2 guard (QA-1, G1-G10), grant, old validator -------------------
+-- Fixture lists: P = per_unit "Pulizie" x30, Q = one_off "Fuochi". The names of the lists are keys of ctx.
+create function pg_temp.pu(p_id text, p_kind text default 'per_unit', p_qty int default 30) returns jsonb language sql as $$
+  select jsonb_build_object('id', p_id, 'name', 'Pulizie', 'kind', p_kind, 'amountCents', 4000,
+    'childAmountCents', null, 'included', true)
+    || case when p_kind = 'per_unit' then jsonb_build_object('quantity', p_qty) else '{}'::jsonb end $$;
+create function pg_temp.cx(p_k text) returns jsonb language sql as $$ select v::jsonb from ctx where k = p_k $$;
+insert into ctx values
+  ('lpq', jsonb_build_array(pg_temp.pu('cccccccc-0000-4000-8000-000000000001'),
+    pg_temp.it('cccccccc-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text),
+  ('lq', jsonb_build_array(pg_temp.it('cccccccc-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text),
+  ('lqp', jsonb_build_array(pg_temp.it('cccccccc-0000-4000-8000-000000000002', 'Fuochi', 'one_off', '2000'),
+    pg_temp.pu('cccccccc-0000-4000-8000-000000000001'))::text),
+  ('lpoo', jsonb_build_array(pg_temp.pu('cccccccc-0000-4000-8000-000000000001', 'one_off'),
+    pg_temp.it('cccccccc-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text);
+
+-- Grants: update yes, insert no, same exposure as cost_items
+select ok(has_column_privilege('authenticated', 'public.decision_options', 'cost_items_writer', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.decision_options', 'cost_items_writer', 'INSERT')
+  and not has_column_privilege('anon', 'public.decision_options', 'cost_items_writer', 'UPDATE'),
+  'cost_items_writer: update grant for authenticated, no insert grant, nothing for anon');
+
+-- G8: an INSERT with a per_unit is fine, and the handshake column starts (and stays) at 1
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, cost_items) values ('{ll}', '{w1}', 'Villa Quantita', '{lpq}')
+$q$)$t$, 'G8: a partner inserts a location with a per_unit cost');
+select id as og from public.decision_options where wedding_id = :'w1_wedding'::uuid and title = 'Villa Quantita' \gset
+insert into ctx values ('og', :'og');
+select is((select cost_items_writer from public.decision_options where id = :'og'), 1::smallint, 'G8: stored with writer 1');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, cost_items_writer) values ('{ll}', '{w1}', 'Con writer', 2)
+$q$)$t$, '42501', null, 'cost_items_writer cannot be inserted through the API');
+
+-- G1: old writer removes the per_unit: refused, and NOTHING of the statement is written
+select version as g1v from public.decision_options where id = :'og' \gset
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set title = 'Perso', cost_items = '{lq}'::jsonb where id = '{og}'
+$q$)$t$, 'P0001', 'cost_items_outdated', 'G1: a patch without the per_unit and without the handshake is refused');
+select is((select title || '/' || version || '/' || (cost_items = pg_temp.cx('lpq'))::text || '/' || cost_items_writer
+  from public.decision_options where id = :'og'), 'Villa Quantita/' || :g1v || '/true/1',
+  'G1: title, version, costs and writer untouched (no partial write)');
+
+-- G3: per_unit -> one_off with the same id counts as removal
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '{lpoo}'::jsonb where id = '{og}'
+$q$)$t$, 'P0001', 'cost_items_outdated', 'G3: changing the per_unit into a one_off without the handshake is refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '[]'::jsonb where id = '{og}'
+$q$)$t$, 'P0001', 'cost_items_outdated', 'G1b: emptying the list without the handshake is refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items_writer = null, cost_items = '{lq}'::jsonb where id = '{og}'
+$q$)$t$, 'P0001', 'cost_items_outdated', 'G1c: a null writer is the same as no handshake');
+
+-- G2: with the handshake the removal is accepted, and it is stored as 1
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set title = 'G2', cost_items = '{lq}'::jsonb, cost_items_writer = 2 where id = '{og}'
+$q$)$t$, 'G2: the same patch with cost_items_writer = 2 is saved');
+select is((select title || '/' || cost_items_writer || '/' || (cost_items = pg_temp.cx('lq'))::text
+  from public.decision_options where id = :'og'), 'G2/1/true', 'G2: costs saved, the writer goes back to 1');
+-- G10: the history names the fields only, never the writer column
+select is((select payload from public.decision_events where option_id = :'og' and kind = 'option_updated'
+  order by id desc limit 1), '{"fields": ["title", "cost_items"]}'::jsonb, 'G10: history holds field names only (no writer, no quantity)');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{lpq}'::jsonb where id = '{og}'$q$)$t$,
+  'adding a per_unit needs no handshake');
+
+-- G4: order changed and another cost modified, per_unit intact: fine without the handshake
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{lqp}'::jsonb where id = '{og}'$q$)$t$,
+  'G4: reordered list with another cost changed, per_unit intact, no handshake');
+select is((select cost_items = pg_temp.cx('lqp') from public.decision_options where id = :'og'), true, 'G4: saved');
+-- the per_unit changes its own quantity (same id and kind): not a removal
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = jsonb_set('{lpq}'::jsonb, '{0,quantity}', '40') where id = '{og}'
+$q$)$t$, 'the per_unit keeps its id and kind with another quantity: not a removal');
+
+-- G5: handshake with an unchanged list: no effect, stored as 1, no history event
+select count(*)::int as g5ev from public.decision_events where option_id = :'og' \gset
+select version as g5v from public.decision_options where id = :'og' \gset
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = cost_items, cost_items_writer = 2 where id = '{og}'
+$q$)$t$, 'G5: writer 2 with the list unchanged is saved');
+select is((select cost_items_writer from public.decision_options where id = :'og'), 1::smallint, 'G5: stored as 1, never 2');
+select is((select count(*)::int from public.decision_events where option_id = :'og'), :g5ev, 'G5: no history event for the handshake column');
+
+-- G6: title only, delete, restore, choose and reopen with the per_unit in place: no guard
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set title = 'Villa Quantita 2' where id = '{og}'$q$)$t$,
+  'G6: a patch of the title only is fine');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where id = '{og}'$q$)$t$,
+  'G6: deleting the location is fine');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null where id = '{og}'$q$)$t$,
+  'G6: restoring it is fine');
+select lives_ok($t$select pg_temp.run($q$select public.choose_option('{ll}', '{og}')$q$)$t$, 'G6: choose it');
+select lives_ok($t$select pg_temp.run($q$select public.reopen_decision('{ll}', 'Ripensiamoci ancora')$q$)$t$, 'G6: reopen_decision is fine');
+select is((select jsonb_path_exists(cost_items, '$[*] ? (@.kind == "per_unit" && @.quantity == 40)')
+  from public.decision_options where id = :'og'), true, 'G6: the per_unit survived all of it');
+
+-- G7: nothing to check when old has no per_unit
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]' where id = '{oa}'$q$)$t$,
+  'G7: old without per_unit (30 other costs): emptied without the handshake');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title) values ('{ll}', '{w1}', 'Villa Vuota')$q$)$t$,
+  'G7: a location with the empty list');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{lq}'::jsonb where title = 'Villa Vuota'$q$)$t$,
+  'G7: old [] to a list: no check');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{lpq}'::jsonb where title = 'Villa Vuota'$q$)$t$,
+  'G7: and a per_unit can be added');
+
+-- G9: a member without decisions/write cannot touch the row, handshake or not (RLS, as today)
+-- family gets decisions/read only here (REV-1): it can SEE the row but not write it. Removed right after, so
+-- the earlier "family has no decisions/read" assertions stay as they are.
+insert into private.role_permissions (role, area, action) values ('family', 'decisions', 'read');
+select version as g9v from public.decision_options where id = :'og' \gset
+select is(pg_temp.c($$select to_jsonb(count(*)) from public.decision_options where id = '{og}'$$, 'fam'), '1'::jsonb,
+  'G9: the read-only member sees the row');
+select lives_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items = '{lq}'::jsonb, cost_items_writer = 2 where id = '{og}'$q$, 'fam')$t$,
+  'G9: the family update matches no row');
+select is((select version || '/' || (cost_items = pg_temp.cx('lpq') or jsonb_path_exists(cost_items, '$[*] ? (@.kind == "per_unit")'))::text
+  from public.decision_options where id = :'og'), :g9v || '/true', 'G9: nothing changed');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set cost_items_writer = 2 where id = '{og}'$q$, 'anon')$t$, '42501', null,
+  'G9: anon is refused');
+delete from private.role_permissions where role = 'family' and area = 'decisions' and action = 'read';
+
+-- Old validator (R-08): the same update on a per_unit list is a 23514, in a subtransaction that is rolled back
+create function pg_temp.old_validator_probe() returns text language plpgsql as $$
+declare r text := 'none';
+begin
+  begin
+    create or replace function private.cost_item_ok(e jsonb) returns boolean language sql immutable
+    security definer set search_path = pg_catalog, pg_temp as $f$
+      select coalesce(jsonb_typeof(e) = 'object' and (select count(*) from jsonb_object_keys(e) k) = 6
+        and e ?& array['id', 'name', 'kind', 'amountCents', 'childAmountCents', 'included']
+        and (e ->> 'kind') in ('per_person', 'one_off'), false) $f$;
+    begin
+      update public.decision_options set cost_items = cost_items where id = (select v::uuid from ctx where k = 'og');
+    exception when others then
+      r := sqlstate;
+    end;
+    raise exception 'undo' using errcode = 'P9999';
+  exception when sqlstate 'P9999' then null;
+  end;
+  return r;
+end $$;
+select is(pg_temp.old_validator_probe(), '23514', 'the R-08 validator refuses a list with a per_unit (23514): the old code cannot save it');
+select is(private.cost_items_ok(pg_temp.cx('lpq')), true, 'the probe was rolled back: the new validator is back');
 
 select * from finish();
 rollback;

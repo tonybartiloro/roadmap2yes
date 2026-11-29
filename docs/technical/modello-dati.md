@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è in cinque migrazioni additive in `supabase/migrations/`:
+Il modello è in dieci migrazioni additive in `supabase/migrations/`:
 
 | File | Contenuto |
 |---|---|
@@ -9,6 +9,11 @@ Il modello è in cinque migrazioni additive in `supabase/migrations/`:
 | `20261201300000_budget_notifications.sql` | Budget, pagamenti, preferenze e log delle notifiche, funzioni dei job |
 | `20261202100000_guests.sql` | Invitati, gruppi e tavoli; area di permessi `guests` con l'azione `delete`; RPC di famiglia e di massa (FEAT-2026-003, ADR-0002) |
 | `20261202200000_guests_import.sql` | Importazione in blocco (`import_guests`) e annullamento del lotto (`undo_guest_import`) |
+| `20261203100000_rsvp.sql` | Conferme di presenza con link personale: schema, regole in SQL, RPC della coppia (FEAT-2026-004, R-04, ADR-0003) |
+| `20261203200000_rsvp_public.sql` | Superficie pubblica dell'RSVP: limitatore e le tre RPC pubbliche, solo per `service_role` (FEAT-2026-004, R-04, ADR-0003) |
+| `20261204100000_rsvp_couple.sql` | Risposte della coppia, annulla con ripristino d'origine, scadenza delle risposte, chiusura della pagina pubblica (FEAT-2026-005, R-07) |
+| `20261205100000_location_costs.sql` | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08) |
+| `20261206100000_location_costs_per_unit.sql` | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -166,18 +171,30 @@ Migrazione `supabase/migrations/20261205100000_location_costs.sql`. È **additiv
 
 Grant di colonna: `insert` e `update` sulle quattro colonne per `authenticated`.
 
-`cost_items` è un array di al massimo 30 elementi con `id` distinti. Ogni elemento ha **esattamente** sei chiavi:
+`cost_items` è un array di al massimo 30 elementi con `id` distinti. Ogni elemento ha **sei** chiavi, e **sette** se è `per_unit` (FEAT-2026-007, sotto):
 
 | Chiave | Regola |
 |---|---|
 | `id` | Testo uuid in minuscolo (8-4-4-4-12) |
 | `name` | Da 1 a 80 code point, già senza spazi ai bordi (l'insieme di `String.trim` di JavaScript) |
-| `kind` | `per_person` oppure `one_off` |
-| `amountCents` | Intero JSON 0..1e11 |
-| `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off` e per "come gli adulti" |
+| `kind` | `per_person`, `one_off` oppure `per_unit` |
+| `amountCents` | Intero JSON 0..1e11; per `per_unit` è il prezzo unitario |
+| `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off`, per `per_unit` e per "come gli adulti" |
 | `included` | Booleano. `false` = extra a scelta, fuori dal totale |
+| `quantity` | Solo per `per_unit`: intero JSON 0..9999 (testo `^[0-9]{1,4}$`). Per gli altri tipi assente o `null`; un valore diverso è rifiutato |
 
 Gli importi sono numeri JSON interi. `100` è accettato, `100.0` e `"100"` sono rifiutati, `1e2` è accettato e salvato come `100`. Le stesse regole stanno in `src/domain/location-costs/items.ts`. La copia pgTAP dei casi è descritta in [Sviluppo locale e test](sviluppo-locale-e-test.md#costi-delle-location-feat-2026-006).
+
+### Costi a quantità (FEAT-2026-007)
+
+Migrazione `supabase/migrations/20261206100000_location_costs_per_unit.sql`, **additiva**: `create or replace` di `private.cost_item_ok` (stessa firma, proprietario e grant) e di `private.options_before_write` (stesso nome), più una colonna con il suo grant di `update`. Non legge né riscrive righe. Richiede `20261205100000`.
+
+- **Elemento `per_unit`**: sette chiavi, le sei di sopra più `quantity`; `childAmountCents` è `null`. `per_person` e `one_off` accettano anche `quantity: null`, ma il codice nuovo scrive per quei tipi sempre sei chiavi. Rifiutati: `per_unit` senza `quantity` o con `null`, `quantity` non nulla sugli altri tipi. Le regole nuove contengono le vecchie: ogni lista valida prima è valida ora.
+- **`decision_options.cost_items_writer`**: `smallint not null default 1`, grant `update` per `authenticated`, nessun grant di `insert` (una riga nuova è sempre 1). `2` vuol dire "lo scrittore ha visto un costo `per_unit`". Il trigger lo riporta sempre a 1: il segnale vale per una sola scrittura. Non dà poteri oltre a `cost_items`.
+- **Guardia BR2** in `options_before_write`, solo su `UPDATE`. Un elemento `per_unit` di `old.cost_items` è "tolto" se in `new.cost_items` non c'è un elemento con lo stesso `id` **e** `kind = per_unit`. Un cambio `per_unit` → `one_off` conta come tolto; l'ordine non conta; se `old` non ha `per_unit`, non c'è controllo. Se c'è un elemento tolto e `new.cost_items_writer < 2`, l'istruzione fallisce con `cost_items_outdated` (`P0001`): nessuna scrittura parziale, versione invariata.
+- La guardia vale per **ogni** scrittore, anche `service_role` e SQL a mano: un seed o un helper che toglie un `per_unit` deve mandare `cost_items_writer = 2`. Un elemento di `per_person` o `one_off` con `quantity: null` è valido ma non protetto: lo scrive solo il codice nuovo, a sei chiavi.
+- **Client nuovo**: manda `cost_items_writer = 2` solo se il foglio, o la riga mostrata nel conflitto, ha un `per_unit` (`unitCostsSeen` in `updateOption`). Su uno schema senza la colonna (R-08) non lo manda mai, e un `per_unit` nuovo dà `23514` con il messaggio di oggi.
+- **Codice di oggi**: il lettore R-08 nasconde i `per_unit` e non salva la location (`cost_items_outdated`); i dati restano intatti. Il rollback è solo di codice. La migrazione va solo in avanti: tornare indietro richiede una migrazione nuova e nessuna riga `per_unit`.
 
 ### Trigger di `decision_options`
 
@@ -230,6 +247,7 @@ Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È e
 |---|---|---|
 | `costs_location_only` | Prezzi o costi su una decisione diversa da `location` | `options_before_write` |
 | `option_deleted` | Modifica di un'opzione eliminata, salvo ripristino e conversione | `options_before_write` |
+| `cost_items_outdated` | Scrittura senza `cost_items_writer = 2` che toglie un costo `per_unit` (solo `UPDATE`) | `options_before_write` |
 | `location_not_chosen` | Collegamento non possibile, sempre uguale | `budget_item_guard_location` |
 | `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location | Indice unico parziale |
 
@@ -244,7 +262,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `memberships`, `user_wedding_state`, `account_events` | Nessuna | RPC (per esempio `record_seen`, `dismiss_welcome`) |
 | `invitations` | Nessuna (lettura senza `token_hash`) | `create_invitation`, `rotate_invitation`, `revoke_invitation` |
 | `decisions` | Domanda | `choose_option`, `reopen_decision`, `add_decision_note` |
-| `decision_options`, `date_scenarios` | Campi di business e `deleted_at`; per `decision_options` anche prezzi a persona e `cost_items` (solo location) | Stato tramite trigger |
+| `decision_options`, `date_scenarios` | Campi di business e `deleted_at`; per `decision_options` anche prezzi a persona e `cost_items` (solo location); `cost_items_writer` solo in `UPDATE` | Stato tramite trigger |
 | `location_estimates` | `source` e numeri manuali (grant di colonna), nessun `DELETE` | — |
 | `decision_events` | Nessuna | Trigger e RPC |
 | `tasks` | Inserimento di compiti dell'utente; modifica di titolo, note, categoria, scadenza, assegnatario, promemoria, stato, cancellazione logica | `insert_template_tasks`, `acknowledge_task_review`, `sync_timeline`. Trigger su `due_overridden`, completamento e campi di modello |
@@ -274,3 +292,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-28 | FEAT-2026-004 | Tabelle `rsvp_links`, `rsvp_link_people`, `rsvp_responses`, `rsvp_mode` su `guest_groups`; RPC dei link e pubbliche; `undo_guest_import` salta chi ha risposto o un link |
 | 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004) |
 | 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |
+| 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |

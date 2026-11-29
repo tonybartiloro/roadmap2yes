@@ -9,18 +9,23 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import {
   MAX_COST_ITEMS,
+  MAX_QUANTITY,
   itemsSummary,
   pricesSummary,
   type CostItem,
+  type CostKind,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import {
   lenientCosts,
   newCostRow,
+  rowForKind,
+  rowLiveText,
   type CostRowForm,
   type CostsErrors,
   type CostsFormState,
   type PriceField,
+  type RowField,
 } from "./cost-form";
 
 /** The debounce of the live total: it is announced on pause, never at every key (QA-12). */
@@ -60,6 +65,13 @@ export function CostsSection({
   };
   const [announce, setAnnounce] = useState("");
   const [shown, setShown] = useState<LiveCosts>(() => lenientCosts(state));
+
+  // Rows whose kind changed since `errors` was produced: their old errors no longer apply (DES-1).
+  const [dropped, setDropped] = useState<{ of: CostsErrors; ids: readonly string[] }>({
+    of: errors,
+    ids: [],
+  });
+  const droppedIds = dropped.of === errors ? dropped.ids : [];
 
   const live = useMemo(() => lenientCosts(state), [state]);
   // Live total: after 800 ms without typing, or at once on blur (see `onBlurCapture`).
@@ -176,8 +188,13 @@ export function CostsSection({
                 uid={uid}
                 row={row}
                 index={index}
-                errors={errors.rows[row.id] ?? {}}
-                onChange={(patch) => setRow(row.id, patch)}
+                errors={droppedIds.includes(row.id) ? {} : (errors.rows[row.id] ?? {})}
+                onChange={(patch) => {
+                  if (patch.kind !== undefined && !droppedIds.includes(row.id)) {
+                    setDropped({ of: errors, ids: [...droppedIds, row.id] });
+                  }
+                  setRow(row.id, patch);
+                }}
                 onRemove={() => remove(index)}
               />
             ))}
@@ -230,12 +247,21 @@ function CostCard({
   uid: string;
   row: CostRowForm;
   index: number;
-  errors: Partial<Record<"name" | "kind" | "amount" | "childAmount", string>>;
+  errors: Partial<Record<RowField, string>>;
   onChange: (patch: Partial<CostRowForm>) => void;
   onRemove: () => void;
 }) {
   const nameId = `${uid}-name-${row.id}`;
   const kindErrorId = `${uid}-kind-error-${row.id}`;
+  const quantityId = `${uid}-quantity-${row.id}`;
+  const quantityDescribedBy =
+    [
+      errors.quantity ? `${quantityId}-error` : null,
+      row.quantity.trim() === "" ? `${quantityId}-hint` : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const liveRow = rowLiveText(row);
   const label = row.name.trim() === "" ? "senza nome" : row.name.trim();
   return (
     <li
@@ -267,19 +293,14 @@ function CostCard({
           aria-labelledby={`${nameId}-kind`}
           aria-invalid={errors.kind ? true : undefined}
           aria-describedby={errors.kind ? kindErrorId : undefined}
-          onValueChange={(kind) =>
-            onChange(
-              kind === "one_off"
-                ? { kind: "one_off", childAmount: "" }
-                : { kind: kind as "per_person" },
-            )
-          }
-          className="sm:grid-cols-2"
+          onValueChange={(kind) => onChange(rowForKind(kind as CostKind))}
+          className="sm:grid-cols-3"
         >
           {(
             [
               ["per_person", "A persona"],
               ["one_off", "Una volta sola"],
+              ["per_unit", "A quantità"],
             ] as const
           ).map(([kind, text]) => (
             <Label
@@ -301,9 +322,12 @@ function CostCard({
 
       <div className="grid gap-3 md:grid-cols-2">
         <MoneyInput
-          label="Importo"
+          label={row.kind === "per_unit" ? "Prezzo unitario" : "Importo"}
           value={row.amount}
           onValueChange={(amount) => onChange({ amount })}
+          {...(row.kind === "per_unit" && row.amount.trim() === ""
+            ? { hint: "Per ogni unità, ad esempio 40" }
+            : {})}
           {...(errors.amount ? { error: errors.amount } : {})}
         />
         {row.kind === "per_person" ? (
@@ -315,9 +339,43 @@ function CostCard({
             {...(errors.childAmount ? { error: errors.childAmount } : {})}
           />
         ) : null}
+        {row.kind === "per_unit" ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={quantityId}>Quantità</Label>
+            <Input
+              id={quantityId}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              className="tabular-nums"
+              value={row.quantity}
+              aria-invalid={errors.quantity ? true : undefined}
+              aria-describedby={quantityDescribedBy}
+              onChange={(event) => onChange({ quantity: event.target.value })}
+            />
+            {row.quantity.trim() === "" ? (
+              <p id={`${quantityId}-hint`} className="text-muted-foreground text-sm">
+                Un numero da 0 a {MAX_QUANTITY}
+              </p>
+            ) : null}
+            {errors.quantity ? (
+              <p id={`${quantityId}-error`} className="text-destructive text-sm">
+                {errors.quantity}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+      {liveRow ? (
+        <p className="text-sm break-words tabular-nums" data-testid="unit-row-total">
+          {liveRow}
+        </p>
+      ) : null}
       {row.kind === "per_person" ? (
         <p className="text-muted-foreground text-sm">Conta adulti e bambini, non i neonati.</p>
+      ) : null}
+      {row.kind === "per_unit" ? (
+        <p className="text-muted-foreground text-sm">Non cambia con il numero di persone.</p>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">

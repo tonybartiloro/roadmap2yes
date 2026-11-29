@@ -72,6 +72,8 @@ export interface OptionFormApi {
     optionId: string;
     version: number;
     option: OptionInput;
+    /** True when the list the sheet started from (or the conflict row) has an "A quantità" cost. */
+    unitCostsSeen?: boolean;
   }): Promise<VersionedResult>;
   updateScenario(input: {
     scenarioId: string;
@@ -82,7 +84,13 @@ export interface OptionFormApi {
 }
 
 type Step =
-  | { entity: "option"; optionId: string; version: number; option: OptionInput }
+  | {
+      entity: "option";
+      optionId: string;
+      version: number;
+      option: OptionInput;
+      unitCostsSeen: boolean;
+    }
   | {
       entity: "scenario";
       scenarioId: string;
@@ -127,6 +135,10 @@ const NO_CONTEXT: EstimateContext = { setting: null, counts: null, band: null, w
 
 const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
 const NO_COST_ERRORS: CostsErrors = { prices: {}, rows: {} };
+
+const hasUnitCost = (items: unknown): boolean =>
+  Array.isArray(items) &&
+  items.some((item) => (item as { kind?: unknown } | null)?.kind === "per_unit");
 
 function sameScenario(option: OptionView, input: ScenarioInput): boolean {
   const s = option.scenario;
@@ -207,6 +219,7 @@ export function OptionFormSheet({
   }, [focusToken]);
   const [errors, setErrors] = useState<FormErrors<OptionFormField | "date" | "period">>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [outdated, setOutdated] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [conflict, setConflict] = useState<PendingConflict | null>(null);
 
@@ -215,7 +228,12 @@ export function OptionFormSheet({
 
   async function exec(step: Step): Promise<VersionedResult> {
     return step.entity === "option"
-      ? api.updateOption({ optionId: step.optionId, version: step.version, option: step.option })
+      ? api.updateOption({
+          optionId: step.optionId,
+          version: step.version,
+          option: step.option,
+          unitCostsSeen: step.unitCostsSeen,
+        })
       : api.updateScenario({
           scenarioId: step.scenarioId,
           version: step.version,
@@ -227,12 +245,17 @@ export function OptionFormSheet({
   async function run(steps: Step[]) {
     setPending(true);
     setFormError(null);
+    setOutdated(null);
     for (const [index, step] of steps.entries()) {
       const result = await exec(step);
       if (result.ok) continue;
       setPending(false);
       if (result.code === "conflict" && "conflict" in result) {
         setConflict({ steps: steps.slice(index), info: result.conflict });
+      } else if (result.code === "cost_items_outdated") {
+        // In the costs section, above "Salva", first thing focused; the sheet stays as written.
+        setOutdated(result.message);
+        setFocusToken((token) => token + 1);
       } else {
         setFormError(result.message);
       }
@@ -259,6 +282,7 @@ export function OptionFormSheet({
     };
     if (Object.keys(nextErrors).length > 0 || !optionForm.ok || (costsForm && !costsForm.ok)) {
       setErrors(nextErrors);
+      setOutdated(null);
       setCostErrors(costsForm && !costsForm.ok ? costsForm.errors : NO_COST_ERRORS);
       setFocusToken((token) => token + 1);
       return;
@@ -327,6 +351,7 @@ export function OptionFormSheet({
         optionId: option.id,
         version: option.version,
         option: nextOption,
+        unitCostsSeen: hasUnitCost(option.costItems),
       });
     }
     if (isDate && option.scenario && scenarioInput && !sameScenario(option, scenarioInput)) {
@@ -578,7 +603,11 @@ export function OptionFormSheet({
                   <CostsSection
                     state={costs}
                     onChange={setCosts}
-                    errors={costErrors}
+                    errors={
+                      outdated && !costErrors.general
+                        ? { ...costErrors, general: outdated }
+                        : costErrors
+                    }
                     liveText={(live) => {
                       const { estimate, resolved } = computeFor(
                         live.prices,
@@ -683,7 +712,13 @@ export function OptionFormSheet({
               return;
             }
             setConflict(null);
-            void run([{ ...first, version: currentVersion }, ...rest]);
+            const current = conflict.info.current ?? {};
+            const seen = hasUnitCost(current["costItems"]) || hasUnitCost(current["cost_items"]);
+            const forced: Step =
+              first.entity === "option"
+                ? { ...first, version: currentVersion, unitCostsSeen: first.unitCostsSeen || seen }
+                : { ...first, version: currentVersion };
+            void run([forced, ...rest]);
           }}
           onCancel={() => {
             setConflict(null);

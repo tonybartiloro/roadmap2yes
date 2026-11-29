@@ -3,7 +3,10 @@
  * (0..MAX_CENTS, validated by the DB); only computed totals are `bigint` (ARC-6).
  */
 
-export type CostKind = "per_person" | "one_off";
+export type CostKind = "per_person" | "one_off" | "per_unit";
+
+/** Quantity of a `per_unit` cost: an integer 0..9999 (BR1). */
+export const MAX_QUANTITY = 9999;
 
 /** The three optional per-person prices of a location. `null` = not filled in (0 is a price). */
 export interface PerPersonPrices {
@@ -13,15 +16,29 @@ export interface PerPersonPrices {
 }
 
 /** One element of `decision_options.cost_items` (same keys as the jsonb). */
-export interface CostItem {
+export type CostItem = PersonCostItem | PerUnitCostItem;
+
+interface CostItemBase {
   readonly id: string;
   readonly name: string;
-  readonly kind: CostKind;
+  /** For `per_unit` this is the unit price. */
   readonly amountCents: number;
-  /** Only for `per_person`; `null` = same as adults. */
-  readonly childAmountCents: number | null;
   /** `false` = optional extra, outside the total. */
   readonly included: boolean;
+}
+
+/** `per_person` and `one_off`: the six keys of FEAT-2026-006 (no `quantity`). */
+export interface PersonCostItem extends CostItemBase {
+  readonly kind: "per_person" | "one_off";
+  /** Only for `per_person`; `null` = same as adults. */
+  readonly childAmountCents: number | null;
+}
+
+/** "A quantità" (FEAT-2026-007): unit price × quantity, independent of the people. */
+export interface PerUnitCostItem extends CostItemBase {
+  readonly kind: "per_unit";
+  readonly childAmountCents: null;
+  readonly quantity: number;
 }
 
 export interface People {

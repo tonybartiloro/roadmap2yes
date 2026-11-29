@@ -2,22 +2,22 @@ import type { CostItem, People, PerPersonPrices } from "./types";
 
 export type EstimateState = "empty" | "incomplete" | "complete" | "no_people" | "unavailable";
 
-/** One factor of a calculation row: `count` people at `unitCents` each. */
+/** One factor of a calculation row: `count` people (or units) at `unitCents` each. */
 export interface LinePart {
-  readonly who: "adults" | "children" | "infants";
+  readonly who: "adults" | "children" | "infants" | "units";
   readonly count: number;
   readonly unitCents: number;
 }
 
 /**
  * One row of the breakdown. `kind: "price"` rows are the per-person prices (no name, one part);
- * `per_person` and `one_off` rows come from the costs. `cents` is exactly the sum of
+ * `per_person`, `one_off` and `per_unit` (one `units` part) rows come from the costs. `cents` is exactly the sum of
  * `count * unitCents` of the parts (or the amount, for `one_off`).
  */
 export interface Line {
   readonly id: string;
   readonly name: string | null;
-  readonly kind: "price" | "per_person" | "one_off";
+  readonly kind: "price" | "per_person" | "one_off" | "per_unit";
   readonly parts: readonly LinePart[];
   readonly cents: bigint;
   /** `true` for extras left out of the total ("Solo se lo vuoi"). */
@@ -79,6 +79,11 @@ function itemLine(item: CostItem, people: People): Line {
   if (item.kind === "one_off") {
     return { ...base, kind: "one_off", parts: [], cents: big(item.amountCents) };
   }
+  // Per-unit costs do not depend on the people: quantity x unit price, always one part.
+  if (item.kind === "per_unit") {
+    const p = part("units", item.quantity, item.amountCents);
+    return { ...base, kind: "per_unit", parts: [p], cents: partCents(p) };
+  }
   // Per-person costs count adults and children, never infants (D6).
   const parts: LinePart[] = [];
   if (people.adults > 0) parts.push(part("adults", people.adults, item.amountCents));
@@ -132,6 +137,16 @@ export function estimate(
     excluded,
   };
 }
+
+/**
+ * "Costi fissi" of "Costi a confronto" (AC6): counted `one_off` + `per_unit` rows, the costs that
+ * do not depend on the number of people. Optional extras are not in `lines`, so never in here.
+ */
+export const fixedCents = (est: Estimate): bigint =>
+  est.lines.reduce(
+    (acc, l) => (l.kind === "one_off" || l.kind === "per_unit" ? acc + l.cents : acc),
+    0n,
+  );
 
 /** Compares two bigints without ever going through `Number`. */
 export const compareBig = (a: bigint, b: bigint): number => (a < b ? -1 : a > b ? 1 : 0);
