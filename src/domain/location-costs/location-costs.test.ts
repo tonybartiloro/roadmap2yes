@@ -742,6 +742,7 @@ describe("per_unit costs (FEAT-2026-007: AC2-AC6, AC8, AC10, BR1, BR3)", () => {
             expect(e.total).toBe(priced + total);
             expect(e.withExtras).toBe(extras === null ? null : priced + total + extras);
             expect(sumLines(e)).toBe(e.total);
+            expect(hasTotal(e)).toBe(expectedState !== "no_people" || e.total > 0n);
           }
         }
       }

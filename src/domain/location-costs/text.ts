@@ -51,7 +51,8 @@ export const compositionText = (p: People, source: EstimateSource): string =>
 /**
  * One calculation row (AC5): "80 adulti × € 95 = € 7.600",
  * "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850",
- * "Affitto sala · una volta sola · € 2.000", "Fuochi · solo se lo vuoi · € 1.500".
+ * "Affitto sala · una volta sola · € 2.000",
+ * "Ospiti solo al party · 30 × € 40 = € 1.200", "Fuochi · solo se lo vuoi · € 1.500".
  */
 export function lineText(line: Line): string {
   const total = formatEuroBig(line.cents);
