@@ -26,6 +26,14 @@ Verdict: the design is implemented faithfully; no blocking finding. 0 blocking, 
 | DES-F8 | note | The Riapri la scelta dialog does not say that the voice in the Budget stays as it is. The user only learns it on the Budget screen. | Add to the existing sentence when a linked voice exists: "La voce nel Budget resta com'è." |
 | DES-F9 | note | Footer order of the confirm dialogs: visually "Sì, aggiorna" is above "No" (reverse column) but the initial focus is on "No" and Tab goes upward. Same in the other sheets of the app, so acceptable, but worth a look. | None required; optionally focus the primary action in Aggiorna il previsto. |
 
+Response (T8, DES-F2): fixed. The card's "Totale stimato" is stacked (label above, value full width), so the breakdown rows use the whole card width. The stale hint is T10's.
+
+Response (T8, DES-F3 view part): fixed. `EstimateSummary` prints the total only when `hasTotal`; with 0 people it shows the explanation in place of "per 0 persone" (Cambia stays). `CostCompare` ranks by `hasTotal`: a `no_people` location without a figure goes to its own group "Nessuna persona nel numero scelto", never "€ 0". Tests added.
+
+Response (T8, DES-F4): fixed. The "·" before "Cambia" is gone (the link is underlined instead), so nothing dangles when it wraps.
+
+Response (T8, DES-F1 view part): `CostCompare` uses `formatEuroNb`; `views.test.tsx` compares with the NBSP normalised.
+
 Response (T10, DES-F8): fixed. `ReopenSheet` takes `budgetItemStays`; `DecisionDetail` passes it when the chosen location has a live linked item, and the description gets " La voce nel Budget resta com'è." (wording as proposed). Component test in `budget-link.test.tsx`.
 
 Response (T7, DES-F7): fixed in `comparisonRows`. The "Altri costi" cell is now `{kind: "list", tone: "plain", items}` with one cost per line; `CompareOptions` already renders that shape as a list, so no view change is needed.

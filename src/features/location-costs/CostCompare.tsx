@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatEuro, formatEuroBig } from "@/lib/money";
-import { sortByEstimate, withExtrasText, type Estimate } from "@/domain/location-costs";
+import { formatEuroBig, formatEuroNb } from "@/lib/money";
+import { hasTotal, sortByEstimate, withExtrasText, type Estimate } from "@/domain/location-costs";
 import { computeFor, PeopleChange, type PeopleNames } from "./EstimateSummary";
 import type { EstimateContext } from "./types";
 import type { OptionView } from "@/features/decisions/types";
@@ -39,13 +39,15 @@ function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
               ? "Numero non disponibile"
               : state === "incomplete"
                 ? "Incompleta"
-                : formatEuroBig(est.total)}
+                : !hasTotal(est)
+                  ? "Nessuna persona"
+                  : formatEuroBig(est.total)}
         </span>
       </div>
       {state === "complete" || state === "no_people" ? (
         <div className="text-muted-foreground flex flex-col text-sm tabular-nums">
           {extras ? <span>{extras}</span> : null}
-          {adult !== null ? <span>Prezzo adulti {formatEuro(adult)}</span> : null}
+          {adult !== null ? <span>Prezzo adulti {formatEuroNb(adult)}</span> : null}
           {once > 0n ? <span>Una volta sola {formatEuroBig(once)}</span> : null}
           {state === "no_people" ? <span>Nessuna persona nel numero scelto</span> : null}
         </div>
@@ -101,10 +103,9 @@ export function CostCompare({
 
   const resolved = computeFor(options[0]!.pricePerPerson, options[0]!.costItems, context).resolved;
   const sorted = sortByEstimate(live);
-  const best = sorted.filter(
-    (e) => e.estimate.state === "complete" || e.estimate.state === "no_people",
-  );
+  const best = sorted.filter((e) => hasTotal(e.estimate) && e.estimate.state !== "incomplete");
   const incomplete = sorted.filter((e) => e.estimate.state === "incomplete");
+  const noPeople = sorted.filter((e) => e.estimate.state === "no_people" && !hasTotal(e.estimate));
   const noNumber = sorted.filter((e) => e.estimate.state === "unavailable");
   const empty = sorted.filter((e) => e.estimate.state === "empty");
   return (
@@ -121,6 +122,7 @@ export function CostCompare({
         <PeopleChange context={context} resolved={resolved} showSource {...names} />
         <Group title="Dal più economico" entries={best} />
         <Group title="Incompleta" entries={incomplete} />
+        <Group title="Nessuna persona nel numero scelto" entries={noPeople} />
         <Group title="Numero non disponibile" entries={noNumber} />
         <Group title="Costi da inserire" entries={empty} />
         {dropped.length > 0 ? (

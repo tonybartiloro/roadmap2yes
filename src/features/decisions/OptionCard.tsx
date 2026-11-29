@@ -113,18 +113,22 @@ export function OptionCard({
       <dl className="flex flex-col gap-2">
         <Row label="Comune">{option.comune ?? NONE}</Row>
         {costs ? (
-          <Row label="Totale stimato">
-            <EstimateSummary
-              bare
-              prices={option.pricePerPerson}
-              items={option.costItems}
-              context={costs.context}
-              partnerName={costs.partnerName}
-              meName={costs.meName}
-              writerName={costs.writerName ?? null}
-              {...(costs.onAddCosts ? { onAddCosts: () => costs.onAddCosts?.(option) } : {})}
-            />
-          </Row>
+          // Stacked, full width: the breakdown does not fit the narrow value column (DES-F2).
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted-foreground">Totale stimato</dt>
+            <dd className="min-w-0 break-words">
+              <EstimateSummary
+                bare
+                prices={option.pricePerPerson}
+                items={option.costItems}
+                context={costs.context}
+                partnerName={costs.partnerName}
+                meName={costs.meName}
+                writerName={costs.writerName ?? null}
+                {...(costs.onAddCosts ? { onAddCosts: () => costs.onAddCosts?.(option) } : {})}
+              />
+            </dd>
+          </div>
         ) : null}
         <Row label="Link">
           <SafeLink href={option.link} />

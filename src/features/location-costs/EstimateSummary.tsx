@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   estimate as estimateOf,
   forPeopleText,
+  hasTotal,
   resolvePeople,
   SOURCE_TEXT,
   withExtrasText,
@@ -54,27 +55,32 @@ export function PeopleChange({
   showSource = false,
   partnerName,
   writerName = null,
+  text: textOverride,
 }: PeopleNames & {
   context: EstimateContext;
   resolved: ResolvedPeople;
   showSource?: boolean;
+  /** Replaces the people text (0 people: the explanation instead of "per 0 persone"). */
+  text?: string;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const text = resolved.people
-    ? `${forPeopleText(resolved.people)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
-    : "Numero non disponibile";
+  const text =
+    textOverride ??
+    (resolved.people
+      ? `${forPeopleText(resolved.people)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
+      : "Numero non disponibile");
+  // No "·" before "Cambia": a separator wrapped to the start of the next line dangles at 320 px.
   return (
     <p className="text-muted-foreground flex flex-wrap items-center gap-x-2">
       <span>{text}</span>
       {context.writesReady ? (
         <>
-          <span aria-hidden>·</span>
           <Button
             ref={button}
             type="button"
             variant="link"
-            className="h-11 px-1"
+            className="h-11 px-1 underline"
             onClick={() => setOpen(true)}
           >
             Cambia
@@ -144,14 +150,18 @@ export function EstimateSummary({
   } else {
     body = (
       <>
-        <p className="text-xl font-semibold tabular-nums">
-          {bare ? total : `Totale stimato ${total}`}
-        </p>
+        {legacy || hasTotal(estimate) ? (
+          <p className="text-xl font-semibold tabular-nums">
+            {bare ? total : `Totale stimato ${total}`}
+          </p>
+        ) : null}
         {legacy ? null : state === "no_people" ? (
-          <>
-            <p>Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.</p>
-            <PeopleChange context={context} resolved={resolved} {...names} />
-          </>
+          <PeopleChange
+            context={context}
+            resolved={resolved}
+            text="Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola."
+            {...names}
+          />
         ) : (
           <PeopleChange context={context} resolved={resolved} showSource {...names} />
         )}

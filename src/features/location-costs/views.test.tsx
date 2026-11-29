@@ -102,7 +102,8 @@ function summary(
 }
 
 /** First line of the summary (the breakdown repeats the total further down). */
-const headline = () => screen.getByTestId("estimate-summary").firstElementChild?.textContent;
+const headline = () =>
+  screen.getByTestId("estimate-summary").firstElementChild?.textContent?.replaceAll(" ", " ");
 
 describe("EstimateSummary states", () => {
   it("empty: 'Costi da inserire', never a zero, and 'Aggiungi i costi' for who can write", async () => {
@@ -141,6 +142,24 @@ describe("EstimateSummary states", () => {
       ),
     ).toBeTruthy();
     expect(headline()).toBe("Totale stimato € 2.000");
+    expect(screen.getByRole("button", { name: /Cambia/ })).toBeTruthy();
+  });
+
+  it("no_people without a one-off cost: the message, never '€ 0' nor 'per 0 persone'", () => {
+    const zero = ctx({
+      counts: { guestList: ZERO, yes: ZERO },
+      setting: {
+        source: "guest_list",
+        manualAdults: null,
+        manualChildren: null,
+        manualInfants: null,
+        updatedBy: null,
+      },
+    });
+    summary(adults(95), [OPEN_BAR], zero);
+    expect(screen.getByText(/Nessuna persona nel numero scelto/)).toBeTruthy();
+    expect(screen.queryByText(/€ 0/)).toBeNull();
+    expect(screen.queryByText(/per 0 persone/)).toBeNull();
     expect(screen.getByRole("button", { name: /Cambia/ })).toBeTruthy();
   });
 
@@ -484,6 +503,25 @@ describe("CostCompare", () => {
       .map((h) => h.textContent);
     expect(titles).toEqual(["Numero non disponibile", "Costi da inserire"]);
     expect(screen.getAllByText("Numero non disponibile").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a no_people row with nothing but per-person costs sits apart, never ranked with '€ 0'", () => {
+    const zero = ctx({
+      counts: { guestList: ZERO, yes: ZERO },
+      setting: {
+        source: "guest_list",
+        manualAdults: null,
+        manualChildren: null,
+        manualInfants: null,
+        updatedBy: null,
+      },
+    });
+    renderCompare([option("p", "Solo persone", { pricePerPerson: adults(50) })], zero);
+    const titles = within(screen.getByTestId("cost-compare"))
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(titles).toEqual(["Nessuna persona nel numero scelto"]);
+    expect(screen.queryByText(/€ 0/)).toBeNull();
   });
 
   it("a no_people row keeps its one-off total and says so", () => {
