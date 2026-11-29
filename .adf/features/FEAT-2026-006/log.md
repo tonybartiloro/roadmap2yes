@@ -48,3 +48,7 @@
 - T8 views (db741fd, 0bf2495, 14e3a9d, b40439e), T9 costs form (afd8e9f, 96c0a0f). T7 follow-ups `estimateWriterName` and three price rows in "Confronta 2" (213a49c).
 - Review `reviews/code-3.md`: REV-19..22 should, REV-23..30 nits; all closed (8eac5ae). Coordinator answers: only date/location decisions exist (costs gated on `location`); "Costi a confronto" keeps the user's open state.
 - T13 release checklist and outdated "con approvazione" lines fixed (1ae2663; checks 42-51; `migrate.yml` comment only).
+
+## F3 S4 — 2026-11-29
+- T10 Budget link UI and Budget integration (a4b4dd2, 17b1656): "Porta nel Budget" dialog, "Vedi nel Budget", `EstimateChangedHint` on card and Budget item with confirmation, states for no-longer-chosen/deleted location, reminder for another linked location; REV-10 dedupe (`updateItemPlanned` exported from `budget/data.ts`); reads moved to `location-costs/reads.ts` (no cycle); `loadBudget` reads linked locations only on the category page.
+- Review `reviews/code-4.md`: REV-31..35 should, REV-36/37 nits; all closed (b8b82e5). Accepted notes: deleted-location reminder covered by e2e, focus after "Sì, aggiorna" stays on the toast. design.md §States aligned to "chiedi a {partner}".
