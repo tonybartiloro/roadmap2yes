@@ -22,6 +22,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-04 | Conferme di presenza (RSVP) con link personale | L | R-03 | done | FEAT-2026-004 |
 | R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | done | FEAT-2026-006 |
 | R-09 | Location: altri costi "A quantità" (prezzo unitario × quantità) | S | R-08 | in-progress | FEAT-2026-007 |
+| R-13 | Invitati: chiamare "gruppo" anche la famiglia (una sola parola) | XS | R-03 | todo | |
 | R-05 | Lista nozze | M | R-01 | todo | |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
@@ -31,7 +32,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi.
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09.
 
 ## Details
 
@@ -112,3 +113,10 @@ Aggiunta dallo sviluppatore il 2026-11-29 ("in roadmap metti anche un logo e la 
 - **Scope (da precisare in F1):** il designer prepara diverse proposte di logo (almeno 3, diverse tra loro per stile), mostrate allo sviluppatore per sceglierne una ed eventualmente rifinirla; il logo scelto in SVG, nell'intestazione dell'app e nella pagina di accesso, leggibile in tema chiaro e scuro; favicon e icone (favicon.ico/SVG, apple-touch-icon, icone del manifest se presente) generate dal logo.
 - **Main acceptance criteria (high level):** lo sviluppatore ha scelto una proposta prima dello sviluppo; logo e favicon si vedono bene in chiaro e scuro, su telefono e desktop; il logo ha un testo alternativo; nessuna risorsa esterna o con licenza incerta.
 - **Out:** sito pubblico, materiale stampabile (partecipazioni, segnaposto), identità completa (palette e font restano quelli attuali, salvo decisione in F1).
+
+### R-13 — Invitati: chiamare "gruppo" anche la famiglia (una sola parola)
+Aggiunta dallo sviluppatore il 2026-11-29: in Invitati "famiglia" e "gruppo" sono la stessa cosa (un solo livello), ma le due parole fanno pensare a due cose diverse. Lo sviluppatore: "va bene così ma li chiamerei solo gruppi".
+- **Goal:** l'app usa solo la parola "gruppo" per i nuclei di invitati.
+- **Scope:** testi dell'interfaccia (per esempio "Una famiglia" → "Un gruppo", "Nuova famiglia" → "Nuovo gruppo", "Lato di tutta la famiglia"), pagina pubblica di risposta e guida (`docs/functional`); il modulo resta lo stesso (nome del gruppo, lato, righe delle persone). Nessun cambio di dati o di schema. Gli esempi di nome come "Famiglia Rossi" restano, perché sono nomi scelti dalla coppia.
+- **Main acceptance criteria (high level):** nessun testo dell'app chiama "famiglia" il gruppo; i test e la guida sono allineati; nessun cambio di comportamento.
+- **Out:** gruppi su due livelli (lo sviluppatore ha confermato che un livello va bene).
