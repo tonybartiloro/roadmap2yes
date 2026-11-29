@@ -151,6 +151,7 @@ export function OptionFormSheet({
   option,
   locationChoices,
   costContext = null,
+  estimateWriterName = null,
   meName = "Tu",
   partnerName,
   api,
@@ -165,6 +166,8 @@ export function OptionFormSheet({
   locationChoices: readonly LocationChoice[];
   /** People numbers and `writesReady` for the costs (`view.locationCosts?.context`). */
   costContext?: EstimateContext | null;
+  /** Who changed the people number last (`view.locationCosts?.estimateWriterName`). */
+  estimateWriterName?: string | null;
   meName?: string;
   partnerName: string;
   api: OptionFormApi;
@@ -173,6 +176,7 @@ export function OptionFormSheet({
   onStale: () => void;
 }) {
   const isDate = decision.type === "date";
+  const isLocation = decision.type === "location";
   const editing = option !== null;
   const dateLocked = editing && isDate && decision.status === "taken";
 
@@ -192,7 +196,9 @@ export function OptionFormSheet({
   // After a refused Salva the first invalid field takes the focus (design: Accessibility).
   useEffect(() => {
     if (focusToken === 0) return;
-    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const first = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [data-form-error]',
+    );
     (first?.getAttribute("role") === "radiogroup"
       ? first.querySelector<HTMLElement>('[role="radio"]')
       : first
@@ -245,7 +251,7 @@ export function OptionFormSheet({
       !isDate,
     );
     const scenarioForm = isDate && !dateLocked ? parseScenarioForm(scenario) : null;
-    const costsForm = !isDate && writesReady ? parseCosts(costs) : null;
+    const costsForm = isLocation && writesReady ? parseCosts(costs) : null;
     const nextErrors: FormErrors<OptionFormField | "date" | "period"> = {
       ...(optionForm.ok ? {} : optionForm.errors),
       ...(scenarioForm && !scenarioForm.ok ? scenarioForm.errors : {}),
@@ -379,7 +385,8 @@ export function OptionFormSheet({
           <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
             {Object.keys(errors).length > 0 ||
             Object.keys(costErrors.prices).length > 0 ||
-            Object.keys(costErrors.rows).length > 0 ? (
+            Object.keys(costErrors.rows).length > 0 ||
+            costErrors.general ? (
               <p role="alert" className="text-destructive text-base">
                 Controlla i campi segnati: ce n&apos;è almeno uno da sistemare.
               </p>
@@ -566,28 +573,31 @@ export function OptionFormSheet({
                     />
                   )}
                 </Field>
-                <CostsSection
-                  state={costs}
-                  onChange={setCosts}
-                  errors={costErrors}
-                  renderTotal={(live) => (
-                    <EstimateSummary
-                      prices={live.prices}
-                      items={live.items}
-                      context={costContext ?? NO_CONTEXT}
-                      partnerName={partnerName}
-                      meName={meName}
-                    />
-                  )}
-                  {...(writesReady
-                    ? {}
-                    : {
-                        readOnly: {
-                          prices: option?.pricePerPerson ?? NO_PRICES,
-                          items: option?.costItems ?? [],
-                        },
-                      })}
-                />
+                {isLocation ? (
+                  <CostsSection
+                    state={costs}
+                    onChange={setCosts}
+                    errors={costErrors}
+                    renderTotal={(live) => (
+                      <EstimateSummary
+                        prices={live.prices}
+                        items={live.items}
+                        context={costContext ?? NO_CONTEXT}
+                        partnerName={partnerName}
+                        meName={meName}
+                        writerName={estimateWriterName}
+                      />
+                    )}
+                    {...(writesReady
+                      ? {}
+                      : {
+                          readOnly: {
+                            prices: option?.pricePerPerson ?? NO_PRICES,
+                            items: option?.costItems ?? [],
+                          },
+                        })}
+                  />
+                ) : null}
                 <Field label="Pro" hint="Uno per riga." error={errors.prosText}>
                   {(control) => (
                     <Textarea

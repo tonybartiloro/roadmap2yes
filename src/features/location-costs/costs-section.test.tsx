@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+  setEstimateAction: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("./actions", () => ({ setEstimateAction: mocks.setEstimateAction }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
   "ResizeObserver",
@@ -16,7 +24,7 @@ vi.stubGlobal(
 
 import { OptionFormSheet, type OptionFormApi } from "@/features/decisions/OptionFormSheet";
 import type { OptionView } from "@/features/decisions/types";
-import { parseCosts, newCostRow, EMPTY_COSTS, type CostsFormState } from "./cost-form";
+import { parseCosts, newCostRow, newUuid, EMPTY_COSTS, type CostsFormState } from "./cost-form";
 import { CostsSection } from "./CostsSection";
 import type { EstimateContext } from "./types";
 
@@ -260,18 +268,59 @@ describe("CostsSection", () => {
   });
 
   it("the live total changes after a pause (not at every key) and is a polite status", async () => {
-    const user = userEvent.setup();
-    render(<Harness initial={EMPTY_COSTS} />);
-    const live = screen.getByTestId("live-total");
-    expect(live.getAttribute("aria-live")).toBe("polite");
-    expect(live.getAttribute("role")).toBe("status");
-    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
-    const item = screen.getByRole("listitem");
-    await user.type(within(item).getByLabelText("Nome"), "Sala");
-    await user.click(within(item).getByRole("radio", { name: "Una volta sola" }));
-    await user.type(within(item).getByLabelText("Importo"), "100");
-    expect(live.textContent).toBe("righe contate: 0");
-    await waitFor(() => expect(live.textContent).toBe("righe contate: 1"), { timeout: 2500 });
+    vi.useFakeTimers();
+    try {
+      const row = { ...newCostRow(), name: "Sala", kind: "one_off" as const };
+      render(<Harness initial={{ ...EMPTY_COSTS, rows: [row] }} />);
+      const live = screen.getByTestId("live-total");
+      expect(live.getAttribute("aria-live")).toBe("polite");
+      expect(live.getAttribute("role")).toBe("status");
+      const amount = screen.getByLabelText("Importo");
+      fireEvent.change(amount, { target: { value: "10" } });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      fireEvent.change(amount, { target: { value: "100" } });
+      act(() => {
+        vi.advanceTimersByTime(799);
+      });
+      // Each key restarts the pause: still nothing announced.
+      expect(live.textContent).toBe("righe contate: 0");
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(live.textContent).toBe("righe contate: 1");
+
+      // Blur announces at once.
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Sala 2" } });
+      fireEvent.change(amount, { target: { value: "" } });
+      fireEvent.blur(amount);
+      expect(live.textContent).toBe("righe contate: 0");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("radio groups have a name and the 'Aggiungi un costo' button looks disabled at 30", () => {
+    render(<Harness initial={rowsOf(30)} />);
+    expect(screen.getAllByRole("radiogroup", { name: "Come si paga" })).toHaveLength(30);
+    expect(screen.getByRole("button", { name: "Aggiungi un costo" }).className).toContain(
+      "aria-disabled:opacity-50",
+    );
+  });
+});
+
+describe("newUuid", () => {
+  it("is a lowercase v4 uuid also without crypto.randomUUID (plain http)", () => {
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    try {
+      expect(newUuid()).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+    }
   });
 });
 
@@ -365,6 +414,74 @@ describe("OptionFormSheet costs", () => {
     expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].option.costItems).toEqual(
       option().costItems,
     );
+  });
+
+  const LIST_CONTEXT: EstimateContext = {
+    ...CONTEXT,
+    setting: null,
+    counts: {
+      guestList: { adult: 80, child: 10, infant: 2 },
+      yes: { adult: 40, child: 0, infant: 0 },
+    },
+  };
+
+  it("'Cambia' from the sheet keeps the typed values and gives the focus back to 'Cambia' (PO-3)", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const user = userEvent.setup();
+    renderSheet({ costContext: LIST_CONTEXT });
+    await user.clear(screen.getByLabelText("Adulti"));
+    await user.type(screen.getByLabelText("Adulti"), "123");
+    const cambia = screen.getByRole("button", { name: /Cambia/ });
+    await user.click(cambia);
+    const dialog = await screen.findByRole("dialog", { name: "Per quante persone?" });
+    await user.click(within(dialog).getByRole("radio", { name: /Chi ha detto sì/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Salva" }));
+    await waitFor(() =>
+      expect(mocks.setEstimateAction).toHaveBeenCalledWith({ source: "rsvp_yes" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Per quante persone?" })).toBeNull(),
+    );
+    expect((screen.getByLabelText("Adulti") as HTMLInputElement).value).toBe("123,00");
+    await waitFor(() => expect(document.activeElement).toBe(cambia));
+  });
+
+  it("the sheet's total says 'Cambiato da {nome}' from the writer name (REV-19)", async () => {
+    const user = userEvent.setup();
+    renderSheet({
+      costContext: {
+        ...LIST_CONTEXT,
+        setting: {
+          source: "rsvp_yes",
+          manualAdults: null,
+          manualChildren: null,
+          manualInfants: null,
+          updatedBy: "u",
+        },
+      },
+      estimateWriterName: "Jessica",
+    });
+    await user.click(screen.getByRole("button", { name: /Cambia/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Per quante persone?" });
+    expect(within(dialog).getByText("Cambiato da Jessica")).toBeTruthy();
+  });
+
+  it("a list the row checks accept but the domain refuses shows an alert and takes the focus (REV-27)", async () => {
+    const user = userEvent.setup();
+    const [first] = option().costItems;
+    renderSheet({ option: option({ costItems: [first!, first!] }) });
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts.some((a) => a.textContent === "Controlla i costi: uno non è valido.")).toBe(true);
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Controlla i costi: uno non è valido."),
+    );
+  });
+
+  it("only a location has the Costi section (REV-29)", () => {
+    renderSheet({ decision: { id: "d-x", type: "other", status: "open" }, option: null });
+    expect(screen.queryByText("Costi")).toBeNull();
+    expect(screen.queryByLabelText("Adulti")).toBeNull();
   });
 
   it("AC13: the conflict dialog reads prices and costs as text", async () => {

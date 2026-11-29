@@ -9,7 +9,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import {
   MAX_COST_ITEMS,
-  MAX_COST_NAME_LENGTH,
   itemsSummary,
   pricesSummary,
   type CostItem,
@@ -182,12 +181,16 @@ export function CostsSection({
           </ul>
         )}
 
-        {errors.general ? <p className="text-destructive text-sm">{errors.general}</p> : null}
+        {errors.general ? (
+          <p role="alert" tabIndex={-1} data-form-error className="text-destructive text-sm">
+            {errors.general}
+          </p>
+        ) : null}
         <Button
           ref={addRef}
           type="button"
           variant="outline"
-          className="min-h-11 self-start"
+          className="min-h-11 self-start aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           aria-disabled={atLimit || undefined}
           aria-describedby={atLimit ? `${uid}-limit` : undefined}
           onClick={add}
@@ -239,7 +242,6 @@ function CostCard({
         <Input
           id={nameId}
           value={row.name}
-          maxLength={MAX_COST_NAME_LENGTH}
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? `${nameId}-error` : undefined}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -252,9 +254,12 @@ function CostCard({
       </div>
 
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-base leading-6 font-semibold">Come si paga</legend>
+        <legend id={`${nameId}-kind`} className="text-base leading-6 font-semibold">
+          Come si paga
+        </legend>
         <RadioGroup
           value={row.kind}
+          aria-labelledby={`${nameId}-kind`}
           aria-invalid={errors.kind ? true : undefined}
           aria-describedby={errors.kind ? kindErrorId : undefined}
           onValueChange={(kind) =>
@@ -272,10 +277,14 @@ function CostCard({
               ["one_off", "Una volta sola"],
             ] as const
           ).map(([kind, text]) => (
-            <div key={kind} className="flex min-h-11 items-center gap-2">
+            <Label
+              key={kind}
+              htmlFor={`${uid}-${row.id}-${kind}`}
+              className="flex min-h-11 items-center gap-2"
+            >
               <RadioGroupItem value={kind} id={`${uid}-${row.id}-${kind}`} />
-              <Label htmlFor={`${uid}-${row.id}-${kind}`}>{text}</Label>
-            </div>
+              {text}
+            </Label>
           ))}
         </RadioGroup>
         {errors.kind ? (
@@ -307,19 +316,19 @@ function CostCard({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-h-11 items-center gap-3">
+        <Label htmlFor={`${uid}-inc-${row.id}`} className="flex min-h-11 items-center gap-3">
           <Switch
             id={`${uid}-inc-${row.id}`}
             checked={row.included}
             onCheckedChange={(included) => onChange({ included })}
           />
-          <Label htmlFor={`${uid}-inc-${row.id}`} className="flex flex-col">
+          <span className="flex flex-col">
             <span>Contalo nel totale</span>
             {row.included ? null : (
               <span className="text-muted-foreground text-sm font-normal">Solo se lo vuoi</span>
             )}
-          </Label>
-        </div>
+          </span>
+        </Label>
         <Button
           type="button"
           variant="ghost"
