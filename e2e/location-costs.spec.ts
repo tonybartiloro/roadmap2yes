@@ -909,7 +909,7 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
     // REV-2: a writer that did not see the per_unit cost cannot remove it, not even with the secret key
     const refused = await serviceClient()
       .from("decision_options")
-      .update({ cost_items: costItemsOnly(w, "Affitto sala") })
+      .update({ cost_items: costItemsOnly("Affitto sala") })
       .eq("id", id);
     expect(refused.error?.message).toBe("cost_items_outdated");
     await page.goto("/scelte/location");
@@ -922,8 +922,8 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
   });
 });
 
-/** An old-guard probe: only the named costs, six keys, fresh ids (a removal of every per_unit cost). */
-function costItemsOnly(_w: SeededWedding, name: string) {
+/** An old-guard probe: one six-key one_off cost with a fixed id, so every per_unit cost is gone. */
+function costItemsOnly(name: string) {
   return [
     {
       id: "00000000-0000-4000-8000-0000000000aa",
@@ -1208,5 +1208,39 @@ test.describe("big totals (BR2, AC10)", () => {
     expect(await noOverflow(page), "the sheet").toBeLessThanOrEqual(0);
     const wide = await sheet.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(wide).toBeLessThanOrEqual(0);
+  });
+
+  test("320 px, FEAT-2026-007: 30 mixed costs with per_unit at 9999 x € 1.000.000.000, the open sheet and the live row do not scroll sideways", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await setEstimateNumber(w, { source: "manual", adults: 9999, children: 0, infants: 0 });
+    const kinds = ["per_person", "one_off", "per_unit"] as const;
+    const items: SeedCostItem[] = Array.from({ length: 30 }, (_, i) => {
+      const kind = kinds[i % 3]!;
+      return {
+        name: `Misto ${i + 1} `.padEnd(80, "w"),
+        kind,
+        amountCents: 100_000_000_000, // € 1.000.000.000
+        ...(kind === "per_unit" ? { quantity: 9999 } : {}),
+      };
+    });
+    await addLocation(w, "Palazzo Misto", { prices: { adult: 100_000_000_000 }, costItems: items });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/scelte/location");
+    expect(await noOverflow(page), "the list").toBeLessThanOrEqual(0);
+    const sheet = await openEdit(page, "Palazzo Misto");
+    await expect(sheet.getByTestId("live-total")).toContainText(/€\s(\d{1,3}\.){4,}\d{3}\b/, {
+      timeout: 10_000,
+    });
+    await expect(costRows(sheet).filter({ has: page.getByTestId("unit-row-total") })).toHaveCount(10);
+    await expect(sheet.getByTestId("unit-row-total").first()).toContainText("9.999 ×");
+    expect(await noOverflow(page), "the sheet").toBeLessThanOrEqual(0);
+    expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // the live rows of the per_unit costs, scrolled into view one by one, stay inside the sheet
+    for (const row of await sheet.getByTestId("unit-row-total").all()) {
+      await row.scrollIntoViewIfNeeded();
+      expect(await noOverflow(page), "a per_unit row").toBeLessThanOrEqual(0);
+    }
   });
 });
