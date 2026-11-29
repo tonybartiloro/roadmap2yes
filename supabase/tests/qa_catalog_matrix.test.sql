@@ -36,8 +36,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('notification_log', 'service', '{}', '{}', '{}', false),
   ('decisions', 'wedding', '{}', '{}', '{question}', false),
   ('decision_options', 'wedding', '{}',
-    '{comune,cons,cost_cents,decision_id,link,notes,pros,title,wedding_id}',
-    '{comune,cons,cost_cents,deleted_at,link,notes,pros,title}', false),
+    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
+    '{comune,cons,cost_cents,cost_items,deleted_at,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
   ('date_scenarios', 'wedding', '{}',
     '{date_from,date_to,kind,location_option_id,option_id,wedding_id}',
     '{date_from,date_to,kind,location_option_id}', false),
@@ -52,8 +52,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
     '{assigned_cents,default_key,name,sort_order,wedding_id}',
     '{assigned_cents,deleted_at,name,sort_order}', false),
   ('budget_items', 'wedding', '{}',
-    '{agreed_cents,category_id,description,planned_cents,status,wedding_id}',
-    '{agreed_cents,deleted_at,description,planned_cents,status}', false),
+    '{agreed_cents,category_id,description,location_option_id,planned_cents,status,wedding_id}',
+    '{agreed_cents,deleted_at,description,planned_cents,status}', false),   -- location_option_id: insert only (FEAT-2026-006)
   ('payments', 'wedding', '{}',
     '{amount_cents,due_date,item_id,kind,paid,paid_on,wedding_id}',
     '{amount_cents,deleted_at,due_date,kind,paid,paid_on}', false),
@@ -74,6 +74,10 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 -- FEAT-2026-005: the response deadline, SELECT-only too (written by rsvp_set_deadline / rsvp_dismiss_date_notice).
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_settings', 'wedding', '{}', '{}', '{}', false);
+-- FEAT-2026-006: the number of people for the location estimate; no delete (the row only changes source/numbers).
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,source,wedding_id}',
+    '{manual_adults,manual_children,manual_infants,source}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -97,6 +101,7 @@ insert into qa_functions (name, klass) values
   ('rsvp_gate', 'service'), ('rsvp_page', 'service'), ('rsvp_submit', 'service'),  -- FEAT-2026-004 (public surface)
   ('rsvp_set_response', 'user'), ('rsvp_mark_presence', 'user'), ('rsvp_restore_responses', 'user'),  -- FEAT-2026-005
   ('rsvp_set_deadline', 'user'), ('rsvp_dismiss_date_notice', 'user'),
+  ('location_estimate_counts', 'user'),  -- FEAT-2026-006 (counts only, null without guests/read)
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),
@@ -190,7 +195,9 @@ select is(
    from qa_tables t cross join lateral unnest(pg_temp.cols(t.name, 'authenticated', 'update')) c
    where c in ('id', 'wedding_id', 'user_id', 'version', 'created_at', 'created_by', 'updated_at', 'updated_by',
                'deleted_by', 'slot', 'method', 'token_hash', 'completed_at', 'completed_by', 'source',
-               'template_key', 'template_version', 'template_offset', 'needs_review', 'due_overridden')),
+               'template_key', 'template_version', 'template_offset', 'needs_review', 'due_overridden')
+     -- location_estimates.source is the user's own choice (guest_list / rsvp_yes / manual), not a system column
+     and not (t.name = 'location_estimates' and c = 'source')),
   '{}'::text[], 'no table lets a user UPDATE id, wedding_id, user_id, version, created_*/updated_*, template/completed/needs_review columns');
 select is(
   (select coalesce(array_agg(t.name || '.' || c order by t.name collate "C", c), '{}')
@@ -198,7 +205,8 @@ select is(
    where c in ('id', 'version', 'created_at', 'created_by', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by',
                'source', 'template_key', 'template_version', 'template_offset', 'needs_review', 'due_overridden',
                'completed_at', 'completed_by', 'status', 'applied_reference_date') and not (t.name = 'budget_items' and c = 'status')
-     and not (t.name = 'task_suggestion_dismissals' and c = 'template_key')),
+     and not (t.name = 'task_suggestion_dismissals' and c = 'template_key')
+     and not (t.name = 'location_estimates' and c = 'source')),
   '{}'::text[], 'no table lets a user INSERT system columns (id/version/created_*/source/template_*/status...) except budget_items.status');
 
 -- 15-17. POLICIES == grants.
@@ -313,10 +321,11 @@ select is(
        or has_table_privilege(r, c.oid, 'update') or has_table_privilege(r, c.oid, 'delete'))),
   '{}'::text[], 'no private table/sequence is reachable by API roles (login_attempts, role_permissions)');
 select is(
-  (select coalesce(array_agg(p.proname::text order by p.proname::text), '{}')
+  (select coalesce(array_agg(r || ':' || p.proname::text order by r, p.proname::text), '{}')
    from pg_proc p cross join unnest(array['anon', 'authenticated']) r
    where p.pronamespace = 'private'::regnamespace and has_function_privilege(r, p.oid, 'execute')),
-  '{}'::text[], 'no private function is executable by API roles');
+  array['authenticated:cost_items_ok'],
+  'the only private function executable by API roles is cost_items_ok, and only by authenticated (FEAT-2026-006: the CHECK of decision_options needs it)');
 
 -- 31. token_hash is never selectable and never in the audit trail's schema-level exclusions.
 select is(
