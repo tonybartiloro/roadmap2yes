@@ -59,7 +59,8 @@ function locationOption(overrides: Partial<OptionView> = {}): OptionView {
     notes: "Chiedere il preventivo",
     pros: ["Giardino"],
     cons: ["Lontana"],
-    costCents: 500000,
+    pricePerPerson: { adultCents: null, childCents: null, infantCents: null },
+    costItems: [],
     status: "candidate",
     version: 2,
     scenario: null,
@@ -84,7 +85,6 @@ function dateOption(
       notes: null,
       pros: [],
       cons: [],
-      costCents: null,
     }),
     scenario: {
       id: `sc-${id}`,
@@ -134,6 +134,7 @@ function dateView(overrides: Partial<DecisionDetailView> = {}): DecisionDetailVi
     manualReferenceId: null,
     changedCounts: { a: 0, b: 14 },
     locationChoices: [{ id: "loc-a", title: "Mamma Rosa" }],
+    locationCosts: null,
     partnerName: "Jessica",
     meName: "Tony",
     ...overrides,
@@ -154,15 +155,14 @@ describe("OptionCard (AC17)", () => {
             notes: null,
             pros: [],
             cons: [],
-            costCents: null,
           })}
         />
       </ul>,
     );
-    for (const label of ["Comune", "Costo indicativo", "Link", "Pro", "Contro", "Note"]) {
+    for (const label of ["Comune", "Link", "Pro", "Contro", "Note"]) {
       expect(screen.getAllByText(label)).toHaveLength(2);
     }
-    expect(screen.getByText("€ 5.000")).toBeTruthy();
+    // The cost rows ("Totale stimato", "Costo indicativo" gone) are covered in location-costs/views.test.tsx.
     expect(screen.getByText("Pro:", { exact: false }).className).toContain("sr-only");
     expect(screen.getByText("Contro:", { exact: false }).className).toContain("sr-only");
     const link = screen.getByRole("link", { name: /mammarosa\.example\.test/ });
@@ -764,7 +764,7 @@ describe("OptionFormSheet", () => {
     return merged;
   }
 
-  it("adds a location with pros, cons and an indicative cost", async () => {
+  it("adds a location with pros, cons and a per-person price (no 'Costo indicativo' any more)", async () => {
     const props = renderForm();
     await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
     expect(screen.getByText("Scrivi un nome.")).toBeTruthy();
@@ -774,7 +774,8 @@ describe("OptionFormSheet", () => {
     await userEvent.type(screen.getByLabelText("Comune"), "Lucca");
     await userEvent.type(screen.getByLabelText("Pro"), "Giardino{enter}Parcheggio");
     await userEvent.type(screen.getByLabelText("Contro"), "Lontana");
-    await userEvent.type(screen.getByLabelText("Costo indicativo (facoltativo)"), "1500");
+    expect(screen.queryByLabelText(/Costo indicativo/)).toBeNull();
+    await userEvent.type(screen.getByLabelText("Adulti"), "95");
     await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
     await waitFor(() => expect(props.api.addOption).toHaveBeenCalled());
     expect(props.api.addOption).toHaveBeenCalledWith({
@@ -786,7 +787,8 @@ describe("OptionFormSheet", () => {
         notes: null,
         pros: ["Giardino", "Parcheggio"],
         cons: ["Lontana"],
-        costCents: 150000,
+        pricePerPerson: { adultCents: 9500, childCents: null, infantCents: null },
+        costItems: [],
       },
       scenario: null,
     });
@@ -834,7 +836,8 @@ describe("OptionFormSheet", () => {
             notes: null,
             pros: [],
             cons: [],
-            costCents: null,
+            pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+            costItems: [],
             version: 7,
           },
           changedByName: "Jessica",
@@ -843,7 +846,7 @@ describe("OptionFormSheet", () => {
       })
       .mockResolvedValueOnce({ ok: true, data: { version: 8 } });
     const props = renderForm({
-      option: locationOption({ pros: [], cons: [], link: null, notes: null, costCents: null }),
+      option: locationOption({ pros: [], cons: [], link: null, notes: null }),
       api: api({ updateOption }),
     });
     await userEvent.clear(screen.getByLabelText("Nome"));

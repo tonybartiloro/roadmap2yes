@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConflictDialog, type FieldLabels } from "@/components/ConflictDialog";
 import { scenarioDateText } from "@/components/DateScenarioList";
 import { DateField } from "@/components/DateField";
-import { MoneyInput } from "@/components/MoneyInput";
 import { MonthYearField } from "@/components/MonthYearField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +17,18 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import type { PerPersonPrices } from "@/domain/location-costs";
 import type { PlainDate } from "@/lib/dates/plain-date";
+import {
+  costsToFormState,
+  EMPTY_COSTS,
+  parseCosts,
+  type CostsErrors,
+  type CostsFormState,
+} from "@/features/location-costs/cost-form";
+import { CostsSection } from "@/features/location-costs/CostsSection";
+import { EstimateSummary } from "@/features/location-costs/EstimateSummary";
+import type { EstimateContext } from "@/features/location-costs/types";
 import {
   DATE_OPTION_FIELD_LABELS,
   formatConflictValue,
@@ -103,11 +113,19 @@ function sameOption(option: OptionView, input: OptionInput): boolean {
     option.comune === input.comune &&
     option.link === input.link &&
     option.notes === input.notes &&
-    option.costCents === input.costCents &&
+    // Key order is fixed by the types, so JSON.stringify is a faithful comparison.
+    JSON.stringify(option.pricePerPerson) === JSON.stringify(input.pricePerPerson) &&
+    JSON.stringify(option.costItems) === JSON.stringify(input.costItems) &&
     sameList(option.pros, input.pros) &&
     sameList(option.cons, input.cons)
   );
 }
+
+/** Context when the page gave none (numbers unreadable): the total says "Numero non disponibile". */
+const NO_CONTEXT: EstimateContext = { setting: null, counts: null, band: null, writesReady: true };
+
+const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+const NO_COST_ERRORS: CostsErrors = { prices: {}, rows: {} };
 
 function sameScenario(option: OptionView, input: ScenarioInput): boolean {
   const s = option.scenario;
@@ -121,8 +139,8 @@ function sameScenario(option: OptionView, input: ScenarioInput): boolean {
 }
 
 /**
- * Add or edit an option (AC17, AC60): a location with name, comune, link, notes, pros/cons and an
- * optional indicative cost, or a date (fixed or period) optionally linked to a candidate location.
+ * Add or edit an option (AC17, AC60): a location with name, comune, link, costs (`CostsSection`),
+ * notes and pros/cons, or a date (fixed or period) optionally linked to a candidate location.
  * Editing uses optimistic concurrency: a newer version opens the conflict dialog (AC40) and
  * nothing is overwritten silently. Mount with `key` so the fields start from the right values.
  */
@@ -132,6 +150,8 @@ export function OptionFormSheet({
   decision,
   option,
   locationChoices,
+  costContext = null,
+  meName = "Tu",
   partnerName,
   api,
   onSaved,
@@ -143,6 +163,9 @@ export function OptionFormSheet({
   /** `null` to add a new one. */
   option: OptionView | null;
   locationChoices: readonly LocationChoice[];
+  /** People numbers and `writesReady` for the costs (`view.locationCosts?.context`). */
+  costContext?: EstimateContext | null;
+  meName?: string;
   partnerName: string;
   api: OptionFormApi;
   onSaved: (message: string) => void;
@@ -159,6 +182,22 @@ export function OptionFormSheet({
   const [scenario, setScenario] = useState<ScenarioFormValues>(
     option?.scenario ? scenarioToFormValues(option.scenario) : EMPTY_SCENARIO,
   );
+  const writesReady = costContext?.writesReady ?? true;
+  const [costs, setCosts] = useState<CostsFormState>(
+    option ? costsToFormState(option.pricePerPerson, option.costItems) : EMPTY_COSTS,
+  );
+  const [costErrors, setCostErrors] = useState<CostsErrors>(NO_COST_ERRORS);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [focusToken, setFocusToken] = useState(0);
+  // After a refused Salva the first invalid field takes the focus (design: Accessibility).
+  useEffect(() => {
+    if (focusToken === 0) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (first?.getAttribute("role") === "radiogroup"
+      ? first.querySelector<HTMLElement>('[role="radio"]')
+      : first
+    )?.focus();
+  }, [focusToken]);
   const [errors, setErrors] = useState<FormErrors<OptionFormField | "date" | "period">>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -206,15 +245,22 @@ export function OptionFormSheet({
       !isDate,
     );
     const scenarioForm = isDate && !dateLocked ? parseScenarioForm(scenario) : null;
+    const costsForm = !isDate && writesReady ? parseCosts(costs) : null;
     const nextErrors: FormErrors<OptionFormField | "date" | "period"> = {
       ...(optionForm.ok ? {} : optionForm.errors),
       ...(scenarioForm && !scenarioForm.ok ? scenarioForm.errors : {}),
     };
-    if (Object.keys(nextErrors).length > 0 || !optionForm.ok) {
+    if (Object.keys(nextErrors).length > 0 || !optionForm.ok || (costsForm && !costsForm.ok)) {
       setErrors(nextErrors);
+      setCostErrors(costsForm && !costsForm.ok ? costsForm.errors : NO_COST_ERRORS);
+      setFocusToken((token) => token + 1);
       return;
     }
     setErrors({});
+    setCostErrors(NO_COST_ERRORS);
+    // Dates carry no costs; on the old schema the stored values go back untouched (no write).
+    const prices = costsForm?.ok ? costsForm.prices : (option?.pricePerPerson ?? NO_PRICES);
+    const costItems = costsForm?.ok ? costsForm.items : (option?.costItems ?? []);
 
     const locationOptionId = scenario.locationId === "" ? null : scenario.locationId;
     let scenarioInput: ScenarioInput | null = null;
@@ -238,7 +284,7 @@ export function OptionFormSheet({
           : optionForm.input.title;
       const result = await api.addOption({
         decisionId: decision.id,
-        option: { ...optionForm.input, title },
+        option: { ...optionForm.input, title, pricePerPerson: prices, costItems },
         scenario: scenarioInput,
       });
       setPending(false);
@@ -264,9 +310,10 @@ export function OptionFormSheet({
           notes: optionForm.input.notes,
           pros: option.pros,
           cons: option.cons,
-          costCents: option.costCents,
+          pricePerPerson: option.pricePerPerson,
+          costItems: option.costItems,
         }
-      : optionForm.input;
+      : { ...optionForm.input, pricePerPerson: prices, costItems };
     if (!sameOption(option, nextOption)) {
       steps.push({
         entity: "option",
@@ -329,8 +376,10 @@ export function OptionFormSheet({
             </SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-            {Object.keys(errors).length > 0 ? (
+          <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
+            {Object.keys(errors).length > 0 ||
+            Object.keys(costErrors.prices).length > 0 ||
+            Object.keys(costErrors.rows).length > 0 ? (
               <p role="alert" className="text-destructive text-base">
                 Controlla i campi segnati: ce n&apos;è almeno uno da sistemare.
               </p>
@@ -517,11 +566,27 @@ export function OptionFormSheet({
                     />
                   )}
                 </Field>
-                <MoneyInput
-                  label="Costo indicativo (facoltativo)"
-                  value={values.costText}
-                  onValueChange={(text) => setField("costText", text)}
-                  {...(errors.costText ? { error: errors.costText } : {})}
+                <CostsSection
+                  state={costs}
+                  onChange={setCosts}
+                  errors={costErrors}
+                  renderTotal={(live) => (
+                    <EstimateSummary
+                      prices={live.prices}
+                      items={live.items}
+                      context={costContext ?? NO_CONTEXT}
+                      partnerName={partnerName}
+                      meName={meName}
+                    />
+                  )}
+                  {...(writesReady
+                    ? {}
+                    : {
+                        readOnly: {
+                          prices: option?.pricePerPerson ?? NO_PRICES,
+                          items: option?.costItems ?? [],
+                        },
+                      })}
                 />
                 <Field label="Pro" hint="Uno per riga." error={errors.prosText}>
                   {(control) => (
