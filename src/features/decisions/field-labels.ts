@@ -1,5 +1,10 @@
 import type { FieldLabels } from "@/components/ConflictDialog";
-import { formatEuro } from "@/lib/money";
+import {
+  itemsSummary,
+  pricesSummary,
+  type CostItem,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
 import { formatShortDate } from "@/components/format";
 import { isPlainDate } from "@/lib/dates/plain-date";
 
@@ -11,7 +16,8 @@ export const OPTION_FIELD_LABELS: FieldLabels = {
   title: "Nome",
   comune: "Comune",
   link: "Link",
-  costCents: "Costo indicativo",
+  pricePerPerson: "Prezzi a persona",
+  costItems: "Altri costi",
   pros: "Pro",
   cons: "Contro",
   notes: "Note",
@@ -39,7 +45,10 @@ export const EVENT_FIELD_LABELS: Readonly<Record<string, string>> = {
   notes: "note",
   pros: "pro",
   cons: "contro",
+  // Past events keep their old label; the new ones carry only the names of the fields (AC14).
   cost_cents: "costo indicativo",
+  per_person_prices: "Prezzi a persona",
+  cost_items: "Altri costi",
   location_option_id: "location collegata",
   kind: "tipo",
   date_from: "data",
@@ -49,7 +58,15 @@ export const EVENT_FIELD_LABELS: Readonly<Record<string, string>> = {
 /** Renders a value of the conflict table (euros, lists, dates). */
 export function formatConflictValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (field === "costCents" && typeof value === "number") return formatEuro(value);
+  if (field === "pricePerPerson" && typeof value === "object" && !Array.isArray(value)) {
+    const p = value as Partial<PerPersonPrices>;
+    return pricesSummary({
+      adultCents: p.adultCents ?? null,
+      childCents: p.childCents ?? null,
+      infantCents: p.infantCents ?? null,
+    });
+  }
+  if (field === "costItems" && Array.isArray(value)) return itemsSummary(value as CostItem[]);
   if ((field === "dateFrom" || field === "dateTo") && isPlainDate(value)) {
     return formatShortDate(value);
   }

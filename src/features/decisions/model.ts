@@ -9,7 +9,13 @@ import {
   ROME_TIME_ZONE,
   type PlainDate,
 } from "@/lib/dates/plain-date";
-import { formatEuro, parseEuroToCents } from "@/lib/money";
+import {
+  costItemsFromJson,
+  itemsSummary,
+  pricesSummary,
+  type CostItem,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
 import type { Tables } from "@/lib/supabase/database.types";
 import { EVENT_FIELD_LABELS } from "./field-labels";
 import type {
@@ -18,6 +24,7 @@ import type {
   DecisionListItem,
   DecisionState,
   EventView,
+  LocationCostsView,
   OptionInput,
   OptionStatus,
   OptionView,
@@ -63,7 +70,12 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   not_a_date_option: "Questa opzione non è una data.",
   no_date_decision: "La scelta della data non esiste ancora.",
   forbidden: "Non hai il permesso di farlo.",
+  costs_location_only: "I costi si possono inserire solo per le location.",
+  option_deleted: "Questa opzione è stata eliminata: rimettila tra le opzioni per modificarla.",
 };
+
+/** Shown for a CHECK violation (`cost_items_ok`, price range): the form checks first, this is the net. */
+const CHECK_MESSAGE = "Controlla i prezzi e i costi: un valore non è valido.";
 
 export const GENERIC_ERROR = "Non sono riuscito a salvare. Riprova tra un attimo.";
 
@@ -74,6 +86,7 @@ export function mapDbError(
 ): { code: string; message: string } {
   if (!error) return { code: "unknown", message: GENERIC_ERROR };
   if (error.code === "42501") return { code: "forbidden", message: ERROR_MESSAGES["forbidden"]! };
+  if (error.code === "23514") return { code: "invalid_costs", message: CHECK_MESSAGE };
   const code = (error.message ?? "").trim();
   const text = ERROR_MESSAGES[code];
   if (text) return { code, message: text.replace("{partner}", partnerName) };
@@ -99,7 +112,6 @@ export interface OptionFormValues {
   notes: string;
   prosText: string;
   consText: string;
-  costText: string;
 }
 
 export const EMPTY_OPTION_FORM: OptionFormValues = {
@@ -109,8 +121,10 @@ export const EMPTY_OPTION_FORM: OptionFormValues = {
   notes: "",
   prosText: "",
   consText: "",
-  costText: "",
 };
+
+/** The text fields of an option: prices and costs have their own section and checks (`CostsSection`). */
+export type OptionTextInput = Omit<OptionInput, "pricePerPerson" | "costItems">;
 
 export type OptionFormField = keyof OptionFormValues;
 export type FormErrors<K extends string> = Partial<Record<K, string>>;
@@ -126,7 +140,7 @@ function blankToNull(text: string): string | null {
 export function parseOptionForm(
   values: OptionFormValues,
   titleRequired = true,
-): { ok: true; input: OptionInput } | { ok: false; errors: FormErrors<OptionFormField> } {
+): { ok: true; input: OptionTextInput } | { ok: false; errors: FormErrors<OptionFormField> } {
   const errors: FormErrors<OptionFormField> = {};
   const title = values.title.trim();
   if (titleRequired && title === "") errors.title = "Scrivi un nome.";
@@ -154,15 +168,8 @@ export function parseOptionForm(
     errors.consText = "Troppi contro: al massimo 20 righe.";
   }
 
-  let costCents: number | null = null;
-  if (values.costText.trim() !== "") {
-    const parsed = parseEuroToCents(values.costText);
-    if (parsed.ok) costCents = parsed.cents;
-    else errors.costText = parsed.message;
-  }
-
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, input: { title, comune, link, notes, pros, cons, costCents } };
+  return { ok: true, input: { title, comune, link, notes, pros, cons } };
 }
 
 export function optionToFormValues(option: OptionView): OptionFormValues {
@@ -173,14 +180,49 @@ export function optionToFormValues(option: OptionView): OptionFormValues {
     notes: option.notes ?? "",
     prosText: option.pros.join("\n"),
     consText: option.cons.join("\n"),
-    costText:
-      option.costCents === null
-        ? ""
-        : (option.costCents / 100).toLocaleString("it-IT", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-            useGrouping: false,
-          }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Costs of a location (FEAT-2026-006)
+// ---------------------------------------------------------------------------------------------
+
+/** Name of the virtual cost that stands for an old `cost_cents` (and of the converted one, BR7). */
+export const LEGACY_COST_NAME = "Costo indicativo";
+const LEGACY_COST_ID = "00000000-0000-0000-0000-000000000000";
+
+/** The costs of an option row. Old schema (`writesReady = false`): `cost_cents` as one virtual one-off. */
+export function optionCostItems(
+  row: Pick<Tables<"decision_options">, "cost_items" | "cost_cents">,
+  writesReady: boolean,
+): CostItem[] {
+  if (writesReady) return costItemsFromJson(row.cost_items);
+  if (row.cost_cents === null || row.cost_cents === undefined) return [];
+  return [
+    {
+      id: LEGACY_COST_ID,
+      name: LEGACY_COST_NAME,
+      kind: "one_off",
+      amountCents: row.cost_cents,
+      childAmountCents: null,
+      included: true,
+    },
+  ];
+}
+
+/** Prices of an option row; columns missing on the old schema read as "not filled in". */
+export function optionPrices(
+  row: Partial<
+    Pick<
+      Tables<"decision_options">,
+      "price_adult_cents" | "price_child_cents" | "price_infant_cents"
+    >
+  >,
+): PerPersonPrices {
+  return {
+    adultCents: row.price_adult_cents ?? null,
+    childCents: row.price_child_cents ?? null,
+    infantCents: row.price_infant_cents ?? null,
   };
 }
 
@@ -470,6 +512,8 @@ export interface RawDecisionDetail {
     "id" | "title" | "status" | "deleted_at"
   >[];
   tasks: readonly TimelineTask[];
+  /** Context, Budget links and categories: only read for the `location` decision. */
+  costs?: LocationCostsView | null;
   meUserId: string;
   today: PlainDate;
 }
@@ -486,6 +530,7 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
   const locationName = new Map(
     raw.locationOptions.filter((o) => !o.deleted_at).map((o) => [o.id, o.title]),
   );
+  const writesReady = raw.costs?.context.writesReady ?? true;
   const scenarioByOption = new Map(raw.scenarios.map((s) => [s.option_id, s]));
   // A date option without its scenario is a leftover of a failed creation: never counted.
   const live = raw.options.filter(
@@ -503,7 +548,8 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
         notes: row.notes,
         pros: row.pros,
         cons: row.cons,
-        costCents: row.cost_cents,
+        pricePerPerson: optionPrices(row),
+        costItems: optionCostItems(row, writesReady),
         status: optionStatus(row.status),
         version: row.version,
         scenario: scenario
@@ -619,6 +665,7 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
     locationChoices: raw.locationOptions
       .filter((o) => !o.deleted_at && o.status !== "discarded")
       .map((o) => ({ id: o.id, title: o.title })),
+    locationCosts: raw.costs ?? null,
     partnerName: names.partner,
     meName: names.me,
   };
@@ -795,7 +842,12 @@ export function comparisonRows(
     );
   } else {
     add("Comune", (o) => textCell(o.comune));
-    add("Costo indicativo", (o) => textCell(o.costCents === null ? null : formatEuro(o.costCents)));
+    add("Prezzi a persona", (o) => {
+      const p = o.pricePerPerson;
+      const filled = p.adultCents !== null || p.childCents !== null || p.infantCents !== null;
+      return textCell(filled ? pricesSummary(p) : null);
+    });
+    add("Altri costi", (o) => textCell(o.costItems.length > 0 ? itemsSummary(o.costItems) : null));
     add("Link", (o) => {
       const host = linkHost(o.link);
       return host && o.link ? { kind: "link", href: o.link, text: host } : EMPTY;

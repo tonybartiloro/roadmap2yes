@@ -26,6 +26,8 @@ import {
 } from "@/features/decisions/actions";
 
 const UUID = "00000000-0000-4000-8000-000000000000";
+const NO_PRICES = { adultCents: null, childCents: null, infantCents: null };
+const TEXT = { title: "x", comune: null, link: null, notes: null, pros: [], cons: [] };
 
 describe("decisions server actions", () => {
   let wedding: TestWedding;
@@ -90,10 +92,50 @@ describe("decisions server actions", () => {
           notes: null,
           pros: [],
           cons: [],
-          costCents: null,
+          pricePerPerson: NO_PRICES,
+          costItems: [],
         },
       }).success,
     ).toBe(false);
+  });
+
+  it("zod holds the rules of cost_items_ok: names trimmed, bad shapes refused (AC2, QA-10)", () => {
+    const parse = (costItems: unknown, pricePerPerson: unknown = NO_PRICES) =>
+      schemas.updateOption.safeParse({
+        optionId: UUID,
+        version: 1,
+        option: { ...TEXT, pricePerPerson, costItems },
+      });
+    const item = {
+      id: "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d",
+      name: "  Open bar ",
+      kind: "per_person",
+      amountCents: 1000,
+      childAmountCents: null,
+      included: true,
+    };
+    const ok = parse([item]);
+    expect(ok.success && ok.data.option.costItems[0]?.name).toBe("Open bar");
+    expect(parse([{ ...item, name: "   " }]).success).toBe(false);
+    expect(parse([{ ...item, amountCents: "100" }]).success).toBe(false);
+    expect(parse([{ ...item, kind: "one_off", childAmountCents: 5 }]).success).toBe(false);
+    expect(parse([{ ...item, extra: 1 }]).success).toBe(false);
+    expect(
+      parse(
+        Array.from({ length: 31 }, (_, i) => ({
+          ...item,
+          id: `6f1c1f0e-8f5b-4c7e-9a52-${String(i).padStart(12, "0")}`,
+        })),
+      ).success,
+    ).toBe(false);
+    expect(parse([item, item]).success).toBe(false);
+    expect(
+      parse([], { adultCents: 100_000_000_001, childCents: null, infantCents: null }).success,
+    ).toBe(false);
+    expect(parse([], { adultCents: -1, childCents: null, infantCents: null }).success).toBe(false);
+    expect(
+      parse([], { adultCents: 0, childCents: 100_000_000_000, infantCents: null }).success,
+    ).toBe(true);
   });
 
   it("without a session nothing is written and nothing is revalidated", async () => {
@@ -140,6 +182,8 @@ describe("decisions server actions", () => {
       ["/scelte"],
       ["/scelte/[key]", "page"],
       ["/percorso"],
+      ["/budget"],
+      ["/budget/[id]", "page"],
       ["/"],
     ]);
   });
@@ -156,7 +200,8 @@ describe("decisions server actions", () => {
         notes: null,
         pros: [],
         cons: [],
-        costCents: null,
+        pricePerPerson: NO_PRICES,
+        costItems: [],
       },
     });
     if (!loc.ok) throw new Error(loc.message);
@@ -220,6 +265,7 @@ describe("data layer failure paths (no database)", () => {
         calls.push(table);
         if (table === "decisions")
           return chain({ data: { wedding_id: "w", type: "date" }, error: null });
+        if (table === "location_estimates") return chain({ data: [], error: null });
         if (table === "date_scenarios")
           return chain({ error: { code: "23514", message: "secret" } });
         // first decision_options call = insert, second = compensating update
@@ -238,7 +284,8 @@ describe("data layer failure paths (no database)", () => {
         notes: null,
         pros: [],
         cons: [],
-        costCents: null,
+        pricePerPerson: NO_PRICES,
+        costItems: [],
       },
       scenario: { kind: "fixed", dateFrom: "2028-05-14", dateTo: null, locationOptionId: null },
     });

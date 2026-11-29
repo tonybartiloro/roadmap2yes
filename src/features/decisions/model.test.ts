@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { CostItem } from "@/domain/location-costs";
 import { tasksFor } from "@/domain/timeline/test-helpers";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Json, Tables } from "@/lib/supabase/database.types";
 import {
   buildDetailView,
   buildListItems,
@@ -15,6 +16,8 @@ import {
   manualSetBy,
   mapDbError,
   nameBook,
+  optionCostItems,
+  optionPrices,
   optionToFormValues,
   parseLines,
   parseOptionForm,
@@ -22,7 +25,8 @@ import {
   type PartnerRow,
   type RawDecisionDetail,
 } from "./model";
-import type { EventView, OptionView } from "./types";
+import { formatConflictValue, OPTION_FIELD_LABELS } from "./field-labels";
+import type { EventView, LocationCostsView, OptionView } from "./types";
 
 const ME = "user-tony";
 const HER = "user-jessica";
@@ -155,8 +159,18 @@ describe("mapDbError", () => {
   });
   it("maps 42501 to forbidden and anything else to a generic message", () => {
     expect(mapDbError({ code: "42501", message: "forbidden" }).code).toBe("forbidden");
-    expect(mapDbError({ code: "23514", message: "check violation" }).code).toBe("unknown");
+    expect(mapDbError({ code: "P0001", message: "something else" }).code).toBe("unknown");
     expect(mapDbError(null).code).toBe("unknown");
+  });
+  it("maps the cost errors: location only, deleted option, CHECK (AC2)", () => {
+    expect(mapDbError({ code: "P0001", message: "costs_location_only" })).toEqual({
+      code: "costs_location_only",
+      message: "I costi si possono inserire solo per le location.",
+    });
+    expect(mapDbError({ code: "P0001", message: "option_deleted" }).message).toMatch(/eliminata/);
+    const check = mapDbError({ code: "23514", message: "violates check constraint" });
+    expect(check.code).toBe("invalid_costs");
+    expect(check.message).toMatch(/prezzi e i costi/);
   });
 });
 
@@ -165,14 +179,14 @@ describe("parseLines / parseOptionForm", () => {
     expect(parseLines(" bello \n\n  comodo\r\n")).toEqual(["bello", "comodo"]);
   });
 
-  it("requires a name and validates link and amount", () => {
-    const result = parseOptionForm({ ...EMPTY_OPTION_FORM, link: "ftp://x", costText: "abc" });
+  it("requires a name and validates the link; there is no cost field any more (BR7)", () => {
+    const result = parseOptionForm({ ...EMPTY_OPTION_FORM, link: "ftp://x" });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.title).toBeDefined();
       expect(result.errors.link).toBeDefined();
-      expect(result.errors.costText).toBeDefined();
     }
+    expect(Object.keys(EMPTY_OPTION_FORM)).not.toContain("costText");
   });
 
   it("parses a complete location", () => {
@@ -183,7 +197,6 @@ describe("parseLines / parseOptionForm", () => {
       notes: "",
       prosText: "Giardino\nParcheggio",
       consText: "Lontana",
-      costText: "1.500,50",
     });
     expect(result).toEqual({
       ok: true,
@@ -194,7 +207,6 @@ describe("parseLines / parseOptionForm", () => {
         notes: null,
         pros: ["Giardino", "Parcheggio"],
         cons: ["Lontana"],
-        costCents: 150050,
       },
     });
   });
@@ -205,17 +217,160 @@ describe("parseLines / parseOptionForm", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("round-trips cost through the form values without grouping", () => {
+  it("the form values carry the text fields only", () => {
     const view = {
-      costCents: 150050,
-      pros: [],
+      pros: ["a"],
       cons: [],
       title: "t",
       comune: null,
       link: null,
       notes: null,
     } as unknown as OptionView;
-    expect(optionToFormValues(view).costText).toBe("1500,50");
+    expect(optionToFormValues(view)).toEqual({
+      title: "t",
+      comune: "",
+      link: "",
+      notes: "",
+      prosText: "a",
+      consText: "",
+    });
+  });
+});
+
+const ITEM: CostItem = {
+  id: "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d",
+  name: "Open bar",
+  kind: "per_person",
+  amountCents: 1000,
+  childAmountCents: 500,
+  included: true,
+};
+
+describe("costs of an option row (BR7, NFR compatibility)", () => {
+  it("new schema: the stored items, tolerant of junk, and cost_cents is ignored", () => {
+    const row = option({
+      id: "l",
+      cost_items: [ITEM, { nope: 1 }] as unknown as NonNullable<Json>,
+      cost_cents: 99,
+    });
+    expect(optionCostItems(row, true)).toEqual([ITEM]);
+    expect(optionCostItems(option({ id: "l", cost_cents: 99 }), true)).toEqual([]);
+  });
+
+  it("old schema: cost_cents is one virtual one-off 'Costo indicativo', same total", () => {
+    const row = option({ id: "l", cost_cents: 250_000 });
+    expect(optionCostItems(row, false)).toEqual([
+      {
+        id: expect.any(String),
+        name: "Costo indicativo",
+        kind: "one_off",
+        amountCents: 250_000,
+        childAmountCents: null,
+        included: true,
+      },
+    ]);
+    expect(optionCostItems(option({ id: "l", cost_cents: null }), false)).toEqual([]);
+    // the column is missing altogether on the old schema
+    const bare = { id: "l", cost_cents: undefined } as unknown as Tables<"decision_options">;
+    expect(optionCostItems(bare, false)).toEqual([]);
+    expect(optionPrices({})).toEqual({ adultCents: null, childCents: null, infantCents: null });
+  });
+
+  it("the location view carries prices, items and the estimate context; other decisions none", () => {
+    const costs: LocationCostsView = {
+      context: { setting: null, counts: null, band: null, writesReady: true },
+      links: [],
+      categories: [],
+    };
+    const priced = option({
+      id: "l",
+      price_adult_cents: 9500,
+      price_infant_cents: 0,
+      cost_items: [ITEM] as unknown as NonNullable<Json>,
+    });
+    const view = buildDetailView(
+      raw({
+        decision: decision({ key: "location", type: "location" }),
+        options: [priced],
+        scenarios: [],
+        costs,
+      }),
+    );
+    expect(view.options[0]).toMatchObject({
+      pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+      costItems: [ITEM],
+    });
+    expect(view.locationCosts).toBe(costs);
+    expect(buildDetailView(raw()).locationCosts).toBeNull();
+  });
+
+  it("old schema: the view shows the legacy cost read-only and says writesReady = false", () => {
+    const costs: LocationCostsView = {
+      context: { setting: null, counts: null, band: null, writesReady: false },
+      links: [],
+      categories: [],
+    };
+    const view = buildDetailView(
+      raw({
+        decision: decision({ key: "location", type: "location" }),
+        options: [option({ id: "l", cost_cents: 120_000 })],
+        scenarios: [],
+        costs,
+      }),
+    );
+    expect(view.locationCosts?.context.writesReady).toBe(false);
+    expect(view.options[0]?.costItems).toMatchObject([
+      { name: "Costo indicativo", kind: "one_off", amountCents: 120_000, included: true },
+    ]);
+  });
+});
+
+describe("history and conflict labels (AC13, AC14)", () => {
+  const updated = (fields: string[]): EventView => ({
+    id: 1,
+    kind: "option_updated",
+    at: stamp,
+    actorName: "Jessica",
+    optionId: "l",
+    optionTitle: "Villa X",
+    reason: null,
+    payload: { fields },
+  });
+
+  it("new events show 'Prezzi a persona' and 'Altri costi'; old ones stay readable", () => {
+    expect(describeEvent(updated(["per_person_prices", "cost_items"])).detail).toBe(
+      "Cambiato: Prezzi a persona, Altri costi",
+    );
+    expect(describeEvent(updated(["per_person_prices", "cost_items"])).text).toBe(
+      "Jessica ha modificato «Villa X»",
+    );
+    expect(describeEvent(updated(["title", "cost_cents"])).detail).toBe(
+      "Cambiato: nome, costo indicativo",
+    );
+  });
+
+  it("the conflict table labels the two fields and renders readable summaries", () => {
+    expect(OPTION_FIELD_LABELS["pricePerPerson"]).toBe("Prezzi a persona");
+    expect(OPTION_FIELD_LABELS["costItems"]).toBe("Altri costi");
+    expect(OPTION_FIELD_LABELS).not.toHaveProperty("costCents");
+    expect(
+      formatConflictValue("pricePerPerson", {
+        adultCents: 9500,
+        childCents: null,
+        infantCents: null,
+      }),
+    ).toBe("Adulti € 95 · Bambini come gli adulti · Neonati gratis");
+    expect(formatConflictValue("costItems", [ITEM])).toBe(
+      "1 costo: Open bar € 10 a persona (bambini € 5)",
+    );
+    expect(formatConflictValue("costItems", [])).toBe("Nessun costo");
+    expect(
+      formatConflictValue("pricePerPerson", {
+        adultCents: null,
+        childCents: null,
+        infantCents: null,
+      }),
+    ).toBe("Nessun prezzo a persona");
   });
 });
 
@@ -576,7 +731,8 @@ describe("comparisonRows (AC17)", () => {
     notes: null,
     pros: ["Giardino"],
     cons: [],
-    costCents: 500000,
+    pricePerPerson: { adultCents: 9500, childCents: null, infantCents: null },
+    costItems: [],
     status: "candidate",
     version: 1,
     scenario: null,
@@ -592,7 +748,8 @@ describe("comparisonRows (AC17)", () => {
     );
     expect(rows.map((r) => r.label)).toEqual([
       "Comune",
-      "Costo indicativo",
+      "Prezzi a persona",
+      "Altri costi",
       "Link",
       "Pro",
       "Contro",
@@ -600,12 +757,16 @@ describe("comparisonRows (AC17)", () => {
       "Reazioni",
     ]);
     expect(rows[0]!.cells).toEqual([{ kind: "text", text: "Lucca" }, { kind: "empty" }]);
-    expect(rows[1]!.cells[0]).toEqual({ kind: "text", text: "€ 5.000" });
-    expect(rows[3]!.cells).toEqual([
+    expect(rows[1]!.cells[0]).toEqual({
+      kind: "text",
+      text: "Adulti € 95 · Bambini come gli adulti · Neonati gratis",
+    });
+    expect(rows[2]!.cells).toEqual([{ kind: "empty" }, { kind: "empty" }]);
+    expect(rows[4]!.cells).toEqual([
       { kind: "list", tone: "pro", items: ["Giardino"] },
       { kind: "empty" },
     ]);
-    expect(rows[4]!.cells[1]).toEqual({ kind: "list", tone: "con", items: ["Caro"] });
+    expect(rows[5]!.cells[1]).toEqual({ kind: "list", tone: "con", items: ["Caro"] });
   });
 
   it("shows the linked location in the date rows (AC60)", () => {

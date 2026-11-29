@@ -37,6 +37,9 @@ function refreshed<T extends { ok: boolean }>(result: T, scope: "scelte" | "wide
     revalidatePath("/scelte/[key]", "page");
     if (scope === "wide") {
       revalidatePath("/percorso");
+      // The Budget shows the estimate of a linked location and whether it is still chosen.
+      revalidatePath("/budget");
+      revalidatePath("/budget/[id]", "page");
       revalidatePath("/");
     }
   }
@@ -90,7 +93,8 @@ export async function updateOptionAction(input: unknown): Promise<VersionedResul
   if (!parsed.success) return invalid;
   const ctx = await session();
   if (!ctx) return expired;
-  return refreshed(await data.updateOption(ctx.db, ctx.userId, parsed.data));
+  // Prices and costs feed the Budget notice of a linked location: refresh it too.
+  return refreshed(await data.updateOption(ctx.db, ctx.userId, parsed.data), "wide");
 }
 
 export async function updateScenarioAction(input: unknown): Promise<VersionedResult> {

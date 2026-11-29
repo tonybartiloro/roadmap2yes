@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  MAX_AMOUNT_CENTS,
+  normalizeCostName,
+  validateCostItems,
+  type CostItem,
+} from "@/domain/location-costs";
 import { isPlainDate } from "@/lib/dates/plain-date";
 import { NOTE_MAX, REASON_MAX } from "./model";
 
@@ -9,6 +15,29 @@ import { NOTE_MAX, REASON_MAX } from "./model";
 const uuid = z.string().uuid();
 const version = z.number().int().min(1);
 const plainDate = z.string().refine(isPlainDate, "data non valida");
+
+const cents = z.number().int().min(0).max(MAX_AMOUNT_CENTS);
+
+/**
+ * The same rules as the DB check `cost_items_ok` (one table of cases, QA-10): the domain validator
+ * decides. Names are trimmed first (the stored form is already trimmed); the output is the parsed
+ * list in the key order of `CostItem`.
+ */
+const costItemsSchema = z.unknown().transform((value, ctx): CostItem[] => {
+  const prepared = Array.isArray(value)
+    ? value.map((raw) =>
+        raw && typeof raw === "object" && typeof (raw as { name?: unknown }).name === "string"
+          ? { ...raw, name: normalizeCostName((raw as { name: string }).name) }
+          : raw,
+      )
+    : value;
+  const result = validateCostItems(prepared);
+  if (!result.ok) {
+    ctx.addIssue({ code: "custom", message: `costi non validi: ${result.issue}` });
+    return z.NEVER;
+  }
+  return result.items;
+});
 
 export const optionInputSchema = z.object({
   title: z.string().trim().max(120),
@@ -21,7 +50,12 @@ export const optionInputSchema = z.object({
   notes: z.string().trim().max(2000).nullable(),
   pros: z.array(z.string().trim().min(1).max(500)).max(20),
   cons: z.array(z.string().trim().min(1).max(500)).max(20),
-  costCents: z.number().int().min(0).max(100_000_000_000).nullable(),
+  pricePerPerson: z.object({
+    adultCents: cents.nullable(),
+    childCents: cents.nullable(),
+    infantCents: cents.nullable(),
+  }),
+  costItems: costItemsSchema,
 });
 
 export const scenarioInputSchema = z.object({

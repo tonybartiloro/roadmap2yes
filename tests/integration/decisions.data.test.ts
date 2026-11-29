@@ -3,6 +3,7 @@ import {
   addNote,
   addOption,
   chooseOption,
+  type Db,
   loadDecisionDetail,
   loadDecisionList,
   removeOption,
@@ -12,6 +13,9 @@ import {
   updateOption,
   updateScenario,
 } from "@/features/decisions/data";
+import type { CostItem } from "@/domain/location-costs";
+import { describeEvent } from "@/features/decisions/model";
+import { formatConflictValue } from "@/features/decisions/field-labels";
 import type { DecisionDetailView, OptionInput } from "@/features/decisions/types";
 import {
   addPartnerB,
@@ -34,7 +38,20 @@ const place = (title: string, extra: Partial<OptionInput> = {}): OptionInput => 
   notes: null,
   pros: ["Giardino"],
   cons: [],
-  costCents: 500000,
+  pricePerPerson: NO_PRICES,
+  costItems: [],
+  ...extra,
+});
+
+const NO_PRICES = { adultCents: null, childCents: null, infantCents: null };
+const ITEM_ID = "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d";
+const costItem = (extra: Partial<CostItem> = {}): CostItem => ({
+  id: ITEM_ID,
+  name: "Open bar",
+  kind: "per_person",
+  amountCents: 1000,
+  childAmountCents: 500,
+  included: true,
   ...extra,
 });
 
@@ -113,7 +130,7 @@ describe("Scelte data layer", () => {
     const dateDecision = await detail("date");
     const date = await addOption(wedding.founderClient, {
       decisionId: dateDecision.id,
-      option: { ...place(""), comune: null, pros: [], costCents: null },
+      option: { ...place(""), comune: null, pros: [] },
       scenario: {
         kind: "fixed",
         dateFrom: "2028-09-02",
@@ -430,5 +447,199 @@ describe("Scelte data layer", () => {
     });
     expect(removed.ok).toBe(true);
     expect((await detail("date")).options.some((o) => o.id === row.id)).toBe(false);
+  });
+
+  describe("location costs (FEAT-2026-006)", () => {
+    const prices = { adultCents: 9500, childCents: null, infantCents: null };
+    let villa: { id: string; version: number };
+
+    async function villaView() {
+      const view = await detail("location");
+      const option = view.options.find((o) => o.title === "Villa Costi");
+      if (!option) throw new Error("Villa Costi missing");
+      return { view, option };
+    }
+
+    /** The same client, with the migration "missing": the probe table is absent, the RPC too. */
+    function oldSchema(db: Db): Db {
+      const gone = (code: string) =>
+        new Proxy(
+          {},
+          {
+            get: (_t, prop) =>
+              prop === "then"
+                ? (resolve: (v: unknown) => void) =>
+                    resolve({ data: null, error: { code, message: "missing" } })
+                : () => gone(code),
+          },
+        );
+      return new Proxy(db, {
+        get(target, prop) {
+          if (prop === "from") {
+            return (table: string) =>
+              table === "location_estimates" ? gone("PGRST205") : target.from(table as never);
+          }
+          if (prop === "rpc") {
+            return (fn: string, ...rest: unknown[]) =>
+              fn === "location_estimate_counts"
+                ? gone("PGRST202")
+                : (target.rpc as (...a: unknown[]) => unknown)(fn, ...rest);
+          }
+          return Reflect.get(target, prop);
+        },
+      });
+    }
+
+    it("saves prices and costs, and the location view carries them with the estimate context (AC1, AC2)", async () => {
+      const added = await addOption(wedding.founderClient, {
+        decisionId: (await detail("location")).id,
+        option: place("Villa Costi", { pricePerPerson: prices, costItems: [costItem()] }),
+      });
+      expect(added.ok).toBe(true);
+      const { view, option } = await villaView();
+      villa = { id: option.id, version: option.version };
+      expect(option.pricePerPerson).toEqual(prices);
+      expect(option.costItems).toEqual([costItem()]);
+      expect(view.locationCosts).toMatchObject({
+        context: { writesReady: true, setting: null },
+        links: [],
+      });
+      expect(view.locationCosts?.context.counts).not.toBeNull();
+      expect(view.locationCosts?.categories.length).toBeGreaterThanOrEqual(0);
+      // the other decisions carry no costs view
+      expect((await detail("date")).locationCosts).toBeNull();
+    });
+
+    it("the history lists the field NAMES only, shown as 'Prezzi a persona' and 'Altri costi' (AC14)", async () => {
+      const { option } = await villaView();
+      const saved = await updateOption(wedding.founderClient, wedding.founder.id, {
+        optionId: option.id,
+        version: option.version,
+        option: place("Villa Costi", {
+          pricePerPerson: { ...prices, adultCents: 10_000 },
+          costItems: [costItem({ name: "Open bar secretissimo", amountCents: 1234 })],
+        }),
+      });
+      expect(saved.ok).toBe(true);
+      const { view } = await villaView();
+      const event = view.events.filter((e) => e.kind === "option_updated").at(-1)!;
+      expect(event.payload["fields"]).toEqual(["per_person_prices", "cost_items"]);
+      expect(JSON.stringify(event.payload)).not.toMatch(/secretissimo|1234|10000/);
+      expect(describeEvent(event).detail).toBe("Cambiato: Prezzi a persona, Altri costi");
+      villa = { id: option.id, version: saved.ok ? saved.data.version : 0 };
+    });
+
+    it("a conflict shows readable summaries of the prices and the costs (AC13)", async () => {
+      const stale = await updateOption(partnerB.client, partnerB.user.id, {
+        optionId: villa.id,
+        version: villa.version - 1,
+        option: place("Villa Costi", { pricePerPerson: NO_PRICES, costItems: [] }),
+      });
+      expect(stale).toMatchObject({ ok: false, code: "conflict" });
+      if (stale.ok || !("conflict" in stale)) return;
+      const current = stale.conflict.current!;
+      expect(current["pricePerPerson"]).toEqual({ ...prices, adultCents: 10_000 });
+      expect(formatConflictValue("pricePerPerson", current["pricePerPerson"])).toBe(
+        "Adulti € 100 · Bambini come gli adulti · Neonati gratis",
+      );
+      expect(formatConflictValue("costItems", current["costItems"])).toBe(
+        "1 costo: Open bar secretissimo € 12,34 a persona (bambini € 5)",
+      );
+      expect(current).not.toHaveProperty("costCents");
+    });
+
+    it("costs on a decision that is not the location are refused with a readable message", async () => {
+      const dateDecision = await detail("date");
+      const result = await addOption(wedding.founderClient, {
+        decisionId: dateDecision.id,
+        option: place("", { pricePerPerson: prices }),
+        scenario: { kind: "fixed", dateFrom: "2031-01-01", dateTo: null, locationOptionId: null },
+      });
+      expect(result).toMatchObject({ ok: false, code: "costs_location_only" });
+      expect(result.ok ? "" : result.message).toBe(
+        "I costi si possono inserire solo per le location.",
+      );
+    });
+
+    it("a malformed cost_items that skips the form is a readable CHECK error, not an unknown one", async () => {
+      const { option } = await villaView();
+      const result = await updateOption(wedding.founderClient, wedding.founder.id, {
+        optionId: option.id,
+        version: option.version,
+        option: place("Villa Costi", { costItems: [costItem({ amountCents: -1 })] }),
+      });
+      expect(result).toMatchObject({ ok: false, code: "invalid_costs" });
+    });
+
+    it("a deleted location cannot be edited, but can be put back (option_deleted)", async () => {
+      const added = await addOption(wedding.founderClient, {
+        decisionId: (await detail("location")).id,
+        option: place("Villa Gone"),
+      });
+      if (!added.ok) throw new Error(added.message);
+      const row = (await detail("location")).options.find((o) => o.id === added.data.optionId)!;
+      const removed = await removeOption(wedding.founderClient, wedding.founder.id, {
+        optionId: row.id,
+        version: row.version,
+      });
+      if (!removed.ok) throw new Error(removed.message);
+      const edit = await updateOption(wedding.founderClient, wedding.founder.id, {
+        optionId: row.id,
+        version: removed.data.version,
+        option: place("Villa Gone", { comune: "Pisa" }),
+      });
+      expect(edit).toMatchObject({ ok: false, code: "option_deleted" });
+      expect(edit.ok ? "" : edit.message).toContain("eliminata");
+    });
+
+    it("old schema: costs read-only, cost_cents shown as a virtual one-off, text edits still saved (NFR)", async () => {
+      const { option } = await villaView();
+      const service = serviceClient();
+      const legacy = await service
+        .from("decision_options")
+        .update({ cost_cents: 250_000 })
+        .eq("id", option.id);
+      expect(legacy.error).toBeNull();
+
+      // new schema: cost_cents is ignored, the real costs show
+      expect((await villaView()).option.costItems.map((c) => c.name)).toEqual([
+        "Open bar secretissimo",
+      ]);
+
+      const old = oldSchema(wedding.founderClient);
+      const view = await loadDecisionDetail(old, "location", {
+        userId: wedding.founder.id,
+        today: TODAY,
+      });
+      const seen = view!.options.find((o) => o.id === option.id)!;
+      expect(view!.locationCosts?.context).toMatchObject({ writesReady: false, counts: null });
+      expect(seen.costItems).toEqual([
+        {
+          id: expect.any(String),
+          name: "Costo indicativo",
+          kind: "one_off",
+          amountCents: 250_000,
+          childAmountCents: null,
+          included: true,
+        },
+      ]);
+
+      // a text edit goes through; the costs sent with it are not written
+      const current = (await villaView()).option;
+      const saved = await updateOption(old, wedding.founder.id, {
+        optionId: option.id,
+        version: current.version,
+        option: place("Villa Costi", {
+          comune: "Massa",
+          pricePerPerson: NO_PRICES,
+          costItems: [costItem({ name: "Non scritto" })],
+        }),
+      });
+      expect(saved.ok).toBe(true);
+      const after = (await villaView()).option;
+      expect(after.comune).toBe("Massa");
+      expect(after.pricePerPerson).toEqual({ ...prices, adultCents: 10_000 });
+      expect(after.costItems.map((c) => c.name)).toEqual(["Open bar secretissimo"]);
+    });
   });
 });
