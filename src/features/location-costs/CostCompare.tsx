@@ -1,0 +1,140 @@
+"use client";
+
+import { useState } from "react";
+import { formatEuro, formatEuroBig } from "@/lib/money";
+import { sortByEstimate, withExtrasText, type Estimate } from "@/domain/location-costs";
+import { computeFor, PeopleChange, type PeopleNames } from "./EstimateSummary";
+import type { EstimateContext } from "./types";
+import type { OptionView } from "@/features/decisions/types";
+
+interface Entry {
+  option: OptionView;
+  estimate: Estimate;
+}
+
+/** One-off costs that count in the total, added up. */
+const oneOffTotal = (est: Estimate): bigint =>
+  est.lines.reduce((sum, l) => (l.kind === "one_off" ? sum + l.cents : sum), 0n);
+
+function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
+  const { option, estimate: est } = entry;
+  const { state } = est;
+  const adult = option.pricePerPerson.adultCents;
+  const once = oneOffTotal(est);
+  const extras = withExtrasText(est);
+  return (
+    <li className="border-border flex flex-col gap-0.5 border-t py-2 first:border-t-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <a
+          href={`#option-${option.id}`}
+          className="text-primary inline-flex min-h-11 min-w-0 items-center break-words underline underline-offset-4"
+        >
+          {option.title}
+          {discarded ? <span className="text-muted-foreground">{" (scartata)"}</span> : null}
+        </a>
+        <span className="font-semibold tabular-nums">
+          {state === "empty"
+            ? "Costi da inserire"
+            : state === "unavailable"
+              ? "Numero non disponibile"
+              : state === "incomplete"
+                ? "Incompleta"
+                : formatEuroBig(est.total)}
+        </span>
+      </div>
+      {state === "complete" || state === "no_people" ? (
+        <div className="text-muted-foreground flex flex-col text-sm tabular-nums">
+          {extras ? <span>{extras}</span> : null}
+          {adult !== null ? <span>Prezzo adulti {formatEuro(adult)}</span> : null}
+          {once > 0n ? <span>Una volta sola {formatEuroBig(once)}</span> : null}
+          {state === "no_people" ? <span>Nessuna persona nel numero scelto</span> : null}
+        </div>
+      ) : state === "incomplete" ? (
+        <span className="text-muted-foreground text-sm">Manca il prezzo a persona</span>
+      ) : null}
+    </li>
+  );
+}
+
+function Group({
+  title,
+  entries,
+  discarded = false,
+}: {
+  title: string;
+  entries: Entry[];
+  discarded?: boolean;
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="flex flex-col">
+      <h3 className="text-muted-foreground text-base font-semibold">{title}</h3>
+      <ul>
+        {entries.map((e) => (
+          <EntryRow key={e.option.id} entry={e} discarded={discarded} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * "Costi a confronto" (AC9, D11): every live location with its total, cheapest first, then the
+ * incomplete ones, then those with nothing to compare; discarded ones in a closed part. Open when at
+ * least two locations have costs. Hidden on the old schema (read-only, as before).
+ */
+export function CostCompare({
+  options,
+  context,
+  ...names
+}: PeopleNames & { options: readonly OptionView[]; context: EstimateContext }) {
+  const entries: Entry[] = options.map((option) => ({
+    option,
+    estimate: computeFor(option.pricePerPerson, option.costItems, context).estimate,
+  }));
+  const live = entries.filter((e) => e.option.status !== "discarded");
+  const dropped = entries.filter((e) => e.option.status === "discarded");
+  const withCosts = entries.filter((e) => e.estimate.state !== "empty").length;
+  const [open, setOpen] = useState(withCosts >= 2);
+  if (!context.writesReady || options.length === 0) return null;
+
+  const resolved = computeFor(options[0]!.pricePerPerson, options[0]!.costItems, context).resolved;
+  const sorted = sortByEstimate(live);
+  const best = sorted.filter(
+    (e) => e.estimate.state === "complete" || e.estimate.state === "no_people",
+  );
+  const incomplete = sorted.filter((e) => e.estimate.state === "incomplete");
+  const rest = sorted.filter(
+    (e) => e.estimate.state === "empty" || e.estimate.state === "unavailable",
+  );
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="border-border rounded-lg border p-4"
+      data-testid="cost-compare"
+    >
+      <summary className="min-h-11 cursor-pointer py-2 text-[22px] leading-7 font-semibold">
+        Costi a confronto
+      </summary>
+      <div className="flex flex-col gap-3 pt-2">
+        <PeopleChange context={context} resolved={resolved} showSource {...names} />
+        <Group title="Dal più economico" entries={best} />
+        <Group title="Incompleta" entries={incomplete} />
+        <Group title="Costi da inserire" entries={rest} />
+        {dropped.length > 0 ? (
+          <details data-testid="cost-compare-discarded">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+              Scartate ({dropped.length})
+            </summary>
+            <ul>
+              {sortByEstimate(dropped).map((e) => (
+                <EntryRow key={e.option.id} entry={e} discarded />
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
+    </details>
+  );
+}

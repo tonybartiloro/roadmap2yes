@@ -24,6 +24,7 @@ import {
   updateOptionAction,
   updateScenarioAction,
 } from "./actions";
+import { CostCompare } from "@/features/location-costs/CostCompare";
 import { ChooseSheet } from "./ChooseSheet";
 import { CompareOptions } from "./CompareOptions";
 import { HistoryList } from "./HistoryList";
@@ -284,6 +285,15 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
             option={option}
             chosen={option.id === view.chosenOptionId}
             discarded={areDiscarded}
+            {...(view.locationCosts
+              ? {
+                  costs: {
+                    ...names,
+                    context: view.locationCosts.context,
+                    onAddCosts: (o: OptionView) => setForm({ mode: "edit", option: o }),
+                  },
+                }
+              : {})}
           >
             {areDiscarded ? <ReactionButtons option={option} disabled /> : actionsFor(option)}
           </OptionCard>
@@ -293,6 +303,9 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
   }
 
   const chosenItem = chosen ? toScenarioItem(chosen, view) : null;
+  // Location only. `writerName` ("Cambiato da") is not in the view yet: the dialog adds it after a
+  // save made here (see the T8 report).
+  const names = { partnerName: view.partnerName, meName: view.meName };
   const chosenText = chosenItem ? scenarioDateText(chosenItem) : (chosen?.title ?? "");
 
   return (
@@ -420,8 +433,13 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
           b={comparing[1]!}
           type={view.type}
           reference={view.reference}
+          context={view.locationCosts?.context ?? null}
           onClose={() => setShowCompare(false)}
         />
+      ) : null}
+
+      {view.locationCosts && view.options.length > 0 ? (
+        <CostCompare options={view.options} context={view.locationCosts.context} {...names} />
       ) : null}
 
       {active.length > 0 ? renderOptions(active, false) : null}

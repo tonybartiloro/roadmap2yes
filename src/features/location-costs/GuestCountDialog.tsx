@@ -76,7 +76,13 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
   const { counts, setting } = context;
   const [source, setSource] = useState<EstimateSource>(resolved.source);
   const [draft, setDraft] = useState<Draft>(
-    toDraft(setting ? manualPeople(setting) : resolved.source === "manual" && resolved.people ? resolved.people : { adults: 0, children: 0, infants: 0 }),
+    toDraft(
+      setting
+        ? manualPeople(setting)
+        : resolved.source === "manual" && resolved.people
+          ? resolved.people
+          : { adults: 0, children: 0, infants: 0 },
+    ),
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -130,9 +136,7 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
     <>
       <DialogHeader>
         <DialogTitle>Per quante persone?</DialogTitle>
-        <DialogDescription>
-          Vale per tutte le location e per {partnerName}.
-        </DialogDescription>
+        <DialogDescription>Vale per tutte le location e per {partnerName}.</DialogDescription>
       </DialogHeader>
       <RadioGroup
         value={source}
@@ -187,7 +191,9 @@ function Form({ context, partnerName, meName, writerName, onDone, onCancel }: Fo
           {error}
         </p>
       ) : null}
-      {writerName ? <p className="text-muted-foreground text-sm">Cambiato da {writerName}</p> : null}
+      {writerName ? (
+        <p className="text-muted-foreground text-sm">Cambiato da {writerName}</p>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           Annulla

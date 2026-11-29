@@ -138,12 +138,7 @@ export function EstimateSummary({
       </>
     );
   } else if (state === "unavailable") {
-    body = (
-      <>
-        <p className="font-semibold">Numero non disponibile</p>
-        <PeopleChange context={context} resolved={resolved} {...names} />
-      </>
-    );
+    body = <PeopleChange context={context} resolved={resolved} {...names} />;
   } else if (state === "incomplete" && !legacy) {
     body = (
       <>

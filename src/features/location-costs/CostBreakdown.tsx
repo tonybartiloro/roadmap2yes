@@ -29,9 +29,7 @@ export function CostBreakdown({
         Mostra il calcolo
       </summary>
       <div className="flex flex-col gap-2 pb-2">
-        {people ? (
-          <p className="text-muted-foreground">{compositionText(people, source)}</p>
-        ) : null}
+        {people ? <p className="text-muted-foreground">{compositionText(people, source)}</p> : null}
         {estimate.lines.length > 0 ? (
           <ul className="flex flex-col gap-1 tabular-nums">
             {estimate.lines.map((line) => (

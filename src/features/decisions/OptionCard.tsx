@@ -1,10 +1,17 @@
 import type { ReactNode } from "react";
 import { Check, ExternalLink, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatEuro } from "@/lib/money";
+import { EstimateSummary, type PeopleNames } from "@/features/location-costs/EstimateSummary";
+import type { EstimateContext } from "@/features/location-costs/types";
 import { cn } from "@/lib/utils";
 import { linkHost } from "./model";
 import type { OptionView } from "./types";
+
+export interface OptionCostsProps extends PeopleNames {
+  context: EstimateContext;
+  /** Empty state "Aggiungi i costi": opens the option sheet on its Costi section. */
+  onAddCosts?: (option: OptionView) => void;
+}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -67,16 +74,23 @@ export function OptionCard({
   option,
   chosen = false,
   discarded = false,
+  costs,
+  budget,
   children,
 }: {
   option: OptionView;
   chosen?: boolean;
   discarded?: boolean;
+  /** Location only: what the "Totale stimato" row needs; without it the card has no cost row. */
+  costs?: OptionCostsProps;
+  /** Mount point of the Budget link controls (T10), under the details and above the actions. */
+  budget?: ReactNode;
   /** Reactions, compare toggle and buttons. */
   children?: ReactNode;
 }) {
   return (
     <li
+      id={`option-${option.id}`}
       data-testid={`option-${option.id}`}
       data-status={option.status}
       className={cn(
@@ -98,9 +112,20 @@ export function OptionCard({
       </div>
       <dl className="flex flex-col gap-2">
         <Row label="Comune">{option.comune ?? NONE}</Row>
-        <Row label="Costo indicativo">
-          {option.costCents === null ? NONE : formatEuro(option.costCents)}
-        </Row>
+        {costs ? (
+          <Row label="Totale stimato">
+            <EstimateSummary
+              bare
+              prices={option.pricePerPerson}
+              items={option.costItems}
+              context={costs.context}
+              partnerName={costs.partnerName}
+              meName={costs.meName}
+              writerName={costs.writerName ?? null}
+              {...(costs.onAddCosts ? { onAddCosts: () => costs.onAddCosts?.(option) } : {})}
+            />
+          </Row>
+        ) : null}
         <Row label="Link">
           <SafeLink href={option.link} />
         </Row>
@@ -114,6 +139,7 @@ export function OptionCard({
           {option.notes ? <span className="whitespace-pre-line">{option.notes}</span> : NONE}
         </Row>
       </dl>
+      {budget}
       {children}
     </li>
   );
