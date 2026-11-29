@@ -33,3 +33,8 @@
 
 ## Gate B — 2026-11-29
 - Approved by the coordinator under the developer's standing authorization ("ora vai via dritto fino in produzione"); covers routine git work, push, the PR and the merge to main (= production). Repository is public: fake data only.
+
+## F3 S1 — 2026-11-29
+- T2 migration `20261205100000_location_costs.sql` + `location_costs.test.sql` (188) + types (47f0e2b, 9a8d421, de1ea09, 2a5d202); T3 pure domain + `formatEuroBig` (ec52672, 121151c, 89db441); T4 QA security matrix 7 roles (1f27dee). Extra: `service_role` EXECUTE on `cost_items_ok` (seed via secret key needs it), `core_schema`/`qa_cross_wedding`/`rls-api` oracles updated.
+- Review `reviews/code-1.md`: REV-1 blocking (decisions fixture vs regenerated types, fixed by T7 d1fcc71), REV-2..4 should, REV-5..9 nits; all closed (bb27410); REV-6 pgTAP price cap boundary waived as nit. Designer approved the domain texts, "scritti da voi" → "scritti a mano".
+- db:test 30 files / 2550 pass. `adf verify` deferred to the end of S2 (typecheck waits for T7, in progress).
