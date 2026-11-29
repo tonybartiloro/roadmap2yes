@@ -373,14 +373,18 @@ function optionColumns(input: OptionInput, writesReady: boolean) {
 const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
 
 /**
- * Can the costs be written? Same probe as `loadEstimateContext` (a read of `location_estimates`):
- * only "table missing" means the old schema; any other error is an error of the write.
+ * Can the costs be written? Only a `location` carries costs: any other decision leaves the columns
+ * out (no probe, nothing can block saving a date). For a location, same probe as
+ * `loadEstimateContext` (a read of `location_estimates`): only "table missing" means the old
+ * schema; any other error is an error of the write.
  */
 async function costsWritable(
   db: Db,
+  decisionType: string | null | undefined,
 ): Promise<
   { ok: true; ready: boolean } | { ok: false; error: { code?: string; message: string } }
 > {
+  if (decisionType !== "location") return { ok: true, ready: false };
   const probe = await db.from("location_estimates").select("wedding_id").limit(1);
   if (!probe.error) return { ok: true, ready: true };
   if (probe.error.code && TABLE_MISSING.has(probe.error.code)) return { ok: true, ready: false };
@@ -417,7 +421,7 @@ export async function addOption(
       : input.scenario
         ? defaultScenarioTitle(input.scenario)
         : input.option.title;
-  const writable = await costsWritable(db);
+  const writable = await costsWritable(db, decision.data.type);
   if (!writable.ok) return failure(writable.error);
   const inserted = await db
     .from("decision_options")
@@ -519,7 +523,14 @@ export async function updateOption(
   input: { optionId: string; version: number; option: OptionInput },
 ): Promise<VersionedResult> {
   try {
-    const writable = await costsWritable(db);
+    const owner = await db
+      .from("decision_options")
+      // The hint picks the owning decision: `decisions.chosen_option_id` points back, so a bare embed is ambiguous.
+      .select("decisions!decision_options_decision_id_wedding_id_fkey(type)")
+      .eq("id", input.optionId)
+      .maybeSingle();
+    if (owner.error) return failure(owner.error);
+    const writable = await costsWritable(db, owner.data?.decisions?.type);
     if (!writable.ok) return failure(writable.error);
     const result = await versionedUpdate(
       db,

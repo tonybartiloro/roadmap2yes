@@ -548,17 +548,27 @@ describe("Scelte data layer", () => {
       expect(current).not.toHaveProperty("costCents");
     });
 
-    it("costs on a decision that is not the location are refused with a readable message", async () => {
+    it("a date never carries costs: the columns are left out of its writes, no probe (REV-13)", async () => {
       const dateDecision = await detail("date");
       const result = await addOption(wedding.founderClient, {
         decisionId: dateDecision.id,
-        option: place("", { pricePerPerson: prices }),
+        option: place("", { pricePerPerson: prices, costItems: [costItem()] }),
         scenario: { kind: "fixed", dateFrom: "2031-01-01", dateTo: null, locationOptionId: null },
       });
-      expect(result).toMatchObject({ ok: false, code: "costs_location_only" });
-      expect(result.ok ? "" : result.message).toBe(
-        "I costi si possono inserire solo per le location.",
-      );
+      expect(result.ok).toBe(true);
+      const added = (await detail("date")).options.find(
+        (o) => o.id === (result.ok ? result.data.optionId : ""),
+      )!;
+      expect(added.pricePerPerson).toEqual(NO_PRICES);
+      expect(added.costItems).toEqual([]);
+    });
+
+    it("'Cambiato da': the view names who set the number of people last (D3)", async () => {
+      const { error } = await partnerB.client
+        .from("location_estimates")
+        .insert({ wedding_id: (await detail("location")).weddingId, source: "guest_list" });
+      expect(error).toBeNull();
+      expect((await detail("location")).locationCosts?.estimateWriterName).toBe("Jessica");
     });
 
     it("a malformed cost_items that skips the form is a readable CHECK error, not an unknown one", async () => {

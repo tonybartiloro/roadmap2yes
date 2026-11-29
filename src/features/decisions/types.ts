@@ -98,6 +98,8 @@ export interface LocationCostsView {
   links: BudgetLink[];
   /** Live categories in order, for "Porta nel Budget". */
   categories: LiveCategory[];
+  /** Who set the number of people last ("Cambiato da {nome}", D3); `null` = nobody or unknown. */
+  estimateWriterName?: string | null;
 }
 
 export interface DecisionDetailView {

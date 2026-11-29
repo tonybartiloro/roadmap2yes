@@ -12,10 +12,10 @@ import {
 import {
   costItemsFromJson,
   itemsSummary,
-  pricesSummary,
   type CostItem,
   type PerPersonPrices,
 } from "@/domain/location-costs";
+import { formatEuro } from "@/lib/money";
 import type { Tables } from "@/lib/supabase/database.types";
 import { EVENT_FIELD_LABELS } from "./field-labels";
 import type {
@@ -69,12 +69,13 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   location_deleted: "Questa location non c'è più: scegline un'altra.",
   not_a_date_option: "Questa opzione non è una data.",
   no_date_decision: "La scelta della data non esiste ancora.",
-  forbidden: "Non hai il permesso di farlo.",
+  forbidden: "Non puoi modificare le scelte.",
   costs_location_only: "I costi si possono inserire solo per le location.",
   option_deleted: "Questa opzione è stata eliminata: rimettila tra le opzioni per modificarla.",
 };
 
 /** Shown for a CHECK violation (`cost_items_ok`, price range): the form checks first, this is the net. */
+const COST_CHECK = /decision_options_(cost_items_ok|price_\w+_check)/;
 const CHECK_MESSAGE = "Controlla i prezzi e i costi: un valore non è valido.";
 
 export const GENERIC_ERROR = "Non sono riuscito a salvare. Riprova tra un attimo.";
@@ -86,7 +87,8 @@ export function mapDbError(
 ): { code: string; message: string } {
   if (!error) return { code: "unknown", message: GENERIC_ERROR };
   if (error.code === "42501") return { code: "forbidden", message: ERROR_MESSAGES["forbidden"]! };
-  if (error.code === "23514") return { code: "invalid_costs", message: CHECK_MESSAGE };
+  if (error.code === "23514" && COST_CHECK.test(error.message ?? ""))
+    return { code: "invalid_costs", message: CHECK_MESSAGE };
   const code = (error.message ?? "").trim();
   const text = ERROR_MESSAGES[code];
   if (text) return { code, message: text.replace("{partner}", partnerName) };
@@ -665,7 +667,14 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
     locationChoices: raw.locationOptions
       .filter((o) => !o.deleted_at && o.status !== "discarded")
       .map((o) => ({ id: o.id, title: o.title })),
-    locationCosts: raw.costs ?? null,
+    locationCosts: raw.costs
+      ? {
+          ...raw.costs,
+          estimateWriterName: raw.costs.context.setting?.updatedBy
+            ? names.nameOf(raw.costs.context.setting.updatedBy)
+            : null,
+        }
+      : null,
     partnerName: names.partner,
     meName: names.me,
   };
@@ -842,11 +851,13 @@ export function comparisonRows(
     );
   } else {
     add("Comune", (o) => textCell(o.comune));
-    add("Prezzi a persona", (o) => {
-      const p = o.pricePerPerson;
-      const filled = p.adultCents !== null || p.childCents !== null || p.infantCents !== null;
-      return textCell(filled ? pricesSummary(p) : null);
-    });
+    // Empty child/infant prices read "come gli adulti" / "gratis" once the option has any price.
+    const priced = (o: OptionView) => Object.values(o.pricePerPerson).some((c) => c !== null);
+    const euro = (cents: number | null, ifEmpty: string | null, o: OptionView) =>
+      textCell(cents !== null ? formatEuro(cents) : priced(o) ? ifEmpty : null);
+    add("Prezzo adulti", (o) => euro(o.pricePerPerson.adultCents, null, o));
+    add("Prezzo bambini", (o) => euro(o.pricePerPerson.childCents, "Come gli adulti", o));
+    add("Prezzo neonati", (o) => euro(o.pricePerPerson.infantCents, "Gratis", o));
     add("Altri costi", (o) => textCell(o.costItems.length > 0 ? itemsSummary(o.costItems) : null));
     add("Link", (o) => {
       const host = linkHost(o.link);
