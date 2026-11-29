@@ -426,9 +426,9 @@ describe("history and conflict labels (AC13, AC14)", () => {
         childCents: null,
         infantCents: null,
       }),
-    ).toBe("Adulti € 95 · Bambini come gli adulti · Neonati gratis");
+    ).toBe("Adulti €\u00a095 · Bambini come gli adulti · Neonati gratis");
     expect(formatConflictValue("costItems", [ITEM])).toBe(
-      "1 costo: Open bar € 10 a persona (bambini € 5)",
+      "1 costo: Open bar €\u00a010 a persona (bambini €\u00a05)",
     );
     expect(formatConflictValue("costItems", [])).toBe("Nessun costo");
     expect(
