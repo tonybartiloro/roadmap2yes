@@ -154,6 +154,7 @@ export const TABLES: Record<string, TableSpec> = {
       "cons",
       "cost_cents",
       "cost_items",
+      "cost_items_writer",
       "deleted_at",
       "link",
       "notes",

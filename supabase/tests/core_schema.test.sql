@@ -98,7 +98,7 @@ select is(
     'budget_items.planned_cents', 'budget_items.status',
     'date_scenarios.date_from', 'date_scenarios.date_to', 'date_scenarios.kind', 'date_scenarios.location_option_id',
     'decision_options.comune', 'decision_options.cons', 'decision_options.cost_cents', 'decision_options.cost_items',
-    'decision_options.deleted_at', 'decision_options.link', 'decision_options.notes',
+    'decision_options.cost_items_writer', 'decision_options.deleted_at', 'decision_options.link', 'decision_options.notes',
     'decision_options.price_adult_cents', 'decision_options.price_child_cents', 'decision_options.price_infant_cents',
     'decision_options.pros', 'decision_options.title',
     'decisions.question',
