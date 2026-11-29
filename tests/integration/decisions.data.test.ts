@@ -729,8 +729,9 @@ describe("Scelte data layer", () => {
 
     it("removing or changing a per_unit without the handshake is refused, nothing written (AC11)", async () => {
       const before = await raw();
-      for (const items of [[costItem()], [costItem(), { ...costItem({ id: UNIT_ID }) }]]) {
-        const refused = await save("a", before.version, items as CostItem[]);
+      // removed, and "same id, other kind" (per_unit turned into per_person)
+      for (const items of [[costItem()], [costItem(), costItem({ id: UNIT_ID })]]) {
+        const refused = await save("a", before.version, items);
         expect(refused).toMatchObject({ ok: false, code: "cost_items_outdated" });
         expect(refused.ok ? "" : refused.message).toContain("ricarica la pagina");
       }

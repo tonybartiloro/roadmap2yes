@@ -536,6 +536,7 @@ export async function updateOption(
     const result = await versionedUpdate(db, "decision_options", input.optionId, input.version, {
       ...optionColumns(input.option, writable.ready),
       // Handshake: only when the form saw a per_unit cost; the trigger stores 1 again.
+      // `unitCostsSeen` is client-supplied: it protects against stale/old clients, it is not an authorisation.
       ...(writable.ready && input.unitCostsSeen ? { cost_items_writer: 2 } : {}),
     });
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
