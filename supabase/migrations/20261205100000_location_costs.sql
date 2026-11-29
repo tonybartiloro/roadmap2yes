@@ -410,7 +410,8 @@ from public, anon, authenticated;
 
 -- The CHECK of decision_options runs as the writing user, who needs EXECUTE on the entry validator (the
 -- only private function the API roles can execute; the inner ones are reached through its DEFINER rights).
-grant execute on function private.cost_items_ok(jsonb) to authenticated;
+-- service_role (secret key: seeds, jobs, acceptance tests) writes decision_options too.
+grant execute on function private.cost_items_ok(jsonb) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------------------------
 -- Data step (BR7): the last statement, after every trigger above is in place. Expected in production: 0 rows.
