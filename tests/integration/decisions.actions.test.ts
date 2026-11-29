@@ -138,6 +138,34 @@ describe("decisions server actions", () => {
     ).toBe(true);
   });
 
+  it("zod takes per_unit items and the handshake flag: default false, boolean only (BR2)", () => {
+    const base = {
+      optionId: UUID,
+      version: 1,
+      option: {
+        ...TEXT,
+        pricePerPerson: NO_PRICES,
+        costItems: [
+          {
+            id: "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d",
+            name: "Ospiti",
+            kind: "per_unit",
+            amountCents: 4000,
+            childAmountCents: null,
+            included: true,
+            quantity: 30,
+          },
+        ],
+      },
+    };
+    const none = schemas.updateOption.safeParse(base);
+    expect(none.success && none.data.unitCostsSeen).toBe(false);
+    expect(none.success && none.data.option.costItems[0]).toMatchObject({ quantity: 30 });
+    const seen = schemas.updateOption.safeParse({ ...base, unitCostsSeen: true });
+    expect(seen.success && seen.data.unitCostsSeen).toBe(true);
+    expect(schemas.updateOption.safeParse({ ...base, unitCostsSeen: "yes" }).success).toBe(false);
+  });
+
   it("without a session nothing is written and nothing is revalidated", async () => {
     state.client = anonClient();
     const result = await setReactionAction({ optionId: aId, reaction: "prefer" });

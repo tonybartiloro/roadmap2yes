@@ -47,6 +47,7 @@ function option(
     cons: [],
     cost_cents: null,
     cost_items: [],
+    cost_items_writer: 1,
     created_at: stamp,
     created_by: null,
     decision_id: "d-date",
@@ -170,6 +171,9 @@ describe("mapDbError", () => {
       message: "I costi si possono inserire solo per le location.",
     });
     expect(mapDbError({ code: "P0001", message: "option_deleted" }).message).toMatch(/eliminata/);
+    const outdated = mapDbError({ code: "P0001", message: "cost_items_outdated" });
+    expect(outdated.code).toBe("cost_items_outdated");
+    expect(outdated.message).toMatch(/«A quantità».*ricarica la pagina/);
     for (const name of [
       "decision_options_cost_items_ok",
       "decision_options_price_adult_cents_check",
@@ -855,6 +859,15 @@ describe("comparisonRows (AC17)", () => {
             childAmountCents: null,
             included: false,
           },
+          {
+            id: "u",
+            name: "Ospiti solo al party",
+            kind: "per_unit",
+            amountCents: 4000,
+            childAmountCents: null,
+            included: true,
+            quantity: 30,
+          },
         ],
       },
       base,
@@ -865,8 +878,9 @@ describe("comparisonRows (AC17)", () => {
       kind: "list",
       tone: "plain",
       items: [
-        "Open bar € 10 a persona (bambini € 5)",
-        "Sala € 10 una volta sola (solo se lo vuoi)",
+        "Open bar € 10 a persona (bambini € 5)",
+        "Sala € 10 una volta sola (solo se lo vuoi)",
+        "Ospiti solo al party 30 × € 40",
       ],
     });
     expect(rows[6]!.cells).toEqual([

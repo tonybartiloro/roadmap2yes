@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toStoredItems } from "@/domain/location-costs";
 import type { TimelineTask } from "@/domain/timeline";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { Database, Json, Tables } from "@/lib/supabase/database.types";
@@ -362,8 +363,8 @@ function optionColumns(input: OptionInput, writesReady: boolean) {
           price_adult_cents: input.pricePerPerson.adultCents,
           price_child_cents: input.pricePerPerson.childCents,
           price_infant_cents: input.pricePerPerson.infantCents,
-          // CostItem has no index signature, so it is not `Json` to the compiler: same shape.
-          cost_items: input.costItems as unknown as NonNullable<Json>,
+          // Exact stored keys: 6 for the old kinds, 7 for `per_unit` (BR2).
+          cost_items: toStoredItems(input.costItems) as unknown as NonNullable<Json>,
         }
       : {}),
   };
@@ -520,7 +521,7 @@ async function conflictResult(
 export async function updateOption(
   db: Db,
   userId: string,
-  input: { optionId: string; version: number; option: OptionInput },
+  input: { optionId: string; version: number; option: OptionInput; unitCostsSeen?: boolean },
 ): Promise<VersionedResult> {
   try {
     const owner = await db
@@ -532,13 +533,11 @@ export async function updateOption(
     if (owner.error) return failure(owner.error);
     const writable = await costsWritable(db, owner.data?.decisions?.type);
     if (!writable.ok) return failure(writable.error);
-    const result = await versionedUpdate(
-      db,
-      "decision_options",
-      input.optionId,
-      input.version,
-      optionColumns(input.option, writable.ready),
-    );
+    const result = await versionedUpdate(db, "decision_options", input.optionId, input.version, {
+      ...optionColumns(input.option, writable.ready),
+      // Handshake: only when the form saw a per_unit cost; the trigger stores 1 again.
+      ...(writable.ready && input.unitCostsSeen ? { cost_items_writer: 2 } : {}),
+    });
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     return conflictResult(
       db,
