@@ -21,13 +21,16 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-03 | Invitati: anagrafica, gruppi/famiglie, tavoli facoltativi | L | R-01 | done | FEAT-2026-003 |
 | R-04 | Conferme di presenza (RSVP) con link personale | L | R-03 | done | FEAT-2026-004 |
 | R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | done | FEAT-2026-006 |
+| R-09 | Location: altri costi "A quantità" (prezzo unitario × quantità) | S | R-08 | todo | |
 | R-05 | Lista nozze | M | R-01 | todo | |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
+| R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | todo | |
+| R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | todo | |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve.
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti).
 
 ## Details
 
@@ -80,3 +83,24 @@ Aggiunta dallo sviluppatore il 2026-11-29, come prima voce da fare: oggi una loc
 - **Scope:** per ogni location candidata (le opzioni della scelta "Location" di R-01): prezzo a persona con importi distinti per adulti e bambini (neonati da decidere in F1); costi fissi una tantum (per esempio l'affitto della sala); voci extra con nome e importo, ognuna a persona o una tantum, facoltative e incluse o no nel totale; totale stimato calcolato su un numero di invitati (fascia dell'onboarding, lista invitati di R-03 o Sì delle risposte: da decidere in F1); confronto dei totali tra le location candidate; cosa succede al "Costo indicativo" già inserito (da decidere in F1, senza perdere dati); dati inclusi nell'esportazione.
 - **Main acceptance criteria (high level):** inserire, modificare ed eliminare prezzi ed extra di una location; il totale stimato torna con i prezzi, gli extra e il numero di invitati usato, che è sempre visibile; si capisce a colpo d'occhio cosa è a persona e cosa è una tantum; i due partner vedono gli stessi dati e un conflitto non sovrascrive in silenzio; tutto usabile da telefono, tastiera e lettore di schermo.
 - **Out:** anagrafica dei fornitori, confronto completo data × location, pagamenti e acconti della location (restano nel Budget di R-01; un collegamento al Budget è da decidere in F1), preventivi in PDF o allegati.
+
+### R-09 — Location: altri costi "A quantità" (prezzo unitario × quantità)
+Aggiunta dallo sviluppatore il 2026-11-29 dopo aver usato R-08: gli altri costi sono solo "A persona" (moltiplicati per tutto il numero per le stime) o "Una volta sola", e manca un costo con prezzo e quantità propria, per esempio gli ospiti che vengono solo al party.
+- **Goal:** la coppia inserisce un costo della location come prezzo unitario × quantità, senza toccare il numero per le stime.
+- **Scope:** terzo tipo "A quantità" in "Come si paga" degli altri costi di una location: prezzo unitario e quantità intera scritta a mano per quel costo; "Contalo nel totale" come gli altri; riga del calcolo ("Ospiti solo al party · 30 × € 40 = € 1.200"); totale stimato, Costi a confronto, Confronta 2, Porta nel Budget / stima cambiata ed esportazione lo includono; migrazione solo additiva (il controllo dei costi accetta il nuovo tipo).
+- **Main acceptance criteria (high level):** inserire, modificare ed eliminare un costo a quantità; il totale torna con prezzo × quantità; il numero per le stime non cambia; si capisce a colpo d'occhio che è a quantità; tutto usabile da telefono, tastiera e lettore di schermo; il codice precedente continua a funzionare sul nuovo schema.
+- **Out:** quantità presa in automatico dagli invitati (R-10), importo diverso per i bambini nel costo a quantità (da decidere in F1).
+
+### R-10 — Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location
+Aggiunta dallo sviluppatore il 2026-11-29 ("mi servirà una funzionalità per invitati solo al party"), da fare dopo.
+- **Goal:** la coppia segna gli invitati che vengono solo al party e l'app li conta a parte, nei numeri e nei costi.
+- **Scope (da precisare in F1):** in Invitati, segnare persone o gruppi come "solo al party"; conteggi e filtri separati; la pagina di risposta (R-04) e gli strumenti RSVP (R-07) ne tengono conto; il numero per le stime di R-08 distingue invitati a tutto e solo al party; prezzo party a persona per ogni location, con il totale stimato che lo include; rapporto con i costi "A quantità" di R-09 (per esempio la quantità presa dal numero degli invitati solo al party).
+- **Main acceptance criteria (high level):** i conteggi tornano con la lista; un invitato solo al party non entra nel prezzo a persona del pranzo/cena; il totale stimato di ogni location include il prezzo party; CSV ed esportazione includono il nuovo dato; tutto usabile da telefono, tastiera e lettore di schermo.
+- **Out:** inviti separati o pagine pubbliche diverse per il party (da decidere in F1).
+
+### R-11 — Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi
+Aggiunta dallo sviluppatore il 2026-11-29 ("mi servirà anche inserire i costi che esulano dalla location, come fotografo ecc."), da fare dopo; probabilmente una sezione apposta.
+- **Goal:** la coppia raccoglie in un posto i costi che non dipendono dalla location (fotografo, musica, fiori, abiti, …) e vede quanto spende in tutto.
+- **Scope (da precisare in F1):** una sezione dedicata con i costi oltre la location, ognuno con nome, importo (eventualmente a persona, una volta sola o a quantità come in R-08/R-09) e la scelta se è incluso nel totale o facoltativo; un totale complessivo che somma location scelta (o candidata) e altri costi; rapporto con il Budget di R-01 (categorie e voci "Previsto" già esistenti: evitare doppioni, eventualmente "Porta nel Budget" come per la location); eventuali candidati alternativi per lo stesso fornitore (da decidere in F1).
+- **Main acceptance criteria (high level):** inserire, modificare ed eliminare costi; distinguere a colpo d'occhio inclusi e facoltativi; il totale torna con le voci incluse; i due partner vedono gli stessi dati; dati nell'esportazione.
+- **Out:** anagrafica completa dei fornitori (contatti, contratti, allegati), pagamenti e acconti (restano nel Budget).
