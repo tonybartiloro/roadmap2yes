@@ -44,4 +44,9 @@ Re-run of S5 review fixes (commit 67998ec: REV-38..42, 47, 48): all pass, so the
 | QA-1 | note | The first re-run of the 5 specs hit `ERR_CONNECTION_REFUSED` on the local test server (local runner, started right after `npm run build` had rewritten `.next`). The same command re-run unchanged passed 117/117; not reproducible, no app or test change. Treat as environment, watch for recurrence. |
 | QA-2 | note | The full e2e started before 67998ec landed, so it ran the older versions of 5 specs; they were re-run on HEAD (above). Docs-only 9b44b35 needs no run. |
 
+## Round 2 (HEAD 3fc0163, after the design-check fixes: NBSP after "€", 0-people state, breakdown, live region, Riapri sentence)
+DB not reset (designer on port 3400); `E2E_PORT=3300`.
+- Unit: 125 files, 1952 passed. Typecheck clean. Lint 0 errors (same 3 old warnings).
+- E2E location-costs, budget, scelte, degraded, a11y, themes, cross-browser on mobile, desktop, degraded, webkit-smoke: 138 passed, 1 skipped (a11y keyboard, desktop-only by design), 0 failed. No spec needed changes; no app defects.
+
 Not run: nothing from the plan was skipped. `time` project ran only as part of the full run (the plan says it is not needed for this feature).
