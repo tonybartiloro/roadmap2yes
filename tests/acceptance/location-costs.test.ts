@@ -571,3 +571,137 @@ describe("old code on the new schema (QA-7, NFR compatibility)", () => {
     expect(after.data!.price_adult_cents).toBe(10_500);
   });
 });
+
+/**
+ * FEAT-2026-007 T6 (QA-7, AC10, AC11, BR2): literal R-08 payloads (six keys, no `cost_items_writer`) as the
+ * OLD production code sends them, against the schema with the `per_unit` kind. The frozen R-08 reader is
+ * tests/unit/cost-items-r08-reader.test.ts.
+ */
+describe("R-08 payloads on the per_unit schema (FEAT-2026-007 T6, BR2)", () => {
+  let x: World;
+  beforeAll(async () => {
+    x = await world();
+  });
+
+  const perUnit = (name = "Torta") => ({
+    id: randomUUID(),
+    name,
+    kind: "per_unit",
+    amountCents: 500,
+    childAmountCents: null,
+    included: true,
+    quantity: 12,
+  });
+  const patchItems = (id: string, items: unknown, extra: Row = {}, jwt = x.aJwt) =>
+    http("PATCH", `decision_options?id=eq.${id}`, {
+      jwt,
+      body: { cost_items: items, ...extra },
+    });
+  const stored = async (id: string) =>
+    (
+      await serviceClient()
+        .from("decision_options")
+        .select("version,cost_items,cost_items_writer,title")
+        .eq("id", id)
+        .single()
+    ).data!;
+
+  it("the literal R-08 six-key payloads (per_person, one_off) still save, with no writer sent", async () => {
+    const option = await addOption(x, "R-08 salva");
+    const r08 = [
+      { id: randomUUID(), name: "Menu", kind: "per_person", amountCents: 9000, childAmountCents: 4500, included: true },
+      { id: randomUUID(), name: "Affitto", kind: "one_off", amountCents: 150000, childAmountCents: null, included: false },
+    ];
+    const reply = await patchItems(option, r08, { price_adult_cents: 9000 });
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect((await stored(option)).cost_items).toEqual(r08);
+    const inserted = await http("POST", "decision_options", {
+      jwt: x.aJwt,
+      body: {
+        wedding_id: x.w.weddingId,
+        decision_id: x.decisionId,
+        title: "R-08 inserita",
+        price_adult_cents: 9000,
+        cost_items: r08,
+      },
+    });
+    expect(inserted.status, JSON.stringify(inserted.body)).toBe(201);
+  });
+
+  it("an old PATCH that removes the per_unit cost, without the writer, is refused and the row is intact", async () => {
+    const option = await addOption(x, "Con quantita");
+    const keep = { id: randomUUID(), name: "Menu", kind: "per_person", amountCents: 9000, childAmountCents: null, included: true };
+    const unit = perUnit();
+    const saved = await patchItems(option, [keep, unit], { cost_items_writer: 2 });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const before = await stored(option);
+    expect(before.cost_items_writer).toBe(1); // the trigger puts it back
+    // the old sheet only saw `keep`: it sends it back alone
+    const removed = await patchItems(option, [keep]);
+    expect(removed.status).toBe(400);
+    expect(messageOf(removed)).toBe("cost_items_outdated");
+    // ... or the same cost turned into a one_off (same id)
+    const retyped = await patchItems(option, [
+      keep,
+      { id: unit.id, name: "Torta", kind: "one_off", amountCents: 500, childAmountCents: null, included: true },
+    ]);
+    expect(messageOf(retyped)).toBe("cost_items_outdated");
+    // ... or everything emptied
+    expect(messageOf(await patchItems(option, []))).toBe("cost_items_outdated");
+    expect(await stored(option)).toEqual(before);
+  });
+
+  it("an old PATCH that keeps the per_unit cost untouched (e.g. only the title) still works; the old reader would not send it back, the new one does", async () => {
+    const option = await addOption(x, "Titolo");
+    const unit = perUnit();
+    expect((await patchItems(option, [unit], { cost_items_writer: 2 })).status).toBe(200);
+    const title = await http("PATCH", `decision_options?id=eq.${option}`, {
+      jwt: x.aJwt,
+      body: { title: "Titolo nuovo", cost_cents: 1000 },
+    });
+    expect(title.status, JSON.stringify(title.body)).toBe(200);
+    expect((await stored(option)).cost_items).toEqual([unit]);
+  });
+
+  it("the writer 2 is honoured once: the next write without it is checked again", async () => {
+    const option = await addOption(x, "Writer una volta");
+    const unit = perUnit();
+    expect((await patchItems(option, [unit], { cost_items_writer: 2 })).status).toBe(200);
+    expect((await patchItems(option, [], { cost_items_writer: 2 })).status).toBe(200);
+    expect((await stored(option)).cost_items_writer).toBe(1);
+    const again = await patchItems(option, [unit], { cost_items_writer: 2 });
+    expect(again.status).toBe(200);
+    expect(messageOf(await patchItems(option, []))).toBe("cost_items_outdated");
+  });
+
+  it("R-08 kind per_head and a 7th key on an old kind with a non-null quantity stay refused (23514)", async () => {
+    const option = await addOption(x, "Rifiuti");
+    const base = { id: randomUUID(), name: "Menu", amountCents: 100, childAmountCents: null, included: true };
+    for (const bad of [
+      { ...base, kind: "per_head" },
+      { ...base, kind: "per_person", quantity: 5 },
+      { ...base, kind: "one_off", quantity: 5 },
+      { ...base, kind: "per_unit" },
+      { ...base, kind: "per_unit", quantity: null },
+      { ...base, kind: "Per_Unit", quantity: 3 },
+    ]) {
+      const reply = await patchItems(option, [bad], { cost_items_writer: 2 });
+      expect(codeOf(reply), JSON.stringify(bad)).toBe("23514");
+    }
+    expect((await stored(option)).cost_items).toEqual(COST_ITEMS);
+  });
+
+  it("old-kind items sent by the new code (six keys, no quantity) are stored as six keys, the shape the R-08 reader accepts", async () => {
+    const option = await addOption(x, "Compatibili");
+    const sixKeys = { id: randomUUID(), name: "Menu", kind: "per_person", amountCents: 9000, childAmountCents: 4500, included: true };
+    const withNull = { id: randomUUID(), name: "Affitto", kind: "one_off", amountCents: 100, childAmountCents: null, included: true };
+    expect((await patchItems(option, [sixKeys, withNull], { cost_items_writer: 2 })).status).toBe(200);
+    const items = (await stored(option)).cost_items as Row[];
+    // the frozen R-08 parseItem needs exactly six keys: a row the new code writes must keep that shape
+    for (const item of items) {
+      expect(Object.keys(item).sort(), "R-08 reader needs six keys").toEqual(
+        ["amountCents", "childAmountCents", "id", "included", "kind", "name"],
+      );
+    }
+  });
+});
