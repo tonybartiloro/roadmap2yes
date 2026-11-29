@@ -38,6 +38,9 @@ Response (T10, DES-F8): fixed. `ReopenSheet` takes `budgetItemStays`; `DecisionD
 
 Response (T7, DES-F7): fixed in `comparisonRows`. The "Altri costi" cell is now `{kind: "list", tone: "plain", items}` with one cost per line; `CompareOptions` already renders that shape as a list, so no view change is needed.
 
+## Re-check (designer, after the responses)
+Browser, 360 px, local app on port 3400, own fake data: DES-F1 closed (card breakdown, totals and amounts keep "€" with the number; NBSP present), DES-F2 closed (label above, breakdown rows full width, readable on one line each), DES-F3 closed (with 0 people: "Nessuna persona" in the compare list, no "€ 0" for the per-person-only location; card shows the explanation), DES-F4 closed (no dangling dot, "Cambia" underlined). Left as is: the compare header still reads "per 0 persone · da chi ha detto sì" (accurate, note only). DES-F5..F8 accepted from the responses (code/test evidence), not re-walked. design-1.md closed: 0 open should.
+
 ## Not checked (and why)
 - Conflict dialog with the new fields and the Budget conflict on "Aggiorna il previsto": needs two sessions editing at once; covered by QA, not walked through here.
 - Read-only partner (sola lettura su decisions/budget), "Numero non disponibile" (no guests/read), old-schema degraded mode, over-€ 1 miliardo disabled button, 30-cost limit message: not reachable with the seed in this pass; left to the e2e specs.
