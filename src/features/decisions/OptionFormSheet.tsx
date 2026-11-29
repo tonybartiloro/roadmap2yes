@@ -579,11 +579,14 @@ export function OptionFormSheet({
                     state={costs}
                     onChange={setCosts}
                     errors={costErrors}
-                    liveText={(live) =>
-                      liveTotalText(
-                        computeFor(live.prices, live.items, costContext ?? NO_CONTEXT).estimate,
-                      )
-                    }
+                    liveText={(live) => {
+                      const { estimate, resolved } = computeFor(
+                        live.prices,
+                        live.items,
+                        costContext ?? NO_CONTEXT,
+                      );
+                      return liveTotalText(estimate, resolved.people);
+                    }}
                     renderTotal={(live) => (
                       <EstimateSummary
                         prices={live.prices}

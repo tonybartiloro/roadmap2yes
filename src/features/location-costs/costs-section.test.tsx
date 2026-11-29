@@ -24,7 +24,15 @@ vi.stubGlobal(
 
 import { OptionFormSheet, type OptionFormApi } from "@/features/decisions/OptionFormSheet";
 import type { OptionView } from "@/features/decisions/types";
-import { parseCosts, newCostRow, newUuid, EMPTY_COSTS, type CostsFormState } from "./cost-form";
+import {
+  liveTotalText,
+  parseCosts,
+  newCostRow,
+  newUuid,
+  EMPTY_COSTS,
+  type CostsFormState,
+} from "./cost-form";
+import { estimate, type PerPersonPrices } from "@/domain/location-costs";
 import { NBSP } from "@/lib/money";
 import { CostsSection } from "./CostsSection";
 import type { EstimateContext } from "./types";
@@ -312,6 +320,44 @@ describe("CostsSection", () => {
   });
 });
 
+describe("liveTotalText (same content as the visible summary)", () => {
+  const people = { adults: 80, children: 10, infants: 2 };
+  const none: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+  const hall = {
+    id: ID_2,
+    name: "Sala",
+    kind: "one_off" as const,
+    amountCents: 200000,
+    childAmountCents: null,
+    included: true,
+  };
+  const text = (prices: typeof none, items: (typeof hall)[], p: typeof people | null) =>
+    liveTotalText(estimate(prices, items, p), p).replaceAll(NBSP, " ");
+
+  it("complete: total, people and extras", () => {
+    const prices = { ...none, adultCents: 9500 };
+    expect(text(prices, [hall, { ...hall, id: ID_3, included: false }], people)).toBe(
+      "Totale stimato € 10.550 per 92 persone. Con gli extra a scelta: € 12.550",
+    );
+  });
+  it("empty, unavailable, incomplete", () => {
+    expect(text(none, [], people)).toBe("Costi da inserire");
+    expect(text(none, [hall], null)).toBe("Numero non disponibile");
+    expect(text(none, [hall], people)).toBe(
+      "Incompleta: manca il prezzo a persona, per 92 persone",
+    );
+  });
+  it("no people: the explanation, with the one-off total when there is one", () => {
+    const zero = { adults: 0, children: 0, infants: 0 };
+    expect(text({ ...none, adultCents: 9500 }, [], zero)).toBe(
+      "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola",
+    );
+    expect(text({ ...none, adultCents: 9500 }, [hall], zero)).toBe(
+      "Totale stimato € 2.000. Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola",
+    );
+  });
+});
+
 describe("newUuid", () => {
   it("is a lowercase v4 uuid also without crypto.randomUUID (plain http)", () => {
     const original = crypto.randomUUID;
@@ -400,7 +446,7 @@ describe("OptionFormSheet costs", () => {
     const live = screen.getByTestId("live-total");
     expect(live.getAttribute("role")).toBe("status");
     expect(plain(live.textContent)).toBe(
-      "Totale stimato € 11.400. Con gli extra a scelta: € 12.900",
+      "Totale stimato € 11.400 per 92 persone. Con gli extra a scelta: € 12.900",
     );
     expect(within(live).queryByRole("button")).toBeNull();
   });

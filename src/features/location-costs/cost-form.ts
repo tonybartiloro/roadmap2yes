@@ -8,7 +8,14 @@ import {
   type CostKind,
   type PerPersonPrices,
 } from "@/domain/location-costs";
-import { withExtrasText, totalText, type Estimate } from "@/domain/location-costs";
+import {
+  forPeopleText,
+  hasTotal,
+  totalText,
+  withExtrasText,
+  type Estimate,
+  type People,
+} from "@/domain/location-costs";
 import { MONEY_ERROR_MESSAGE, formatCents, parseEuroToCents } from "@/lib/money";
 
 /** What the "Costi" section holds while the partner types: text as typed, one row per cost. */
@@ -191,18 +198,29 @@ export function lenientCosts(state: CostsFormState): {
   };
 }
 
-/** The live announcement: total (and the extras), or the state when there is no total. */
-export function liveTotalText(est: Estimate): string {
+/**
+ * The live announcement, same content as the visible summary: the total with the people it is for
+ * and the extras, or the state text when there is no total (no_people, unavailable, incomplete).
+ */
+export function liveTotalText(est: Estimate, people: People | null): string {
+  const forPeople = people ? forPeopleText(people) : null;
+  const extras = withExtrasText(est);
   switch (est.state) {
     case "empty":
       return "Costi da inserire";
     case "unavailable":
       return "Numero non disponibile";
     case "incomplete":
-      return "Incompleta: manca il prezzo a persona";
-    case "no_people":
-      return "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.";
-    default:
-      return [totalText(est), withExtrasText(est)].filter(Boolean).join(". ");
+      return ["Incompleta: manca il prezzo a persona", forPeople ?? "Numero non disponibile"].join(
+        ", ",
+      );
+    default: {
+      const total = hasTotal(est) ? totalText(est) : null;
+      const first =
+        est.state === "no_people"
+          ? [total, "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola"]
+          : [total && forPeople ? `${total} ${forPeople}` : total];
+      return [...first, extras].filter(Boolean).join(". ");
+    }
   }
 }
