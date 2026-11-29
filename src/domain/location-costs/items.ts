@@ -23,9 +23,7 @@ export const MAX_AMOUNT_CENTS = MAX_CENTS;
  * Characters trimmed from both ends of a name: exactly the set of `String.prototype.trim`.
  * PG must use `btrim(name, <this set>)`: its default `btrim` only strips the plain space.
  */
-export const COST_NAME_TRIM_CHARS =
-  "\t\n\v\f\r              " +
-  "    　﻿";
+export const COST_NAME_TRIM_CHARS = "\t\n\v\f\r              " + "    　﻿";
 
 const trimSet = new Set(COST_NAME_TRIM_CHARS);
 
@@ -44,7 +42,7 @@ export const costNameLength = (name: string): number => [...name].length;
 /** jsonb refuses U+0000 and unpaired surrogates at cast time (22P05/22P02): refuse them here. */
 const UNPAIRED_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
-const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KEYS = ["id", "name", "kind", "amountCents", "childAmountCents", "included"] as const;
 
 export const isCents = (v: unknown): v is number =>

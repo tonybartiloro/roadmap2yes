@@ -69,9 +69,12 @@ export function pricesSummary(prices: PerPersonPrices): string {
   if (prices.adultCents === null && prices.childCents === null && prices.infantCents === null) {
     return "Nessun prezzo a persona";
   }
-  const adults = prices.adultCents === null ? "Adulti da inserire" : `Adulti ${formatEuro(prices.adultCents)}`;
+  const adults =
+    prices.adultCents === null ? "Adulti da inserire" : `Adulti ${formatEuro(prices.adultCents)}`;
   const children =
-    prices.childCents === null ? "Bambini come gli adulti" : `Bambini ${formatEuro(prices.childCents)}`;
+    prices.childCents === null
+      ? "Bambini come gli adulti"
+      : `Bambini ${formatEuro(prices.childCents)}`;
   const infants =
     prices.infantCents === null ? "Neonati gratis" : `Neonati ${formatEuro(prices.infantCents)}`;
   return [adults, children, infants].join(" · ");
@@ -81,8 +84,10 @@ const SUMMARY_ITEMS = 3;
 
 function itemSummary(item: CostItem): string {
   const optional = item.included ? "" : " (solo se lo vuoi)";
-  if (item.kind === "one_off") return `${item.name} ${formatEuro(item.amountCents)} una volta sola${optional}`;
-  const child = item.childAmountCents === null ? "" : ` (bambini ${formatEuro(item.childAmountCents)})`;
+  if (item.kind === "one_off")
+    return `${item.name} ${formatEuro(item.amountCents)} una volta sola${optional}`;
+  const child =
+    item.childAmountCents === null ? "" : ` (bambini ${formatEuro(item.childAmountCents)})`;
   return `${item.name} ${formatEuro(item.amountCents)} a persona${child}${optional}`;
 }
 

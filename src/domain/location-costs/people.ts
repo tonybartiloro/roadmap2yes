@@ -80,7 +80,13 @@ export function resolvePeople(
     };
   }
   if (counts === null) {
-    return { people: null, source: "guest_list", isDefault: true, writerId: null, needsReview: false };
+    return {
+      people: null,
+      source: "guest_list",
+      isDefault: true,
+      writerId: null,
+      needsReview: false,
+    };
   }
   const list = counts.guestList;
   if (list.adult + list.child + list.infant > 0) {

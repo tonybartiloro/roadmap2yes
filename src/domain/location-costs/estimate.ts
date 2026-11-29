@@ -85,7 +85,12 @@ function itemLine(item: CostItem, people: People): Line {
   if (people.children > 0) {
     parts.push(part("children", people.children, item.childAmountCents ?? item.amountCents));
   }
-  return { ...base, kind: "per_person", parts, cents: parts.reduce((a, p) => a + partCents(p), 0n) };
+  return {
+    ...base,
+    kind: "per_person",
+    parts,
+    cents: parts.reduce((a, p) => a + partCents(p), 0n),
+  };
 }
 
 const NONE: Pick<Estimate, "total" | "withExtras" | "lines" | "excluded"> = {
@@ -134,7 +139,7 @@ export const compareBig = (a: bigint, b: bigint): number => (a < b ? -1 : a > b 
 // `unavailable` shares the last group on purpose: the guest number is shared, so it applies to
 // every location with costs at once and there is nothing to order. The view (T8) may still label
 // it "Numero non disponibile" rather than "Costi da inserire".
-const rank =(state: EstimateState): number =>
+const rank = (state: EstimateState): number =>
   state === "complete" || state === "no_people" ? 0 : state === "incomplete" ? 1 : 2;
 
 /**
