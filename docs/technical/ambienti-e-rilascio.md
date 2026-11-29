@@ -434,6 +434,40 @@ Quelli dello sviluppatore, con una location finta (nome `@example.test` o simile
 - **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Schema e dati restano: il codice vecchio gira sullo schema nuovo.
 - **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata.
 
+### Rilascio R-09 (costi "A quantità")
+
+Checklist di FEAT-2026-007, una PR. Ha **una migrazione** additiva (`20261206100000_location_costs_per_unit.sql`): `cost_item_ok` rifatto con `per_unit` e `quantity` (le regole nuove contengono le vecchie), colonna `decision_options.cost_items_writer` (con il grant di update) e guardia nel trigger `options_before_write`. Nessun dato riscritto, nessun flag, nessun servizio nuovo.
+
+**Prima del merge**
+
+- [ ] CI verde, con pgTAP sulla migrazione, più l'etichetta `e2e-full` e il job `e2e-full` verde.
+- [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
+
+**Al merge** (Vercel e `migrate.yml` in parallelo, ciascuno può finire per primo)
+
+1. Parte il deploy di produzione di Vercel; il job `migrate` parte da solo, senza approvazione: lo si segue fino al verde.
+2. **Codice nuovo sullo schema vecchio** (qualche minuto): salvando un costo "A quantità" compare "Controlla i prezzi e i costi". Nessun dato perso. È atteso.
+3. **Codice vecchio sullo schema nuovo** (anche dopo un rollback): una location con costi "A quantità" non si può salvare (`cost_items_outdated`, "Non sono riuscito a salvare"). Il dato resta intatto.
+
+**Controlli post-deploy.** Quelli del release manager (senza accesso):
+
+52. Il job `migrate` è verde sulla migrazione `20261206100000_location_costs_per_unit.sql` (dry-run e applicazione).
+53. Deploy Vercel in stato READY; `curl -I` sulla home e sulle pagine pubbliche: intestazioni invariate, nessuna pagina d'errore.
+54. Nei log di Vercel, dopo il deploy e dopo `migrate`, nessun errore nuovo su Scelte, Budget ed Esportazione.
+
+Quelli dello sviluppatore, con una location finta (`@example.test` o simile) da cancellare alla fine:
+
+55. Aggiungi un costo "A quantità" (prezzo e quantità): il totale e la ripartizione tornano; riaprendo il foglio il costo c'è.
+56. "Costi fissi" conta insieme i costi fissi e quelli a quantità.
+57. Scegli la location e "Porta nel Budget"; cambia la quantità: il Budget mostra "stima cambiata".
+58. Opzioni > Esporta: il JSON ha `quantity` su ogni costo (numero per "A quantità", `null` per gli altri).
+59. **Elimina** la location finta e la voce del Budget collegata. Nessun dato di prova resta in produzione.
+
+**Rollback di R-09** (non automatizzabile: lo coprono il test HTTP con payload R-08 e questa checklist)
+
+- **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Il codice vecchio nasconde i costi "A quantità" (totali più bassi, accettato) e non salva quelle location. Durante il rollback **non premere "Aggiorna il previsto"**: scriverebbe nel Budget un importo senza quei costi. I dati tornano al deploy successivo.
+- **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
