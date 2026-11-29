@@ -38,12 +38,15 @@ export function CostsSection({
   onChange,
   errors,
   renderTotal,
+  liveText,
   readOnly,
 }: {
   state: CostsFormState;
   onChange: (next: CostsFormState) => void;
   errors: CostsErrors;
   renderTotal: (live: LiveCosts) => ReactNode;
+  /** What a screen reader hears when the total changes: only the total and its state. */
+  liveText: (live: LiveCosts) => string;
   /** Old schema: show what is stored, no fields (the migration is missing). */
   readOnly?: LiveCosts;
 }) {
@@ -204,9 +207,11 @@ export function CostsSection({
         ) : null}
       </div>
 
-      <div role="status" aria-live="polite" data-testid="live-total">
-        {renderTotal(shown)}
-      </div>
+      <div data-testid="total-view">{renderTotal(shown)}</div>
+      {/* Only the total text is live: "Cambia" and "Mostra il calcolo" are not re-read. */}
+      <p role="status" aria-live="polite" className="sr-only" data-testid="live-total">
+        {liveText(shown)}
+      </p>
       <p role="status" className="sr-only" data-testid="cost-announcer">
         {announce}
       </p>

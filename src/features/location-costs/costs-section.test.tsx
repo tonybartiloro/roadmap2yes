@@ -126,6 +126,7 @@ function Harness({ initial }: { initial: CostsFormState }) {
       onChange={setState}
       errors={{ prices: {}, rows: {} }}
       renderTotal={(live) => <p>{`righe contate: ${live.items.length}`}</p>}
+      liveText={(live) => `righe contate: ${live.items.length}`}
     />
   );
 }
@@ -388,10 +389,25 @@ describe("OptionFormSheet costs", () => {
   it("shows the total for the chosen number of people", async () => {
     renderSheet();
     // 80 x 95 + 10 x 95 + 2 x 0 + (80 x 10 + 10 x 5) + 2.000 = 11.400; Fuochi (1.500) is an extra
-    const text = screen.getByTestId("live-total").textContent;
-    expect(text).toContain("Totale stimato € 11.400");
-    expect(text).toContain("per 92 persone");
-    expect(text).toContain("Con gli extra a scelta: € 12.900");
+    // Amounts may use a non-breaking space after the euro sign.
+    const plain = (text: string | null) => (text ?? "").replaceAll(" ", " ");
+    const view = plain(screen.getByTestId("total-view").textContent);
+    expect(view).toContain("Totale stimato € 11.400");
+    expect(view).toContain("per 92 persone");
+    expect(view).toContain("Con gli extra a scelta: € 12.900");
+    // DES-F5: only the total (and the extras) is live, not "Cambia" or "Mostra il calcolo".
+    const live = screen.getByTestId("live-total");
+    expect(live.getAttribute("role")).toBe("status");
+    expect(plain(live.textContent)).toBe(
+      "Totale stimato € 11.400. Con gli extra a scelta: € 12.900",
+    );
+    expect(within(live).queryByRole("button")).toBeNull();
+  });
+
+  it("delete buttons carry the cost name when it is filled (DES-F6)", () => {
+    renderSheet();
+    expect(screen.getByRole("button", { name: "Elimina Open bar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Elimina Fuochi" })).toBeTruthy();
   });
 
   it("on the old schema the costs are read-only and an untouched sheet writes nothing", async () => {

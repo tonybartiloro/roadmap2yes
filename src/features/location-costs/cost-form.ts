@@ -8,6 +8,7 @@ import {
   type CostKind,
   type PerPersonPrices,
 } from "@/domain/location-costs";
+import { withExtrasText, totalText, type Estimate } from "@/domain/location-costs";
 import { MONEY_ERROR_MESSAGE, formatCents, parseEuroToCents } from "@/lib/money";
 
 /** What the "Costi" section holds while the partner types: text as typed, one row per cost. */
@@ -188,4 +189,20 @@ export function lenientCosts(state: CostsFormState): {
     },
     items,
   };
+}
+
+/** The live announcement: total (and the extras), or the state when there is no total. */
+export function liveTotalText(est: Estimate): string {
+  switch (est.state) {
+    case "empty":
+      return "Costi da inserire";
+    case "unavailable":
+      return "Numero non disponibile";
+    case "incomplete":
+      return "Incompleta: manca il prezzo a persona";
+    case "no_people":
+      return "Nessuna persona nel numero scelto: conta solo ciò che si paga una volta sola.";
+    default:
+      return [totalText(est), withExtrasText(est)].filter(Boolean).join(". ");
+  }
 }

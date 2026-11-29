@@ -22,12 +22,13 @@ import type { PlainDate } from "@/lib/dates/plain-date";
 import {
   costsToFormState,
   EMPTY_COSTS,
+  liveTotalText,
   parseCosts,
   type CostsErrors,
   type CostsFormState,
 } from "@/features/location-costs/cost-form";
 import { CostsSection } from "@/features/location-costs/CostsSection";
-import { EstimateSummary } from "@/features/location-costs/EstimateSummary";
+import { computeFor, EstimateSummary } from "@/features/location-costs/EstimateSummary";
 import type { EstimateContext } from "@/features/location-costs/types";
 import {
   DATE_OPTION_FIELD_LABELS,
@@ -578,6 +579,11 @@ export function OptionFormSheet({
                     state={costs}
                     onChange={setCosts}
                     errors={costErrors}
+                    liveText={(live) =>
+                      liveTotalText(
+                        computeFor(live.prices, live.items, costContext ?? NO_CONTEXT).estimate,
+                      )
+                    }
                     renderTotal={(live) => (
                       <EstimateSummary
                         prices={live.prices}
