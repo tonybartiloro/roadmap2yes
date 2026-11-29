@@ -1,5 +1,6 @@
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { GuestCategory, GuestSide } from "@/domain/guests/types";
+import type { CostItem } from "@/domain/location-costs/types";
 import type { BudgetCategory, BudgetItem, BudgetVersion, Payment } from "@/domain/budget/types";
 
 type Row = Readonly<Record<string, unknown>>;
@@ -27,12 +28,34 @@ export interface ExportDateScenario {
   readonly locationOptionId: string | null;
 }
 
+/** Price per person of a location, in cents; `null` = not set. */
+export interface ExportPricePerPerson {
+  readonly adultCents: number | null;
+  readonly childCents: number | null;
+  readonly infantCents: number | null;
+}
+
 export interface ExportOption {
   readonly id: string;
   readonly title: string;
   readonly deleted?: boolean;
   readonly status?: string;
+  /** Locations only; absent when the columns do not exist yet (old schema). */
+  readonly pricePerPerson?: ExportPricePerPerson;
+  /** Cost items as stored (never computed totals); absent on the old schema. */
+  readonly costItems?: readonly CostItem[];
 }
+
+/** The saved people estimate of the wedding (source and manual counts), never a computed total. */
+export interface ExportLocationEstimate {
+  readonly source: string;
+  readonly manualAdults: number | null;
+  readonly manualChildren: number | null;
+  readonly manualInfants: number | null;
+}
+
+/** A budget item, with the location it was created from when there is one. */
+export type ExportBudgetItem = BudgetItem & { readonly locationOptionId?: string | null };
 
 /** A guest as the export carries it (deleted ones included, marked). Side is the stored letter. */
 export interface ExportGuest {
@@ -99,7 +122,7 @@ export interface ExportInput {
   readonly tasks: readonly ExportTask[];
   readonly budgetVersions: readonly BudgetVersion[];
   readonly budgetCategories: readonly BudgetCategory[];
-  readonly budgetItems: readonly BudgetItem[];
+  readonly budgetItems: readonly ExportBudgetItem[];
   readonly payments: readonly Payment[];
   /** Empty when the guests tables do not exist yet (code deployed before the migration). */
   readonly guests: readonly ExportGuest[];
@@ -110,6 +133,8 @@ export interface ExportInput {
   readonly rsvpLinks?: readonly ExportRsvpLink[];
   /** The deadline of the answers (AC15); absent when the table does not exist yet. */
   readonly rsvpSettings?: ExportRsvpSettings;
+  /** `null`/absent when no estimate was saved or the table does not exist yet. */
+  readonly locationEstimate?: ExportLocationEstimate | null;
 }
 
 /** Not personal data: the last day guests can answer, `null` = none. */
