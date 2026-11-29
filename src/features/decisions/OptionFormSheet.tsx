@@ -282,6 +282,7 @@ export function OptionFormSheet({
     };
     if (Object.keys(nextErrors).length > 0 || !optionForm.ok || (costsForm && !costsForm.ok)) {
       setErrors(nextErrors);
+      setOutdated(null);
       setCostErrors(costsForm && !costsForm.ok ? costsForm.errors : NO_COST_ERRORS);
       setFocusToken((token) => token + 1);
       return;
@@ -713,16 +714,11 @@ export function OptionFormSheet({
             setConflict(null);
             const current = conflict.info.current ?? {};
             const seen = hasUnitCost(current["costItems"]) || hasUnitCost(current["cost_items"]);
-            void run([
-              {
-                ...first,
-                version: currentVersion,
-                ...(first.entity === "option"
-                  ? { unitCostsSeen: first.unitCostsSeen || seen }
-                  : {}),
-              } as Step,
-              ...rest,
-            ]);
+            const forced: Step =
+              first.entity === "option"
+                ? { ...first, version: currentVersion, unitCostsSeen: first.unitCostsSeen || seen }
+                : { ...first, version: currentVersion };
+            void run([forced, ...rest]);
           }}
           onCancel={() => {
             setConflict(null);
