@@ -10,7 +10,8 @@ name: Migrate
 #   - Migrations must be additive (plan §12); a destructive change needs its own reviewed plan.
 #   - Secrets are used ONLY by the `push` (production) and `workflow_dispatch` (staging) triggers,
 #     never by `pull_request`: in a public repository a PR may change this very file.
-#   - Production is gated by the `production` GitHub environment (required reviewer = approval).
+#   - Production uses the `production` GitHub environment, which has NO required reviewers (only the
+#     branch rule below): the job starts by itself on merge, with no approval step.
 #   - REQUIRED REPOSITORY SETTING: the environments `production` and `staging` must have
 #     "Deployment branches" = `main` only. The `if` on the job is a second barrier, not a substitute.
 #   - Secrets are step-level `env`, so `npm ci` and its lifecycle scripts never see them.
