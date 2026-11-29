@@ -43,9 +43,9 @@ export async function setEstimateAction(
   if (!parsed.success) return invalid;
   const ctx = await session();
   if (!ctx) return expired;
-  const weddingId = await data.weddingIdOf(ctx.db).catch(() => null);
-  if (!weddingId) return { ok: false, code: "forbidden", message: "Non puoi cambiare il numero." };
-  return refreshed(await data.setEstimate(ctx.db, { weddingId, ...parsed.data }));
+  const wedding = await data.resolveWedding(ctx.db);
+  if (!wedding.ok) return wedding;
+  return refreshed(await data.setEstimate(ctx.db, { weddingId: wedding.data, ...parsed.data }));
 }
 
 export async function bringToBudgetAction(

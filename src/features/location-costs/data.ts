@@ -244,6 +244,16 @@ export async function weddingIdOf(db: Db): Promise<string | null> {
   return row.data?.id ?? null;
 }
 
+/** For the actions: an outage says so (`unreachable`); `forbidden` only when no wedding is visible. */
+export async function resolveWedding(db: Db): Promise<ActionResult<string>> {
+  try {
+    const id = await weddingIdOf(db);
+    return id ? { ok: true, data: id } : fail("forbidden", "Non puoi cambiare il numero.");
+  } catch (e) {
+    return infra(causeOf(e)) ?? fail("unknown", GENERIC_SAVE);
+  }
+}
+
 function estimateFailure(error: DbError): ActionResult<never> {
   const net = infra(error);
   if (net) return net;
@@ -357,7 +367,8 @@ export async function bringToBudget(
 
     const categoryId = await categoryFor(db, weddingId, input.categoryId);
     if (!categoryId) {
-      return fail("no_category", "Non c'è nessuna categoria nel Budget: creane una dal Budget.");
+      // No design text for "every category deleted": the design's own error copy (REV-15).
+      return fail("no_category", GENERIC_BRING);
     }
     const inserted = await db
       .from("budget_items")
@@ -402,6 +413,26 @@ export async function updatePlannedFromEstimate(
 ): Promise<VersionedResult> {
   const patch: VersionedPatch<"budget_items"> = { planned_cents: input.plannedCents };
   try {
+    // Only a live, linked item still "Previsto" follows the estimate (AC11, AC12): enforced here, not in the UI.
+    // A status change bumps the version, so a change between this read and the write still conflicts.
+    const current = await db
+      .from("budget_items")
+      .select("status, location_option_id, deleted_at")
+      .eq("id", input.itemId)
+      .maybeSingle();
+    if (current.error) {
+      if (current.error.code === "42501") return fail("forbidden", BUDGET_DENIED);
+      return infra(current.error) ?? fail("unknown", GENERIC_SAVE);
+    }
+    if (!current.data || current.data.deleted_at) {
+      return fail("not_found", "Questo elemento non c'è più. Ho ricaricato la pagina.");
+    }
+    if (!current.data.location_option_id || current.data.status !== "planned") {
+      return fail(
+        "not_planned",
+        "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
+      );
+    }
     const result = await versionedUpdate(db, "budget_items", input.itemId, input.version, patch);
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     const partners = await db

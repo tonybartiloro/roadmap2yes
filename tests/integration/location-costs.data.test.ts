@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { countGuests, type Guest } from "@/domain/guests";
 import { linkState } from "@/domain/location-costs";
-import { seedDefaultCategories, removeCategory, removeItem } from "@/features/budget/data";
+import {
+  seedDefaultCategories,
+  removeCategory,
+  removeItem,
+  updateItem,
+} from "@/features/budget/data";
 import {
   addOption,
   chooseOption,
@@ -571,5 +576,163 @@ describe("location costs: bring to Budget and link", () => {
     await removeItem(db(), wedding.founder.id, { itemId: item.id, version: item.version });
     expect(await loadBudgetLinks(db(), wedding.weddingId)).toEqual([]);
     expect(linkState(null, { status: "chosen", deletedAt: null })).toBe("none");
+  }, 60_000);
+});
+
+/** A client whose calls on `table` fail with `code` (any chain, awaited); everything else is real. */
+function failing(real: Db, table: string, code: string): Db {
+  const chain: unknown = new Proxy(() => undefined, {
+    get: (_t, prop) =>
+      prop === "then"
+        ? (resolve: (v: unknown) => void) => resolve({ data: null, error: { message: "x", code } })
+        : chain,
+    apply: () => chain,
+  });
+  return new Proxy(real, {
+    get(target, prop) {
+      if (prop === "from")
+        return (t: string) => (t === table ? chain : target.from(t as "weddings"));
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Db;
+}
+
+describe("location costs: old schema, read-only roles and guards of the linked item", () => {
+  let wedding: TestWedding;
+  const db = () => wedding.founderClient as Db;
+
+  beforeAll(async () => {
+    wedding = (await setup()).wedding;
+    await seedDefaultCategories(db());
+    await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(2) });
+  }, 60_000);
+
+  it("without the new columns: no links, no linked locations, and bring says 'no_schema'", async () => {
+    expect(
+      await loadBudgetLinks(failing(db(), "budget_items", "42703"), wedding.weddingId),
+    ).toEqual([]);
+    const linked = await loadLinkedLocations(
+      failing(db(), "decision_options", "42703"),
+      wedding.weddingId,
+      ["00000000-0000-4000-8000-000000000000"],
+    );
+    expect(linked.options).toEqual([]);
+    expect(linked.context).toMatchObject({ writesReady: true });
+    expect(
+      await bringToBudget(failing(db(), "decision_options", "42703"), {
+        optionId: "00000000-0000-4000-8000-000000000000",
+        description: "x",
+        plannedCents: 1,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "no_schema",
+      message: "Per ora i costi si possono solo leggere.",
+    });
+    // any other error is a loading error, not an old schema
+    await expect(
+      loadBudgetLinks(failing(db(), "budget_items", "42501"), wedding.weddingId),
+    ).rejects.toBeInstanceOf(LocationCostsLoadError);
+  });
+
+  it("a Budget write refused by the database is 'forbidden' (bring and update)", async () => {
+    const id = await newLocation(wedding, "Villa", 1_000);
+    const denied = failing(db(), "budget_items", "42501");
+    expect(
+      await bringToBudget(denied, { optionId: id, description: "x", plannedCents: 1 }),
+    ).toMatchObject({
+      ok: false,
+      code: "forbidden",
+      message: "Non puoi modificare il Budget.",
+    });
+    expect(
+      await updatePlannedFromEstimate(denied, wedding.founder.id, {
+        itemId: id,
+        version: 1,
+        plannedCents: 1,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "forbidden",
+    });
+  });
+
+  it("every category deleted: 'no_category' with the design's error text, nothing is recreated", async () => {
+    const w = (await setup()).wedding;
+    const d = w.founderClient as Db;
+    await seedDefaultCategories(d);
+    for (const c of (await d.from("budget_categories").select("id, version")).data ?? []) {
+      await removeCategory(d, w.founder.id, { categoryId: c.id, version: c.version });
+    }
+    await setEstimate(d, { weddingId: w.weddingId, source: "manual", manual: manual(1) });
+    const id = await newLocation(w, "Villa", 1_000);
+    expect(
+      await bringToBudget(d, { optionId: id, description: "x", plannedCents: 1_000 }),
+    ).toMatchObject({
+      ok: false,
+      code: "no_category",
+      message: "Non è stato possibile portarla nel Budget. Riprova.",
+    });
+    expect(await loadLiveCategories(d, w.weddingId)).toEqual([]);
+  }, 60_000);
+
+  it("'Aggiorna il previsto' is refused on the server unless the linked item is still 'Previsto'", async () => {
+    // a fresh wedding: the location decision of the shared one already has its chosen place
+    const w = (await setup()).wedding;
+    const db = () => w.founderClient as Db;
+    await seedDefaultCategories(db());
+    await setEstimate(db(), { weddingId: w.weddingId, source: "manual", manual: manual(2) });
+    const wedding = w;
+    const id = await newLocation(wedding, "Casale", 1_000);
+    const res = await bringToBudget(db(), {
+      optionId: id,
+      description: "Location: Casale",
+      plannedCents: 2_000,
+    });
+    if (!res.ok) throw new Error("bring failed");
+    const link = (await loadBudgetLinks(db(), wedding.weddingId))[0]!;
+    const agreed = await updateItem(db(), wedding.founder.id, {
+      itemId: link.id,
+      version: link.version,
+      item: {
+        description: "Location: Casale",
+        status: "agreed",
+        plannedCents: 2_000,
+        agreedCents: 2_000,
+      },
+    });
+    expect(agreed.ok).toBe(true);
+    const fresh = await db().from("budget_items").select("version").eq("id", link.id).single();
+    const refused = await updatePlannedFromEstimate(db(), wedding.founder.id, {
+      itemId: link.id,
+      version: fresh.data!.version,
+      plannedCents: 3_000,
+    });
+    expect(refused).toMatchObject({ ok: false, code: "not_planned" });
+    const row = await db()
+      .from("budget_items")
+      .select("planned_cents, version")
+      .eq("id", link.id)
+      .single();
+    expect(row.data).toEqual({ planned_cents: 2_000, version: fresh.data!.version });
+    // an unlinked item never follows an estimate either
+    const plain = await db()
+      .from("budget_items")
+      .insert({
+        wedding_id: wedding.weddingId,
+        category_id: (await loadLiveCategories(db(), wedding.weddingId))[0]!.id,
+        description: "Altro",
+        planned_cents: 5,
+      })
+      .select("id, version")
+      .single();
+    expect(
+      await updatePlannedFromEstimate(db(), wedding.founder.id, {
+        itemId: plain.data!.id,
+        version: plain.data!.version,
+        plannedCents: 9,
+      }),
+    ).toMatchObject({ ok: false, code: "not_planned" });
   }, 60_000);
 });
