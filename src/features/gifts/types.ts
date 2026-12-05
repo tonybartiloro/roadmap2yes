@@ -1,0 +1,64 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { GiftItem, GiftReceived, ItemKind } from "@/domain/gifts";
+import type { ConflictInfo } from "@/features/decisions/types";
+import type { PlainDate } from "@/lib/dates/plain-date";
+import type { Cents } from "@/lib/money";
+import type { Database } from "@/lib/supabase/database.types";
+
+export type Db = SupabaseClient<Database>;
+
+/** Everything the page shows: all rows, deleted ones included (Annulla, "fuori lista", export). */
+export interface GiftsSnapshot {
+  items: GiftItem[];
+  received: GiftReceived[];
+}
+
+/** Form field a failure belongs to (the UI puts the message under it); absent = toast. */
+export type GiftField =
+  | "kind"
+  | "name"
+  | "url"
+  | "amount"
+  | "notes"
+  | "promisedBy"
+  | "itemId"
+  | "giver"
+  | "what"
+  | "receivedOn"
+  | "thankedOn";
+
+export type GiftsFailure = { ok: false; code: string; message: string; field?: GiftField };
+export type GiftsResult<T = undefined> = { ok: true; data: T } | GiftsFailure;
+/** A versioned write: ok with the new version, a failure, or a conflict (AC11; `current: null` = gone). */
+export type GiftsVersionedResult =
+  | { ok: true; data: { version: number } }
+  | GiftsFailure
+  | { ok: false; code: "conflict"; message: string; conflict: ConflictInfo };
+
+/** What the item form sends, already validated (empty text = null). */
+export interface ItemValues {
+  kind: ItemKind;
+  name: string;
+  url: string | null;
+  /** Price (item) or goal (fund); null = not set, 0 is a value. */
+  amountCents: Cents | null;
+  notes: string | null;
+}
+
+/** What the received form sends, already validated. `what` is set only when `itemId` is null. */
+export interface ReceivedValues {
+  itemId: string | null;
+  giver: string;
+  what: string | null;
+  amountCents: Cents | null;
+  receivedOn: PlainDate;
+  thankedOn: PlainDate | null;
+  notes: string | null;
+}
+
+/** Context that changes a message: a restore (toast text) or the gift date (thanked check). */
+export interface ErrorContext {
+  restore?: boolean;
+  receivedOn?: PlainDate | null;
+  table?: "items" | "received";
+}
