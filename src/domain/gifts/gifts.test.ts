@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { todayInRome } from "@/lib/dates/plain-date";
 import { NBSP } from "@/lib/money";
 import {
+  currentItemOf,
   eligibleItems,
+  receivedFor,
   fundProgress,
   fundText,
   giftsSummary,
@@ -146,6 +148,24 @@ describe("receivedView / eligibleItems (AC6, AC7, BR3, BR4)", () => {
     );
     const by = Object.fromEntries(views.map((v) => [v.whatLabel, v.offList]));
     expect(by).toEqual({ Piatti: false, Vaso: true, Busta: true });
+  });
+  it("BR4: linked item missing from the list falls back to what, then Fuori lista", () => {
+    const v = receivedView([rec({ itemId: "ghost", what: "Busta" }), rec({ itemId: "ghost", what: null })], []);
+    expect(v.map((x) => x.whatLabel).sort()).toEqual(["Busta", "Fuori lista"]);
+    expect(v.every((x) => x.offList)).toBe(true);
+  });
+  it("BR4: currentItemOf returns the deleted item, null when off list", () => {
+    const gone = item({ deletedAt: DEL });
+    expect(currentItemOf(rec({ itemId: gone.id, what: null }), [gone])).toBe(gone);
+    expect(currentItemOf(rec(), [gone])).toBeNull();
+    expect(currentItemOf(rec({ itemId: "ghost" }), [gone])).toBeNull();
+  });
+  it("AC4: receivedFor returns the live linked entry only", () => {
+    const i = item();
+    const r = rec({ itemId: i.id, what: null });
+    expect(receivedFor(i, [r])).toBe(r);
+    expect(receivedFor(i, [{ ...r, deletedAt: DEL }])).toBeUndefined();
+    expect(receivedFor(i, [rec()])).toBeUndefined();
   });
   it("AC7: toThankOnly", () => {
     const vs = receivedView([rec({ thankedOn: "2026-06-02" }), rec()], []);

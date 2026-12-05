@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { AppNav, GIFTS_HREF, GUESTS_HREF } from "@/components/AppNav";
+import { AppNav } from "@/components/AppNav";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
+import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
 import { navVisibility } from "@/components/nav-visibility";
 import { readEmailConfig } from "@/lib/app-config";
 import { createClient } from "@/lib/supabase/server";
@@ -11,8 +12,9 @@ import { createClient } from "@/lib/supabase/server";
  * computed on the server at request time and handed to `EmailOffBanner` through a provider.
  *
  * "Invitati" and "Regali" in the bar depend on the `guests` / `gifts` read permissions
- * (`navVisibility`: the reads share one 1.5 s abort signal, run in parallel, fail-open). It runs on full loads and refreshes, not on client
- * navigation (a shared layout stays mounted), so a permission change shows only after a reload.
+ * (`navVisibility`: the reads share one 1.5 s abort signal, run in parallel, fail-open).
+ * It runs on full loads and refreshes, not on client navigation (a shared layout stays mounted),
+ * so a permission change shows only after a reload.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const emailEnabled = readEmailConfig().enabled;

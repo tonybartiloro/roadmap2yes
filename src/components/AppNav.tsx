@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GIFTS_HREF, GUESTS_HREF } from "./nav-routes";
 import { OPTIONS_SECTION_LABEL } from "./section-label";
 
 export interface NavItem {
@@ -23,10 +24,6 @@ export interface NavItem {
   alsoActiveOn?: readonly string[];
 }
 
-/** Route of the guests section: hidden for users without the `guests` read permission. */
-export const GUESTS_HREF = "/invitati";
-/** Route of the gifts section: hidden for users without the `gifts` read permission. */
-export const GIFTS_HREF = "/regali";
 
 /** The seven sections (design §1). The guide is a card in "Opzioni", not a bar item. */
 export const NAV_ITEMS: readonly NavItem[] = [

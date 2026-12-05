@@ -21,7 +21,7 @@ export function receivedView(
       return {
         received: r,
         offList: item === undefined || item.deletedAt !== null,
-        whatLabel: item?.name ?? r.what ?? "",
+        whatLabel: item?.name ?? r.what ?? "Fuori lista",
       };
     })
     .sort(
@@ -30,6 +30,18 @@ export function receivedView(
         cmpDesc(a.received.createdAt, b.received.createdAt) ||
         cmpDesc(a.received.id, b.received.id),
     );
+}
+
+/**
+ * The item a received entry is linked to, even when it is deleted (BR4), for the edit form to
+ * show as a read-only "Voce eliminata". Null = off list or the item is not in the list.
+ * `eligibleItems` never includes it (a deleted item cannot be newly chosen).
+ */
+export function currentItemOf(
+  received: GiftReceived,
+  items: readonly GiftItem[],
+): GiftItem | null {
+  return received.itemId === null ? null : (items.find((i) => i.id === received.itemId) ?? null);
 }
 
 function cmpDesc(a: string, b: string): number {
