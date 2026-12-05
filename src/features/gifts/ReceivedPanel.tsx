@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  MAX_RECEIVED,
+  receivedView,
+  toThankOnly,
+  type GiftItem,
+  type GiftReceived,
+  type ReceivedView,
+} from "@/domain/gifts";
+import { useConflict } from "@/features/budget/use-conflict";
+import type { PlainDate } from "@/lib/dates/plain-date";
+import { removeReceivedAction, restoreReceivedAction, setThankedAction } from "./actions";
+import { formatGiftConflictValue, itDate, RECEIVED_FIELD_LABELS } from "./field-labels";
+import { ReceivedRow } from "./ReceivedRow";
+import { ReceivedSheet } from "./ReceivedSheet";
+import { ThankDateDialog } from "./ThankDateDialog";
+import type { GiftsVersionedResult } from "./types";
+
+const PAGE = 20;
+/** "Annulla" stays at least 8 s (AC8, AC10). */
+const UNDO_MS = 10_000;
+const TITLE = "title";
+
+export interface ReceivedPanelProps {
+  items: readonly GiftItem[];
+  /** All rows, deleted ones included (the panel shows the live ones). */
+  received: readonly GiftReceived[];
+  canWrite: boolean;
+  suggestions: readonly string[];
+  today: PlainDate;
+  partnerName: string;
+  /** Controlled filter "Da ringraziare": true = only the gifts still to thank. */
+  filter: boolean;
+  onFilterChange: (filter: boolean) => void;
+  /** Entry to bring into view and focus (the "Vedi" of the toast); `onFocusHandled` clears it. */
+  focusReceivedId?: string | null;
+  onFocusHandled?: () => void;
+}
+
+/** "Ricevuti": newest first in blocks of 20, filter, one-tap thanks, edit and delete (AC7, AC8, AC10). */
+export function ReceivedPanel(props: ReceivedPanelProps) {
+  const { items, received, canWrite, suggestions, today, partnerName, filter, onFilterChange } =
+    props;
+  const router = useRouter();
+  const all = receivedView(received, items);
+  const pendingThanks = toThankOnly(all);
+  const rows = filter ? pendingThanks : all;
+  const [shown, setShown] = useState(PAGE);
+  const [sheet, setSheet] = useState<{ editing: GiftReceived | null } | null>(null);
+  const [dateFor, setDateFor] = useState<GiftReceived | null>(null);
+  const regionRef = useRef<HTMLDivElement>(null);
+  const atLimit = all.length >= MAX_RECEIVED;
+
+  const conflict = useConflict({
+    labels: RECEIVED_FIELD_LABELS,
+    formatValue: (field, value) =>
+      formatGiftConflictValue(field, value, {
+        itemNames: new Map(items.map((i) => [i.id, i.name])),
+      }),
+    partnerName,
+    onResolved: (result) => (result.ok ? toast("Salvato") : toast.error(result.message)),
+    onCancel: () => router.refresh(),
+  });
+
+  const { focusReceivedId, onFocusHandled } = props;
+  const handled = useRef<string | null>(null);
+  const wanted = useRef<string | null>(null);
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const [, setAsked] = useState(0);
+  const reveal = revealId ?? focusReceivedId ?? null;
+  const revealAt = reveal ? rows.findIndex((v) => v.received.id === reveal) : -1;
+  const visible = rows.slice(0, Math.max(shown, revealAt + 1));
+  /** Ask for the focus on a row (or the list, "title"): given on the next commit it is on the page. */
+  const setTarget = (id: string) => {
+    wanted.current = id;
+    setRevealId(id);
+    setAsked((n) => n + 1); // same row twice still renders
+  };
+
+  // Focus: a row, or the list itself, once it is on the page. Never left on `body`.
+  useEffect(() => {
+    const fromProp =
+      focusReceivedId && handled.current !== focusReceivedId ? focusReceivedId : null;
+    const id = wanted.current ?? fromProp;
+    if (id === null) return;
+    const el =
+      id === TITLE
+        ? regionRef.current
+        : document.querySelector<HTMLElement>(`[data-received-id="${id}"]`);
+    if (!el) {
+      // "Vedi" on a gift the filter hides: show all, it is found on the next render
+      if (filter && all.some((v) => v.received.id === id)) onFilterChange(false);
+      return;
+    }
+    el.focus();
+    if (wanted.current !== null) wanted.current = null;
+    else {
+      handled.current = id;
+      onFocusHandled?.();
+    }
+  });
+
+  /** The row after (or before) `id` in what is on screen, else the list itself. */
+  function neighbour(id: string): string {
+    const i = visible.findIndex((v) => v.received.id === id);
+    return visible[i + 1]?.received.id ?? visible[i - 1]?.received.id ?? TITLE;
+  }
+
+  async function thank(r: GiftReceived, date: PlainDate | null): Promise<GiftsVersionedResult> {
+    const send = (version: number) => setThankedAction({ id: r.id, version, thankedOn: date });
+    const result = await send(r.version);
+    conflict.handle(result, { thankedOn: date }, send);
+    return result;
+  }
+
+  async function markThanked(v: ReceivedView) {
+    const r = v.received;
+    const result = await thank(r, today);
+    if (!result.ok) {
+      if (!("conflict" in result)) toast.error(result.message);
+      return;
+    }
+    const next = filter ? neighbour(r.id) : r.id;
+    setTarget(next);
+    toast(`Ringraziato il ${itDate(today)}`, {
+      duration: UNDO_MS,
+      action: {
+        label: "Annulla",
+        onClick: async () => {
+          const back = await setThankedAction({
+            id: r.id,
+            version: result.data.version,
+            thankedOn: null,
+          });
+          if (back.ok) setTarget(r.id);
+          else toast.error(back.message);
+        },
+      },
+      cancel: {
+        label: "Cambia data",
+        onClick: () => setDateFor({ ...r, thankedOn: today, version: result.data.version }),
+      },
+    });
+  }
+
+  async function unthank(v: ReceivedView) {
+    const result = await thank(v.received, null);
+    if (result.ok) {
+      toast("Da ringraziare");
+      setTarget(v.received.id);
+    } else if (!("conflict" in result)) toast.error(result.message);
+  }
+
+  async function changeDate(date: PlainDate): Promise<string | null> {
+    if (!dateFor) return null;
+    const result = await thank(dateFor, date);
+    if ("conflict" in result) {
+      setDateFor(null);
+      return null;
+    }
+    if (!result.ok) return result.message;
+    toast(`Ringraziato il ${itDate(date)}`);
+    setTarget(dateFor.id);
+    setDateFor(null);
+    return null;
+  }
+
+  async function remove(v: ReceivedView) {
+    const r = v.received;
+    const result = await removeReceivedAction({ id: r.id, version: r.version });
+    if (!result.ok) {
+      toast.error(result.message);
+      if (result.code === "conflict") router.refresh();
+      return;
+    }
+    setTarget(neighbour(r.id));
+    toast("Regalo ricevuto eliminato", {
+      duration: UNDO_MS,
+      action: {
+        label: "Annulla",
+        onClick: async () => {
+          const back = await restoreReceivedAction({ id: r.id, version: result.data.version });
+          if (back.ok) setTarget(r.id);
+          else toast.error(back.message);
+        },
+      },
+    });
+  }
+
+  const openSheet = (editing: GiftReceived | null) => setSheet({ editing });
+
+  return (
+    <section aria-label="Regali ricevuti" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {all.length > 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={filter}
+            onClick={() => {
+              onFilterChange(!filter);
+              setShown(PAGE);
+            }}
+          >
+            Da ringraziare ({pendingThanks.length})
+          </Button>
+        ) : null}
+        {canWrite ? (
+          <Button
+            type="button"
+            disabled={atLimit}
+            aria-describedby={atLimit ? "received-limit" : undefined}
+            onClick={() => openSheet(null)}
+          >
+            Segna un regalo ricevuto
+          </Button>
+        ) : null}
+      </div>
+      {atLimit ? (
+        <p id="received-limit" className="text-muted-foreground text-sm">
+          Hai raggiunto il massimo di 1.000 regali ricevuti.
+        </p>
+      ) : null}
+      <p role="status" className="sr-only">
+        {filter ? `Mostro i regali da ringraziare: ${pendingThanks.length}` : ""}
+      </p>
+
+      <div ref={regionRef} tabIndex={-1} className="flex flex-col gap-3 focus-visible:outline-none">
+        {all.length === 0 ? (
+          <p className="text-muted-foreground">Quando arriva un regalo, segnalo qui.</p>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-col items-start gap-2">
+            <p>Hai ringraziato tutti.</p>
+            <Button type="button" variant="outline" onClick={() => onFilterChange(false)}>
+              Mostra tutti
+            </Button>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {visible.map((v) => (
+              <ReceivedRow
+                key={v.received.id}
+                view={v}
+                canWrite={canWrite}
+                onThank={() => void markThanked(v)}
+                onChangeDate={() => setDateFor(v.received)}
+                onUnthank={() => void unthank(v)}
+                onEdit={() => openSheet(v.received)}
+                onDelete={() => void remove(v)}
+              />
+            ))}
+          </ul>
+        )}
+        {rows.length > shown ? (
+          <Button type="button" variant="outline" onClick={() => setShown((n) => n + PAGE)}>
+            Mostra altri {Math.min(PAGE, rows.length - shown)}
+          </Button>
+        ) : null}
+      </div>
+
+      {sheet ? (
+        <ReceivedSheet
+          open
+          onOpenChange={(open) => {
+            if (open) return;
+            if (sheet.editing) setTarget(sheet.editing.id);
+            setSheet(null);
+          }}
+          editing={sheet.editing}
+          items={items}
+          received={received}
+          suggestions={suggestions}
+          today={today}
+          partnerName={partnerName}
+          onView={(id) => {
+            if (filter) onFilterChange(false);
+            setTarget(id);
+          }}
+        />
+      ) : null}
+      {dateFor ? (
+        <ThankDateDialog
+          received={dateFor}
+          today={today}
+          onSave={changeDate}
+          onClose={() => setDateFor(null)}
+        />
+      ) : null}
+      {conflict.dialog}
+    </section>
+  );
+}
