@@ -239,6 +239,12 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
       "location_estimates",
       { wedding_id: w.weddingId, source: "manual", manual_adults: 80, manual_children: 10, manual_infants: 2 },
     ],
+    // FEAT-2026-009: one wishlist item and one off-list received gift (fake names)
+    ["gift_items", { wedding_id: w.weddingId, kind: "item", name: "Regalo finto", amount_cents: 1000 }],
+    [
+      "gifts_received",
+      { wedding_id: w.weddingId, giver: "Zia Finta", what: "Vaso finto", received_on: "2027-01-01" },
+    ],
   ] as const) {
     const result = await service.from(table).insert(row);
     if (result.error) throw new Error(`seed ${table}: ${result.error.message}`);
