@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   ExportLoadError,
   gatherExportInput,
+  gatherGifts,
   loadLastExport,
   prepareExport,
 } from "@/features/export/data";
@@ -716,5 +717,38 @@ describe("Esportazione dei regali (FEAT-2026-009 T6) on the local stack", () => 
     };
     expect(doc.giftItems).toEqual([]);
     expect(doc.giftsReceived).toEqual([]);
+  });
+});
+
+describe("gatherGifts keeps odd rows (REV-6)", () => {
+  it("REV-6: a received row with a date that is not a plain date stays, raw", async () => {
+    const odd = {
+      id: "r1",
+      item_id: null,
+      giver: "Mario",
+      what: "Vaso",
+      amount_cents: null,
+      received_on: "not-a-date",
+      thanked_on: "also-odd",
+      notes: null,
+      deleted_at: null,
+    };
+    const page = (data: unknown[]) => ({
+      select: () => ({
+        order: () => {
+          const next = {
+            order: () => next,
+            range: () => Promise.resolve({ data, error: null }),
+          };
+          return next;
+        },
+      }),
+    });
+    const db = {
+      from: (t: string) => (t === "gifts_received" ? page([odd]) : page([])),
+    } as unknown as Parameters<typeof gatherGifts>[0];
+    const { giftsReceived } = await gatherGifts(db);
+    expect(giftsReceived).toHaveLength(1);
+    expect(giftsReceived[0]).toMatchObject({ receivedOn: "not-a-date", thankedOn: "also-odd" });
   });
 });

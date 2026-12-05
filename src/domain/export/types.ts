@@ -128,8 +128,8 @@ export interface ExportGiftReceived {
   readonly giver: string;
   readonly what: string | null;
   readonly amountCents: number | null;
-  readonly receivedOn: PlainDate;
-  readonly thankedOn: PlainDate | null;
+  readonly receivedOn: string;
+  readonly thankedOn: string | null;
   readonly notes: string | null;
   readonly deleted: boolean;
   readonly deletedAt: string | null;

@@ -250,24 +250,19 @@ export async function gatherGifts(
         deleted: i.deleted_at !== null,
         deletedAt: i.deleted_at,
       })),
-      giftsReceived: received.flatMap((r) =>
-        isPlainDate(r.received_on)
-          ? [
-              {
-                id: r.id,
-                itemId: r.item_id,
-                giver: r.giver,
-                what: r.what,
-                amountCents: r.amount_cents,
-                receivedOn: r.received_on,
-                thankedOn: r.thanked_on && isPlainDate(r.thanked_on) ? r.thanked_on : null,
-                notes: r.notes,
-                deleted: r.deleted_at !== null,
-                deletedAt: r.deleted_at,
-              },
-            ]
-          : [],
-      ),
+      // Never dropped: a date that is not a plain date stays as the raw string (REV-6, backup).
+      giftsReceived: received.map((r) => ({
+        id: r.id,
+        itemId: r.item_id,
+        giver: r.giver,
+        what: r.what,
+        amountCents: r.amount_cents,
+        receivedOn: r.received_on,
+        thankedOn: r.thanked_on,
+        notes: r.notes,
+        deleted: r.deleted_at !== null,
+        deletedAt: r.deleted_at,
+      })),
     };
   } catch (error) {
     throw new ExportLoadError(
