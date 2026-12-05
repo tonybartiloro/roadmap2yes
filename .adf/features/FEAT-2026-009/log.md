@@ -20,3 +20,4 @@
 - architect: plan.md (4 step, 13 compiti), migrazione additiva `20261207100000_gifts.sql` (due tabelle, area `gifts` read/write, guardie con codici stabili, audit senza dati di terzi). Nessuna nuova dipendenza o servizio.
 - Sfida: qa-engineer (f2-qa, QA-1 e QA-2 bloccanti: matrice AC/BR con nomi tracciabili; casi delle guardie e concorrenza senza deadlock), designer (f2-designer, DES-9 regola della barra misurata, DES-10, DES-11; design.md finale; P8 confermato), product-owner (f2-product-owner, PO-1 esportazione a pagine oltre 1000 righe, PO-2, PO-3). Tutte accolte dall'architetto (22).
 - Proposte per lo sviluppatore al Gate B: Q1 (nessun dato finto in produzione), P8 (Quota con obiettivo € 0 come senza obiettivo).
+- Gate B: approvato dallo sviluppatore il 2026-12-05 ("Vai senza fermarti" alla domanda "Approvi l'architettura con Q1 e P8 come proposti?"): Q1 e P8 confermate; aggiornamenti a ogni step senza pause. Gate C resta da chiedere prima del merge.
