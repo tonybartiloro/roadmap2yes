@@ -9,3 +9,8 @@
 - Team: product-owner, architect, designer, qa-engineer, developer, reviewer, technical-writer, release-manager.
 - Evidenze: navigazione `src/components/AppNav.tsx`; aree `src/app/(app)/*`; pagina pubblica RSVP in `src/app/(public)`; Budget `src/features/budget`; esportazione `src/features/export`, `src/domain/export`.
 - Nessuna autorizzazione permanente: Gate A (via roadmap, con domande), Gate B e Gate C chiedono allo sviluppatore.
+
+## F1 definizione — 2026-12-05
+- product-owner: brief con AC1-AC14, BR1-BR9, decisioni proposte D1-D12.
+- Sfida: architect (f1-architect, ARC-1..11: eliminazione morbida con legame, area `gifts` solo read/write, guardie nel database per le regole tra le due tabelle, date, letture a pagine oltre 1000 righe, audit) e designer (f1-designer, DES-1..8: settima voce a 320 px da misurare, schede "Lista"/"Ricevuti", stati vuoti, "Segna ringraziato" con un tocco); tutte accolte dal product-owner.
+- Domande per lo sviluppatore: 12 (D1-D12), con risposte proposte, presentate in una sola fermata (voce di roadmap).
