@@ -481,7 +481,7 @@ Checklist di FEAT-2026-009, una PR. Ha **una migrazione** additiva, in transazio
 **Al merge** (Vercel e `migrate.yml` in parallelo, ciascuno può finire per primo)
 
 1. Parte il deploy di produzione di Vercel; il job `migrate` parte da solo, senza approvazione: lo si segue fino al verde.
-2. **Codice nuovo sullo schema vecchio** (qualche minuto): "Regali" non compare in barra e l'Esportazione dà `gifts` e `giftsReceived` come elenchi vuoti. Nessun dato perso. È atteso.
+2. **Codice nuovo sullo schema vecchio** (qualche minuto): "Regali" non compare in barra e l'Esportazione dà `giftItems` e `giftsReceived` come elenchi vuoti. Nessun dato perso. È atteso.
 3. **Codice vecchio sullo schema nuovo** (anche dopo un rollback): "Regali" sparisce, i dati restano nel database. Non serve fare nulla.
 4. Staging: `workflow_dispatch` di `migrate.yml` da `main` dopo il merge, per allinearlo.
 
@@ -498,9 +498,10 @@ Quelli dello sviluppatore, con la **prima voce vera** della lista (Q1: nessun da
 65. "Aggiungi un regalo": crea un **Regalo** vero (tipo, nome, prezzo): la voce compare, annuncio "Voce aggiunta". Poi una **Quota** vera (obiettivo facoltativo).
 66. Sul Regalo: "Segna promesso" (con "Da chi" facoltativo), poi "Togli promesso". Il Regalo torna "Da regalare".
 67. "Segna ricevuto" su una voce, poi "Segna ringraziato": il riepilogo cambia ("Lista", "Ricevuti", "Denaro ricevuto", "Da ringraziare") e "Da ringraziare (N)" filtra l'elenco.
-68. Una Quota: il contributo ricevuto compare in "Contributi (N)" e nella barra ("raccolti di").
-69. Opzioni > Esporta: il JSON ha `gifts` e `giftsReceived`; il CSV "Regali" è il quinto file.
-70. Chi prova comunque con dati finti usa una voce **senza dati di terzi** (nome inventato, niente link, niente "Da chi" reale) e sa che resta nel database come eliminata.
+68. Una Quota: il contributo ricevuto compare in "Contributi (N)" e nella barra di avanzamento ("raccolti di").
+69. Opzioni > Esporta: il JSON ha `giftItems` e `giftsReceived`; il CSV "Regali" è il quinto file.
+70. Nel pannello Supabase, l'ultima riga di `audit_log` per `gift_items` e per `gifts_received` non contiene nome, link, note, "Da chi" né "Cosa".
+71. Chi prova comunque con dati finti usa una voce **senza dati di terzi** (nome inventato, niente link, niente "Da chi" reale) e sa che resta nel database come eliminata.
 
 **Rollback di R-05** (non automatizzabile: lo copre questa checklist)
 
