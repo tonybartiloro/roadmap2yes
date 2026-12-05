@@ -204,6 +204,80 @@ export async function gatherRsvp(
   }
 }
 
+/** Gifts tables missing (old schema) or `select` denied: the keys stay, as empty arrays. */
+const GIFTS_UNAVAILABLE: ReadonlySet<string> = new Set([...NOT_MIGRATED_CODES, "42501"]);
+
+/**
+ * The gift list and the received gifts, deleted ones included and marked (AC13), read page by page
+ * (the export is the only backup: no row may be cut at 1000, PO-1). Ordered by a unique key. Each
+ * table has its own fallback to `[]`; any other failure is an `ExportLoadError` without cause
+ * (names and amounts of third parties must not reach logs).
+ */
+export async function gatherGifts(
+  db: Db,
+): Promise<Required<Pick<ExportInput, "giftItems" | "giftsReceived">>> {
+  const missing = (e: { code?: string }): boolean => !!e.code && GIFTS_UNAVAILABLE.has(e.code);
+  try {
+    const [items, received] = await Promise.all([
+      allRows("lista nozze", (from, to) =>
+        db
+          .from("gift_items")
+          .select("id, kind, name, url, amount_cents, notes, promised, promised_by, deleted_at")
+          .order("id")
+          .range(from, to),
+      ).catch(swallow(missing, [])),
+      allRows("regali ricevuti", (from, to) =>
+        db
+          .from("gifts_received")
+          .select(
+            "id, item_id, giver, what, amount_cents, received_on, thanked_on, notes, deleted_at",
+          )
+          .order("received_on")
+          .order("id")
+          .range(from, to),
+      ).catch(swallow(missing, [])),
+    ]);
+    return {
+      giftItems: items.map((i) => ({
+        id: i.id,
+        kind: i.kind === "fund" ? ("fund" as const) : ("item" as const),
+        name: i.name,
+        url: i.url,
+        amountCents: i.amount_cents,
+        notes: i.notes,
+        promised: i.promised,
+        promisedBy: i.promised_by,
+        deleted: i.deleted_at !== null,
+        deletedAt: i.deleted_at,
+      })),
+      giftsReceived: received.flatMap((r) =>
+        isPlainDate(r.received_on)
+          ? [
+              {
+                id: r.id,
+                itemId: r.item_id,
+                giver: r.giver,
+                what: r.what,
+                amountCents: r.amount_cents,
+                receivedOn: r.received_on,
+                thankedOn: r.thanked_on && isPlainDate(r.thanked_on) ? r.thanked_on : null,
+                notes: r.notes,
+                deleted: r.deleted_at !== null,
+                deletedAt: r.deleted_at,
+              },
+            ]
+          : [],
+      ),
+    };
+  } catch (error) {
+    throw new ExportLoadError(
+      "regali",
+      undefined,
+      error instanceof ExportLoadError ? error.infra : classifyDbError(error),
+    );
+  }
+}
+
 /** Missing table or column: code deployed before the location-costs migration. */
 const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
   ...NOT_MIGRATED_CODES,
@@ -515,10 +589,12 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
 
   const guestData = await gatherGuests(db);
   const rsvpData = await gatherRsvp(db);
+  const giftsData = await gatherGifts(db);
 
   return {
     ...guestData,
     ...rsvpData,
+    ...giftsData,
     locationEstimate: costs.estimate,
     wedding,
     partners: exportPartners,

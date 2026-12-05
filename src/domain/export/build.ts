@@ -1,5 +1,6 @@
 import { CATEGORY_LABELS } from "@/content/milestones/categories";
 import { budgetTotals, itemAgreedCents, itemPaidCents } from "@/domain/budget/totals";
+import { giftsToCsv } from "@/domain/gifts/csv-export";
 import { guestsToCsv, type GuestRsvp } from "@/domain/guests/csv-export";
 import { displayName } from "@/lib/display-name";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
@@ -46,15 +47,17 @@ export interface ExportFileNames {
   readonly tasksCsv: string;
   readonly budgetCsv: string;
   readonly guestsCsv: string;
+  readonly giftsCsv: string;
 }
 
-/** Four separate downloads, each with the date in its name (AC42, AC21). */
+/** Five separate downloads, each with the date in its name (AC42, AC21). */
 export function exportFileNames(today: PlainDate): ExportFileNames {
   return {
     json: `roadmap2yes-${today}.json`,
     tasksCsv: `roadmap2yes-compiti-${today}.csv`,
     budgetCsv: `roadmap2yes-budget-${today}.csv`,
     guestsCsv: `roadmap2yes-invitati-${today}.csv`,
+    giftsCsv: `roadmap2yes-regali-${today}.csv`,
   };
 }
 
@@ -64,6 +67,7 @@ export interface ExportBundle {
   readonly tasksCsv: string;
   readonly budgetCsv: string;
   readonly guestsCsv: string;
+  readonly giftsCsv: string;
 }
 
 const ITEM_STATUS_LABEL = { planned: "Previsto", agreed: "Concordato", cancelled: "Annullata" };
@@ -229,6 +233,9 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     rsvpResponses: input.rsvpResponses ?? [],
     rsvpLinks: input.rsvpLinks ?? [],
     rsvpSettings: input.rsvpSettings ?? { responsesUntil: null },
+    // Deleted ones are in, marked `deleted: true` (AC13); `[]` on the old schema.
+    giftItems: input.giftItems ?? [],
+    giftsReceived: input.giftsReceived ?? [],
   };
   return JSON.stringify(sanitize(doc), null, 2);
 }
@@ -241,5 +248,6 @@ export function buildExport(input: ExportInput, now: Date): ExportBundle {
     tasksCsv: tasksCsv(input),
     budgetCsv: budgetCsv(input),
     guestsCsv: guestsCsvOf(input),
+    giftsCsv: giftsToCsv(input.giftItems ?? [], input.giftsReceived ?? []),
   };
 }

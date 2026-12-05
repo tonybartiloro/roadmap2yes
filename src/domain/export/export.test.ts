@@ -168,6 +168,7 @@ describe("export (AC42, AC60, plan §10)", () => {
       tasksCsv: "roadmap2yes-compiti-2026-11-25.csv",
       budgetCsv: "roadmap2yes-budget-2026-11-25.csv",
       guestsCsv: "roadmap2yes-invitati-2026-11-25.csv",
+      giftsCsv: "roadmap2yes-regali-2026-11-25.csv",
     });
     expect(exportFileNames("2027-01-02").json).toBe("roadmap2yes-2027-01-02.json");
   });
@@ -487,6 +488,113 @@ describe("guests in the export (AC21, AC22)", () => {
     expect(JSON.parse(empty.json).guests).toEqual([]);
     expect(empty.guestsCsv.split("\r\n")).toEqual([
       `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note`,
+      "",
+    ]);
+  });
+});
+
+describe("AC13 gifts in the export", () => {
+  const giftItems = [
+    {
+      id: "g1",
+      kind: "item" as const,
+      name: "Set di pentole",
+      url: null,
+      amountCents: 12000,
+      notes: null,
+      promised: true,
+      promisedBy: "Zia Rosa",
+      deleted: false,
+      deletedAt: null,
+    },
+    {
+      id: "g2",
+      kind: "fund" as const,
+      name: "Viaggio",
+      url: "https://example.test/v",
+      amountCents: null,
+      notes: "n",
+      promised: false,
+      promisedBy: null,
+      deleted: true,
+      deletedAt: "2026-11-20T10:00:00Z",
+    },
+  ];
+  const giftsReceived = [
+    {
+      id: "r1",
+      itemId: "g2",
+      giver: "Mario",
+      what: null,
+      amountCents: 5000,
+      receivedOn: "2026-11-01" as const,
+      thankedOn: null,
+      notes: null,
+      deleted: false,
+      deletedAt: null,
+    },
+    {
+      id: "r2",
+      itemId: null,
+      giver: "Anna",
+      what: "Vaso",
+      amountCents: null,
+      receivedOn: "2026-11-02" as const,
+      thankedOn: "2026-11-03" as const,
+      notes: null,
+      deleted: true,
+      deletedAt: "2026-11-04T10:00:00Z",
+    },
+  ];
+
+  it("AC13: JSON has giftItems and giftsReceived with exact keys, deleted ones marked", () => {
+    const doc = JSON.parse(buildExport({ ...input, giftItems, giftsReceived }, now).json);
+    expect(doc.schemaVersion).toBe(1);
+    expect(Object.keys(doc.giftItems[0]).sort()).toEqual(
+      [
+        "amountCents",
+        "deleted",
+        "deletedAt",
+        "id",
+        "kind",
+        "name",
+        "notes",
+        "promised",
+        "promisedBy",
+        "url",
+      ].sort(),
+    );
+    expect(Object.keys(doc.giftsReceived[0]).sort()).toEqual(
+      [
+        "amountCents",
+        "deleted",
+        "deletedAt",
+        "giver",
+        "id",
+        "itemId",
+        "notes",
+        "receivedOn",
+        "thankedOn",
+        "what",
+      ].sort(),
+    );
+    expect(doc.giftItems[1]).toMatchObject({ deleted: true, deletedAt: "2026-11-20T10:00:00Z" });
+    expect(doc.giftsReceived[1].deleted).toBe(true);
+  });
+
+  it("AC13: without gifts data both keys are empty arrays and the CSV is header-only", () => {
+    const bundle = buildExport(input, now);
+    const doc = JSON.parse(bundle.json);
+    expect(doc.giftItems).toEqual([]);
+    expect(doc.giftsReceived).toEqual([]);
+    expect(bundle.giftsCsv).toBe(`${CSV_BOM}Data;Da chi;Cosa;Importo;Ringraziato il;Note\r\n`);
+  });
+
+  it("AC13: the gifts CSV leaves deleted rows out and names the entry even when deleted", () => {
+    const { giftsCsv } = buildExport({ ...input, giftItems, giftsReceived }, now);
+    expect(giftsCsv.split("\r\n")).toEqual([
+      `${CSV_BOM}Data;Da chi;Cosa;Importo;Ringraziato il;Note`,
+      "2026-11-01;Mario;Viaggio;50,00;;",
       "",
     ]);
   });

@@ -18,10 +18,7 @@ const lines = (csv: string) => csv.replace("﻿", "").split("\r\n");
 describe("giftsToCsv (AC13)", () => {
   it("AC13: neutralises formulas in Da chi, Cosa and Note (=, +, -, @, tab, CR)", () => {
     for (const lead of ["=", "+", "-", "@", "\t", "\r"]) {
-      const csv = giftsToCsv(
-        [],
-        [row({ giver: `${lead}g`, what: `${lead}w`, notes: `${lead}n` })],
-      );
+      const csv = giftsToCsv([], [row({ giver: `${lead}g`, what: `${lead}w`, notes: `${lead}n` })]);
       expect(csv).toContain(`'${lead}g`);
       expect(csv).toContain(`'${lead}w`);
       expect(csv).toContain(`'${lead}n`);

@@ -107,6 +107,34 @@ export interface ExportRsvpLink {
   readonly sharedAt: string | null;
 }
 
+/** A gift list entry as the export carries it (deleted ones included, marked). */
+export interface ExportGiftItem {
+  readonly id: string;
+  readonly kind: "item" | "fund";
+  readonly name: string;
+  readonly url: string | null;
+  readonly amountCents: number | null;
+  readonly notes: string | null;
+  readonly promised: boolean;
+  readonly promisedBy: string | null;
+  readonly deleted: boolean;
+  readonly deletedAt: string | null;
+}
+
+/** A received gift as the export carries it (deleted ones included, marked). */
+export interface ExportGiftReceived {
+  readonly id: string;
+  readonly itemId: string | null;
+  readonly giver: string;
+  readonly what: string | null;
+  readonly amountCents: number | null;
+  readonly receivedOn: PlainDate;
+  readonly thankedOn: PlainDate | null;
+  readonly notes: string | null;
+  readonly deleted: boolean;
+  readonly deletedAt: string | null;
+}
+
 /**
  * Everything the export needs, already read through RLS by the client (plan §10). Rows that are
  * exported as they are (`Row`) are sanitised: secrets and birth dates never get out.
@@ -132,6 +160,9 @@ export interface ExportInput {
   readonly rsvpLinks?: readonly ExportRsvpLink[];
   /** The deadline of the answers (AC15); absent when the table does not exist yet. */
   readonly rsvpSettings?: ExportRsvpSettings;
+  /** Empty or absent when the gifts tables do not exist yet (or `gifts/read` is denied). */
+  readonly giftItems?: readonly ExportGiftItem[];
+  readonly giftsReceived?: readonly ExportGiftReceived[];
   /** `null`/absent when no estimate was saved or the table does not exist yet. */
   readonly locationEstimate?: ExportLocationEstimate | null;
 }
