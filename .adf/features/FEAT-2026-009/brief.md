@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "Procedi con r 05" (roadmap R-05 "Lista nozze") | — | M | in discussion (Gate A via roadmap R-05, con le domande D1-D12) |
+| "Procedi con r 05" (roadmap R-05 "Lista nozze") | — | M | approved (Gate A via roadmap R-05; D1-D12 confermate il 2026-12-05: "Confermo") |
 
 ## Goal
 Oggi la lista nozze esiste solo come tappa del Percorso ("Aprire la lista nozze"), senza strumenti. Con R-05 la coppia scrive nell'app i regali che desidera (oggetti con link e prezzo indicativo, quote in denaro come il viaggio di nozze), segna cosa è promesso e cosa è arrivato e da chi, anche i regali fuori lista (le buste), e sa a chi deve ancora un ringraziamento. L'app non gestisce pagamenti né negozi.
@@ -68,18 +68,18 @@ ARC-1…ARC-11 e DES-1…DES-8 accettate (dettagli nelle rispettive review); ARC
 Proposte del team, da confermare dallo sviluppatore al Gate A.
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Visibilità agli invitati | proposta: solo la coppia; la lista sulla pagina personale di R-04 con "Lo regalo io" in una voce di roadmap nuova (R-15, dopo R-05). | — |
-| D2 | Quote | proposta: voce "Quota" con obiettivo facoltativo; i contributi sono regali ricevuti collegati (da chi, importo, data). | — |
-| D3 | Stati e regali fuori lista | proposta: Da regalare → Promesso (da chi facoltativo) → Ricevuto; buste e regali non in lista si segnano come ricevuti "Fuori lista". | — |
-| D4 | "Da chi" | proposta: testo libero con suggerimenti dai nomi di Invitati, senza legame. | — |
-| D5 | Ringraziamenti | proposta: "Segna ringraziato" con un tocco = oggi, data cambiabile dopo; filtro "Da ringraziare". | — |
-| D6 | Riepilogo | proposta: valore della lista, ricevuti (di cui fuori lista), denaro ricevuto, da ringraziare. | — |
-| D7 | Budget | proposta: nessun collegamento; chi vuole alza il totale con un motivo. | — |
-| D8 | Navigazione | proposta: settima voce "Regali"; se "Percorso" non entra a 320 px, testo a 11 px sotto 360 px; ultima alternativa una scheda dentro Invitati. | — |
-| D9 | Pagina | proposta: schede "Lista" e "Ricevuti" su telefono, due colonne da 1024 px. | — |
-| D10 | Esportazione | proposta: JSON completo più "Regali (CSV)" dei ricevuti, senza importazione. | — |
-| D11 | Eliminazione definitiva | proposta: no; si elimina con Annulla, gli eliminati restano nel database e nel JSON. | — |
-| D12 | Limiti e PR | proposta: 200 voci, 1.000 ricevuti, una PR; se serve tagliare, prima il CSV e i suggerimenti da Invitati. | — |
+| D1 | Visibilità agli invitati | confermata dallo sviluppatore il 2026-12-05: solo la coppia; la lista sulla pagina personale di R-04 con "Lo regalo io" in una voce di roadmap nuova (R-15, dopo R-05). | — |
+| D2 | Quote | confermata dallo sviluppatore il 2026-12-05: voce "Quota" con obiettivo facoltativo; i contributi sono regali ricevuti collegati (da chi, importo, data). | — |
+| D3 | Stati e regali fuori lista | confermata dallo sviluppatore il 2026-12-05: Da regalare → Promesso (da chi facoltativo) → Ricevuto; buste e regali non in lista si segnano come ricevuti "Fuori lista". | — |
+| D4 | "Da chi" | confermata dallo sviluppatore il 2026-12-05: testo libero con suggerimenti dai nomi di Invitati, senza legame. | — |
+| D5 | Ringraziamenti | confermata dallo sviluppatore il 2026-12-05: "Segna ringraziato" con un tocco = oggi, data cambiabile dopo; filtro "Da ringraziare". | — |
+| D6 | Riepilogo | confermata dallo sviluppatore il 2026-12-05: valore della lista, ricevuti (di cui fuori lista), denaro ricevuto, da ringraziare. | — |
+| D7 | Budget | confermata dallo sviluppatore il 2026-12-05: nessun collegamento; chi vuole alza il totale con un motivo. | — |
+| D8 | Navigazione | confermata dallo sviluppatore il 2026-12-05: settima voce "Regali"; se "Percorso" non entra a 320 px, testo a 11 px sotto 360 px; ultima alternativa una scheda dentro Invitati. | — |
+| D9 | Pagina | confermata dallo sviluppatore il 2026-12-05: schede "Lista" e "Ricevuti" su telefono, due colonne da 1024 px. | — |
+| D10 | Esportazione | confermata dallo sviluppatore il 2026-12-05: JSON completo più "Regali (CSV)" dei ricevuti, senza importazione. | — |
+| D11 | Eliminazione definitiva | confermata dallo sviluppatore il 2026-12-05: no; si elimina con Annulla, gli eliminati restano nel database e nel JSON. | — |
+| D12 | Limiti e PR | confermata dallo sviluppatore il 2026-12-05: 200 voci, 1.000 ricevuti, una PR; se serve tagliare, prima il CSV e i suggerimenti da Invitati. | — |
 
 ## Open questions
 D1-D12 in attesa della risposta dello sviluppatore.
