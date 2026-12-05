@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarCheck,
+  Gift,
   Home,
   Scale,
   Settings,
@@ -22,16 +23,19 @@ export interface NavItem {
   alsoActiveOn?: readonly string[];
 }
 
-/** Route of the guests section: hidden (`showGuests` false) for users without the `guests` read permission. */
+/** Route of the guests section: hidden for users without the `guests` read permission. */
 export const GUESTS_HREF = "/invitati";
+/** Route of the gifts section: hidden for users without the `gifts` read permission. */
+export const GIFTS_HREF = "/regali";
 
-/** The six sections (design §1). The guide is a card in "Opzioni", not a bar item. */
+/** The seven sections (design §1). The guide is a card in "Opzioni", not a bar item. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/percorso", label: "Percorso", icon: CalendarCheck },
   { href: "/scelte", label: "Scelte", icon: Scale },
   { href: "/budget", label: "Budget", icon: Wallet },
   { href: GUESTS_HREF, label: "Invitati", icon: UsersRound },
+  { href: GIFTS_HREF, label: "Regali", icon: Gift },
   { href: "/altro", label: OPTIONS_SECTION_LABEL, icon: Settings, alsoActiveOn: ["/guida"] },
 ];
 
@@ -46,14 +50,14 @@ export function isActivePath(pathname: string, href: string): boolean {
  */
 export function AppNav({
   items: allItems = NAV_ITEMS,
-  showGuests = true,
+  hiddenHrefs = [],
 }: {
   items?: readonly NavItem[];
-  /** False when the user lacks the `guests` read permission: the item is left out. */
-  showGuests?: boolean;
+  /** Routes left out (no read permission on guests / gifts). */
+  hiddenHrefs?: readonly string[];
 }) {
   const pathname = usePathname();
-  const items = showGuests ? allItems : allItems.filter((item) => item.href !== GUESTS_HREF);
+  const items = allItems.filter((item) => !hiddenHrefs.includes(item.href));
   return (
     <nav
       aria-label="Principale"
@@ -65,12 +69,12 @@ export function AppNav({
             isActivePath(pathname, href) ||
             (alsoActiveOn ?? []).some((prefix) => isActivePath(pathname, prefix));
           return (
-            <li key={href} className="flex-1 md:flex-none">
+            <li key={href} className="min-w-11 flex-auto whitespace-nowrap md:flex-none">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-xs tracking-tight md:min-h-14 md:tracking-normal md:px-1 md:rounded-md lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
+                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] min-[360px]:text-xs tracking-tight md:min-h-14 md:tracking-normal md:px-1 md:rounded-md lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
                   active && "text-primary font-semibold",
                   !active && "hover:text-foreground",
                 )}
