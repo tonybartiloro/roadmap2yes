@@ -8,7 +8,7 @@ import {
   VersionedUpdateError,
   type VersionedPatch,
 } from "@/lib/supabase/versioned-update";
-import { itDate, promiseValue } from "./field-labels";
+import { promiseValue, thankedBeforeMessage } from "./field-labels";
 import type {
   Db,
   ErrorContext,
@@ -62,10 +62,6 @@ export const GIFTS_MESSAGES = {
   limit_items: `Hai raggiunto il massimo di ${MAX_ITEMS} voci.`,
   limit_received: "Hai raggiunto il massimo di 1.000 regali ricevuti.",
 } as const;
-
-/** "La data non può essere prima del giorno del regalo (05/03/2027)." (AC8). */
-export const thankedBeforeMessage = (receivedOn: string): string =>
-  `La data non può essere prima del giorno del regalo (${itDate(receivedOn)}).`;
 
 function infraMessage(error: unknown): string | null {
   const kind = classifyDbError(error);
@@ -413,7 +409,7 @@ export async function setPromised(
 
 /** Soft delete (D11): the received gifts keep their link, they just become "off list" in the view. */
 export function removeItem(db: Db, userId: string, input: { id: string; version: number }) {
-  const patch = { deleted_at: new Date().toISOString() };
+  const patch = { deleted_at: new Date().toISOString() }; // value ignored: the soft-delete trigger stamps now()
   return versioned(db, userId, "gift_items", input.id, input.version, patch, itemFields);
 }
 
@@ -503,7 +499,7 @@ export async function setThanked(
 }
 
 export function removeReceived(db: Db, userId: string, input: { id: string; version: number }) {
-  const patch = { deleted_at: new Date().toISOString() };
+  const patch = { deleted_at: new Date().toISOString() }; // value ignored: the soft-delete trigger stamps now()
   return versioned(db, userId, "gifts_received", input.id, input.version, patch, receivedFields);
 }
 

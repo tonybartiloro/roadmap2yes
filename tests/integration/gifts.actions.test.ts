@@ -291,9 +291,14 @@ describe("gifts server actions", () => {
   });
 
   it("QA-4: the actions and schemas never read the clock themselves (only getNow)", () => {
-    for (const file of ["actions.ts", "schemas.ts"]) {
+    for (const file of ["actions.ts", "schemas.ts", "data.ts", "field-labels.ts"]) {
       const source = readFileSync(`src/features/gifts/${file}`, "utf8");
-      expect(source).not.toMatch(/new Date\(|Date\.now\(/);
+      // allowlist: the two soft-delete stamps in data.ts, whose value the DB trigger ignores (REV-3)
+      const lines = source
+        .split("\n")
+        .filter((line) => /new Date\(|Date\.now\(/.test(line))
+        .filter((line) => !line.includes("value ignored: the soft-delete trigger"));
+      expect(lines).toEqual([]);
     }
   });
 });

@@ -37,6 +37,10 @@ export interface GiftsConflictContext {
 
 const NOTE_MAX = 80;
 
+/** "La data non può essere prima del giorno del regalo (05/03/2027)." (AC8). */
+export const thankedBeforeMessage = (receivedOn: string): string =>
+  `La data non può essere prima del giorno del regalo (${itDate(receivedOn)}).`;
+
 /** "2027-03-05" to "05/03/2027". */
 export function itDate(date: string): string {
   const [y, m, d] = date.split("-");

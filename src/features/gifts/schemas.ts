@@ -11,7 +11,7 @@ import {
 } from "@/domain/gifts";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { MAX_CENTS } from "@/lib/money";
-import { thankedBeforeMessage } from "./data";
+import { thankedBeforeMessage } from "./field-labels";
 import type { GiftField, GiftsFailure, ItemValues, ReceivedValues } from "./types";
 
 /**
