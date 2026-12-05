@@ -1,0 +1,62 @@
+# FEAT-2026-009 — F2 QA: sfida del piano di test
+
+Verdetto: il piano copre bene i livelli (unit, pgTAP, integrazione, HTTP, e2e). Mancano mappe esplicite e alcuni casi. 2 blocking, 8 should, 3 note.
+
+## Copertura AC/BR (sintesi)
+| AC/BR | Livello previsto | Stato |
+|---|---|---|
+| AC1 | componenti (T7) + e2e 320/360 | ok, vedi QA-6 |
+| AC2 | componenti + e2e | ok |
+| AC3, BR1 | unit + pgTAP | ok; 200 voci solo "componenti", vedi QA-8 |
+| AC4, AC5 | unit + componenti | ok |
+| AC6, AC7 | componenti + integrazione | ok; data predefinita e futuro in `time` |
+| AC8 | componenti + pgTAP + `time` | manca il caso data regalo spostata (QA-4) |
+| AC9 | unit + integrazione >1000 | ok |
+| AC10 | componenti + e2e | manca "Annulla ripristina i legami" a livello dati (QA-3) |
+| AC11 | integrazione + HTTP + e2e desktop | ok, vedi QA-2 |
+| AC12 | pgTAP + HTTP | ok |
+| AC13 | unit + integrazione + e2e | manca iniezione formule dal DB (QA-9) |
+| AC14 | pgTAP + componenti + e2e | "nessuna richiesta verso i link" senza test di rete (QA-7) |
+| BR2 | unit + `time` | vedi QA-4 |
+| BR3, BR4, BR5 | unit + pgTAP + HTTP | ok |
+| BR6 | nessun test | QA-10 |
+| BR7 | nessun test | QA-10 |
+| BR8 | nessun test, regola "senza danni" | QA-8 |
+| BR9 | revisione del seed | note |
+
+## Obiezioni
+- **QA-1 (blocking) Mappa AC/BR e T11 senza ownership dei casi.** Il Test plan rimanda i "casi completi" a questo file ma elenca solo categorie. Proposta: la tabella sopra diventa la matrice di T11; ogni AC/BR deve avere un nome di test prima di F3. T3/T5/T9/T10 devono nominare i test con prefisso AC/BR (`it('AC8: ...')`) per tracciarli.
+- **QA-2 (blocking) Guardie e concorrenza: casi mancanti.** Il piano cita 10 giri ma non gli esiti accettati. Casi pgTAP/HTTP da richiedere:
+  - `item_deleted`: ricevuto nuovo su voce eliminata; ricevuto esistente spostato su voce eliminata; ricevuto di voce eliminata modificato (nome/importo/ringraziato) = permesso (BR4).
+  - `amount_required`: Quota, importo null in insert, update a null, ripristino di un ricevuto eliminato senza importo (eliminato = riga viva? definire); importo 0 rifiutato (`>0`).
+  - `item_already_received`: doppio insert; spostamento su Regalo già ricevuto; ripristino con un altro vivo; due partner in parallelo (esattamente 1 successo, l'altro con il codice, mai `23xxx` generico).
+  - `kind_locked`: con ricevuti vivi sì; con soli eliminati no; ricevuto contro cambio di tipo in parallelo (esiti consentiti: uno dei due fallisce con codice stabile, stato finale coerente: nessun `fund` con ricevuto senza importo e nessun `item` con 2 vivi); promesso su Quota (check) dopo il cambio.
+  - ricevuto contro eliminazione della voce in parallelo: oppure eliminazione vince e il ricevuto fallisce `item_deleted`, oppure il ricevuto vince e resta legato; mai ricevuto vivo su voce eliminata creato dopo.
+  - Verificare che il lock `FOR UPDATE` non dia deadlock tra i due trigger (due partner, due voci incrociate): nessun `40P01`.
+- **QA-3 (should) Soft delete e Annulla.** Test a livello dati: eliminare una voce con 3 ricevuti, i ricevuti restano `item_id` invariato, vista fuori lista col nome; `restoreItem` ripristina i legami e lo stato (promesso conservato); Annulla dopo che un ricevuto è stato modificato nel frattempo (versioni, conflitto). Annulla di un ricevuto che ricreerebbe un doppione su un Regalo (`item_already_received`, messaggio, riga resta eliminata). Toast Annulla >= 8 s: test componente con timer finto (7,9 s ancora presente).
+- **QA-4 (should) Date e orologio.** Casi: ricevuto oggi ok, domani rifiutato, a mezzanotte Europe/Rome (cookie orologio a 23:30 UTC e 00:30 UTC dell'ora legale e solare: cambio di giorno), 29 febbraio, ringraziato = data regalo ok, giorno prima errore sul campo, spostare la data regalo dopo il ringraziamento errore sul campo (`23514` mappato), "Cambia data" nel futuro rifiutato. Solo `getNow()`, mai `new Date()` nelle azioni (test grep o unit con orologio iniettato).
+- **QA-5 (should) Denaro esatto e paging.** Unit ai limiti: 1e11 (ok), 1e11+1 (rifiutato da zod e CHECK), 0 prezzo valido diverso da null, `0,10 + 0,20`, input "95,5"/"1.200,00"/"1e3"/negativi/NaN. Somma con `bigint` restituita da PostgREST: verificare che il client riceva `number` e non stringa (a 1e11 è sicuro, ma testare il tipo). Integrazione paging: 1.000 vivi + 50 eliminati + 1 voce >1000 righe, `allPages` ordinati per id stabile mentre un altro client inserisce (nessun doppione né perdita); riepilogo e CSV/JSON identici. Per costo: inserire con `generate_series` in SQL, non da UI.
+- **QA-6 (should) Barra a 7 voci.** e2e a 320 e 360 px (e 375): `scrollWidth <= clientWidth`, ogni etichetta `scrollWidth <= clientWidth` (no ellissi, no a capo a metà parola: altezza riga singola), bersaglio >= 44x44 via `boundingBox`, font-size computato >= 11 px. Anche con utente senza `guests` (6 voci) e senza `gifts`. Verificare il caso lingua con zoom testo 200%? Solo nota. Una sola spec (`invitati.nav` esteso), non per ogni tema.
+- **QA-7 (should) Nessuna richiesta verso i link e privacy.** e2e: seed con `https://example.invalid/x`, intercettare `page.on('request')`; dopo caricare la pagina e passare il mouse/focus sul link nessuna richiesta all'host (prefetch/preload). Verifica `rel="noopener noreferrer"` e `target=_blank` nel DOM visibile. Link `javascript:`/`data:`/`HTTP://`/`https://` con spazio rifiutati a zod e CHECK (stessi valori di confine). Se il DB accetta `HTTP://` (regex `~*`) e zod no, o viceversa, deve essere deciso: il piano dice `~*` quindi `HTTP://` valido nel DB; l'AC3 dice solo `http`/`https`. Allineare.
+- **QA-8 (should) Limiti 200/1.000 (BR8).** Non provarli da UI. Componente: `atLimit` con 200 voci vive (gli eliminati non contano: test con 200 vivi + 5 eliminati sbloccati) disabilita il comando con il motivo e `aria-disabled` (e2e: `click({force:true})` non apre il modulo). Integrazione: il conteggio `head` rifiuta a 200/1.000; gara di due inserimenti al 199º = massimo 201, nessun errore (BR8 documentato, un solo test).
+- **QA-9 (should) Esportazione.** Chiavi esatte con `Object.keys` ordinati per `giftItems`/`giftsReceived`; `schemaVersion` 1; array vuoti con tabella assente (proxy schema vecchio) senza errore e con `giftItems: []` anche se `gifts/read` negato; eliminati nel JSON con `deleted:true` e `deletedAt` e assenti nel CSV; voce eliminata con ricevuti vivi: CSV mostra il nome della voce ("Cosa"). CSV: `=`, `+`, `-`, `@`, tab e CR in testa a "Da chi", "Cosa", "Note" neutralizzati; `;` e `"` e a capo tra virgolette; importo con virgola decimale nel formato dichiarato (decidere: centesimi o euro, documentarlo), data ISO; BOM se Invitati lo ha. Export con >1.000 ricevuti: stessi conti del riepilogo. Non esporre il nome del file con dati personali.
+- **QA-10 (should) Regole senza test.** BR6: rinominare/eliminare un invitato non cambia i regali (integrazione, un test); suggerimenti vuoti senza `guests/read`, errore di rete: nessun errore visibile. BR7: nessuna tabella Budget toccata (integrazione: conteggio righe `budget_*` invariato dopo il flusso completo; piccolo e economico). Tipo "Quota" senza obiettivo e obiettivo 0 (P8) coperti da unit e componente.
+- **QA-11 (should) Permessi e matrice di sicurezza (T4).** Oltre all'elenco: l'utente con sola lettura `gifts` (riga di test in `role_permissions`, rimossa a fine test) vede lista/riepilogo, `insert/update` negato `42501`, pagina senza comandi anche con URL diretto; utente con `gifts/write` ma senza `read` (non esiste, ma l'RLS di UPDATE ... RETURNING deve negare); partner dell'altro matrimonio non può legare un ricevuto a una voce del mio matrimonio (FK composta), né `UPDATE wedding_id`; `UPDATE` della colonna `version`, `created_*`, `deleted_by` negato dal grant; `DELETE` negato anche con `service` non applicabile; `anon` su tabelle e su ogni RPC di R-04 non restituisce dati dei regali; funzioni guardia DEFINER non eseguibili da `anon`/`authenticated` direttamente (`revoke execute`). Audit: allowlist che fallisce con una colonna nuova non classificata; per INSERT, UPDATE e soft delete, il payload di `audit_log` non contiene `giver`, `what`, `name`, `url`, `notes`, `promised_by`; una query su un valore sentinella (`Marco Finto`) su tutto `audit_log` torna 0 righe.
+- **QA-12 (should) Compatibilità nella finestra di deploy.** `startOldSchemaProxy` in modalità gifts: tabelle assenti (`42P01`/PGRST205) su `/regali` da URL diretto = messaggio, nessun 500; layout senza `gifts/read` (permesso assente): sette voci non compaiono; export con array vuoti; pagina Invitati e Budget invariate. Codice vecchio su schema nuovo: smoke di Invitati/Budget/Export (4 file) con migrazione applicata, già coperto dai test esistenti: basta lanciarli, nessun test nuovo. Fail-open con 1,5 s superato: il caso va provato nel test unit di `navVisibility` (uno solo dei due permessi lento).
+- **QA-13 (should) a11y e temi: proporzione.** Il piano dice axe nei 12 temi sulle superfici nuove: 12 temi x (pagina + dialoghi + stati) è pesante. Proposta: axe su 12 temi solo sulla pagina con dati (un solo stato ricco: Regalo promesso/ricevuto, Quota in tutti i 4 stati, ricevuto da ringraziare) al 360 px; i dialoghi (Voce, Ricevuto, Conflitto, Conferma) in 2 temi (chiaro e uno scuro); stati vuoti con un tema. Testo stato mai solo colore: controllo con asserzione sul testo, non su screenshot. Focus: test e2e di tre punti (dopo aggiunta, dopo Annulla, dopo il filtro "Da ringraziare" con riga che sparisce).
+- **QA-14 (note) Tagli.** Cosa non fare: nessun e2e per ogni stato della Quota (componenti/unit bastano); nessuna matrice 12 temi sui dialoghi; nessun screenshot visivo di baseline; i 10 giri di concorrenza solo sui 3 scenari elencati e solo in `acceptance`. Un solo e2e del flusso completo su mobile 360 e uno desktop (due colonne, conflitto, Quota); sola lettura e schema vecchio come test brevi. Se D12 impone di tagliare: prima CSV e suggerimenti, come scritto; il CSV mantiene comunque unit (economici).
+- **QA-15 (note) Gotcha e2e.** Usare `getByRole(...).filter({visible:true})` per le copie nascoste dello streaming; `click({force:true})` per `aria-disabled` (limite 200/1.000, "Segna promesso" su Quota se mostrato); porta `E2E_PORT=3300`; seed finto in `e2e/support/seed.ts` con nomi chiaramente finti (BR9) e cleanup dei righe create (eliminazione morbida non pulisce: usare un matrimonio di test dedicato resettato dal seed, non dati condivisi con altre spec).
+- **QA-16 (note) Flaky risk.** Toast Annulla 8 s: nei e2e non attendere 8 s; verificare presenza a 1 s e usare Annulla; il test di scadenza solo con timer finto a livello componente. Il filtro con focus alla riga successiva: asserire `toBeFocused` con `expect.poll`.
+
+## Domande per lo sviluppatore
+Nessuna.
+
+## Risposte dell'architetto (2026-12-05)
+Tutte accolte; `plan.md` aggiornato (Change log 2026-12-05).
+- **QA-1 accolta:** test con il prefisso AC/BR nel nome, la tabella "Copertura AC/BR" diventa la matrice di T11, con una verifica via `grep` prima di chiudere S4 (P10).
+- **QA-2 accolta:** `plan.md → Dati → Guardie` definisce "vivo" (`deleted_at is null`) e il ripristino, che passa dalle stesse regole: un ricevuto eliminato senza importo, su una voce poi diventata Quota, non si ripristina (`amount_required`). Fissa anche gli esiti ammessi in concorrenza. Nessun deadlock possibile: ogni richiesta blocca la propria riga più una sola voce, quella di destinazione, e la guardia del tipo legge senza bloccare. Il test HTTP con voci incrociate verifica che non compaia mai `40P01`. I casi elencati vanno in pgTAP (T2, T4) e in acceptance (T11).
+- **QA-3, QA-4, QA-5 accolte:** nel Test plan (integrazione e unit). Righe del paging inserite in SQL. Le azioni usano solo `getNow()`.
+- **QA-6 accolta, insieme a DES-9:** 320/360/375 px, con 7 e con 6 voci.
+- **QA-7 accolta:** il disallineamento si chiude in **P9**, con la stessa espressione senza distinzione di maiuscole nel database e in zod. `HTTP://` è `http` secondo RFC 3986, quindi è coerente con AC3. Spazi, `javascript:` e `data:` rifiutati da entrambi. Aggiunto l'e2e senza richieste verso l'host del link.
+- **QA-8…QA-12 accolte:** nel Test plan. Per QA-9 gli importi del CSV usano `formatCentsPlain` come il Budget, le date sono ISO come i Compiti, con BOM e nessun dato personale nel nome del file. BR6 e BR7 vanno in integrazione; BR8 è provata con un solo test di gara.
+- **QA-13…QA-16 accolte:** axe proporzionato, tagli e accorgimenti e2e.
