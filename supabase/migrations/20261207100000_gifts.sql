@@ -13,7 +13,8 @@
 --
 -- Locking (no deadlock): a request locks its own row plus ONE item (the destination); the kind guard
 -- reads the received gifts without locking them. Whoever comes second re-reads after the lock and
--- gets the stable code.
+-- gets the stable code. Single-row statements only: a multi-row UPDATE through the API could still
+-- lock items in opposite order and deadlock with itself (own wedding, self-inflicted).
 
 insert into private.role_permissions (role, area, action)
 select 'partner', 'gifts', x.action
@@ -88,14 +89,14 @@ as $$
 declare
   v_kind text;
   v_deleted timestamptz;
-  v_found boolean := false;
 begin
-  if new.item_id is not null then
-    select i.kind, i.deleted_at, true into v_kind, v_deleted, v_found
-    from public.gift_items i where i.id = new.item_id and i.wedding_id = new.wedding_id for update;
+  if new.item_id is null then
+    return new; -- off list
   end if;
-  if not v_found then
-    return new; -- off list, or a missing item: the composite FK answers
+  select i.kind, i.deleted_at into v_kind, v_deleted
+  from public.gift_items i where i.id = new.item_id and i.wedding_id = new.wedding_id for update;
+  if not found then
+    return new; -- a missing or foreign item: the composite FK answers
   end if;
 
   -- a NEW or CHANGED link to a deleted item is refused; an existing one stays editable (BR4)

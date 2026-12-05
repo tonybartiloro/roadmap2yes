@@ -3,7 +3,7 @@
 -- Descriptions start with the AC/BR they prove (plan P10). All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(117);
+select plan(118);
 
 select * from tests.make_wedding('gf1') \gset w1_
 select * from tests.make_wedding('gf2') \gset w2_
@@ -110,6 +110,10 @@ select lives_ok(format($$insert into public.gifts_received (wedding_id, item_id,
   'AC7: a fund takes many live contributions');
 select throws_ok($$update public.gifts_received set amount_cents = null where id = 'b2000000-0000-4000-8000-000000000002'$$,
   'P0001', 'amount_required', 'AC6: a fund contribution cannot lose its amount (amount_required)');
+insert into public.gifts_received (id, wedding_id, giver, what, received_on) values
+  ('b2000000-0000-4000-8000-000000000006', :'w1_wedding'::uuid, 'G', 'Fuori', '2027-01-01');
+select throws_ok($$update public.gifts_received set item_id = 'a2000000-0000-4000-8000-000000000004', what = null where id = 'b2000000-0000-4000-8000-000000000006'$$,
+  'P0001', 'amount_required', 'AC6: moving a received gift without amount onto a fund is refused (amount_required)');
 select lives_ok(format($$insert into public.gifts_received (wedding_id, item_id, giver, received_on) values (%L, 'a2000000-0000-4000-8000-000000000005', 'G', '2027-01-01')$$, :'w1_wedding'::uuid),
   'AC6: an item (gift) received without amount is fine');
 update public.gifts_received set deleted_at = now() where item_id = 'a2000000-0000-4000-8000-000000000005';
