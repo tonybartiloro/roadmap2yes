@@ -41,6 +41,7 @@ Route `/regali`, titolo "Lista nozze", link "Aiuto" alla Guida come le altre pag
 | Limiti | "Hai raggiunto il massimo di 200 voci." / "Hai raggiunto il massimo di 1.000 regali ricevuti." sotto il pulsante disabilitato (`aria-describedby`) |
 | Esportazione | avviso già previsto (nomi e importi di terzi) |
 | Campi: errori | nome "Scrivi il nome del regalo." (80); link "Scrivi un indirizzo che inizia con http:// o https://." ; importo "Scrivi un importo valido, come 95,50."; "Da chi" "Scrivi da chi arriva il regalo." (120); "Cosa" "Scrivi cosa avete ricevuto, per esempio «Busta»." ; voce "Scegli per quale voce, o «Fuori lista»."; data "Scrivi una data che non sia nel futuro."; tipo "Scegli se è un regalo o una quota." |
+| Campi: troppo lunghi | nome voce (80) "Il nome può avere al massimo 80 caratteri."; "Da chi" e "Promesso da" (120) "Il nome può avere al massimo 120 caratteri."; "Cosa" (80) "Il testo può avere al massimo 80 caratteri."; note (500) "Le note possono avere al massimo 500 caratteri."; link (2000) "Il link può avere al massimo 2.000 caratteri." (il campo ha già `maxLength`, il messaggio serve a incolla e controllo del server) |
 | Aiuto campi | tipo: "Un regalo è un oggetto; una quota raccoglie denaro, come il viaggio di nozze."; importo ricevuto: "Obbligatorio per una quota."; "Cosa": "Per esempio «Busta» o «Servizio di piatti»." |
 
 ### Errori del database (`mapGiftsError`)
