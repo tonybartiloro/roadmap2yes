@@ -14,7 +14,7 @@ Stato: **final** (F2, 2026-12-08). Requisiti: AC1-AC28, BR1-BR16, D1-D26 nel bri
 | 13-20 | 8 | 8 × 8 | 12 × 8 | 8 × 12 |
 | 21+ | 10 | 10 × 10 | 15 × 10 | 10 × 15 |
 
-  (`w = ceil(1,5 × s)`: il piano scrive 1,5 × lato, qui i numeri interi, DES-25.) 40 rotondi da 10 posti (6 × 6) entrano in 8 × 5: BR2. Il tavolo degli sposi usa almeno 2 posti (4 × 4 o 6 × 4).
+  (`w = ceil(1,5 × s)`: il piano scrive 1,5 × lato, qui i numeri interi, DES-25.) 40 rotondi da 10 posti (6 × 6) entrano in 8 × 5: BR2. Il tavolo degli sposi disegna sempre almeno 2 posti (4 × 4 o 6 × 4); i posti 1 e 2 sono tenuti liberi per gli sposi (P6): l'assegnazione automatica di chi non è sposo parte dal 3, a mano chiunque può sceglierli.
 - **Bersaglio (2.5.8, AC15):** il riquadro del tavolo è il bersaglio: a 320 px il minimo (lato 4) misura 24,0 px, quindi il padding della pagina sul telefono non supera 16 px. Tavoli adiacenti sono permessi: il disegno lascia 1 px dentro il riquadro per separarli.
 - **Nomi sulla mappa (AC3, D25):** un tavolo mostra i nomi ai posti solo se il suo lato è >= 96 px (circa lato 6 a >= 16 px/cella, quindi >= 800 px di mappa); testo 11 px "Mario R.", troncato a 9 caratteri; fuori dal riquadro del tavolo mai. L'interruttore "Mostra nomi" compare se almeno un tavolo può mostrarli; la scelta sta in `localStorage`.
 - **Colori (AC15):** bordo di sala e contorno del tavolo con `border-input` (il token `input` è verificato >= 3:1 su background, card e muted in `contrast.ts`; `border` non lo è), posto occupato `bg-primary`, libero solo contorno `input`. Mai `border-border` per ciò che deve contrastare. Il tavolo si distingue dallo sfondo con `bg-card`.
@@ -29,7 +29,7 @@ Stato: **final** (F2, 2026-12-08). Requisiti: AC1-AC28, BR1-BR16, D1-D26 nel bri
 6. **Tavoli che si toccano (AC11, D26):** banner `alert` sopra la mappa "Il Tavolo 3 tocca il Tavolo 5: spostane uno." con "Sposta" (apre la barra su quello dei due scelto: due pulsanti "Sposta il Tavolo 3" / "Sposta il Tavolo 5" se sono due); i due con contorno tratteggiato e segno "!" non solo colore. Anche dopo "Salva" della modifica che li fa crescere: toast "Il Tavolo 3 ora tocca il Tavolo 5." + "Sposta". Niente si muove da solo.
 
 ### Spostare un tavolo (AC5, AC6, AC8)
-- Trascinare (>= 768, mouse/penna/dito, soglia 4 px): il tavolo segue il puntatore e si aggancia; su punto occupato etichetta "Occupato" (testo + tratteggio) e al rilascio torna dov'era con "Qui c'è già un altro tavolo". Libero: salva; toast "Tavolo 3 spostato" + Annulla (>= 8 s). Esc riporta indietro.
+- Trascinare (>= 768, mouse/penna/dito, soglia 4 px): il tavolo segue il puntatore e si aggancia; su punto occupato etichetta "Occupato" (testo + tratteggio) e al rilascio torna dov'era con "Qui c'è già un altro tavolo". Libero: salva; toast "Tavolo 3 spostato" + Annulla (>= 8 s). Esc riporta indietro. **Annulla verso un punto nel frattempo occupato (P10):** rifiutato, il tavolo resta dov'è, messaggio "Non posso rimetterlo lì: c'è già un altro tavolo".
 - Tastiera: Spazio prende ("Tavolo 3 preso: colonna 5, riga 2"), frecce 1 casella (Maiusc 5), Spazio/Invio posa, Esc annulla; punto occupato: "Qui c'è già un altro tavolo" e resta preso.
 - "Sposta": pannello > "Sposta" > il pannello si chiude, **barra in flusso sotto la mappa**, `sticky` in fondo alla viewport solo quando il tavolo resta visibile sopra; ad ogni passo il tavolo è portato in vista (`scrollIntoView({block:"nearest"})` con margine pari all'altezza della barra): 4 frecce >= 44 × 44 px (Su, Giù, Sinistra, Destra) e "Fatto"; il tavolo mosso ha contorno spesso + etichetta "In spostamento". "Fatto" su punto libero salva una volta + toast Annulla; su occupato "Qui c'è già un altro tavolo", la barra resta; Esc annulla la serie.
 - Sotto 768 niente trascinamento; testo sotto la mappa: "Per spostare un tavolo aprilo e scegli Sposta."
@@ -45,6 +45,7 @@ Stato: **final** (F2, 2026-12-08). Requisiti: AC1-AC28, BR1-BR16, D1-D26 nel bri
 - **Matrimonio esistente (AC28):** Nessuno sposo: sul tavolo "Nessuno seduto" e nessun avviso né comando sugli sposi. Pannello: "Nessuno qui: aggiungi persone." con i posti 1 e 2 "libero" (decisione DES-26: il tavolo ha sempre almeno 2 posti disegnati).
 - **Matrimonio nuovo:** nomi provvisori finché Opzioni è vuota: **"Partner 1"** e **"Partner 2"** (nome, nessun cognome; sostituiti dal nome vero appena scritto); sul pannello righe "1 · Partner 1 [Sposi]", senza "Rimuovi dal tavolo", con "Cambia posto" solo nel tavolo; nella lista il segno "Sposi" e nelle azioni solo ciò che si può fare, con la frase "Gli sposi siedono sempre al loro tavolo." al posto dei comandi mancanti.
 - **"Fai sedere i testimoni qui"** (`WitnessesSwitch`, nel pannello del tavolo degli sposi): interruttore con descrizione viva: "3 testimoni" / "Nessun testimone: segnalo dalla scheda di una persona." / "2 testimoni siedono già ad altri tavoli". Accendendo con testimoni altrove: dialogo "Sposta / Lascia dove sono" (come "Aggiungi un gruppo intero"); spegnendo: toast "I testimoni sono senza tavolo." + Annulla (>= 8 s).
+- **Azioni di massa (AC17):** elimina, assegna, "Segna presenza" e "Crea link per tutti" saltano gli sposi e lo dicono nell'esito: "5 persone aggiornate, 2 sposi saltati" (singolare "1 sposo saltato"); se tutti sono sposi: "Gli sposi non si possono includere: nessuna modifica."
 - Scheda persona: casella "Testimone" (assente per gli sposi: la riga dice "Gli sposi non sono testimoni."); filtro "Testimoni".
 
 ### Creare e modificare (AC9)
@@ -110,6 +111,14 @@ Panel: 1 · Mario Rossi [Cambia posto][Rimuovi]  4 · libero [Aggiungi]
 ```
 
 ## Visual acceptance checks
+Eseguiti in F3 su 2 temi (uno chiaro, uno scuro) a mano; axe nei 12 temi (chiaro/scuro) su Sala, pannello e Cambia posto è dell'e2e (`?vista=sala`), non a occhio.
+- [ ] Griglia 48 × 30: passi interi del riquadro come in tabella, 40 rotondi da 10 posti entrano, nessuna sovrapposizione
+- [ ] Sala aperta da URL `?vista=sala` (anche ricaricando e con Indietro); valore non valido = Elenco
+- [ ] Contorni con `border-input` (mai `border-border`), posti occupati `bg-primary`, tavolo `bg-card`, >= 3:1 misurato in 2 temi
+- [ ] Soglia nomi (lato >= 96 px) e "Mostra nomi" visibile solo dove almeno un tavolo li mostra; assente a < 768
+- [ ] Tavolo degli sposi con almeno 2 posti; 1-2 liberi per gli sposi; nomi provvisori "Partner 1" / "Partner 2"
+- [ ] Annulla verso punto occupato: messaggio "Non posso rimetterlo lì: c'è già un altro tavolo"; ripristino con punto preso: tavolo in "Da posizionare" + messaggio
+- [ ] Azioni di massa: messaggio dei saltati con il numero; "Cambia posto" dalla scheda della persona (Drawer sul telefono, Dialog da 768)
 - [ ] 320, 360, 768, 1024, 1280, 1440: sala intera, nessuno scorrimento orizzontale, tavoli >= 24 px a 320, 40 tavoli leggibili
 - [ ] Prima apertura (sposi da posizionare), 1, 40, 80 tavoli, sala piena, oltre la capienza, "Senza posto", tavoli che si toccano
 - [ ] Trascinamento libero/occupato/Esc; tastiera (Spazio, frecce, Esc); "Sposta" sul telefono con tavolo e focus non coperti
