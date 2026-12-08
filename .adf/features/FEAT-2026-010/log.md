@@ -25,3 +25,10 @@
 - Risposte finali (2026-12-08): "si, siamo tony e jessica" (D23) → collegamento automatico per nome, regola generica senza nomi nel codice; "no tutto uno" (D24) → un solo rilascio; "il resto confermo" (D22, D25, D26). Poi "puoi gia farlo tu perche ti ho detto che siamo tony e jessica" → nessun passaggio manuale se il nome corrisponde a una sola persona.
 - Gate A (via roadmap R-06): brief con AC1-AC28, nessuna domanda aperta. Size L.
 - Correzione dello sviluppatore (2026-12-08): "non fare nulla in automatico [...] non deve essere una 'feature' dell'app.. era una cosa oneshoot". Il collegamento automatico è stato tolto. I matrimoni esistenti non ricevono sposi in automatico (AC28, BR15). Il matrimonio dello sviluppatore viene sistemato con un'operazione una tantum in produzione subito dopo la migrazione, con il suo ok in quel momento e uno script fuori dal repo.
+
+## F2 piano — 2026-12-08
+- architect: plan.md (T1-T17 in 6 step, decisioni P1-P11) e bozza ADR-0005.
+- Sfida: qa-engineer (f2-qa, QA-1..19, 4 bloccanti: tracciare AC28/BR8/BR12/BR15/BR16, corse sulla sovrapposizione, proxy schema vecchio con modi `sala`/`sposi`, contratto del codice vecchio sullo schema nuovo), designer (design.md final, f2-designer DES-25..33: contrasto 3:1 dei contorni con test sui token, misure intere, "Cambia posto" dalla scheda persona), product-owner (f2-product-owner PO-1..6: posti 1-2 del tavolo degli sposi, axe in 12 temi, Guida su neonati e lista vuota).
+- Risposta architect: accolte tutte tranne la parte di QA-4 che chiedeva di servire in CI la versione precedente dell'app (sostituita dal contratto `old-client` via HTTP). Decisioni tecniche: sovrapposizione controllata nell'app sul server, senza guardia nel database; Annulla verso un punto occupato rifiutato; lettura a 3 livelli dello schema; funzioni admin idempotenti; churn dei test in T6 con costante `SPOUSES`.
+- product-owner: brief allineato (AC20, AC28, BR16, D23) in "Allineamenti F2", senza cambiare lo scope di Gate A.
+- Domande aperte per lo sviluppatore: nessuna oltre ai punti critici di Gate B.

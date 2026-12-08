@@ -36,7 +36,12 @@
 5. **Creazione.**
    - I matrimoni nuovi ricevono tavolo e sposi da un trigger su `weddings`.
    - I matrimoni esistenti ricevono solo il tavolo.
-   - Segnare righe esistenti come sposi è un'operazione amministrativa una tantum: funzioni `private.admin_mark_spouse` e `admin_unmark_spouse`, senza grant per i ruoli dell'app. Uno script fuori dalle migrazioni, senza nomi né id reali, le esegue solo con l'OK dello sviluppatore. Nessun riconoscimento automatico per nome.
+   - Segnare righe esistenti come sposi è un'operazione amministrativa una tantum: funzioni `private.admin_mark_spouse` e `admin_unmark_spouse`, idempotenti e senza grant per i ruoli dell'app. Uno script fuori dalle migrazioni, senza nomi né id reali, le esegue solo con l'OK dello sviluppatore. Nessun riconoscimento automatico per nome.
+6. **Sovrapposizioni controllate dall'app, non dal database.**
+   - L'impronta di un tavolo dipende dai gradini del design e, se il tavolo non ha capienza, dalle persone sedute.
+   - Ogni azione di posizione rilegge sul server i tavoli vivi e rifiuta un punto occupato. Anche un Annulla verso un punto ora occupato viene rifiutato. Un ripristino con la posizione presa finisce in "Da posizionare".
+   - Le corse residue tra due partner e i tavoli che crescono si segnalano, ma non si impediscono.
+7. **Lettura per livelli dello schema.** Il codice nuovo legge al livello che trova (`r03`, `m1`, `m2`) e scrive una colonna nuova solo quando il livello la prevede.
 
 ## Alternatives considered
 | Option | Pros | Cons |
@@ -46,6 +51,7 @@
 | Sposi virtuali da `wedding_partners` | Nessuna riga di sistema | Ogni conteggio, SQL compreso, va cambiato; manca una riga per le preferenze alimentari |
 | Guardie che rifiutano senza rifare le RPC | Migrazione più piccola | Il codice vecchio crea link agli sposi e le sue azioni di massa falliscono per intero |
 | Riconoscere gli sposi per nome | Automatico | Doppioni o collegamenti sbagliati; logica permanente per un caso solo (respinta dallo sviluppatore) |
+| Guardia delle sovrapposizioni nel database (trigger con advisory lock per matrimonio) | Nessuna corsa | Gradini e persone sedute ripetuti in SQL; un tavolo che cresce la viola comunque |
 
 ## Consequences
 - **Positive:**
@@ -73,6 +79,7 @@
   - RPC rifatte con selezioni che contengono sposi;
   - funzioni admin non eseguibili da `anon`, `authenticated` e `service_role`;
   - allowlist dell'audit.
-- Accettazione HTTP concorrente: posti contesi, inserimenti paralleli, mai `40P01`.
-- e2e `degraded` (schema vecchio).
+- Accettazione HTTP concorrente: posti contesi, inserimenti paralleli, mai `40P01`; corse di posizione con gli invarianti (`room.concurrency`).
+- Contratto `old-client` con le chiamate esatte della versione precedente.
+- e2e `degraded` con i modi `sala` e `sposi` (schema vecchio): nessuna colonna nuova scritta.
 - Review: ogni migrazione che tocca `guests`, `guest_tables` o `rsvp_*` va controllata contro questo ADR.
