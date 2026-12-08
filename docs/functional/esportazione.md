@@ -4,14 +4,15 @@ Potete scaricare una copia dei vostri dati in qualunque momento: è l'unico modo
 
 ## Cosa scaricate
 
-In **Opzioni > Esporta** trovate quattro pulsanti. Ognuno scarica un file separato, con la data di oggi nel nome.
+In **Opzioni > Esporta** trovate cinque pulsanti. Ognuno scarica un file separato, con la data di oggi nel nome.
 
 | File | Contenuto |
 |---|---|
-| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, Percorso, budget, scenari di data, con la location collegata a ogni data, e gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte. |
+| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, Percorso, budget, scenari di data, con la location collegata a ogni data, gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte, e la lista nozze con i regali ricevuti. |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
 | Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
+| Regali (CSV) | I regali ricevuti non eliminati, uno per riga. Vedi la sezione Regali qui sotto. |
 
 I CSV usano il punto e virgola come separatore e si aprono in Excel o Numbers.
 
@@ -27,7 +28,18 @@ Nel JSON completo gli invitati stanno nelle voci `guests`, con i gruppi in `gues
 
 Il CSV degli invitati usa le stesse colonne dell'importazione: reimportandolo in Invitati ottieni gli stessi dati. Le colonne **presenza** e **preferenze alimentari** vengono ignorate dall'importazione: le risposte si cambiano solo dall'app, quindi reimportare non cambia nessuna risposta. Vedi [Invitati](invitati.md).
 
-**Dati di terzi.** Gli invitati hanno nome, telefono, email e note: sono dati di persone che non usano l'app. Il CSV contiene anche presenze e preferenze alimentari, che possono essere dati sulla salute: custodiscilo con cura. Tenete i file in un posto sicuro e non mandateli a chi non deve vederli. Un file già scaricato non si aggiorna da solo: se poi elimini un invitato definitivamente, la copia che hai scaricato resta sul tuo dispositivo finché non la cancelli tu.
+**Dati di terzi.** Gli invitati hanno nome, telefono, email e note: sono dati di persone che non usano l'app. Anche i regali contengono dati di terzi: nel CSV dei regali ci sono il nome di chi ha regalato, gli importi e le note; nel JSON si aggiunge il nome di chi ha promesso un regalo. Il CSV contiene anche presenze e preferenze alimentari, che possono essere dati sulla salute: custodiscilo con cura. Tenete i file in un posto sicuro e non mandateli a chi non deve vederli. Un file già scaricato non si aggiorna da solo: se poi elimini un invitato definitivamente, la copia che hai scaricato resta sul tuo dispositivo finché non la cancelli tu.
+
+## Regali
+
+Nel JSON completo la lista nozze sta in due voci:
+
+- `giftItems`: le voci della lista. Per ognuna ci sono `id`, `kind` (`item` per un regalo, `fund` per una quota), `name`, `url`, `amountCents` (il prezzo o l'obiettivo in centesimi, o `null`), `notes`, `promised` e `promisedBy`, più `deleted` e `deletedAt`.
+- `giftsReceived`: i regali ricevuti. Per ognuno ci sono `id`, `itemId` (la voce collegata, o `null` per i fuori lista), `giver`, `what`, `amountCents` (in centesimi, o `null`), `receivedOn`, `thankedOn` (la data del ringraziamento, o `null`), `notes`, più `deleted` e `deletedAt`.
+
+Le voci e i regali eliminati ci sono, marcati con `deleted: true`. Se non avete ancora una lista, le due voci ci sono comunque, vuote (`[]`).
+
+Il file **Regali (CSV)** contiene un regalo ricevuto per riga, senza quelli eliminati. Il nome del file è `roadmap2yes-regali-<data>.csv`. Le colonne sono Data, Da chi, Cosa, Importo, Ringraziato il e Note. Per un fuori lista, "Cosa" è il nome della voce, anche se la voce è stata eliminata. Il CSV si apre in Excel o Numbers come gli altri, e non si reimporta da nessuna parte.
 
 ## Location e costi nel file JSON
 
@@ -67,3 +79,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-11-28 | FEAT-2026-005 | PR2: JSON completo con `rsvpSettings` (la scadenza) |
 | 2026-11-29 | FEAT-2026-006 | JSON completo con `pricePerPerson`, `costItems`, `locationEstimate` e `budget.items[].locationOptionId`; `costCents` non più aggiornato; regola di versione (`schemaVersion` resta 1) |
 | 2026-11-29 | FEAT-2026-007 | `costItems`: tipo `per_unit` ("a quantità") con `amountCents` = prezzo unitario; chiave `quantity` su ogni costo (intero o `null`); `schemaVersion` resta 1 |
+| 2026-12-08 | FEAT-2026-009 | JSON completo con `giftItems` e `giftsReceived` (eliminati marcati); quinto file "Regali (CSV)"; "Dati di terzi" con nomi e importi dei regali; `schemaVersion` resta 1 |

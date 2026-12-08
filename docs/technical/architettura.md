@@ -85,7 +85,7 @@ Costruito come budget e Percorso, senza dipendenze nuove. Le regole sui dati per
 | Scritture | `actions.ts`, `tables-actions.ts`, `import-actions.ts` | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota" |
 | Importazione | `import-actions.ts` più `import_guests` | Il file si legge nel browser. La server action rivalida le righe con lo stesso schema e chiama la RPC |
 | Esportazione | `src/domain/guests/csv-export.ts`, `src/features/export` | CSV dei vivi generato nel client; nel JSON completo `guests`, `guestGroups`, `guestTables` |
-| Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sei voci. Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
+| Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sette voci, con Regali (vedi [Lista nozze](#lista-nozze-gifts)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
 
 Limiti per non rompere il rendering e il body delle server action:
 
@@ -94,6 +94,33 @@ Limiti per non rompere il rendering e il body delle server action:
 - `guests_bulk`: 1000 id per chiamata, e il client lavora a lotti; la selezione totale ha un tetto di 5000 id.
 
 Gli errori mostrano codici e messaggi fissi. Né il database né il server restituiscono `message` o `details` di Postgres, perché possono contenere la riga.
+
+## Lista nozze (`gifts`)
+
+Costruito come il modulo invitati: dominio puro, letture e scritture con server action e il database che decide con RLS. Il modello è in [Modello dati](modello-dati.md#lista-nozze-feat-2026-009), le regole di sicurezza in [Sicurezza](sicurezza.md#lista-nozze-feat-2026-009).
+
+| Parte | Dove | Cosa fa |
+|---|---|---|
+| Dominio puro | `src/domain/gifts` | `state.ts` (stato di un regalo), `fund.ts` (progresso di una quota, percentuale per difetto), `summary.ts` (riepilogo, eliminati esclusi), `received.ts` (fuori lista, ordine, da ringraziare, voci idonee), `validation.ts` (limiti e regole usati da zod e dai test), `csv-export.ts`. Nessuna chiamata di rete |
+| Letture | `src/features/gifts/data.ts` | `loadGifts` legge voci e ricevuti, eliminati compresi, con `allPages` e dedup per id, senza tetto. `loadGiverSuggestions` legge i nomi di invitati vivi e gruppi solo con `guests/read`; qualsiasi errore dà `[]`. Tabella assente: `not_migrated` |
+| Scritture | `actions.ts`, `schemas.ts`, `field-labels.ts` | Server action con zod. Modifiche con `versioned()` e `ConflictDialog` (valori leggibili da `field-labels.ts`); `mapGiftsError` traduce i codici stabili in messaggi fissi. "Oggi" da `getNow()` e `todayInRome`; `revalidatePath('/regali')` |
+| Interfaccia | `src/app/(app)/regali/` (`page`, `loading`, `error`), `src/features/gifts/` | `GiftsScreen` con riepilogo, schede "Lista" e "Ricevuti" (due colonne da 1024 px), pannelli, fogli e dialoghi |
+| Esportazione | `src/features/export/data.ts`, `src/domain/gifts/csv-export.ts`, `ExportPanel` | `gatherGifts` legge a pagine; su tabella assente o `42501` dà `[]`. Il CSV dei ricevuti vivi ha il suo pulsante e il nome `roadmap2yes-regali-<data>.csv` |
+| Navigazione | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts` | Settima voce "Regali" (`GIFTS_HREF` = `/regali`), nascosta con `hiddenHrefs` (vedi sotto) |
+
+Regole del modulo:
+
+- **Importi.** Interi in centesimi da 0 a 1e11. Il riepilogo somma in `number`: il massimo è 1.000 × 1e11 = 1e14, sotto 2^53 (P5). Le somme si mostrano solo, non si salvano.
+- **Limiti.** 200 voci vive e 1.000 ricevuti vivi, controllati dall'app con un conteggio prima dell'inserimento (BR8). Il database non li conta: due partner insieme possono superarli di uno, senza danni.
+- **Date.** "Non nel futuro" lo controlla l'app con `getNow()`. Il database controlla solo `thanked_on >= received_on` (P4).
+- **Link.** Il link è testo. Si apre con `<a target="_blank" rel="noopener noreferrer">` e mai con `next/link`, così non c'è prefetch.
+- **Dati di terzi.** Nessun legame con `guests`: "Da chi" è testo libero (BR6). Il Budget non viene toccato (BR7).
+
+**Barra.** `NAV_ITEMS` contiene "Regali" con l'icona `Gift`, tra "Invitati" e "Opzioni". `AppNav({hiddenHrefs})` nasconde le voci senza permesso. `navVisibility(db)` fa due `has_permission` in parallelo (`guests`, `gifts`), ciascuna per sé, con un tempo massimo di 1,5 s. È fail-open: solo un "no" esplicito nasconde una voce (P6). La regola di larghezza della barra (DES-9) è: `li` con `flex-auto min-w-11`, etichetta `whitespace-nowrap`, testo a 11 px sotto 360 px e 12 px da 360 px. A 320 px, nel caso peggiore (Work Sans), le voci occupano circa 315 px; misura da riverificare in F3.
+
+**Compatibilità.** Codice nuovo su schema vecchio: `has_permission('gifts')` è falso, quindi la voce non compare; l'URL diretto mostra `not_migrated`; l'esportazione dà array vuoti. Codice vecchio su schema nuovo: le tabelle e le righe dei permessi vengono ignorate.
+
+**Guida.** Il pulsante Aiuto della pagina deve puntare a `/guida/lista-nozze`. La voce `/regali` in `HELP_PAGES` (`src/components/HelpLink.tsx`) è da aggiungere: To be confirmed in F3.
 
 ## Conferme di presenza (RSVP)
 
@@ -160,3 +187,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-28 | FEAT-2026-005 | PR2: scritture della coppia, scadenza, pagina pubblica chiusa; `writesReady` per lo schema vecchio |
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |
 | 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
+| 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open |

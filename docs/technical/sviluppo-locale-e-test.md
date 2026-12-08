@@ -170,6 +170,17 @@ Dove stanno i test del modulo, per livello:
 - **E2E** (`E2E_PORT=3300 npm run e2e`): `e2e/location-costs.spec.ts` (il flusso completo gira sia su `mobile` a 360 px sia su `desktop`; 320 px solo per il layout). `e2e/degraded.spec.ts` ha la modalità `location` di `startOldSchemaProxy`: `location_estimates` risponde `PGRST205`, la RPC `PGRST202`, e le nuove colonne di `decision_options` mancano. Una sonda con errore diverso (`probeError`) non deve essere presa per "schema vecchio" (QA-1). `e2e/a11y.spec.ts` e `e2e/themes.spec.ts` fanno axe e la prova dei temi, e `e2e/cross-browser.spec.ts` un totale oltre 2^53 in WebKit. I casi del piano di QA (QA-11) sono in `.adf/features/FEAT-2026-006/reviews/f2-qa.md`.
 - **Dati**: solo dati finti. Il seed di prova è in `e2e/support/seed.ts`; nessuna cifra reale.
 
+## Lista nozze (FEAT-2026-009)
+
+- **pgTAP**: `supabase/tests/gifts_model.test.sql` (vincoli, guardie con i quattro codici, ripristino e cambio di voce, audit con le colonne escluse, grant) e `supabase/tests/qa_gifts_security.test.sql` (matrice di sicurezza: `anon`, altro matrimonio, family, planner, sola lettura, partner contro tabelle, colonne e `delete`). Richiedono `npm run db:reset`. Le liste di `core_schema.test.sql` e della matrice in `qa_catalog_matrix.test.sql` includono le due tabelle.
+- **Unit** (`npm test`): `src/domain/gifts/gifts.test.ts` (stati, quota a 0, 99,6 % che resta 99, riepilogo ai limiti, eliminati esclusi, date con orologio iniettato) e `csv-export.test.ts`; `src/domain/export/export.test.ts` (chiavi `giftItems` e `giftsReceived`, CSV senza eliminati) e `src/features/export/ExportPanel.test.tsx` (quinto pulsante). Componenti in `src/features/gifts/` (`items.test.tsx`, `received.test.tsx`, `screen.test.tsx`), con Annulla visibile a 7,9 secondi con timer finti. `src/components/HelpLink.test.tsx` controlla la mappa del pulsante Aiuto: dopo l'aggiunta di `/regali` va rieseguito.
+- **Integration** (`npm run test:integration`, con lo stack locale): `tests/integration/gifts.data.test.ts` (paginazione con oltre 1.000 righe, conflitti, guardie mappate) e `gifts.actions.test.ts` (azioni, limiti, data futura rifiutata con orologio iniettato). Esportazione in `export.data.test.ts`.
+- **Acceptance** (dopo `npm run build`): `tests/acceptance/gifts.test.ts`, in preparazione con il QA. Copre le scritture concorrenti via HTTP e le regole RLS via API con `anon` rifiutato. To be confirmed: il file non è ancora nel repository.
+- **E2E** (`E2E_PORT=3300 npm run e2e`): `e2e/regali.mobile.spec.ts` (flusso completo a 360 px), `e2e/regali.desktop.spec.ts` (due colonne, conflitto, quota) e `e2e/regali.time.spec.ts` (data predefinita e futura). Il file `*.time.spec.ts` gira nel progetto `time`, con `E2E_CLOCK=1`. `e2e/invitati.nav.spec.ts` dovrà controllare la barra a 320, 360 e 375 px con sette voci. To be confirmed: i file e2e sono in preparazione con il QA.
+- **Server degradato**: `e2e/degraded.spec.ts` riusa `startOldSchemaProxy` in modalità gifts, con le tabelle nuove assenti: la voce "Regali" non compare, la pagina dà il messaggio `not_migrated` e l'esportazione dà array vuoti. To be confirmed: la modalità gifts non è ancora in `e2e/support/stub-supabase.ts`.
+- **Dati**: solo dati finti. Nomi di prova come "Anna" o "Luca", nessun nome reale, nessun link di negozi reali. Il seed di prova dei regali è da definire con il QA, in `e2e/support/seed.ts`.
+- **Guida**: `docs/functional/lista-nozze.md` è letta dai test dei documenti. Il testo della pagina non contiene riferimenti a `docs/technical` né link fuori dalla cartella.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -196,3 +207,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-11-24 | FEAT-2026-001 | Prima stesura: suite, progetti e2e, matrice dei temi, limiti noti (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |
 | 2026-11-25 | FEAT-2026-003 | Test del modulo invitati per livello, seed finto e helper e2e |
+| 2026-12-08 | FEAT-2026-009 | Lista nozze: pgTAP di contratto e sicurezza, unit, integration, acceptance ed e2e previsti; modalità gifts del server degradato; `HelpLink` da aggiornare per `/regali` |

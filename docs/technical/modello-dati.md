@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è in dieci migrazioni additive in `supabase/migrations/`:
+Il modello è in undici migrazioni additive in `supabase/migrations/`:
 
 | File | Contenuto |
 |---|---|
@@ -14,6 +14,7 @@ Il modello è in dieci migrazioni additive in `supabase/migrations/`:
 | `20261204100000_rsvp_couple.sql` | Risposte della coppia, annulla con ripristino d'origine, scadenza delle risposte, chiusura della pagina pubblica (FEAT-2026-005, R-07) |
 | `20261205100000_location_costs.sql` | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08) |
 | `20261206100000_location_costs_per_unit.sql` | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09) |
+| `20261207100000_gifts.sql` | Lista nozze: tabelle `gift_items` e `gifts_received`, area `gifts`, guardie e audit senza dati di terzi (FEAT-2026-009, R-05) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -251,6 +252,64 @@ Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È e
 | `location_not_chosen` | Collegamento non possibile, sempre uguale | `budget_item_guard_location` |
 | `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location | Indice unico parziale |
 
+## Lista nozze (FEAT-2026-009)
+
+Migrazione `supabase/migrations/20261207100000_gifts.sql`, **additiva**: due tabelle nuove, l'area `gifts` e le funzioni guardia. Nessuna tabella esistente viene toccata. Le regole di dato e di sicurezza sono in [Sicurezza](sicurezza.md#lista-nozze-feat-2026-009).
+
+### `gift_items` (voci)
+
+| Colonna | Regola |
+|---|---|
+| `kind` | `item` (regalo) o `fund` (quota). `check` |
+| `name` | 1-80 caratteri dopo il trim |
+| `url` | null oppure fino a 2000 caratteri con `~* '^https?://\S+$'`: senza distinzione di maiuscole come da RFC 3986 (P9) |
+| `amount_cents` | `bigint` null, 0..1e11: prezzo per `item`, obiettivo per `fund` |
+| `notes` | fino a 500 caratteri |
+| `promised`, `promised_by` | `promised` default `false`; `promised_by` null oppure 1-120 caratteri |
+
+Check di tabella: `kind = 'item' or not promised` (una quota non si promette) e `promised or promised_by is null`. Colonne standard: `deleted_at`/`deleted_by`, `version`, `created_*`, `updated_*`; `unique (id, wedding_id)`.
+
+### `gifts_received` (regali ricevuti)
+
+| Colonna | Regola |
+|---|---|
+| `item_id` | null oppure chiave composta `(item_id, wedding_id)` verso `gift_items`: un altro matrimonio è impossibile |
+| `giver` | 1-120 caratteri dopo il trim |
+| `what` | null oppure 1-80 caratteri |
+| `amount_cents` | `bigint` null, 1..1e11 |
+| `received_on` | `date` obbligatoria |
+| `thanked_on` | `date` null, con check `thanked_on >= received_on` |
+| `notes` | fino a 500 caratteri |
+
+Check di tabella: `(item_id is null) = (what is not null)`: un fuori lista ha "Cosa", un regalo dalla lista no. Colonne standard come sopra; indici su `wedding_id` e `item_id`.
+
+### Trigger e audit
+
+- Su entrambe: impostazione delle colonne di audit, `bump_version`, `guard_row`, soft delete (riuso di `guests_stamp_soft_delete`, il cui corpo è generico).
+- `audit_row` esclude i campi personali: `name`, `url`, `notes`, `promised_by` per `gift_items`; `giver`, `what`, `notes` per `gifts_received`. Vedi [Sicurezza](sicurezza.md#lista-nozze-feat-2026-009).
+
+### Guardie tra tabelle
+
+Le regole che coinvolgono due righe sono in due funzioni `SECURITY DEFINER`, con `search_path` fissato. Bloccano la voce con `FOR UPDATE`, così due scritture concorrenti si mettono in fila invece di creare due ricevuti vivi.
+
+| Codice | Quando | Dove |
+|---|---|---|
+| `item_deleted` | Collegamento a una voce eliminata, nuovo o cambiato | `gifts_received` (insert/update) |
+| `amount_required` | Quota senza importo su un ricevuto vivo | `gifts_received` |
+| `item_already_received` | Un secondo ricevuto vivo su un regalo (inserimento, cambio di voce o ripristino) | `gifts_received` |
+| `kind_locked` | Cambio di `kind` con ricevuti vivi collegati | `gift_items` (`BEFORE UPDATE OF kind`) |
+
+Tutti sono `P0001` con codice stabile nel messaggio; il messaggio non contiene valori. I check di colonna rispondono `23514`. Un ricevuto di una voce eliminata resta modificabile e ripristinabile (BR4). Il ripristino passa dalle stesse regole: un ricevuto senza importo, su una voce diventata quota, non si ripristina (`amount_required`).
+
+Le funzioni guardia non sono eseguibili da `public`, `anon` né `authenticated` (`revoke all`).
+
+### Area `gifts` e permessi
+
+- `private.role_permissions`: `('partner', 'gifts', 'read')` e `('partner', 'gifts', 'write')`. Nessuna riga `delete` (D11).
+- RLS: `select` con `gifts/read`, `insert` e `update` con `gifts/write`. **Nessuna** policy e **nessun** grant di `delete`, nessun grant per `anon`.
+- Grant di colonna: `insert` su `wedding_id`, `kind`, `name`, `url`, `amount_cents`, `notes`, `promised`, `promised_by` per le voci; `item_id`, `giver`, `what`, `amount_cents`, `received_on`, `thanked_on`, `notes` per i ricevuti. `update` sulle stesse colonne senza `wedding_id`, più `deleted_at`.
+- Scritture dirette dall'app con il JWT dell'utente, senza RPC (P1).
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -270,6 +329,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `budget_versions` | Nessuna | Append-only |
 | `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT` | `move_budget_items` per spostare le voci |
 | `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo`, `import_guests`, `undo_guest_import` |
+| `gift_items`, `gifts_received` | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write` | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger) |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
@@ -293,3 +353,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-28 | FEAT-2026-005 | PR2: tabella `rsvp_settings`; RPC della coppia (risposta, Segna presenza, Annulla, scadenza, avviso data); `rsvp_status`, `rsvp_page`, `rsvp_submit` con le nuove chiavi; flag di ripristino (ADR-0004) |
 | 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |
 | 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |
+| 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12) |

@@ -295,6 +295,20 @@ I costi e il numero per le stime seguono le regole delle decisioni. La voce del 
 - **Storico e audit.** Lo storico di una scelta registra solo i nomi dei campi (`per_person_prices`, `cost_items`), mai importi o nomi di costi. `location_estimates` è in audit per intero, perché contiene solo numeri e nessun dato personale. Il totale non si salva in nessuna tabella e non si scrive nell'audit.
 - **Conversione.** `convert_cost_cents()` accende `r2y.cost_convert` solo dentro la propria transazione e lo spegne prima di uscire. Lo storico tace mentre è acceso e nessun altro percorso lo imposta.
 
+## Lista nozze (FEAT-2026-009)
+
+La lista nozze contiene nomi di chi regala e importi: sono dati di terzi, come gli invitati, ma senza dati sanitari. Le regole sono quelle dell'[ADR-0002](../adr/0002-dati-personali-invitati.md), applicate con la stessa forma. Non serve un ADR nuovo (P7).
+
+- **Solo RLS.** Area `gifts` in `private.role_permissions`, solo per `partner`, con `read` e `write`. Nessun `delete`: anche il partner non elimina per sempre (D11). Famiglia, planner, `anon` e altri matrimoni non hanno righe né grant. Nessuna RPC pubblica.
+- **Nessun `DELETE`.** Né grant né policy di cancellazione: le voci e i ricevuti si eliminano in modo logico con `deleted_at`, e si ripristinano con Annulla.
+- **Guardie con codici stabili.** Le regole tra le due tabelle sono in due funzioni `SECURITY DEFINER` con `search_path` fissato, eseguibili da nessun ruolo API (`revoke all` per `public`, `anon` e `authenticated`). Gli errori sono `P0001` con codice stabile (`item_deleted`, `amount_required`, `item_already_received`, `kind_locked`), mai un valore. Il negato dà `42501`.
+- **Audit senza dati personali.** `audit_row` esclude `name`, `url`, `notes` e `promised_by` delle voci, e `giver`, `what` e `notes` dei ricevuti. Il registro dice chi, quando e l'operazione. Una allowlist pgTAP fallisce se compare una colonna nuova non classificata.
+- **Nessun dato verso la pagina pubblica.** La lista non entra nella pagina pubblica di R-04 e non è leggibile da `anon`.
+- **Nessuna richiesta verso i link.** Il link inserito è solo testo. Si apre con `<a target="_blank" rel="noopener noreferrer">` e non con `next/link`, quindi niente prefetch. Il server non fa richieste verso l'indirizzo (né anteprime, né controlli).
+- **Nessun valore nei log.** Le server action restituiscono codici e messaggi fissi, come per gli invitati; `mapGiftsError` non mostra mai `message` o `details` di Postgres.
+- **Dati di terzi nell'esportazione.** Il JSON e il CSV dei regali contengono nomi e importi; l'avviso è in [Esportazione](../functional/esportazione.md). Un file già scaricato resta sul dispositivo finché non lo cancellate.
+- **Residuo.** Chi regala è testo libero, senza legame con gli invitati: un invitato rinominato o eliminato non cambia i regali (BR6).
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -316,3 +330,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte della coppia solo da RPC; eccezione D7 per il ripristino dell'origine (ADR-0004); dati sanitari fuori da audit e log |
 | 2026-11-28 | FEAT-2026-004 | Pagina pubblica RSVP (ADR-0003): token derivato, quinto ambito della chiave segreta, limiti, intestazioni per tipo di pagina, residui REV-114..126; `RSVP_LINK_SECRET` tra i segreti |
 | 2026-11-29 | FEAT-2026-006 | Costi delle location: RLS su `decisions` e `budget`, errore uniforme `location_not_chosen`, conteggi solo aggregati, `private.cost_items_ok` come unica funzione `private` eseguibile dai ruoli API, storico con soli nomi di campo |
+| 2026-12-08 | FEAT-2026-009 | Lista nozze: area `gifts` solo per il partner, nessun `DELETE` né `anon`, guardie `SECURITY DEFINER` senza esecuzione per i ruoli API, audit senza nomi, link, note e "Da chi" |
