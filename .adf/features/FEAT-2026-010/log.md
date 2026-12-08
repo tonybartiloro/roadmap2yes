@@ -36,3 +36,32 @@
 
 ## F3 costruzione — 2026-12-08
 - S1 (T1 d281cb0, T3 dd5abba + cc7ae9f, T2 3df330c + 209d981 + 872755b): design allineato; dominio puro (griglia 48 × 30, ingombri, posti, sposi, neonati con posto); M1 con 125 pgTAP. Review code-1 (REV-1..11) e security-1 (SEC-1..7) chiuse in 2 giri: tolto `begin`/`commit` esplicito (prova con `db push` locale che il file è atomico), ordine dei lock persone→tavoli, `lock_timeout` 5 s. Restano tracciati: retry 40P01 (T7), pre-lock nelle RPC bulk (T5), testi sui neonati (T8/T10/T11/T13). Produzione: 0 righe in `guest_tables` (conteggio in sola lettura). I 7 test di integrazione falliti localmente erano Mailpit spento.
+
+## T5 (M2) — rotture attese in `npm run db:test` (per T4 e T6)
+M2 applicata con `db reset`; `sposi.test.sql` (146) e `sala_posti.test.sql` (126) verdi. Ogni matrimonio nuovo ha ora 1 tavolo e 2 sposi (2 persone `yes`, 2 posti), quindi i conteggi dei file vecchi salgono. Elenco prima di T4/T6 (nessun file toccato tranne `sala_posti.test.sql`, mio: firma di `guests_first_free_seat` a 4 argomenti).
+
+**Oracoli (T4):**
+- `core_schema` test 2 (allowlist EXECUTE: manca `set_seat_witnesses(uuid,boolean,uuid[])`), 12 (grant UPDATE: `guest_tables.seat_witnesses`, `guests.witness`), 13 (grant INSERT: `guests.witness`).
+- `guests_model` test 144 (allowlist audit di `guests`: `spouse`, `witness`) e 146 (di `guest_tables`: `spouses`, `seat_witnesses`).
+- `qa_catalog_matrix` test 3 (voce di matrice per `set_seat_witnesses`), 8 (INSERT `guests.witness`), 9 (UPDATE `guest_tables.seat_witnesses`, `guests.witness`).
+- `tests/acceptance/support/matrix.ts`: stesse voci (non eseguito).
+
+**Churn dei conteggi (T6), tutti per "il matrimonio nuovo ha già 2 sposi `yes` e 1 tavolo":**
+- `guests_import` (intero file, 78 test non eseguiti): riga 13 fa un UPDATE di massa su tutte le persone, anche gli sposi: `spouse_locked`. Va limitato alle persone del test (o usare `existingWedding()`).
+- `guests_rls` 33 ("other wedding: sees its own guest only", 3 invece di 1) e 38 (5 invece di 3).
+- `location_costs` 196 (conteggi per categoria: +2 adulti, +2 sì), 202 (ora 3 chiavi: `guestList`, `spouses`, `yes`), 203 e 204 (W2: 702 adulti, 352 sì), 205 (W1: 5 invece di 3).
+- `qa_location_costs_security` 108-110 (conteggi di un matrimonio: +2 adulti, +2 sì), 119 (tre chiavi).
+- `qa_cross_wedding` (intero file, 441 test non eseguiti): `qx_fill` riga 43 inserisce una risposta `yes` per ogni persona e trova già quelle degli sposi (`rsvp_responses_pkey`). Va escluso `spouse is not null`.
+- `rsvp_couple` 31 ("every refusal wrote nothing", 2 invece di 0): le 2 risposte degli sposi.
+- `rsvp_lifecycle` 66 ("the answers are kept", 3 invece di 1).
+- `rsvp_public` 44 e 101 ("wrote nothing" / "W2 untouched": 2 invece di 0).
+- `rsvp_rls` 28 ("partner reads the answers of W1", 3 invece di 1).
+Non eseguiti qui: integrazione e accettazione (stessa causa attesa: conteggi, `qx_fill`-simili, `SPOUSES`).
+
+**Scelte di M2 che T4/T6/T7/T12 devono conoscere:**
+- Le guardie valgono anche per il proprietario del DB (nessun bypass per `postgres`): chi fa manutenzione su tutte le persone di un matrimonio nuovo deve escludere `spouse is not null`.
+- Flag locali alla transazione, rimessi a `off` dalle funzioni: `r2y.spouse_admin` (tutto, e `version`/`updated_*` non si muovono, anche per `rsvp_links`/`rsvp_responses`), `r2y.spouse_sync` (solo nomi, senza versione). `private.bump_version()` (core) e `bump_version_except()` ora lo rispettano.
+- Codici nuovi: `spouse_locked` (anche gruppo, categoria, testimone, nome), `spouses_table_locked`, `spouse_presence_locked`, `not_spouses_table`, `spouse_slot_taken`, `already_spouse`, `guest_not_found`, `guest_deleted`, `invalid_slot` (admin).
+- `admin_mark_spouse(p_guest, p_slot, p_wedding default null)`: terzo parametro opzionale (rifiuta la persona di un altro matrimonio). `previous` ha id e valori strutturali (risposta: stato, origine, data; mai preferenze).
+- `set_seat_witnesses` restituisce `previous` nella forma di `guests_bulk_undo` (op `assign_table`, con `seat`) e `previousOn`; per rimettere la scelta si scrive la colonna `seat_witnesses` (non versionata).
+- `guests_bulk`/`guests_bulk_undo` hanno la chiave `skipped`; `location_estimate_counts` la chiave `spouses`.

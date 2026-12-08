@@ -244,7 +244,7 @@ select ok(has_function_privilege('authenticated', 'public.guests_set_seat(uuid, 
 select ok(has_function_privilege('authenticated', 'public.guests_restore_seats(jsonb)', 'execute'), 'authenticated can execute guests_restore_seats');
 select ok(not has_function_privilege('authenticated', 'private.guests_a_seat()', 'execute'), 'the seat trigger function is not executable by the app');
 select ok(not has_function_privilege('authenticated', 'private.bump_version_except()', 'execute'), 'bump_version_except is not executable by the app');
-select ok(not has_function_privilege('authenticated', 'private.guests_first_free_seat(uuid, uuid, integer)', 'execute'), 'the seat helper is not executable by the app');
+select ok(not has_function_privilege('authenticated', 'private.guests_first_free_seat(uuid, uuid, integer, integer)', 'execute'), 'the seat helper is not executable by the app');
 select ok(not has_function_privilege('service_role', 'private.guests_a_seat()', 'execute'), 'the seat trigger function is not executable by service_role');
 
 -- A person of another wedding and a reader are not served (RLS applies: INVOKER).
