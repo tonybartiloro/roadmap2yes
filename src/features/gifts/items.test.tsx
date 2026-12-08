@@ -476,6 +476,11 @@ describe("AC5 Quota", () => {
     expect(screen.queryByText(/Quota ·/)).toBeNull();
   });
 
+  it("AC4: a Regalo with a price shows it after a spaced dot", () => {
+    renderPanel({ items: [item({ amountCents: 9500 })] });
+    expect(screen.getByText(/^Regalo · €\s?95(,00)?$/)).toBeVisible();
+  });
+
   it("AC5: nothing yet says so", () => {
     renderPanel({ items: [fund(300000)] });
     expect(screen.getByText("Nessun contributo ancora")).toBeVisible();
