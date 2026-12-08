@@ -4,7 +4,7 @@
 -- the admin functions (BR15, QA-6) and the audit (AC27). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(146);
+select plan(158);
 
 -- An "existing" wedding as the migration leaves it: the table, no spouse.
 create function tests.mk_existing(p uuid) returns void language plpgsql as $$
@@ -362,6 +362,43 @@ select is((select count(*)::int from public.rsvp_links where guest_id = 'f000000
 -- the flags do not outlive the call (6)
 select is(coalesce(current_setting('r2y.spouse_admin', true), 'off'), 'off', 'QA-6/6: r2y.spouse_admin is off after the admin calls');
 select throws_ok($$update public.guests set deleted_at = now() where id = (select id from public.guests where wedding_id = 'd0000000-0000-4000-8000-000000000003' and spouse = 'A')$$, 'P0001', 'spouse_locked', 'QA-6/6: a spouse is protected again right after (same session)');
+
+-- ===== SEC-8: an app role cannot unlock the guards with the flags =================================
+select tests.login(:'w1_founder'::uuid);
+select set_config('r2y.spouse_admin', 'on', true);
+select set_config('r2y.spouse_sync', 'on', true);
+select throws_ok(format($$update public.guests set first_name = 'Hack' where id = %L$$, :'sa1'), 'P0001', 'spouse_locked', 'SEC-8: as authenticated, setting the flags does not allow a name change');
+select throws_ok(format($$update public.guests set category = 'child' where id = %L$$, :'sa1'), 'P0001', 'spouse_locked', 'SEC-8: ... nor any other change of a spouse');
+select throws_ok(format($$update public.rsvp_responses set status = 'no' where id = %L$$, :'sa1'), '42501', null, 'SEC-8: ... and the answer of a spouse stays out of reach');
+:su
+select set_config('r2y.spouse_admin', 'off', true);
+select set_config('r2y.spouse_sync', 'off', true);
+
+-- ===== SEC-10: a spouse is never "Da rimandare" ====================================================
+select tests.make_user('sp.w0@example.test', true, 'sposo') as u0 \gset
+insert into public.memberships (wedding_id, user_id, role, partner_slot) values ('d0000000-0000-4000-8000-000000000001', :'u0'::uuid, 'partner', 'A');
+insert into public.rsvp_link_people (link_id, guest_id, wedding_id) values ('c0000000-0000-4000-8000-000000000015', 'f0000000-0000-4000-8000-000000000005', 'd0000000-0000-4000-8000-000000000001');
+update public.rsvp_links set revoked_at = now() where id = 'c0000000-0000-4000-8000-000000000015';
+select tests.login(:'u0'::uuid);
+select public.rsvp_status() -> 'resend_guest_ids' as r \gset resend0_
+:su
+select is((:'resend0_r'::jsonb) ? 'f0000000-0000-4000-8000-000000000005' or (:'resend0_r'::jsonb) @> '["f0000000-0000-4000-8000-000000000005"]'::jsonb, true, 'SEC-10 control: before the mark, the person with a dead link in a snapshot is "Da rimandare"');
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A');
+select tests.login(:'u0'::uuid);
+select public.rsvp_status() -> 'resend_guest_ids' as r \gset resend1_
+:su
+select is((:'resend1_r'::jsonb) @> '["f0000000-0000-4000-8000-000000000005"]'::jsonb, false, 'SEC-10: after admin_mark_spouse the spouse is not in resend_guest_ids (old snapshot row kept)');
+select is((select count(*)::int from public.rsvp_link_people where guest_id = 'f0000000-0000-4000-8000-000000000005'), 1, 'SEC-10: the snapshot itself is untouched (round trip stays exact)');
+
+-- ===== SEC-9: a bad seat in `previous` is invalid_previous =========================================
+select tests.login(:'w1_founder'::uuid);
+select throws_ok($$select public.guests_restore_seats('[{"id":"f1000000-0000-4000-8000-000000000001","table_id":"b4000000-0000-4000-8000-000000000001","seat":0}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: guests_restore_seats refuses seat 0');
+select throws_ok($$select public.guests_restore_seats('[{"id":"f1000000-0000-4000-8000-000000000001","table_id":"b4000000-0000-4000-8000-000000000001","seat":-3}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... a negative seat');
+select throws_ok($$select public.guests_restore_seats('[{"id":"f1000000-0000-4000-8000-000000000001","table_id":"b4000000-0000-4000-8000-000000000001","seat":99999999999}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... an out-of-range number');
+select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000001","op":"assign_table","table_id":"b4000000-0000-4000-8000-000000000001","seat":0}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: guests_bulk_undo refuses seat 0');
+select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000001","op":"assign_table","table_id":"b4000000-0000-4000-8000-000000000001","seat":1000}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... seat 1000');
+select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000001","op":"assign_table","table_id":"b4000000-0000-4000-8000-000000000001","seat":99999999999}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... an out-of-range number');
+:su
 
 -- ===== Audit (AC27): structural columns in, no names, notes or preferences ========================
 select is((select count(*)::int from public.audit_log where table_name in ('guests', 'guest_tables', 'rsvp_responses')

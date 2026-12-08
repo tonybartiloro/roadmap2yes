@@ -384,7 +384,9 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
   if p_previous is null or jsonb_typeof(p_previous) <> 'array' or jsonb_array_length(p_previous) > 1000
-     or exists (select 1 from jsonb_array_elements(p_previous) x where jsonb_typeof(x) <> 'object') then
+     or exists (select 1 from jsonb_array_elements(p_previous) x
+                where jsonb_typeof(x) <> 'object'
+                   or coalesce(x ->> 'seat', '') !~ '^([1-9][0-9]{0,2})?$') then -- a seat is 1..999 or absent
     raise exception 'invalid_previous' using errcode = 'P0001';
   end if;
   begin

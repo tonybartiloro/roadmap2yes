@@ -53,7 +53,8 @@ set search_path = pg_catalog, pg_temp
 as $$
 begin
   -- A spouse admin operation (r2y.spouse_admin) is a data operation, not an edit: nothing moves.
-  if coalesce(current_setting('r2y.spouse_admin', true), '') = 'on' then
+  -- (the flag counts only when the writer is not an app role: SEC-8)
+  if coalesce(current_setting('r2y.spouse_admin', true), '') = 'on' and current_user not in ('anon', 'authenticated') then
     new.version := old.version;
     new.updated_at := old.updated_at;
     new.updated_by := old.updated_by;
@@ -79,8 +80,9 @@ declare
   v_only_excluded boolean := false;
 begin
   -- Admin operations and the names copied from Opzioni (r2y.spouse_sync) never bump (no user conflict).
-  if coalesce(current_setting('r2y.spouse_admin', true), '') = 'on'
-     or coalesce(current_setting('r2y.spouse_sync', true), '') = 'on' then
+  if (coalesce(current_setting('r2y.spouse_admin', true), '') = 'on'
+      or coalesce(current_setting('r2y.spouse_sync', true), '') = 'on')
+     and current_user not in ('anon', 'authenticated') then
     new.version := old.version;
     new.updated_at := old.updated_at;
     new.updated_by := old.updated_by;
@@ -249,8 +251,10 @@ language plpgsql
 set search_path = pg_catalog, pg_temp
 as $$
 declare
-  v_admin boolean := coalesce(current_setting('r2y.spouse_admin', true), '') = 'on';
-  v_sync boolean := coalesce(current_setting('r2y.spouse_sync', true), '') = 'on';
+  -- the flags count only when the writer is not an app role (inside the DEFINER functions the
+  -- current_user is the owner; a direct write by an app role cannot unlock the guard: SEC-8)
+  v_admin boolean := coalesce(current_setting('r2y.spouse_admin', true), '') = 'on' and current_user not in ('anon', 'authenticated');
+  v_sync boolean := coalesce(current_setting('r2y.spouse_sync', true), '') = 'on' and current_user not in ('anon', 'authenticated');
 begin
   if v_admin then
     return case when tg_op = 'DELETE' then old else new end;
@@ -290,7 +294,7 @@ as $$
 declare
   v_id uuid := case when tg_op = 'DELETE' then old.id else new.id end;
 begin
-  if coalesce(current_setting('r2y.spouse_admin', true), '') = 'on' then
+  if coalesce(current_setting('r2y.spouse_admin', true), '') = 'on' and current_user not in ('anon', 'authenticated') then
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   if (case when tg_op = 'DELETE' then true else new.status <> 'yes' end)
@@ -532,6 +536,7 @@ begin
        where jsonb_typeof(x) <> 'object'
           or (x ->> 'op') is null
           or (x ->> 'op') not in ('assign_group', 'assign_table', 'delete', 'restore')
+          or coalesce(x ->> 'seat', '') !~ '^([1-9][0-9]{0,2})?$' -- a seat is 1..999 or absent
      ) then
     raise exception 'invalid_previous' using errcode = 'P0001';
   end if;
@@ -896,6 +901,57 @@ begin
   end;
   perform set_config('r2y.rsvp_restore', 'off', true);
   return jsonb_build_object('restored', v_restored, 'left', v_left);
+end;
+$$;
+
+-- rsvp_status (from 20261204100000_rsvp_couple.sql): `resend_guest_ids` never lists a spouse (SEC-10): a
+-- person marked as spouse keeps an old "Condiviso" snapshot row, but is no recipient any more.
+create or replace function public.rsvp_status(p_now timestamptz default null)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_wedding uuid := private.current_wedding_id();
+  v_now timestamptz := coalesce(p_now, now());
+  v_result jsonb;
+begin
+  if auth.uid() is null or v_wedding is null or not public.has_permission(v_wedding, 'guests', 'read') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  with cover as materialized (select c.link_id, c.guest_id from private.rsvp_cover(v_wedding, null, v_now) c)
+  select jsonb_build_object(
+    'expires_on', private.rsvp_expires_on(v_wedding),
+    'links', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', l.id, 'group_id', l.group_id, 'guest_id', l.guest_id,
+        'working', exists (select 1 from cover c where c.link_id = l.id),
+        'revoked_at', l.revoked_at, 'shared_at', l.shared_at, 'created_at', l.created_at)
+        order by l.created_at, l.id)
+      from public.rsvp_links l where l.wedding_id = v_wedding), '[]'::jsonb),
+    'resend_guest_ids', coalesce((
+      select jsonb_agg(x.guest_id order by x.guest_id)
+      from (
+        select distinct p.guest_id
+        from public.rsvp_link_people p
+        join public.guests g on g.id = p.guest_id and g.wedding_id = p.wedding_id and g.deleted_at is null
+          and g.spouse is null
+        where p.wedding_id = v_wedding
+          and not exists (select 1 from cover c where c.guest_id = p.guest_id)
+      ) x), '[]'::jsonb),
+    'responses_until', (select s.responses_until from public.rsvp_settings s where s.wedding_id = v_wedding),
+    'deadline_closed', private.rsvp_deadline_closed(v_wedding, v_now),
+    'deadline_version', coalesce((select s.deadline_version from public.rsvp_settings s where s.wedding_id = v_wedding), 0),
+    'wedding_date', (select sc.date_from from public.decisions d
+                     join public.date_scenarios sc on sc.option_id = d.chosen_option_id and sc.wedding_id = d.wedding_id
+                     where d.wedding_id = v_wedding and d.key = 'date' and d.status = 'taken'),
+    'date_chosen_at', (select d.chosen_at from public.decisions d
+                       where d.wedding_id = v_wedding and d.key = 'date' and d.status = 'taken'),
+    'date_notice_dismissed_for', (select s.date_notice_dismissed_for from public.rsvp_settings s where s.wedding_id = v_wedding))
+  into v_result;
+  return v_result;
 end;
 $$;
 
