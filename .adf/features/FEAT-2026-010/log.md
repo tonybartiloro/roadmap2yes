@@ -35,3 +35,4 @@
 - Gate B (2026-12-08): lo sviluppatore approva l'architettura ("Si"), con P2 griglia 48 × 30 fissata nel check, P6 matrimoni esistenti con il solo tavolo degli sposi, operazione una tantum solo con il suo OK al momento. Aggiornamenti dopo ogni step senza pause.
 
 ## F3 costruzione — 2026-12-08
+- S1 (T1 d281cb0, T3 dd5abba + cc7ae9f, T2 3df330c + 209d981 + 872755b): design allineato; dominio puro (griglia 48 × 30, ingombri, posti, sposi, neonati con posto); M1 con 125 pgTAP. Review code-1 (REV-1..11) e security-1 (SEC-1..7) chiuse in 2 giri: tolto `begin`/`commit` esplicito (prova con `db push` locale che il file è atomico), ordine dei lock persone→tavoli, `lock_timeout` 5 s. Restano tracciati: retry 40P01 (T7), pre-lock nelle RPC bulk (T5), testi sui neonati (T8/T10/T11/T13). Produzione: 0 righe in `guest_tables` (conteggio in sola lettura). I 7 test di integrazione falliti localmente erano Mailpit spento.
