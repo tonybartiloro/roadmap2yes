@@ -68,6 +68,12 @@ export interface ExportGuest {
   readonly notes: string | null;
   readonly groupId: string | null;
   readonly tableId: string | null;
+  /** Seat number at the table, or `null` (AC14); `null` on the old schema. */
+  readonly seat: number | null;
+  /** "Testimone" mark; `false` on the old schema. */
+  readonly witness: boolean;
+  /** `A` or `B` for a spouse, `null` for everyone else (and on the old schema). */
+  readonly spouse: "A" | "B" | null;
   readonly deleted: boolean;
   readonly deletedAt: string | null;
 }
@@ -83,6 +89,15 @@ export interface ExportGuestTable {
   readonly id: string;
   readonly name: string;
   readonly capacity: number | null;
+  /** `round`, `rect` or `rect_v` (AC14); `round` on the old schema. */
+  readonly shape: "round" | "rect" | "rect_v";
+  /** Position on the room grid, `null` = not placed. */
+  readonly posX: number | null;
+  readonly posY: number | null;
+  /** True only for the spouses' table. */
+  readonly spouses: boolean;
+  /** "Fai sedere i testimoni qui". */
+  readonly seatWitnesses: boolean;
   readonly deleted: boolean;
   readonly deletedAt: string | null;
 }

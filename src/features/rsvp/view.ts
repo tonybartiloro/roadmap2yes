@@ -1,4 +1,5 @@
 import { MONTHS_LONG, formatLongDate } from "@/components/format";
+import { guestsBesidesSpouses } from "@/domain/guests";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { GroupView, GuestView } from "@/features/guests/data";
 import { withArticle } from "./public/format";
@@ -105,7 +106,8 @@ export function recipientsOf(
   guests: readonly GuestView[],
   groups: readonly GroupView[],
 ): Recipient[] {
-  const live = guests.filter((g) => g.deletedAt === null);
+  // The spouses have no link and are not in the queue (AC17): they are nobody's recipient.
+  const live = guestsBesidesSpouses(guests);
   const groupById = new Map(groups.filter((g) => g.deletedAt === null).map((g) => [g.id, g]));
   const together = new Map<string, string[]>();
   const alone: Recipient[] = [];

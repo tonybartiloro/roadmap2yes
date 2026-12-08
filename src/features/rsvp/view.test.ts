@@ -91,6 +91,12 @@ describe("recipientsOf", () => {
     );
     expect(out.map((r) => [r.kind, r.id])).toEqual([["guest", "a"]]);
   });
+  it("the spouses are nobody's recipient: no link, not in the queue (AC17)", () => {
+    const spouse = { ...guest("s", null), spouse: "A" } as GuestView;
+    const out = recipientsOf([spouse, guest("a", null)], []);
+    expect(out.map((r) => r.id)).toEqual(["a"]);
+    expect(createAllTargets(out, snap(), NOW).recipients.map((r) => r.id)).toEqual(["a"]);
+  });
   it("treats a group without rsvpMode as together", () => {
     const g = { id: "g1", name: "G", deletedAt: null, version: 1 } as GroupView;
     expect(recipientsOf([guest("a", "g1")], [g])[0]).toMatchObject({ kind: "group" });

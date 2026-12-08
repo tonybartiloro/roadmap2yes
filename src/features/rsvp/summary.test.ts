@@ -65,7 +65,7 @@ describe("presenceCounts", () => {
     response("gone"),
   ];
 
-  it("counts Sì/No/In attesa over live people, infants in Sì but not in seats", () => {
+  it("counts Sì/No/In attesa over live people, infants in Sì and in seats (BR10, AC24)", () => {
     const counts = presenceCounts(guests, indexOf(guests, snap({ responses })));
     expect(counts).toEqual({
       yes: 3,
@@ -74,10 +74,45 @@ describe("presenceCounts", () => {
       yesAdults: 1,
       yesChildren: 1,
       yesInfants: 1,
-      seats: 2,
+      seats: 3, // the infant takes a seat
     });
+    // unchanged: the per-category counts and the totals of Sì
+    expect(counts.yesAdults + counts.yesChildren + counts.yesInfants).toBe(counts.yes);
+    expect(counts.seats).toBe(counts.yes);
     const live = guests.filter((g) => !g.deletedAt).length;
     expect(counts.yes + counts.no + counts.pending).toBe(live);
+  });
+
+  it("the spouses are always Sì (AC17), with or without them in the index", () => {
+    const spouses = [
+      { ...guest("s1"), spouse: "A" },
+      { ...guest("s2"), spouse: "B" },
+    ] as GuestView[];
+    const all = [...guests, ...spouses];
+    const withSpouses = buildRsvpIndex(
+      snap({ responses: [...responses, response("s1"), response("s2")] }),
+      { recipients: recipientsOf(all, []) },
+      NOW,
+      all,
+    );
+    const counts = presenceCounts(all, withSpouses);
+    expect(counts).toMatchObject({ yes: 5, no: 1, pending: 1, yesAdults: 3, seats: 5 });
+    // an index built without them still counts them as Sì
+    const bare = indexOf(all, snap({ responses }));
+    expect(presenceCounts(all, bare)).toMatchObject({ yes: 5, pending: 1 });
+  });
+
+  it("the spouses' preferences are in the dietary summary and they have no link", () => {
+    const spouse = { ...guest("s1"), spouse: "A" } as GuestView;
+    const index = buildRsvpIndex(
+      snap({ responses: [response("s1", { diet: ["vegetarian"], dietNote: " noci " })] }),
+      { recipients: recipientsOf([spouse], []) },
+      NOW,
+      [spouse],
+    );
+    expect(index.get("s1")).toMatchObject({ presence: "yes", link: "none", dietNote: "noci" });
+    expect(dietSummary([spouse], index).withPrefs).toBe(1);
+    expect(recipientsOf([spouse], [])).toEqual([]); // no link, not in the queue
   });
 
   it("is all zeros / all pending for the empty cases", () => {

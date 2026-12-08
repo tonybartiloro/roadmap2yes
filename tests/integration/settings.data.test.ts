@@ -3,6 +3,7 @@ import { diffSuggestions, type TimelineTask } from "@/domain/timeline";
 import { finishOnboarding, saveStep, type Db as OnboardingDb } from "@/features/onboarding/data";
 import { parseScenario } from "@/features/onboarding/model";
 import {
+  countGuests,
   loadProfiles,
   loadSettings,
   savePerson,
@@ -16,6 +17,7 @@ import {
   type TestPartnerB,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES, existingWedding } from "../acceptance/support/sql";
 
 /**
  * T10: Impostazioni nozze and Profili against the local stack, with the users' own clients. A changed
@@ -236,6 +238,33 @@ describe("Impostazioni nozze (AC16, AC48)", () => {
       rite: "simbolico",
       comune: "Firenze",
     });
+  });
+});
+
+describe("Fascia degli invitati: la lista vuota esclude gli sposi (BR13, AC17, AC28)", () => {
+  const addGuest = async (w: TestWedding, name: string, category = "adult") => {
+    const res = await w.founderClient
+      .from("guests")
+      .insert({ wedding_id: w.weddingId, first_name: name, category });
+    if (res.error) throw new Error(res.error.message);
+  };
+
+  it("a new wedding has the spouses but counts 0; each other person adds 1, an infant too", async () => {
+    const w = await createWedding();
+    const db = w.founderClient as unknown as Db;
+    const all = await w.founderClient.from("guests").select("id", { count: "exact", head: true });
+    expect(all.count).toBe(SPOUSES); // the spouses are there (old invariant: only the others count)
+    expect(await countGuests(db)).toBe(0);
+    await addGuest(w, "Prova");
+    await addGuest(w, "Piccolo", "infant");
+    expect(await countGuests(db)).toBe(2);
+  });
+
+  it("an existing wedding (no spouses) counts as before (AC28)", async () => {
+    const w = await createWedding();
+    existingWedding(w.weddingId);
+    await addGuest(w, "Prova");
+    expect(await countGuests(w.founderClient as unknown as Db)).toBe(1);
   });
 });
 
