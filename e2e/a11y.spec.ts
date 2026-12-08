@@ -30,6 +30,7 @@ import {
   deadlineVersionOf,
   middayOf,
   romeDate,
+  seedGiftsRich,
   seedCoupleTools,
   seedQueueRecipients,
   seedRsvpTools,
@@ -633,5 +634,110 @@ test.describe("reflow, zoom, keyboard, motion", () => {
       });
       expect(name?.trim(), "a visible field without a label").not.toBe("");
     }
+  });
+});
+
+/**
+ * FEAT-2026-009 (Lista nozze): the page with data and the forms. AC map: AC2 (page, reflow, tabs),
+ * AC3/AC6 (errors per field with aria, focus on the first, labels), AC4/AC5 (state as text, the bar
+ * with text and `aria-valuetext`), AC10 (the confirmation starts on the safe button), QA-13.
+ */
+test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
+  const regali = async (page: Page, baseURL: string) => {
+    const w = await seedWedding({ templateTasks: false });
+    const gifts = await seedGiftsRich(w);
+    await setNow(page.context(), baseURL, middayOf(romeDate(0)));
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.goto("/regali");
+    await expect(page.getByRole("heading", { level: 1, name: "Lista nozze" })).toBeVisible();
+    return { w, gifts };
+  };
+
+  test("AC2: axe on the page with data, one h1, no sideways scroll at 320 px, state never by color alone", async ({
+    page,
+    baseURL,
+  }) => {
+    await regali(page, baseURL!);
+    const findings = await axeFindings(page);
+    expect(findings, describeFindings(findings)).toEqual([]);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+    // every Regalo row says its state in words, every Quota says its amount in words
+    for (const row of await page.getByTestId("item-row").all()) {
+      const text = await row.innerText();
+      expect(text, text).toMatch(/Da regalare|Promesso|Ricevuto da|raccolt|Nessun contributo|Obiettivo raggiunto/);
+    }
+    const bars = page.getByRole("progressbar");
+    expect(await bars.count()).toBeGreaterThan(0);
+    for (const bar of await bars.all()) {
+      await expect(bar).toHaveAttribute("aria-valuetext", /\d+ per cento/);
+      await expect(bar).toHaveAccessibleName("Raccolto rispetto all'obiettivo");
+    }
+    await expect(page.getByTestId("item-row").filter({ hasText: "Viaggio di nozze finto" })).toContainText("40%");
+  });
+
+  test("AC3, AC6: errors are tied to their field (aria-invalid, described), the focus goes to the first one, every field has a name", async ({
+    page,
+    baseURL,
+  }) => {
+    await regali(page, baseURL!);
+    await page.getByRole("button", { name: "Aggiungi un regalo" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByRole("radio", { name: "Regalo" }).click();
+    await form.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    const name = form.getByLabel("Nome", { exact: true });
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await expect(name).toHaveAccessibleDescription("Scrivi il nome del regalo.");
+    await expect(name).toBeFocused();
+    // (Radix keeps an aria-hidden twin input behind each radio: not a field for a person)
+    const fields = form.locator(
+      'input:visible:not([aria-hidden="true"]), select:visible, textarea:visible',
+    );
+    for (const field of await fields.all()) {
+      const label = await field.evaluate((el) => {
+        const input = el as HTMLInputElement;
+        return input.getAttribute("aria-label") || input.labels?.[0]?.textContent || "";
+      });
+      expect(label.trim(), "a visible field without a label").not.toBe("");
+    }
+    // Escape closes the sheet and the focus comes back to the command that opened it
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Aggiungi un regalo" })).toBeFocused();
+
+    // the received form: the error summary is announced, the first invalid field takes the focus
+    await page.getByTestId("item-row").filter({ hasText: "Lampada finta" }).getByRole("button", { name: /^Segna ricevuto/ }).click();
+    const got = page.getByRole("dialog");
+    await got.getByRole("button", { name: "Salva" }).click();
+    await expect(got.getByRole("alert")).toContainText("Controlla i campi segnati");
+    await expect(got.getByLabel("Da chi *")).toHaveAttribute("aria-invalid", "true");
+    await expect(got.getByLabel("Da chi *")).toBeFocused();
+  });
+
+  test("AC10: the confirmation of a delete starts on the safe 'Annulla' and Escape keeps the item", async ({
+    page,
+    baseURL,
+  }) => {
+    await regali(page, baseURL!);
+    const row = page.getByTestId("item-row").filter({ hasText: "Servizio di piatti finto" });
+    await row.getByRole("button", { name: /^Altre azioni/ }).click();
+    await row.getByRole("button", { name: "Elimina" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("button", { name: "Annulla" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(row).toBeVisible();
+  });
+
+  test("AC2: below 1024 px the sections are a tablist moved with the arrow keys", async ({ page, baseURL }) => {
+    await regali(page, baseURL!);
+    test.skip((page.viewportSize()?.width ?? 0) >= 1024, "two columns, no tabs");
+    const lista = page.getByRole("tab", { name: "Lista" });
+    await expect(lista).toHaveAttribute("aria-selected", "true");
+    await lista.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Ricevuti" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toBeVisible();
   });
 });
