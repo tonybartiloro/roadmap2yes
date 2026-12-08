@@ -234,9 +234,10 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         {all.length > 0 ? (
           <Button
             type="button"
-            variant="outline"
+            // DESV-1: pressed = the primary button (its own hover keeps the contrast), same border width
+            variant={filter ? "default" : "outline"}
             aria-pressed={filter}
-            className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:font-bold"
+            className={filter ? "border-primary border font-bold" : undefined}
             onClick={() => {
               onFilterChange(!filter);
               setShown(PAGE);

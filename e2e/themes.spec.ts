@@ -11,6 +11,7 @@
  * The contrast of the palettes themselves is gated by unit tests (themes/contrast.test.ts); this is
  * the rendered-page proof.
  */
+import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
@@ -531,6 +532,12 @@ test("the theme gallery does not download every font up front (AC49, font budget
  * (a Regalo promised and received, the four states of a Quota, received gifts to thank and thanked);
  * the dialogs in two themes (one light, one dark); the empty states in one. Amounts never truncated.
  */
+/** Mobile: open the "Ricevuti" tab. Desktop (lg): both columns are visible and there are no tabs. */
+async function showReceived(page: Page): Promise<void> {
+  const tab = page.getByRole("tab", { name: "Ricevuti" });
+  if (await tab.isVisible()) await tab.click();
+}
+
 test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
   const todayPinned = async (page: import("@playwright/test").Page, baseURL: string) => {
     await setNow(page.context(), baseURL, middayOf(romeDate(0)));
@@ -560,16 +567,21 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
         await setTheme(page, w.weddingId, theme);
         const lista = await axeFindings(page);
         if (lista.length) failures.push(`${theme} / ${scheme} / Lista\n${describeFindings(lista)}`);
-        await page.getByRole("tab", { name: "Ricevuti" }).click();
+        await showReceived(page);
         const ricevuti = await axeFindings(page);
         if (ricevuti.length) failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
         // amounts are never cut: nothing of the main area scrolls sideways or clips its text
         const cut = await page.evaluate(() => {
           const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-          const clipped = [...document.querySelectorAll("main *")].filter(
-            (el) => el.children.length === 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== "visible",
-          ).length;
-          return { over, clipped };
+          const cutEls = [...document.querySelectorAll("main *")].filter(
+            (el) =>
+              el.children.length === 0 &&
+              el.getBoundingClientRect().width > 1 && // screen-reader-only text (sr-only) is 1 px wide on purpose
+              el.scrollWidth > el.clientWidth + 1 &&
+              getComputedStyle(el).overflow !== "visible",
+          );
+          const which = cutEls.map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").slice(0, 40)}"`);
+          return { over, clipped: cutEls.length, which };
         });
         if (cut.over > 0 || cut.clipped > 0) failures.push(`${theme} / ${scheme}: cut text ${JSON.stringify(cut)}`);
       }
@@ -616,7 +628,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       await check("confirm delete");
       await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
       // thank date dialog (a thanked gift: Cambia data)
-      await page.getByRole("tab", { name: "Ricevuti" }).click();
+      await showReceived(page);
       const thanked = page.locator("li[data-received-id]").filter({ hasText: "Cugini Finti" });
       await thanked.getByRole("button", { name: /^Altre azioni/ }).click();
       await thanked.getByRole("button", { name: "Cambia data" }).click();
@@ -640,7 +652,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
     };
     await check("nothing at all, Lista");
-    await page.getByRole("tab", { name: "Ricevuti" }).click();
+    await showReceived(page);
     await check("nothing at all, Ricevuti");
 
     // items without received gifts, and received gifts all thanked (the filter finds nobody)
@@ -651,7 +663,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     await todayPinned(page, baseURL!);
     await loginAs(page, full.wedding.founder, uniqueIp());
     await setTheme(page, full.weddingId, "giardino");
-    await page.getByRole("tab", { name: "Ricevuti" }).click();
+    await showReceived(page);
     await page.getByRole("button", { name: /^Da ringraziare \(0\)/ }).click();
     await expect(page.getByText("Hai ringraziato tutti.")).toBeVisible();
     await check("filter without results");
