@@ -19,6 +19,7 @@ import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { removeReceivedAction, restoreReceivedAction, setThankedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
+import { focusAfterToast } from "./focus-after-toast";
 import { ReceivedRow } from "./ReceivedRow";
 import { ReceivedSheet } from "./ReceivedSheet";
 import { ThankDateDialog } from "./ThankDateDialog";
@@ -82,6 +83,13 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     setRevealId(id);
     setAsked((n) => n + 1); // same row twice still renders
   };
+
+  /** After an "Annulla": Sonner may give the focus back to another element as the toast closes. */
+  const refocusAfterToast = (id: string) =>
+    focusAfterToast(
+      () => setTarget(id),
+      () => !!document.activeElement?.closest(`[data-received-id="${id}"]`),
+    );
 
   // Focus: a row, or the list itself, once it is on the page. Never left on `body`.
   useEffect(() => {
@@ -162,7 +170,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
             version: result.data.version,
             thankedOn: null,
           });
-          if (back.ok) setTarget(r.id);
+          if (back.ok) refocusAfterToast(r.id);
           else toast.error(back.message);
         },
       },
@@ -211,7 +219,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         label: "Annulla",
         onClick: async () => {
           const back = await restoreReceivedAction({ id: r.id, version: result.data.version });
-          if (back.ok) setTarget(r.id);
+          if (back.ok) refocusAfterToast(r.id);
           else toast.error(back.message);
         },
       },

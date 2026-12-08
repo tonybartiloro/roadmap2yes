@@ -16,6 +16,7 @@ import {
 import { useConflict } from "@/features/budget/use-conflict";
 import { STALE_CODES } from "@/features/guests/data";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { focusAfterToast } from "./focus-after-toast";
 import { removeItemAction, restoreItemAction, setPromisedAction } from "./actions";
 import { DeleteItemDialog } from "./DeleteItemDialog";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
@@ -142,7 +143,11 @@ export function ItemsPanel({
   async function undoDelete(item: GiftItem, version: number) {
     const back = await restoreItemAction({ id: item.id, version });
     if (!back.ok) return fail(back);
-    focusNow(item.id);
+    // Sonner may give the focus back to the next row when the toast closes: assert it again after
+    focusAfterToast(
+      () => focusNow(item.id),
+      () => document.activeElement === document.getElementById(`item-${item.id}`),
+    );
   }
 
   async function remove(item: GiftItem) {

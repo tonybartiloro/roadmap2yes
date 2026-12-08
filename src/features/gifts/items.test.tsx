@@ -538,6 +538,34 @@ describe("AC10 delete with Annulla", () => {
     );
   });
 
+  it("AC10: after Annulla the focus stays on the restored row even if the toast steals it back", async () => {
+    const user = userEvent.setup();
+    const a = item({ name: "Piatti" });
+    const b = item({ name: "Pentole" });
+    actions.removeItemAction.mockResolvedValue(ok(2));
+    actions.restoreItemAction.mockResolvedValue(ok(3));
+    renderPanel({ items: [a, b] });
+    await user.click(screen.getByRole("button", { name: "Altre azioni: Piatti" }));
+    await user.click(screen.getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(document.getElementById(`item-${b.id}`)).toHaveFocus());
+    const options = vi
+      .mocked(toast)
+      .mock.calls.find(([m]) => m === "Voce eliminata")?.[1] as unknown as {
+      action: { onClick: () => void };
+    };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      options.action.onClick();
+      await waitFor(() => expect(document.getElementById(`item-${a.id}`)).toHaveFocus());
+      // Sonner gives the focus back to the next row as the toast closes
+      document.getElementById(`item-${b.id}`)?.focus();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(document.getElementById(`item-${a.id}`)).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("AC10: deleting the last row sends the focus to the title", async () => {
     const user = userEvent.setup();
     const a = item({ name: "Piatti" });
