@@ -43,9 +43,9 @@ export function liveTableOf(
 
 export interface Occupancy {
   tableId: string;
-  /** People who take a seat: live guests at the table, infants excluded (AC14). */
+  /** People who take a seat: live guests at the table, infants included (AC24, BR10). */
   seated: number;
-  /** Infants at the table: counted apart, no seat. */
+  /** Of `seated`, how many are infants (informational: they occupy a seat like everyone). */
   infants: number;
   capacity: number | null;
   /** Seats over the capacity (0 when within it or without capacity). Allowed, never blocked. */
@@ -58,8 +58,8 @@ export function occupancy(table: GuestTable, guests: readonly Guest[]): Occupanc
   let infants = 0;
   for (const g of guests) {
     if (g.deletedAt || g.tableId !== table.id) continue;
+    seated += 1;
     if (g.category === "infant") infants += 1;
-    else seated += 1;
   }
   const over = table.capacity !== null && seated > table.capacity ? seated - table.capacity : 0;
   return { tableId: table.id, seated, infants, capacity: table.capacity, over };
@@ -75,8 +75,8 @@ export function occupancyByTable(
   for (const g of guests) {
     const entry = g.deletedAt || !g.tableId ? undefined : seats.get(g.tableId);
     if (!entry) continue;
+    entry.seated += 1;
     if (g.category === "infant") entry.infants += 1;
-    else entry.seated += 1;
   }
   return new Map(
     live.map((t) => {
@@ -99,9 +99,13 @@ export function overText(o: Occupancy): string | null {
   return o.over > 0 && o.capacity !== null ? `Oltre la capienza di ${o.capacity}` : null;
 }
 
-/** "Neonati: 1 (non occupano posto)", or `null` when there are none. */
+/**
+ * @deprecated Infants now take a seat (AC24): the "Neonati: N (non occupano posto)" line is gone,
+ * so this is always `null`. Kept only so the existing screens compile until T10 drops the calls.
+ */
 export function infantsText(o: Occupancy): string | null {
-  return o.infants > 0 ? `Neonati: ${o.infants} (non occupano posto)` : null;
+  void o;
+  return null;
 }
 
 /** "1 tavolo oltre la capienza" / "2 tavoli oltre la capienza", or `null` when none is over. */

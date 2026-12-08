@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+import {
+  NAMES_MIN_SIDE_PX,
+  ROOM,
+  canDrop,
+  canShowNames,
+  drawnPosition,
+  drawnRect,
+  firstFree,
+  footprint,
+  overlaps,
+  placeAll,
+  step,
+  tableSide,
+  tableSidePx,
+  touchingPairs,
+  type Rect,
+} from ".";
+
+const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
+
+describe("grid constants (QA-16: must match the M1 check, x 0..47 and y 0..29)", () => {
+  it("is 48 x 30", () => {
+    expect(ROOM).toEqual({ cols: 48, rows: 30 });
+  });
+});
+
+describe("footprint (BR3, design table)", () => {
+  it.each([
+    [1, "round", 4, 4],
+    [4, "round", 4, 4],
+    [5, "round", 5, 5],
+    [8, "round", 5, 5],
+    [9, "round", 6, 6],
+    [12, "round", 6, 6],
+    [13, "round", 8, 8],
+    [20, "round", 8, 8],
+    [21, "round", 10, 10],
+    [4, "rect", 6, 4],
+    [5, "rect", 8, 5],
+    [8, "rect", 8, 5],
+    [9, "rect", 9, 6],
+    [13, "rect", 12, 8],
+    [20, "rect", 12, 8],
+    [21, "rect", 15, 10],
+    [4, "rect_v", 4, 6],
+    [8, "rect_v", 5, 8],
+    [12, "rect_v", 6, 9],
+    [13, "rect_v", 8, 12],
+    [21, "rect_v", 10, 15],
+  ] as const)("%i seats, %s: %i x %i", (seats, shape, w, h) => {
+    expect(footprint(shape, seats)).toEqual({ w, h });
+  });
+
+  it("BR6: depends only on shape and seats; 0 seats is the smallest step", () => {
+    expect(footprint("round", 0)).toEqual({ w: 4, h: 4 });
+    expect(tableSide(50)).toBe(10);
+  });
+});
+
+describe("drawnPosition (QA-2: the one position)", () => {
+  it("keeps a position that fits", () => {
+    expect(drawnPosition({ x: 3, y: 4 }, { w: 6, h: 4 })).toEqual({ x: 3, y: 4 });
+  });
+  it("stops a footprint past the edge: a wide rect at column 47", () => {
+    expect(drawnPosition({ x: 47, y: 0 }, { w: 6, h: 4 })).toEqual({ x: 42, y: 0 });
+    expect(drawnPosition({ x: 0, y: 29 }, { w: 4, h: 6 })).toEqual({ x: 0, y: 24 });
+    expect(drawnPosition({ x: 47, y: 29 }, { w: 15, h: 10 })).toEqual({ x: 33, y: 20 });
+  });
+  it("drawnRect is null for 'Da posizionare' and uses the drawn position", () => {
+    expect(drawnRect(null, { w: 4, h: 4 })).toBeNull();
+    expect(drawnRect({ x: 47, y: 29 }, { w: 4, h: 4 })).toEqual(box(44, 26, 4, 4));
+  });
+  it("overlap and touching use the drawn box, so a stored overflow is seen", () => {
+    const a = drawnRect({ x: 47, y: 0 }, { w: 6, h: 4 })!; // drawn at 42..47
+    const b = box(44, 0, 4, 4);
+    expect(overlaps(a, b)).toBe(true);
+    expect(
+      touchingPairs([
+        { id: "a", rect: a },
+        { id: "b", rect: b },
+      ]),
+    ).toEqual([["a", "b"]]);
+  });
+});
+
+describe("overlaps: touching = sharing a cell (P2)", () => {
+  it("adjacent edge to edge is allowed", () => {
+    expect(overlaps(box(0, 0, 6, 6), box(6, 0, 6, 6))).toBe(false);
+    expect(overlaps(box(0, 0, 6, 6), box(0, 6, 6, 6))).toBe(false);
+    expect(overlaps(box(0, 0, 6, 6), box(6, 6, 6, 6))).toBe(false);
+  });
+  it("one shared cell is overlapping, in either order", () => {
+    expect(overlaps(box(0, 0, 6, 6), box(5, 5, 6, 6))).toBe(true);
+    expect(overlaps(box(5, 5, 6, 6), box(0, 0, 6, 6))).toBe(true);
+    expect(overlaps(box(0, 0, 10, 10), box(3, 3, 2, 2))).toBe(true);
+  });
+});
+
+describe("canDrop (BR4, AC5)", () => {
+  const fp = { w: 6, h: 6 };
+  it("accepts a free spot and refuses an occupied one", () => {
+    expect(canDrop(fp, { x: 6, y: 0 }, [box(0, 0, 6, 6)])).toBe(true);
+    expect(canDrop(fp, { x: 5, y: 0 }, [box(0, 0, 6, 6)])).toBe(false);
+  });
+  it("refuses a box that leaves the room, accepts the last valid spot", () => {
+    expect(canDrop(fp, { x: ROOM.cols - fp.w, y: ROOM.rows - fp.h }, [])).toBe(true);
+    expect(canDrop(fp, { x: ROOM.cols - fp.w + 1, y: 0 }, [])).toBe(false);
+    expect(canDrop(fp, { x: 0, y: ROOM.rows - fp.h + 1 }, [])).toBe(false);
+    expect(canDrop(fp, { x: -1, y: 0 }, [])).toBe(false);
+    expect(canDrop(fp, { x: 1.5, y: 0 }, [])).toBe(false);
+    expect(canDrop(fp, { x: Number.NaN, y: 0 }, [])).toBe(false);
+  });
+});
+
+describe("firstFree / placeAll (BR5, AC4)", () => {
+  const six = { w: 6, h: 6 };
+  it("picks the top-left spot, then the next to the right, then the next row", () => {
+    expect(firstFree(six, [])).toEqual({ x: 0, y: 0 });
+    expect(firstFree(six, [box(0, 0, 6, 6)])).toEqual({ x: 6, y: 0 });
+    const row = Array.from({ length: 8 }, (_, i) => box(i * 6, 0, 6, 6));
+    expect(firstFree(six, row)).toEqual({ x: 0, y: 6 });
+  });
+  it("finds a gap left by a deleted table and one a bigger table cannot use", () => {
+    const others = [box(0, 0, 6, 6), box(12, 0, 6, 6)];
+    expect(firstFree(six, others)).toEqual({ x: 6, y: 0 });
+    expect(firstFree({ w: 8, h: 8 }, others)).toEqual({ x: 18, y: 0 });
+  });
+  it("BR2: 40 round tables of 10 seats fit, the 41st finds the room full", () => {
+    const tables = Array.from({ length: 41 }, (_, i) => ({
+      id: `t${i + 1}`,
+      fp: footprint("round", 10),
+    }));
+    const result = placeAll(tables, []);
+    expect(result.placed).toHaveLength(40);
+    expect(result.unplaced).toEqual(["t41"]);
+    const rects = result.placed.map((p) => ({ id: p.id, rect: { ...p.position, ...six } }));
+    expect(touchingPairs(rects)).toEqual([]);
+    expect(result.placed[39]!.position).toEqual({ x: 42, y: 24 });
+  });
+  it("placeAll honours the existing tables and the order given", () => {
+    const result = placeAll(
+      [
+        { id: "a", fp: six },
+        { id: "b", fp: six },
+      ],
+      [box(0, 0, 6, 6)],
+    );
+    expect(result.placed).toEqual([
+      { id: "a", position: { x: 6, y: 0 } },
+      { id: "b", position: { x: 12, y: 0 } },
+    ]);
+  });
+  it("a table bigger than the room never fits", () => {
+    expect(firstFree({ w: 49, h: 4 }, [])).toBeNull();
+  });
+});
+
+describe("touchingPairs (AC11)", () => {
+  it("lists each touching pair once and ignores adjacent tables", () => {
+    const pairs = touchingPairs([
+      { id: "t3", rect: box(0, 0, 6, 6) },
+      { id: "t5", rect: box(5, 0, 6, 6) },
+      { id: "t7", rect: box(11, 0, 6, 6) },
+      { id: "t9", rect: box(30, 20, 6, 6) },
+    ]);
+    expect(pairs).toEqual([["t3", "t5"]]);
+  });
+  it("is empty for no tables", () => {
+    expect(touchingPairs([])).toEqual([]);
+  });
+});
+
+describe("step (AC6, AC8)", () => {
+  const fp = { w: 6, h: 4 };
+  it("moves one cell, five with Shift", () => {
+    expect(step({ x: 5, y: 5 }, fp, "right")).toEqual({ x: 6, y: 5 });
+    expect(step({ x: 5, y: 5 }, fp, "up", 5)).toEqual({ x: 5, y: 0 });
+    expect(step({ x: 5, y: 5 }, fp, "left")).toEqual({ x: 4, y: 5 });
+    expect(step({ x: 5, y: 5 }, fp, "down")).toEqual({ x: 5, y: 6 });
+  });
+  it("stops at the edges of the room", () => {
+    expect(step({ x: 0, y: 0 }, fp, "left")).toEqual({ x: 0, y: 0 });
+    expect(step({ x: 0, y: 0 }, fp, "up", 5)).toEqual({ x: 0, y: 0 });
+    expect(step({ x: 42, y: 26 }, fp, "right")).toEqual({ x: 42, y: 26 });
+    expect(step({ x: 40, y: 25 }, fp, "down", 5)).toEqual({ x: 40, y: 26 });
+    expect(step({ x: 40, y: 25 }, fp, "right", 5)).toEqual({ x: 42, y: 25 });
+  });
+  it("can pass over another table (canDrop is what refuses to put it down)", () => {
+    const other = box(6, 5, 6, 4);
+    const next = step({ x: 5, y: 5 }, fp, "right");
+    expect(canDrop(fp, next, [other])).toBe(false);
+  });
+});
+
+describe("names on the map (DES-28)", () => {
+  it("shows names only from a 96 px side", () => {
+    expect(NAMES_MIN_SIDE_PX).toBe(96);
+    expect(canShowNames(95.9)).toBe(false);
+    expect(canShowNames(96)).toBe(true);
+  });
+  it("side 6 shows names from 16 px a cell, not at 14.7 px", () => {
+    expect(canShowNames(tableSidePx(10, 16))).toBe(true);
+    expect(canShowNames(tableSidePx(10, 14.7))).toBe(false);
+  });
+  it("the smallest table is 24 px at 320 px of room (6 px a cell)", () => {
+    expect(tableSidePx(1, 288 / 48)).toBe(24);
+  });
+});
