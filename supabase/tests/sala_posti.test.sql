@@ -3,7 +3,7 @@
 -- swap and undo RPC (AC26), backfill of people already seated (BR14). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(113);
+select plan(125);
 
 select * from tests.make_wedding('sp1') \gset w1_
 select * from tests.make_wedding('sp2') \gset w2_
@@ -124,7 +124,6 @@ select throws_ok(format($$insert into public.guests (wedding_id, first_name, tab
 select lives_ok($$update public.guest_tables set pos_x = 5, pos_y = 6 where id = 'b2000000-0000-4000-8000-000000000004'$$, 'BR1: position is a granted column');
 :su
 select is((select seat from public.guests where id = :'old_id'), 7, 'AC26: the user''s seat was written');
-select is((select seat from public.guests where wedding_id = :'w1_wedding'::uuid and first_name = 'Old' and id <> :'old_id'), null, 'sanity: no other Old row');
 
 -- FK hard delete of a table: the people lose table and seat, no error.
 insert into public.guests (id, wedding_id, first_name, table_id) values ('e1000000-0000-4000-8000-000000000009', :'w1_wedding'::uuid, 'G9', 'b2000000-0000-4000-8000-000000000006');
@@ -253,9 +252,60 @@ select tests.login(tests.make_user('sp.other@example.test', true, 'sposo'));
 select throws_ok($$select public.guests_set_seat('e1000000-0000-4000-8000-000000000031', 'b2000000-0000-4000-8000-000000000008', 4)$$, 'P0001', 'invalid_target', 'RLS: a person of another wedding is not found');
 :su
 
+-- ===== More cases: table restore, deleted/foreign tables, old undo path, skipped people ===========
+-- (No role has guests/read without write - only partner has the area - so a read-only member cannot exist.)
+insert into public.guest_tables (id, wedding_id, name, capacity) values
+  ('b2000000-0000-4000-8000-000000000010', :'w1_wedding'::uuid, 'T10', 3),
+  ('b2000000-0000-4000-8000-000000000012', :'w1_wedding'::uuid, 'T12', 3),
+  ('b2000000-0000-4000-8000-000000000013', :'w1_wedding'::uuid, 'T13', 4),
+  ('b2000000-0000-4000-8000-000000000014', :'w1_wedding'::uuid, 'T14', 2),
+  ('b2000000-0000-4000-8000-000000000015', :'w1_wedding'::uuid, 'T15', 2),
+  ('b3000000-0000-4000-8000-000000000040', :'w2_wedding'::uuid, 'TW2', 3);
+insert into public.guests (id, wedding_id, first_name, table_id) values
+  ('e1000000-0000-4000-8000-000000000060', :'w1_wedding'::uuid, 'D60', 'b2000000-0000-4000-8000-000000000010'),
+  ('e1000000-0000-4000-8000-000000000061', :'w1_wedding'::uuid, 'D61', 'b2000000-0000-4000-8000-000000000010'),
+  ('e1000000-0000-4000-8000-000000000062', :'w1_wedding'::uuid, 'D62', null),
+  ('e1000000-0000-4000-8000-000000000063', :'w1_wedding'::uuid, 'D63', null),
+  ('e1000000-0000-4000-8000-000000000064', :'w1_wedding'::uuid, 'D64', null),
+  ('e1000000-0000-4000-8000-000000000065', :'w1_wedding'::uuid, 'D65', 'b2000000-0000-4000-8000-000000000012'),
+  ('e1000000-0000-4000-8000-000000000066', :'w1_wedding'::uuid, 'D66', 'b2000000-0000-4000-8000-000000000013'),
+  ('e1000000-0000-4000-8000-000000000067', :'w1_wedding'::uuid, 'D67', 'b2000000-0000-4000-8000-000000000013'),
+  ('e1000000-0000-4000-8000-000000000068', :'w1_wedding'::uuid, 'D68', 'b2000000-0000-4000-8000-000000000013'),
+  ('e1000000-0000-4000-8000-000000000069', :'w1_wedding'::uuid, 'D69', 'b2000000-0000-4000-8000-000000000014');
+-- AC10, BR11: deleting and restoring a table keeps the seats of its people.
+update public.guest_tables set deleted_at = now() where id = 'b2000000-0000-4000-8000-000000000010';
+select is(tests.sv(array[60,61]), '1,2', 'AC10: a deleted table''s people keep their seats');
+select throws_ok($$insert into public.guests (wedding_id, first_name, table_id) values ((select wedding_id from public.guest_tables where id = 'b2000000-0000-4000-8000-000000000010'), 'X', 'b2000000-0000-4000-8000-000000000010')$$, 'P0001', 'table_deleted', 'inserting into a deleted table: table_deleted');
+select tests.login(:'w1_founder'::uuid);
+select throws_ok($$select public.guests_set_seat('e1000000-0000-4000-8000-000000000062', 'b2000000-0000-4000-8000-000000000010', 3)$$, 'P0001', 'table_deleted', 'guests_set_seat onto a deleted table: table_deleted');
+:su
+update public.guest_tables set deleted_at = null where id = 'b2000000-0000-4000-8000-000000000010';
+select is(tests.sv(array[60,61]), '1,2', 'AC10: restoring the table: the seats are still theirs');
+select throws_ok($$insert into public.guests (wedding_id, first_name, table_id) values ((select wedding_id from public.guest_tables where id = 'b2000000-0000-4000-8000-000000000010'), 'X', 'b3000000-0000-4000-8000-000000000040')$$, '23503', null, 'inserting at another wedding''s table is refused by the FK');
+-- Old code path: guests_bulk_undo (assign_table) seats the people it puts back.
+select tests.login(:'w1_founder'::uuid);
+select is((select public.guests_bulk_undo('[{"id":"e1000000-0000-4000-8000-000000000063","op":"assign_table","table_id":"b2000000-0000-4000-8000-000000000012"},{"id":"e1000000-0000-4000-8000-000000000064","op":"assign_table","table_id":"b2000000-0000-4000-8000-000000000012"}]'::jsonb) ->> 'restored'), '2', 'old guests_bulk_undo assign_table runs');
+:su
+select is((select array_agg(seat order by seat)::text from public.guests where table_id = 'b2000000-0000-4000-8000-000000000012'), '{1,2,3}', 'AC21: the old undo path gets consecutive seats');
+-- AC25: shrinking the capacity also clears the seat of a deleted person above it.
+update public.guests set deleted_at = now() where id = 'e1000000-0000-4000-8000-000000000068';
+update public.guest_tables set capacity = 2 where id = 'b2000000-0000-4000-8000-000000000013';
+select is(tests.sv(array[66,67,68]), '1,2,-', 'AC25: a deleted person above the new capacity loses the seat too');
+-- REV-4: undo skips a person whose target table was deleted meanwhile, and leaves their seat alone.
+update public.guest_tables set deleted_at = now() where id = 'b2000000-0000-4000-8000-000000000015';
+select tests.login(:'w1_founder'::uuid);
+select is((select public.guests_restore_seats('[{"id":"e1000000-0000-4000-8000-000000000069","table_id":"b2000000-0000-4000-8000-000000000015","seat":1}]'::jsonb) ->> 'restored'), '0', 'undo towards a deleted table skips the person');
+:su
+select is(tests.sv(array[69]), '1', 'REV-4: the skipped person keeps their seat');
+-- Another wedding's user sees nothing and changes nothing.
+select tests.login(tests.make_user('sp.other2@example.test', true, 'sposo'));
+select is((select public.guests_restore_seats('[{"id":"e1000000-0000-4000-8000-000000000069","table_id":null,"seat":null}]'::jsonb) ->> 'restored'), '0', 'another wedding: guests_restore_seats changes nothing');
+:su
+select is(tests.sv(array[69]), '1', 'another wedding: the person is untouched');
+
 -- ===== BR14: people already seated get seats, in last-name order, up to the capacity ================
 -- State before M1: seats null, table_id set. We recreate it with the seat trigger off, then run the
--- backfill statement of the migration (same text) and count the audit rows it writes.
+-- backfill function the migration itself calls (private.guests_backfill_seats) and count the audit rows.
 insert into public.guest_tables (id, wedding_id, name, capacity, deleted_at) values
   ('b3000000-0000-4000-8000-000000000030', :'w2_wedding'::uuid, 'BT', 2, null),
   ('b3000000-0000-4000-8000-000000000031', :'w2_wedding'::uuid, 'BU', null, null),
@@ -274,23 +324,10 @@ insert into public.guests (id, wedding_id, first_name, last_name, table_id, dele
 update public.guest_tables set deleted_at = now() where id = 'b3000000-0000-4000-8000-000000000032';
 select is(tests.sv(array[50,51,52,53,54,55,56,57,58]), '-,-,-,-,-,-,-,-,-', 'BR14 sanity: nobody has a seat before the backfill');
 select count(*)::int as audit_before from public.audit_log where table_name = 'guests' and wedding_id = :'w2_wedding'::uuid and op = 'UPDATE' \gset
-update public.guests g
-set seat = x.rn
-from (
-  select s.id, s.rn, t.capacity
-  from (
-    select g2.id, g2.table_id, g2.wedding_id,
-           row_number() over (
-             partition by g2.table_id
-             order by lower(g2.last_name) nulls last, lower(g2.first_name), g2.id) as rn
-    from public.guests g2
-    where g2.deleted_at is null and g2.table_id is not null
-  ) s
-  join public.guest_tables t on t.id = s.table_id and t.wedding_id = s.wedding_id
-) x
-where g.id = x.id and x.rn <= coalesce(x.capacity, 999)
-  and g.wedding_id = :'w2_wedding'::uuid;
+-- The migration's own function (the one it calls for every wedding), limited to this wedding.
+select private.guests_backfill_seats(:'w2_wedding'::uuid) as backfilled \gset
 alter table public.guests enable trigger guests_a_seat;
+select is(:backfilled, 5, 'BR14: the function reports the 5 people it numbered');
 select is(tests.sv(array[52,51,50,53]), '1,2,-,-', 'BR14: table of 2 - Alfa Ann, alfa Bob (case-insensitive), then the rest without a seat');
 select is(tests.sv(array[56,55]), '1,2', 'BR14: a table without capacity seats everybody, by last name');
 select is(tests.sv(array[57]), '1', 'BR14: a deleted table''s people are numbered too');

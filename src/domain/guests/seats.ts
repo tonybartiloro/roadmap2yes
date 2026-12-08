@@ -5,6 +5,8 @@
 
 /** The wedding-party table always has at least 2 seats, 1 and 2 kept for the spouses (BR16). */
 export const SPOUSES_MIN_SEATS = 2;
+/** Highest seat number: the `guests.seat` check and the database trigger stop here (999). */
+export const SEAT_MAX = 999;
 /** Seat a spouse takes if free: partner A the 1, partner B the 2. */
 export const SPOUSE_SEAT = { A: 1, B: 2 } as const;
 export type SpouseSlot = keyof typeof SPOUSE_SEAT;
@@ -92,7 +94,7 @@ export function autoSeat(
   spouse: SpouseSlot | null = null,
 ): number | null {
   const used = new Set(taken);
-  const limit = table.capacity ?? Number.POSITIVE_INFINITY;
+  const limit = Math.min(table.capacity ?? SEAT_MAX, SEAT_MAX);
   const own = spouse ? SPOUSE_SEAT[spouse] : null;
   if (table.spouses && own !== null && !used.has(own) && own <= limit) return own;
   const start = table.spouses && !spouse ? SPOUSES_MIN_SEATS + 1 : 1;

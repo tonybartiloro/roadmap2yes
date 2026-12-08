@@ -1,4 +1,7 @@
--- FEAT-2026-010 (R-06) / M1: Sala e posti. Forward-only, additive, ONE transaction (ADR-0005).
+-- FEAT-2026-010 (R-06) / M1: Sala e posti. Forward-only, additive (ADR-0005).
+-- Atomic with NO explicit begin/commit: `supabase db push` runs the file and its history insert as one
+-- implicit transaction (proved with a failing probe, see reviews/code-1.md REV-1); a `commit;` here
+-- would end it early. Hence the lock below is taken inside a DO block.
 --   * guest_tables: shape gains 'rect_v'; (pos_x, pos_y) are both set or both null, integer cells inside
 --     the fixed 48 x 30 room (BR1). The grid lives in the check: changing it needs a migration.
 --   * guests.seat: 1..999, unique per table among the live people, only with a table (BR7).
@@ -11,12 +14,21 @@
 --   * RPC (INVOKER): guests_set_seat (swap, seat_taken) and guests_restore_seats (undo).
 --   * Backfill (BR14): people already seated get seats in last-name order, up to the capacity.
 -- Old code on this schema keeps working: it never sends `seat`, the trigger assigns it.
+-- A direct UPDATE that changes table_id and sends the SAME seat number as before is read as "seat not
+-- touched" and gets the first free seat of the new table; moving with a chosen seat goes through
+-- guests_set_seat (REV-8). Lock order: a plain UPDATE locks the guest row, then the table (trigger);
+-- guests_set_seat locks tables first (in id order); the capacity trim locks the table, then the guests.
+-- These orders can cross in rare races (40P01): the app retries once (T7), see the plan risk row.
 -- Transaction flag r2y.seat_mode (local): 'on' = the seat is exactly as written (RPC), 'auto' = a null
 -- seat is assigned the first free one. Anything else = the default rules of the trigger.
 
-begin;
-
-lock table public.guests, public.guest_tables in share row exclusive mode;
+-- Fail fast instead of stalling the app behind a stuck writer (the push can be re-run).
+do $$
+begin
+  perform set_config('lock_timeout', '5s', true);
+  lock table public.guests, public.guest_tables in share row exclusive mode;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------------------------
 -- guest_tables: forms and coordinates
@@ -85,21 +97,37 @@ alter table public.guests
 -- BR14: people already seated, live ones (also at a deleted table), by last name then first name then
 -- id, up to the capacity (no capacity: up to 999). Before the unique index and the seat trigger exist;
 -- bump_version_except keeps version/updated_* (one audit row per person, by design).
-update public.guests g
-set seat = x.rn
-from (
-  select s.id, s.rn, t.capacity
+-- The numbering lives in ONE function that the migration calls and the pgTAP test calls too (REV-5),
+-- so the test checks the real statement. Only people without a seat are numbered (re-runnable).
+create function private.guests_backfill_seats(p_wedding uuid default null)
+returns integer
+language plpgsql
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_n integer;
+begin
+  update public.guests g
+  set seat = x.rn
   from (
-    select g2.id, g2.table_id, g2.wedding_id,
-           row_number() over (
-             partition by g2.table_id
-             order by lower(g2.last_name) nulls last, lower(g2.first_name), g2.id) as rn
-    from public.guests g2
-    where g2.deleted_at is null and g2.table_id is not null
-  ) s
-  join public.guest_tables t on t.id = s.table_id and t.wedding_id = s.wedding_id
-) x
-where g.id = x.id and x.rn <= coalesce(x.capacity, 999);
+    select s.id, s.rn, t.capacity
+    from (
+      select g2.id, g2.table_id, g2.wedding_id,
+             row_number() over (
+               partition by g2.table_id
+               order by lower(g2.last_name) nulls last, lower(g2.first_name), g2.id) as rn
+      from public.guests g2
+      where g2.deleted_at is null and g2.table_id is not null
+        and (p_wedding is null or g2.wedding_id = p_wedding)
+    ) s
+    join public.guest_tables t on t.id = s.table_id and t.wedding_id = s.wedding_id
+  ) x
+  where g.id = x.id and g.seat is null and x.rn <= coalesce(x.capacity, 999);
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+select private.guests_backfill_seats(null);
 
 create unique index guests_table_seat_key on public.guests (table_id, seat)
   where deleted_at is null and seat is not null;
@@ -109,10 +137,13 @@ create unique index guests_table_seat_key on public.guests (table_id, seat)
 -- ---------------------------------------------------------------------------------------------
 
 -- First free seat (lowest number) of a table within its capacity (null = up to 999), or null.
+-- VOLATILE on purpose: inside a bulk UPDATE each row must see the seats given to the rows before it,
+-- which needs a fresh snapshot per call (a STABLE function would reuse the caller's). Same limit (999)
+-- as seats.ts SEAT_MAX.
 create function private.guests_first_free_seat(p_table uuid, p_exclude uuid, p_cap integer)
 returns integer
 language sql
-stable
+volatile
 security definer
 set search_path = pg_catalog, pg_temp
 as $$
@@ -139,7 +170,6 @@ declare
   v_restore boolean := tg_op = 'UPDATE' and old.deleted_at is not null and new.deleted_at is null;
   v_kind text;
   v_cap integer;
-  v_found boolean;
 begin
   -- No table, no seat (BR7): also the FK `set null (table_id)` cascade.
   if new.table_id is null then
@@ -169,11 +199,10 @@ begin
     v_kind := 'explicit';
   end if;
 
-  v_found := false;
-  select t.capacity, true into v_cap, v_found
+  select t.capacity into v_cap
   from public.guest_tables t where t.id = new.table_id and t.wedding_id = new.wedding_id
   for no key update;
-  if not v_found then
+  if not found then
     new.seat := null; -- the FK reports the missing table
     return new;
   end if;
@@ -222,7 +251,8 @@ create trigger guest_tables_trim_seats after update of capacity on public.guest_
 -- guests_set_seat(guest, table, seat, expected) -> { previous: [{id, table_id, seat}] }
 -- Puts the guest at (table, seat). A seat held by someone else is refused with `seat_taken` unless that
 -- person is `p_expected`: then the two swap (the other takes the guest's old table and seat), in 3
--- statements. Tables are locked in id order, then the people: no deadlock between opposite swaps.
+-- statements. Locks: the people in id order, then the tables in id order (as a plain UPDATE does), so
+-- opposite swaps cannot deadlock with each other nor with a plain UPDATE of the same person.
 create function public.guests_set_seat(p_guest uuid, p_table uuid, p_seat integer, p_expected uuid default null)
 returns jsonb
 language plpgsql
@@ -256,6 +286,22 @@ begin
     raise exception 'invalid_target' using errcode = 'P0001';
   end if;
 
+  -- Lock order = a plain UPDATE's: the people first (id order), then the tables (id order).
+  select g.id into v_occ from public.guests g
+  where g.table_id = p_table and g.seat = p_seat and g.deleted_at is null and g.id <> p_guest;
+  v_want := case when v_occ is null then 1 else 2 end;
+  select count(*)::integer into v_n from (
+    select g.id from public.guests g
+    where g.id in (p_guest, v_occ) and g.deleted_at is null order by g.id for update) l;
+  if v_n < v_want then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  select g.table_id, g.seat into v_now_table, v_old_seat
+  from public.guests g where g.id = p_guest and g.deleted_at is null;
+  if not found or v_now_table is distinct from v_old_table then
+    raise exception 'invalid_target' using errcode = 'P0001'; -- the person moved meanwhile
+  end if;
+
   v_want := case when v_old_table is null or v_old_table = p_table then 1 else 2 end;
   select count(*)::integer into v_n from (
     select t.id from public.guest_tables t
@@ -272,14 +318,11 @@ begin
     raise exception 'seat_out_of_range' using errcode = 'P0001';
   end if;
 
-  -- Re-read under the table locks: the person may have moved since the first read.
-  select g.table_id, g.seat into v_now_table, v_old_seat
-  from public.guests g where g.id = p_guest and g.deleted_at is null for update;
-  if not found or v_now_table is distinct from v_old_table then
-    raise exception 'invalid_target' using errcode = 'P0001';
+  -- The occupant may have changed while we waited for the locks: it is then a taken seat.
+  if v_occ is distinct from (select g.id from public.guests g
+      where g.table_id = p_table and g.seat = p_seat and g.deleted_at is null and g.id <> p_guest) then
+    raise exception 'seat_taken' using errcode = 'P0001';
   end if;
-  select g.id into v_occ from public.guests g
-  where g.table_id = p_table and g.seat = p_seat and g.deleted_at is null and g.id <> p_guest for update;
   if v_occ is distinct from p_expected then
     raise exception 'seat_taken' using errcode = 'P0001';
   end if;
@@ -331,7 +374,9 @@ declare
   v_seat integer;
   v_cap integer;
   v_wedding uuid;
-  v_ok boolean;
+  v_ids uuid[];
+  v_movers uuid[];
+  v_visible integer;
   v_n integer;
   v_restored integer := 0;
 begin
@@ -343,14 +388,31 @@ begin
     raise exception 'invalid_previous' using errcode = 'P0001';
   end if;
   begin
+    v_ids := array(select (x ->> 'id')::uuid from jsonb_array_elements(p_previous) x);
+    -- Locks as a plain UPDATE: the people (id order), then the tables (id order). A person we can see
+    -- but not lock means a read-only member: forbidden, like guests_set_seat (SEC-5).
+    select count(*)::integer into v_visible from public.guests g where g.id = any (v_ids) and g.deleted_at is null;
+    select count(*)::integer into v_n from (
+      select g.id from public.guests g where g.id = any (v_ids) and g.deleted_at is null
+      order by g.id for update) l;
+    if v_n < v_visible then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
     perform 1 from (
       select t.id from public.guest_tables t
       where t.id in (select nullif(x ->> 'table_id', '')::uuid from jsonb_array_elements(p_previous) x)
       order by t.id for no key update) l;
     perform set_config('r2y.seat_mode', 'on', true);
-    update public.guests set seat = null
-    where deleted_at is null and seat is not null
-      and id in (select (x ->> 'id')::uuid from jsonb_array_elements(p_previous) x);
+    -- Free the seats of the people who WILL be moved (a skipped person keeps theirs, REV-4): live, and
+    -- going to no table or to a live table of their wedding.
+    v_movers := array(
+      select g.id from public.guests g
+      join jsonb_array_elements(p_previous) x on (x ->> 'id')::uuid = g.id
+      where g.deleted_at is null and (
+        nullif(x ->> 'table_id', '') is null or exists (
+          select 1 from public.guest_tables t
+          where t.id = (x ->> 'table_id')::uuid and t.wedding_id = g.wedding_id and t.deleted_at is null)));
+    update public.guests set seat = null where id = any (v_movers) and seat is not null;
     for v_item in select x from jsonb_array_elements(p_previous) x loop
       v_id := (v_item ->> 'id')::uuid;
       v_table := nullif(v_item ->> 'table_id', '')::uuid;
@@ -362,7 +424,7 @@ begin
       if v_table is null then
         update public.guests set table_id = null where id = v_id;
       else
-        select t.capacity, true into v_cap, v_ok from public.guest_tables t
+        select t.capacity into v_cap from public.guest_tables t
         where t.id = v_table and t.wedding_id = v_wedding and t.deleted_at is null;
         if not found then
           continue;
@@ -399,6 +461,7 @@ grant update (seat) on public.guests to authenticated;
 
 revoke all on function
   private.bump_version_except(),
+  private.guests_backfill_seats(uuid),
   private.guests_first_free_seat(uuid, uuid, integer),
   private.guests_a_seat(),
   private.guest_tables_trim_seats(),
@@ -410,5 +473,3 @@ grant execute on function
   public.guests_set_seat(uuid, uuid, integer, uuid),
   public.guests_restore_seats(jsonb)
 to authenticated;
-
-commit;

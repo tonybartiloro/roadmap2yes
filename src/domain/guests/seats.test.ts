@@ -79,6 +79,11 @@ describe("autoSeat (AC21, BR16)", () => {
     expect(autoSeat([1, 2], { capacity: 2 })).toBeNull();
     expect(autoSeat([1, 2, 3], { capacity: null })).toBe(4);
   });
+  it("stops at seat 999 like the database (no capacity: 'Senza posto' after it)", () => {
+    const all = Array.from({ length: 999 }, (_, i) => i + 1);
+    expect(autoSeat(all, { capacity: null })).toBeNull();
+    expect(autoSeat(all.slice(0, 998), { capacity: null })).toBe(999);
+  });
   it("wedding-party table: anyone but a spouse starts from 3", () => {
     const t = { capacity: null, spouses: true };
     expect(autoSeat([], t)).toBe(3);
