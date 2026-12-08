@@ -15,6 +15,7 @@ import {
   type TestLink,
 } from "./support/rsvp";
 import { hashRsvpToken } from "@/features/rsvp/token";
+import { SPOUSES } from "./support/sql";
 
 /**
  * QA T10: concurrency of the public RSVP RPCs (plan row "Concorrenza", QA-9), real parallel HTTP calls
@@ -147,7 +148,8 @@ describe("rsvp_submit under parallel calls (QA-9, AC11)", () => {
       .eq("table_name", "rsvp_responses")
       .eq("wedding_id", w.weddingId);
     expect(audit.data!.length).toBeGreaterThan(0);
-    expect(audit.data!.length).toBeLessThanOrEqual(20);
+    // 20 writes at most, plus the creation of the answers of the spouses (M2)
+    expect(audit.data!.length).toBeLessThanOrEqual(20 + SPOUSES);
     expect(JSON.stringify(audit.data)).not.toMatch(/"(status|diet|diet_note)"|giro-/);
   });
 });
@@ -318,7 +320,8 @@ describe("couple writes in parallel (QA-31, AC5, AC7)", () => {
         .select("id,status,diet")
         .eq("wedding_id", w.weddingId);
       // never more rows than people, and no preference ever sits on a "no"
-      expect(rows.data!.length).toBeLessThanOrEqual(8);
+      // (the answers of the spouses of M2 are rows too, and stay "yes")
+      expect(rows.data!.length).toBeLessThanOrEqual(8 + SPOUSES);
       for (const r of rows.data!) if (r.status === "no") expect(r.diet).toEqual([]);
       // put the same starting point back for the next round
       await w.founderClient.rpc("rsvp_mark_presence", { p_ids: ids, p_status: "no" });

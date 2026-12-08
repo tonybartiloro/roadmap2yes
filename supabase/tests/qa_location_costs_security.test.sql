@@ -222,16 +222,20 @@ select is((select count(*)::int from public.location_estimates where wedding_id 
 -- F. location_estimate_counts() ----------------------------------------------------------------------------
 select is(pg_temp.q(w, 'select public.location_estimate_counts()')::jsonb, e::jsonb, w || ': gets the counts of their own wedding only')
 from (values
-  ('partner', '{"guestList": {"adult": 2, "child": 1, "infant": 0}, "yes": {"adult": 1, "child": 0, "infant": 0}}'),
-  ('plG', '{"guestList": {"adult": 2, "child": 1, "infant": 0}, "yes": {"adult": 1, "child": 0, "infant": 0}}'),
-  ('other', '{"guestList": {"adult": 5, "child": 0, "infant": 0}, "yes": {"adult": 0, "child": 0, "infant": 0}}')) v (w, e);
+  -- M2: every new wedding adds its spouses (adults, answer yes) to both lists, and `spouses` says how many
+  ('partner', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text),
+  ('plG', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text),
+  ('other', jsonb_build_object('guestList', jsonb_build_object('adult', 5 + tests.spouses(), 'child', 0, 'infant', 0),
+    'yes', jsonb_build_object('adult', 0 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text)) v (w, e);
 select is(pg_temp.q(w, 'select public.location_estimate_counts()'), 'NULL', w || ': gets null (no guests/read)')
 from (values ('pl0'), ('plD'), ('plB'), ('plBWD'), ('fam'), ('stranger')) v (w);
 select is(pg_temp.q('anon', 'select public.location_estimate_counts()'), 'ERR 42501', 'anon cannot call it');
 select ok(pg_temp.q('partner', 'select public.location_estimate_counts()') !~* '(ada|bea|cleo|altro|name|diet|email|phone)',
   'the result holds numbers only: no name, diet or contact');
-select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,yes',
-  'exactly two keys, nothing else');
+select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,spouses,yes',
+  'exactly three keys (guestList, spouses, yes), nothing else');
 
 -- G. The Budget link (QA-4): one uniform error, no probe of the option, no leak through 23503 or 23505 -------
 -- everything that must be "location_not_chosen", compared in full

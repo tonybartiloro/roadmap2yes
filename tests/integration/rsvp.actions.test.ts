@@ -23,6 +23,7 @@ import {
   type TestClient,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES } from "../acceptance/support/sql";
 
 /**
  * T6: the couple side of RSVP against the local stack: links (derived token, never stored), the
@@ -92,8 +93,12 @@ describe("rsvp couple side", () => {
 
   const snapshot = async () => (await loadRsvp(db, NOW))!;
 
-  it("starts with no link, no answer and no expiry", async () => {
-    expect(await snapshot()).toEqual({
+  it("starts with no link, no answer of the guests and no expiry (only the spouses answer, yes)", async () => {
+    const start = await snapshot();
+    // M2: the 2 spouses are born with a "yes" (couple); nobody else has answered
+    expect(start.responses).toHaveLength(SPOUSES);
+    expect(start.responses.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
+    expect({ ...start, responses: [] }).toEqual({
       expiresOn: null,
       links: [],
       resendGuestIds: [],
@@ -317,9 +322,11 @@ describe("rsvp couple side", () => {
       rsvpResponses: { guestId: string; status: string; diet: string[] }[];
       rsvpLinks: { id: string; groupId: string | null }[];
     };
-    expect(doc.rsvpResponses).toEqual([
+    // Anna's answer plus the answers of the spouses (M2: always yes)
+    expect(doc.rsvpResponses).toHaveLength(1 + SPOUSES);
+    expect(doc.rsvpResponses).toContainEqual(
       expect.objectContaining({ guestId: anna.id, status: "yes", diet: ["vegan"] }),
-    ]);
+    );
     expect(doc.rsvpLinks.length).toBeGreaterThanOrEqual(2);
     const text = exported.bundle.json;
     for (const link of doc.rsvpLinks) {

@@ -65,3 +65,34 @@ Non eseguiti qui: integrazione e accettazione (stessa causa attesa: conteggi, `q
 - `admin_mark_spouse(p_guest, p_slot, p_wedding default null)`: terzo parametro opzionale (rifiuta la persona di un altro matrimonio). `previous` ha id e valori strutturali (risposta: stato, origine, data; mai preferenze).
 - `set_seat_witnesses` restituisce `previous` nella forma di `guests_bulk_undo` (op `assign_table`, con `seat`) e `previousOn`; per rimettere la scelta si scrive la colonna `seat_witnesses` (non versionata).
 - `guests_bulk`/`guests_bulk_undo` hanno la chiave `skipped`; `location_estimate_counts` la chiave `spouses`.
+
+## T6 churn (qa-engineer) — nessuna asserzione tolta o indebolita
+Helper: `tests.spouses()` (= 2) e `tests.existing_wedding(prefix)` in `00_helpers.sql`; `SPOUSES` e `existingWedding(weddingId)` in `tests/acceptance/support/sql.ts`. `existing_wedding` = `make_wedding` + cancellazione di sposi e risposte con il flag `r2y.spouse_admin` (percorso di manutenzione di M2): senza sposi, solo il tavolo degli sposi, come un matrimonio prima di M2. Nei file con `tests.login` il valore va letto prima con `\gset` (`:spouses`): lo schema `tests` non è accessibile ai ruoli app.
+- guests_import:setup (riga 13-15): `delete from guests/guest_tables` → solo `spouse is null` / `not spouses`; era `spouse_locked` / `spouses_table_locked` sui dati del seed, il file si fermava.
+- guests_import:9 "nothing was written by the denied calls": 0 → 0 senza sposi (`spouse is null`); gli sposi non sono un import.
+- guests_import:21 "sides are stored...": query senza matrimonio → limitata a W1 e `spouse is null`; trovava uno sposo "Anna" di un altro matrimonio (sporca per M2).
+- guests_rls:33 "sees its own guest only": 1 → 1 + SPOUSES (nuovo comportamento, sposi del matrimonio nuovo).
+- guests_rls:38 "partner sees the 3 guests": 3 → 3 + SPOUSES.
+- location_costs:196 conteggi: adulti/sì +SPOUSES e chiave `spouses` = SPOUSES (nuovo: R-08 conta gli sposi).
+- location_costs:202 "exactly the two keys": `guestList,yes` → `guestList,spouses,yes`.
+- location_costs:203/204 (W2): 700 → 700 + SPOUSES adulti; sì 350 → 350 + SPOUSES.
+- location_costs:205 isolamento W1: 3 → 3 + SPOUSES.
+- qa_location_costs_security:108-110: adulti guestList/yes +SPOUSES e `spouses` = SPOUSES, per partner, plG e other.
+- qa_location_costs_security:119 "exactly two keys": `guestList,yes` → `guestList,spouses,yes`; nessun nome/dieta nel risultato resta controllato (test 118).
+- rsvp_couple:31, rsvp_public:44 e 101: risposte scritte 0 → SPOUSES (i rifiuti non scrivono nulla: restano solo le risposte degli sposi; più forte di "≠ 0", perché ne fissa il numero esatto).
+- rsvp_lifecycle:66 "the answers are kept": 1 → 1 + SPOUSES.
+- rsvp_rls:28: 1 → 1 + SPOUSES.
+- rsvp.couple (integr.) "every write is forbidden...": `responses` = [] → SPOUSES risposte tutte `yes`/`couple`.
+- rsvp.couple (integr.) describe "volumes" (5 test: 2500/rollback/partial/5000/emoji): matrimonio creato con `existingWedding()`; sono test di volume sulle persone aggiunte, i conteggi esatti (2500, 5000, 0, 1) restano quelli di prima. Gli sposi coi massivi sono coperti dai nuovi test di T7/T12.
+- rsvp.actions "starts with no link, no answer...": `responses: []` → SPOUSES risposte `yes`/`couple`, il resto dell'oggetto identico.
+- rsvp.actions "exports answers and link states": `rsvpResponses` = [Anna] → contiene Anna e ha 1 + SPOUSES voci.
+- guests.data "reads nothing at first": `{guests:[],groups:[],tables:[]}` → SPOUSES sposi ("Partner 1/2", lati A/B, adulti, senza gruppo) sul tavolo degli sposi, nessun gruppo; la lettura della famiglia resta vuota.
+- guests.data "adds people and groups": array esatto → 1 + SPOUSES persone, la nuova identica a prima.
+- guests.data "delete, restore, ... Svuota": `tables` = [] dopo Svuota → resta il solo tavolo degli sposi (non eliminabile).
+- rsvp.concurrency "25 parallel submits": audit ≤ 20 → ≤ 20 + SPOUSES (creazione delle risposte degli sposi).
+- rsvp.concurrency "mark_presence against restore": righe ≤ 8 → ≤ 8 + SPOUSES.
+- rsvp.couple-api "the denied calls changed nothing": risposte = [] → SPOUSES risposte `yes`/`couple`.
+- rsvp.deadline (3 test): risposte [] → SPOUSES `yes`/`couple`; `["yes"]` → 1 + SPOUSES `yes`, più controllo esplicito della riga di Alba (`guest`).
+- rsvp (accept.) "counts ... same after any GET": `responses|1|` → `responses|${1 + SPOUSES}|`.
+- rsvp (accept.) `someone()`: prende un ospite con `spouse is null` (uno sposo ha già una risposta: il test "nothing written" non avrebbe senso).
+Non miei, falliti dopo M2: `export.data` (2), `location-costs.data` (2) per T8; `guests.tables`, `guests.actions` per T7.

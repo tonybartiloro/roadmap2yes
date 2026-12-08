@@ -515,16 +515,18 @@ insert into public.rsvp_responses (id, wedding_id, status) values
   ('a1000000-0000-4000-8000-000000000006', :'w1_wedding'::uuid, 'yes'),
   ('a1000000-0000-4000-8000-000000000007', :'w1_wedding'::uuid, 'yes'),
   ('a1000000-0000-4000-8000-000000000008', :'w1_wedding'::uuid, 'yes');
+-- M2: a new wedding also has its spouses (adults, answer yes) and the key `spouses` says how many.
 select is(pg_temp.c('select public.location_estimate_counts()', 'f'),
-  '{"guestList": {"adult": 3, "child": 2, "infant": 1}, "yes": {"adult": 1, "child": 1, "infant": 1}}'::jsonb,
-  'counts: live people per category, and only the live "yes" ones');
+  jsonb_build_object('guestList', jsonb_build_object('adult', 3 + tests.spouses(), 'child', 2, 'infant', 1),
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 1, 'infant', 1), 'spouses', tests.spouses()),
+  'counts: live people per category (spouses included), and only the live "yes" ones');
 select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::jsonb, 'family (no guests/read) gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'pl'), null::jsonb, 'planner without guests/read gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'st'), null::jsonb, 'a user without any wedding gets null');
 select throws_ok($t$select pg_temp.run($q$select public.location_estimate_counts()$q$, 'anon')$t$, '42501', null, 'anon cannot call it');
 select is(jsonb_typeof(pg_temp.c('select public.location_estimate_counts()', 'f')), 'object', 'the result is aggregates only (one object)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.c('select public.location_estimate_counts()', 'f')) k),
-  array['guestList', 'yes'], 'with exactly the two keys');
+  array['guestList', 'spouses', 'yes'], 'with exactly the three keys');
 -- W2: 1200 live people (700 adults, 300 children, 200 infants), 600 "yes" (350/150/100), some "no", 50 deleted
 -- adults with a yes: more than 1000 rows, nothing truncated, no leak between weddings.
 insert into public.guests (id, wedding_id, first_name, category)
@@ -542,13 +544,14 @@ insert into public.rsvp_responses (id, wedding_id, status)
   select g.id, g.wedding_id, case when substr(g.first_name, 5)::int % 2 = 0 then 'yes' else 'no' end
   from public.guests g where g.wedding_id = :'w2_wedding'::uuid and g.first_name like 'Bulk%';
 select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'guestList',
-  '{"adult": 700, "child": 300, "infant": 200}'::jsonb, 'W2: 1200 live people counted, deleted ones excluded');
+  jsonb_build_object('adult', 700 + tests.spouses(), 'child', 300, 'infant', 200),
+  'W2: 1200 live people (plus the spouses) counted, deleted ones excluded');
 select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'yes',
   -- by hand: even n in 1..700 = 350 adults, in 701..1000 = 150 children, in 1001..1200 = 100 infants;
-  -- the 50 deleted adults with a yes do not count
-  '{"adult": 350, "child": 150, "infant": 100}'::jsonb,
+  -- the 50 deleted adults with a yes do not count; the spouses (adults, always yes) add SPOUSES adults
+  jsonb_build_object('adult', 350 + tests.spouses(), 'child', 150, 'infant', 100),
   'W2: the yes counts match the hand-computed literal over more than 1000 rows');
-select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList' ->> 'adult', '3',
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList' ->> 'adult', (3 + tests.spouses())::text,
   'W1 is unaffected by W2 (isolation)');
 
 -- 10. location_estimates (AC3, ARC-5) -------------------------------------------------------------------

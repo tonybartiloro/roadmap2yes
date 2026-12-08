@@ -99,7 +99,7 @@ from (values
   ('set_deadline', $q$select public.rsvp_set_deadline('2031-01-01', 0)$q$),
   ('dismiss_date_notice', $q$select public.rsvp_dismiss_date_notice(now())$q$)) v (n, s)
 cross join (values ('anon'), ('fam'), ('rd'), ('svc'), ('stranger')) w (k);
-select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w1_wedding'::uuid), 0, 'every refusal wrote nothing');
+select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w1_wedding'::uuid), tests.spouses(), 'every refusal wrote nothing (only the answers of the spouses are there)');
 
 -- ===== rsvp_set_response (AC4, AC5, AC6, BR3, P1, P9) ====================================================
 select pg_temp.c($$select public.rsvp_set_response('@001', 'yes', '{vegan}', 'NOTA-CANARY-7731', null)$$) as r \gset s1_

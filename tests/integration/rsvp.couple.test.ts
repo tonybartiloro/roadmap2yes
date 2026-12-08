@@ -18,6 +18,7 @@ import {
   signInAs,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES, existingWedding } from "../acceptance/support/sql";
 
 /**
  * T11: the couple side of the answers, the deadline and the date notice against the REAL local
@@ -113,7 +114,10 @@ describe("rsvp couple side: answers", () => {
       await setDeadline(family, { until: "2027-06-12", expectedVersion: 0, now: NOW }),
     ).toMatchObject(denied);
     expect(await dismissDateNotice(family, { chosenAt: NOW.toISOString() })).toMatchObject(denied);
-    expect((await loadRsvp(db, NOW))!.responses).toEqual([]);
+    // nothing written: only the answers the spouses have from the start (M2)
+    const left = (await loadRsvp(db, NOW))!.responses;
+    expect(left).toHaveLength(SPOUSES);
+    expect(left.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
   });
 
   it("token round trip: loadRsvp -> setResponse with that string is no conflict, after another write it is", async () => {
@@ -306,7 +310,9 @@ describe("rsvp couple side: volumes", () => {
   let ids: string[];
 
   beforeAll(async () => {
+    // the volume paths are about the people added here: a wedding as before M2 (no spouses)
     wedding = await createWedding();
+    existingWedding(wedding.weddingId);
     db = wedding.founderClient as unknown as Db;
     ids = await addGuests(wedding, 5000, "Massa");
   }, 120_000);

@@ -136,7 +136,7 @@ select is(public.rsvp_page(pg_temp.h('gt'), null, '2027-04-10 00:00:00 Europe/Ro
 select is(public.rsvp_gate(pg_temp.h('gt'), null, '2027-04-09 23:59:59 Europe/Rome') ->> 'theme_id', 'giardino', 'gate agrees on the last day');
 select is(public.rsvp_gate(pg_temp.h('gt'), null, '2027-04-10 00:00:00 Europe/Rome') ->> 'theme_id', null, 'gate: an expired link has no theme');
 select is(public.rsvp_submit(pg_temp.h('gt'), null, jsonb_build_array(pg_temp.ans(:'mario'::uuid, 'yes')), '2027-04-10 00:00:00 Europe/Rome'), '{"ok": false}'::jsonb, 'submit on an expired link: the same neutral content');
-select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w1_wedding'::uuid), 0, 'and it wrote nothing');
+select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w1_wedding'::uuid), tests.spouses(), 'and it wrote nothing (only the answers of the spouses are there)');
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.reopen_decision(%L, 'cambio')$q$, :'dd'));
 update public.date_scenarios set date_from = date '2027-10-05' where option_id = :'od'::uuid;
 select pg_temp.fnd(:'w1_founder'::uuid, format($q$select public.choose_option(%L, %L)$q$, :'dd', :'od'));
@@ -251,7 +251,7 @@ select public.rsvp_submit(pg_temp.h('gt'), null, jsonb_build_array(
 select is(:'s6_r'::jsonb ->> 'ok', 'true', 'ids outside the current people are ignored without an error');
 select is((select count(*)::int from public.rsvp_responses where id in ('c6000000-0000-4000-8000-000000000004', 'c6000000-0000-4000-8000-000000000005', 'c6000000-0000-4000-8000-000000000007', :'mario2')), 0,
   'and nothing is written for another group, a deleted person, another wedding or an unknown id');
-select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w2_wedding'::uuid), 0, 'W2 untouched');
+select is((select count(*)::int from public.rsvp_responses where wedding_id = :'w2_wedding'::uuid), tests.spouses(), 'W2 untouched (only the answers of its spouses are there)');
 -- somebody leaves the group while the form is open: ignored
 update public.guests set group_id = null where id = :'gigi'::uuid;
 select public.rsvp_submit(pg_temp.h('gt'), null, jsonb_build_array(pg_temp.ans(:'gigi'::uuid, 'no'), pg_temp.ans(:'neo'::uuid, 'no'))) as r \gset s7_
