@@ -261,6 +261,9 @@ export function RoomView(props: {
   onCreate: () => void;
   moveRequest: MoveRequest | null;
   onMoveHandled: () => void;
+  /** A table just created from the Sala: focus it (on the map, or in "Da posizionare"). */
+  focusRequest?: MoveRequest | null;
+  onFocusHandled?: () => void;
 }) {
   if (!props.ready) {
     return (
@@ -293,6 +296,8 @@ function ReadyRoom({
   onCreate,
   moveRequest,
   onMoveHandled,
+  focusRequest = null,
+  onFocusHandled,
 }: Parameters<typeof RoomView>[0]) {
   const router = useRouter();
   const mapRef = useRef<HTMLDivElement>(null);
@@ -332,6 +337,21 @@ function ReadyRoom({
     // one request, handled once, when its number changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moveRequest?.n]);
+
+  // A table created here: once the new data has it, focus it (after the panel gave the focus back).
+  useEffect(() => {
+    if (!focusRequest) return;
+    const find = () =>
+      document.querySelector<HTMLElement>(
+        `[data-table-id="${focusRequest.id}"], [data-unplaced-id="${focusRequest.id}"]`,
+      );
+    if (!find()) return;
+    const timer = setTimeout(() => {
+      find()?.focus();
+      onFocusHandled?.();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [focusRequest, items, onFocusHandled]);
 
   async function place(ids?: string[]) {
     setBusy(true);

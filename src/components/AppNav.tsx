@@ -24,7 +24,6 @@ export interface NavItem {
   alsoActiveOn?: readonly string[];
 }
 
-
 /** The seven sections (design §1). The guide is a card in "Opzioni", not a bar item. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Home", icon: Home },
@@ -58,7 +57,7 @@ export function AppNav({
   return (
     <nav
       aria-label="Principale"
-      className="border-border bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-20 md:border-t-0 md:border-r md:pb-0 lg:w-56"
+      className="border-border bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-20 md:border-t-0 md:border-r md:pb-0 lg:w-56 print:hidden"
     >
       <ul className="flex md:flex-col md:gap-1 md:p-2 md:pt-6 lg:p-4 lg:pt-6">
         {items.map(({ href, label, icon: Icon, alsoActiveOn }) => {
@@ -71,7 +70,7 @@ export function AppNav({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] min-[360px]:text-xs tracking-tight md:min-h-14 md:tracking-normal md:px-1 md:rounded-md lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
+                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] tracking-tight min-[360px]:text-xs md:min-h-14 md:rounded-md md:px-1 md:tracking-normal lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
                   active && "text-primary font-semibold",
                   !active && "hover:text-foreground",
                 )}

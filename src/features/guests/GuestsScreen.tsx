@@ -126,7 +126,7 @@ type Sheet_ =
   | { kind: "rename"; group: GroupView }
   | { kind: "add" }
   | { kind: "deleted" }
-  | { kind: "table"; table: TableView | null }
+  | { kind: "table"; table: TableView | null; fromRoom?: boolean }
   | { kind: "import" }
   | { kind: "link"; recipient: { kind: "group" | "guest"; id: string } }
   | { kind: "mode"; groupId: string }
@@ -160,8 +160,11 @@ export function GuestsScreen({
   menuActions = [],
   emptyExtra,
   rsvp,
+  canWrite = true,
 }: {
   snapshot: GuestsSnapshot;
+  /** `guests/write` of the caller, read on the server by the page (the server decides anyway). */
+  canWrite?: boolean;
   rsvp?: RsvpProps;
   partners: PartnerNames;
   /** Real first names (`null` = not set) for the `lato` column of the import and export. */
@@ -204,9 +207,8 @@ export function GuestsScreen({
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
   const [vista, setVista] = useVista();
   const shownTab = vista === "sala" ? "tables" : tab;
-  // Without the RSVP data the permission is unknown: like the rest of the page, show the actions
-  // (the server decides anyway).
-  const canWriteTables = rsvp ? rsvp.canWrite : true;
+  const canWriteTables = canWrite;
+  const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
   const moveCount = useRef(0);
   const touchCheck = useRef<{ id: string; before: Set<string> } | null>(null);
@@ -753,7 +755,9 @@ export function GuestsScreen({
                 canWrite={canWriteTables}
                 ready={(snapshot.schemaLevel ?? "m2") === "m2"}
                 onOpen={(table) => setSheet({ kind: "table", table })}
-                onCreate={() => setSheet({ kind: "table", table: null })}
+                onCreate={() => setSheet({ kind: "table", table: null, fromRoom: true })}
+                focusRequest={focusRequest}
+                onFocusHandled={() => setFocusRequest(null)}
                 moveRequest={moveRequest}
                 onMoveHandled={() => setMoveRequest(null)}
               />
@@ -912,6 +916,15 @@ export function GuestsScreen({
           onDelete={askDeleteTable}
           onStale={stale}
           readOnly={!canWriteTables}
+          {...(sheet.fromRoom
+            ? {
+                placeOnCreate: true,
+                onCreated: (id: string) => {
+                  moveCount.current += 1;
+                  setFocusRequest({ id, n: moveCount.current });
+                },
+              }
+            : {})}
           witnesses={
             sheet.table ? (
               <WitnessesSwitch

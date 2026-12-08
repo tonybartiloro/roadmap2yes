@@ -51,6 +51,7 @@ export function UnplacedList({
                 className="min-h-11"
                 disabled={busy}
                 aria-label={`Posiziona ${item.label}`}
+                data-unplaced-id={item.table.id}
                 onClick={() => onPlace(item)}
               >
                 Posiziona
