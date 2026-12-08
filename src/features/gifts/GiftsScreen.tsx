@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleHelp } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/ErrorState";
+import { HelpLink } from "@/components/HelpLink";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   giftsSummary,
@@ -25,24 +24,11 @@ type Section = "items" | "received";
 const HEADING = "text-2xl leading-8 font-semibold";
 const HIDE_INACTIVE = "data-[state=inactive]:hidden lg:data-[state=inactive]:block";
 
-/** "Aiuto" to the Guida page of Lista nozze (same look as `HelpLink`). */
-function GiftsHelp() {
-  return (
-    <Link
-      href="/guida/lista-nozze"
-      className="text-primary focus-visible:ring-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-base underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-    >
-      <CircleHelp aria-hidden className="size-5 shrink-0" />
-      <span className="max-[359px]:sr-only">Aiuto</span>
-    </Link>
-  );
-}
-
 function Header() {
   return (
     <div className="flex items-center justify-between gap-2">
       <h1 className={HEADING}>Lista nozze</h1>
-      <GiftsHelp />
+      <HelpLink route="/regali" />
     </div>
   );
 }

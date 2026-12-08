@@ -13,6 +13,7 @@ export const HELP_PAGES = {
   "/scelte": "scelte",
   "/budget": "budget",
   "/invitati": "invitati",
+  "/regali": "lista-nozze",
   "/altro": "opzioni",
 } as const;
 
