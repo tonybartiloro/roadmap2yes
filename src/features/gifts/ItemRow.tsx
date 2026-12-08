@@ -6,6 +6,7 @@ import { formatShortDate } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import {
   fundText,
+  isHttpUrl,
   type FundProgress as Progress,
   type GiftItem,
   type GiftReceived,
@@ -24,6 +25,8 @@ export interface ItemRowProps {
   contributions: readonly GiftReceived[];
   canWrite: boolean;
   busy: boolean;
+  /** 1.000 received gifts: "Segna ricevuto" is disabled with the reason (AC6). */
+  receivedAtLimit?: boolean;
   onEdit: () => void;
   onPromise: () => void;
   onUnpromise: () => void;
@@ -113,7 +116,7 @@ export function ItemRow(p: ItemRowProps) {
           {item.notes}
         </p>
       ) : null}
-      {item.url ? (
+      {item.url && isHttpUrl(item.url) ? (
         <a
           href={item.url}
           target="_blank"
@@ -162,15 +165,25 @@ export function ItemRow(p: ItemRowProps) {
             Vedi il regalo ricevuto
           </Button>
         ) : p.canWrite ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={p.busy}
-            aria-label={`Segna ricevuto: ${item.name}`}
-            onClick={p.onMarkReceived}
-          >
-            Segna ricevuto
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={p.busy}
+              aria-disabled={p.receivedAtLimit ? true : undefined}
+              aria-describedby={p.receivedAtLimit ? `received-limit-${item.id}` : undefined}
+              className={p.receivedAtLimit ? "opacity-50" : undefined}
+              aria-label={`Segna ricevuto: ${item.name}`}
+              onClick={p.receivedAtLimit ? undefined : p.onMarkReceived}
+            >
+              Segna ricevuto
+            </Button>
+            {p.receivedAtLimit ? (
+              <p id={`received-limit-${item.id}`} className="text-muted-foreground w-full text-sm">
+                Hai raggiunto il massimo di 1.000 regali ricevuti.
+              </p>
+            ) : null}
+          </>
         ) : null}
         {p.canWrite ? (
           <Button

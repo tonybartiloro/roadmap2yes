@@ -25,6 +25,7 @@ import {
 } from "@/domain/gifts";
 import { useConflict } from "@/features/budget/use-conflict";
 import { Field, Textarea } from "@/features/decisions/form-bits";
+import { STALE_CODES } from "@/features/guests/data";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { formatCents } from "@/lib/money";
@@ -144,11 +145,12 @@ export function ItemSheet({
     } else if (!result.ok && "field" in result && result.field && result.field !== "itemId") {
       setErrors({ [result.field as FormField]: result.message });
     } else if (!result.ok) {
-      setFormError(result.message);
-      if (result.code === "not_found") {
+      if (STALE_CODES.has(result.code)) {
+        // The row is gone: the message stays as a toast, the sheet closes and the page reloads.
+        toast.error(result.message);
         onOpenChange(false);
         onStale();
-      }
+      } else setFormError(result.message);
     }
   }
 

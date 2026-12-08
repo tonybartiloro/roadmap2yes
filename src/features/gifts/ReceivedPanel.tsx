@@ -12,18 +12,19 @@ import {
   type GiftReceived,
   type ReceivedView,
 } from "@/domain/gifts";
+import { formatShortDate } from "@/components/format";
 import { useConflict } from "@/features/budget/use-conflict";
+import { STALE_CODES } from "@/features/guests/data";
+import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { removeReceivedAction, restoreReceivedAction, setThankedAction } from "./actions";
-import { formatGiftConflictValue, itDate, RECEIVED_FIELD_LABELS } from "./field-labels";
+import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
 import { ReceivedRow } from "./ReceivedRow";
 import { ReceivedSheet } from "./ReceivedSheet";
 import { ThankDateDialog } from "./ThankDateDialog";
 import type { GiftsVersionedResult } from "./types";
 
 const PAGE = 20;
-/** "Annulla" stays at least 8 s (AC8, AC10). */
-const UNDO_MS = 10_000;
 const TITLE = "title";
 
 export interface ReceivedPanelProps {
@@ -111,6 +112,27 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     return visible[i + 1]?.received.id ?? visible[i - 1]?.received.id ?? TITLE;
   }
 
+  /** A failed write: say why; a conflict or a row that is gone also reloads the page. */
+  function fail(result: { code: string; message: string }) {
+    toast.error(result.message);
+    if (result.code === "conflict" || STALE_CODES.has(result.code)) router.refresh();
+  }
+
+  /** Rows with a thanks write in flight: a second tap would send the old version (conflict). */
+  const inFlight = useRef(new Set<string>());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  async function once(id: string, run: () => Promise<void>) {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    setBusy(new Set(inFlight.current));
+    try {
+      await run();
+    } finally {
+      inFlight.current.delete(id);
+      setBusy(new Set(inFlight.current));
+    }
+  }
+
   async function thank(r: GiftReceived, date: PlainDate | null): Promise<GiftsVersionedResult> {
     const send = (version: number) => setThankedAction({ id: r.id, version, thankedOn: date });
     const result = await send(r.version);
@@ -118,17 +140,20 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     return result;
   }
 
-  async function markThanked(v: ReceivedView) {
+  const markThanked = (v: ReceivedView) => once(v.received.id, () => doMarkThanked(v));
+  const unthank = (v: ReceivedView) => once(v.received.id, () => doUnthank(v));
+
+  async function doMarkThanked(v: ReceivedView) {
     const r = v.received;
     const result = await thank(r, today);
     if (!result.ok) {
-      if (!("conflict" in result)) toast.error(result.message);
+      if (!("conflict" in result)) fail(result);
       return;
     }
     const next = filter ? neighbour(r.id) : r.id;
     setTarget(next);
-    toast(`Ringraziato il ${itDate(today)}`, {
-      duration: UNDO_MS,
+    toast(`Ringraziato il ${formatShortDate(today)}`, {
+      duration: UNDO_TOAST_MS,
       action: {
         label: "Annulla",
         onClick: async () => {
@@ -148,12 +173,12 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     });
   }
 
-  async function unthank(v: ReceivedView) {
+  async function doUnthank(v: ReceivedView) {
     const result = await thank(v.received, null);
     if (result.ok) {
       toast("Da ringraziare");
       setTarget(v.received.id);
-    } else if (!("conflict" in result)) toast.error(result.message);
+    } else if (!("conflict" in result)) fail(result);
   }
 
   async function changeDate(date: PlainDate): Promise<string | null> {
@@ -163,8 +188,13 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
       setDateFor(null);
       return null;
     }
-    if (!result.ok) return result.message;
-    toast(`Ringraziato il ${itDate(date)}`);
+    if (!result.ok) {
+      if (!STALE_CODES.has(result.code)) return result.message;
+      fail(result);
+      setDateFor(null);
+      return null;
+    }
+    toast(`Ringraziato il ${formatShortDate(date)}`);
     setTarget(dateFor.id);
     setDateFor(null);
     return null;
@@ -173,14 +203,10 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
   async function remove(v: ReceivedView) {
     const r = v.received;
     const result = await removeReceivedAction({ id: r.id, version: r.version });
-    if (!result.ok) {
-      toast.error(result.message);
-      if (result.code === "conflict") router.refresh();
-      return;
-    }
+    if (!result.ok) return fail(result);
     setTarget(neighbour(r.id));
     toast("Regalo ricevuto eliminato", {
-      duration: UNDO_MS,
+      duration: UNDO_TOAST_MS,
       action: {
         label: "Annulla",
         onClick: async () => {
@@ -195,7 +221,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
   const openSheet = (editing: GiftReceived | null) => setSheet({ editing });
 
   return (
-    <section aria-label="Regali ricevuti" className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {all.length > 0 ? (
           <Button
@@ -247,6 +273,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
                 key={v.received.id}
                 view={v}
                 canWrite={canWrite}
+                busy={busy.has(v.received.id)}
                 onThank={() => void markThanked(v)}
                 onChangeDate={() => setDateFor(v.received)}
                 onUnthank={() => void unthank(v)}
@@ -292,6 +319,6 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         />
       ) : null}
       {conflict.dialog}
-    </section>
+    </div>
   );
 }

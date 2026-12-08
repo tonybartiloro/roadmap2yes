@@ -32,6 +32,8 @@ export interface ItemsPanelProps {
   canWrite: boolean;
   /** 200 live items reached (the panel also checks the count itself). */
   atLimit: boolean;
+  /** 1.000 live received gifts: "Segna ricevuto" is disabled with the reason. */
+  receivedAtLimit?: boolean;
   /** Opens the "Regalo ricevuto" sheet for this item (T10). */
   onMarkReceived: (itemId: string) => void;
   /** Takes the user to this row of "Ricevuti". */
@@ -53,6 +55,7 @@ export function ItemsPanel({
   received,
   canWrite,
   atLimit,
+  receivedAtLimit = false,
   onMarkReceived,
   onShowReceived,
   partnerName = "Il partner",
@@ -222,6 +225,7 @@ export function ItemsPanel({
                 }
                 canWrite={canWrite}
                 busy={busy}
+                receivedAtLimit={receivedAtLimit}
                 onEdit={() => openSheet(item)}
                 onPromise={() => setPromiseFor(item)}
                 onUnpromise={() => void unpromise(item)}

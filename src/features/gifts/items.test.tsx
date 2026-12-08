@@ -235,6 +235,11 @@ describe("AC3 add and edit an item", () => {
     expect(link).toHaveTextContent("(si apre in una nuova scheda)");
   });
 
+  it("AC3: a stored link that is not http(s) renders no anchor (AC14)", () => {
+    renderPanel({ items: [item({ name: "Frullatore", url: "javascript:alert(1)" })] });
+    expect(screen.queryByRole("link", { name: /Apri il link/ })).toBeNull();
+  });
+
   it("AC3: at 200 live items the command stays visible, disabled with the reason, and does not open", async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 200 }, () => item());

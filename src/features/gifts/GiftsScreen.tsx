@@ -141,6 +141,7 @@ export function GiftsScreen({
             received={received}
             canWrite={canWrite}
             atLimit={liveItems >= MAX_ITEMS}
+            receivedAtLimit={liveReceived >= MAX_RECEIVED}
             onMarkReceived={markReceived}
             onShowReceived={showReceived}
           />

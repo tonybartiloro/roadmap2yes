@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
@@ -28,6 +27,8 @@ import {
 } from "@/domain/gifts";
 import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
+import { STALE_CODES } from "@/features/guests/data";
+import { PanelContent } from "@/features/timeline/PanelContent";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatCents } from "@/lib/money";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
@@ -41,6 +42,8 @@ const ERR = {
   giver: "Scrivi da chi arriva il regalo.",
   what: "Scrivi cosa avete ricevuto, per esempio «Busta».",
   amount: "Scrivi un importo valido, come 95,50.",
+  fundAmount: "Per una quota serve l'importo.",
+  notes: `Le note possono avere al massimo ${MAX_NOTES} caratteri.`,
   date: "Scrivi una data che non sia nel futuro.",
 };
 
@@ -70,11 +73,7 @@ export function ReceivedSheet(props: ReceivedSheetProps) {
   const returnFocus = useFocusReturn(props.open, []);
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent
-        side="bottom"
-        onCloseAutoFocus={returnFocus}
-        className="max-h-[92vh] overflow-y-auto md:mx-auto md:max-w-lg"
-      >
+      <PanelContent className="max-h-[92dvh] overflow-y-auto" onCloseAutoFocus={returnFocus}>
         <SheetHeader>
           <SheetTitle>
             {props.editing ? "Modifica il regalo ricevuto" : "Regalo ricevuto"}
@@ -82,7 +81,7 @@ export function ReceivedSheet(props: ReceivedSheetProps) {
           <SheetDescription>I campi con l&apos;asterisco servono per salvare.</SheetDescription>
         </SheetHeader>
         <ReceivedForm {...props} />
-      </SheetContent>
+      </PanelContent>
     </Sheet>
   );
 }
@@ -141,7 +140,7 @@ function ReceivedForm({
       if (result.ok) {
         toast("Salvato");
         onOpenChange(false);
-      } else setFormError(result.message);
+      } else showFailure(result);
     },
     onCancel: () => {
       onOpenChange(false);
@@ -151,6 +150,13 @@ function ReceivedForm({
 
   function showFailure(failure: GiftsFailure) {
     const field = failure.field;
+    if (STALE_CODES.has(failure.code)) {
+      // The row is gone: say so, close and reload the page (the message stays as a toast).
+      toast.error(failure.message);
+      onOpenChange(false);
+      router.refresh();
+      return;
+    }
     if (!field) {
       setFormError(failure.message);
       return;
@@ -174,11 +180,11 @@ function ReceivedForm({
       const parsed = parseReceivedAmount(amount);
       if (parsed.ok) cents = parsed.cents;
       else next.amount = ERR.amount;
-    } else if (isFund) next.amount = ERR.amount;
+    } else if (isFund) next.amount = ERR.fundAmount;
     if (receivedOn === "" || !notInFuture(receivedOn, today)) {
       next.receivedOn = ERR.date;
     }
-    if (notes.length > MAX_NOTES) next.notes = `Scrivi al massimo ${MAX_NOTES} caratteri.`;
+    if (notes.length > MAX_NOTES) next.notes = ERR.notes;
     setErrors(next);
     if (Object.keys(next).length > 0 || receivedOn === "") return;
 
@@ -221,7 +227,7 @@ function ReceivedForm({
         onSubmit={submit}
         noValidate
         aria-busy={pending}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-4 px-4"
       >
         {Object.keys(errors).length > 0 ? (
           <p role="alert" className="text-destructive text-base">

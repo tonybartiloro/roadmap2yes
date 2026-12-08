@@ -36,7 +36,7 @@ export function ThankDateDialog({
   const [value, setValue] = useState<PlainDate | "">(received.thankedOn ?? today);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const returnFocus = useFocusReturn(true, []);
+  const returnFocus = useFocusReturn(true, [`Altre azioni: ${received.giver}`]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

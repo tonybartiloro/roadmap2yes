@@ -5,11 +5,13 @@ import { CheckCircle2, Clock, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReceivedView } from "@/domain/gifts";
 import { formatEuro } from "@/lib/money";
-import { itDate } from "./field-labels";
+import { formatShortDate } from "@/components/format";
 
 export interface ReceivedRowProps {
   view: ReceivedView;
   canWrite: boolean;
+  /** A thanks write is in flight for this row. */
+  busy?: boolean;
   onThank: () => void;
   onChangeDate: () => void;
   onUnthank: () => void;
@@ -25,6 +27,7 @@ export interface ReceivedRowProps {
 export function ReceivedRow({
   view,
   canWrite,
+  busy = false,
   onThank,
   onChangeDate,
   onUnthank,
@@ -48,7 +51,9 @@ export function ReceivedRow({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 break-words">
         <p className="font-semibold">{r.giver}</p>
-        <p className="text-muted-foreground text-sm tabular-nums">{itDate(r.receivedOn)}</p>
+        <p className="text-muted-foreground text-sm tabular-nums">
+          {formatShortDate(r.receivedOn)}
+        </p>
       </div>
       <p className="break-words">
         {whatLabel}
@@ -63,12 +68,18 @@ export function ReceivedRow({
         ) : (
           <Clock aria-hidden className="size-4 shrink-0" />
         )}
-        {thanked ? `Ringraziato il ${itDate(r.thankedOn as string)}` : "Da ringraziare"}
+        {thanked ? `Ringraziato il ${formatShortDate(r.thankedOn as string)}` : "Da ringraziare"}
       </p>
       {canWrite ? (
         <div className="flex flex-wrap items-center gap-2">
           {thanked ? null : (
-            <Button type="button" variant="outline" onClick={onThank}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              aria-label={`Segna ringraziato: ${r.giver}`}
+              onClick={onThank}
+            >
               Segna ringraziato
             </Button>
           )}

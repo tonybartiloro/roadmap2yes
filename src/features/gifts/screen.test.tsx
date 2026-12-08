@@ -173,14 +173,15 @@ describe("GiftsScreen", () => {
     expect(select.value).toBe("a");
   });
 
-  it("AC6: at 1000 live received gifts 'Segna ricevuto' says why and opens nothing", async () => {
+  it("AC6: at 1000 live received gifts the row 'Segna ricevuto' is disabled with the reason", async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 1000 }, (_, i) => gift(`g${i}`, { thankedOn: "2027-03-02" }));
     show([item("a", "Piatti")], many);
-    await user.click(screen.getByRole("button", { name: "Segna ricevuto: Piatti" }));
-    expect(mocks.toast.error).toHaveBeenCalledWith(
-      "Hai raggiunto il massimo di 1.000 regali ricevuti.",
-    );
+    const button = screen.getByRole("button", { name: "Segna ricevuto: Piatti" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const reason = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(reason?.textContent).toBe("Hai raggiunto il massimo di 1.000 regali ricevuti.");
+    await user.click(button);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
