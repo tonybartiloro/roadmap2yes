@@ -27,11 +27,18 @@ function people(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
 
+/** AC17: bulk actions leave the spouses out and say how many ("5 sposi saltati", "1 sposo saltato"). */
+export const spousesSkippedText = (n: number): string =>
+  n === 1 ? "1 sposo saltato" : `${n} sposi saltati`;
+
 /** The toast after a run: the true outcome (what changed, what was left alone). */
 export function markOutcomeText(
   status: PresenceStatus | null,
-  out: { changed: number; unchanged: number; skipped: number },
+  all: { changed: number; unchanged: number; skipped: number; skippedSpouses?: number },
 ): string {
+  // `skipped` counts the spouses too: they are told apart, so "non c'erano più" stays true.
+  const spouses = all.skippedSpouses ?? 0;
+  const out = { ...all, skipped: all.skipped - spouses };
   const head =
     status === null
       ? `Tolta la risposta a ${people(out.changed, "persona", "persone")}.`
@@ -48,10 +55,11 @@ export function markOutcomeText(
         ? " 1 persona non c'era più, non toccata."
         : ` ${out.skipped} persone non c'erano più, non toccate.`
       : "";
-  return head + same + gone;
+  return head + same + gone + (spouses > 0 ? ` ${spousesSkippedText(spouses)}.` : "");
 }
 
-function undoneText(restored: number, left: number): string {
+export function undoneText(restored: number, allLeft: number, leftSpouses = 0): string {
+  const left = allLeft - leftSpouses;
   const head =
     restored === 0
       ? "Nessuna persona ripristinata."
@@ -64,7 +72,7 @@ function undoneText(restored: number, left: number): string {
       : left === 1
         ? " 1 è cambiata nel frattempo e non è stata toccata."
         : ` ${left} sono cambiate nel frattempo e non sono state toccate.`;
-  return head + rest;
+  return head + rest + (leftSpouses > 0 ? ` ${spousesSkippedText(leftSpouses)}.` : "");
 }
 
 /**
@@ -93,6 +101,7 @@ export function usePresenceActions() {
       });
       let restored = 0;
       let left = 0;
+      let leftSpouses = 0;
       let failed = false;
       for (const chunk of restoreChunks(items)) {
         try {
@@ -103,6 +112,7 @@ export function usePresenceActions() {
           }
           restored += result.data.restored;
           left += result.data.left;
+          leftSpouses += result.data.leftSpouses ?? 0;
         } catch {
           failed = true;
           break;
@@ -114,7 +124,7 @@ export function usePresenceActions() {
           `Annulla non completato: ${restored} ripristinate, ${items.length - restored} no. Ricarica la pagina e controlla.`,
         );
       } else {
-        toast(undoneText(restored, left));
+        toast(undoneText(restored, left, leftSpouses));
       }
       router.refresh();
     }
@@ -156,6 +166,7 @@ export function usePresenceActions() {
     const changed: MarkChanged[] = [];
     let unchanged = 0;
     let skipped = 0;
+    let skippedSpouses = 0;
     let done = 0;
     setProgress({ done, total });
     try {
@@ -190,6 +201,7 @@ export function usePresenceActions() {
         changed.push(...result.data.changed);
         unchanged += result.data.unchanged;
         skipped += result.data.skipped;
+        skippedSpouses += result.data.skippedSpouses ?? 0;
         done += part.length;
         setProgress({ done, total });
       }
@@ -197,7 +209,12 @@ export function usePresenceActions() {
       running.current = false;
       setProgress(null);
     }
-    const message = markOutcomeText(status, { changed: changed.length, unchanged, skipped });
+    const message = markOutcomeText(status, {
+      changed: changed.length,
+      unchanged,
+      skipped,
+      skippedSpouses,
+    });
     if (changed.length === 0) toast("Nessuna persona da cambiare.");
     else undoToast(message, changed);
     router.refresh();

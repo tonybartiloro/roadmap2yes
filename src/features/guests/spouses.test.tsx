@@ -47,6 +47,7 @@ vi.stubGlobal("matchMedia", (query: string) => ({
 
 import { toast } from "sonner";
 import { MarkPresenceDialog } from "@/features/rsvp/MarkPresenceDialog";
+import { markOutcomeText, undoneText } from "@/features/rsvp/use-presence-actions";
 import { FilterChips } from "./FiltersSheet";
 import { NO_FILTERS } from "@/domain/guests";
 import type { GuestView, TableView } from "./data";
@@ -311,5 +312,29 @@ describe("bulk Segna presenza skips the spouses (AC17)", () => {
     );
     expect(screen.getByText("Gli sposi non si possono includere: nessuna modifica.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Segna" })).toHaveProperty("disabled", true);
+  });
+});
+
+describe("outcome and Annulla toasts name the spouses (AC17)", () => {
+  it("run: spouses are told apart from the people who were gone", () => {
+    const text = markOutcomeText("yes", {
+      changed: 5,
+      unchanged: 0,
+      skipped: 3,
+      skippedSpouses: 2,
+    });
+    expect(text).toContain("5 persone segnate Sì.");
+    expect(text).toContain("1 persona non c'era più, non toccata.");
+    expect(text).toContain("2 sposi saltati.");
+    expect(
+      markOutcomeText("yes", { changed: 1, unchanged: 0, skipped: 1, skippedSpouses: 1 }),
+    ).toBe("1 persona segnata Sì. 1 sposo saltato.");
+  });
+
+  it("Annulla: left_spouses is its own sentence", () => {
+    expect(undoneText(4, 3, 2)).toBe(
+      "Ripristinate 4 persone. 1 è cambiata nel frattempo e non è stata toccata. 2 sposi saltati.",
+    );
+    expect(undoneText(4, 0)).toBe("Ripristinate 4 persone.");
   });
 });
