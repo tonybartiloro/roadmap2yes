@@ -27,6 +27,13 @@ const NAMED = { yes: "Sì", no: "No", pending: "in attesa" } as const;
 
 const people = (n: number) => (n === 1 ? "1 persona" : `${n} persone`);
 
+/** AC17: bulk actions leave the spouses out and say how many ("5 sposi saltati", "1 sposo saltato"). */
+export const spousesSkippedText = (n: number): string =>
+  n === 1 ? "1 sposo saltato" : `${n} sposi saltati`;
+
+/** Everybody in the selection is a spouse: nothing to do (design "Azioni di massa"). */
+export const ONLY_SPOUSES = "Gli sposi non si possono includere: nessuna modifica.";
+
 /** The consequences of a choice, in the words of design §4 (lines at zero are left out). */
 export function consequenceLines(
   choice: Choice,
@@ -73,12 +80,15 @@ function unchangedLine(choice: Choice, n: number): string | null {
  * fires after a complete run (the screen leaves selection mode); the dialog closes itself too.
  */
 export function MarkPresenceDialog({
-  ids,
+  ids: selected,
+  spouseIds,
   responses,
   onOpenChange,
   onDone,
 }: {
   ids: readonly string[];
+  /** The spouses among the people of the screen: left out of the run and counted (AC17). */
+  spouseIds?: ReadonlySet<string>;
   responses: readonly RsvpResponse[];
   onOpenChange: (open: boolean) => void;
   onDone?: () => void;
@@ -87,11 +97,15 @@ export function MarkPresenceDialog({
   const [choice, setChoice] = useState<Choice | null>(null);
   const returnFocus = useFocusReturn(true, ["Altro"]);
   const running = progress !== null;
-  const total = new Set(ids).size;
+  const unique = [...new Set(selected)];
+  const ids = spouseIds ? unique.filter((id) => !spouseIds.has(id)) : unique;
+  const skippedSpouses = unique.length - ids.length;
+  const onlySpouses = skippedSpouses > 0 && ids.length === 0;
+  const total = ids.length;
   const preview = choice
     ? markPresencePreview(ids, choice === "pending" ? null : choice, responses)
     : null;
-  const nothing = preview !== null && preview.toChange === 0;
+  const nothing = onlySpouses || (preview !== null && preview.toChange === 0);
   const text = choice && preview ? consequenceLines(choice, preview) : null;
   const same = choice && preview ? unchangedLine(choice, preview.unchanged) : null;
 
@@ -127,7 +141,9 @@ export function MarkPresenceDialog({
           ))}
         </RadioGroup>
         <div aria-live="polite" className="flex flex-col gap-1 text-base">
-          {text === null ? (
+          {onlySpouses ? (
+            <p>{ONLY_SPOUSES}</p>
+          ) : text === null ? (
             <p>Scegli cosa segnare.</p>
           ) : nothing ? (
             <>
@@ -143,6 +159,7 @@ export function MarkPresenceDialog({
               {same ? <p>{same}</p> : null}
             </>
           )}
+          {skippedSpouses > 0 && !onlySpouses ? <p>{spousesSkippedText(skippedSpouses)}.</p> : null}
         </div>
         {progress ? (
           <p role="status" className="text-base font-medium">
@@ -153,7 +170,7 @@ export function MarkPresenceDialog({
           <AlertDialogCancel disabled={running}>Annulla</AlertDialogCancel>
           <Button
             type="button"
-            disabled={running || choice === null || nothing}
+            disabled={running || choice === null || nothing || onlySpouses}
             onClick={() => void run()}
           >
             {choice ? `Segna ${NAMED[choice]}` : "Segna"}

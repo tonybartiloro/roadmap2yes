@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Check, Clock, X } from "lucide-react";
+import { Check, Clock, Heart, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { linkStateText, type Presence, type Recipient } from "@/features/rsvp/view";
@@ -156,6 +156,16 @@ export const GuestRow = memo(function GuestRow({
         className={`min-w-0 [overflow-wrap:anywhere] ${rsvp ? "md:leading-tight" : ""} md:col-start-1 md:row-start-1 ${rsvp && !link ? "pr-24 md:pr-0" : ""}`}
       >
         {name}
+        {guest.spouse ? (
+          <span className="border-border ml-2 inline-flex items-center gap-1 rounded-md border px-1.5 text-sm whitespace-nowrap">
+            <Heart aria-hidden className="size-3.5 shrink-0" />
+            Sposi
+          </span>
+        ) : guest.witness ? (
+          <span className="border-border ml-2 inline-flex items-center rounded-md border px-1.5 text-sm whitespace-nowrap">
+            Testimone
+          </span>
+        ) : null}
       </span>{" "}
       <span className="text-muted-foreground flex flex-wrap gap-x-0 text-sm md:contents md:text-base">
         {type ? (
