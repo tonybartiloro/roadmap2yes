@@ -63,9 +63,9 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del, del_soft) values
   ('guest_groups', 'wedding', '{}', '{name,wedding_id}', '{deleted_at,name,rsvp_mode}', true, true),
   ('guest_tables', 'wedding', '{}', '{capacity,name,pos_x,pos_y,shape,wedding_id}',
-    '{capacity,deleted_at,name,pos_x,pos_y,shape}', true, true),
-  ('guests', 'wedding', '{}', '{category,email,first_name,group_id,last_name,notes,phone,side,table_id,wedding_id}',
-    '{category,deleted_at,email,first_name,group_id,last_name,notes,phone,seat,side,table_id}', true, true);
+    '{capacity,deleted_at,name,pos_x,pos_y,seat_witnesses,shape}', true, true),  -- M2: `spouses` NOT granted
+  ('guests', 'wedding', '{}', '{category,email,first_name,group_id,last_name,notes,phone,side,table_id,wedding_id,witness}',
+    '{category,deleted_at,email,first_name,group_id,last_name,notes,phone,seat,side,table_id,witness}', true, true);  -- M2: `spouse` NOT granted
 -- FEAT-2026-004: SELECT-only tables (every write goes through the RPCs); token_hash is never readable.
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_links', 'wedding', '{token_hash}', '{}', '{}', false),
@@ -102,6 +102,7 @@ insert into qa_functions (name, klass) values
   ('move_budget_items', 'user'),     -- *
   ('create_guest_family', 'user'), ('guests_bulk', 'user'), ('guests_bulk_undo', 'user'),  -- FEAT-2026-003
   ('guests_set_seat', 'user'), ('guests_restore_seats', 'user'),  -- FEAT-2026-010 M1
+  ('set_seat_witnesses', 'user'),  -- FEAT-2026-010 M2
   ('import_guests', 'user'), ('undo_guest_import', 'user'),
   ('rsvp_status', 'user'), ('rsvp_create_links', 'user'), ('rsvp_rotate_link', 'user'),  -- FEAT-2026-004
   ('rsvp_revoke_link', 'user'), ('rsvp_mark_shared', 'user'), ('rsvp_unmark_shared', 'user'), ('rsvp_link_matches', 'user'),
