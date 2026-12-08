@@ -90,6 +90,11 @@ declare
   v_kind text;
   v_deleted timestamptz;
 begin
+  -- Runs before RLS WITH CHECK: a caller without write access to this wedding must get the same
+  -- 42501 as RLS, before any item state is read (QA-17). Service role (no auth.uid()) is trusted.
+  if (select auth.uid()) is not null and not public.has_permission(new.wedding_id, 'gifts', 'write') then
+    raise exception 'insufficient_privilege' using errcode = '42501';
+  end if;
   if new.item_id is null then
     return new; -- off list
   end if;
@@ -129,6 +134,9 @@ security definer
 set search_path = pg_catalog, pg_temp
 as $$
 begin
+  if (select auth.uid()) is not null and not public.has_permission(old.wedding_id, 'gifts', 'write') then
+    raise exception 'insufficient_privilege' using errcode = '42501';
+  end if;
   if new.kind is distinct from old.kind
      and exists (select 1 from public.gifts_received r where r.item_id = old.id and r.deleted_at is null) then
     raise exception 'kind_locked' using errcode = 'P0001';

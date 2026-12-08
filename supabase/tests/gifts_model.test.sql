@@ -3,7 +3,7 @@
 -- Descriptions start with the AC/BR they prove (plan P10). All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(118);
+select plan(124);
 
 select * from tests.make_wedding('gf1') \gset w1_
 select * from tests.make_wedding('gf2') \gset w2_
@@ -193,7 +193,14 @@ select tests.login(:'w2_founder'::uuid);
 select is((select count(*)::int from public.gift_items where wedding_id = :'w1_wedding'::uuid), 0, 'AC12: another wedding sees no item');
 select is((select count(*)::int from public.gifts_received where wedding_id = :'w1_wedding'::uuid), 0, 'AC12: another wedding sees no received gift');
 select throws_ok(format($$insert into public.gift_items (wedding_id, kind, name) values (%L, 'item', 'Intruso')$$, :'w1_wedding'::uuid), '42501', null, 'AC12: another wedding cannot insert');
+select throws_ok(format($$insert into public.gifts_received (wedding_id, item_id, giver, received_on) values (%L, 'a2000000-0000-4000-8000-000000000002', 'Spia', '2027-01-09')$$, :'w1_wedding'::uuid), '42501', null, 'AC12: other-wedding partner inserting a received gift on my already-received item gets 42501, not item_already_received (QA-17)');
+select throws_ok(format($$insert into public.gifts_received (wedding_id, item_id, giver, received_on) values (%L, 'a2000000-0000-4000-8000-000000000003', 'Spia', '2027-01-09')$$, :'w1_wedding'::uuid), '42501', null, 'AC12: other-wedding partner on my deleted item gets 42501, not item_deleted (QA-17)');
+select throws_ok(format($$insert into public.gifts_received (wedding_id, item_id, giver, received_on) values (%L, 'a2000000-0000-4000-8000-000000000004', 'Spia', '2027-01-09')$$, :'w1_wedding'::uuid), '42501', null, 'AC12: other-wedding partner on my fund gets 42501, not amount_required (QA-17)');
+select throws_ok(format($$insert into public.gifts_received (wedding_id, item_id, giver, received_on) values (%L, 'a2000000-0000-4000-8000-000000000002', 'Spia', '2027-01-09')$$, :'w2_wedding'::uuid), '23503', null, 'AC12: with its own wedding_id and my item id: FK error, no state leaked (QA-17)');
+select lives_ok($$update public.gifts_received set item_id = 'a2000000-0000-4000-8000-000000000002', giver = 'Spia' where giver <> 'Spia'$$, 'AC12: other-wedding update on received gifts touches no row (QA-17)');
 reset role;
+:su
+select is((select count(*)::int from public.gifts_received where giver = 'Spia'), 0, 'AC12: no received gift created or changed by the other wedding (QA-17)');
 select tests.login_anon();
 select throws_ok($$select 1 from public.gift_items$$, '42501', null, 'AC12: anon cannot read gift_items');
 select throws_ok($$select 1 from public.gifts_received$$, '42501', null, 'AC12: anon cannot read gifts_received');
