@@ -21,7 +21,8 @@ import { listMessagesTo } from "../../e2e/support/mailbox";
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 const SECRET = "qa-cron-secret-0123456789";
-const today = new Date().toISOString().slice(0, 10);
+// the job plans by the Europe/Rome calendar day, not the UTC one (they differ 00:00-02:00 Rome)
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 
 describe("emailEnabled() and the sender (AC59)", () => {
   const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
