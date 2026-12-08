@@ -56,9 +56,9 @@ describe("guestBandText and countGuests (BR6)", () => {
   });
 
   it("any other error is not hidden", async () => {
-    await expect(countGuests(fakeDb({ error: { code: "XX000", message: "boom" } }))).rejects.toThrow(
-      "Impostazioni: invitati",
-    );
+    await expect(
+      countGuests(fakeDb({ error: { code: "XX000", message: "boom" } })),
+    ).rejects.toThrow("Impostazioni: invitati");
   });
 });
 
