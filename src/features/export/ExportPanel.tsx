@@ -15,7 +15,7 @@ const BUTTONS: ReadonlyArray<{ which: Which; label: string; hint: string; mime: 
   {
     which: "json",
     label: "Tutto in un file (JSON)",
-    hint: "Impostazioni, scelte e storico, compiti, budget e pagamenti, invitati, gruppi e tavoli.",
+    hint: "Impostazioni, scelte e storico, compiti, budget e pagamenti, invitati, gruppi e tavoli, lista nozze e regali ricevuti.",
     mime: "application/json;charset=utf-8",
   },
   {
@@ -36,6 +36,12 @@ const BUTTONS: ReadonlyArray<{ which: Which; label: string; hint: string; mime: 
     hint: `Esporta tutti gli invitati, anche se hai dei filtri attivi. Gli eliminati non sono inclusi. ${RSVP_INCLUDED}`,
     mime: "text/csv;charset=utf-8",
   },
+  {
+    which: "giftsCsv",
+    label: "Regali (CSV)",
+    hint: "I regali ricevuti, uno per riga. Gli eliminati non sono inclusi. Ci sono nomi e importi di chi ti ha fatto un regalo: custodiscilo con cura.",
+    mime: "text/csv;charset=utf-8",
+  },
 ];
 
 type Phase =
@@ -45,7 +51,7 @@ type Phase =
   | { kind: "failed"; message: string };
 
 /**
- * The four downloads with a progress bar and its text equivalent. The files are made on the
+ * The five downloads with a progress bar and its text equivalent. The files are made on the
  * server with the person's own session and saved by the browser; the name carries the date.
  */
 export function ExportPanel({ fileNames }: { fileNames: ExportFileNames }) {

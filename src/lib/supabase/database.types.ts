@@ -227,6 +227,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gift_items": {
+                  Row: {
+                    "amount_cents": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"kind": string,"name": string,"notes": string | null,"promised": boolean,"promised_by": string | null,"updated_at": string,"updated_by": string | null,"url": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"kind": string,"name": string,"notes"?: string | null,"promised"?: boolean,"promised_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"url"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"notes"?: string | null,"promised"?: boolean,"promised_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"url"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_items_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gifts_received": {
+                  Row: {
+                    "amount_cents": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"giver": string,"id": string,"item_id": string | null,"notes": string | null,"received_on": string,"thanked_on": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"what": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"giver": string,"id"?: string,"item_id"?: string | null,"notes"?: string | null,"received_on": string,"thanked_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"what"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"giver"?: string,"id"?: string,"item_id"?: string | null,"notes"?: string | null,"received_on"?: string,"thanked_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"what"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gifts_received_item_id_wedding_id_fkey"
+      columns: ["item_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "gift_items"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "gifts_received_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"guest_groups": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"import_batch_id": string | null,"name": string,"rsvp_mode": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string

@@ -5,7 +5,7 @@
      Approving the roadmap approves the requirements of every item at high level (gate A for its features);
      each feature still needs its plan approved (gate B). Adding or changing items needs the developer's approval again. -->
 
-Approval: approved 2026-11-29 by tonybartiloro
+Approval: approved 2026-12-05 by tonybartiloro
 
 Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001](../docs/adr/0001-stack-auth-ambienti.md)
 
@@ -22,18 +22,19 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-04 | Conferme di presenza (RSVP) con link personale | L | R-03 | done | FEAT-2026-004 |
 | R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | done | FEAT-2026-006 |
 | R-09 | Location: altri costi "A quantità" (prezzo unitario × quantità) | S | R-08 | done | FEAT-2026-007 |
-| R-13 | Invitati: chiamare "gruppo" anche la famiglia (una sola parola) | XS | R-03 | in-progress | FEAT-2026-008 |
-| R-05 | Lista nozze | M | R-01 | todo | |
+| R-13 | Invitati: chiamare "gruppo" anche la famiglia (una sola parola) | XS | R-03 | done | FEAT-2026-008 |
+| R-05 | Lista nozze | M | R-01 | in-progress | FEAT-2026-009 |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 | R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | todo | |
 | R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | todo | |
 | R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | S | R-01 | todo | |
 | R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | todo | |
+| R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | todo | |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi.
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi. R-15 è stata separata da R-05 il 2026-12-05 (decisione D1 di FEAT-2026-009, confermata dallo sviluppatore).
 
 ## Details
 
@@ -129,3 +130,10 @@ Aggiunta dallo sviluppatore il 2026-11-29: "gli operatori (es: fotografo, dj ecc
 - **Nota:** con R-09 si può già scrivere un costo "A quantità" (per esempio "Pasti operatori · 4 × € 35"); R-14 serve a renderlo una voce dedicata, con il numero condiviso tra le location e collegato ai fornitori. Da decidere in F1 se basta R-09.
 - **Main acceptance criteria (high level):** il totale torna con prezzo agevolato × numero di operatori; gli operatori non cambiano i numeri degli invitati; tutto usabile da telefono, tastiera e lettore di schermo.
 - **Out:** anagrafica dei fornitori (R-11), prezzi diversi per singolo operatore (da decidere in F1).
+
+### R-15 — Lista nozze sulla pagina degli invitati ("Lo regalo io")
+Separata da R-05 il 2026-12-05 (FEAT-2026-009, decisione D1 confermata dallo sviluppatore): in R-05 la lista è visibile solo alla coppia.
+- **Goal:** gli invitati vedono la lista nozze dalla propria pagina personale di R-04 e possono segnare "Lo regalo io", così la coppia evita i doppioni.
+- **Scope (da precisare in F1):** sezione della lista sulla pagina pubblica di R-04 (stessi link personali, nessun login); "Lo regalo io" che segna la voce come promessa da quel gruppo, con annullamento; contributo alle quote solo come promessa (nessun pagamento); cosa vedono gli altri invitati (voce già presa, senza nomi); limiti contro gli abusi, nessuna indicizzazione; la coppia vede chi ha prenotato cosa.
+- **Main acceptance criteria (high level):** un invitato vede solo la lista, mai i ricevuti, gli importi o i nomi degli altri; due prenotazioni sulla stessa voce non passano entrambe; la coppia può togliere una prenotazione; tutto usabile da telefono, tastiera e lettore di schermo.
+- **Out:** pagamenti online, IBAN, raccolta di denaro.

@@ -12,3 +12,5 @@
 - reviewer (code-1): approvata, 0 bloccanti; REV-1 (testo ridondante in invitati.md) corretto; REV-2 (modello-dati.md parla ancora di "Famiglie e gruppi" e "RPC di famiglia": documento tecnico, fuori ambito) lasciato come seguito.
 - Unit Invitati 141/141, e2e `invitati.mobile.spec.ts` 10/10, `adf verify` pass.
 - Gate A e B saltati (XS, autorizzazione dello sviluppatore "si, fino in produzione anche quella").
+- Consegna: PR #13, CI verde (checks, db, e2e-mobile, secrets, Vercel; e2e-full non richiesta per un cambio di soli testi). Gate C sotto l'autorizzazione dello sviluppatore; merge squash ff1a3c2; deploy Vercel pronto; controlli anonimi verdi, nessun log di errore. Feature chiusa (done), R-13 done.
+- Seguito: REV-2, allineare `docs/technical/modello-dati.md` ("Famiglie e gruppi", "RPC di famiglia").

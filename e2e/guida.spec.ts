@@ -77,7 +77,7 @@ test.describe("index and menu (AC1)", () => {
     for (const route of ["/guida", "/guida/budget", "/guida/xyz"]) {
       await page.goto(route);
       const links = nav(page).getByRole("link");
-      await expect(links, route).toHaveCount(6);
+      await expect(links, route).toHaveCount(7);
       await expect(nav(page).getByRole("link", { name: "Guida" }), route).toHaveCount(0);
       const last = links.last();
       await expect(last, route).toHaveText("Opzioni");

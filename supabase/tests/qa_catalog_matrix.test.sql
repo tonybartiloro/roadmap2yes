@@ -78,6 +78,12 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,source,wedding_id}',
     '{manual_adults,manual_children,manual_infants,source}', false);
+-- FEAT-2026-009: wishlist and received gifts; direct writes by column grant, NO delete (D11), soft delete only.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('gift_items', 'wedding', '{}', '{amount_cents,kind,name,notes,promised,promised_by,url,wedding_id}',
+    '{amount_cents,deleted_at,kind,name,notes,promised,promised_by,url}', false),
+  ('gifts_received', 'wedding', '{}', '{amount_cents,giver,item_id,notes,received_on,thanked_on,what,wedding_id}',
+    '{amount_cents,deleted_at,giver,item_id,notes,received_on,thanked_on,what}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   ExportLoadError,
   gatherExportInput,
+  gatherGifts,
   loadLastExport,
   prepareExport,
 } from "@/features/export/data";
@@ -143,6 +144,7 @@ describe("Esportazione (T15) on the local stack", () => {
     const { bundle } = result;
     expect(bundle.fileNames).toEqual({
       json: "roadmap2yes-2026-11-24.json",
+      giftsCsv: "roadmap2yes-regali-2026-11-24.csv",
       tasksCsv: "roadmap2yes-compiti-2026-11-24.csv",
       budgetCsv: "roadmap2yes-budget-2026-11-24.csv",
       guestsCsv: "roadmap2yes-invitati-2026-11-24.csv",
@@ -618,5 +620,135 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
     expect(doc.decisionOptions.find((o) => o.id === kept)?.costItems).toEqual(
       stored.map((s) => ({ ...s, quantity: null })),
     );
+  });
+});
+
+describe("Esportazione dei regali (FEAT-2026-009 T6) on the local stack", () => {
+  let w: TestWedding;
+  let itemId: string;
+  const LIVE = 1000;
+  const DELETED = 50;
+
+  beforeAll(async () => {
+    w = await createWedding();
+    const admin = serviceClient();
+    const item = await admin
+      .from("gift_items")
+      .insert({ wedding_id: w.weddingId, kind: "item", name: "Frullatore", amount_cents: 9000 })
+      .select("id")
+      .single();
+    if (item.error) throw new Error(`gift_items: ${item.error.message}`);
+    itemId = item.data.id;
+    const rows = Array.from({ length: LIVE + DELETED }, (_, n) => ({
+      wedding_id: w.weddingId,
+      item_id: n === 0 ? itemId : null,
+      what: n === 0 ? null : `Cosa ${n}`,
+      giver: `Ospite ${n}`,
+      amount_cents: n === 0 ? null : 100 + n,
+      received_on: "2026-11-01",
+      deleted_at: n >= LIVE ? NOW.toISOString() : null,
+    }));
+    for (let i = 0; i < rows.length; i += 500) {
+      const r = await admin.from("gifts_received").insert(rows.slice(i, i + 500));
+      if (r.error) throw new Error(`gifts_received: ${r.error.message}`);
+    }
+  });
+
+  it("AC13: exports every row beyond 1000, deleted ones marked, same as the CSV", async () => {
+    const result = await prepareExport(w.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as {
+      schemaVersion: number;
+      giftItems: { id: string; name: string; deleted: boolean }[];
+      giftsReceived: { id: string; deleted: boolean; deletedAt: string | null }[];
+    };
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.giftItems).toHaveLength(1);
+    expect(doc.giftItems[0]).toMatchObject({ id: itemId, name: "Frullatore", deleted: false });
+    expect(doc.giftsReceived).toHaveLength(LIVE + DELETED);
+    expect(new Set(doc.giftsReceived.map((r) => r.id)).size).toBe(LIVE + DELETED);
+    expect(doc.giftsReceived.filter((r) => r.deleted)).toHaveLength(DELETED);
+    expect(doc.giftsReceived.filter((r) => r.deleted).every((r) => r.deletedAt !== null)).toBe(
+      true,
+    );
+    const csvRows = result.bundle.giftsCsv.replace("﻿", "").split("\r\n").filter(Boolean);
+    expect(csvRows).toHaveLength(1 + LIVE); // header + live only
+    expect(csvRows.some((l) => l.includes("Frullatore"))).toBe(true);
+    expect(result.bundle.giftsCsv).not.toContain(`Ospite ${LIVE + 1};`);
+  }, 60_000);
+
+  it("AC13: a wedding with no gifts has empty arrays and a header-only CSV", async () => {
+    const empty = await createWedding();
+    const result = await prepareExport(empty.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as {
+      giftItems: unknown[];
+      giftsReceived: unknown[];
+    };
+    expect(doc.giftItems).toEqual([]);
+    expect(doc.giftsReceived).toEqual([]);
+    expect(result.bundle.giftsCsv.split("\r\n").filter(Boolean)).toHaveLength(1);
+  });
+
+  it("AC13: tables missing (old schema) give empty arrays, not an error", async () => {
+    const missing = { code: "42P01", message: "relation does not exist" };
+    const real = w.founderClient;
+    const db = {
+      from: (table: string) =>
+        table === "gift_items" || table === "gifts_received"
+          ? {
+              select: () => ({
+                order: () => ({
+                  order: () => ({
+                    range: () => Promise.resolve({ data: null, error: missing }),
+                  }),
+                  range: () => Promise.resolve({ data: null, error: missing }),
+                }),
+              }),
+            }
+          : real.from(table as never),
+      rpc: real.rpc.bind(real),
+    } as unknown as typeof real;
+    const result = await prepareExport(db, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as {
+      giftItems: unknown[];
+      giftsReceived: unknown[];
+    };
+    expect(doc.giftItems).toEqual([]);
+    expect(doc.giftsReceived).toEqual([]);
+  });
+});
+
+describe("gatherGifts keeps odd rows (REV-6)", () => {
+  it("REV-6: a received row with a date that is not a plain date stays, raw", async () => {
+    const odd = {
+      id: "r1",
+      item_id: null,
+      giver: "Mario",
+      what: "Vaso",
+      amount_cents: null,
+      received_on: "not-a-date",
+      thanked_on: "also-odd",
+      notes: null,
+      deleted_at: null,
+    };
+    const page = (data: unknown[]) => ({
+      select: () => ({
+        order: () => {
+          const next = {
+            order: () => next,
+            range: () => Promise.resolve({ data, error: null }),
+          };
+          return next;
+        },
+      }),
+    });
+    const db = {
+      from: (t: string) => (t === "gifts_received" ? page([odd]) : page([])),
+    } as unknown as Parameters<typeof gatherGifts>[0];
+    const { giftsReceived } = await gatherGifts(db);
+    expect(giftsReceived).toHaveLength(1);
+    expect(giftsReceived[0]).toMatchObject({ receivedOn: "not-a-date", thankedOn: "also-odd" });
   });
 });

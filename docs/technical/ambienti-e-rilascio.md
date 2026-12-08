@@ -468,6 +468,46 @@ Quelli dello sviluppatore, con una location finta (`@example.test` o simile) da 
 - **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Il codice vecchio nasconde i costi "A quantità" (totali più bassi, accettato) e non salva quelle location. Durante il rollback **non premere "Aggiorna il previsto"**: scriverebbe nel Budget un importo senza quei costi. I dati tornano al deploy successivo.
 - **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata.
 
+### Rilascio R-05 (Lista nozze)
+
+Checklist di FEAT-2026-009, una PR. Ha **una migrazione** additiva, in transazione (`20261207100000_gifts.sql`): tabelle `gift_items` e `gifts_received`, area `gifts` (partner: lettura e scrittura, nessuna cancellazione), RLS, trigger di controllo, audit senza dati personali. Nessun flag (i permessi della barra fanno da interruttore), nessun servizio nuovo. Se la migrazione fallisce non applica nulla e "Regali" resta nascosta: si corregge con una migrazione nuova.
+
+**Prima del merge**
+
+- [ ] CI verde: `db` (pgTAP sulla migrazione), preview, `e2e-mobile`, più l'etichetta `e2e-full` e il job `e2e-full` verde. Il flusso completo lo provano gli e2e, non la produzione.
+- [ ] La preview non ha la migrazione: lì "Regali" non compare. È atteso.
+- [ ] Reviews chiuse e Gate C approvato dallo sviluppatore: il merge su `main` **è** la produzione.
+
+**Al merge** (Vercel e `migrate.yml` in parallelo, ciascuno può finire per primo)
+
+1. Parte il deploy di produzione di Vercel; il job `migrate` parte da solo, senza approvazione: lo si segue fino al verde.
+2. **Codice nuovo sullo schema vecchio** (qualche minuto): "Regali" non compare in barra e l'Esportazione dà `giftItems` e `giftsReceived` come elenchi vuoti. Nessun dato perso. È atteso.
+3. **Codice vecchio sullo schema nuovo** (anche dopo un rollback): "Regali" sparisce, i dati restano nel database. Non serve fare nulla.
+4. Staging: `workflow_dispatch` di `migrate.yml` da `main` dopo il merge, per allinearlo.
+
+**Controlli post-deploy.** Quelli del release manager (senza accesso):
+
+60. Il job `migrate` è verde sulla migrazione `20261207100000_gifts.sql` (dry-run e applicazione).
+61. Deploy Vercel in stato READY; `curl -I` sulla home e sulle pagine pubbliche: intestazioni invariate, nessuna pagina d'errore.
+62. `curl -I` su `/regali` senza accesso: reindirizza a `/accesso`, nessuna pagina d'errore.
+63. Nei log di Vercel, dopo il deploy e dopo `migrate`, nessun errore nuovo su layout, Regali ed Esportazione.
+
+Quelli dello sviluppatore, con la **prima voce vera** della lista (Q1: nessun dato finto in produzione; i dati di prova eliminati restano nel database e nel JSON come `deleted`):
+
+64. La barra mostra "Regali" a 320 px, senza troncamenti; la pagina `/regali` apre con il vuoto ("Qui tieni i regali che desiderate e quelli che arrivano...") e senza errore di tabella.
+65. "Aggiungi un regalo": crea un **Regalo** vero (tipo, nome, prezzo): la voce compare, annuncio "Voce aggiunta". Poi una **Quota** vera (obiettivo facoltativo).
+66. Sul Regalo: "Segna promesso" (con "Da chi" facoltativo), poi "Togli promesso". Il Regalo torna "Da regalare".
+67. "Segna ricevuto" su una voce, poi "Segna ringraziato": il riepilogo cambia ("Lista", "Ricevuti", "Denaro ricevuto", "Da ringraziare") e "Da ringraziare (N)" filtra l'elenco.
+68. Una Quota: il contributo ricevuto compare in "Contributi (N)" e nella barra di avanzamento ("raccolti di").
+69. Opzioni > Esporta: il JSON ha `giftItems` e `giftsReceived`; il CSV "Regali" è il quinto file.
+70. Nel pannello Supabase, l'ultima riga di `audit_log` per `gift_items` e per `gifts_received` non contiene nome, link, note, "Da chi" né "Cosa".
+71. Chi prova comunque con dati finti usa una voce **senza dati di terzi** (nome inventato, niente link, niente "Da chi" reale) e sa che resta nel database come eliminata.
+
+**Rollback di R-05** (non automatizzabile: lo copre questa checklist)
+
+- **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Cosa vedono gli utenti: "Regali" sparisce dalla barra e `/regali` non c'è; l'Esportazione torna ai file precedenti. I dati restano e tornano al deploy successivo.
+- **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata né le tabelle.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.

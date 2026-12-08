@@ -11,11 +11,15 @@
  * The contrast of the palettes themselves is gated by unit tests (themes/contrast.test.ts); this is
  * the rendered-page proof.
  */
+import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
+  addGiftItem,
+  addGiftReceived,
+  seedGiftsRich,
   addGuest,
   addGuestGroup,
   addGuestTable,
@@ -521,4 +525,150 @@ test("the theme gallery does not download every font up front (AC49, font budget
   // 12 themes x (heading + body) would be 24+ files: the gallery must stay well under that
   expect(upFront).toBeLessThan(20);
   expect(fonts.size).toBeGreaterThanOrEqual(upFront);
+});
+
+/**
+ * FEAT-2026-009 / QA-13 (proportion): axe in the 12 themes x light/dark ONLY on the page with data
+ * (a Regalo promised and received, the four states of a Quota, received gifts to thank and thanked);
+ * the dialogs in two themes (one light, one dark); the empty states in one. Amounts never truncated.
+ */
+/** Mobile: open the "Ricevuti" tab. Desktop (lg): both columns are visible and there are no tabs. */
+async function showReceived(page: Page): Promise<void> {
+  const tab = page.getByRole("tab", { name: "Ricevuti" });
+  if (await tab.isVisible()) await tab.click();
+}
+
+test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
+  const todayPinned = async (page: import("@playwright/test").Page, baseURL: string) => {
+    await setNow(page.context(), baseURL, middayOf(romeDate(0)));
+  };
+  const setTheme = async (page: import("@playwright/test").Page, id: string, themeId: string, path = "/regali") => {
+    const saved = await serviceClient().from("weddings").update({ theme_id: themeId }).eq("id", id);
+    expect(saved.error).toBeNull();
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", themeId);
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  };
+
+  test("AC2: 12 themes x light/dark, the page with data (both tabs): axe finds nothing, no amount is cut", async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(600_000);
+    const w = await seedWedding({ templateTasks: false });
+    await seedGiftsRich(w);
+    await todayPinned(page, baseURL!);
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    const failures: string[] = [];
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const theme of THEMES) {
+        await setTheme(page, w.weddingId, theme);
+        const lista = await axeFindings(page);
+        if (lista.length) failures.push(`${theme} / ${scheme} / Lista\n${describeFindings(lista)}`);
+        await showReceived(page);
+        const ricevuti = await axeFindings(page);
+        if (ricevuti.length) failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
+        // amounts are never cut: nothing of the main area scrolls sideways or clips its text
+        const cut = await page.evaluate(() => {
+          const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+          const cutEls = [...document.querySelectorAll("main *")].filter(
+            (el) =>
+              el.children.length === 0 &&
+              el.getBoundingClientRect().width > 1 && // screen-reader-only text (sr-only) is 1 px wide on purpose
+              el.scrollWidth > el.clientWidth + 1 &&
+              getComputedStyle(el).overflow !== "visible",
+          );
+          const which = cutEls.map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").slice(0, 40)}"`);
+          return { over, clipped: cutEls.length, which };
+        });
+        if (cut.over > 0 || cut.clipped > 0) failures.push(`${theme} / ${scheme}: cut text ${JSON.stringify(cut)}`);
+      }
+    }
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+
+  for (const [theme, scheme] of [["giardino", "light"], ["velluto", "dark"]] as const) {
+    test(`AC3, AC6, AC8, AC10: the dialogs (item, received, promise, confirm, thank date) in ${theme} ${scheme}: axe finds nothing`, async ({
+      page,
+      baseURL,
+    }) => {
+      const w = await seedWedding({ templateTasks: false });
+      await seedGiftsRich(w);
+      await todayPinned(page, baseURL!);
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.emulateMedia({ colorScheme: scheme });
+      await setTheme(page, w.weddingId, theme);
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${theme} / ${scheme} / ${label}\n${describeFindings(findings)}`);
+      };
+      const row = (name: string) => page.getByTestId("item-row").filter({ hasText: name });
+      // item sheet, with an error shown
+      await page.getByRole("button", { name: "Aggiungi un regalo" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+      await check("item sheet with errors");
+      await page.keyboard.press("Escape");
+      // promise dialog
+      await row("Lampada finta").getByRole("button", { name: /^Altre azioni/ }).click();
+      await row("Lampada finta").getByRole("button", { name: "Segna promesso" }).click();
+      await check("promise dialog");
+      await page.keyboard.press("Escape");
+      // received sheet, with errors
+      await row("Lampada finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Salva" }).click();
+      await check("received sheet with errors");
+      await page.keyboard.press("Escape");
+      // confirm delete of an item with a received gift
+      await row("Servizio di piatti finto").getByRole("button", { name: /^Altre azioni/ }).click();
+      await row("Servizio di piatti finto").getByRole("button", { name: "Elimina" }).click();
+      await check("confirm delete");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
+      // thank date dialog (a thanked gift: Cambia data)
+      await showReceived(page);
+      const thanked = page.locator("li[data-received-id]").filter({ hasText: "Cugini Finti" });
+      await thanked.getByRole("button", { name: /^Altre azioni/ }).click();
+      await thanked.getByRole("button", { name: "Cambia data" }).click();
+      await check("thank date dialog");
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+
+  test("AC2: the empty states (nothing at all, no received gifts, filter with no result) in one theme: axe finds nothing", async ({
+    page,
+    baseURL,
+  }) => {
+    const empty = await seedWedding({ templateTasks: false });
+    await todayPinned(page, baseURL!);
+    await loginAs(page, empty.wedding.founder, uniqueIp());
+    // reduced motion: axe must read the final colours, not a button halfway through its colour transition
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await setTheme(page, empty.weddingId, "giardino");
+    const failures: string[] = [];
+    const check = async (label: string) => {
+      await page.mouse.move(0, 0); // and not a hover state left by the last click
+      const findings = await axeFindings(page);
+      if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+    };
+    await check("nothing at all, Lista");
+    await showReceived(page);
+    await check("nothing at all, Ricevuti");
+
+    // items without received gifts, and received gifts all thanked (the filter finds nobody)
+    const full = await seedWedding({ templateTasks: false });
+    const item = await addGiftItem(full, { name: "Vaso finto" });
+    await addGiftReceived(full, { itemId: item, giver: "Anna Esempio", receivedOn: romeDate(-2), thankedOn: romeDate(-1) });
+    await page.context().clearCookies();
+    await todayPinned(page, baseURL!);
+    await loginAs(page, full.wedding.founder, uniqueIp());
+    await setTheme(page, full.weddingId, "giardino");
+    await showReceived(page);
+    await page.getByRole("button", { name: /^Da ringraziare \(0\)/ }).click();
+    await expect(page.getByText("Hai ringraziato tutti.")).toBeVisible();
+    await check("filter without results");
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
 });

@@ -7,32 +7,93 @@
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
 import { axeFindings, describeFindings } from "./support/axe";
 import { loginAs } from "./support/auth";
-import { expect, test, uniqueIp } from "./support/fixtures";
+import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { addFamilyMember, seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
-const BAR = ["Home", "Percorso", "Scelte", "Budget", "Invitati", OPTIONS_SECTION_LABEL];
+const BAR = ["Home", "Percorso", "Scelte", "Budget", "Invitati", "Regali", OPTIONS_SECTION_LABEL];
 const nav = (page: import("@playwright/test").Page) =>
   page.getByRole("navigation", { name: "Principale" });
 
-test("320 px: six items, Invitati fifth, no Guida item, nothing sideways", async ({ page }) => {
+/** What QA-6 measures on the bottom bar (AC1): fit, whole labels on one line, 44 px targets, 11 px text. */
+const measureBar = async () => {
+  await document.fonts.ready;
+  const bar = document.querySelector('nav[aria-label="Principale"]')!;
+  const links = [...bar.querySelectorAll("a")];
+  return {
+    pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    barOverflow: bar.scrollWidth - bar.clientWidth,
+    barRight: bar.getBoundingClientRect().right,
+    viewport: innerWidth,
+    items: links.map((a) => {
+      const label = a.querySelector("span:not([aria-hidden])") as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const style = getComputedStyle(label);
+      const box = a.getBoundingClientRect();
+      return {
+        text: label.textContent ?? "",
+        w: box.width,
+        h: box.height,
+        textW: range.getBoundingClientRect().width,
+        clipped: label.scrollWidth - label.clientWidth,
+        lines: Math.round(range.getBoundingClientRect().height / parseFloat(style.lineHeight)),
+        font: parseFloat(style.fontSize),
+      };
+    }),
+  };
+};
+
+for (const theme of ["essenziale", "provenza"] as const) {
+  test(`AC1: 7 items at 320/360/375 px, whole labels, 44 px targets, 11 px minimum, nothing sideways (${theme}, QA-6)`, async ({
+    page,
+  }) => {
+    const w = await seedWedding({ templateTasks: false });
+    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    expect(saved.error).toBeNull();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.emulateMedia({ colorScheme: "light" });
+    for (const width of [320, 360, 375]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const links = nav(page).getByRole("link");
+      await expect(links).toHaveCount(7);
+      await expect(links).toHaveText(BAR);
+      await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveAttribute(
+        "href",
+        "/regali",
+      );
+      await expect(nav(page).getByRole("link", { name: "Guida" })).toHaveCount(0);
+      const m = await page.evaluate(measureBar);
+      const at = `${theme} @${width}`;
+      expect(m.pageOverflow, `${at}: horizontal scroll`).toBeLessThanOrEqual(0);
+      expect(m.barOverflow, `${at}: bar overflows`).toBeLessThanOrEqual(0);
+      expect(m.barRight, `${at}: bar past the screen`).toBeLessThanOrEqual(m.viewport + 0.5);
+      for (const item of m.items) {
+        expect(item.textW, `${at}: "${item.text}" wider than its item`).toBeLessThanOrEqual(item.w + 0.5);
+        expect(item.clipped, `${at}: "${item.text}" clipped`).toBeLessThanOrEqual(0);
+        expect(item.lines, `${at}: "${item.text}" wraps`).toBe(1);
+        expect(item.w, `${at}: "${item.text}" target width`).toBeGreaterThanOrEqual(44);
+        expect(item.h, `${at}: "${item.text}" target height`).toBeGreaterThanOrEqual(44);
+        expect(item.font, `${at}: "${item.text}" font size`).toBeGreaterThanOrEqual(11);
+      }
+    }
+  });
+}
+
+test("AC1: a family user (no gifts/read) has no Regali item and /regali shows 'Questo spazio è su invito'", async ({
+  page,
+}) => {
   const w = await seedWedding({ templateTasks: false });
-  await loginAs(page, w.wedding.founder, uniqueIp());
-  await page.setViewportSize({ width: 320, height: 700 });
+  const family = await addFamilyMember(w);
+  await loginAs(page, family.user, uniqueIp());
   await page.goto("/");
-  const links = nav(page).getByRole("link");
-  await expect(links).toHaveCount(6);
-  await expect(links).toHaveText(BAR);
-  await expect(nav(page).getByRole("link", { name: "Invitati", exact: true })).toHaveAttribute(
-    "href",
-    "/invitati",
-  );
-  await expect(nav(page).getByRole("link", { name: "Guida" })).toHaveCount(0);
-  const wide = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(wide, "no horizontal scroll at 320 px").toBeLessThanOrEqual(0);
+  await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveCount(0);
+  await page.goto("/regali");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Questo spazio è su invito");
+  await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveCount(0);
 });
 
 test("Guida is a distinct card at the top of Opzioni and opens the guide; Opzioni stays current", async ({
@@ -63,6 +124,7 @@ test("every section header has 'Aiuto', pointing at its own page of the Guida", 
     ["/scelte", "scelte"],
     ["/budget", "budget"],
     ["/invitati", "invitati"],
+    ["/regali", "lista-nozze"],
     ["/altro", "opzioni"],
   ];
   for (const [route, slug] of sections) {

@@ -762,6 +762,206 @@ export async function chooseLocation(
   if (chosen.error) throw new Error(`seed: choose location: ${chosen.error.message}`);
 }
 
+// ------------------------------------------------------------------------------------------ gifts
+
+/**
+ * Lista nozze (FEAT-2026-009). Every call writes through the founder's JWT (the RLS path of the app)
+ * except `seedGiftItems`, which uses the secret key to reach 200 live items fast. BR9: names are
+ * invented and say so ("... finto"); one wedding per test, so nothing is shared with another spec.
+ */
+export type SeedGiftItem = {
+  name: string;
+  kind?: "item" | "fund";
+  /** price (item) or goal (fund), in cents; `null` / omitted = none */
+  amountCents?: number | null;
+  url?: string | null;
+  notes?: string | null;
+  /** a Regalo promised to someone (`promisedBy` null = promised, no name) */
+  promised?: boolean;
+  promisedBy?: string | null;
+  /** soft-deleted AFTER the received gifts were added (BR4) */
+  deleted?: boolean;
+};
+
+export async function addGiftItem(w: SeededWedding, item: SeedGiftItem): Promise<string> {
+  const db = w.wedding.founderClient;
+  const inserted = await db
+    .from("gift_items")
+    .insert({
+      wedding_id: w.weddingId,
+      kind: item.kind ?? "item",
+      name: item.name,
+      amount_cents: item.amountCents ?? null,
+      url: item.url ?? null,
+      notes: item.notes ?? null,
+      promised: item.promised ?? item.promisedBy != null,
+      promised_by: item.promisedBy ?? null,
+    })
+    .select("id")
+    .single();
+  if (inserted.error) throw new Error(`seed: gift item: ${inserted.error.message}`);
+  return inserted.data.id;
+}
+
+/** Soft-deletes an item the way the app does (the row stays, marked). */
+export async function deleteGiftItem(w: SeededWedding, id: string): Promise<void> {
+  const gone = await w.wedding.founderClient
+    .from("gift_items")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
+  if (gone.error) throw new Error(`seed: gift item deleted: ${gone.error.message}`);
+}
+
+export type SeedGiftReceived = {
+  /** the item it is for; `null` / omitted = off list (then `what` is required) */
+  itemId?: string | null;
+  giver: string;
+  what?: string | null;
+  amountCents?: number | null;
+  /** YYYY-MM-DD (default: three days ago in Rome) */
+  receivedOn?: string;
+  thankedOn?: string | null;
+  notes?: string | null;
+  deleted?: boolean;
+};
+
+export async function addGiftReceived(w: SeededWedding, r: SeedGiftReceived): Promise<string> {
+  const db = w.wedding.founderClient;
+  const itemId = r.itemId ?? null;
+  const inserted = await db
+    .from("gifts_received")
+    .insert({
+      wedding_id: w.weddingId,
+      item_id: itemId,
+      giver: r.giver,
+      what: itemId ? null : (r.what ?? "Busta finta"),
+      amount_cents: r.amountCents ?? null,
+      received_on: r.receivedOn ?? romeDate(-3),
+      thanked_on: r.thankedOn ?? null,
+      notes: r.notes ?? null,
+    })
+    .select("id")
+    .single();
+  if (inserted.error) throw new Error(`seed: gift received: ${inserted.error.message}`);
+  if (r.deleted) {
+    const gone = await db
+      .from("gifts_received")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", inserted.data.id);
+    if (gone.error) throw new Error(`seed: gift received deleted: ${gone.error.message}`);
+  }
+  return inserted.data.id;
+}
+
+/** `count` live items "Voce finta N" in one go, with the secret key (limit tests: 200). */
+export async function seedGiftItems(w: SeededWedding, count: number): Promise<void> {
+  const rows = Array.from({ length: count }, (_, i) => ({
+    wedding_id: w.weddingId,
+    kind: "item" as const,
+    name: `Voce finta ${i + 1}`,
+  }));
+  const inserted = await serviceClient().from("gift_items").insert(rows);
+  if (inserted.error) throw new Error(`seed: gift items: ${inserted.error.message}`);
+}
+
+/** The rows of a wedding as stored, deleted ones included (for assertions). */
+export async function giftRowsOf(w: SeededWedding) {
+  const items = await serviceClient().from("gift_items").select("*").eq("wedding_id", w.weddingId);
+  const received = await serviceClient()
+    .from("gifts_received")
+    .select("*")
+    .eq("wedding_id", w.weddingId);
+  if (items.error || received.error) {
+    throw new Error(`seed: gift rows: ${(items.error ?? received.error)!.message}`);
+  }
+  return { items: items.data, received: received.data };
+}
+
+export type SeededGifts = {
+  /** ids by role, for the specs that act on one row */
+  plate: string;
+  vase: string;
+  lamp: string;
+  tripFund: string;
+  noGoalFund: string;
+  emptyFund: string;
+  overFund: string;
+  /** the received gifts that still wait for a thank-you, newest first */
+  toThank: string[];
+};
+
+/**
+ * The ONE rich state of the page (QA-13: axe on 12 themes only here): a Regalo promised, one received,
+ * one still to give; the four states of a Quota (below the goal, no goal, nothing yet, past the goal);
+ * received gifts to thank and thanked ones, one off list. Dates are relative to today (Rome).
+ */
+export async function seedGiftsRich(w: SeededWedding): Promise<SeededGifts> {
+  const plate = await addGiftItem(w, {
+    name: "Servizio di piatti finto",
+    amountCents: 9_550,
+    url: "https://esempio.invalid/piatti",
+  });
+  const vase = await addGiftItem(w, { name: "Vaso finto", promisedBy: "Zia Finta" });
+  const lamp = await addGiftItem(w, { name: "Lampada finta", amountCents: 12_000 });
+  const tripFund = await addGiftItem(w, {
+    name: "Viaggio di nozze finto",
+    kind: "fund",
+    amountCents: 300_000,
+  });
+  const noGoalFund = await addGiftItem(w, { name: "Casa finta", kind: "fund" });
+  const emptyFund = await addGiftItem(w, {
+    name: "Cena finta",
+    kind: "fund",
+    amountCents: 50_000,
+  });
+  const overFund = await addGiftItem(w, {
+    name: "Giardino finto",
+    kind: "fund",
+    amountCents: 100_000,
+  });
+  const toThankPlate = await addGiftReceived(w, {
+    itemId: plate,
+    giver: "Anna Esempio",
+    receivedOn: romeDate(-1),
+  });
+  const trip1 = await addGiftReceived(w, {
+    itemId: tripFund,
+    giver: "Zii Finti",
+    amountCents: 120_000,
+    receivedOn: romeDate(-2),
+  });
+  await addGiftReceived(w, {
+    itemId: noGoalFund,
+    giver: "Cugini Finti",
+    amountCents: 20_000,
+    receivedOn: romeDate(-4),
+    thankedOn: romeDate(-3),
+  });
+  await addGiftReceived(w, {
+    itemId: overFund,
+    giver: "Amici Finti",
+    amountCents: 150_000,
+    receivedOn: romeDate(-5),
+    thankedOn: romeDate(-4),
+  });
+  const envelope = await addGiftReceived(w, {
+    giver: "Colleghi Finti",
+    what: "Busta finta",
+    amountCents: 20_000,
+    receivedOn: romeDate(-6),
+  });
+  return {
+    plate,
+    vase,
+    lamp,
+    tripFund,
+    noGoalFund,
+    emptyFund,
+    overFund,
+    toThank: [toThankPlate, trip1, envelope],
+  };
+}
+
 export async function seedWedding(
   options: {
     rite?: Rite;

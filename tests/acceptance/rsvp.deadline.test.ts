@@ -64,7 +64,7 @@ async function setDeadline(w: TestWedding, until: string | null, version: number
 }
 
 /** "il 12 giugno" / "l'8 giugno": the article of the corrected copy depends on the day (8 and 11 take "l'"). */
-const ART = "(?:il |l')";
+const ART = "(?:il |l'|l&#x27;|l&#39;)"; // raw HTML escapes the apostrophe
 const day = (iso: string): string => deadlineDayText(iso);
 const entro = (iso: string): RegExp => new RegExp(`Rispondi entro ${ART}${day(iso)}\\.`);
 const chiuse = (iso: string, tail: string): RegExp =>

@@ -273,7 +273,7 @@ describe("ServiceDownPage", () => {
 });
 
 describe("AppNav", () => {
-  it("lists the six sections and marks the current one", () => {
+  it("lists the seven sections and marks the current one", () => {
     render(<AppNav />);
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
@@ -282,6 +282,7 @@ describe("AppNav", () => {
       "Scelte",
       "Budget",
       "Invitati",
+      "Regali",
       OPTIONS_SECTION_LABEL,
     ]);
     expect(screen.getByRole("navigation", { name: "Principale" })).toBeTruthy();
@@ -296,8 +297,8 @@ describe("AppNav", () => {
     try {
       render(<AppNav />);
       const links = screen.getAllByRole("link");
-      expect(links).toHaveLength(6);
-      const last = links[5]!;
+      expect(links).toHaveLength(7);
+      const last = links[6]!;
       expect(last.textContent).toBe(OPTIONS_SECTION_LABEL);
       expect(last.getAttribute("aria-current")).toBe("page");
       expect(screen.getByRole("link", { name: "Percorso" }).getAttribute("aria-current")).toBeNull();
@@ -314,12 +315,41 @@ describe("AppNav", () => {
         "page",
       );
       unmount();
-      render(<AppNav showGuests={false} />);
-      expect(screen.getAllByRole("link")).toHaveLength(5);
+      render(<AppNav hiddenHrefs={["/invitati"]} />);
+      expect(screen.getAllByRole("link")).toHaveLength(6);
       expect(screen.queryByRole("link", { name: "Invitati" })).toBeNull();
     } finally {
       mockPathname = "/percorso/oggi";
     }
+  });
+
+  it("marks Regali active on /regali and leaves it out independently of Invitati", () => {
+    mockPathname = "/regali";
+    try {
+      const { unmount } = render(<AppNav />);
+      expect(screen.getByRole("link", { name: "Regali" }).getAttribute("href")).toBe("/regali");
+      expect(screen.getByRole("link", { name: "Regali" }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+      unmount();
+      render(<AppNav hiddenHrefs={["/regali"]} />);
+      expect(screen.queryByRole("link", { name: "Regali" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Invitati" })).toBeTruthy();
+    } finally {
+      mockPathname = "/percorso/oggi";
+    }
+  });
+
+  it("applies the seven-item bar rule (DES-9): growing items, no wrap, 11 px then 12 px", () => {
+    render(<AppNav />);
+    const link = screen.getByRole("link", { name: "Percorso" });
+    const li = link.closest("li")!;
+    for (const cls of ["flex-auto", "min-w-11", "whitespace-nowrap"]) {
+      expect(li.className).toContain(cls);
+    }
+    expect(li.className).not.toContain("flex-1");
+    expect(link.className).toContain("text-[11px]");
+    expect(link.className).toContain("min-[360px]:text-xs");
   });
 
   it("matches paths by section", () => {

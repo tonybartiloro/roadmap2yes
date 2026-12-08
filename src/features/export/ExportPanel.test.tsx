@@ -16,7 +16,14 @@ import { exportMenuAction } from "@/features/guests/ExportButton";
 import type { GuestView } from "@/features/guests/data";
 
 const fileNames = exportFileNames("2026-11-24");
-const bundle = { fileNames, json: "{}", tasksCsv: "t", budgetCsv: "b", guestsCsv: "g" };
+const bundle = {
+  fileNames,
+  json: "{}",
+  tasksCsv: "t",
+  budgetCsv: "b",
+  guestsCsv: "g",
+  giftsCsv: "r",
+};
 
 afterEach(() => {
   cleanup();
@@ -30,6 +37,22 @@ describe("ExportPanel", () => {
     expect(screen.getByText("roadmap2yes-compiti-2026-11-24.csv")).toBeTruthy();
     expect(screen.getByText("roadmap2yes-budget-2026-11-24.csv")).toBeTruthy();
     expect(screen.getByText("roadmap2yes-invitati-2026-11-24.csv")).toBeTruthy();
+    expect(screen.getByText("roadmap2yes-regali-2026-11-24.csv")).toBeTruthy();
+  });
+
+  it("AC13: the fifth button 'Regali (CSV)' downloads only the gifts file and warns about third parties", async () => {
+    mocks.prepareExportAction.mockResolvedValue({ ok: true, bundle });
+    const user = userEvent.setup();
+    render(<ExportPanel fileNames={fileNames} />);
+    expect(screen.getByText("Regali (CSV)")).toBeTruthy();
+    expect(screen.getByText(/nomi e importi di chi ti ha fatto un regalo/)).toBeTruthy();
+    await user.click(screen.getByTestId("export-giftsCsv"));
+    await waitFor(() => expect(mocks.downloadText).toHaveBeenCalledTimes(1));
+    expect(mocks.downloadText).toHaveBeenCalledWith(
+      "roadmap2yes-regali-2026-11-24.csv",
+      "r",
+      expect.stringContaining("text/csv"),
+    );
   });
 
   it("the guests button says plainly that it exports everyone, filters or not (AC21)", async () => {

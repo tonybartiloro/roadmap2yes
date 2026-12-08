@@ -421,3 +421,116 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-009 / QA-12: the new code on the schema BEFORE the gifts migration (the minutes between
+ * the deploy and `migrate`). Regali is hidden, /regali answers with the "not available yet" message
+ * and no 500, Invitati and Budget are unchanged, the export carries empty arrays.
+ * AC map: AC1 (no Regali without gifts/read), AC12 (compatibility), AC13 (export without the tables).
+ */
+test.describe("new code on the schema before the gifts (QA-12)", () => {
+  async function stack() {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    return { backend: stackEnv().url, loginAs, uniqueIp, seed };
+  }
+  const nav = (page: import("@playwright/test").Page) =>
+    page.getByRole("navigation", { name: "Principale" });
+
+  test("AC1, AC12: six items without Regali that still fit at 320 px; /regali says 'non è ancora disponibile', no 500; Invitati and Budget open", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, gifts: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto("/");
+      await expect(nav(page).getByRole("link")).toHaveText([
+        "Home",
+        "Percorso",
+        "Scelte",
+        "Budget",
+        "Invitati",
+        "Opzioni",
+      ]);
+      await expect(nav(page).getByRole("link", { name: "Regali" })).toHaveCount(0);
+      const fit = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const links = [...document.querySelectorAll('nav[aria-label="Principale"] a')];
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          wide: links.filter((a) => {
+            const span = a.querySelector("span:not([aria-hidden])")!;
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            return range.getBoundingClientRect().width > a.getBoundingClientRect().width + 0.5;
+          }).length,
+        };
+      });
+      expect(fit).toEqual({ overflow: 0, wide: 0 });
+
+      const response = await page.goto("/regali");
+      expect(response?.status(), "no 500 on /regali").toBeLessThan(500);
+      await expect(page.getByTestId("gifts-error")).toContainText(
+        "La lista nozze non è ancora disponibile. Riprova tra qualche minuto.",
+      );
+      await expect(page.getByRole("button", { name: "Aggiungi un regalo" })).toHaveCount(0);
+      expect(proxy.giftsRefused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+
+      await page.goto("/invitati");
+      await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+      await page.goto("/budget");
+      await expect(page.getByTestId("budget-total")).toBeVisible();
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("AC13: the export on the old schema has giftItems and giftsReceived as empty arrays, schemaVersion 1, no error; the five buttons stay", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, gifts: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/altro/esporta");
+      await expect(page.getByText("Regali (CSV)")).toBeVisible();
+      const waiting = page.waitForEvent("download");
+      await page.getByTestId("export-json").click();
+      const file = await waiting;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      expect(doc["schemaVersion"]).toBe(1);
+      expect(doc["giftItems"]).toEqual([]);
+      expect(doc["giftsReceived"]).toEqual([]);
+      expect(proxy.giftsRefused()).toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("AC12: a gifts read that fails for another reason is a loading error, never 'non è ancora disponibile'", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, {
+      rsvp: false,
+      gifts: { probeError: { status: 403, code: "42501", message: "permission denied for table gift_items" } },
+    });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/regali");
+      await expect(page.getByText("Non riesco a caricare la lista nozze")).toBeVisible();
+      await expect(page.getByText("La lista nozze non è ancora disponibile")).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

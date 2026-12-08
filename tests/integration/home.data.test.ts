@@ -25,6 +25,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { addOption, chooseOption } from "@/features/decisions/data";
 import { dismissWelcomeAction } from "@/features/home/actions";
 import { dismissWelcome, loadHomeData, registerVisit } from "@/features/home/data";
+import { addDays, todayInRome } from "@/lib/dates/plain-date";
 
 const TODAY = "2026-11-24";
 const HOUR = 60 * 60 * 1000;
@@ -402,8 +403,10 @@ describe("Home (T14) on the local stack", () => {
       label: "ultimo export: oggi",
       reminder: false,
     });
-    // 31 days later (injected calendar day): the reminder is on.
-    const later = await loadHomeData(a, wedding.founder.id, { today: "2026-12-31" });
+    // 31 days after the real export day (injected calendar day): the reminder is on.
+    const later = await loadHomeData(a, wedding.founder.id, {
+      today: addDays(todayInRome(new Date()), 31),
+    });
     expect(later?.lastExport.reminder).toBe(true);
   });
 

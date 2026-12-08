@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(410);  -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(441);  -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -69,6 +69,12 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('location_estimates', 'wedding_id', 'wedding_id', true, 'source', false,
     $q$insert into public.location_estimates (wedding_id, source) values (%1$L, 'manual') on conflict (wedding_id) do update set source = excluded.source$q$, null);
+-- FEAT-2026-009: wishlist and received gifts (no delete at all; the received gift hangs from a FUND of the fixture)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('gift_items', 'wedding_id', 'wedding_id', true, 'name', false,
+    $q$insert into public.gift_items (wedding_id, kind, name) values (%1$L, 'item', 'Extra')$q$, null),
+  ('gifts_received', 'wedding_id', 'wedding_id', true, 'giver', false,
+    $q$insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on) values (%1$L, %2$L, 'Extra', 100, current_date)$q$, 'gift_fund');
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -133,6 +139,9 @@ begin
     select id, p_wedding, 'yes' from public.guests where wedding_id = p_wedding;
   insert into public.rsvp_settings (wedding_id, responses_until) values (p_wedding, current_date + 100);
   insert into public.location_estimates (wedding_id, source) values (p_wedding, 'guest_list');
+  insert into public.gift_items (wedding_id, kind, name, amount_cents) values (p_wedding, 'fund', 'Viaggio', 500000);
+  insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on)
+    select p_wedding, id, 'Zio Prova', 5000, current_date from public.gift_items where wedding_id = p_wedding;
   insert into public.notification_log (wedding_id, user_id, kind, batch_key, status, sent_at, claimed_at)
     values (p_wedding, p_founder, 'reminder', 'qx-' || p_wedding, 'sent', now(), now());
   insert into qx_ids
@@ -142,6 +151,7 @@ begin
     union all select p_wedding, 'category', id from public.budget_categories where wedding_id = p_wedding
     union all select p_wedding, 'item', id from public.budget_items where wedding_id = p_wedding
     union all select p_wedding, 'group', id from public.guest_groups where wedding_id = p_wedding
+    union all select p_wedding, 'gift_fund', id from public.gift_items where wedding_id = p_wedding
     union all select p_wedding, 'task', id from public.tasks where wedding_id = p_wedding limit 100;
 end;
 $$;

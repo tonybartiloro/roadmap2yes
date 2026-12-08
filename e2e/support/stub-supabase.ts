@@ -48,6 +48,8 @@ export type OldSchemaProxy = StubSupabase & {
   refused: () => number;
   /** Writes (POST/PATCH) that carried a new location column: the new code must never send one. */
   newColumnWrites: () => number;
+  /** Requests the gifts mode answered itself as the old schema would. */
+  giftsRefused: () => number;
 };
 
 /** What a read of `location_estimates` answers in "probe error" mode: NOT "table missing" (QA-1). */
@@ -65,6 +67,13 @@ export type OldSchemaOptions = {
    * which must NOT be taken for "old schema".
    */
   location?: boolean | { probeError?: ProbeError };
+  /**
+   * FEAT-2026-009 gifts mode (QA-12): the migration did not run. `gift_items` and `gifts_received`
+   * answer PGRST205 (table missing) and `has_permission(.., 'gifts', ..)` answers `false`, which is
+   * what the old `role_permissions` gives. With `probeError` the table reads fail with that error
+   * instead (a loading error, NOT "not migrated"). Everything else is forwarded as is.
+   */
+  gifts?: boolean | { probeError?: ProbeError };
 };
 
 const NEW_OPTION_COLUMNS = [
@@ -135,6 +144,9 @@ export async function startOldSchemaProxy(
   const rsvp = options.rsvp ?? true;
   const location = Boolean(options.location);
   const probeError = typeof options.location === "object" ? options.location.probeError : undefined;
+  const gifts = Boolean(options.gifts);
+  const giftsProbeError = typeof options.gifts === "object" ? options.gifts.probeError : undefined;
+  let giftsRefused = 0;
   let count = 0;
   let stripped = 0;
   let refused = 0;
@@ -163,6 +175,33 @@ export async function startOldSchemaProxy(
           const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
           const path = parsed.pathname;
           const table = tableOf(path);
+
+          if (gifts) {
+            const giftTable = path === "/rest/v1/gift_items" || path === "/rest/v1/gifts_received";
+            const giftPermission =
+              path === "/rest/v1/rpc/has_permission" &&
+              body !== undefined &&
+              /"p_area"\s*:\s*"gifts"/.test(body.toString("utf8"));
+            if (giftTable) {
+              giftsRefused += 1;
+              const miss = giftsProbeError
+                ? pgrst(giftsProbeError.status, giftsProbeError.code, giftsProbeError.message)
+                : pgrst(
+                    404,
+                    "PGRST205",
+                    `Could not find the table 'public.${path.split("/").pop()}' in the schema cache`,
+                  );
+              response.writeHead(miss.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(miss.body));
+              return;
+            }
+            if (giftPermission) {
+              giftsRefused += 1;
+              response.writeHead(200, { "content-type": "application/json" });
+              response.end("false");
+              return;
+            }
+          }
 
           if (location) {
             let refusal: { status: number; body: unknown } | null = null;
@@ -270,6 +309,7 @@ export async function startOldSchemaProxy(
     stripped: () => stripped,
     refused: () => refused,
     newColumnWrites: () => newColumnWrites,
+    giftsRefused: () => giftsRefused,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

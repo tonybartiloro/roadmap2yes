@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { AppNav } from "@/components/AppNav";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
-import { shouldShowGuestsNav } from "@/components/guests-nav";
+import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
+import { navVisibility } from "@/components/nav-visibility";
 import { readEmailConfig } from "@/lib/app-config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,13 +11,18 @@ import { createClient } from "@/lib/supabase/server";
  * Access control is NOT here: the proxy guards and RLS own it. The "are emails on?" flag is
  * computed on the server at request time and handed to `EmailOffBanner` through a provider.
  *
- * "Invitati" in the bar depends on the `guests` read permission (`shouldShowGuestsNav`: both reads
- * share one 1.5 s abort signal, fail-open). It runs on full loads and refreshes, not on client
- * navigation (a shared layout stays mounted), so a permission change shows only after a reload.
+ * "Invitati" and "Regali" in the bar depend on the `guests` / `gifts` read permissions
+ * (`navVisibility`: the reads share one 1.5 s abort signal, run in parallel, fail-open).
+ * It runs on full loads and refreshes, not on client navigation (a shared layout stays mounted),
+ * so a permission change shows only after a reload.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const emailEnabled = readEmailConfig().enabled;
-  const showGuests = await shouldShowGuestsNav(await createClient());
+  const visibility = await navVisibility(await createClient());
+  const hiddenHrefs = [
+    ...(visibility.guests ? [] : [GUESTS_HREF]),
+    ...(visibility.gifts ? [] : [GIFTS_HREF]),
+  ];
   return (
     <EmailStatusProvider emailEnabled={emailEnabled}>
       <a
@@ -25,7 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         Vai al contenuto
       </a>
-      <AppNav showGuests={showGuests} />
+      <AppNav hiddenHrefs={hiddenHrefs} />
       <div className="md:pl-20 lg:pl-56">
         <main
           id="contenuto"

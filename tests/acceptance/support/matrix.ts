@@ -371,6 +371,52 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["manual_adults", "manual_children", "manual_infants", "source"],
     patch: { source: "manual" },
   },
+  // FEAT-2026-009: wishlist and received gifts (direct writes by column grant; no delete, D11).
+  gift_items: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: ["amount_cents", "kind", "name", "notes", "promised", "promised_by", "url", "wedding_id"],
+    update: [
+      "amount_cents",
+      "deleted_at",
+      "kind",
+      "name",
+      "notes",
+      "promised",
+      "promised_by",
+      "url",
+    ],
+    patch: { name: "Hacked" },
+  },
+  gifts_received: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [
+      "amount_cents",
+      "giver",
+      "item_id",
+      "notes",
+      "received_on",
+      "thanked_on",
+      "what",
+      "wedding_id",
+    ],
+    update: [
+      "amount_cents",
+      "deleted_at",
+      "giver",
+      "item_id",
+      "notes",
+      "received_on",
+      "thanked_on",
+      "what",
+    ],
+    patch: { giver: "Hacked" },
+  },
 };
 
 /**
