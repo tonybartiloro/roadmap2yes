@@ -198,6 +198,65 @@ describe("shape and capacity (AC9, AC25)", () => {
     );
   });
 
+  it.each([
+    [true, "Tavolo creato."],
+    [false, "La sala è piena: il tavolo è in Da posizionare."],
+  ])("placeOnCreate sends place and reports placed=%s", async (placed, text) => {
+    tableActions.addTableAction.mockResolvedValue(ok({ tableId: "tn", placed }));
+    const onCreated = vi.fn();
+    render(
+      <TableSheet
+        table={null}
+        occupancy={null}
+        tables={[]}
+        members={[]}
+        guests={[]}
+        groups={[]}
+        actions={actionsStub}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onStale={vi.fn()}
+        placeOnCreate
+        onCreated={onCreated}
+      />,
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome del tavolo" }), "Zii");
+    await userEvent.click(screen.getByRole("button", { name: "Crea tavolo" }));
+    await waitFor(() =>
+      expect(tableActions.addTableAction).toHaveBeenCalledWith({
+        name: "Zii",
+        capacity: null,
+        place: true,
+      }),
+    );
+    expect(onCreated).toHaveBeenCalledWith("tn", placed);
+    expect(toast).toHaveBeenCalledWith(text);
+  });
+
+  it("without placeOnCreate no place is sent", async () => {
+    tableActions.addTableAction.mockResolvedValue(ok({ tableId: "tn", placed: false }));
+    render(
+      <TableSheet
+        table={null}
+        occupancy={null}
+        tables={[]}
+        members={[]}
+        guests={[]}
+        groups={[]}
+        actions={actionsStub}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onStale={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome del tavolo" }), "Zii");
+    await userEvent.click(screen.getByRole("button", { name: "Crea tavolo" }));
+    await waitFor(() =>
+      expect(tableActions.addTableAction).toHaveBeenCalledWith({ name: "Zii", capacity: null }),
+    );
+    expect(toast).toHaveBeenCalledWith("Tavolo creato.");
+  });
+
   it("edits the shape and sends only what changed", async () => {
     tableActions.updateTableAction.mockResolvedValue({ ok: true, data: { version: 2 } });
     renderSheet(table("t1", "Rossi"), []);

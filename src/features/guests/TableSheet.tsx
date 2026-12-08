@@ -79,6 +79,8 @@ export function TableSheet({
   witnesses,
   onMove,
   onTableSaved,
+  placeOnCreate = false,
+  onCreated,
 }: {
   /** `null` to create. */
   table: TableView | null;
@@ -104,6 +106,10 @@ export function TableSheet({
   onMove?: (table: TableView) => void;
   /** After an edit is saved, with the table id: the map checks for tables that now touch (D26). */
   onTableSaved?: (tableId: string) => void;
+  /** Create only (from the Sala): the new table goes in the first free spot. */
+  placeOnCreate?: boolean;
+  /** After a successful create; `placed` is false when the room was full. */
+  onCreated?: (tableId: string, placed: boolean) => void;
 }) {
   const [name, setName] = useState(table?.name ?? "");
   const [capacity, setCapacity] = useState(
@@ -161,10 +167,16 @@ export function TableSheet({
         name: name.trim(),
         capacity: capacityValue,
         ...(shape === "round" ? {} : { shape }),
+        ...(placeOnCreate ? { place: true } : {}),
       });
       setPending(false);
       if (!added.ok) return setFormError(added.message);
-      toast("Tavolo creato.");
+      toast(
+        placeOnCreate && !added.data.placed
+          ? "La sala è piena: il tavolo è in Da posizionare."
+          : "Tavolo creato.",
+      );
+      onCreated?.(added.data.tableId, added.data.placed);
       onClose();
       return;
     }
