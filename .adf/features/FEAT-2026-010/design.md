@@ -70,6 +70,8 @@ Conferma e Annulla di R-03. Ripristino con posizione occupata: "Il tavolo è tor
 
 Messaggi dei codici del database (T1): `seat_taken` "Il posto 3 è appena stato occupato." · `seat_out_of_range` "Quel posto non c'è più: la capienza è cambiata." · `spouse_locked` "Gli sposi non si possono eliminare, spostare o cambiare di tavolo." · `spouses_table_locked` "Il tavolo degli sposi non si può eliminare." · `spouse_presence_locked` "La presenza degli sposi è sempre Sì." · schema vecchio: "Questa funzione non è ancora pronta. Riprova tra qualche minuto."
 
+Testi aggiunti dal codice, accettati in F3 (review design-1): `not_spouses_table` "I testimoni si fanno sedere solo al tavolo degli sposi." · `partial` "Ho rimesso i testimoni ma non l'interruttore. Ricarica la pagina e controlla." e "N tavoli posizionati, gli altri no. Ricarica la pagina e riprova." · `busy` "C'era un altro cambiamento in corso: riprova tra un attimo." (cambiato: "occupato" è già di posti e tavoli) · scheda dello sposo: "Il nome degli sposi si cambia in Opzioni." · "Gli sposi sono sempre adulti." · "Gli sposi non fanno parte di un gruppo." · "Gli sposi non si possono eliminare." · testimoni: "N testimoni siedono al tavolo degli sposi." (1: "1 testimone siede…") · Posiziona: "Il tavolo non entra nella sala." / "I tavoli non entrano nella sala."
+
 ## Components
 | Need | Existing (path) | New? |
 |---|---|---|
