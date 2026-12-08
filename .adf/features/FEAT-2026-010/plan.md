@@ -86,10 +86,10 @@ Si usano le forme esistenti: scrittura diretta con grant di colonna e RLS, trigg
   - `location_estimate_counts` aggiunge `spouses`.
 - **`set_seat_witnesses(p_table, p_on, p_move uuid[]) → {previous, previousOn}`** (INVOKER). Annulla con `guests_bulk_undo` più il flag di prima. Chi diventa testimone con la scelta accesa si siede lì, nell'UPDATE versionato di `updateGuest`.
 - **Admin (T16), nessun grant:**
-  - `private.admin_mark_spouse(p_guest, p_slot) → previous | {unchanged:true}`: idempotente; `spouse_slot_taken` se lo slot ha già un'altra persona; rifiuta persone eliminate o di un altro matrimonio;
+  - `private.admin_mark_spouse(p_guest, p_slot, p_wedding) → previous | {unchanged:true}`: idempotente; `spouse_slot_taken` se lo slot ha già un'altra persona; rifiuta persone eliminate o di un altro matrimonio;
   - effetti: sposo, adulto, senza gruppo né testimone, lato vuoto → slot, tavolo degli sposi (posto 1/2 se libero), link personale attivo revocato, risposta `yes`/`couple` (le preferenze di un "Sì" restano);
   - `previous` contiene solo id e valori strutturali;
-  - `private.admin_unmark_spouse(p_previous)`: idempotente, ripristina ciò che è ancora possibile senza sovrascrivere i cambi successivi.
+  - `private.admin_unmark_spouse(p_previous, p_wedding)`: idempotente, ripristina ciò che è ancora possibile senza sovrascrivere i cambi successivi.
 - `revoke execute` sulle guardie e sulle funzioni admin per `public`, `anon`, `authenticated`, `service_role`.
 
 ### Sovrapposizioni (QA-2, BR4, D26)
@@ -194,7 +194,7 @@ Si usano le forme esistenti: scrittura diretta con grant di colonna e RLS, trigg
 | T13 | Guida e documenti tecnici (PO-3 compreso) | technical-writer | `docs/functional/{sala-e-posti (nuova),invitati,conferme-di-presenza,scelte,esportazione,opzioni,README}.md`, `docs/technical/{modello-dati,sicurezza,architettura,sviluppo-locale-e-test}.md` | T9-T11 | tutti |
 | T14 | Checklist "Rilascio R-06" con l'operazione una tantum e il rollback | release-manager | `docs/technical/ambienti-e-rilascio.md` | T5 | NFR |
 | T15 | ADR-0005 accettato dopo il Gate B; aggiunge che uno spostamento con un posto scelto passa da `guests_set_seat` (REV-8) e il caso del trim di capienza (40P01, retry) | architect | `docs/adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md` | T5 | — |
-| T16 | Script una tantum generico (lookup, segna, verifica, annulla), senza nomi né uuid; prova in locale su `existingWedding()` | developer | `.adf/features/FEAT-2026-010/oneoff/sposi.sql` | T5 | BR15 |
+| T16 | Script una tantum generico (lookup, segna, verifica, annulla), senza nomi né uuid; il lookup controlla che i due nomi in Opzioni non siano vuoti prima di segnare (nota code-2); prova in locale su `existingWedding()` | developer | `.adf/features/FEAT-2026-010/oneoff/sposi.sql` | T5 | BR15 |
 | T17 | Review dello script (sicurezza, reversibilità, idempotenza) | reviewer | — (`log.md`) | T16 | — |
 
 T8, T10, T11 e T13 tolgono anche, nei propri file, il testo "I neonati non occupano posto" e le chiamate rimaste a `infantsText`.
@@ -244,10 +244,10 @@ La PR porta `e2e-full`. Niente screenshot di riferimento.
 - **Operazione una tantum (T16), solo produzione, dopo `migrate` verde:**
   1. L'OK esplicito dello sviluppatore **in quel momento**. Senza OK non si fa nulla: l'app funziona anche senza sposi (AC28).
   2. **Lookup** in sola lettura: matrimonio, slot con i nomi di Opzioni, persone vive con id, gruppo, tavolo, link e risposta. Lo sviluppatore conferma i due id e i rispettivi slot.
-  3. **Segna** in una transazione: `admin_mark_spouse(:id_a, 'A')`, `admin_mark_spouse(:id_b, 'B')`.
+  3. **Segna** in una transazione: `admin_mark_spouse(:id_a, 'A', :wedding)`, `admin_mark_spouse(:id_b, 'B', :wedding)`.
   4. **Verifica** prima del commit: 2 sposi ai posti 1-2 del tavolo degli sposi, risposte `yes`, nessun link attivo per loro, totale delle persone vive invariato. Altrimenti `rollback`.
   5. `previous` resta in un file locale **fuori dal repo**.
-  6. **Annulla:** `admin_unmark_spouse(:previous)`.
+  6. **Annulla:** `admin_unmark_spouse(:previous, :wedding)`.
   - Staging non serve: la prova generale è T16 in locale.
 - **Feature flag:** nessuno.
 - **Rollback:** Instant Rollback per il codice; lo schema va solo in avanti; il codice vecchio sullo schema nuovo è provato dal contratto.
