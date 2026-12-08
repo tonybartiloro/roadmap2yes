@@ -5,8 +5,9 @@ import type { ActionResult, VersionedResult } from "@/features/decisions/types";
 import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
 import type { BulkPrevious, Db, EmptyCounts } from "./data";
-import { GENERIC_ERROR, BULK_ERROR } from "./data";
+import { GENERIC_ERROR, BULK_ERROR, detectSchemaLevel } from "./data";
 import { invalidMessage, schemas } from "./schemas";
+import { restoreTable, type TableRestoreResult } from "./tables-data";
 
 /**
  * Server actions of Invitati. Each one: session from the cookies (never a token argument), shape
@@ -51,7 +52,11 @@ export async function updateGuestAction(input: unknown): Promise<VersionedResult
   if (!parsed.success) return invalid(invalidMessage(parsed.error, GENERIC_ERROR));
   const ctx = await session();
   if (!ctx) return expired;
-  return refreshed(await data.updateGuest(ctx.db, ctx.userId, parsed.data));
+  // "Testimone" is a column of M2: the server finds out what the database has, it does not trust
+  // the screen, and sends the column only when it exists (P7).
+  const schemaLevel =
+    parsed.data.witness === undefined ? undefined : await detectSchemaLevel(ctx.db);
+  return refreshed(await data.updateGuest(ctx.db, ctx.userId, { ...parsed.data, schemaLevel }));
 }
 
 /** Quick assignment of one person (group and/or table). */
@@ -99,11 +104,20 @@ export async function removeEntityAction(input: unknown): Promise<VersionedResul
   return refreshed(await data.removeEntity(ctx.db, ctx.userId, parsed.data));
 }
 
-export async function restoreEntityAction(input: unknown): Promise<VersionedResult> {
+/**
+ * Restore of a person, group or table. A table comes back where it was only if that spot is free
+ * now, else in "Da posizionare" (`data.unplaced`, `data.notice`; AC10, P10).
+ */
+export async function restoreEntityAction(
+  input: unknown,
+): Promise<VersionedResult | TableRestoreResult> {
   const parsed = schemas.entity.safeParse(input);
   if (!parsed.success) return invalid();
   const ctx = await session();
   if (!ctx) return expired;
+  if (parsed.data.kind === "table") {
+    return refreshed(await restoreTable(ctx.db, ctx.userId, parsed.data));
+  }
   return refreshed(await data.restoreEntity(ctx.db, ctx.userId, parsed.data));
 }
 
@@ -128,7 +142,7 @@ export async function emptyDeletedAction(input: unknown): Promise<ActionResult<E
 /** Bulk assign / delete / restore. The result's `previous` goes back, unchanged, to the undo. */
 export async function bulkGuestsAction(
   input: unknown,
-): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number }>> {
+): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number; skipped: number }>> {
   const parsed = schemas.bulk.safeParse(input);
   if (!parsed.success) return invalid(invalidMessage(parsed.error, BULK_ERROR));
   const ctx = await session();
@@ -136,7 +150,9 @@ export async function bulkGuestsAction(
   return refreshed(await data.bulkGuests(ctx.db, parsed.data));
 }
 
-export async function undoBulkAction(input: unknown): Promise<ActionResult<{ restored: number }>> {
+export async function undoBulkAction(
+  input: unknown,
+): Promise<ActionResult<{ restored: number; skipped: number }>> {
   const parsed = schemas.undo.safeParse(input);
   if (!parsed.success) return invalid(invalidMessage(parsed.error, BULK_ERROR));
   const ctx = await session();
