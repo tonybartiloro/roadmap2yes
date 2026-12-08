@@ -4,7 +4,7 @@
 -- the admin functions (BR15, QA-6) and the audit (AC27). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(158);
+select plan(175);
 
 -- An "existing" wedding as the migration leaves it: the table, no spouse.
 create function tests.mk_existing(p uuid) returns void language plpgsql as $$
@@ -73,11 +73,19 @@ select is((select first_name || '/' || last_name from public.guests where id = :
 select tests.login(:'w1_founder'::uuid);
 update public.wedding_partners set first_name = null, last_name = '   ' where wedding_id = :'w1_wedding'::uuid and slot = 'A';
 :su
-select is((select first_name || '/' || last_name from public.guests where id = :'sa1'), 'Nomefinto/Cognomefinto', 'BR12: a null or blank part is kept, not copied');
+select is((select first_name || '/' || coalesce(last_name, '-') from public.guests where id = :'sa1'), 'Partner 1/-', 'REV-15: clearing the parts in Opzioni sends the spouse back to the provisional name (no stale name)');
+select tests.login(:'w1_founder'::uuid);
+update public.wedding_partners set first_name = 'Adafinta', last_name = 'Rossifinto' where wedding_id = :'w1_wedding'::uuid and slot = 'A';
+:su
+select is((select first_name || '/' || last_name from public.guests where id = :'sa1'), 'Adafinta/Rossifinto', 'BR12: a new name replaces both parts');
+select tests.login(:'w1_founder'::uuid);
+update public.wedding_partners set last_name = null where wedding_id = :'w1_wedding'::uuid and slot = 'A';
+:su
+select is((select first_name || '/' || coalesce(last_name, '-') || '/' || version from public.guests where id = :'sa1'), 'Adafinta/-/1', 'REV-15: clearing only the last name clears only that part (no version bump)');
 select tests.login(:'w1_founder'::uuid);
 update public.wedding_partners set first_name = 'Adafinta' where wedding_id = :'w1_wedding'::uuid and slot = 'A';
 :su
-select is((select first_name || '/' || last_name from public.guests where id = :'sa1'), 'Adafinta/Cognomefinto', 'BR12: a new first name replaces only that part');
+select is((select first_name || '/' || coalesce(last_name, '-') from public.guests where id = :'sa1'), 'Adafinta/-', 'BR12: a new first name with the last name still empty: only the first name is set');
 select is((select first_name from public.guests where wedding_id = :'w2_wedding'::uuid and spouse = 'A'), 'Partner 1', 'BR12: another wedding is untouched');
 select is((select seat from public.guests where id = :'sa1'), 1, 'sanity: the seat did not move with the name');
 
@@ -148,8 +156,8 @@ insert into public.guests (id, wedding_id, first_name) values
   ('f3000000-0000-4000-8000-000000000011', 'd0000000-0000-4000-8000-000000000003', 'S1'),
   ('f3000000-0000-4000-8000-000000000012', 'd0000000-0000-4000-8000-000000000003', 'S2');
 update public.guests set seat = 1 where id = 'f3000000-0000-4000-8000-000000000003';
-select private.admin_mark_spouse('f3000000-0000-4000-8000-000000000011', 'A');
-select private.admin_mark_spouse('f3000000-0000-4000-8000-000000000012', 'B');
+select private.admin_mark_spouse('f3000000-0000-4000-8000-000000000011', 'A', 'd0000000-0000-4000-8000-000000000003');
+select private.admin_mark_spouse('f3000000-0000-4000-8000-000000000012', 'B', 'd0000000-0000-4000-8000-000000000003');
 select is(tests.seats(array['f3000000-0000-4000-8000-000000000011', 'f3000000-0000-4000-8000-000000000012']::uuid[]), '2,7', 'BR16: A finds seat 1 taken and gets the first free seat (2); B finds its own 2 taken and gets the next (7)');
 select is((select seat from public.guests where id = 'f3000000-0000-4000-8000-000000000003'), 1, 'BR16: the one who held seat 1 did not move');
 
@@ -272,7 +280,7 @@ insert into public.rsvp_responses (id, wedding_id, status, diet, diet_note) valu
 
 -- privileges: nobody of the app can run them (1)
 select is((select count(*)::int from (values
-    ('private.admin_mark_spouse(uuid, text, uuid)'), ('private.admin_unmark_spouse(jsonb)'),
+    ('private.admin_mark_spouse(uuid, text, uuid)'), ('private.admin_unmark_spouse(jsonb, uuid)'),
     ('private.guests_guard_spouse()'), ('private.guest_tables_guard_spouses()'), ('private.rsvp_responses_guard_spouse()'),
     ('private.ensure_spouses_table(uuid)'), ('private.create_spouses(uuid)'), ('private.weddings_after_insert()'),
     ('private.wedding_partners_sync_spouse()'), ('private.guests_first_free_seat(uuid, uuid, integer, integer)')) f(sig)
@@ -289,75 +297,75 @@ select is((select spouse || '/' || category || '/' || side || '/' || (table_id =
 select is((select status || ':' || source from public.rsvp_responses where id = 'f0000000-0000-4000-8000-000000000001'), 'yes:couple', 'QA-6/2: with a saved "yes" by the couple');
 select is(:'p1_pv'::jsonb::text !~* '(pnome|pcognome|sentinella)', true, 'QA-6/3: `previous` holds no name, note or preference');
 select is(coalesce(current_setting('r2y.spouse_admin', true), 'off') || coalesce(current_setting('r2y.spouse_sync', true), 'off') || coalesce(current_setting('r2y.rsvp_restore', true), 'off') || coalesce(current_setting('r2y.seat_mode', true), 'off'), 'offoffoffoff', 'QA-6/6: every flag is off again after the call');
-select is(private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A'), '{"unchanged": true}'::jsonb, 'QA-6/2: marking the same person again changes nothing');
-select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'B')$$, 'P0001', 'already_spouse', 'QA-6/2: a spouse cannot be marked as the other slot');
-select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'A')$$, 'P0001', 'spouse_slot_taken', 'QA-6/2: a slot with another person: spouse_slot_taken');
-select is(private.admin_unmark_spouse(:'p1_pv'::jsonb), '{"unmarked": true}'::jsonb, 'QA-6/5: unmark');
+select is(private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A', 'd0000000-0000-4000-8000-000000000001'), '{"unchanged": true}'::jsonb, 'QA-6/2: marking the same person again changes nothing');
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'B', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'already_spouse', 'QA-6/2: a spouse cannot be marked as the other slot');
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'A', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'spouse_slot_taken', 'QA-6/2: a slot with another person: spouse_slot_taken');
+select is(private.admin_unmark_spouse(:'p1_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001'), '{"unmarked": true}'::jsonb, 'QA-6/5: unmark');
 select is(tests.snap('f0000000-0000-4000-8000-000000000001'), :'s1', 'QA-6/5: round trip: the person, the answer and the links are exactly as before, version included');
-select is(private.admin_unmark_spouse(:'p1_pv'::jsonb), '{"unchanged": true}'::jsonb, 'QA-6/2: unmark is idempotent');
+select is(private.admin_unmark_spouse(:'p1_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001'), '{"unchanged": true}'::jsonb, 'QA-6/2: unmark is idempotent');
 -- the other starting points, each a round trip
 select tests.snap('f0000000-0000-4000-8000-000000000002') as s2 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'A') as pv \gset p2_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p2_
 select is((select group_id is null and side = 'both' from public.guests where id = 'f0000000-0000-4000-8000-000000000002'), true, 'QA-6/2: a person in a group leaves it (a side already set is kept)');
-select private.admin_unmark_spouse(:'p2_pv'::jsonb);
+select private.admin_unmark_spouse(:'p2_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000002'), :'s2', 'QA-6/5: ... and the group comes back');
 select tests.snap('f0000000-0000-4000-8000-000000000003') as s3 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000003', 'A') as pv \gset p3_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000003', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p3_
 select is((select category from public.guests where id = 'f0000000-0000-4000-8000-000000000003'), 'adult', 'QA-6/2: a child becomes an adult');
-select private.admin_unmark_spouse(:'p3_pv'::jsonb);
+select private.admin_unmark_spouse(:'p3_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000003'), :'s3', 'QA-6/5: ... and goes back to child');
 select tests.snap('f0000000-0000-4000-8000-000000000004') as s4 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000004', 'A') as pv \gset p4_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000004', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p4_
 select is((select witness from public.guests where id = 'f0000000-0000-4000-8000-000000000004'), false, 'QA-6/2: a witness stops being one (the side B already set is kept)');
-select private.admin_unmark_spouse(:'p4_pv'::jsonb);
+select private.admin_unmark_spouse(:'p4_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000004'), :'s4', 'QA-6/5: ... and is a witness again');
 select tests.snap('f0000000-0000-4000-8000-000000000005') as s5 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A') as pv \gset p5_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p5_
 select is((select count(*)::int from public.rsvp_links where guest_id = 'f0000000-0000-4000-8000-000000000005' and revoked_at is null), 0, 'QA-6/2: the active personal link is revoked');
-select private.admin_unmark_spouse(:'p5_pv'::jsonb);
+select private.admin_unmark_spouse(:'p5_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000005'), :'s5', 'QA-6/5: ... and active again after the unmark');
 select tests.snap('f0000000-0000-4000-8000-000000000006') as s6 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000006', 'A') as pv \gset p6_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000006', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p6_
 select is((select status || ':' || source from public.rsvp_responses where id = 'f0000000-0000-4000-8000-000000000006'), 'yes:couple', 'QA-6/2: a "no" becomes "yes"');
-select private.admin_unmark_spouse(:'p6_pv'::jsonb);
+select private.admin_unmark_spouse(:'p6_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000006'), :'s6', 'QA-6/5: ... and "no" again, with its own origin and date');
 select tests.snap('f0000000-0000-4000-8000-000000000007') as s7 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000007', 'A') as pv \gset p7_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000007', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p7_
 select is((select diet::text || '/' || diet_note from public.rsvp_responses where id = 'f0000000-0000-4000-8000-000000000007'), '{vegan}/Dietasentinella', 'QA-6/2: the preferences of a "yes" stay');
-select private.admin_unmark_spouse(:'p7_pv'::jsonb);
+select private.admin_unmark_spouse(:'p7_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000007'), :'s7', 'QA-6/5: ... and the answer is untouched');
 select tests.snap('f0000000-0000-4000-8000-000000000008') as s8 \gset
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'A') as pv \gset p8_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p8_
 select is((select (table_id = :'t0')::text || '/' || seat from public.guests where id = 'f0000000-0000-4000-8000-000000000008'), 'true/1', 'QA-6/2: a person at another table moves to the wedding-party table, seat 1');
-select private.admin_unmark_spouse(:'p8_pv'::jsonb);
+select private.admin_unmark_spouse(:'p8_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is(tests.snap('f0000000-0000-4000-8000-000000000008'), :'s8', 'QA-6/5: ... and back to the old table and seat');
-select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000009', 'A')$$, 'P0001', 'guest_deleted', 'QA-6/2: a deleted person is refused');
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000009', 'A', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'guest_deleted', 'QA-6/2: a deleted person is refused');
 select throws_ok($$select private.admin_mark_spouse('f3000000-0000-4000-8000-000000000020', 'A', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'guest_not_found', 'QA-6/2: a person of another wedding is refused');
-select throws_ok($$select private.admin_mark_spouse(gen_random_uuid(), 'A')$$, 'P0001', 'guest_not_found', 'QA-6/2: an unknown person is refused');
-select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'C')$$, 'P0001', 'invalid_slot', 'QA-6/2: an invalid slot is refused');
+select throws_ok($$select private.admin_mark_spouse(gen_random_uuid(), 'A', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'guest_not_found', 'QA-6/2: an unknown person is refused');
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'C', 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'invalid_slot', 'QA-6/2: an invalid slot is refused');
 -- seat 1 already taken at the table: the first free one
 insert into public.guests (id, wedding_id, first_name, table_id) values ('f0000000-0000-4000-8000-000000000010', 'd0000000-0000-4000-8000-000000000001', 'Q', :'t0');
 update public.guests set seat = 1 where id = 'f0000000-0000-4000-8000-000000000010';
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A') as pv \gset p1b_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p1b_
 select is((select seat from public.guests where id = 'f0000000-0000-4000-8000-000000000001'), 2, 'QA-6/2: seat 1 taken: the spouse gets the first free seat, nobody moves');
-select private.admin_unmark_spouse(:'p1b_pv'::jsonb);
+select private.admin_unmark_spouse(:'p1b_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 -- unmark after later changes: it restores only what is still possible (4)
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A') as pv \gset p1c_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000001', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p1c_
 update public.rsvp_responses set diet = '{vegan}' where id = 'f0000000-0000-4000-8000-000000000001';
-select private.admin_unmark_spouse(:'p1c_pv'::jsonb);
+select private.admin_unmark_spouse(:'p1c_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is((select count(*)::int from public.rsvp_responses where id = 'f0000000-0000-4000-8000-000000000001' and diet = '{vegan}'), 1, 'QA-6/4: an answer with preferences written later is kept');
 select is((select spouse is null from public.guests where id = 'f0000000-0000-4000-8000-000000000001'), true, 'QA-6/4: ... and the person is no longer a spouse');
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'B') as pv \gset p8b_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'B', 'd0000000-0000-4000-8000-000000000001') as pv \gset p8b_
 insert into public.guests (id, wedding_id, first_name, table_id) values ('f0000000-0000-4000-8000-000000000011', 'd0000000-0000-4000-8000-000000000001', 'Z', 'b0000000-0000-4000-8000-000000000008');
-select private.admin_unmark_spouse(:'p8b_pv'::jsonb);
+select private.admin_unmark_spouse(:'p8b_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is((select (table_id = 'b0000000-0000-4000-8000-000000000008')::text || '/' || (seat <> 1)::text from public.guests where id = 'f0000000-0000-4000-8000-000000000008'), 'true/true', 'QA-6/4: the old seat was taken meanwhile: back at the old table, first free seat');
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'B') as pv \gset p8c_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000008', 'B', 'd0000000-0000-4000-8000-000000000001') as pv \gset p8c_
 update public.guest_tables set deleted_at = now() where id = 'b0000000-0000-4000-8000-000000000008';
-select private.admin_unmark_spouse(:'p8c_pv'::jsonb);
+select private.admin_unmark_spouse(:'p8c_pv'::jsonb, 'd0000000-0000-4000-8000-000000000001');
 select is((select (table_id = :'t0')::text from public.guests where id = 'f0000000-0000-4000-8000-000000000008'), 'true', 'QA-6/4: the old table was deleted meanwhile: the person stays at the wedding-party table, no error');
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A') as pv \gset p5b_
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A', 'd0000000-0000-4000-8000-000000000001') as pv \gset p5b_
 insert into public.rsvp_links (id, wedding_id, guest_id, token_hash) values ('c0000000-0000-4000-8000-000000000015', 'd0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000005', decode(repeat('22', 32), 'hex'));
-select lives_ok(format($$select private.admin_unmark_spouse(%L::jsonb)$$, :'p5b_pv'), 'QA-6/4: a link regenerated meanwhile: the unmark still works');
+select lives_ok(format($$select private.admin_unmark_spouse(%L::jsonb, 'd0000000-0000-4000-8000-000000000001')$$, :'p5b_pv'), 'QA-6/4: a link regenerated meanwhile: the unmark still works');
 select is((select count(*)::int from public.rsvp_links where guest_id = 'f0000000-0000-4000-8000-000000000005' and revoked_at is null), 1, 'QA-6/4: ... and does not bring back the old link (one active link only)');
 -- the flags do not outlive the call (6)
 select is(coalesce(current_setting('r2y.spouse_admin', true), 'off'), 'off', 'QA-6/6: r2y.spouse_admin is off after the admin calls');
@@ -383,7 +391,7 @@ select tests.login(:'u0'::uuid);
 select public.rsvp_status() -> 'resend_guest_ids' as r \gset resend0_
 :su
 select is((:'resend0_r'::jsonb) ? 'f0000000-0000-4000-8000-000000000005' or (:'resend0_r'::jsonb) @> '["f0000000-0000-4000-8000-000000000005"]'::jsonb, true, 'SEC-10 control: before the mark, the person with a dead link in a snapshot is "Da rimandare"');
-select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A');
+select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000005', 'A', 'd0000000-0000-4000-8000-000000000001');
 select tests.login(:'u0'::uuid);
 select public.rsvp_status() -> 'resend_guest_ids' as r \gset resend1_
 :su
@@ -399,6 +407,43 @@ select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-80
 select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000001","op":"assign_table","table_id":"b4000000-0000-4000-8000-000000000001","seat":1000}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... seat 1000');
 select throws_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000001","op":"assign_table","table_id":"b4000000-0000-4000-8000-000000000001","seat":99999999999}]'::jsonb)$$, 'P0001', 'invalid_previous', 'SEC-9: ... an out-of-range number');
 :su
+
+-- ===== S2 review round (REV-12..REV-15) =============================================================
+-- REV-14: the spouses are counted apart (the old keys keep their meaning).
+select is((:'del_r'::jsonb ->> 'skipped_spouses') || '/' || (:'undo1_r'::jsonb ->> 'skipped_spouses'), '1/1', 'REV-14: guests_bulk and guests_bulk_undo count the spouses in `skipped_spouses`');
+select is((:'mark_r'::jsonb ->> 'skipped_spouses') || '/' || (:'mark2_r'::jsonb ->> 'skipped_spouses'), '1/1', 'REV-14: rsvp_mark_presence counts the spouses in `skipped_spouses`');
+select is((:'rest_r'::jsonb ->> 'left_spouses') || '/' || (:'rest_r'::jsonb ->> 'left'), '1/1', 'REV-14: rsvp_restore_responses counts the spouses in `left_spouses` (and in `left`)');
+select tests.login(:'w1_founder'::uuid);
+select public.rsvp_mark_presence(array[gen_random_uuid(), :'sa1']::uuid[], 'no') as r \gset mark3_
+:su
+select is((:'mark3_r'::jsonb ->> 'skipped') || '/' || (:'mark3_r'::jsonb ->> 'skipped_spouses'), '2/1', 'REV-14: an unknown id is in `skipped` but not in `skipped_spouses`');
+select is((:'del_r'::jsonb ->> 'skipped') = (:'del_r'::jsonb ->> 'skipped_spouses'), true, 'REV-14: the old key `skipped` is still there');
+
+-- REV-12: undoing deletions of people who sit at two different tables, in both orders (the seat trigger
+-- locks the table of each person: the undo takes them all in id order up front)
+insert into public.guests (id, wedding_id, first_name, table_id) values
+  ('f1000000-0000-4000-8000-000000000006', :'w1_wedding'::uuid, 'E6', 'b4000000-0000-4000-8000-000000000001'),
+  ('f1000000-0000-4000-8000-000000000007', :'w1_wedding'::uuid, 'E7', 'b4000000-0000-4000-8000-000000000002');
+select tests.login(:'w1_founder'::uuid);
+select lives_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000006","op":"delete","deleted":true},{"id":"f1000000-0000-4000-8000-000000000007","op":"delete","deleted":true}]'::jsonb)$$, 'REV-12: redo of two deletions at two tables');
+select lives_ok($$select public.guests_bulk_undo('[{"id":"f1000000-0000-4000-8000-000000000007","op":"restore","deleted":false},{"id":"f1000000-0000-4000-8000-000000000006","op":"restore","deleted":false}]'::jsonb)$$, 'REV-12: undo of the two, in the opposite order');
+:su
+select is((select count(*)::int from public.guests where id in ('f1000000-0000-4000-8000-000000000006', 'f1000000-0000-4000-8000-000000000007') and deleted_at is null and seat is not null), 2, 'REV-12: both are back, seated');
+
+-- REV-13: a cross-table swap that would move a spouse has its own code; a swap in one table is a plain one
+insert into public.guests (id, wedding_id, first_name, table_id) values
+  ('f1000000-0000-4000-8000-000000000008', :'w1_wedding'::uuid, 'E8', 'b4000000-0000-4000-8000-000000000002');
+select tests.login(:'w1_founder'::uuid);
+select throws_ok(format($$select public.guests_set_seat(%L, %L, 1, %L)$$, 'f1000000-0000-4000-8000-000000000008', :'t1', :'sa1'), 'P0001', 'seat_spouse', 'REV-13: a person cannot swap with a spouse across tables');
+select throws_ok(format($$select public.guests_set_seat(%L, 'b4000000-0000-4000-8000-000000000002', (select seat from public.guests where id = 'f1000000-0000-4000-8000-000000000008'), %L)$$, :'sa1', 'f1000000-0000-4000-8000-000000000008'), 'P0001', 'seat_spouse', 'REV-13: ... nor a spouse with a person, from the spouse side');
+select lives_ok(format($$select public.guests_set_seat(%L, %L, 2, %L)$$, :'sa1', :'t1', :'sb1'), 'REV-13: the two spouses can swap their seats inside the table');
+:su
+select is(tests.seats(array[:'sa1', :'sb1']::uuid[]), '2,1', 'REV-13: ... and they did');
+
+-- REV-15: the wedding is mandatory in both admin functions
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'B')$$, '42883', null, 'REV-15: admin_mark_spouse has no form without the wedding');
+select throws_ok($$select private.admin_mark_spouse('f0000000-0000-4000-8000-000000000002', 'B', null)$$, 'P0001', 'guest_not_found', 'REV-15: a null wedding finds nothing');
+select throws_ok($$select private.admin_unmark_spouse('{"guest":"f3000000-0000-4000-8000-000000000011","slot":"A"}'::jsonb, 'd0000000-0000-4000-8000-000000000001')$$, 'P0001', 'guest_not_found', 'REV-15: admin_unmark_spouse refuses a person of another wedding');
 
 -- ===== Audit (AC27): structural columns in, no names, notes or preferences ========================
 select is((select count(*)::int from public.audit_log where table_name in ('guests', 'guest_tables', 'rsvp_responses')

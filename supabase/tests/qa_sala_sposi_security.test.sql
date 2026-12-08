@@ -159,11 +159,11 @@ select is((select count(*)::int from pg_class c where c.relnamespace = 'private'
   'private: no table readable by anon or authenticated');
 
 -- calling them for real, with every role: a refusal on the schema, not a wrong answer
-select is(pg_temp.x('anon', $$select private.admin_mark_spouse('{g1}'::uuid, 'A')$$), 'ERR 42501', 'BR15: anon cannot call admin_mark_spouse');
-select is(pg_temp.x('owner', $$select private.admin_mark_spouse('{g1}'::uuid, 'A')$$), 'ERR 42501', 'BR15: a partner cannot call admin_mark_spouse');
-select is(pg_temp.x('mw', $$select private.admin_unmark_spouse('{}'::jsonb)$$), 'ERR 42501', 'BR15: a multi-wedding partner cannot call admin_unmark_spouse');
-select is(pg_temp.x('svc', $$select private.admin_mark_spouse('{g1}'::uuid, 'A')$$), 'ERR 42501', 'BR15: service_role cannot call admin_mark_spouse');
-select is(pg_temp.x('svc', $$select private.admin_unmark_spouse('{}'::jsonb)$$), 'ERR 42501', 'BR15: service_role cannot call admin_unmark_spouse');
+select is(pg_temp.x('anon', $$select private.admin_mark_spouse('{g1}'::uuid, 'A', '{w1}'::uuid)$$), 'ERR 42501', 'BR15: anon cannot call admin_mark_spouse');
+select is(pg_temp.x('owner', $$select private.admin_mark_spouse('{g1}'::uuid, 'A', '{w1}'::uuid)$$), 'ERR 42501', 'BR15: a partner cannot call admin_mark_spouse');
+select is(pg_temp.x('mw', $$select private.admin_unmark_spouse('{}'::jsonb, '{w1}'::uuid)$$), 'ERR 42501', 'BR15: a multi-wedding partner cannot call admin_unmark_spouse');
+select is(pg_temp.x('svc', $$select private.admin_mark_spouse('{g1}'::uuid, 'A', '{w1}'::uuid)$$), 'ERR 42501', 'BR15: service_role cannot call admin_mark_spouse');
+select is(pg_temp.x('svc', $$select private.admin_unmark_spouse('{}'::jsonb, '{w1}'::uuid)$$), 'ERR 42501', 'BR15: service_role cannot call admin_unmark_spouse');
 select is(pg_temp.x('owner', $$select private.create_spouses('{w1}'::uuid)$$), 'ERR 42501', 'a partner cannot call create_spouses (it would add spouses to a wedding)');
 select is(pg_temp.x('owner', $$select private.ensure_spouses_table('{w1}'::uuid)$$), 'ERR 42501', 'a partner cannot call ensure_spouses_table');
 select is(pg_temp.x('anon', $$select private.guests_backfill_seats('{w1}'::uuid)$$), 'ERR 42501', 'anon cannot call guests_backfill_seats');
@@ -309,12 +309,12 @@ select is((select count(*)::int from public.guests where wedding_id = :'w4_weddi
 select is((select count(*)::int from public.guest_tables where wedding_id = :'w4_wedding'::uuid and spouses), 1, 'AC28: ... but it has the wedding-party table');
 select lives_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000001'::uuid, 'A', (select v::uuid from ctx where k = 'w4'))$$, 'BR15: the admin function marks the first spouse');
 select is((select spouse from public.guests where id = 'd4000000-0000-4000-8000-000000000001'), 'A', 'BR15: ... it is spouse A');
-select is(private.admin_mark_spouse('d4000000-0000-4000-8000-000000000001'::uuid, 'A')::text, '{"unchanged": true}', 'BR15: idempotent (second call changes nothing)');
-select throws_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'A')$$, 'P0001', 'spouse_slot_taken', 'BR15: the slot of A is taken (spouse_slot_taken)');
+select is(private.admin_mark_spouse('d4000000-0000-4000-8000-000000000001'::uuid, 'A', (select v::uuid from ctx where k = 'w4'))::text, '{"unchanged": true}', 'BR15: idempotent (second call changes nothing)');
+select throws_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'A', (select v::uuid from ctx where k = 'w4'))$$, 'P0001', 'spouse_slot_taken', 'BR15: the slot of A is taken (spouse_slot_taken)');
 select throws_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'B', (select v::uuid from ctx where k = 'w1'))$$, 'P0001', 'guest_not_found', 'BR15: a person of ANOTHER wedding is refused when the wedding is given (guest_not_found)');
-select throws_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'C')$$, 'P0001', 'invalid_slot', 'BR15: a slot other than A/B is refused (invalid_slot)');
+select throws_ok($$select private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'C', (select v::uuid from ctx where k = 'w4'))$$, 'P0001', 'invalid_slot', 'BR15: a slot other than A/B is refused (invalid_slot)');
 select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid and spouse is not null), 2, 'BR15: the other weddings are not touched: W1 still has its 2 spouses');
-select ok(private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'B')::text !~* 'zzsentinel','BR15: the `previous` of the admin function holds no name, note or contact');
+select ok(private.admin_mark_spouse('d4000000-0000-4000-8000-000000000002'::uuid, 'B', (select v::uuid from ctx where k = 'w4'))::text !~* 'zzsentinel','BR15: the `previous` of the admin function holds no name, note or contact');
 
 -- ===== 8. The audit holds no names (AC27) ==========================================================
 -- Everything above ran with sentinel values in names, notes, phone, email and group names. The partner names

@@ -378,7 +378,9 @@ $$;
 create trigger weddings_a_spouses after insert on public.weddings
   for each row execute function private.weddings_after_insert();
 
--- The name of a spouse follows Opzioni: non-blank parts are copied into the spouse of the slot (if any).
+-- The name of a spouse follows Opzioni. On INSERT the non-blank parts are copied into the spouse of the
+-- slot (if any). On UPDATE a part the partner clears goes back to the provisional value ("Partner 1/2"
+-- for the first name, none for the last name), so a stale name never stays (REV-15).
 create function private.wedding_partners_sync_spouse()
 returns trigger
 language plpgsql
@@ -388,16 +390,25 @@ as $$
 declare
   v_first text := nullif(btrim(new.first_name), '');
   v_last text := nullif(btrim(new.last_name), '');
+  v_prov text := case new.slot when 'A' then 'Partner 1' else 'Partner 2' end;
 begin
-  if v_first is null and v_last is null then
+  if tg_op = 'INSERT' and v_first is null and v_last is null then
     return null;
   end if;
   perform set_config('r2y.spouse_sync', 'on', true);
-  update public.guests g
-  set first_name = coalesce(v_first, g.first_name), last_name = coalesce(v_last, g.last_name)
-  where g.wedding_id = new.wedding_id and g.spouse = new.slot
-    and (g.first_name is distinct from coalesce(v_first, g.first_name)
-         or g.last_name is distinct from coalesce(v_last, g.last_name));
+  if tg_op = 'INSERT' then
+    update public.guests g
+    set first_name = coalesce(v_first, g.first_name), last_name = coalesce(v_last, g.last_name)
+    where g.wedding_id = new.wedding_id and g.spouse = new.slot
+      and (g.first_name is distinct from coalesce(v_first, g.first_name)
+           or g.last_name is distinct from coalesce(v_last, g.last_name));
+  else
+    update public.guests g
+    set first_name = coalesce(v_first, v_prov), last_name = v_last
+    where g.wedding_id = new.wedding_id and g.spouse = new.slot
+      and (g.first_name is distinct from coalesce(v_first, v_prov)
+           or g.last_name is distinct from v_last);
+  end if;
   perform set_config('r2y.spouse_sync', 'off', true);
   return null;
 end;
@@ -505,7 +516,8 @@ begin
     update public.guests set deleted_at = null where id = any (v_ids);
     get diagnostics v_changed = row_count;
   end if;
-  return jsonb_build_object('previous', v_prev, 'changed', v_changed, 'skipped', v_skipped);
+  return jsonb_build_object('previous', v_prev, 'changed', v_changed, 'skipped', v_skipped,
+                            'skipped_spouses', v_skipped);
 end;
 $$;
 
@@ -547,9 +559,14 @@ begin
     -- people first, then the target tables (REV-3)
     perform 1 from public.guests g
     where g.id in (select (x ->> 'id')::uuid from jsonb_array_elements(p_previous) x) order by g.id for update;
+    -- every table the writes below can touch: the assign_table targets, and the table of each person whose
+    -- deletion is undone or redone (the seat trigger locks it), all in one id-ordered statement (REV-12)
     perform 1 from public.guest_tables t
     where t.id in (select nullif(x ->> 'table_id', '')::uuid from jsonb_array_elements(p_previous) x
                    where x ->> 'op' = 'assign_table')
+       or t.id in (select g.table_id from public.guests g
+                   where g.id in (select (x ->> 'id')::uuid from jsonb_array_elements(p_previous) x
+                                  where x ->> 'op' in ('delete', 'restore')))
     order by t.id for no key update;
 
     with e as (
@@ -605,7 +622,7 @@ begin
   exception when invalid_text_representation then
     raise exception 'invalid_previous' using errcode = 'P0001';
   end;
-  return jsonb_build_object('restored', v_restored, 'skipped', v_skipped);
+  return jsonb_build_object('restored', v_restored, 'skipped', v_skipped, 'skipped_spouses', v_skipped);
 end;
 $$;
 
@@ -770,9 +787,13 @@ begin
         'previous', case when v_found then private.rsvp_resp_json(v_cur) end, 'token', v_new.updated_at);
     end if;
   end loop;
-  -- the spouses (and the deleted / foreign / unknown ids) are all "skipped"
+  -- `skipped` = the spouses plus the deleted / foreign / unknown ids (as before); `skipped_spouses` = only
+  -- the spouses, for the "N sposi saltati" text (REV-14)
   return jsonb_build_object('changed', v_changed, 'unchanged', v_unchanged,
-    'skipped', cardinality(v_ids) - cardinality(v_valid));
+    'skipped', cardinality(v_ids) - cardinality(v_valid),
+    'skipped_spouses', (select count(*)::integer from public.guests g
+                        where g.wedding_id = v_wedding and g.deleted_at is null and g.spouse is not null
+                          and g.id = any (v_ids)));
 end;
 $$;
 
@@ -798,6 +819,7 @@ declare
   v_found boolean;
   v_restored integer := 0;
   v_left integer := 0;
+  v_left_spouses integer := 0;
   v_rows integer;
 begin
   if auth.uid() is null or v_wedding is null or not public.has_permission(v_wedding, 'guests', 'write') then
@@ -857,6 +879,10 @@ begin
            select 1 from public.guests g
            where g.id = v_id and g.wedding_id = v_wedding and g.deleted_at is null and g.spouse is null) then
         v_left := v_left + 1;
+        if exists (select 1 from public.guests g
+                   where g.id = v_id and g.wedding_id = v_wedding and g.deleted_at is null and g.spouse is not null) then
+          v_left_spouses := v_left_spouses + 1;
+        end if;
         continue;
       end if;
       select r.* into v_cur from public.rsvp_responses r where r.id = v_id and r.wedding_id = v_wedding for update;
@@ -900,7 +926,7 @@ begin
     raise exception 'invalid_items' using errcode = 'P0001';
   end;
   perform set_config('r2y.rsvp_restore', 'off', true);
-  return jsonb_build_object('restored', v_restored, 'left', v_left);
+  return jsonb_build_object('restored', v_restored, 'left', v_left, 'left_spouses', v_left_spouses);
 end;
 $$;
 
@@ -986,6 +1012,121 @@ begin
   left join public.rsvp_responses r on r.id = g.id and r.wedding_id = g.wedding_id
   where g.wedding_id = v_wedding and g.deleted_at is null;
   return v_result;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- guests_set_seat, rebuilt (REV-13): a swap between two different tables that would move a spouse is
+-- refused with its own code `seat_spouse` (before, the guard's `spouses_table_locked` surfaced half way
+-- through). A swap inside one table is still allowed; the seat trigger applies BR16 to it.
+-- Same signature and grants as in 20261208100000_sala_posti.sql.
+-- ---------------------------------------------------------------------------------------------
+
+create or replace function public.guests_set_seat(p_guest uuid, p_table uuid, p_seat integer, p_expected uuid default null)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_wedding uuid;
+  v_old_table uuid;
+  v_old_seat integer;
+  v_now_table uuid;
+  v_cap integer;
+  v_deleted timestamptz;
+  v_n integer;
+  v_want integer;
+  v_occ uuid;
+  v_prev jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_guest is null or p_table is null then
+    raise exception 'invalid_target' using errcode = 'P0001';
+  end if;
+  if p_seat is null or p_seat < 1 or p_seat > 999 then
+    raise exception 'seat_out_of_range' using errcode = 'P0001';
+  end if;
+  select g.wedding_id, g.table_id into v_wedding, v_old_table
+  from public.guests g where g.id = p_guest and g.deleted_at is null;
+  if not found then
+    raise exception 'invalid_target' using errcode = 'P0001';
+  end if;
+
+  -- Lock order = a plain UPDATE's: the people first (id order), then the tables (id order).
+  select g.id into v_occ from public.guests g
+  where g.table_id = p_table and g.seat = p_seat and g.deleted_at is null and g.id <> p_guest;
+  v_want := case when v_occ is null then 1 else 2 end;
+  select count(*)::integer into v_n from (
+    select g.id from public.guests g
+    where g.id in (p_guest, v_occ) and g.deleted_at is null order by g.id for update) l;
+  if v_n < v_want then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  select g.table_id, g.seat into v_now_table, v_old_seat
+  from public.guests g where g.id = p_guest and g.deleted_at is null;
+  if not found or v_now_table is distinct from v_old_table then
+    raise exception 'invalid_target' using errcode = 'P0001'; -- the person moved meanwhile
+  end if;
+
+  v_want := case when v_old_table is null or v_old_table = p_table then 1 else 2 end;
+  select count(*)::integer into v_n from (
+    select t.id from public.guest_tables t
+    where t.wedding_id = v_wedding and t.id in (p_table, v_old_table)
+    order by t.id for no key update) l;
+  if v_n < v_want then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  select t.capacity, t.deleted_at into v_cap, v_deleted from public.guest_tables t where t.id = p_table;
+  if v_deleted is not null then
+    raise exception 'table_deleted' using errcode = 'P0001';
+  end if;
+  if p_seat > coalesce(v_cap, 999) then
+    raise exception 'seat_out_of_range' using errcode = 'P0001';
+  end if;
+
+  -- The occupant may have changed while we waited for the locks: it is then a taken seat.
+  if v_occ is distinct from (select g.id from public.guests g
+      where g.table_id = p_table and g.seat = p_seat and g.deleted_at is null and g.id <> p_guest) then
+    raise exception 'seat_taken' using errcode = 'P0001';
+  end if;
+  if v_occ is distinct from p_expected then
+    raise exception 'seat_taken' using errcode = 'P0001';
+  end if;
+  if v_occ is not null and v_old_table is null then
+    raise exception 'seat_taken' using errcode = 'P0001'; -- nothing to swap with
+  end if;
+  -- a cross-table swap would move a spouse (either of the two) out of the wedding-party table (or into it)
+  if v_occ is not null and v_old_table is distinct from p_table and exists (
+       select 1 from public.guests g where g.id in (p_guest, v_occ) and g.spouse is not null) then
+    raise exception 'seat_spouse' using errcode = 'P0001';
+  end if;
+
+  v_prev := jsonb_build_array(jsonb_build_object('id', p_guest, 'table_id', v_old_table, 'seat', v_old_seat));
+  if v_occ is not null then
+    v_prev := v_prev || jsonb_build_object('id', v_occ, 'table_id', p_table, 'seat', p_seat);
+  end if;
+
+  perform set_config('r2y.seat_mode', 'on', true);
+  if v_occ is not null then
+    update public.guests set seat = null where id = v_occ;
+    get diagnostics v_n = row_count;
+    if v_n = 0 then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+  end if;
+  update public.guests set table_id = p_table, seat = p_seat where id = p_guest;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if v_occ is not null then
+    update public.guests set table_id = v_old_table, seat = v_old_seat where id = v_occ;
+  end if;
+  perform set_config('r2y.seat_mode', 'off', true);
+  return jsonb_build_object('previous', v_prev);
 end;
 $$;
 
@@ -1081,12 +1222,12 @@ $$;
 -- Admin functions (one-off, T16): no role of the app can execute them
 -- ---------------------------------------------------------------------------------------------
 
--- admin_mark_spouse(guest, slot, wedding?) -> previous | { unchanged: true }
+-- admin_mark_spouse(guest, slot, wedding) -> previous | { unchanged: true }
 -- Makes an existing live person the spouse of `slot`: adult, no group, no witness, side = slot if empty,
 -- at the wedding-party table (seat 1/2 if free), personal link revoked, answer yes / couple (the
 -- preferences of a "yes" stay). Idempotent. `spouse_slot_taken` if another person holds the slot.
 -- `previous` has ids and structural values only (no names, notes or preferences).
-create function private.admin_mark_spouse(p_guest uuid, p_slot text, p_wedding uuid default null)
+create function private.admin_mark_spouse(p_guest uuid, p_slot text, p_wedding uuid)
 returns jsonb
 language plpgsql
 security definer
@@ -1104,7 +1245,7 @@ begin
     raise exception 'invalid_slot' using errcode = 'P0001';
   end if;
   select * into g from public.guests where id = p_guest for update;
-  if not found or (p_wedding is not null and g.wedding_id <> p_wedding) then
+  if not found or g.wedding_id is distinct from p_wedding then
     raise exception 'guest_not_found' using errcode = 'P0001';
   end if;
   if g.deleted_at is not null then
@@ -1157,12 +1298,12 @@ begin
 end;
 $$;
 
--- admin_unmark_spouse(previous) -> { unmarked: true } | { unchanged: true }
+-- admin_unmark_spouse(previous, wedding) -> { unmarked: true } | { unchanged: true }
 -- Puts back what is still possible without overwriting later changes: fields as they were; the old
 -- table (if still alive; its seat if free, else the first free one); a "no" answer only if the "yes" was
 -- not touched since; a created answer is deleted only if it has no preferences; the revoked link comes
 -- back if the person has no active link. Idempotent. The versions never move.
-create function private.admin_unmark_spouse(p_previous jsonb)
+create function private.admin_unmark_spouse(p_previous jsonb, p_wedding uuid)
 returns jsonb
 language plpgsql
 security definer
@@ -1184,6 +1325,9 @@ declare
   v_link uuid := nullif(p_previous ->> 'link', '')::uuid;
 begin
   select * into g from public.guests where id = (p_previous ->> 'guest')::uuid for update;
+  if found and g.wedding_id is distinct from p_wedding then
+    raise exception 'guest_not_found' using errcode = 'P0001';
+  end if;
   if not found or g.spouse is null then
     return jsonb_build_object('unchanged', true);
   end if;
@@ -1263,7 +1407,7 @@ revoke all on function
   private.weddings_after_insert(),
   private.wedding_partners_sync_spouse(),
   private.admin_mark_spouse(uuid, text, uuid),
-  private.admin_unmark_spouse(jsonb)
+  private.admin_unmark_spouse(jsonb, uuid)
 from public, anon, authenticated, service_role;
 revoke all on function public.set_seat_witnesses(uuid, boolean, uuid[]) from public, anon, authenticated;
 

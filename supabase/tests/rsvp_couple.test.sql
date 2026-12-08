@@ -206,7 +206,7 @@ insert into public.rsvp_responses (id, wedding_id, status, diet, diet_note) valu
 select pg_temp.fix(pg_temp.u('015'), timestamptz '2026-03-12 10:00:00+00', null) as _ \gset
 select pg_temp.fix(pg_temp.u('012'), timestamptz '2026-03-12 10:00:00+00', null) as _ \gset
 select pg_temp.c(format($$select public.rsvp_mark_presence(array['@011', '@012', '@013', '@015', '@011', '@099', '@007', %L]::uuid[], 'yes')$$, gen_random_uuid())) as r \gset m1_
-select is(pg_temp.keys(:'m1_r'::jsonb), array['changed', 'skipped', 'unchanged']::text[], 'exact keys');
+select is(pg_temp.keys(:'m1_r'::jsonb), array['changed', 'skipped', 'skipped_spouses', 'unchanged']::text[], 'exact keys');
 select is((select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(:'m1_r'::jsonb -> 'changed') e), array[pg_temp.u('011')::text, pg_temp.u('012')::text]::text[], 'changed: the person with no row and the one who said no');
 select is((:'m1_r'::jsonb ->> 'unchanged') || ':' || (:'m1_r'::jsonb ->> 'skipped'), '2:3', 'unchanged 2 (already yes), skipped 3 (other wedding, deleted, unknown: not told apart; the duplicate counts once)');
 select is((select e -> 'previous' from jsonb_array_elements(:'m1_r'::jsonb -> 'changed') e where e ->> 'id' = pg_temp.u('011')::text), 'null'::jsonb, 'no row before: previous null');
@@ -224,7 +224,7 @@ select pg_temp.c($$select public.rsvp_mark_presence(array['@011', '@016', '@099'
 select is((:'m3_r'::jsonb ->> 'unchanged') || ':' || (:'m3_r'::jsonb ->> 'skipped') || ':' || jsonb_array_length(:'m3_r'::jsonb -> 'changed'), '1:1:1', 'In attesa: deletes the one with a row, the one without is unchanged');
 select is(:'m3_r'::jsonb -> 'changed' -> 0 -> 'token', 'null'::jsonb, 'after a delete the token is null (no row)');
 select is((select count(*)::int from public.rsvp_responses where id = pg_temp.u('011')), 0, 'row deleted');
-select is(pg_temp.c($$select public.rsvp_mark_presence('{}', 'yes')$$)::text, '{"changed": [], "skipped": 0, "unchanged": 0}', 'an empty list does nothing');
+select is(pg_temp.c($$select public.rsvp_mark_presence('{}', 'yes')$$)::text, '{"changed": [], "skipped": 0, "unchanged": 0, "skipped_spouses": 0}', 'an empty list does nothing');
 select throws_ok($$select pg_temp.c($q$select public.rsvp_mark_presence(array['@011']::uuid[], 'maybe')$q$)$$, 'P0001', 'invalid_response', 'status maybe');
 select throws_ok($$select pg_temp.c($q$select public.rsvp_mark_presence(null, 'yes')$q$)$$, 'P0001', 'invalid_items', 'null ids');
 insert into public.guests (wedding_id, first_name) select :'w1_wedding'::uuid, 'Bulk' || n from generate_series(1, 1000) n;
@@ -242,7 +242,7 @@ select pg_temp.c($$select public.rsvp_mark_presence(array['@021', '@022', '@023'
 select is(jsonb_array_length(:'r1_r'::jsonb -> 'changed'), 3, 'fixture: three changes to undo');
 select is((select source from public.rsvp_responses where id = pg_temp.u('021')), 'couple', 'the mark made 021 "couple" and the date now');
 select pg_temp.c(format($$select public.rsvp_restore_responses(%L::jsonb)$$, (select jsonb_agg(jsonb_build_object('id', e -> 'id', 'token', e -> 'token', 'previous', e -> 'previous')) from jsonb_array_elements(:'r1_r'::jsonb -> 'changed') e))) as r \gset r2_
-select is(:'r2_r'::jsonb::text, '{"left": 0, "restored": 3}', 'Annulla: all three restored, none left');
+select is(:'r2_r'::jsonb::text, '{"left": 0, "restored": 3, "left_spouses": 0}', 'Annulla: all three restored, none left');
 select is((select status || ':' || diet::text || ':' || diet_note || ':' || source || ':' || answered_at::text from public.rsvp_responses where id = pg_temp.u('021')), 'yes:{vegan}:NOTA-CANARY-7731:guest:2026-03-12 10:00:00+00', 'D7: preferences, origin "guest" and the original date are back');
 select is((select count(*)::int from public.rsvp_responses where id = pg_temp.u('022')), 0, 'previous null: the row is deleted again');
 select is((select status || ':' || source from public.rsvp_responses where id = pg_temp.u('023')), 'yes:couple', 'a couple-sourced answer comes back as couple');
@@ -253,7 +253,7 @@ select pg_temp.fix(pg_temp.u('023')) as _ \gset
 select pg_temp.c(format($$select public.rsvp_restore_responses(%L::jsonb)$$, (select jsonb_agg(jsonb_build_object('id', e -> 'id', 'token', e -> 'token', 'previous', e -> 'previous')) from jsonb_array_elements(:'r3_r'::jsonb -> 'changed') e)
   || jsonb_build_array(jsonb_build_object('id', pg_temp.u('099'), 'token', null, 'previous', null), jsonb_build_object('id', gen_random_uuid(), 'token', null, 'previous', null),
        jsonb_build_object('id', pg_temp.u('007'), 'token', null, 'previous', jsonb_build_object('status', 'yes', 'diet', '[]'::jsonb, 'diet_note', null, 'source', 'couple', 'answered_at', now()))))) as r \gset r4_
-select is(:'r4_r'::jsonb::text, '{"left": 4, "restored": 1}', 'one restored; the changed one, the other wedding, the unknown and the deleted are all just "left"');
+select is(:'r4_r'::jsonb::text, '{"left": 4, "restored": 1, "left_spouses": 0}', 'one restored; the changed one, the other wedding, the unknown and the deleted are all just "left"');
 select is((select status from public.rsvp_responses where id = pg_temp.u('023')), 'no', 'the changed person was not touched');
 select is((select count(*)::int from public.rsvp_responses where id in (pg_temp.u('099'), pg_temp.u('007'))), 0, 'nothing written for other wedding and deleted');
 -- a deleted row is put back (token null) with its origin and date
