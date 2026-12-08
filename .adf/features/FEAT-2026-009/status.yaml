@@ -12,7 +12,7 @@ updated: 2026-12-08
 gates:
   a_requirements: "approved 2026-12-05 via roadmap R-05"
   b_plan: "approved 2026-12-05 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-08 by tonybartiloro"
 environments:
   staging: pending           # pending | deployed <date> | not-applicable
   production: pending

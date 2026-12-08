@@ -36,3 +36,7 @@
 ## F4 documentazione — 2026-12-08
 - technical-writer (T12): Guida `docs/functional/lista-nozze.md`, README, panoramica, esportazione; tecnici modello-dati, sicurezza, architettura, sviluppo-locale-e-test. Checklist "Rilascio R-05" in ambienti-e-rilascio (T13, S2).
 - Fermata "pronto al rilascio": in attesa dello sviluppatore.
+
+## F5 consegna — 2026-12-08
+- PR #14 aperta con `e2e-full` (commit vuoto per la corsa completa). CI: checks, db (pgTAP, integrazione, accettazione), secrets, Vercel preview verdi; e2e in corso.
+- Gate C: lo sviluppatore ha approvato il merge in produzione "Sì, se è verde" (2026-12-08), cioè solo con tutti i controlli verdi.
