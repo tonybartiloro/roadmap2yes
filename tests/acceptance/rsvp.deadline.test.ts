@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deadlineDayText } from "@/features/rsvp/public/format";
 import { serviceClient } from "../support/supabase";
+import { romeDay } from "./support/dates";
 import {
   APP_BUILT,
   cleanupAttempts,
@@ -45,14 +46,6 @@ if (process.env["HEADERS_REQUIRED"] === "1" && !APP_BUILT) {
 const NOTE = "nota-tardiva-QA-9142";
 // Three days ago: yesterday and today are "not in the past" for it, and the 3-year bound still covers the future.
 const THEN = new Date(Date.now() - 3 * 86_400_000).toISOString();
-/** A Europe/Rome calendar day `offset` days from now. */
-const romeDay = (offset: number): string => {
-  const base = new Date(
-    `${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date())}T00:00:00Z`,
-  );
-  base.setUTCDate(base.getUTCDate() + offset);
-  return base.toISOString().slice(0, 10);
-};
 
 async function setDeadline(w: TestWedding, until: string | null, version: number | null) {
   const r = await w.founderClient.rpc("rsvp_set_deadline", {

@@ -12,6 +12,7 @@ import {
   type TestPartnerB,
   type TestWedding,
 } from "../support/supabase";
+import { romeDay } from "./support/dates";
 import { loadCatalog, loose, rows, TABLES, FUNCTIONS, type Catalog } from "./support/matrix";
 
 /**
@@ -40,8 +41,7 @@ type Ids = {
 };
 
 const HASH_HEX = createHash("sha256").update(randomBytes(32)).digest("hex");
-const day = (offset: number) =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const day = romeDay;
 
 const INSERT_ROWS: Record<string, (w: string, p: Ids, user: string) => Record<string, unknown>> = {
   decision_options: (w, p) => ({ decision_id: p.decision, wedding_id: w, title: "Extra" }),

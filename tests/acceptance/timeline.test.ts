@@ -9,6 +9,7 @@ import {
   type TestPartnerB,
   type TestWedding,
 } from "../support/supabase";
+import { romeDay } from "./support/dates";
 
 /**
  * QA T17b: Percorso and Scelte rules through the API a client really has (JWT of the partner),
@@ -29,11 +30,7 @@ import {
  *  - AC48            a rite change never deletes tasks by itself (suggestions only): see e2e
  */
 
-const day = (offset: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + offset);
-  return d.toISOString().slice(0, 10);
-};
+const day = romeDay;
 
 function payload() {
   return generateTasks("civile", null).map((task) => {

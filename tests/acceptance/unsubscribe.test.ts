@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as cron } from "@/app/api/cron/daily/route";
 import { GET, POST } from "@/app/(public)/email/disattiva/route";
 import { createWedding, serviceClient, stackEnv, type TestWedding } from "../support/supabase";
+import { romeToday } from "./support/dates";
 import {
   APP_MAILPIT_URL,
   extractLinks,
@@ -27,7 +28,7 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 const SECRET = "qa-cron-secret-0123456789";
 // the job plans by the Europe/Rome calendar day, not the UTC one (they differ 00:00-02:00 Rome)
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+const today = romeToday();
 
 beforeEach(() => {
   const stack = stackEnv();

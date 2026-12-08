@@ -28,6 +28,7 @@ import {
   type Reply,
   type TestLink,
 } from "./support/rsvp";
+import { romeDay } from "./support/dates";
 import { SPOUSES, sql } from "./support/sql";
 
 /**
@@ -56,8 +57,7 @@ if (process.env["HEADERS_REQUIRED"] === "1" && !APP_BUILT) {
 const THEME = APPROVED_THEME_IDS.find((id) => id !== DEFAULT_THEME_ID)!;
 const NEUTRAL_BYTES = Buffer.from(neutralHtml());
 const NOTE = "senza-arachidi-QA-NOTE-7731";
-const day = (offset: number): string =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const day = romeDay;
 
 type Open = { name: string; token: string };
 
