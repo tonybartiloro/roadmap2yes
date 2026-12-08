@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
-import { spousesSkippedText, usePresenceActions } from "./use-presence-actions";
+import { ONLY_SPOUSES, spousesSkippedText, usePresenceActions } from "./use-presence-actions";
 import { markPresencePreview, type MarkPresencePreview, type RsvpResponse } from "./view";
 
 type Choice = "yes" | "no" | "pending";
@@ -27,10 +27,7 @@ const NAMED = { yes: "Sì", no: "No", pending: "in attesa" } as const;
 
 const people = (n: number) => (n === 1 ? "1 persona" : `${n} persone`);
 
-export { spousesSkippedText };
-
-/** Everybody in the selection is a spouse: nothing to do (design "Azioni di massa"). */
-export const ONLY_SPOUSES = "Gli sposi non si possono includere: nessuna modifica.";
+export { ONLY_SPOUSES, spousesSkippedText };
 
 /** The consequences of a choice, in the words of design §4 (lines at zero are left out). */
 export function consequenceLines(

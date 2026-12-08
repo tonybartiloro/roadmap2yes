@@ -31,6 +31,9 @@ function people(n: number, one: string, many: string): string {
 export const spousesSkippedText = (n: number): string =>
   n === 1 ? "1 sposo saltato" : `${n} sposi saltati`;
 
+/** Everybody in the selection is a spouse: nothing to do (design "Azioni di massa"). */
+export const ONLY_SPOUSES = "Gli sposi non si possono includere: nessuna modifica.";
+
 /** The toast after a run: the true outcome (what changed, what was left alone). */
 export function markOutcomeText(
   status: PresenceStatus | null,

@@ -148,6 +148,8 @@ interface Form {
   witness: boolean;
 }
 
+/** A locked field looks locked: muted, no pointer cursor (DESV-12). */
+const READONLY = "bg-muted text-muted-foreground cursor-default";
 const SPOUSE_NAME = "Il nome degli sposi si cambia in Opzioni.";
 const SPOUSE_TYPE = "Gli sposi sono sempre adulti.";
 const SPOUSE_GROUP = "Gli sposi non fanno parte di un gruppo.";
@@ -208,7 +210,10 @@ export function GuestSheet({
   onDelete,
   onStale,
   rsvp,
+  canWrite,
 }: {
+  /** The person has `guests/write`: without it the controls of R-06 (Testimone, Cambia posto) are off. */
+  canWrite: boolean;
   /** Presence and invite, read only; absent while the RSVP data is not there. */
   rsvp?: GuestSheetRsvp | undefined;
   open: boolean;
@@ -263,7 +268,7 @@ export function GuestSheet({
   // A spouse (AC17): name, type, group, table, presence and deletion are locked by the database;
   // the sheet says so in place instead of offering what would fail. Read-only people see, not change.
   const spouse = guest ? isSpouse(guest) : false;
-  const canEdit = rsvp?.canWrite !== false;
+  const canEdit = canWrite;
   const [seatOpen, setSeatOpen] = useState(false);
   // The answer of a spouse is always "Sì": the draft starts there, so only preferences can differ.
   const baseDraft = () => (spouse ? { ...draftOf(saved), status: "yes" as const } : draftOf(saved));
@@ -276,6 +281,17 @@ export function GuestSheet({
   // What the first Salva wrote, so a retry after a failed answer writes only the answer.
   const guestDone = useRef<string | null>(null);
   const guestVersion = useRef(guest?.version ?? 0);
+  // "Cambia posto" keeps the sheet open (REV-34): after it, the person as the refreshed list has them
+  // gives the table field and the version to save against (the change is the user's own, not a conflict).
+  const fresh = (guest && guests.find((g) => g.id === guest.id)) || guest;
+  const seatDone = useRef(false);
+  const freshTable = fresh && liveTableOf(fresh, tables)?.id;
+  useEffect(() => {
+    if (!seatDone.current || !fresh) return;
+    seatDone.current = false;
+    guestVersion.current = fresh.version;
+    if (!tableTouched.current) setForm((f) => ({ ...f, tableId: freshTable ?? "" }));
+  }, [fresh, freshTable]);
   useEffect(() => {
     if (formError) errorRef.current?.focus();
   }, [formError]);
@@ -398,7 +414,7 @@ export function GuestSheet({
       return;
     }
     // Nothing of the person changed (REV-70): no write, so no new version, audit row or false conflict.
-    const base = initialForm(guest, groups, groupId, tables);
+    const base = initialForm(fresh ?? guest, groups, groupId, tables);
     const personChanged =
       witnessChanged ||
       JSON.stringify([values, form.group, form.tableId]) !==
@@ -555,6 +571,8 @@ export function GuestSheet({
                   aria-required="true"
                   autoComplete="off"
                   readOnly={spouse}
+                  aria-readonly={spouse || undefined}
+                  className={spouse ? READONLY : undefined}
                   onChange={(event) => set("firstName", event.target.value)}
                 />
               )}
@@ -564,7 +582,7 @@ export function GuestSheet({
                 Hai già un {fullName(duplicates[0]!)}. Puoi salvare lo stesso.
               </p>
             ) : null}
-            <Field label="Cognome" error={errors.lastName}>
+            <Field label="Cognome" error={errors.lastName} hint={spouse ? SPOUSE_NAME : undefined}>
               {(control) => (
                 <Input
                   {...control}
@@ -572,6 +590,8 @@ export function GuestSheet({
                   maxLength={LIMITS.name}
                   autoComplete="off"
                   readOnly={spouse}
+                  aria-readonly={spouse || undefined}
+                  className={spouse ? READONLY : undefined}
                   onChange={(event) => set("lastName", event.target.value)}
                 />
               )}
@@ -834,14 +854,14 @@ export function GuestSheet({
       {seatOpen && guest ? (
         <ChangeSeatDialog
           key={guest.id}
-          guest={guest}
+          guest={fresh ?? guest}
           tables={tables}
           guests={guests}
           onClose={() => setSeatOpen(false)}
           onDone={() => {
-            // Closing the sheet too: a modal sheet would block the Annulla toast.
+            // The sheet stays open with what was typed (REV-34); its toast is clickable over it.
+            seatDone.current = true;
             setSeatOpen(false);
-            onOpenChange(false);
           }}
           onStale={onStale}
         />

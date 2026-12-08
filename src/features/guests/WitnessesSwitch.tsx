@@ -15,19 +15,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { STALE_CODES, type GuestView, type TableView } from "./data";
+import { toastOverModal, undoToastOverModal } from "./toast-over-modal";
 import type { WitnessesChange } from "./seats-data";
 import { setSeatWitnessesAction, undoSeatWitnessesAction } from "./seats-actions";
 
 /** "Fai sedere i testimoni qui" (AC19): the live text under the switch, from the people. */
-export function witnessesText(here: number, elsewhere: number): string {
-  const total = here + elsewhere;
+export function witnessesText(here: number, elsewhere: number, free = 0): string {
+  const total = here + elsewhere + free;
   if (total === 0) return "Nessun testimone: segnalo dalla scheda di una persona.";
-  if (elsewhere === 0) return plural(total, "testimone", "testimoni");
-  return `${plural(total, "testimone", "testimoni")}, ${
-    elsewhere === 1 ? "1 siede altrove" : `${elsewhere} siedono altrove`
-  }`;
+  const parts = [plural(total, "testimone", "testimoni")];
+  if (elsewhere > 0)
+    parts.push(elsewhere === 1 ? "1 siede altrove" : `${elsewhere} siedono altrove`);
+  if (free > 0) parts.push("senza tavolo");
+  return parts.join(", ");
 }
 
 /**
@@ -56,9 +57,13 @@ export function WitnessesSwitch({
   const id = useId();
   const [pending, setPending] = useState(false);
   const [ask, setAsk] = useState<readonly string[] | null>(null);
+  // The flag as the last answer left it, until the refreshed table says it itself (DESV-4): the
+  // panel may hold a table read before the write.
+  const [seen, setSeen] = useState<{ base: boolean; value: boolean } | null>(null);
   if (!table.spouses) return null;
 
-  const on = table.seatWitnesses === true;
+  const fromTable = table.seatWitnesses === true;
+  const on = seen && seen.base === fromTable ? seen.value : fromTable;
   const witnesses = guests.filter((g) => !g.deletedAt && g.witness === true && !g.spouse);
   const here = witnesses.filter((g) => g.tableId === table.id);
   const elsewhere = witnesses.filter((g) => g.tableId !== null && g.tableId !== table.id);
@@ -79,7 +84,10 @@ export function WitnessesSwitch({
       previous: change.previous,
     });
     if (!result.ok) failed(result);
-    else toast("Ripristinato.");
+    else {
+      setSeen({ base: fromTable, value: change.previousOn });
+      toast("Ripristinato.", toastOverModal);
+    }
     router.refresh();
   }
 
@@ -89,13 +97,14 @@ export function WitnessesSwitch({
     setPending(false);
     if (!result.ok) return failed(result);
     const { changed } = result.data;
+    setSeen({ base: fromTable, value: next });
     if (changed > 0) {
       toast(
         next
           ? `${plural(changed, "testimone siede", "testimoni siedono")} al tavolo degli sposi.`
           : "I testimoni sono senza tavolo.",
         {
-          duration: UNDO_TOAST_MS,
+          ...undoToastOverModal,
           action: {
             label: "Annulla",
             onClick: () => void undo(result.data),
@@ -119,7 +128,7 @@ export function WitnessesSwitch({
     <div className="flex flex-col gap-1" data-testid="witnesses-switch">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <label htmlFor={id} className="text-base font-semibold">
-          I testimoni siedono al tavolo degli sposi
+          Fai sedere i testimoni qui
         </label>
         <Switch
           id={id}
@@ -130,7 +139,7 @@ export function WitnessesSwitch({
         />
       </div>
       <p id={`${id}-text`} aria-live="polite" className="text-muted-foreground text-base">
-        {witnessesText(here.length, elsewhere.length)}
+        {witnessesText(here.length, elsewhere.length, free.length)}
       </p>
       {!canEdit ? (
         <p className="text-muted-foreground text-base">Puoi guardare, non modificare.</p>

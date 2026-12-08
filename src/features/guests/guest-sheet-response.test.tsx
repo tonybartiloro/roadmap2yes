@@ -116,6 +116,7 @@ function sheet(
     <>
       <GuestSheet
         open
+        canWrite
         onOpenChange={onOpenChange}
         guest={props.guest === undefined ? GUEST : props.guest}
         groups={[]}
@@ -480,6 +481,7 @@ describe("response in the person sheet", () => {
           {open ? (
             <GuestSheet
               open
+              canWrite
               onOpenChange={() => {
                 setRev((r) => r + 1); // the refresh after Salva rebuilds the row
                 setOpen(false);

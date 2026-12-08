@@ -10,7 +10,16 @@ vi.mock("sonner", () => ({
   Toaster: () => null,
 }));
 
-const guestActions = vi.hoisted(() => ({ addGuestAction: vi.fn(), updateGuestAction: vi.fn() }));
+const guestActions = vi.hoisted(() => ({
+  addGuestAction: vi.fn(),
+  updateGuestAction: vi.fn(),
+  bulkGuestsAction: vi.fn(),
+  undoBulkAction: vi.fn(),
+  emptyDeletedAction: vi.fn(),
+  purgeEntityAction: vi.fn(),
+  removeEntityAction: vi.fn(),
+  restoreEntityAction: vi.fn(),
+}));
 vi.mock("./actions", () => guestActions);
 const seatActions = vi.hoisted(() => ({
   setSeatWitnessesAction: vi.fn(),
@@ -54,6 +63,8 @@ import type { GuestView, TableView } from "./data";
 import { GuestRow } from "./GuestRow";
 import { GuestSheet } from "./GuestSheet";
 import { witnessesText, WitnessesSwitch } from "./WitnessesSwitch";
+import { useGuestActions } from "./use-guest-actions";
+import { renderHook } from "@testing-library/react";
 
 const base: GuestView = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -94,6 +105,7 @@ function sheet(guest: GuestView, canWrite = true) {
   render(
     <GuestSheet
       open
+      canWrite={canWrite}
       onOpenChange={vi.fn()}
       guest={guest}
       groups={[]}
@@ -119,7 +131,7 @@ describe("spouses in the person sheet (AC17)", () => {
   it("locks name, group, table and deletion and says why", () => {
     sheet(SPOUSE);
     expect(screen.getByRole("textbox", { name: "Nome" })).toHaveProperty("readOnly", true);
-    expect(screen.getByText("Il nome degli sposi si cambia in Opzioni.")).toBeTruthy();
+    expect(screen.getAllByText("Il nome degli sposi si cambia in Opzioni.").length).toBe(2);
     expect(screen.getByText("Gli sposi non fanno parte di un gruppo.")).toBeTruthy();
     expect(screen.getByText("Gli sposi siedono sempre al loro tavolo.")).toBeTruthy();
     expect(screen.getByText("Gli sposi non sono testimoni.")).toBeTruthy();
@@ -336,5 +348,64 @@ describe("outcome and Annulla toasts name the spouses (AC17)", () => {
       "Ripristinate 4 persone. 1 è cambiata nel frattempo e non è stata toccata. 2 sposi saltati.",
     );
     expect(undoneText(4, 0)).toBe("Ripristinate 4 persone.");
+  });
+});
+
+describe("bulk delete / assign skip the spouses (REV-31)", () => {
+  const run = async (data: { changed: number; skipped: number }) => {
+    guestActions.bulkGuestsAction.mockResolvedValue({ ok: true, data: { previous: [], ...data } });
+    const { result } = renderHook(() => useGuestActions());
+    await result.current.bulk("delete", ["a"], (n) => `${n} persone eliminate.`);
+    return vi.mocked(toast).mock.calls.at(-1)!;
+  };
+
+  it("adds the spouses to the outcome", async () => {
+    const [text, options] = await run({ changed: 38, skipped: 2 });
+    expect(text).toBe("38 persone eliminate, 2 sposi saltati.");
+    expect(options).toHaveProperty("action");
+  });
+
+  it("says nothing was done, with no Annulla, when only spouses were selected", async () => {
+    const [text, options] = await run({ changed: 0, skipped: 2 });
+    expect(text).toBe("Gli sposi non si possono includere: nessuna modifica.");
+    expect(options).toBeUndefined();
+  });
+
+  it("is unchanged without spouses", async () => {
+    expect((await run({ changed: 3, skipped: 0 }))[0]).toBe("3 persone eliminate.");
+  });
+});
+
+describe("witnesses switch state and copy (DESV-4, REV-35)", () => {
+  it("shows the label of AC19 and counts the witnesses without a table", () => {
+    const free: GuestView = { ...base, id: "00000000-0000-4000-8000-0000000000d1", witness: true };
+    render(<WitnessesSwitch table={TABLE} guests={[free, { ...free, id: "x2" }]} canEdit />);
+    expect(screen.getByRole("switch", { name: "Fai sedere i testimoni qui" })).toBeTruthy();
+    expect(screen.getByText("2 testimoni, senza tavolo")).toBeTruthy();
+  });
+
+  it("the switch follows the last answer even if the table prop is still the old one", async () => {
+    seatActions.setSeatWitnessesAction.mockResolvedValue({
+      ok: true,
+      data: { previous: [], previousOn: true, changed: 0 },
+    });
+    render(<WitnessesSwitch table={{ ...TABLE, seatWitnesses: true }} guests={[]} canEdit />);
+    const toggle = screen.getByRole("switch");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+  });
+});
+
+describe("locked spouse fields look locked (DESV-12)", () => {
+  it("both name fields are aria-readonly with the reason under each", () => {
+    sheet(SPOUSE);
+    expect(screen.getByRole("textbox", { name: "Nome" }).getAttribute("aria-readonly")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("textbox", { name: "Cognome" }).getAttribute("aria-readonly")).toBe(
+      "true",
+    );
+    expect(screen.getAllByText("Il nome degli sposi si cambia in Opzioni.")).toHaveLength(2);
   });
 });
