@@ -90,7 +90,9 @@ export function RoomMap({
       ref={mapRef}
       data-room-map=""
       data-testid="room-map"
-      className="bg-muted border-input relative aspect-[8/5] w-full rounded-md border print:hidden"
+      // The outline is a ring (no layout): a border would take 2 px of the width and a 288 px
+      // container would give cells of 5.96 px, a smallest table of 23.8 px (DESV-8).
+      className="bg-muted ring-input relative aspect-[8/5] w-full rounded-md ring-1 print:hidden"
     >
       {ordered.map((item) => {
         const taken = moving?.id === item.table.id;
@@ -114,6 +116,10 @@ export function RoomMap({
               if (event.key === " " && canWrite) event.preventDefault();
             }}
             onFocus={() => setFocusId(item.table.id)}
+            onBlur={() => {
+              // Focus left a table taken with Space: the move ends, the focus is not taken back.
+              if (moving?.mode === "key" && moving.id === item.table.id) move.cancel(false);
+            }}
             onDrop={(to) => onDrop(item, to)}
             onRefuse={onRefuse}
           />

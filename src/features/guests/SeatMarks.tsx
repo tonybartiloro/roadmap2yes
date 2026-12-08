@@ -72,9 +72,10 @@ export function SeatMarks({
           return (
             <span
               key={seat}
-              data-seat={seat}
-              style={{ left: style.left, top: style.top }}
-              className="bg-primary text-primary-foreground absolute max-w-[46%] -translate-x-1/2 -translate-y-1/2 truncate rounded-full px-1 text-[11px] leading-4"
+              data-mark={seat}
+              // kept inside the box: a label centred on an edge seat would be cut off (DESV-9)
+              style={{ left: `clamp(26%, ${p.left}%, 74%)`, top: style.top }}
+              className="bg-primary text-primary-foreground absolute max-w-[48%] -translate-x-1/2 -translate-y-1/2 truncate rounded-full px-1 text-[11px] leading-4"
             >
               {name}
             </span>
@@ -83,7 +84,7 @@ export function SeatMarks({
         return (
           <span
             key={seat}
-            data-seat={seat}
+            data-mark={seat}
             data-taken={used ? "" : undefined}
             style={style}
             className={

@@ -74,7 +74,9 @@ function guest(extra: Partial<GuestView> = {}): GuestView {
 
 function renderScreen(snapshot: Partial<GuestsSnapshot> = {}) {
   const full: GuestsSnapshot = { guests: [], groups: [], tables: [], ...snapshot };
-  return render(<GuestsScreen snapshot={full} partners={PARTNERS} importNames={PARTNERS} />);
+  return render(
+    <GuestsScreen snapshot={full} partners={PARTNERS} importNames={PARTNERS} canWrite />,
+  );
 }
 
 beforeEach(() => {

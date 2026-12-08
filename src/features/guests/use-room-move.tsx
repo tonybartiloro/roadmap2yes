@@ -41,12 +41,14 @@ const xy = (r: Rect | null): Position | null => (r ? { x: r.x, y: r.y } : null);
 /** Positions just written (or undone) that the snapshot may not show yet; `null` = "Da posizionare". */
 export function usePositionOverrides() {
   const [overrides, setOverrides] = useState<ReadonlyMap<string, Position | null>>(new Map());
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // One timer per table: a newer write replaces the earlier one (REV-37).
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const open = timers.current;
     return () => open.forEach(clearTimeout);
   }, []);
   const set = useCallback((id: string, position: Position | null) => {
+    clearTimeout(timers.current.get(id));
     setOverrides((current) => new Map(current).set(id, position));
   }, []);
   const clear = useCallback((id: string) => {
@@ -59,11 +61,14 @@ export function usePositionOverrides() {
   }, []);
   const settle = useCallback(
     (id: string) => {
-      const timer = setTimeout(() => {
-        timers.current.delete(timer);
-        clear(id);
-      }, OPTIMISTIC_MS);
-      timers.current.add(timer);
+      clearTimeout(timers.current.get(id));
+      timers.current.set(
+        id,
+        setTimeout(() => {
+          timers.current.delete(id);
+          clear(id);
+        }, OPTIMISTIC_MS),
+      );
     },
     [clear],
   );
@@ -155,10 +160,11 @@ export function useRoomMove({
     say(`${item.label}: ${cellText(at)}${taken ? ", occupato" : ""}`);
   }
 
-  function cancel() {
+  /** `refocus: false` when the focus already left on purpose (blur): it is not taken back. */
+  function cancel(refocus = true) {
     if (!active) return;
     say("Spostamento annullato");
-    focusTable(active.id);
+    if (refocus) focusTable(active.id);
     setMoving(null);
   }
 
@@ -176,12 +182,12 @@ export function useRoomMove({
     if (!unchanged) void commit(item, active.at);
   }
 
-  // The bar has no key handler of its own: Esc anywhere ends the series.
-  const bar = active?.mode === "bar";
+  // Esc anywhere ends a move, bar or keyboard (REV-33); a table's own Esc has handled it already.
+  const taken = active !== null;
   useEffect(() => {
-    if (!bar) return;
+    if (!taken) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") cancel();
+      if (event.key === "Escape" && !event.defaultPrevented) cancel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -270,7 +276,8 @@ export function useTableDrag({
         const map = mapOf(event.currentTarget);
         if (!enabled || !map || (event.pointerType === "mouse" && event.button !== 0)) return;
         suppress.current = false;
-        node.current = event.currentTarget;
+        // The button sits in a box with its marks and badges: the whole box moves.
+        node.current = event.currentTarget.parentElement;
         const origin = { x: rect.x, y: rect.y };
         session.current = {
           pointer: event.pointerId,
@@ -306,7 +313,8 @@ export function useTableDrag({
         );
         if (to.x === s.last.x && to.y === s.last.y) return;
         s.last = to;
-        event.currentTarget.style.transform = `translate(${((to.x - s.origin.x) / fp.w) * 100}%, ${((to.y - s.origin.y) / fp.h) * 100}%)`;
+        if (node.current)
+          node.current.style.transform = `translate(${((to.x - s.origin.x) / fp.w) * 100}%, ${((to.y - s.origin.y) / fp.h) * 100}%)`;
         const taken = !canDrop(fp, to, others);
         if (taken !== s.blocked) {
           s.blocked = taken;

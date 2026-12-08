@@ -43,7 +43,10 @@ export function SelectionBar({
   onDelete,
   onMarkPresence,
   extraActions,
+  onlySpouses = false,
 }: {
+  /** Every selected person is a spouse: the actions that skip them are disabled. */
+  onlySpouses?: boolean;
   selectedCount: number;
   filteredCount: number;
   /** Filters or search active: the button says "filtrati", otherwise just "tutti". */
@@ -78,6 +81,8 @@ export function SelectionBar({
   const [failure, setFailure] = useState<string | null>(null);
   const tooMany = selectedCount > MAX_SELECTION;
   const none = selectedCount === 0 || tooMany;
+  // Only spouses selected: delete and assign would change nobody (they are skipped, AC17).
+  const noChange = none || onlySpouses;
   const allSelected = selectedCount >= filteredCount && filteredCount > 0;
 
   async function assign() {
@@ -133,7 +138,7 @@ export function SelectionBar({
               type="button"
               variant="outline"
               aria-haspopup="dialog"
-              disabled={none || busy}
+              disabled={noChange || busy}
               onClick={() => setMenu(true)}
             >
               Assegna…
@@ -144,7 +149,7 @@ export function SelectionBar({
             <Button
               type="button"
               variant="outline"
-              disabled={none || busy}
+              disabled={noChange || busy}
               onClick={() => setAssigning(true)}
             >
               Assegna a gruppo
@@ -153,7 +158,7 @@ export function SelectionBar({
               <Button
                 type="button"
                 variant="outline"
-                disabled={none || busy}
+                disabled={noChange || busy}
                 onClick={() => setSeating(true)}
               >
                 Assegna a tavolo
@@ -165,7 +170,7 @@ export function SelectionBar({
         <Button
           type="button"
           variant="outline"
-          disabled={none || busy}
+          disabled={noChange || busy}
           className="text-destructive"
           onClick={onDelete}
         >

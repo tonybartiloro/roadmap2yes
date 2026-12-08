@@ -111,7 +111,7 @@ function renderScreen(snapshot: Partial<GuestsSnapshot> = {}) {
   const full: GuestsSnapshot = { guests: [], groups: [], tables: [], ...snapshot };
   return render(
     <>
-      <GuestsScreen snapshot={full} partners={PARTNERS} />
+      <GuestsScreen snapshot={full} partners={PARTNERS} canWrite />
       <Toaster />
     </>,
   );
@@ -1023,6 +1023,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       <>
         <GuestsScreen
           snapshot={{ guests: f.guests, groups: f.groups, tables: [] }}
+          canWrite={rsvp?.canWrite ?? true}
           partners={PARTNERS}
           {...(rsvp === undefined
             ? {}

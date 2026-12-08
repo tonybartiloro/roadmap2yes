@@ -31,7 +31,12 @@ async function partnerNames(
  * redirect: the guards send members away from /su-invito). A read failure is an `ErrorState` with
  * "Riprova"; a service outage goes to the root boundary.
  */
-export default async function GuestsRoute() {
+export default async function GuestsRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ vista?: string | string[] }>;
+}) {
+  const initialVista = (await searchParams).vista === "sala" ? "sala" : "lista";
   const { db } = await pageContext();
   if (!(await canReadGuests(db))) {
     return (
@@ -61,6 +66,7 @@ export default async function GuestsRoute() {
     <GuestsScreen
       snapshot={snapshot}
       canWrite={canWrite}
+      initialVista={initialVista}
       partners={names.shown}
       importNames={names.real}
       {...(rsvp ? { rsvp } : {})}

@@ -1,8 +1,10 @@
 import { ROOM } from "@/domain/guests";
-import type { RoomItem } from "./MapTable";
+import { bodyFit, countText, type RoomItem } from "./MapTable";
 import { SeatMarks } from "./SeatMarks";
 import { fullName } from "./view";
 
+/** An A4 landscape page of 277 mm is about 1047 px: a cell of about 22 px; 20 keeps a margin. */
+const PRINT_CELL_PX = 20;
 const pct = (value: number, of: number) => `${(value / of) * 100}%`;
 
 function seatsLine(item: RoomItem): string {
@@ -45,13 +47,25 @@ export function RoomPrint({ items }: { items: readonly RoomItem[] }) {
               <div
                 className={`absolute inset-px flex flex-col items-center justify-center overflow-hidden border-2 border-black bg-white text-center text-[8px] leading-[10px] ${item.table.shape === "rect" || item.table.shape === "rect_v" ? "rounded-md" : "rounded-full"}`}
               >
-                <span className="max-w-[80%] truncate font-semibold">{item.label}</span>
-                <span>{seatsLine(item)}</span>
-                {item.over > 0 ? <span className="font-bold">! Oltre la capienza</span> : null}
-                {item.touching.length > 0 ? (
-                  <span className="font-bold">! Tocca un altro tavolo</span>
-                ) : null}
+                {(() => {
+                  // Only what fits inside the seat ring; the full text is in the lists (DESV-5).
+                  const fit = bodyFit(item.fp, PRINT_CELL_PX, false);
+                  return (
+                    <span className="flex max-w-[70%] flex-col items-center">
+                      {fit.label ? (
+                        <span className="max-w-full truncate font-semibold">{item.label}</span>
+                      ) : null}
+                      {fit.count ? <span>{countText(item, false)}</span> : null}
+                    </span>
+                  );
+                })()}
               </div>
+              {item.over > 0 || item.touching.length > 0 ? (
+                <span className="absolute top-0 right-0 z-10 bg-white px-0.5 text-[10px] leading-3 font-bold">
+                  {item.over > 0 ? "!" : ""}
+                  {item.touching.length > 0 ? "⇄" : ""}
+                </span>
+              ) : null}
               <SeatMarks
                 print
                 shape={item.table.shape ?? "round"}
@@ -63,6 +77,9 @@ export function RoomPrint({ items }: { items: readonly RoomItem[] }) {
           );
         })}
       </div>
+      <p className="mt-1 text-xs">
+        ! Oltre la capienza · ⇄ Tocca un altro tavolo · n/m = persone sedute su posti
+      </p>
       <div className="mt-4 break-before-page">
         {byName.map((item) => (
           <section key={item.table.id} className="mb-3 break-inside-avoid">

@@ -160,11 +160,14 @@ export function GuestsScreen({
   menuActions = [],
   emptyExtra,
   rsvp,
-  canWrite = true,
+  canWrite,
+  initialVista = "lista",
 }: {
   snapshot: GuestsSnapshot;
   /** `guests/write` of the caller, read on the server by the page (the server decides anyway). */
-  canWrite?: boolean;
+  canWrite: boolean;
+  /** `?vista` as the server saw it, so the first render already shows the right view (REV-39). */
+  initialVista?: "lista" | "sala";
   rsvp?: RsvpProps;
   partners: PartnerNames;
   /** Real first names (`null` = not set) for the `lato` column of the import and export. */
@@ -205,13 +208,14 @@ export function GuestsScreen({
   );
   const [tab, setTab] = useState<"people" | "tables">("people");
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
-  const [vista, setVista] = useVista();
+  const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
   const canWriteTables = canWrite;
   const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
   const moveCount = useRef(0);
-  const touchCheck = useRef<{ id: string; before: Set<string> } | null>(null);
+  const pendingTouch = useRef<{ id: string; at: number } | null>(null);
+  const touchSeen = useRef<{ before: Set<string>; now: Set<string> } | null>(null);
   const rsvpNow = useMemo(() => (rsvp ? new Date(rsvp.now) : null), [rsvp]);
   const model = useMemo(
     () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
@@ -546,30 +550,40 @@ export function GuestsScreen({
     setMoveRequest({ id, n: moveCount.current });
   }
 
-  const touchingNow = (): Set<string> =>
-    new Set(
-      touchingPairsOf(buildItems(tables, live)).flatMap(([a, b]) => [
-        `${a.table.id}:${b.table.id}`,
-      ]),
-    );
+  function refocusTable(id: string) {
+    // After the sheet's own focus return (it runs first), only if the table is still there.
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-table-id="${id}"]`)?.focus();
+    }, 50);
+  }
 
-  // After "Salva" of a table: if it grew onto another one (D26), say so once the new data is here.
-  useEffect(() => {
-    const check = touchCheck.current;
-    if (!check) return;
-    touchCheck.current = null;
+  // D26: after "Salva" of a table, if it now touches a table it did not touch in the snapshot
+  // before, say so. "Before" is the previous snapshot, kept here, so the order in which the save
+  // result and the new data arrive does not matter (REV-39).
+  function runTouchCheck() {
+    const pending = pendingTouch.current;
+    const seen = touchSeen.current;
+    if (!pending || !seen || Date.now() - pending.at > 5000) return;
     for (const [a, b] of touchingPairsOf(buildItems(tables, live))) {
-      if (a.table.id !== check.id && b.table.id !== check.id) continue;
-      if (check.before.has(`${a.table.id}:${b.table.id}`)) continue;
-      const [mine, other] = a.table.id === check.id ? [a, b] : [b, a];
+      if (a.table.id !== pending.id && b.table.id !== pending.id) continue;
+      if (seen.before.has(`${a.table.id}:${b.table.id}`)) continue;
+      const [mine, other] = a.table.id === pending.id ? [a, b] : [b, a];
+      pendingTouch.current = null;
       toast(`Il ${mine.label} ora tocca il ${other.label}.`, {
         action: { label: "Sposta", onClick: () => startMove(mine.table.id) },
       });
       return;
     }
-    // runs when the snapshot changes
+  }
+  useEffect(() => {
+    const now = new Set(
+      touchingPairsOf(buildItems(tables, live)).map(([a, b]) => `${a.table.id}:${b.table.id}`),
+    );
+    touchSeen.current = { before: touchSeen.current?.now ?? now, now };
+    runTouchCheck();
+    // the check reads the props of this render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tables]);
+  }, [tables, live]);
 
   function askDeleteTable(table: TableView) {
     const n = live.filter((g) => g.tableId === table.id).length;
@@ -798,6 +812,7 @@ export function GuestsScreen({
             })
           }
           selectedCount={selectedIds.length}
+          onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
           filteredCount={filtered.length}
           filtering={filtering}
           groups={groups}
@@ -881,6 +896,7 @@ export function GuestsScreen({
           guests={live}
           partners={partners}
           rsvp={guestSheetRsvp(sheet.guest)}
+          canWrite={canWrite}
           onStale={stale}
           onDelete={(guest) => {
             setSheet(null);
@@ -912,7 +928,12 @@ export function GuestsScreen({
           guests={live}
           groups={groups}
           actions={actions}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            // The panel gives the focus back to the table that opened it (the map redraws, so by id).
+            const id = sheet.table?.id;
+            setSheet(null);
+            if (id) refocusTable(id);
+          }}
           onDelete={askDeleteTable}
           onStale={stale}
           readOnly={!canWriteTables}
@@ -939,7 +960,8 @@ export function GuestsScreen({
             ? { onMove: (table: TableView) => startMove(table.id) }
             : {})}
           onTableSaved={(id) => {
-            touchCheck.current = { id, before: touchingNow() };
+            pendingTouch.current = { id, at: Date.now() };
+            runTouchCheck();
           }}
         />
       ) : null}

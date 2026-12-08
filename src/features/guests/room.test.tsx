@@ -183,7 +183,7 @@ describe("what the map shows", () => {
       [person(ALFA().id, 1), person(ALFA().id, 2, "Anna")],
     );
     expect(accessibleName(item!)).toBe(
-      "Tavolo Alfa, 2 di 1 posti, 1 senza posto, Oltre la capienza, tocca il Tavolo Beta",
+      "Tavolo Alfa, 2/1 posti, 1 senza posto, Oltre la capienza, tocca il Tavolo Beta",
     );
   });
 
@@ -196,6 +196,27 @@ describe("what the map shows", () => {
     expect(document.activeElement).toBe(buttons[1]);
     await userEvent.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it("the name contains the visible text, in order (2.5.3, DESV-2)", () => {
+    renderRoom();
+    const name = alfa().getAttribute("aria-label")!;
+    // 100 px of table: the long form is drawn, and the name holds the same words
+    expect(alfa().textContent).toBe("Tavolo Alfa2 / 8 posti");
+    expect(name.startsWith("Tavolo Alfa, 2 / 8 posti")).toBe(true);
+  });
+
+  it("over capacity and touching have their own marks, outside the button (DESV-6)", () => {
+    const { container } = renderRoom({
+      tables: [
+        table("1", "Alfa", { posX: 0, posY: 0, capacity: 1 }),
+        table("2", "Beta", { posX: 2, posY: 2 }),
+      ],
+    });
+    expect(container.querySelector("[data-badge=over]")?.textContent).toBe("!");
+    expect(container.querySelectorAll("[data-badge=touch]")).toHaveLength(2);
+    expect(alfa().textContent).not.toContain("!");
+    expect(screen.getByText(/Tocca un altro tavolo \(contorno tratteggiato\)/)).toBeTruthy();
   });
 
   it("has a single live region", () => {
@@ -266,6 +287,26 @@ describe("keyboard move (AC6)", () => {
     act(() => alfa().focus());
     await userEvent.keyboard(" {ArrowDown}{Escape}");
     expect(tableActions.moveTableAction).not.toHaveBeenCalled();
+    expect(screen.getByTestId("room-live").textContent).toBe("Spostamento annullato");
+  });
+
+  it("leaving the taken table ends the move: the room is not frozen (REV-33)", async () => {
+    renderRoom();
+    act(() => alfa().focus());
+    await userEvent.keyboard(" {ArrowDown}");
+    const beta = screen.getByRole("button", { name: /^Tavolo Beta/ });
+    act(() => beta.focus());
+    expect(screen.getByTestId("room-live").textContent).toBe("Spostamento annullato");
+    expect(tableActions.moveTableAction).not.toHaveBeenCalled();
+    await userEvent.keyboard(" ");
+    expect(screen.getByTestId("room-live").textContent).toContain("Tavolo Beta preso");
+  });
+
+  it("Escape anywhere ends a keyboard move (REV-33)", async () => {
+    renderRoom();
+    act(() => alfa().focus());
+    await userEvent.keyboard(" {ArrowDown}");
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.getByTestId("room-live").textContent).toBe("Spostamento annullato");
   });
 
@@ -357,10 +398,10 @@ describe("drag (AC5)", () => {
     renderRoom();
     down(alfa());
     move(alfa(), 145, 100);
-    expect(alfa().style.transform).toContain("%");
+    expect(alfa().parentElement!.style.transform).toContain("%");
     up(alfa(), 145, 100);
     expect(tableActions.moveTableAction).toHaveBeenCalledWith({ tableId: ALFA().id, x: 2, y: 0 });
-    expect(alfa().style.transform).toBe("");
+    expect(alfa().parentElement!.style.transform).toBe("");
   });
 
   it("under 4 px it is a click, not a drag", () => {
@@ -390,7 +431,7 @@ describe("drag (AC5)", () => {
     move(alfa(), 145, 100);
     up(alfa(), 2000, 100);
     expect(tableActions.moveTableAction).not.toHaveBeenCalled();
-    expect(alfa().style.transform).toBe("");
+    expect(alfa().parentElement!.style.transform).toBe("");
   });
 
   it("Escape and pointercancel cancel", () => {
@@ -403,7 +444,7 @@ describe("drag (AC5)", () => {
     down(alfa());
     move(alfa(), 145, 100);
     fireEvent.pointerCancel(alfa(), { pointerId: 1 });
-    expect(alfa().style.transform).toBe("");
+    expect(alfa().parentElement!.style.transform).toBe("");
     expect(tableActions.moveTableAction).not.toHaveBeenCalled();
   });
 
@@ -433,7 +474,8 @@ describe("drag (AC5)", () => {
     const map = container.querySelector("[data-room-map]")!;
     down(alfa());
     move(alfa(), 100, 120); // 4 px threshold passed: one render for "dragging"
-    const dragged = alfa();
+    // the table's box (button, marks, badges) moves as one
+    const dragged = alfa().parentElement!;
     const before = commits;
     const observer = new MutationObserver(() => {});
     observer.observe(map, {
@@ -548,7 +590,7 @@ describe("the page and its URL (AC1)", () => {
     ...extra,
   });
   const screenWith = (s: GuestsSnapshot) =>
-    render(<GuestsScreen snapshot={s} partners={{ a: "Tony", b: "Jessica" }} />);
+    render(<GuestsScreen snapshot={s} partners={{ a: "Tony", b: "Jessica" }} canWrite />);
 
   it("?vista=sala opens Tavoli with the room", () => {
     window.history.replaceState(null, "", "/invitati?vista=sala");

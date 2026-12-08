@@ -50,7 +50,9 @@ const readVista = (): Vista =>
  * Switching pushes a history entry (Back works); leaving by a tab replaces it. The server render
  * and the first client render read "lista", then the URL (no hydration mismatch).
  */
-export function useVista(): [Vista, (next: Vista, mode?: "push" | "replace") => void] {
+export function useVista(
+  initial: Vista = "lista",
+): [Vista, (next: Vista, mode?: "push" | "replace") => void] {
   const vista = useSyncExternalStore(
     (notify) => {
       urlListeners.add(notify);
@@ -61,7 +63,7 @@ export function useVista(): [Vista, (next: Vista, mode?: "push" | "replace") => 
       };
     },
     readVista,
-    () => "lista" as Vista,
+    () => initial,
   );
   const set = useCallback((next: Vista, mode: "push" | "replace" = "push") => {
     const params = new URLSearchParams(window.location.search);
@@ -371,10 +373,8 @@ function ReadyRoom({
     toast(placeMessage(done.length, left.length, only?.label ?? null));
   }
 
-  const refuse = () => {
-    toast(SPOT_TAKEN);
-    move.say(SPOT_TAKEN);
-  };
+  // The toast announces it (Sonner is a live region): not written in ours as well (DESV-11).
+  const refuse = () => void toast(SPOT_TAKEN);
   const movingItem = move.moving ? items.find((i) => i.table.id === move.moving!.id) : undefined;
 
   return (
@@ -449,7 +449,7 @@ function ReadyRoom({
               moving={move.moving}
               onStep={(direction) => move.nudge(direction)}
               onDone={move.confirm}
-              onCancel={move.cancel}
+              onCancel={() => move.cancel()}
             />
           ) : null}
           <p className="text-muted-foreground text-sm print:hidden">
@@ -457,6 +457,15 @@ function ReadyRoom({
               !
             </span>{" "}
             Oltre la capienza · <span aria-hidden>○</span> Posto libero
+            {pairs.length > 0 ? (
+              <>
+                {" · "}
+                <span aria-hidden className="font-bold">
+                  ⇄
+                </span>{" "}
+                Tocca un altro tavolo (contorno tratteggiato)
+              </>
+            ) : null}
           </p>
           {canWrite && !wide ? (
             <p className="text-muted-foreground text-sm print:hidden">
@@ -464,7 +473,7 @@ function ReadyRoom({
             </p>
           ) : null}
         </div>
-        <div className="xl:w-72 xl:shrink-0">
+        <div className="xl:w-64 xl:shrink-0">
           <UnplacedList
             items={unplaced}
             canWrite={canWrite}
