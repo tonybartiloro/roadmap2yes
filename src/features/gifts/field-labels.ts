@@ -1,4 +1,6 @@
 import type { FieldLabels } from "@/components/ConflictDialog";
+import { formatShortDate } from "@/components/format";
+import { isPlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
 
 /**
@@ -37,14 +39,13 @@ export interface GiftsConflictContext {
 
 const NOTE_MAX = 80;
 
-/** "La data non può essere prima del giorno del regalo (05/03/2027)." (AC8). */
+/** "La data non può essere prima del giorno del regalo (5 mar 2027)." (AC8). */
 export const thankedBeforeMessage = (receivedOn: string): string =>
   `La data non può essere prima del giorno del regalo (${itDate(receivedOn)}).`;
 
-/** "2027-03-05" to "05/03/2027". */
+/** "2027-03-05" to "5 mar 2027", the date format of the gifts panels; anything else as it is. */
 export function itDate(date: string): string {
-  const [y, m, d] = date.split("-");
-  return `${d}/${m}/${y}`;
+  return isPlainDate(date) ? formatShortDate(date) : date;
 }
 
 /** Readable value of the conflict table (design.md, "Conflitto"). */

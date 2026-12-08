@@ -295,7 +295,7 @@ describe("gifts data", () => {
       ok: false,
       code: "thanked_before",
       field: "thankedOn",
-      message: "La data non può essere prima del giorno del regalo (04/09/2027).",
+      message: "La data non può essere prima del giorno del regalo (4 set 2027).",
     });
     ok(await setThanked(a, aId, { id: rid, version: 2, thankedOn: null }));
     // moving the gift date after the thanks is the same field error

@@ -398,7 +398,7 @@ describe("AC6 foglio Regalo ricevuto", () => {
     await userEvent.type(screen.getByLabelText("Da chi *"), " Rossi");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
     await userEvent.click(await screen.findByRole("button", { name: "Vedi cosa è cambiato" }));
-    expect(await screen.findByText("Ringraziato il 02/03/2027")).toBeTruthy();
+    expect(await screen.findByText("Ringraziato il 2 mar 2027")).toBeTruthy();
   });
 
   it("AC6 una data nel futuro è rifiutata e non salva", async () => {

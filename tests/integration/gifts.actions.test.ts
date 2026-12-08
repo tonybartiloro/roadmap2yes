@@ -196,7 +196,7 @@ describe("gifts server actions", () => {
     ).toMatchObject({
       ok: false,
       field: "thankedOn",
-      message: "La data non può essere prima del giorno del regalo (02/09/2027).",
+      message: "La data non può essere prima del giorno del regalo (2 set 2027).",
     });
     // "Cambia data" into the future
     expect(
@@ -213,7 +213,7 @@ describe("gifts server actions", () => {
     ).toMatchObject({
       ok: false,
       field: "thankedOn",
-      message: "La data non può essere prima del giorno del regalo (02/09/2027).",
+      message: "La data non può essere prima del giorno del regalo (2 set 2027).",
     });
     data(await setThankedAction({ id: receivedId, version: 1, thankedOn: "2027-09-03" }));
     data(await setThankedAction({ id: receivedId, version: 2, thankedOn: null }));
