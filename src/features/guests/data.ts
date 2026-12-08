@@ -145,7 +145,16 @@ export const TABLE_GONE = MESSAGES["table_gone"]!;
 export const RESTORED_UNPLACED = "Il tavolo è tornato in Da posizionare: il suo posto è occupato.";
 
 /** Codes after which the screen is stale and must reload. */
-export const STALE_CODES: ReadonlySet<string> = new Set(["not_found", "invalid_target", "partial"]);
+export const STALE_CODES: ReadonlySet<string> = new Set([
+  "not_found",
+  "invalid_target",
+  "partial",
+  // the board was drawn from older data (AC26): the answer says so and the view reloads
+  "seat_taken",
+  "seat_out_of_range",
+  "spot_taken",
+  "table_deleted",
+]);
 
 const INVALID_SQLSTATES: ReadonlySet<string> = new Set(["23514", "22P02", "23502", "22001"]);
 
@@ -179,7 +188,11 @@ export function mapDbError(
     return { code: "invalid_target", message: MESSAGES["invalid_target"]! };
   }
   // A plain UPDATE onto a taken seat trips the unique index (M1, P3): same as the RPC's `seat_taken`.
-  if (sqlstate === "23505") return { code: "seat_taken", message: MESSAGES["seat_taken"]! };
+  // Only the seat index (REV-24): any other unique violation keeps the generic text. The database
+  // message is read to find the index name and never returned.
+  if (sqlstate === "23505" && (error.message ?? "").includes("guests_table_seat_key")) {
+    return { code: "seat_taken", message: MESSAGES["seat_taken"]! };
+  }
   if (sqlstate === "40P01") return { code: "busy", message: MESSAGES["busy"]! };
   // The column or the function is not there yet: the code is ahead of the migration (P7).
   if (sqlstate === "PGRST204") return { code: "not_ready", message: MESSAGES["not_ready"]! };
@@ -204,6 +217,22 @@ export function notReady(result: ActionResult<never>): ActionResult<never> {
   return !result.ok && result.code === "not_migrated"
     ? { ok: false, code: "not_ready", message: MESSAGES["not_ready"]! }
     : result;
+}
+
+/**
+ * A write that touched 0 rows (REV-21): if the row is still visible and live the database refused
+ * the write (a read-only member): `forbidden`; if it is not visible or deleted it is gone.
+ */
+export async function zeroRows(
+  db: Db,
+  table: "guest_tables" | "guests",
+  id: string,
+): Promise<ActionResult<never>> {
+  const row = await db.from(table).select("id, deleted_at").eq("id", id).maybeSingle();
+  if (row.error) return failure(row.error);
+  return row.data && row.data.deleted_at === null
+    ? failure({ code: "42501" })
+    : { ok: false, code: "not_found", message: TABLE_GONE };
 }
 
 export const DEADLOCK = "40P01";
@@ -619,12 +648,24 @@ export async function updateGuest(
   };
   if (input.witness !== undefined) {
     // A new column goes out only when the database has it (P7).
+    // `null` = the probe itself failed (outage): the generic text, not "not ready" (REV-25)
+    if (input.schemaLevel === null) return failure(null);
     if (input.schemaLevel !== "m2") return failure({ code: "PGRST204" });
     patch.witness = input.witness;
     // The switch "Fai sedere i testimoni qui" is read now, on the server: the table may have
     // changed since the screen was drawn (QA-13). A witness made now sits there, in this same
-    // versioned write; someone no longer a witness stays where they are (AC19).
+    // versioned write; someone no longer a witness stays where they are (AC19). Only a
+    // false -> true change moves them: a plain edit of someone already a witness, left elsewhere
+    // on purpose, never pulls them to the table (REV-20).
     if (input.witness && input.tableId === undefined) {
+      const current = await db
+        .from("guests")
+        .select("witness")
+        .eq("id", input.guestId)
+        .maybeSingle();
+      if (current.error) return failure(current.error);
+      if (current.data?.witness === true)
+        return versioned(db, userId, "guests", input.guestId, input.version, patch, guestFields);
       const party = await db
         .from("guest_tables")
         .select("id")

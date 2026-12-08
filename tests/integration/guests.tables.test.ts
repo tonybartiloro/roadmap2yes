@@ -18,7 +18,7 @@ import {
   type TestClient,
   type TestWedding,
 } from "../support/supabase";
-import { existingWedding } from "../acceptance/support/sql";
+import { existingWedding, sql } from "../acceptance/support/sql";
 
 /**
  * T9: create and edit a table through the real server actions, with the versioned update and the
@@ -715,11 +715,43 @@ describe("the room: position actions (AC4-AC11, BR4, BR9, P10)", () => {
   it("a member without access to Invitati moves nothing", async () => {
     const a = await add("A", 8, { place: true });
     state.client = family;
+    // sees nothing of Invitati: the table is not there for them (REV-21)
     expect(await moveTableAction({ tableId: a.tableId, x: 20, y: 20 })).toMatchObject({
       ok: false,
+      code: "not_found",
     });
     expect(await placeTablesAction({})).toMatchObject({ ok: true, data: { placed: [] } });
     state.client = wedding.founderClient as TestClient;
+    expect(at(await table(a.tableId))).toEqual({ x: 0, y: 0 });
+  });
+
+  it("REV-21: a member who can read but not write is told forbidden, not that the table is gone", async () => {
+    const a = await add("A", 8, { place: true });
+    // a role with `guests` read only exists just here: the row goes away at the end
+    sql(
+      "insert into private.role_permissions (role, area, action) values ('planner','guests','read') on conflict do nothing",
+    );
+    try {
+      const reader = await createUser();
+      await serviceClient()
+        .from("memberships")
+        .insert({ wedding_id: wedding.weddingId, user_id: reader.id, role: "planner" });
+      state.client = await signInAs(reader);
+      expect(await moveTableAction({ tableId: a.tableId, x: 20, y: 20 })).toEqual({
+        ok: false,
+        code: "forbidden",
+        message: "Non hai il permesso di farlo.",
+      });
+      expect(
+        await undoMoveTableAction({ tableId: a.tableId, position: { x: 20, y: 20 } }),
+      ).toMatchObject({
+        ok: false,
+        code: "forbidden",
+      });
+    } finally {
+      sql("delete from private.role_permissions where role = 'planner' and area = 'guests'");
+      state.client = wedding.founderClient as TestClient;
+    }
     expect(at(await table(a.tableId))).toEqual({ x: 0, y: 0 });
   });
 });

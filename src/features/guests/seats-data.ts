@@ -6,8 +6,8 @@ import {
   notReady,
   retryDeadlock,
   seatTakenMessage,
-  TABLE_GONE,
   undoBulk,
+  zeroRows,
   type BulkPrevious,
   type Db,
 } from "./data";
@@ -152,14 +152,21 @@ export async function setSeatWitnesses(
 }
 
 /**
- * Annulla of `setSeatWitnesses`: the switch goes back to what it was, then the people go back with
- * `guests_bulk_undo` (table and seat), exactly as returned. The flag first, so a witness put back
- * at the table is never refused for a switch that is off.
+ * Annulla of `setSeatWitnesses`: the people go back with `guests_bulk_undo` (table and seat),
+ * exactly as returned, then the switch goes back to what it was.
  */
 export async function undoSeatWitnesses(
   db: Db,
   input: { tableId: string; previousOn: boolean; previous: readonly BulkPrevious[] },
 ): Promise<ActionResult<{ restored: number }>> {
+  // The people first (an undo that fails leaves the switch untouched, so nothing is half done);
+  // the switch last. `guests_bulk_undo` does not look at the switch.
+  let restored = 0;
+  if (input.previous.length > 0) {
+    const undone = await undoBulk(db, { previous: input.previous });
+    if (!undone.ok) return undone;
+    restored = undone.data.restored;
+  }
   const flag = await retryDeadlock(() =>
     db
       .from("guest_tables")
@@ -168,9 +175,14 @@ export async function undoSeatWitnesses(
       .is("deleted_at", null)
       .select("id"),
   );
-  if (flag.error) return seatFailure(flag.error);
-  if ((flag.data?.length ?? 0) !== 1) return { ok: false, code: "not_found", message: TABLE_GONE };
-  if (input.previous.length === 0) return { ok: true, data: { restored: 0 } };
-  const undone = await undoBulk(db, { previous: input.previous });
-  return undone.ok ? { ok: true, data: { restored: undone.data.restored } } : undone;
+  const half: ActionResult<never> = {
+    ok: false,
+    code: "partial",
+    message: "Ho rimesso i testimoni ma non l'interruttore. Ricarica la pagina e controlla.",
+  };
+  if (flag.error) return restored > 0 ? half : seatFailure(flag.error);
+  if ((flag.data?.length ?? 0) !== 1) {
+    return restored > 0 ? half : zeroRows(db, "guest_tables", input.tableId);
+  }
+  return { ok: true, data: { restored } };
 }

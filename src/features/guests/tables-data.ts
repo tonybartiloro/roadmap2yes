@@ -29,6 +29,7 @@ import {
   SPOT_TAKEN,
   tableFields,
   TABLE_GONE,
+  zeroRows,
   UNDO_SPOT_TAKEN,
   versioned,
   type Db,
@@ -256,6 +257,11 @@ export async function updateTable(
   userId: string,
   input: { tableId: string; version: number; table: TableValues },
 ): Promise<VersionedResult> {
+  // `rect_v` needs M1: on r03 it is refused here, not by a check violation (REV-25)
+  if (input.table.shape === "rect_v") {
+    const room = await readRoom(db);
+    if (!room.ok) return room;
+  }
   // The conflict / forbidden / error mapping is the module's single `versioned` (data.ts).
   return versioned(
     db,
@@ -306,7 +312,7 @@ export async function moveTable(
       .select("id"),
   );
   if (written.error) return failure(written.error);
-  if ((written.data?.length ?? 0) !== 1) return gone();
+  if ((written.data?.length ?? 0) !== 1) return zeroRows(db, "guest_tables", table.id);
   return {
     ok: true,
     data: {
@@ -351,7 +357,18 @@ export async function placeTables(
         .is("pos_x", null)
         .select("id"),
     );
-    if (written.error) return failure(written.error);
+    if (written.error) {
+      // One statement per table (PostgREST has no multi-row update with different values), so a
+      // failure half way is reported as it is, not hidden (REV-26): those placed stay placed.
+      const failed = failure(written.error);
+      if (placed.length === 0 || failed.ok) return failed;
+      const n = placed.length;
+      return {
+        ok: false,
+        code: "partial",
+        message: `${n} ${n === 1 ? "tavolo posizionato" : "tavoli posizionati"}, gli altri no. Ricarica la pagina e riprova.`,
+      };
+    }
     if ((written.data?.length ?? 0) === 1) placed.push(item);
   }
   return { ok: true, data: { placed, unplaced: plan.unplaced } };

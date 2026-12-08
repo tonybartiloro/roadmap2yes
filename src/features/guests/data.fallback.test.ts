@@ -10,6 +10,7 @@ import {
   type Db,
 } from "./data";
 import { restoreSeats, setSeat, setSeatWitnesses } from "./seats-data";
+import { moveTable, placeTables } from "./tables-data";
 
 type Reply = { data: unknown[] | null; error: { code?: string } | null };
 
@@ -220,7 +221,12 @@ function chain(next: () => Scripted): unknown {
 }
 
 /** A write double: records the update patches and the RPC calls, answers from the scripts. */
-function writeDb(scripts: { update?: Scripted[]; rpc?: Scripted[]; tables?: Scripted }): {
+function writeDb(scripts: {
+  update?: Scripted[];
+  rpc?: Scripted[];
+  tables?: Scripted;
+  selectBy?: (table: string) => Scripted;
+}): {
   db: Db;
   patches: { table: string; patch: Record<string, unknown> }[];
   rpcs: string[];
@@ -235,7 +241,7 @@ function writeDb(scripts: { update?: Scripted[]; rpc?: Scripted[]; tables?: Scri
         patches.push({ table, patch });
         return chain(() => scripts.update?.[Math.min(u++, scripts.update.length - 1)] ?? {});
       },
-      select: () => chain(() => scripts.tables ?? { data: null }),
+      select: () => chain(() => scripts.selectBy?.(table) ?? scripts.tables ?? { data: null }),
     }),
     rpc: (name: string) => {
       rpcs.push(name);
@@ -268,7 +274,11 @@ describe("a new column is written only when the database has it (P7)", () => {
         witness: true,
         schemaLevel,
       });
-      expect(result, String(schemaLevel)).toMatchObject({ ok: false, code: "not_ready" });
+      // a failed probe (null) is a generic failure, not "not ready" (REV-25)
+      expect(result, String(schemaLevel)).toMatchObject({
+        ok: false,
+        code: schemaLevel === null ? "unknown" : "not_ready",
+      });
       expect(patches).toEqual([]);
     }
   });
@@ -377,6 +387,108 @@ describe("one retry on 40P01 (SEC-1, REV-2)", () => {
   });
 });
 
+describe("retry in versioned, move and place; honest failures (REV-20, 21, 26, 30)", () => {
+  const deadlock = { data: null, error: { code: "40P01", message: "deadlock" } };
+  const roomDb = (update: Scripted[], placed = false) =>
+    writeDb({
+      update,
+      selectBy: (table) =>
+        table === "guest_tables"
+          ? {
+              data: [
+                {
+                  id: "t1",
+                  name: "T",
+                  capacity: 8,
+                  shape: "round",
+                  pos_x: placed ? 0 : null,
+                  pos_y: placed ? 0 : null,
+                  deleted_at: null,
+                  spouses: false,
+                },
+              ],
+            }
+          : { data: [] },
+    });
+
+  it("versioned: a 40P01 victim runs again; twice is busy after exactly two writes", async () => {
+    const ok = writeDb({ update: [deadlock, { data: { version: 2 } }] });
+    expect(
+      await updateGuest(ok.db, "u", { guestId: "p1", version: 1, guest: GUEST_VALUES }),
+    ).toMatchObject({ ok: true });
+    expect(ok.patches).toHaveLength(2);
+    const twice = writeDb({ update: [deadlock] });
+    expect(
+      await updateGuest(twice.db, "u", { guestId: "p1", version: 1, guest: GUEST_VALUES }),
+    ).toMatchObject({ ok: false, code: "busy" });
+    expect(twice.patches).toHaveLength(2);
+  });
+
+  it("moveTable and placeTables: one retry, then busy; two writes at most", async () => {
+    const moved = roomDb([deadlock, { data: [{ id: "t1" }] }], true);
+    expect(await moveTable(moved.db, { tableId: "t1", position: { x: 10, y: 10 } })).toMatchObject({
+      ok: true,
+    });
+    expect(moved.patches).toHaveLength(2);
+    const stuck = roomDb([deadlock], true);
+    expect(await moveTable(stuck.db, { tableId: "t1", position: { x: 10, y: 10 } })).toMatchObject({
+      ok: false,
+      code: "busy",
+    });
+    expect(stuck.patches).toHaveLength(2);
+
+    const placed = roomDb([deadlock, { data: [{ id: "t1" }] }]);
+    expect(await placeTables(placed.db, {})).toMatchObject({
+      ok: true,
+      data: { placed: [{ id: "t1" }] },
+    });
+    expect(placed.patches).toHaveLength(2);
+    const stuckPlace = roomDb([deadlock]);
+    expect(await placeTables(stuckPlace.db, {})).toMatchObject({ ok: false, code: "busy" });
+    expect(stuckPlace.patches).toHaveLength(2);
+  });
+
+  it("REV-20: a person who is already a witness is not pulled to the party table by an edit", async () => {
+    const row = { data: { version: 2 } };
+    const already = writeDb({ update: [row], tables: { data: { id: "party", witness: true } } });
+    await updateGuest(already.db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      witness: true,
+      schemaLevel: "m2",
+    });
+    expect(Object.keys(already.patches[0]!.patch)).not.toContain("table_id");
+    expect(already.patches[0]!.patch).toMatchObject({ witness: true });
+  });
+
+  it("REV-26: placeTables failing half way says how many were placed", async () => {
+    const two = writeDb({
+      update: [{ data: [{ id: "a" }] }, { data: null, error: { code: "XX000" } }],
+      selectBy: (table) =>
+        table === "guest_tables"
+          ? {
+              data: ["a", "b"].map((id) => ({
+                id,
+                name: id,
+                capacity: 8,
+                shape: "round",
+                pos_x: null,
+                pos_y: null,
+                deleted_at: null,
+                spouses: false,
+              })),
+            }
+          : { data: [] },
+    });
+    expect(await placeTables(two.db, {})).toMatchObject({
+      ok: false,
+      code: "partial",
+      message: "1 tavolo posizionato, gli altri no. Ricarica la pagina e riprova.",
+    });
+  });
+});
+
 describe("messages of the new codes (design.md)", () => {
   it("maps every database code to a fixed Italian text, never to the database's own", () => {
     const cases: [string, string][] = [
@@ -392,9 +504,13 @@ describe("messages of the new codes (design.md)", () => {
     for (const [code, message] of cases) {
       expect(mapDbError({ code: "P0001", message: code })).toEqual({ code, message });
     }
-    expect(mapDbError({ code: "23505", message: "duplicate key value (secret)" })).toMatchObject({
-      code: "seat_taken",
-    });
+    // REV-24: only the seat index is a taken seat; another unique violation stays generic
+    expect(
+      mapDbError({ code: "23505", message: 'violates unique constraint "guests_table_seat_key"' }),
+    ).toMatchObject({ code: "seat_taken" });
+    expect(
+      mapDbError({ code: "23505", message: 'violates unique constraint "rsvp_links_key"' }),
+    ).toMatchObject({ code: "unknown" });
     expect(mapDbError({ code: "PGRST204" })).toMatchObject({ code: "not_ready" });
   });
 

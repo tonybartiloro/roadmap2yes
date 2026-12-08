@@ -28,10 +28,16 @@ const expired = {
   code: "session",
   message: "La sessione è scaduta. Entra di nuovo: non hai perso nulla.",
 } as const;
+/** "Non sono riuscito a spostare il tavolo." is design.md's text; the one for placing is T7's. */
 const invalid = {
   ok: false,
   code: "invalid",
   message: "Non sono riuscito a spostare il tavolo.",
+} as const;
+const invalidPlace = {
+  ok: false,
+  code: "invalid",
+  message: "Non sono riuscito a posizionare i tavoli.",
 } as const;
 
 async function session(): Promise<{ db: Db; userId: string } | null> {
@@ -104,7 +110,7 @@ export async function placeTablesAction(
   input: unknown,
 ): Promise<ActionResult<{ placed: { id: string; position: Position }[]; unplaced: string[] }>> {
   const parsed = tableSchemas.place.safeParse(input);
-  if (!parsed.success) return invalid;
+  if (!parsed.success) return invalidPlace;
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await placeTables(ctx.db, parsed.data));

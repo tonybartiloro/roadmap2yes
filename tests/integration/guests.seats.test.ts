@@ -581,6 +581,32 @@ describe("seats and witnesses", () => {
     });
   });
 
+  it("REV-20: someone who is already a witness, left at another table, is not moved by an edit that sends witness: true", async () => {
+    const t = await newTable("T", 6);
+    const p = await party();
+    const [w] = await people(["W"], t);
+    const mark = async (witness: boolean) => {
+      const g = await person(w!);
+      return updateGuestAction({
+        guestId: w,
+        version: g.version,
+        guest: { firstName: "W", notes: `n${g.version}` },
+        witness,
+      });
+    };
+    expect(await mark(true)).toMatchObject({ ok: true }); // switch off: only a mark
+    expect(await setSeatWitnessesAction({ tableId: p.id, on: true, move: [] })).toMatchObject({
+      ok: true,
+    });
+    // "Lascia dove sono": W stays at T; editing the notes with the box still ticked changes nothing else
+    expect(await mark(true)).toMatchObject({ ok: true });
+    expect(await person(w!)).toMatchObject({ witness: true, tableId: t });
+    // un-ticked and ticked again is a real false -> true change: now it sits at the party table
+    expect(await mark(false)).toMatchObject({ ok: true });
+    expect(await mark(true)).toMatchObject({ ok: true });
+    expect(await person(w!)).toMatchObject({ tableId: p.id });
+  });
+
   it("P7, QA-3: the same data read as an older database: m1 has seats and positions, r03 nothing new, and the witness is refused", async () => {
     const t = await newTable("T", 6);
     await people(["A", "B"], t);
