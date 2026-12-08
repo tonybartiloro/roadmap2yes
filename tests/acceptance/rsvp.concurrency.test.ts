@@ -144,12 +144,16 @@ describe("rsvp_submit under parallel calls (QA-9, AC11)", () => {
     // AC14: the audit rows of the answers hold no status, preference or note
     const audit = await serviceClient()
       .from("audit_log")
-      .select("op,old_data,new_data")
+      .select("row_id,op,old_data,new_data")
       .eq("table_name", "rsvp_responses")
       .eq("wedding_id", w.weddingId);
-    expect(audit.data!.length).toBeGreaterThan(0);
-    // 20 writes at most, plus the creation of the answers of the spouses (M2)
-    expect(audit.data!.length).toBeLessThanOrEqual(20 + SPOUSES);
+    // the person's own audit rows keep the original bound: 20 writes at most
+    const mine = audit.data!.filter((a) => a.row_id === person);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.length).toBeLessThanOrEqual(20);
+    // every other audit row is the creation of the answer of a spouse (M2): exactly SPOUSES inserts
+    const others = audit.data!.filter((a) => a.row_id !== person);
+    expect(others.map((a) => a.op)).toEqual(Array(SPOUSES).fill("INSERT"));
     expect(JSON.stringify(audit.data)).not.toMatch(/"(status|diet|diet_note)"|giro-/);
   });
 });
@@ -319,9 +323,11 @@ describe("couple writes in parallel (QA-31, AC5, AC7)", () => {
         .from("rsvp_responses")
         .select("id,status,diet")
         .eq("wedding_id", w.weddingId);
-      // never more rows than people, and no preference ever sits on a "no"
-      // (the answers of the spouses of M2 are rows too, and stay "yes")
-      expect(rows.data!.length).toBeLessThanOrEqual(8 + SPOUSES);
+      // never more rows than people (the original bound), and no preference ever sits on a "no"
+      expect(rows.data!.filter((r) => ids.includes(r.id)).length).toBeLessThanOrEqual(8);
+      // the answers of the spouses of M2 are the only other rows: exactly SPOUSES, always "yes"
+      const spouseRows = rows.data!.filter((r) => !ids.includes(r.id));
+      expect(spouseRows.map((r) => r.status)).toEqual(Array(SPOUSES).fill("yes"));
       for (const r of rows.data!) if (r.status === "no") expect(r.diet).toEqual([]);
       // put the same starting point back for the next round
       await w.founderClient.rpc("rsvp_mark_presence", { p_ids: ids, p_status: "no" });
@@ -339,7 +345,8 @@ describe("couple writes in parallel (QA-31, AC5, AC7)", () => {
     const restore = await w.founderClient.rpc("rsvp_restore_responses", {
       p_items: changed.map((c) => ({ id: c.id, token: c.token, previous: c.previous })) as never,
     });
-    expect(restore.data).toEqual({ restored: 1, left: 1 });
+    // 7328c37: the result also counts the spouses it left (none here)
+    expect(restore.data).toEqual({ restored: 1, left: 1, left_spouses: 0 });
     expect((await rowOf(x))[0]).toMatchObject({ status: "no", source: "guest" });
     expect(await rowOf(y)).toEqual([]);
   });

@@ -95,4 +95,7 @@ Helper: `tests.spouses()` (= 2) e `tests.existing_wedding(prefix)` in `00_helper
 - rsvp.deadline (3 test): risposte [] → SPOUSES `yes`/`couple`; `["yes"]` → 1 + SPOUSES `yes`, più controllo esplicito della riga di Alba (`guest`).
 - rsvp (accept.) "counts ... same after any GET": `responses|1|` → `responses|${1 + SPOUSES}|`.
 - rsvp (accept.) `someone()`: prende un ospite con `spouse is null` (uno sposo ha già una risposta: il test "nothing written" non avrebbe senso).
+- REV-16 (rivisti): guests_import:9 ora conta tutte le persone di W1 = SPOUSES (non più `spouse is null` = 0); rsvp.concurrency audit: righe della persona ≤ 20 (limite originale) + altre righe = esattamente SPOUSES INSERT; rsvp.concurrency mark_presence/restore: righe degli id ≤ 8 (originale) + righe degli sposi = SPOUSES `yes`. Prima erano limiti `+ SPOUSES` più larghi.
+- rsvp.concurrency "restore whose token is stale": `{restored:1,left:1}` → `+ left_spouses: 0` (chiave nuova di 7328c37, esatta).
+- rsvp.couple-api: cast `as` sostituito da guardia `Array.isArray` (tsc TS2352), stessa asserzione.
 Non miei, falliti dopo M2: `export.data` (2), `location-costs.data` (2) per T8; `guests.tables`, `guests.actions` per T7.

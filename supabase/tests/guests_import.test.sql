@@ -40,7 +40,7 @@ select tests.login_service();
 select throws_ok($$select public.import_guests('[{"first_name":"A"}]')$$, '42501', 'forbidden', 'secret key (no auth.uid): import_guests refused');
 select throws_ok($$select public.undo_guest_import(gen_random_uuid())$$, '42501', 'forbidden', 'secret key: undo refused');
 :su
-select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid and spouse is null), 0, 'nothing was written by the denied calls (the spouses of M2 are not an import)');
+select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid), tests.spouses(), 'nothing was written by the denied calls: W1 holds exactly its spouses (M2)');
 
 -- ===== A successful import ========================================================================
 select tests.login(:'w1_founder'::uuid);

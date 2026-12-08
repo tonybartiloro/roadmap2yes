@@ -147,9 +147,12 @@ describe("couple RPCs over HTTP (FEAT-2026-005 PR2, T20)", () => {
     const answers = await http("GET", `rsvp_responses?wedding_id=eq.${w1.weddingId}`, { jwt: w1Jwt });
     expect(answers.status).toBe(200);
     // nothing written: only the answers of the spouses (yes, couple) that M2 creates with the wedding
-    const rows = answers.body as { status: string; source: string }[];
+    const rows: unknown = answers.body; // PostgREST answers with an array (typed as a record by `http`)
+    if (!Array.isArray(rows)) throw new Error("rsvp_responses: expected an array");
     expect(rows).toHaveLength(SPOUSES);
-    expect(rows.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
+    expect(
+      rows.every((r: Record<string, unknown>) => r["status"] === "yes" && r["source"] === "couple"),
+    ).toBe(true);
     const settings = await http("GET", `rsvp_settings?wedding_id=eq.${w1.weddingId}`, { jwt: w1Jwt });
     expect(settings.status).toBe(200);
     expect(settings.body).toEqual([]);
