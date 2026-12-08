@@ -12,10 +12,17 @@ import {
   withoutSeat,
   type GuestTable,
 } from "@/domain/guests";
-import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { STALE_CODES, type GuestView } from "./data";
 import { restoreSeatsAction, setSeatAction } from "./seats-actions";
+import { toastOverModal, undoToastOverModal } from "./toast-over-modal";
 import { compareNames, fullName } from "./view";
+
+/**
+ * The name of a seat row (DESV-1). The row wraps (`flex-wrap`): with a zero flex-basis the name
+ * shrank to one letter per line beside the buttons in a 448 px panel. A basis of 10 rem makes the
+ * buttons drop to their own line first; the name then wraps by words.
+ */
+export const NAME_CLASS = "min-w-[10rem] flex-1 basis-40 break-words";
 
 /** Pointer movement before a press becomes a drag (px). */
 const DRAG_THRESHOLD = 4;
@@ -80,15 +87,13 @@ export async function moveToSeat(input: {
   }`;
   const text = occupant ? `${mine}, ${movedText(occupant, mover, table.id, tables)}` : mine;
   toast(`${text}.`, {
-    duration: UNDO_TOAST_MS,
-    // The panel is modal and makes everything outside it inert: the toast must stay clickable.
-    style: { pointerEvents: "auto" },
+    ...undoToastOverModal,
     action: {
       label: "Annulla",
       onClick: () =>
         void restoreSeatsAction({ previous }).then((back) => {
-          if (back.ok) toast("Posti rimessi com'erano.");
-          else toast.error(back.message);
+          if (back.ok) toast("Posti rimessi com'erano.", toastOverModal);
+          else toast.error(back.message, toastOverModal);
         }),
     },
   });
@@ -210,8 +215,8 @@ export function SeatList({
 
   function overOf(event: React.PointerEvent): number | null {
     if (typeof document.elementFromPoint !== "function") return null;
-    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-seat]");
-    const seat = Number(row?.getAttribute("data-seat"));
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-seat-row]");
+    const seat = Number(row?.getAttribute("data-seat-row"));
     return Number.isInteger(seat) && seat >= 1 ? seat : null;
   }
 
@@ -244,7 +249,7 @@ export function SeatList({
     });
     setBusy(false);
     if (!result.ok) {
-      toast.error(result.message);
+      toast.error(result.message, toastOverModal);
       if (result.stale) onStale();
     }
   }
@@ -267,7 +272,7 @@ export function SeatList({
           return (
             <li
               key={seat}
-              data-seat={seat}
+              data-seat-row={seat}
               className={`border-border flex flex-wrap items-center gap-x-2 border-b py-1 last:border-b-0 ${
                 target ? "ring-primary ring-2" : ""
               } ${drag?.id === person?.id && drag ? "opacity-60" : ""}`}
@@ -296,7 +301,7 @@ export function SeatList({
               ) : (
                 <span aria-hidden className="size-11 shrink-0" />
               )}
-              <span className="min-w-0 flex-1 break-words">
+              <span className={NAME_CLASS}>
                 <span className="tabular-nums">{seat}</span>
                 {" · "}
                 {person ? (
@@ -343,7 +348,7 @@ export function SeatList({
                 key={g.id}
                 className="border-border flex flex-wrap items-center gap-x-2 border-b py-1 last:border-b-0"
               >
-                <span className="min-w-0 flex-1 break-words">
+                <span className={NAME_CLASS}>
                   {fullName(g)} {tags(g)}
                 </span>
                 {actions(g)}

@@ -400,6 +400,56 @@ describe("Cambia posto (AC23)", () => {
   });
 });
 
+describe("panel layout and toasts over the modal (DESV-1, REV-32)", () => {
+  it("the name of a seat row keeps a floor width so it never collapses beside the buttons", () => {
+    renderSheet(table("t1", "Rossi"), [
+      guest({ firstName: "Mario", tableId: "t1", seat: 1 }),
+      guest({ firstName: "Anna", tableId: "t1", seat: null }),
+    ]);
+    const row = screen.getByRole("list", { name: "Posti" }).querySelectorAll("li")[0]!;
+    const name = [...row.querySelectorAll("span")].find((s) => s.textContent?.includes("Mario"))!;
+    expect(name.className).toContain("min-w-[10rem]");
+    expect(name.className).toContain("basis-40");
+    expect(name.className).not.toContain("min-w-0");
+    expect(row.className).toContain("flex-wrap");
+    const lost = screen.getByRole("heading", { name: /Senza posto/ }).closest("section")!;
+    const lostName = [...lost.querySelectorAll("span")].find((s) =>
+      s.textContent?.includes("Anna"),
+    )!;
+    expect(lostName.className).toContain("basis-40");
+  });
+
+  it("the helper options keep the toast clickable, with the undo duration", async () => {
+    const { toastOverModal, undoToastOverModal } = await import("./toast-over-modal");
+    expect(toastOverModal.style).toEqual({ pointerEvents: "auto" });
+    expect(undoToastOverModal.style).toEqual({ pointerEvents: "auto" });
+    expect(undoToastOverModal.duration).toBeGreaterThanOrEqual(8000);
+  });
+
+  it("the seat toast carries the pointer-events style", async () => {
+    seatActions.setSeatAction.mockResolvedValue(
+      ok({ previous: [{ id: id(1), table_id: "t1", seat: 1 }], swapped: false }),
+    );
+    const mario = guest({ firstName: "Mario", tableId: "t1", seat: 1 });
+    render(
+      <ChangeSeatDialog
+        guest={mario}
+        tables={[table("t1", "Rossi")]}
+        guests={[mario]}
+        onClose={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByLabelText("Posto 2 · libero"));
+    await userEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ style: { pointerEvents: "auto" } }),
+      ),
+    );
+  });
+});
+
 describe("drag between seats in the panel (AC22)", () => {
   it("shows 'Scambia con Anna' on the target and swaps on release, with Annulla", async () => {
     seatActions.setSeatAction.mockResolvedValue(ok({ previous: swapPrevious, swapped: true }));
