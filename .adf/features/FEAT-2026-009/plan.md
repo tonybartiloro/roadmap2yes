@@ -180,3 +180,22 @@ Tagli e accorgimenti di QA-14…QA-16 accolti (nessuno screenshot di riferimento
 | 2026-12-05 | Round F2, tutto accolto. Guardie: "vivo", ripristino, esiti in concorrenza senza `40P01`, `revoke execute`. Link con la stessa espressione (P9). `eligibleItems` con `editingId`. Esportazione a pagine. Barra con la regola di DES-9. `PromiseDialog` e Tipo disattivato in T9. Messaggi da `design.md` e Annulla fallito. Panoramica `:22`. Test plan con tracciabilità e i casi di QA-2…QA-16 | QA-1…16, DES-9…11, PO-1…3 | — (Gate B) |
 
 ## Outcome
+- **Consegnata in produzione il 2026-12-08:** PR #14, squash `735d742`. `migrate.yml` è verde (db push production) e Vercel è READY (`dpl_Cu6ThiYg8PWpDwJzVSgzPB5h6Qju`). Controlli anonimi: `/`, `/regali` e `/guida/lista-nozze` rimandano a `/accesso`; le intestazioni di sicurezza sono invariate; nei log di produzione non ci sono errori nei 30 minuti dopo il deploy.
+- **Rispetto al piano:**
+  - QA-17 (sicurezza): le guardie DEFINER ora controllano il permesso `gifts` prima di leggere lo stato e rispondono 42501. La migrazione è stata corretta sul posto, perché non era ancora su main.
+  - Focus dopo "Annulla": se lo riprende un toast di Sonner viene ridato una volta, solo se nel frattempo non c'è stato input dell'utente (`focus-after-toast.ts`).
+  - Filtro "Da ringraziare" attivo = pulsante primario, per il contrasto anche in hover.
+  - Un solo formato di data ("5 mar 2027") anche nel dialogo di conflitto.
+- **Prove:** pgTAP 2.880, unit 2.141, e2e-full in CI verde (dopo 3 giri), accettazione HTTP 17/17 con 10 giri di concorrenza. Review code-1..4, design-1, qa-1.
+- **Corretti lungo la strada (fuori dalla feature):** tre test che dipendevano dal giorno di esecuzione (promemoria export della Home; articolo "l'8"/"l'11" della scadenza RSVP, nell'HTML e nel messaggio di conflitto).
+- **Follow-up:**
+  - `versioned()` duplicato e l'accoppiamento con l'helper di Invitati.
+  - Il fallback "Il partner" per il nome.
+  - Lo shim di jest-dom.
+  - REV-3 di S1.
+  - Il testo "Famiglie e gruppi" in `modello-dati.md` (R-13).
+  - DES-2 di R-09.
+  - Toast che copre l'ultima riga a 360 px (DESV-6, accettato).
+  - Deadlock occasionale di `db:test` in `qa_location_costs_security`, da tenere d'occhio.
+  - Test non e2e per il limite di 1.000, "Mostra altri" e partner in sola lettura (sono coperti da componenti e pgTAP).
+  - La pagina pubblica per gli invitati è R-15.

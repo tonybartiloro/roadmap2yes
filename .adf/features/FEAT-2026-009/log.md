@@ -40,3 +40,8 @@
 ## F5 consegna — 2026-12-08
 - PR #14 aperta con `e2e-full` (commit vuoto per la corsa completa). CI: checks, db (pgTAP, integrazione, accettazione), secrets, Vercel preview verdi; e2e in corso.
 - Gate C: lo sviluppatore ha approvato il merge in produzione "Sì, se è verde" (2026-12-08), cioè solo con tutti i controlli verdi.
+- CI della PR, tre giri:
+  1. Rossi un test RSVP con l'"l'8" (data del giorno) e, in e2e-full, i test temi della Lista nozze: tab cercate su desktop, dove non ci sono; contrasto del filtro attivo in hover; testo sr-only preso per "tagliato".
+  2. Rosso un solo test axe che leggeva i colori a metà transizione.
+  3. Tutto verde su a79b263.
+- Merge squash `735d742` (2026-12-08), con il via del Gate C. `migrate` verde, Vercel READY, controlli anonimi ok, nessun errore nei log. FEAT-2026-009 e R-05 chiuse.

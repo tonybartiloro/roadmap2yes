@@ -23,7 +23,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-08 | Location: costi a persona, extra e totale stimato | M | R-01, R-03 | done | FEAT-2026-006 |
 | R-09 | Location: altri costi "A quantità" (prezzo unitario × quantità) | S | R-08 | done | FEAT-2026-007 |
 | R-13 | Invitati: chiamare "gruppo" anche la famiglia (una sola parola) | XS | R-03 | done | FEAT-2026-008 |
-| R-05 | Lista nozze | M | R-01 | in-progress | FEAT-2026-009 |
+| R-05 | Lista nozze | M | R-01 | done | FEAT-2026-009 |
 | R-06 | Sala: disposizione visuale dei tavoli | M | R-03 | todo | |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 | R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | todo | |
