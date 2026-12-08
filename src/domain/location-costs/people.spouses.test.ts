@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolvePeople, type CountsWithSpouses } from "./people";
+import { resolvePeople } from "./people";
+import type { EstimateCounts as CountsWithSpouses } from "./types";
 
 /** QA-11, BR13: the spouses count in the estimate but do not make the list "not empty". */
 const counts = (

@@ -31,8 +31,9 @@ export interface RsvpIndexEntry {
 
 export type RsvpIndex = ReadonlyMap<string, RsvpIndexEntry>;
 
+/** `isSpouse` takes a weak type: this keeps a full guest assignable to it. */
 const isSpouseGuest = (g: SpouseAware): boolean => isSpouse(g);
-const guestsOnlySpouses = <G extends SpouseAware>(guests: readonly G[]): G[] =>
+const spousesOf = <G extends SpouseAware>(guests: readonly G[]): G[] =>
   guests.filter((g) => g.deletedAt === null && isSpouseGuest(g));
 
 /** A person with a preference: at least one diet value or a note (the filter uses the same rule). */
@@ -48,13 +49,13 @@ export function buildRsvpIndex(
   snapshot: RsvpSnapshot,
   model: { recipients: readonly Recipient[] },
   now: Date,
-  guests: readonly (SpouseAware & { id: string })[] = [],
+  guests: readonly (SpouseAware & { id: string })[],
 ): RsvpIndex {
   const responses = responsesById(snapshot.responses);
   const index = new Map<string, RsvpIndexEntry>();
   // The spouses are in no recipient (no link, AC17) but their answer is always "yes": presence and
   // preferences come from the saved response, the link is "none".
-  for (const spouse of guestsOnlySpouses(guests)) {
+  for (const spouse of spousesOf(guests)) {
     const r = responses.get(spouse.id);
     const yes = !r || r.status === "yes";
     index.set(spouse.id, {

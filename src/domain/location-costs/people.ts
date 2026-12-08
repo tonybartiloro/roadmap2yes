@@ -9,9 +9,6 @@ import type {
 
 export const MAX_MANUAL_PEOPLE = 9999;
 
-/** The RPC counts plus the live spouses already inside them (M2); absent below M2 = 0. */
-export type CountsWithSpouses = EstimateCounts & { readonly spouses?: number };
-
 export interface BandPrefill {
   readonly people: People;
   /** `over_120`: 120 is only the edge of the band, the couple should correct it. */
@@ -64,7 +61,7 @@ export function manualPeople(setting: EstimateSetting): People {
  */
 export function resolvePeople(
   setting: EstimateSetting | null,
-  counts: CountsWithSpouses | null,
+  counts: EstimateCounts | null,
   band: GuestBandValue | null | undefined,
 ): ResolvedPeople {
   if (setting) {

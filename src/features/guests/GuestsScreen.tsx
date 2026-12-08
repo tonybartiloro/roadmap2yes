@@ -196,8 +196,8 @@ export function GuestsScreen({
   );
   // R-07: one index per person feeds the Presenze card, the dietary summary and the RSVP filters.
   const rsvpIndex = useMemo(
-    () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow) : null),
-    [rsvp, rsvpNow, model],
+    () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow, live) : null),
+    [rsvp, rsvpNow, model, live],
   );
   const lookup = useMemo(() => (rsvpIndex ? rsvpLookup(rsvpIndex) : null), [rsvpIndex]);
   const counts = useMemo(

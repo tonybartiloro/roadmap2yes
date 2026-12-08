@@ -46,7 +46,7 @@ const indexOf = (
   guests: GuestView[],
   snapshot: RsvpSnapshot,
   groups: GroupView[] = [],
-): RsvpIndex => buildRsvpIndex(snapshot, { recipients: recipientsOf(guests, groups) }, NOW);
+): RsvpIndex => buildRsvpIndex(snapshot, { recipients: recipientsOf(guests, groups) }, NOW, guests);
 
 describe("presenceCounts", () => {
   const guests = [
@@ -98,7 +98,12 @@ describe("presenceCounts", () => {
     const counts = presenceCounts(all, withSpouses);
     expect(counts).toMatchObject({ yes: 5, no: 1, pending: 1, yesAdults: 3, seats: 5 });
     // an index built without them still counts them as Sì
-    const bare = indexOf(all, snap({ responses }));
+    const bare = buildRsvpIndex(
+      snap({ responses }),
+      { recipients: recipientsOf(all, []) },
+      NOW,
+      [],
+    );
     expect(presenceCounts(all, bare)).toMatchObject({ yes: 5, pending: 1 });
   });
 
@@ -111,7 +116,9 @@ describe("presenceCounts", () => {
       [spouse],
     );
     expect(index.get("s1")).toMatchObject({ presence: "yes", link: "none", dietNote: "noci" });
-    expect(dietSummary([spouse], index).withPrefs).toBe(1);
+    const diet = dietSummary([spouse], index);
+    expect(diet).toMatchObject({ yesCount: 1, withPrefs: 1, notes: [{ text: "noci" }] });
+    expect(diet.byDiet.find((row) => row.value === "vegetarian")?.names).toHaveLength(1);
     expect(recipientsOf([spouse], [])).toEqual([]); // no link, not in the queue
   });
 
@@ -274,7 +281,7 @@ describe("5000 people", () => {
     );
     const t0 = Date.now();
     const recipients = recipientsOf(guests, []);
-    const index = buildRsvpIndex(snapshot, { recipients }, NOW);
+    const index = buildRsvpIndex(snapshot, { recipients }, NOW, guests);
     for (const g of guests) {
       presenceOf(g.id, responses);
       linkState(recipients[0]!, snapshot, NOW);
