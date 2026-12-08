@@ -298,7 +298,7 @@ select is(
    where a.attrelid = 'public.guests'::regclass and a.attnum > 0 and not a.attisdropped
      and a.attname::text <> all (array['first_name', 'last_name', 'phone', 'email', 'notes'])),
   array['category', 'created_at', 'created_by', 'deleted_at', 'deleted_by', 'group_id', 'id', 'import_batch_id',
-        'side', 'table_id', 'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
+        'seat', 'side', 'table_id', 'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
   'guests: the non-excluded columns are exactly the structural allowlist (a new column fails until classified)');
 select is(
   (select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
