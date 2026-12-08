@@ -56,3 +56,90 @@ Durante il trascinamento si muove solo il nodo trascinato (`transform` via ref e
 
 - **D-1 (question-for-developer, ARC-3):** a 1024 px pannello affiancato non modale (componente nuovo, sala molto stretta) **oppure** il foglio di oggi più una barra "Sposta" sotto la sala (proposta, più economica, uguale su telefono)? Affiancato, eventualmente, solo da 1280 px.
 - **D-2 (question-for-developer, ARC-5):** quanti tavoli devono entrare **nella sala senza sovrapporsi**? Proposta: circa 40 rotondi da 10. Con 80 tavoli la Sala resta usabile, ma alcuni restano da posizionare o si sovrappongono.
+
+---
+
+# Secondo giro — 2026-12-08 (AC16-AC27, BR3, BR10-BR12, D22)
+
+Verdetto: fattibile, ma è la parte rischiosa della feature. Tocca R-04/R-07 (link e presenze), R-08 (stima), Opzioni e ogni test che conta invitati o tavoli. 3 blocking, 8 should, 2 note, 2 domande. Una L in una PR sola non basta: vedi ARC-25.
+
+## Blocking
+
+**ARC-13 (blocking) — Codice vecchio su schema nuovo (finestra di deploy e rollback): gli sposi entrano nei link e rompono le azioni di massa.**
+Evidenza: "Crea link per tutti" calcola i destinatari nel client e `rsvp_create_links` accetta ogni persona viva senza gruppo (`rsvp.sql:354-359`). Con il codice vecchio quindi gli sposi ricevono un link. Una guardia che rifiuta gli sposi farebbe fallire per intero `guests_bulk` (eliminazione e assegnazione, `guests.sql:325-388`), `rsvp_mark_presence` (`rsvp_couple.sql:214-272`) e `rsvp_restore_responses` appena la selezione contiene uno sposo.
+Proposta: la regola sta nel database, dove vale anche per il codice vecchio. `create or replace` di quelle 4 RPC (stesse firme): gli sposi si saltano e si contano in `skipped`/`left`. `rsvp_cover` li esclude per difesa. Check `spouse is null or group_id is null`: uno sposo non entra in un gruppo, quindi mai in un link di gruppo né nella pagina pubblica. Le scritture singole del codice vecchio (elimina, sposta a un altro tavolo, "No") ricevono il rifiuto della guardia e mostrano il messaggio generico, come previsto dal NFR.
+
+**ARC-14 (blocking) — Codice nuovo su schema vecchio: le colonne nuove bloccano Invitati, Presenze ed Esporta.**
+Evidenza: `seat`, `witness`, `spouse`, `spouses`, `seat_witnesses` entrano in `GUEST_COLUMNS` e `TABLE_COLUMNS` (`data.ts:169-173`), letti da `loadGuests`, unica fonte di Invitati ed Esportazione (`invitati/page.tsx:49`, `export/data.ts:86`). L'errore `42703` non è "not migrated" (`data.ts:92`).
+Proposta: due fallback `*_LEGACY` come per `rsvp_mode` (`data.ts:187-196`), con test in `data.fallback.test.ts`. Scegliere `shape` a tre valori (ARC-2) non evita più il fallback, perché le colonne nuove ci sono comunque. Va bene così.
+
+**ARC-15 (blocking) — Gli sposi non hanno sempre un nome, e B può non esistere.**
+Evidenza: `wedding_partners.first_name` può essere null (`core.sql:140`). `create_wedding` crea solo A, senza nome (`core.sql:569-573`); B è facoltativo (`upsert_partner_b`). `guests.first_name` invece è obbligatorio, 1-80 caratteri (`guests.sql:76-77`).
+Proposta:
+- una funzione DEFINER `private.ensure_wedding_spouses(wedding)`, idempotente: inserisce solo ciò che manca, con indici unici parziali `(wedding_id) where spouses` su `guest_tables` e `(wedding_id, spouse)` su `guests`. Crea il tavolo, i due sposi ai posti 1 e 2 e le loro risposte "yes"/`couple`;
+- la funzione è chiamata dal riempimento iniziale per i matrimoni esistenti e da un trigger AFTER INSERT su `weddings` (copre `create_wedding` e il seed `01_core.sql:34`);
+- un trigger su `wedding_partners` (insert/update dei nomi) copia nome e cognome nello sposo. Il nome di uno sposo non si modifica da Invitati: una guardia lo blocca, salvo un flag di sessione come `r2y.rsvp_restore` (`rsvp_couple.sql:234`);
+- con il nome vuoto serve un nome provvisorio (testo per design, per esempio l'etichetta "Sposo"/"Sposa" oppure "Partner 2").
+
+## Should
+
+**ARC-16 (should) — "Sì" degli sposi come risposta salvata, non calcolata.**
+Una riga `rsvp_responses` (`yes`, `couple`) per ciascuno sposo. La stima della location la conta già da sola (`location_costs.sql:335-344`), e così Presenze e l'esportazione. Una guardia su `rsvp_responses` impedisce di eliminare la riga o di metterla a `no`; le preferenze alimentari restano modificabili (AC17). Calcolare il "Sì" nell'app richiederebbe di toccare ogni conteggio, SQL compreso.
+
+**ARC-17 (should) — Regressione: con due sposi la lista non è mai vuota.**
+Evidenza:
+- la stima usa la fascia di invitati solo se la lista è vuota (`domain/location-costs/people.ts:91-108`): con gli sposi la stima diventa "2 persone" invece di 50/80/120;
+- in Opzioni la fascia sparisce appena `guestCount > 0` (`SettingsForm.tsx:128,228`, `settings/data.ts:104-108`);
+- lo stato vuoto di Invitati non compare più (`GuestsScreen.tsx:694`).
+Proposta: "lista vuota" = nessun invitato oltre agli sposi (`countGuests` con `spouse is null` e il fallback; i conteggi della stima tolgono i 2 sposi adulti). Va scritto in AC17.
+
+**ARC-18 (should) — Il posto lo assegna un trigger, non ogni percorso.**
+Evidenza: `table_id` si scrive in tanti punti: `assignGuest` (`data.ts:467-480`), `guests_bulk` (`guests.sql:388`), `create_guest_family`, `import_guests`, il ripristino e il codice vecchio.
+Proposta: un trigger BEFORE `guests_a_seat`, il cui nome lo fa scattare prima di `guests_guard_refs` (precedente: `rsvp_responses_a_stamp`):
+- quando cambia il tavolo o al ripristino: primo posto libero entro la capienza, altrimenti null (BR11); tavolo null → posto null;
+- serve anche perché la FK fa `set null (table_id)` all'eliminazione definitiva di un tavolo (`guests.sql:102-103`) e non può azzerare `seat`. L'UPDATE a cascata passa dal trigger: va coperto con un pgTAP;
+- blocca la riga del tavolo `FOR NO KEY UPDATE`. Il `FOR SHARE` di `guests_guard_refs` (`guests.sql:159`), se preso per primo, porterebbe a un deadlock da promozione del lock;
+- vincoli: indice unico parziale `(table_id, seat) where deleted_at is null and seat is not null`, `seat >= 1`; "entro la capienza" e "posto solo con tavolo" nel trigger;
+- un AFTER UPDATE OF capacity su `guest_tables` azzera i posti oltre la nuova capienza (AC25).
+"In ordine di lista" (AC21): oggi `guests_bulk` aggiorna tutti in un solo UPDATE e l'ordine delle righe non è garantito, quindi va riscritto con un ciclo nell'ordine ricevuto.
+
+**ARC-19 (should) — Scegliere e scambiare un posto (AC22, AC23, AC26).**
+Una sola RPC `guests_set_seat(p_guest, p_table, p_seat, p_expected_occupant uuid|null)`:
+- blocca i tavoli coinvolti in ordine di id;
+- se il posto non è più com'era quando il partner l'ha visto, risponde `seat_taken` (P0001) → "Il posto 3 è appena stato occupato" (vince il primo);
+- lo scambio si fa in tre istruzioni (null, poi B, poi A), perché un indice parziale non può essere `deferrable`;
+- Annulla = la stessa RPC con lo stato di prima.
+Anche `guests_bulk_undo` deve ripristinare `seat`: oggi ripristina solo `table_id` (`guests.sql:404-450`). Senza questo, l'Annulla di AC19 e AC22 non "rimette tutto com'era".
+
+**ARC-20 (should) — Cambiare posto non deve alzare `version` dell'invitato.**
+Stesso principio di ARC-1, esteso a `guests`: se cambia solo `seat` la versione resta. Altrimenti il riempimento iniziale, ogni scambio e ogni posto assegnato in automatico fanno comparire il dialogo di conflitto a chi sta modificando quella persona. Il cambio di tavolo continua ad alzarla, come oggi in R-03.
+
+**ARC-21 (should) — BR3 contro BR9: "passa in Da posizionare" vuol dire riscrivere la posizione dopo una modifica.**
+BR3 vuole togliere la posizione anche quando si siede una persona a un tavolo senza capienza o a quello degli sposi, che crescono con le persone. Servirebbe una scrittura di `pos_*` decisa su uno snapshot che può essere vecchio, in contraddizione con BR9.
+Proposta: nessuno spostamento automatico. Un tavolo che esce dalla sala o ne tocca un altro si mostra con lo stesso avviso delle corse di AC11 ("Tavoli sovrapposti: spostane uno") e si disegna fermato al bordo. Un solo meccanismo, nessuna scrittura (con design).
+
+**ARC-22 (should) — Riempimento iniziale e costo dei test.**
+- I posti di chi è già seduto (solo le persone vive): `row_number()` per tavolo, in ordine di cognome, nome e id, fino alla capienza; gli altri restano "Senza posto". Ora che contano i neonati (AC24) qualche tavolo può finire oltre la capienza.
+- La migrazione va solo in avanti. Annullarla a mano cancellerebbe sposi, risposte, posti e preferenze alimentari: è un punto critico per il Gate B.
+- Il trigger su `weddings` aggiunge 2 invitati e 1 tavolo a ogni matrimonio del seed e dei test. pgTAP ed e2e che contano invitati o tavoli, o si aspettano liste vuote, cambiano in molti punti: va messo nel budget.
+
+## Note
+
+**ARC-23 (note) — AC27 contro la classificazione di oggi.** `table_id`, `group_id` e `category` sono già nell'audit come dati strutturali (`guests.sql:197-199`); `seat`, `witness` e `spouse` non sono dati personali. Proposta: anche loro strutturali, con l'allowlist aggiornata. Escluderli costringe a ricreare il trigger dell'audit e la riga UPDATE resterebbe comunque. Novità non legge `guests` (`home/data.ts:356`): non serve nulla.
+
+**ARC-24 (note) — Posti dei tavoli senza capienza.** Quando una persona va via restano dei buchi (1, 2, 4). Proposta: si disegnano max(numero di posto, persone sedute) posti, i buchi sono "libero" e chi arriva prende il più basso. Va definito in `design.md`.
+
+## Should — taglia
+
+**ARC-25 (should) — Una L non basta in una PR sola.**
+Stima: Sala circa M, posti circa M, sposi e testimoni circa M (soprattutto nel database e nella compatibilità). Insieme fanno L+.
+Proposta: una feature, tre passi e tre PR in ordine, ognuna rilasciabile da sola: (1) Sala (tavoli, forma, spostamento, stampa senza nomi); (2) posti e neonati; (3) sposi, testimoni e tavolo degli sposi, con le RPC rifatte. Le guardie degli sposi e le esclusioni di ARC-13 vanno nella stessa migrazione che crea gli sposi.
+Da tagliare per primi:
+- AC22, il trascinamento delle persone tra i posti: AC23 fa le stesse cose a ogni larghezza;
+- in AC19, la regola "chi viene segnato testimone dopo si siede lì".
+Serve un ADR (L, righe create dal sistema e non eliminabili, posti assegnati dal database, versione per colonna).
+
+## Questions for the developer (secondo giro)
+
+- **D-3 (question-for-developer, ARC-15/ARC-22):** nel vostro matrimonio avete già aggiunto **voi due** come invitati? La migrazione crea comunque i due sposi, quindi i totali e la stima salirebbero di 2. Proposta: un avviso una tantum in Invitati, "Se avevi già aggiunto voi due, elimina quelle righe". Il riconoscimento automatico per nome è sconsigliato.
+- **D-4 (question-for-developer, ARC-25):** va bene la feature in tre PR in sequenza, rilasciando la Sala per prima? E si può rimandare AC22, il trascinamento delle persone tra i posti (resta "Cambia posto")?
