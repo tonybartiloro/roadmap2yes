@@ -10,7 +10,7 @@
  */
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { addGuest, addGuestGroup, addGuestTable, addLocation, addTask, romeDate, seedWedding } from "./support/seed";
+import { addGiftItem, addGiftReceived, deleteGiftItem, addGuest, addGuestGroup, addGuestTable, addLocation, addTask, romeDate, seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -165,4 +165,69 @@ test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON wi
     ["Tavolo Uno", false],
     ["Tavolo Vecchio", true],
   ]);
+});
+
+test("gifts: five files; JSON with exact keys and the deleted marked; 'Regali (CSV)' with the live received gifts, formulas neutralised, deleted item named (AC13, BR4, BR9)", async ({
+  page,
+}) => {
+  const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+  const plate = await addGiftItem(w, { name: "Servizio di piatti finto", amountCents: 9_550 });
+  const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 300_000, promisedBy: null });
+  const gone = await addGiftItem(w, { name: "Vaso eliminato finto" });
+  const deleted = await addGiftItem(w, { name: "Voce cancellata finta" });
+  await addGiftReceived(w, { itemId: plate, giver: "Anna Esempio", receivedOn: "2026-12-01", thankedOn: "2026-12-02", amountCents: 9_550 });
+  await addGiftReceived(w, { itemId: trip, giver: "=CMD|' /C calc'!A0", amountCents: 120_050, receivedOn: "2026-12-03", notes: "+nota; con \"virgolette\"" });
+  await addGiftReceived(w, { itemId: gone, giver: "Zii Finti", receivedOn: "2026-12-04" });
+  await addGiftReceived(w, { giver: "Colleghi Finti", what: "Busta finta", receivedOn: "2026-12-05" });
+  await addGiftReceived(w, { giver: "Cancellato Finto", what: "Busta eliminata", receivedOn: "2026-12-06", deleted: true });
+  await deleteGiftItem(w, gone); // BR4: its received gift stays
+  await deleteGiftItem(w, deleted);
+
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro/esporta");
+  for (const which of ["json", "tasksCsv", "budgetCsv", "guestsCsv", "giftsCsv"]) {
+    await expect(page.getByTestId(`export-${which}`), which).toBeVisible();
+  }
+  await expect(page.getByTestId(/^export-(?!status|progress)/)).toHaveCount(5);
+  await expect(page.getByText("Regali (CSV)")).toBeVisible();
+
+  const csv = await download(page, "giftsCsv");
+  expect(csv.name).toBe(`roadmap2yes-regali-${romeDate(0)}.csv`);
+  expect(csv.name).not.toMatch(/Esempio|Finti|Tony|Jessica/);
+  expect(csv.text.charCodeAt(0)).toBe(0xfeff);
+  const lines = csv.text.replace(/^﻿/, "").split("\r\n").filter(Boolean);
+  expect(lines[0]).toBe("Data;Da chi;Cosa;Importo;Ringraziato il;Note");
+  expect(lines).toHaveLength(5); // header + the 4 live received gifts
+  expect(csv.text).toContain("Servizio di piatti finto");
+  expect(csv.text, "a deleted item keeps its name for the received gift that stays").toContain("Vaso eliminato finto");
+  expect(csv.text).toContain("Busta finta");
+  expect(csv.text).not.toContain("Cancellato Finto");
+  expect(csv.text).toContain("95,50");
+  expect(csv.text).toContain("1200,50");
+  expect(csv.text).toContain("2026-12-02");
+  // a formula at the start of "Da chi" or "Note" is neutralised, the quote is doubled, the separator is quoted
+  expect(csv.text).toContain("'=CMD");
+  expect(csv.text).not.toMatch(/(^|;)=CMD/m);
+  expect(csv.text).toContain("'+nota; con \"\"virgolette\"\"");
+
+  const json = JSON.parse((await download(page, "json")).text) as {
+    schemaVersion: number;
+    giftItems: Record<string, unknown>[];
+    giftsReceived: Record<string, unknown>[];
+  };
+  expect(json.schemaVersion).toBe(1);
+  expect(json.giftItems).toHaveLength(4);
+  expect(json.giftsReceived).toHaveLength(5);
+  expect(Object.keys(json.giftItems[0]!).sort()).toEqual(
+    ["amountCents", "deleted", "deletedAt", "id", "kind", "name", "notes", "promised", "promisedBy", "url"].sort(),
+  );
+  expect(Object.keys(json.giftsReceived[0]!).sort()).toEqual(
+    ["amountCents", "deleted", "deletedAt", "giver", "id", "itemId", "notes", "receivedOn", "thankedOn", "what"].sort(),
+  );
+  const byName = (n: string) => json.giftItems.find((i) => i["name"] === n)!;
+  expect(byName("Vaso eliminato finto")["deleted"]).toBe(true);
+  expect(byName("Vaso eliminato finto")["deletedAt"]).toEqual(expect.any(String));
+  expect(byName("Servizio di piatti finto")).toMatchObject({ kind: "item", amountCents: 9_550, deleted: false, deletedAt: null });
+  expect(byName("Viaggio finto")).toMatchObject({ kind: "fund", amountCents: 300_000, promised: false });
+  expect(json.giftsReceived.find((r) => r["giver"] === "Cancellato Finto")).toMatchObject({ deleted: true });
 });
