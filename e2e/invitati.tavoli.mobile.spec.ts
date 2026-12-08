@@ -159,7 +159,7 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   await tabs.people(page).click();
   await expect(page.getByTestId("guests-summary")).toContainText("1 tavolo oltre la capienza");
 
-  // an infant is seated but takes no place
+  // an infant is seated and takes a place (AC24)
   await tabs.tables(page).click();
   await card(page, "Rosa").click();
   await sheet(page).getByRole("button", { name: "Aggiungi persone" }).click();
@@ -167,8 +167,8 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   await sheet(page).last().getByRole("button", { name: "Aggiungi 1 persona" }).click();
   await expect(sheet(page)).toHaveCount(0); // nothing stays open behind the toast
   await expect.poll(() => tableOf(w, "Neo")).toBe(table);
-  await expect(card(page, "Rosa")).toContainText("3 / 2 posti");
-  await expect(card(page, "Rosa")).toContainText("Neonati: 1 (non occupano posto)");
+  await expect(card(page, "Rosa")).toContainText("4 / 2 posti");
+  await expect(card(page, "Rosa")).not.toContainText("non occupano posto");
 
   // axe on the cards, then on the open sheet
   const cards = await axeAfterAnimations(page);

@@ -749,9 +749,9 @@ describe("tables (AC14-AC16)", () => {
     expect(screen.getByText("1 tavolo oltre la capienza")).toBeTruthy();
     await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
     const card = screen.getByTestId("table-card");
-    expect(card.textContent).toContain("3 / 2 posti");
+    expect(card.textContent).toContain("4 / 2 posti");
     expect(card.textContent).toContain("Oltre la capienza di 2");
-    expect(card.textContent).toContain("Neonati: 1 (non occupano posto)");
+    expect(card.textContent).not.toContain("non occupano posto");
   });
 
   it("with a table: the person sheet has the table field, the filter works, the row shows it", async () => {
