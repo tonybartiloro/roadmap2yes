@@ -31,6 +31,7 @@ import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { formatCents } from "@/lib/money";
 import { addItemAction, updateItemAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
+import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsVersionedResult, ItemValues } from "./types";
 
 type FormField = Extract<GiftField, "kind" | "name" | "url" | "amount" | "notes">;
@@ -55,8 +56,8 @@ function parse(v: {
   else if (name.length > MAX_NAME)
     errors.name = `Il nome può avere al massimo ${MAX_NAME} caratteri.`;
   const url = v.url.trim();
-  if (url !== "" && (url.length > MAX_URL || !isHttpUrl(url)))
-    errors.url = "Scrivi un indirizzo che inizia con http:// o https://.";
+  if (url.length > MAX_URL) errors.url = MESSAGES.urlLong;
+  else if (url !== "" && !isHttpUrl(url)) errors.url = MESSAGES.url;
   let amountCents: number | null = null;
   if (v.amount.trim() !== "") {
     const parsed = parseItemAmount(v.amount);
@@ -236,7 +237,7 @@ export function ItemSheet({
             onSubmit={submit}
             noValidate
             aria-busy={pending}
-            className="flex flex-col gap-4 px-4"
+            className="flex flex-col gap-4"
           >
             <fieldset className="flex flex-col gap-2" disabled={kindLocked}>
               <legend className="text-base leading-6 font-semibold">Tipo</legend>

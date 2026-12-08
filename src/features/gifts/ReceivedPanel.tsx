@@ -228,6 +228,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
             type="button"
             variant="outline"
             aria-pressed={filter}
+            className="aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:font-bold"
             onClick={() => {
               onFilterChange(!filter);
               setShown(PAGE);

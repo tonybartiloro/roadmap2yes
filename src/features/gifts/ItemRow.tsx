@@ -98,7 +98,9 @@ export function ItemRow(p: ItemRowProps) {
         <h3 className="text-base font-semibold break-words">{item.name}</h3>
         <span className="text-muted-foreground text-sm tabular-nums">
           {isFund ? "Quota" : "Regalo"}
-          {item.amountCents !== null ? ` · ${formatEuroNb(item.amountCents)}` : ""}
+          {item.amountCents !== null && !(isFund && item.amountCents === 0)
+            ? ` ·${formatEuroNb(item.amountCents)}`
+            : ""}
         </span>
       </div>
 

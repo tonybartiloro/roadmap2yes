@@ -34,6 +34,7 @@ import { formatCents } from "@/lib/money";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { addReceivedAction, updateReceivedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
+import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsFailure, ReceivedValues } from "./types";
 
 const OFF_LIST = "__off";
@@ -173,8 +174,10 @@ function ReceivedForm({
     setFormError(null);
     const next: Errors = {};
     if (choice === "") next.itemId = ERR.item;
-    if (giver.trim() === "" || giver.trim().length > MAX_PERSON) next.giver = ERR.giver;
-    if (offList && (what.trim() === "" || what.trim().length > MAX_WHAT)) next.what = ERR.what;
+    if (giver.trim() === "") next.giver = ERR.giver;
+    else if (giver.trim().length > MAX_PERSON) next.giver = MESSAGES.giverLong;
+    if (offList && what.trim() === "") next.what = ERR.what;
+    else if (offList && what.trim().length > MAX_WHAT) next.what = MESSAGES.whatLong;
     let cents: number | null = null;
     if (amount.trim() !== "") {
       const parsed = parseReceivedAmount(amount);
@@ -227,7 +230,7 @@ function ReceivedForm({
         onSubmit={submit}
         noValidate
         aria-busy={pending}
-        className="flex flex-col gap-4 px-4"
+        className="flex flex-col gap-4"
       >
         {Object.keys(errors).length > 0 ? (
           <p role="alert" className="text-destructive text-base">

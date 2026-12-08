@@ -29,3 +29,13 @@ Verdetto: **approvato con 2 "should" e 4 "note"**, nessun bloccante. Ambiente: `
 - Errori di database (`item_deleted`, `kind_locked`, `item_already_received`, `23514`, 42501, `not_found`) e il dialogo di conflitto con i valori leggibili: richiedono due contesti o righe modificate fuori dall'interfaccia.
 - "Togli promesso", "Togli ringraziato", eliminazione di un ricevuto, "Mostra altri 20" e "Hai ringraziato tutti".
 - Stato vuoto a 320 px; axe e i 12 temi (solo le misure della barra con 10 font); layout a 1023 / 1024 px esatti.
+
+## Responses
+| ID | Response |
+|---|---|
+| DESV-1 | Fixed: `aria-pressed:` classes on the filter (primary border/background, bold). Test asserts the classes. |
+| DESV-2 | Fixed in `GiftsScreen` className only (bold + `border-b-2 border-primary`, inactive regular); shared `ui/tabs` untouched. |
+| DESV-3 | Fixed in `ItemRow`: no amount in the header for a Quota with goal 0. Test added. |
+| DESV-4 | Fixed: `MESSAGES.urlLong` in `schemas.ts`; both sheets use the length messages. `schemas.test.ts` added. |
+| DESV-5 | Fixed: removed the extra `px-4` on the form in both sheets (content already has `p-6`). |
+| DESV-6 | Accepted, no change. |

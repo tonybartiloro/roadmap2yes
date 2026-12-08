@@ -125,6 +125,8 @@ describe("AC7 elenco Ricevuti", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    // DESV-1: the pressed state is styled (classes keyed on aria-pressed)
+    expect(toggle.className).toContain("aria-pressed:bg-primary");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 

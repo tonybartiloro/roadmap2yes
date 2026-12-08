@@ -470,6 +470,12 @@ describe("AC5 Quota", () => {
     expect(screen.queryByText(/%/)).toBeNull();
   });
 
+  it("AC5: a Quota with goal 0 has no amount in its header, like one without goal (P8)", () => {
+    renderPanel({ items: [fund(0)] });
+    expect(screen.getByText("Quota")).toBeVisible();
+    expect(screen.queryByText(/Quota ·/)).toBeNull();
+  });
+
   it("AC5: nothing yet says so", () => {
     renderPanel({ items: [fund(300000)] });
     expect(screen.getByText("Nessun contributo ancora")).toBeVisible();

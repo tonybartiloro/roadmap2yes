@@ -22,6 +22,9 @@ import { ReceivedSheet } from "./ReceivedSheet";
 type Section = "items" | "received";
 
 const HEADING = "text-2xl leading-8 font-semibold";
+/** Active tab: bold + bar (like the nav bar); the inactive ones are regular and muted. */
+const TAB =
+  "h-11 flex-1 md:flex-none rounded-none border-b-2 border-transparent font-normal data-[state=active]:border-primary data-[state=active]:bg-background data-[state=active]:font-bold";
 const HIDE_INACTIVE = "data-[state=inactive]:hidden lg:data-[state=inactive]:block";
 
 function Header() {
@@ -128,10 +131,10 @@ export function GiftsScreen({
         className="gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8"
       >
         <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit lg:hidden">
-          <TabsTrigger value="items" className="h-11 flex-1 md:flex-none">
+          <TabsTrigger value="items" className={TAB}>
             Lista
           </TabsTrigger>
-          <TabsTrigger value="received" className="h-11 flex-1 md:flex-none">
+          <TabsTrigger value="received" className={TAB}>
             Ricevuti
           </TabsTrigger>
         </TabsList>

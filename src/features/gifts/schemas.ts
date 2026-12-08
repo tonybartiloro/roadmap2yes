@@ -5,6 +5,7 @@ import {
   MAX_NAME,
   MAX_NOTES,
   MAX_PERSON,
+  MAX_URL,
   MAX_WHAT,
   notInFuture,
   type ItemKind,
@@ -29,6 +30,7 @@ export const MESSAGES = {
   name: "Scrivi il nome del regalo.",
   nameLong: `Il nome può avere al massimo ${MAX_NAME} caratteri.`,
   url: "Scrivi un indirizzo che inizia con http:// o https://.",
+  urlLong: `Il link può avere al massimo 2.000 caratteri.`,
   amount: "Scrivi un importo valido, come 95,50.",
   notes: `Le note possono avere al massimo ${MAX_NOTES} caratteri.`,
   promisedBy: `Il nome può avere al massimo ${MAX_PERSON} caratteri.`,
@@ -85,7 +87,8 @@ function itemFieldIssues(
   if (v.kind !== "item" && v.kind !== "fund") issue("kind", MESSAGES.kind);
   checkText(v.name, MAX_NAME, { empty: MESSAGES.name, long: MESSAGES.nameLong }, "name", issue);
   const url = trimmedOrNull(v.url);
-  if (url !== null && !isHttpUrl(url)) issue("url", MESSAGES.url);
+  if (url !== null && url.length > MAX_URL) issue("url", MESSAGES.urlLong);
+  else if (url !== null && !isHttpUrl(url)) issue("url", MESSAGES.url);
   if (v.amountCents != null && !isValidItemCents(v.amountCents)) issue("amount", MESSAGES.amount);
   checkText(v.notes, MAX_NOTES, null, "notes", issue);
 }
