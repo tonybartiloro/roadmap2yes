@@ -644,10 +644,12 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     const empty = await seedWedding({ templateTasks: false });
     await todayPinned(page, baseURL!);
     await loginAs(page, empty.wedding.founder, uniqueIp());
-    await page.emulateMedia({ colorScheme: "light" });
+    // reduced motion: axe must read the final colours, not a button halfway through its colour transition
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await setTheme(page, empty.weddingId, "giardino");
     const failures: string[] = [];
     const check = async (label: string) => {
+      await page.mouse.move(0, 0); // and not a hover state left by the last click
       const findings = await axeFindings(page);
       if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
     };
