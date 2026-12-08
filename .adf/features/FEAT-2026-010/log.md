@@ -24,3 +24,4 @@
 - Domande aperte per lo sviluppatore: D22-D26.
 - Risposte finali (2026-12-08): "si, siamo tony e jessica" (D23) → collegamento automatico per nome, regola generica senza nomi nel codice; "no tutto uno" (D24) → un solo rilascio; "il resto confermo" (D22, D25, D26). Poi "puoi gia farlo tu perche ti ho detto che siamo tony e jessica" → nessun passaggio manuale se il nome corrisponde a una sola persona.
 - Gate A (via roadmap R-06): brief con AC1-AC28, nessuna domanda aperta. Size L.
+- Correzione dello sviluppatore (2026-12-08): "non fare nulla in automatico [...] non deve essere una 'feature' dell'app.. era una cosa oneshoot". Il collegamento automatico è stato tolto. I matrimoni esistenti non ricevono sposi in automatico (AC28, BR15). Il matrimonio dello sviluppatore viene sistemato con un'operazione una tantum in produzione subito dopo la migrazione, con il suo ok in quel momento e uno script fuori dal repo.
