@@ -81,7 +81,12 @@ describe("guests data", () => {
     expect(first.guests.every((g) => g.tableId === first.tables[0]!.id)).toBe(true);
     expect(await canReadGuests(db())).toBe(true);
     expect(await canReadGuests(family as Db)).toBe(false);
-    expect(await loadGuests(family as Db)).toEqual({ guests: [], groups: [], tables: [] });
+    expect(await loadGuests(family as Db)).toEqual({
+      guests: [],
+      groups: [],
+      tables: [],
+      schemaLevel: "m2",
+    });
   });
 
   it("adds people and groups, edits them, and reads them back (AC2, AC5)", async () => {
