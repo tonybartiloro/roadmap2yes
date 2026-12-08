@@ -305,7 +305,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   await stale.getByLabel("Rispondono entro il", { exact: true }).fill(day(3));
   await stale.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(
-    stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è il /),
+    stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è (?:il |l')/),
   ).toBeVisible();
   await expect(
     card(jessica.page).getByText("Le risposte si chiudono stasera alle 23:59"),
