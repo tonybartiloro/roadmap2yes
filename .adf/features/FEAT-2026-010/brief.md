@@ -2,17 +2,17 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "Procedi con r 06" (roadmap R-06 "Sala: disposizione visuale dei tavoli") | — | L (una sola feature, sviluppatore 2026-12-08) | in discussion (D1-D21 decise il 2026-12-08; D22-D26 da confermare) |
+| "Procedi con r 06" (roadmap R-06 "Sala: disposizione visuale dei tavoli") | — | L (una feature, una PR, sviluppatore 2026-12-08) | in discussion (D1-D26 decise dallo sviluppatore il 2026-12-08) |
 
 ## Goal
 Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e posizione sono già nel database ma nessuno le usa. Con R-06 la coppia vede la sala come una mappa, anche sul telefono. Crea e sposta i tavoli e ritrova la disposizione uguale dall'altro partner. Ogni invitato ha il suo posto al tavolo, come il segnaposto vero. Il tavolo degli sposi c'è sempre, con gli sposi, che sono invitati perché pagano anche loro, e, se la coppia vuole, con i testimoni. Tutto si può fare anche da tastiera e senza trascinare. La richiesta dello sviluppatore è del 2026-11-25 (F1 di FEAT-2026-003), con le aggiunte del 2026-12-08.
 
 ## Scope
-- **In (AC1-AC27):** una feature, tre rilasci in ordine, ognuno in produzione da solo (D24):
-  1. **Sala** (AC1-AC2, AC4-AC15): vista "Sala" a ogni larghezza (D1, D2), griglia fissa (D3), forma alla creazione (D3, D4), creazione dalla mappa (D5), tavoli mai sovrapposti per mano della coppia (D9, D26), "Da posizionare" (D12), spostamento a trascinamento, da tastiera e con "Sposta", con Annulla (D10, D13, D14), stampa con le persone per tavolo (D11).
-  2. **Posti e neonati** (AC3, AC20-AC26): posti numerati, cambio e scambio di posto (D18, D20, D25), i neonati occupano un posto (D19), "Mostra nomi" (D7, D25).
-  3. **Sposi e testimoni** (AC16-AC19): tavolo degli sposi (D16), i due sposi come invitati (D22, D23), segno "Testimone" (D17).
-- **In ogni rilascio:** la sua parte di stampa (AC13), esportazione (AC14) e audit (AC27). La Guida si aggiorna a ogni rilascio: `invitati.md` (Tavoli, Presenze), `conferme-di-presenza.md` (sposi senza link), `scelte.md` (sposi nella stima). Testi e layout sono in `design.md`.
+- **In (AC1-AC28):** una feature, una sola PR e un solo rilascio (D24):
+  - **Sala** (AC1-AC2, AC4-AC15): vista "Sala" a ogni larghezza (D1, D2), griglia fissa (D3), forma alla creazione (D3, D4), creazione dalla mappa (D5), tavoli mai sovrapposti per mano della coppia (D9, D26), "Da posizionare" (D12), spostamento a trascinamento, da tastiera e con "Sposta", con Annulla (D10, D13, D14), stampa (D11).
+  - **Posti e neonati** (AC3, AC20-AC26): posti numerati, cambio e scambio di posto (D18, D20, D25), i neonati occupano un posto (D19), "Mostra nomi" (D7, D25).
+  - **Sposi e testimoni** (AC16-AC19, AC28): tavolo degli sposi (D16), i due sposi come invitati (D22), collegamento agli invitati già in lista (D23), segno "Testimone" (D17).
+- **Insieme:** stampa (AC13), esportazione (AC14) e audit (AC27). La Guida si aggiorna: `invitati.md` (Tavoli, Presenze, sposi), `conferme-di-presenza.md` (sposi senza link), `scelte.md` (sposi nella stima). Testi e layout sono in `design.md`.
 - **Out:**
   - pista, buffet, ingresso ("non servirà", sviluppatore);
   - planimetria reale, misure in scala, sala scelta dalla coppia (roadmap, D3);
@@ -25,7 +25,7 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
   - spostamenti automatici dei tavoli (D26);
   - cartoncini segnaposto, PNG/PDF generati dall'app (D11, D21);
   - posto e tavolo nel CSV;
-  - riconoscere da soli gli sposi già inseriti a mano (D23);
+  - scollegare uno sposo dopo l'Annulla (D23);
   - nuova voce nella barra.
 
 ## Users and permissions
@@ -56,7 +56,7 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
 | AC10 | Given Elenco e Sala, then mostrano sempre gli stessi tavoli, posti, conteggi e persone. Un tavolo eliminato sparisce dalla Sala, con la conferma e l'Annulla di R-03. Ripristinato (da Annulla o da "Eliminati di recente"), torna nella stessa posizione se è libera, altrimenti in "Da posizionare", e le persone tornano ai loro posti (BR11). Un tavolo eliminato per sempre non lascia traccia. |
 | AC11 | Given due partner, when uno sposta un tavolo, then l'altro vede la nuova posizione ricaricando o tornando alla Sala; vince l'ultimo spostamento, senza dialogo e senza conflitti con le modifiche (BR9). Tra due modifiche di nome, capienza o forma resta il dialogo di conflitto esistente. Spostare un tavolo eliminato nel frattempo dà "Questo tavolo non c'è più" e il tavolo sparisce dalla Sala. Tavoli che si toccano per un salvataggio contemporaneo o perché un tavolo è cresciuto restano dove sono: la Sala mostra "Il Tavolo 3 tocca il Tavolo 5: spostane uno" con "Sposta" (D26). |
 | AC12 | Given un membro con sola lettura, then vede Sala, posti, nomi, "Da posizionare" e pannelli, ma senza trascinamento, presa da tastiera, "Sposta", "Posiziona", "Cambia posto", interruttori dei testimoni né comandi di modifica. RLS resta quella di `guests`. Il database rifiuta (pgTAP): una sola coordinata; coordinate non intere o fuori dalla sala; forme non ammesse. |
-| AC13 | Given la Sala, when il partner usa "Stampa", then la stampa del browser (anche "Salva come PDF") dà un A4 orizzontale, leggibile in bianco e nero (D11, D21). Prima viene la sala intera, con nomi e numeri dei tavoli e i numeri dei posti. Poi l'elenco tavolo per tavolo e posto per posto ("1 · Mario Rossi"), con "Senza posto" in fondo a ogni tavolo. Barra e comandi non si stampano. Nel rilascio 1 l'elenco ha le persone per tavolo, senza posti. |
+| AC13 | Given la Sala, when il partner usa "Stampa", then la stampa del browser (anche "Salva come PDF") dà un A4 orizzontale, leggibile in bianco e nero (D11, D21). Prima viene la sala intera, con nomi e numeri dei tavoli e i numeri dei posti. Poi l'elenco tavolo per tavolo e posto per posto ("1 · Mario Rossi"), con "Senza posto" in fondo a ogni tavolo. Barra e comandi non si stampano. |
 | AC14 | Given "Esporta", then il JSON completo ha in più, in `guestTables`: `shape` (`round`, `rect`, `rect_v`), `posX` e `posY` (o null), `spouses` (true solo per il tavolo degli sposi), `seatWitnesses`. In `guests`: `seat` (o null), `witness` e `spouse` (`A`, `B` o null). `schemaVersion` resta 1. Il CSV degli invitati non cambia e non contiene i due sposi. |
 | AC15 | Given Sala e posti, da 320 px in su, then axe è pulito nei 12 temi, chiari e scuri, e tavoli, posti e bordo della sala hanno contrasto ≥ 3:1. Focus, tavolo preso, posto scelto, punto occupato, "Senza posto" e "Sposi" si vedono anche senza colore. Il focus non è mai coperto da barra o avvisi e la pagina non scorre in orizzontale. Ogni tavolo si sceglie con il dito anche a 320 px (lato ≥ 24 px; griglia e gradini in `design.md`, fissati al Gate B). |
 
@@ -64,9 +64,10 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
 | # | Criterion |
 |---|---|
 | AC16 | Given un matrimonio, nuovo o esistente, then c'è sempre un solo "Tavolo degli sposi", rettangolare orizzontale, primo nell'Elenco, all'inizio in "Da posizionare" (AC1). Nome, forma e posizione si cambiano. Non si elimina: c'è la frase "Il tavolo degli sposi non si elimina." e anche il database lo rifiuta. Non ha il campo Capienza: c'è un posto per ogni persona seduta (D16). |
-| AC17 | Given un matrimonio, then in Invitati ci sono sempre i due sposi con il segno "Sposi": adulti, ognuno dal lato del proprio partner, seduti al tavolo degli sposi ai posti 1 e 2 (D22).<br>**Nomi:** sono quelli dei partner in Opzioni. Se un nome manca c'è un nome provvisorio (testo in `design.md`) fino a quando si scrive; vale anche se il partner B non esiste ancora (BR12).<br>**Conteggi:** contano come tutti gli invitati nei totali, tra i "Sì" di Presenze e nella stima della location. La lista è "vuota" quando non c'è nessuno oltre agli sposi: in quel caso lo stato vuoto di Invitati e la fascia di invitati di Opzioni e della stima restano come oggi (BR13).<br>**Presenza e link:** la presenza è sempre "Sì". Non hanno link e restano fuori da "Crea link per tutti", dalla coda "Invia i link" e da "Segna presenza"; le azioni di massa li saltano e dicono quanti.<br>**Limiti:** non si eliminano, non entrano in un gruppo e non cambiano tavolo, e il posto cambia solo al loro tavolo. Preferenze alimentari e note si scrivono come per gli altri.<br>**Avviso una tantum:** la prima volta Invitati dice "Abbiamo aggiunto voi due come invitati. Se vi eravate già inseriti, eliminate quelle righe." (D23). |
+| AC17 | Given uno sposo collegato o creato (AC28), then in Invitati ha il segno "Sposi", è adulto e siede al tavolo degli sposi (posti 1 e 2 se liberi) (D22). Il lato resta quello scritto; se è vuoto diventa quello del proprio partner.<br>**Nomi:** sono quelli dei partner in Opzioni. Se un nome manca in Opzioni, resta quello della riga collegata, oppure c'è un nome provvisorio (testo in `design.md`) finché non si scrive; vale anche se il partner B non esiste ancora (BR12).<br>**Conteggi:** contano come tutti gli invitati nei totali, tra i "Sì" di Presenze e nella stima della location. La lista è "vuota" quando non c'è nessuno oltre agli sposi: in quel caso lo stato vuoto di Invitati e la fascia di invitati di Opzioni e della stima restano come oggi (BR13).<br>**Presenza e link:** la presenza è sempre "Sì". Non hanno link e restano fuori da "Crea link per tutti", dalla coda "Invia i link" e da "Segna presenza"; le azioni di massa li saltano e dicono quanti.<br>**Limiti:** non si eliminano, non entrano in un gruppo e non cambiano tavolo, e il posto cambia solo al loro tavolo. Preferenze alimentari e note si scrivono come per gli altri. |
 | AC18 | Given la scheda di una persona, when il partner spunta "Testimone", then la persona mostra il segno "Testimone" in testo. I testimoni possono essere quanti si vuole e il filtro "Testimoni" mostra solo loro. Agli sposi il segno non si mette. |
 | AC19 | Given il tavolo degli sposi, then l'interruttore "Fai sedere i testimoni qui" ha sotto una descrizione aggiornata ("3 testimoni, 1 siede altrove"; con 0: "Nessun testimone: segnalo dalla scheda di una persona.").<br>**Acceso:** quando il partner lo accende, tutti i testimoni si siedono qui; se qualcuno siede altrove l'app chiede "Sposta / Lascia dove sono". Con la scelta attiva, chi viene segnato testimone dopo si siede qui; chi non è più testimone resta dov'è.<br>**Spento:** quando lo spegne, i testimoni seduti qui passano in "Senza tavolo", con Annulla per almeno 8 secondi che rimette anche i posti (D17). |
+| AC28 | Given i matrimoni che esistono quando arriva la feature, then per ogni partner l'app cerca tra le persone vive di Invitati quella con lo stesso nome del partner in Opzioni. Il confronto ignora maiuscole e accenti e usa il nome, più il cognome solo se lo hanno tutti e due (D23).<br>**Una sola persona corrisponde:** diventa lo sposo e tiene i suoi dati: nome, lato, note, preferenze alimentari. Per rispettare AC17, esce dal suo gruppo (il link del gruppo resta agli altri), il suo link personale smette di funzionare, diventa adulta, la risposta diventa "Sì" e passa al tavolo degli sposi.<br>**Nessuna corrisponde:** lo sposo si crea nuovo.<br>**Più persone corrispondono, la stessa vale per tutti e due i partner, oppure il nome in Opzioni manca:** per quel partner non si crea nulla e i totali non salgono. Un partner con la scrittura vede in Invitati, una volta, "Indica chi sei nella lista", per scegliere la persona tra le vive o "Aggiungi come nuovo"; con "Più tardi" il messaggio torna alla visita successiva. Prima di confermare, il passo dice cosa cambia per quella persona; dopo, Annulla per almeno 8 secondi. Il membro con sola lettura non lo vede.<br>**Matrimoni creati dopo:** partono con i due sposi, senza ricerca. |
 
 ### Posti
 | # | Criterion |
@@ -95,7 +96,8 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
 | BR9 | Cambiare posizione o posto non conta come modifica del tavolo o della persona: vince l'ultimo e nessun dialogo di conflitto. Cambiare tavolo resta una modifica, come oggi. | ARC-1, ARC-20 |
 | BR10 | I neonati occupano un posto al tavolo (cambia R-03); i conteggi per categoria e i prezzi della location non cambiano. | D19 |
 | BR11 | Ripristinando una persona o un tavolo, la persona torna al suo posto se è libero, altrimenti va al primo libero, altrimenti resta "Senza posto". | D20 |
-| BR12 | I due sposi esistono per ogni matrimonio, anche senza account del partner B; il loro nome segue quello di Opzioni e si cambia solo lì. | D22, ARC-15 |
+| BR12 | Ogni partner ha al più uno sposo, anche senza account del partner B, creato o collegato con AC28. Lo sposo non si scollega dopo l'Annulla. Il nome segue quello di Opzioni e si cambia solo lì. | D22, D23, ARC-15 |
+| BR15 | L'app non crea mai uno sposo che potrebbe essere un doppione: se il nome non basta a decidere, decide la coppia (AC28). Nessun nome reale nel codice, nelle migrazioni o nel seed: la regola confronta i dati di ogni matrimonio (repo pubblico). | D23, `project.md` |
 | BR13 | Dove oggi conta "lista vuota" (stato vuoto di Invitati, fascia di invitati in Opzioni e nella stima della location), vuota vuol dire nessun invitato oltre agli sposi. | ARC-17 |
 | BR14 | Prima assegnazione dei posti a chi è già seduto: in ordine di cognome e nome, fino alla capienza; gli altri restano "Senza posto". | ARC-22 |
 
@@ -108,10 +110,10 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
   - Le regole sugli sposi valgono anche per il codice vecchio, durante il rilascio o un ritorno indietro: gli sposi non ricevono mai un link e le azioni di massa non falliscono per colpa loro.
   - Il codice nuovo su schema vecchio continua a funzionare (Invitati, Presenze, Esporta).
   - Nessuna libreria né servizio nuovo; nel seed e nei test solo dati finti.
-- **Test:** unit su griglia, spazio libero, contatto tra tavoli, grandezze, posti e scambi. pgTAP su AC12, AC26, AC27, BR9 e ARC-13. e2e per ogni rilascio:
+- **Test:** unit su griglia, spazio libero, contatto tra tavoli, grandezze, posti e scambi. pgTAP su AC12, AC26, AC27, BR9 e ARC-13. e2e:
   - Sala: crea → trascina su occupato e su libero → tastiera → "Sposta" al telefono → Annulla;
   - posti: siedi → cambia posto e scambia → riduci la capienza;
-  - testimoni al tavolo degli sposi; sposi nei conteggi e nella stima;
+  - collegamento degli sposi (una corrispondenza, nessuna, più di una, nome mancante; persona con gruppo, link, bambino) e "Aggiungi come nuovo"; testimoni al tavolo degli sposi; sposi nei conteggi e nella stima;
   - stampa (media print) ed esportazione;
   - sola lettura, axe.
   - Budget dei test: tutti i test che contano invitati o tavoli vanno aggiornati, perché il seed avrà gli sposi (ARC-22).
@@ -130,10 +132,10 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
   - ARC-22 (BR14, NFR);
   - ARC-23 (AC27, che cambia: i dati nuovi sono strutturali);
   - ARC-24 (AC20);
-  - ARC-25 come "una feature, tre rilasci" (D24), senza tagliare AC22 (D25);
+  - ARC-25 solo in parte: lo sviluppatore vuole una sola PR (D24) e AC22 resta, solo nel pannello (D25);
   - DES-13 (AC2, AC15, BR2), DES-14 (AC3), DES-15 (AC22, D25), DES-16 (AC22), DES-17 (AC20), DES-18 (AC1), DES-20 (AC8), DES-21 (AC19), DES-22 (AC7), DES-23 (AC25), DES-24 (AC13).
 - **Secondo giro, respinta:** DES-19 / QD-5, cioè spostare da solo al punto libero più vicino un tavolo che cresce. Contraddice "nulla si sposta da solo" (D12, confermata) e BR9: scriverebbe una posizione decisa su dati che possono essere vecchi. Basta un solo meccanismo, l'avviso di AC11 con "Sposta" (D26).
-- **Secondo giro, non applicato:** il taglio della regola di AC19 "chi viene segnato testimone dopo si siede qui" proposto in ARC-25. Si tiene, perché è la scelta che lo sviluppatore ha chiesto; è il primo taglio se il rilascio 3 cresce troppo.
+- **Secondo giro, non applicato:** il taglio della regola di AC19 "chi viene segnato testimone dopo si siede qui" proposto in ARC-25. Si tiene, perché è la scelta che lo sviluppatore ha chiesto; è il primo taglio se la PR cresce troppo.
 
 ## Decisions
 | # | Question | Answer | Date |
@@ -148,18 +150,18 @@ Oggi i tavoli di R-03 sono un elenco: nome, capienza, persone sedute. Forma e po
 | D8 | Due partner insieme | confermata dallo sviluppatore il 2026-12-08 ("ok"). | 2026-12-08 |
 | D9 | Sovrapposizioni | sviluppatore: "ok ma i tavoli non si possono sovrapporre". Applicata in AC5, AC6, AC8, BR4 (vedi D26). | 2026-12-08 |
 | D10-D14 | Annulla, stampa, Da posizionare, pannello, tastiera | confermate dallo sviluppatore il 2026-12-08 ("ok"). | 2026-12-08 |
-| D15 | Dividere | sviluppatore: "ok solo una feature". Nessuna voce nuova di roadmap (vedi D24 per i rilasci). | 2026-12-08 |
+| D15 | Dividere | sviluppatore: "ok solo una feature". Nessuna voce nuova di roadmap. | 2026-12-08 |
 | D16 | Tavolo degli sposi | confermata dallo sviluppatore il 2026-12-08: creato da solo, non eliminabile, capienza che si adatta. | 2026-12-08 |
 | D17 | Testimoni | confermata dallo sviluppatore il 2026-12-08: segno "Testimone", quanti si vuole; "Fai sedere i testimoni qui" sì/no. | 2026-12-08 |
 | D18 | Posti | confermata dallo sviluppatore il 2026-12-08. | 2026-12-08 |
 | D19 | Neonati | sviluppatore: "in realtà al tavolo occupano comunque un posto". Applicata in AC24, BR10. | 2026-12-08 |
 | D20 | Posti che cambiano | confermata dallo sviluppatore il 2026-12-08. | 2026-12-08 |
 | D21 | Segnaposto | confermata dallo sviluppatore il 2026-12-08: la stampa dice chi siede dove; niente cartoncini. | 2026-12-08 |
-| D22 | Gli sposi come invitati | sviluppatore: "in realtà gli sposi sono anche invitati perche pagano anche loro". Proposta: non si eliminano, siedono sempre al tavolo degli sposi, presenza sempre "Sì", senza link, fuori dal CSV (AC17). | — |
-| D23 | Sposi già inseriti a mano | proposta: un avviso una tantum in Invitati, "Se vi eravate già inseriti, eliminate quelle righe"; nessun riconoscimento automatico per nome (AC17). | — |
-| D24 | Rilasci | proposta: una sola feature con tre rilasci in ordine, ognuno in produzione da solo: 1 Sala, 2 posti e neonati, 3 sposi e testimoni. | — |
-| D25 | Nomi e trascinamento sui posti piccoli | proposta: nomi sulla mappa solo dove entrano (tablet largo e computer); persone trascinabili solo nel pannello, tra i posti dello stesso tavolo; tra tavoli e sul telefono "Cambia posto" (AC3, AC22, AC23). | — |
-| D26 | Tavolo che cresce e tocca un altro | proposta: nessuno spostamento automatico; la Sala avvisa "Il Tavolo degli sposi tocca il Tavolo 3: spostane uno" con "Sposta" (AC11, BR4). | — |
+| D22 | Gli sposi come invitati | sviluppatore: "in realtà gli sposi sono anche invitati perche pagano anche loro"; poi "il resto confermo". Confermata dallo sviluppatore il 2026-12-08: non si eliminano, siedono sempre al tavolo degli sposi, presenza sempre "Sì", senza link, fuori dal CSV (AC17). | 2026-12-08 |
+| D23 | Sposi già inseriti a mano | sviluppatore, alla domanda "Vi siete già aggiunti voi due come invitati?": "si, siamo tony e jessica". Poi: "puoi gia farlo tu perche ti ho detto che siamo tony e jessica". Confermata dallo sviluppatore il 2026-12-08 come intento: l'app collega da sola ogni sposo alla persona in lista con lo stesso nome del partner, se ce n'è una sola; altrimenti lo crea nuovo; se ce n'è più di una, sceglie la coppia (AC28, BR15). Il meccanismo è dell'architetto. | 2026-12-08 |
+| D24 | Rilasci | sviluppatore: "no tutto uno". Una PR e un rilascio. | 2026-12-08 |
+| D25 | Nomi e trascinamento sui posti piccoli | confermata dallo sviluppatore il 2026-12-08 ("il resto confermo"): nomi sulla mappa solo dove entrano; persone trascinabili solo nel pannello; tra tavoli e sul telefono "Cambia posto". | 2026-12-08 |
+| D26 | Tavolo che cresce e tocca un altro | confermata dallo sviluppatore il 2026-12-08 ("il resto confermo"): nessuno spostamento automatico, avviso con "Sposta". | 2026-12-08 |
 
 ## Open questions
-D22-D26 in attesa della risposta dello sviluppatore.
+Nessuna.
