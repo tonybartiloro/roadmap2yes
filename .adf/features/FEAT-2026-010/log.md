@@ -32,3 +32,6 @@
 - Risposta architect: accolte tutte tranne la parte di QA-4 che chiedeva di servire in CI la versione precedente dell'app (sostituita dal contratto `old-client` via HTTP). Decisioni tecniche: sovrapposizione controllata nell'app sul server, senza guardia nel database; Annulla verso un punto occupato rifiutato; lettura a 3 livelli dello schema; funzioni admin idempotenti; churn dei test in T6 con costante `SPOUSES`.
 - product-owner: brief allineato (AC20, AC28, BR16, D23) in "Allineamenti F2", senza cambiare lo scope di Gate A.
 - Domande aperte per lo sviluppatore: nessuna oltre ai punti critici di Gate B.
+- Gate B (2026-12-08): lo sviluppatore approva l'architettura ("Si"), con P2 griglia 48 × 30 fissata nel check, P6 matrimoni esistenti con il solo tavolo degli sposi, operazione una tantum solo con il suo OK al momento. Aggiornamenti dopo ogni step senza pause.
+
+## F3 costruzione — 2026-12-08
