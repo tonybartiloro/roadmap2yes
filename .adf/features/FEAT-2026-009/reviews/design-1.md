@@ -39,3 +39,13 @@ Verdetto: **approvato con 2 "should" e 4 "note"**, nessun bloccante. Ambiente: `
 | DESV-4 | Fixed: `MESSAGES.urlLong` in `schemas.ts`; both sheets use the length messages. `schemas.test.ts` added. |
 | DESV-5 | Fixed: removed the extra `px-4` on the form in both sheets (content already has `p-6`). |
 | DESV-6 | Accepted, no change. |
+
+## Re-check (designer, 2026-12-08, 360 px, light and dark, dev server stopped)
+| ID | Status | Evidence |
+|---|---|---|
+| DESV-1 | Closed | Filter on: primary background, bold 700; off: card background, 600 (measured in both themes). |
+| DESV-2 | Closed | Active tab bold 700 with 2 px primary bottom bar; inactive 400 (screenshots in both themes). |
+| DESV-3 | Closed | "Prova Zero" header shows only "Quota"; "€ 50 raccolti", no bar. |
+| DESV-4 | Closed | Giver 121 and what 81: length messages (120, 80); link over 2000: "Il link può avere al massimo 2.000 caratteri." |
+| DESV-5 | Closed | Title and fields both at x = 24 px in both sheets. |
+| DESV-6 | Accepted | No change. |
