@@ -337,9 +337,9 @@ describe("AC12, AC14: RLS through the API (partners, other wedding, family, plan
       giver: "Intruso",
       received_on: RECEIVED_ON,
     });
-    // QA-17 (finding, low): the BEFORE INSERT guard runs before the RLS check, so on a received gift
-    // an outsider gets the guard's stable code (P0001) instead of 42501. Refused either way.
-    expect(["42501", "P0001"]).toContain(intoReceived.error?.code);
+    // QA-17: the guard checks the caller's gifts write permission first: an outsider gets 42501 and
+    // learns nothing about the item (no stable business code).
+    expect(intoReceived.error?.code, intoReceived.error?.message).toBe("42501");
     const strangers = await serviceClient()
       .from("gifts_received")
       .select("id")
