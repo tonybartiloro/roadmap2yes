@@ -168,13 +168,13 @@ test("RSVP tools: the Presenze card filters, the dietary summary opens, the shee
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
-  await seedRsvpTools(w);
+  const d = await seedRsvpTools(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
   const card = page.getByTestId("presence-card").filter({ visible: true });
   await expect(card).toContainText(/9 adulti\s*·\s*2 bambini\s*·\s*1 neonato\s*·\s*11 posti/);
-  await card.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+  await card.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
   await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
     "12 di 42 persone",
   );
@@ -277,7 +277,7 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   // Segna presenza on three people, then the manual answer of one
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
-  await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
+  await page.getByRole("button", { name: /^Seleziona tutti i 5/ }).click(); // 3 people + the 2 spouses
   await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
   await page.getByRole("alertdialog").getByRole("radio", { name: "Sì" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Segna Sì" }).click();

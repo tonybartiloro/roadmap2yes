@@ -243,7 +243,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
 }) => {
   test.setTimeout(600_000);
   const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
-  await seedRsvpTools(w);
+  const d = await seedRsvpTools(w);
   await seedQueueRecipients(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.emulateMedia({ colorScheme: "dark" });
@@ -266,7 +266,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     // By role, not by test id: see the note in a11y.spec.ts (hidden streamed copy of the HTML).
     await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
     // the active toggle is the filled one: its contrast is the risky one
-    await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+    await page.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
     await page
       .getByTestId("diet-summary").filter({ visible: true })
@@ -335,7 +335,8 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
 
     await page.getByRole("button", { name: "Altro", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
-    await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
+    // 3 people plus the 2 spouses; the action skips the spouses ("2 sposi saltati")
+    await page.getByRole("button", { name: /^Seleziona tutti i 5/ }).click();
     await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
     await page.getByRole("alertdialog").getByRole("radio", { name: "No" }).click();
     await expect(page.getByText("Segno No per 2 persone.")).toBeVisible();

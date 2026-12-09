@@ -271,7 +271,7 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
       page,
     }) => {
       const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
-      await seedRsvpTools(w);
+      const d = await seedRsvpTools(w);
       await seedQueueRecipients(w, { missing: true });
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.emulateMedia({ colorScheme: scheme });
@@ -291,7 +291,7 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
         await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
         await check(`${theme} / card`);
 
-        await page.getByRole("button", { name: "Sì 12, mostra solo loro" }).click();
+        await page.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
         await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
         const panel = page.getByTestId("diet-summary").filter({ visible: true });
         await panel.getByRole("button", { name: "Vegano · 1" }).click();
@@ -367,8 +367,9 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
 
         await page.getByRole("button", { name: "Altro", exact: true }).click();
         await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
-        await page.getByRole("button", { name: /^Seleziona tutti i 3/ }).click();
-        await expect(page.getByTestId("selection-bar")).toContainText("3 selezionati");
+        // 3 people plus the 2 spouses; the action skips the spouses ("2 sposi saltati")
+        await page.getByRole("button", { name: /^Seleziona tutti i 5/ }).click();
+        await expect(page.getByTestId("selection-bar")).toContainText("5 selezionati");
         await check(`${theme} / selection bar with 4 buttons`);
         await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
         await page.getByRole("alertdialog").getByRole("radio", { name: "No" }).click();
