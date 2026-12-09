@@ -7,7 +7,7 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto il riepilogo (con **Per lato**) c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, sotto ancora, il **Riepilogo alimentare**.
 
 - Il totale è adulti + bambini + neonati. Un neonato è un bambino da 0 a 2 anni: conta nel totale e ha un conteggio suo.
-- Nel totale ci sono anche i due sposi, che pagano come gli altri invitati. Li trovi con il segno **Sposi**: vedi [Gli sposi](#gli-sposi).
+- Nel totale ci sono anche i due sposi, che pagano come gli altri invitati. Li trovi con il segno **Sposi**: vedi [Gli sposi](invitati.md#gli-sposi).
 - **Per lato** (comprimibile) mostra gli stessi quattro numeri per il partner A, il partner B, "Entrambi" e "Non indicato".
 - Le persone eliminate non si contano mai.
 - Con i filtri attivi la riga dice **12 di 42 persone**. I numeri per lato restano sempre sul totale.
@@ -44,7 +44,7 @@ Un gruppo è solo un'etichetta: non ha un capofamiglia e puoi cambiarne il nome 
 
 In Persone la lista è divisa per gruppo, con un titolo come "Famiglia Rossi · 2 adulti, 1 bambino". Le persone senza gruppo stanno in fondo, sotto "Senza gruppo". Se un gruppo è vuoto, la sezione dice "Nessuno qui: aggiungi persone".
 
-Se sulla lista ci sono solo i due sposi, per l'app la lista è ancora vuota: leggi "Ancora nessun invitato", con **Aggiungi invitato** e **Importa**. Gli sposi non contano come invitati in questo caso: vedi [Gli sposi](#gli-sposi).
+Se sulla lista ci sono solo i due sposi, per l'app la lista è ancora vuota: leggi "Ancora nessun invitato", con **Aggiungi invitato** e **Importa**. Gli sposi non contano come invitati in questo caso: vedi [Gli sposi](invitati.md#gli-sposi).
 
 ## Gli sposi
 
@@ -72,7 +72,7 @@ Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta
 La scheda **Presenze** mostra quanti hanno detto **Sì**, **No** e **In attesa**. I numeri valgono per l'intera lista, anche con i filtri attivi. Le persone eliminate non contano mai.
 
 - Toccando **Sì**, **No** o **In attesa** filtri la lista. Toccando di nuovo il filtro attivo lo togli. Lo zero è solo testo, non un pulsante.
-- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì e occupano un posto a tavolo, come tutti. Gli sposi sono nei Sì ma non hanno link: vedi [Gli sposi](#gli-sposi). Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
+- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì e occupano un posto a tavolo, come tutti. Gli sposi sono nei Sì ma non hanno link: vedi [Gli sposi](invitati.md#gli-sposi). Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
 - La riga della scadenza dice fino a quando si risponde (per esempio "Risposte aperte fino al 12 giu") o "Nessuna scadenza delle risposte". Chi può modificare la tocca per aprire **Scadenza delle risposte**; in sola lettura è solo testo. Vedi [Conferme di presenza](conferme-di-presenza.md#scadenza-delle-risposte).
 - Con l'avviso data, sotto la scheda c'è **Ho capito**: vale per entrambi i partner. Dettagli in [Conferme di presenza](conferme-di-presenza.md#avviso-data).
 - Se non hai ancora mandato nessun link, la scheda dice "Non hai ancora mandato nessun link" con **Invia i link**, che apre la coda (vedi [Conferme di presenza](conferme-di-presenza.md)). Chi ha solo il permesso di lettura vede i numeri, senza il pulsante.
@@ -123,7 +123,7 @@ Per uscire tocca **Fine**.
 
 Gli eliminati non hanno scadenza: restano in **Eliminati di recente** finché non li ripristini o li elimini definitivamente tu.
 
-Gli sposi non si eliminano: il comando non li tocca, e in Invitati la riga dice perché (vedi [Gli sposi](#gli-sposi)).
+Gli sposi non si eliminano: il comando non li tocca, e in Invitati la riga dice perché (vedi [Gli sposi](invitati.md#gli-sposi)).
 
 ## Privacy
 
