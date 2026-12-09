@@ -12,6 +12,7 @@ import {
 import { plural } from "@/components/format";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
+import { spousesSkippedText } from "@/features/rsvp/use-presence-actions";
 import type { GroupView, TableView } from "./data";
 import { MAX_SELECTION, SELECTION_TOO_LARGE } from "./schemas";
 import {
@@ -44,7 +45,10 @@ export function SelectionBar({
   onMarkPresence,
   extraActions,
   onlySpouses = false,
+  skippedSpouses = 0,
 }: {
+  /** Spouses among the selected: the assign sheets say they are left out (AC17), like Presenze. */
+  skippedSpouses?: number;
   /** Every selected person is a spouse: the actions that skip them are disabled. */
   onlySpouses?: boolean;
   selectedCount: number;
@@ -221,7 +225,9 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a gruppo</SheetTitle>
             <SheetDescription id="assign-hint">
-              {plural(selectedCount, "persona", "persone")} andranno nel gruppo scelto.
+              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno nel gruppo
+              scelto.
+              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
             </SheetDescription>
           </SheetHeader>
           <GroupPicker
@@ -252,8 +258,9 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a tavolo</SheetTitle>
             <SheetDescription id="seat-bar-hint">
-              {plural(selectedCount, "persona", "persone")} andranno al tavolo scelto. Se è pieno
-              puoi andare oltre la capienza: lo vedrai scritto.
+              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno al tavolo
+              scelto. Se è pieno puoi andare oltre la capienza: lo vedrai scritto.
+              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
             </SheetDescription>
           </SheetHeader>
           <Field label="Tavolo" error={tableError}>

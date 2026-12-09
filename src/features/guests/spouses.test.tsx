@@ -64,6 +64,7 @@ import { GuestRow } from "./GuestRow";
 import { GuestSheet } from "./GuestSheet";
 import { witnessesText, WitnessesSwitch } from "./WitnessesSwitch";
 import { useGuestActions } from "./use-guest-actions";
+import { SelectionBar } from "./SelectionBar";
 import { renderHook } from "@testing-library/react";
 
 const base: GuestView = {
@@ -369,6 +370,39 @@ describe("bulk delete / assign skip the spouses (REV-31)", () => {
     const [text, options] = await run({ changed: 0, skipped: 2 });
     expect(text).toBe("Gli sposi non si possono includere: nessuna modifica.");
     expect(options).toBeUndefined();
+  });
+
+  it("the Annulla result says the spouses it left too", async () => {
+    guestActions.undoBulkAction.mockResolvedValue({ ok: true, data: { restored: 38, skipped: 2 } });
+    const [, options] = await run({ changed: 38, skipped: 2 });
+    (options as unknown as { action: { onClick: () => void } }).action.onClick();
+    await waitFor(() =>
+      expect(vi.mocked(toast).mock.calls.at(-1)![0]).toBe(
+        "Annullato: 38 persone ripristinate, 2 sposi saltati.",
+      ),
+    );
+  });
+
+  it("the Assegna sheets say how many spouses are left out", async () => {
+    render(
+      <SelectionBar
+        selectedCount={40}
+        filteredCount={40}
+        groups={[]}
+        tables={[TABLE]}
+        skippedSpouses={2}
+        busy={false}
+        onSelectAll={vi.fn()}
+        onClear={vi.fn()}
+        onDone={vi.fn()}
+        onAssignGroup={vi.fn()}
+        onAssignTable={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Assegna a tavolo" }));
+    expect(screen.getByText(/38 persone andranno al tavolo scelto/)).toBeTruthy();
+    expect(screen.getByText(/2 sposi saltati\./)).toBeTruthy();
   });
 
   it("is unchanged without spouses", async () => {
