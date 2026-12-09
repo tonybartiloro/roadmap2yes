@@ -21,3 +21,4 @@
 - **code-1 approved**, with REV-1 and REV-2 applied: the guard folds accents, catches compounds and scans the root files. With the real names it flags only `weak-codes.ts`, which the developer decides.
 - **unit**: 2399 passed. **integration + acceptance** on the touched files: 124 passed.
 - **e2e** on the 26 touched specs: 403 passed. `email-off` 5/5 passed when rerun on a fresh port; the first run hit a stale local server. REV-3 ("Titolo") showed no collision.
+- **2026-12-09, decisione dello sviluppatore** ("sì, toglile"): via le 5 voci di `weak-codes.ts` che combinavano i nomi veri. La lista resta sopra 200 voci; con i nomi veri la guardia BR15 ora passa senza eccezioni.
