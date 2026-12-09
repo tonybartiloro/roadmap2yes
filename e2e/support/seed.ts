@@ -15,6 +15,7 @@ import {
   type TestUser,
   type TestWedding,
 } from "../../tests/support/supabase";
+import { sql } from "../../tests/acceptance/support/sql";
 
 /**
  * Seeds a COMPLETED wedding through the same RPCs the app uses (complete_onboarding with the real
@@ -402,6 +403,77 @@ export async function seatGuests(
     .update({ table_id: tableId })
     .in("id", guestIds);
   if (updated.error) throw new Error(`seed: seat guests: ${updated.error.message}`);
+}
+
+// ----------------------------------------------------------------------------------- Sala (R-06)
+
+/** Every NEW wedding has 2 spouses ("Partner 1/2" until the names are written) and the party table. */
+export { SPOUSES, existingWedding } from "../../tests/acceptance/support/sql";
+
+/**
+ * A table placed on the room grid (x 0-47, y 0-29), as the service role (setup, never the flow under
+ * test). `shape` is `round`, `rect` or `rect_v`.
+ */
+export async function addPlacedTable(
+  w: SeededWedding,
+  name: string,
+  options: {
+    capacity?: number | null;
+    x?: number | null;
+    y?: number | null;
+    shape?: "round" | "rect" | "rect_v";
+  } = {},
+): Promise<string> {
+  const inserted = await serviceClient()
+    .from("guest_tables")
+    .insert({
+      wedding_id: w.weddingId,
+      name,
+      capacity: options.capacity === undefined ? 8 : options.capacity,
+      shape: options.shape ?? "round",
+      pos_x: options.x ?? null,
+      pos_y: options.y ?? null,
+    })
+    .select("id")
+    .single();
+  if (inserted.error) throw new Error(`seed: placed table: ${inserted.error.message}`);
+  return inserted.data.id;
+}
+
+/** The id of the wedding-party table every wedding has (M2 creates it; it cannot be deleted). */
+export async function partyTableId(w: SeededWedding): Promise<string> {
+  const r = await serviceClient()
+    .from("guest_tables")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .eq("spouses", true)
+    .single();
+  if (r.error) throw new Error(`seed: party table: ${r.error.message}`);
+  return r.data.id;
+}
+
+/**
+ * A big room for the 80-table cases (BR8): 80 tables of 10 seats, the first `placed` on a 6 x 6 grid
+ * (8 per row), the others left in "Da posizionare", and 10 invented people on each of the first
+ * `seated` tables. One SQL statement each (`generate_series`), never 80 round trips.
+ */
+export async function seedBigRoom(
+  w: SeededWedding,
+  options: { tables?: number; placed?: number; seated?: number } = {},
+): Promise<void> {
+  const { tables = 80, placed = 40, seated = 40 } = options;
+  const id = w.weddingId;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("not a wedding id");
+  sql(
+    `insert into public.guest_tables (wedding_id, name, capacity, shape, pos_x, pos_y)` +
+      ` select '${id}', 'Tavolo ' || n, 10, 'round',` +
+      ` case when n <= ${placed} then ((n - 1) % 8) * 6 end,` +
+      ` case when n <= ${placed} then ((n - 1) / 8) * 6 end from generate_series(1, ${tables}) n;` +
+      ` insert into public.guests (wedding_id, first_name, last_name, category, table_id)` +
+      ` select '${id}', 'Ospite' || n, 'Finto' || ((n - 1) / 10 + 1), 'adult', t.id` +
+      ` from generate_series(1, ${seated * 10}) n` +
+      ` join public.guest_tables t on t.wedding_id = '${id}' and t.name = 'Tavolo ' || ((n - 1) / 10 + 1);`,
+  );
 }
 
 export type TestFamilyMember = { user: TestUser; client: TestClient };
