@@ -535,15 +535,14 @@ Checklist di FEAT-2026-010, una PR, taglia L. Ha **due migrazioni** in ordine: M
 
 **Operazione una tantum (T16): solo produzione, dopo `migrate` verde**
 
-Segna come sposi le due righe che la coppia ha già in lista. Non è automatica: l'app funziona anche senza (AC28). Lo script è generico (nessun nome né id) in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e usa le funzioni `private.admin_*`, senza grant. Si lancia in **una sola sessione psql interattiva** (la transazione di "Segna" resta aperta fino al commit): `\set section lookup | mark | verify | undo`, poi `\i sposi.sql`; gli id e i `previous` passano come variabili psql (`wedding`, `guest_a`, `guest_b`, `previous_a`, `previous_b`). "Segna" si ferma da sola, prima di aprire la transazione, se un nome in Opzioni è vuoto. Provato in locale su un matrimonio finto (segna, verifica tutta vera, commit, annulla, stato iniziale).
+Segna come sposi le due righe che la coppia ha già in lista. Non è automatica: l'app funziona anche senza (AC28). Lo script è generico (nessun nome né id) in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e usa le funzioni `private.admin_*`, senza grant. Si raggiunge la produzione con lo strumento `execute_sql` del MCP di Supabase: niente psql né password. Sono **tre blocchi indipendenti**, ognuno una chiamata (un solo batch, quindi nessuna transazione aperta tra una chiamata e l'altra e nessun lock che resta): Lookup, Segna+Verifica, Annulla. I segnaposto `'<<WEDDING>>'`, `'<<GUEST_A>>'`, `'<<GUEST_B>>'`, `'<<PREVIOUS_A>>'`, `'<<PREVIOUS_B>>'` si sostituiscono a mano; un segnaposto lasciato com'è fa fallire il blocco prima di scrivere. "Segna+Verifica" è atomico: se una guardia o un controllo fallisce, solleva un errore e non resta nulla. Provato in locale su un matrimonio finto (segna, controlli tutti veri, scambio A/B rifiutato, un controllo forzato che annulla tutto, annulla due volte).
 
 - [ ] **L'OK esplicito dello sviluppatore in quel momento.** Senza OK non si fa nulla.
-- [ ] **Lookup** in sola lettura: matrimonio, slot con i nomi di Opzioni, persone vive con id, gruppo, tavolo, link e risposta. **Controllare che i due nomi in Opzioni non siano vuoti** prima di segnare; se uno è vuoto, ci si ferma.
+- [ ] **Lookup** (blocco 1, sola lettura): matrimoni senza sposi, nomi di Opzioni dei due partner con il flag `STOP_partner_name_empty`, totale delle persone vive, persone vive con id, gruppo, risposta, tavolo, link e `matches_partner` (A/B se il nome coincide con quello di Opzioni). Se un nome in Opzioni è vuoto, ci si ferma.
 - [ ] Lo sviluppatore **conferma i due id e i rispettivi slot** (A e B).
-- [ ] **Segna** in un'unica transazione: `admin_mark_spouse(<id_a>, 'A', <wedding>)` e `admin_mark_spouse(<id_b>, 'B', <wedding>)`.
-- [ ] **Verifica prima del commit**: 2 sposi ai posti 1-2 del tavolo degli sposi; risposte `yes`; nessun link attivo per loro; totale delle persone vive invariato; `rsvp_status` non li elenca più tra i "da rimandare". Se qualcosa non torna: `rollback`.
-- [ ] Il valore `previous` restituito si salva in un file locale **fuori dal repo** (il repo è pubblico).
-- [ ] **Annulla**, se serve: `admin_unmark_spouse(<previous>, <wedding>)`. Le funzioni sono idempotenti.
+- [ ] **Segna+Verifica** (blocco 2). Si ferma, senza scrivere, se: nome vuoto, id uguali, il matrimonio ha già sposi, una persona non è viva o non è di quel matrimonio, il nome della persona A non coincide con quello del partner A (o B con B; un soprannome si decide a mano con lo sviluppatore). Poi segna A e B e controlla: 2 sposi (A e B) adulti ai posti 1-2 del tavolo degli sposi, risposte `yes`, nessun link attivo per loro, totale delle persone vive invariato. L'esclusione dai "da rimandare" di `rsvp_status` è per costruzione (coperta dal pgTAP, SEC-10), non un controllo del blocco.
+- [ ] **Subito**, prima di fare altro: i due `previous` restituiti si salvano in un file locale **fuori dal repo** (il repo è pubblico).
+- [ ] **Annulla**, se serve (blocco 3): incolla i due `previous` salvati. È atomico e idempotente: una seconda esecuzione risponde `unchanged`.
 
 **Controlli dello sviluppatore, dopo l'operazione una tantum**
 
