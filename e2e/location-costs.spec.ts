@@ -25,6 +25,7 @@ import {
   seedGuests,
   seedWedding,
   setEstimateNumber,
+  SPOUSES,
   type SeededWedding,
   type SeedCostItem,
 } from "./support/seed";
@@ -302,7 +303,8 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
     await page.goto("/scelte/location");
     const sheet = await openEdit(page, "Villa Rosa");
     await sheet.getByLabel("Nome", { exact: true }).first().fill("Villa Rosa Alta"); // an unsaved edit
-    await expect(sheet.getByTestId("live-total")).toContainText("per 12 persone");
+    // the estimate counts the 2 spouses (R-06): 12 seeded + 2
+    await expect(sheet.getByTestId("live-total")).toContainText(`per ${12 + SPOUSES} persone`);
 
     const open = sheet.getByRole("button", { name: /^Cambia/ });
     await open.click();
@@ -310,10 +312,11 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
     await expect(dialog.getByText("Vale per tutte le location e per Jessica.")).toBeVisible();
     // the default is marked; the lists show their own numbers
     await expect(dialog.getByTestId("source-guest_list")).toContainText(
-      "La lista invitati (11 adulti, 1 bambino, 0 neonati) (predefinita)",
+      `La lista invitati (${11 + SPOUSES} adulti, 1 bambino, 0 neonati) (predefinita)`,
     );
+    // the spouses have answered yes from the start: nobody else has
     await expect(dialog.getByTestId("source-rsvp_yes")).toContainText(
-      "Chi ha detto sì (0 adulti, 0 bambini, 0 neonati)",
+      `Chi ha detto sì (${SPOUSES} adulti, 0 bambini, 0 neonati)`,
     );
     await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
     await expect(dialog.getByText("Quante persone pensi di invitare?")).toBeVisible();
@@ -370,12 +373,12 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
     await setEstimateNumber(w, { source: "guest_list" });
     await addLocation(w, "Villa Rosa", { prices: { adult: 9500 }, costItems: ROSA_COSTS });
     await page.goto("/scelte/location");
-    await expect(card(page, "Villa Rosa")).toContainText("per 10 persone");
+    await expect(card(page, "Villa Rosa")).toContainText(`per ${10 + SPOUSES} persone`);
     await expect(card(page, "Villa Rosa")).toContainText("dalla lista invitati");
     await seedGuests(w, 2);
     await addGuest(w, { firstName: "Tolto", lastName: "Via", deleted: true });
     await page.reload();
-    await expect(card(page, "Villa Rosa")).toContainText("per 12 persone"); // the deleted one is not counted
+    await expect(card(page, "Villa Rosa")).toContainText(`per ${12 + SPOUSES} persone`); // the deleted one is not counted
     const row = await serviceClient()
       .from("location_estimates")
       .select("source,manual_adults")
