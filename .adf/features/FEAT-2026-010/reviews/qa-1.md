@@ -32,6 +32,7 @@ T12b (e2e churn), found while updating the old specs. Tests kept, left failing o
   counts the spouses (their automatic "yes" has `answered_at` at creation, always before the date):
   `dateNoticeCount` (src/features/rsvp/view.ts:435) does not skip them. Repro: new wedding, 2 guests answer,
   choose the date: the notice says 4, expected 2; with no guest answers it would still say 2 for people who
-  have no link to resend. Test: `rsvp.couple.spec.ts` "the date notice" (mobile and desktop).
+  have no link to resend. Tests: `rsvp.couple.spec.ts` "the date notice" (mobile and desktop) and
+  `cross-browser.spec.ts` "RSVP PR2" (webkit-smoke).
 - Observation (not a bug): after "Segna presenza" on a selection with spouses, the dialog says "2 sposi
   saltati." but the result toast does not (the spouses never reach the server); test asserts the dialog.
