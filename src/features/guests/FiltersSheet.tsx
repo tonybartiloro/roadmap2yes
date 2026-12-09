@@ -132,6 +132,13 @@ export function FilterChips({
       clear: () => onChange({ ...filters, tableId: null }),
     });
   }
+  if (filters.witnesses) {
+    chips.push({
+      key: "witnesses",
+      label: "Testimoni",
+      clear: () => onChange({ ...filters, witnesses: false }),
+    });
+  }
   if (filters.presence !== null) {
     chips.push({
       key: "presence",
@@ -221,6 +228,7 @@ export function FiltersSheet({
   const dietId = useId();
   const groupId = useId();
   const tableId = useId();
+  const witnessId = useId();
   const active = activeFilterCount(filters, rsvp);
   const sides: { value: SideKey; label: string }[] = [
     { value: "A", label: partners.a },
@@ -315,6 +323,16 @@ export function FiltersSheet({
               </NativeSelect>
             </div>
           ) : null}
+          <div className="flex min-h-11 items-center gap-3">
+            <Checkbox
+              id={witnessId}
+              checked={filters.witnesses}
+              onCheckedChange={(checked) => onChange({ ...filters, witnesses: checked === true })}
+            />
+            <Label htmlFor={witnessId} className="flex-1 py-2 text-base font-normal">
+              Testimoni
+            </Label>
+          </div>
           {rsvp ? (
             <>
               <h3 className="text-base font-semibold">Risposte</h3>

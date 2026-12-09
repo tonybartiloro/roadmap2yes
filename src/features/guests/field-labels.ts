@@ -20,11 +20,20 @@ export const GUEST_FIELD_LABELS: FieldLabels = {
   notes: "Note",
   groupId: "Gruppo",
   tableId: "Tavolo",
+  witness: "Testimone",
 };
 
 export const GROUP_FIELD_LABELS: FieldLabels = { name: "Nome" };
 
-export const TABLE_FIELD_LABELS: FieldLabels = { name: "Nome", capacity: "Posti" };
+/** The position and the seats never conflict (BR9): only name, capacity and shape are listed. */
+export const TABLE_FIELD_LABELS: FieldLabels = { name: "Nome", capacity: "Posti", shape: "Forma" };
+
+/** Italian name of a table shape (the radio of the form, the conflict dialog, the card). */
+export const SHAPE_LABELS: Readonly<Record<string, string>> = {
+  round: "Rotondo",
+  rect: "Rettangolare orizzontale",
+  rect_v: "Rettangolare verticale",
+};
 
 /** What the formatter needs to turn stored values into words (ids into names, A/B into partners). */
 export interface ConflictContext {
@@ -53,6 +62,7 @@ export function formatConflictValue(
     if (value === "both") return "Entrambi";
     return value === "A" ? (context?.partnerA ?? "A") : (context?.partnerB ?? "B");
   }
+  if (field === "shape") return SHAPE_LABELS[String(value)] ?? String(value);
   if (field === "groupId") return context?.groups.get(String(value)) ?? "Un gruppo";
   if (field === "tableId") return context?.tables.get(String(value)) ?? "Un tavolo";
   if (typeof value === "boolean") return value ? "Sì" : "No";

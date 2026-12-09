@@ -1,6 +1,7 @@
 import { toCsv } from "../export/csv";
 import { DIET_OPTIONS } from "./diet";
 import { normalizeText } from "./normalize";
+import { guestsBesidesSpouses } from "./spouses";
 import type { Guest, GuestCategory, GuestGroup } from "./types";
 
 /**
@@ -93,7 +94,7 @@ export function usableSideNames(partners: PartnerNames): { a: string | null; b: 
 }
 
 /**
- * All LIVE guests, whatever filters the screen has, never the deleted ones. A guest in a deleted
+ * All LIVE guests except the spouses, whatever filters the screen has, never the deleted ones. A guest in a deleted
  * group is written without a group ("Senza gruppo"). Order is the order given.
  * With `rsvp` (guest id to answer) two columns follow; without it the file stays at 8 columns.
  */
@@ -111,18 +112,17 @@ export function guestsToCsv(
     if (guest.side === "B") return names.b ?? "B";
     return "";
   };
-  const rows = guests
-    .filter((guest) => !guest.deletedAt)
-    .map((guest) => [
-      guest.firstName,
-      guest.lastName,
-      CATEGORY_WORDS[guest.category],
-      side(guest),
-      guest.groupId ? (liveGroups.get(guest.groupId) ?? null) : null,
-      guest.phone,
-      guest.email,
-      guest.notes,
-      ...(rsvp ? [presenceCell(rsvp.get(guest.id)), dietCell(rsvp.get(guest.id))] : []),
-    ]);
+  // The spouses are not in the file (AC14, AC17): they exist from the start and are not "invited".
+  const rows = guestsBesidesSpouses(guests).map((guest) => [
+    guest.firstName,
+    guest.lastName,
+    CATEGORY_WORDS[guest.category],
+    side(guest),
+    guest.groupId ? (liveGroups.get(guest.groupId) ?? null) : null,
+    guest.phone,
+    guest.email,
+    guest.notes,
+    ...(rsvp ? [presenceCell(rsvp.get(guest.id)), dietCell(rsvp.get(guest.id))] : []),
+  ]);
   return toCsv(rsvp ? [...GUEST_CSV_COLUMNS, ...RSVP_CSV_COLUMNS] : GUEST_CSV_COLUMNS, rows);
 }

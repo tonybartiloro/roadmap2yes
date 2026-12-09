@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/cron/daily/route";
+import { romeDay } from "./support/dates";
 import {
   addPartnerB,
   createWedding,
@@ -34,12 +35,8 @@ import {
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 const SECRET = "qa-cron-secret-0123456789";
-const today = new Date().toISOString().slice(0, 10);
-const plus = (days: number): string => {
-  const d = new Date(`${today}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
+// the job plans by the Europe/Rome calendar day, not the UTC one (they differ 00:00-02:00 Rome)
+const plus = romeDay;
 
 beforeEach(() => {
   const stack = stackEnv();

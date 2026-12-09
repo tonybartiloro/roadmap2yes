@@ -91,6 +91,12 @@ describe("recipientsOf", () => {
     );
     expect(out.map((r) => [r.kind, r.id])).toEqual([["guest", "a"]]);
   });
+  it("the spouses are nobody's recipient: no link, not in the queue (AC17)", () => {
+    const spouse = { ...guest("s", null), spouse: "A" } as GuestView;
+    const out = recipientsOf([spouse, guest("a", null)], []);
+    expect(out.map((r) => r.id)).toEqual(["a"]);
+    expect(createAllTargets(out, snap(), NOW).recipients.map((r) => r.id)).toEqual(["a"]);
+  });
   it("treats a group without rsvpMode as together", () => {
     const g = { id: "g1", name: "G", deletedAt: null, version: 1 } as GroupView;
     expect(recipientsOf([guest("a", "g1")], [g])[0]).toMatchObject({ kind: "group" });
@@ -364,6 +370,24 @@ describe("dateNoticeCount (AC14, BR9)", () => {
     expect(
       dateNoticeCount({ responses, dateChosenAt: CHOSEN, dateNoticeDismissedFor: null }, guests),
     ).toBe(2);
+  });
+  it("QA-F3: the spouses' automatic Sì is not counted: they have no link to resend", () => {
+    const spouses = [
+      { ...guest("s1", null), spouse: "A" },
+      { ...guest("s2", null), spouse: "B" },
+    ] as GuestView[];
+    const early = [
+      resp("s1", "2027-01-01T10:00:00+00:00"),
+      resp("s2", "2027-01-01T10:00:00+00:00"),
+    ];
+    const snapshot = { dateChosenAt: CHOSEN, dateNoticeDismissedFor: null };
+    expect(
+      dateNoticeCount({ responses: [...responses, ...early], ...snapshot }, [
+        ...guests,
+        ...spouses,
+      ]),
+    ).toBe(2);
+    expect(dateNoticeCount({ responses: early, ...snapshot }, spouses)).toBe(0);
   });
   it("is 0 without a taken date, after 'Ho capito' for this date, and on old data", () => {
     expect(dateNoticeCount({ responses, dateChosenAt: null }, guests)).toBe(0);

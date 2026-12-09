@@ -15,6 +15,7 @@ import {
   type TestUser,
   type TestWedding,
 } from "../../tests/support/supabase";
+import { sql } from "../../tests/acceptance/support/sql";
 
 /**
  * Seeds a COMPLETED wedding through the same RPCs the app uses (complete_onboarding with the real
@@ -276,10 +277,13 @@ export async function seedGuests(
   options: { groupId?: string } = {},
 ): Promise<SeededGuests> {
   const db = w.wedding.founderClient;
+  // the numbering (names, type pattern) goes on after the invited people: the 2 spouses of a new
+  // wedding (R-06) do not take a number, so "Prova1" is still the first person added
   const existing = await db
     .from("guests")
     .select("id", { count: "exact", head: true })
-    .eq("wedding_id", w.weddingId);
+    .eq("wedding_id", w.weddingId)
+    .is("spouse", null);
   if (existing.error) throw new Error(`seed: guests count: ${existing.error.message}`);
   const first = (existing.count ?? 0) + 1;
   const rows = Array.from({ length: count }, (_, i) => {
@@ -402,6 +406,77 @@ export async function seatGuests(
     .update({ table_id: tableId })
     .in("id", guestIds);
   if (updated.error) throw new Error(`seed: seat guests: ${updated.error.message}`);
+}
+
+// ----------------------------------------------------------------------------------- Sala (R-06)
+
+/** Every NEW wedding has 2 spouses ("Partner 1/2" until the names are written) and the party table. */
+export { SPOUSES, existingWedding } from "../../tests/acceptance/support/sql";
+
+/**
+ * A table placed on the room grid (x 0-47, y 0-29), as the service role (setup, never the flow under
+ * test). `shape` is `round`, `rect` or `rect_v`.
+ */
+export async function addPlacedTable(
+  w: SeededWedding,
+  name: string,
+  options: {
+    capacity?: number | null;
+    x?: number | null;
+    y?: number | null;
+    shape?: "round" | "rect" | "rect_v";
+  } = {},
+): Promise<string> {
+  const inserted = await serviceClient()
+    .from("guest_tables")
+    .insert({
+      wedding_id: w.weddingId,
+      name,
+      capacity: options.capacity === undefined ? 8 : options.capacity,
+      shape: options.shape ?? "round",
+      pos_x: options.x ?? null,
+      pos_y: options.y ?? null,
+    })
+    .select("id")
+    .single();
+  if (inserted.error) throw new Error(`seed: placed table: ${inserted.error.message}`);
+  return inserted.data.id;
+}
+
+/** The id of the wedding-party table every wedding has (M2 creates it; it cannot be deleted). */
+export async function partyTableId(w: SeededWedding): Promise<string> {
+  const r = await serviceClient()
+    .from("guest_tables")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .eq("spouses", true)
+    .single();
+  if (r.error) throw new Error(`seed: party table: ${r.error.message}`);
+  return r.data.id;
+}
+
+/**
+ * A big room for the 80-table cases (BR8): 80 tables of 10 seats, the first `placed` on a 6 x 6 grid
+ * (8 per row), the others left in "Da posizionare", and 10 invented people on each of the first
+ * `seated` tables. One SQL statement each (`generate_series`), never 80 round trips.
+ */
+export async function seedBigRoom(
+  w: SeededWedding,
+  options: { tables?: number; placed?: number; seated?: number } = {},
+): Promise<void> {
+  const { tables = 80, placed = 40, seated = 40 } = options;
+  const id = w.weddingId;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("not a wedding id");
+  sql(
+    `insert into public.guest_tables (wedding_id, name, capacity, shape, pos_x, pos_y)` +
+      ` select '${id}', 'Tavolo ' || n, 10, 'round',` +
+      ` case when n <= ${placed} then ((n - 1) % 8) * 6 end,` +
+      ` case when n <= ${placed} then ((n - 1) / 8) * 6 end from generate_series(1, ${tables}) n;` +
+      ` insert into public.guests (wedding_id, first_name, last_name, category, table_id)` +
+      ` select '${id}', 'Ospite' || n, 'Finto' || ((n - 1) / 10 + 1), 'adult', t.id` +
+      ` from generate_series(1, ${seated * 10}) n` +
+      ` join public.guest_tables t on t.wedding_id = '${id}' and t.name = 'Tavolo ' || ((n - 1) / 10 + 1);`,
+  );
 }
 
 export type TestFamilyMember = { user: TestUser; client: TestClient };
@@ -536,24 +611,24 @@ export type SeededRsvpTools = {
   groupIds: string[];
   /** two people with no link (adults) */
   looseIds: string[];
-  /** the numbers the Presenze card must show */
+  /** the numbers the Presenze card must show: the 42 people below plus the 2 spouses (R-06), always "Sì" */
   counts: {
-    total: 42;
-    yes: 12;
+    total: 44;
+    yes: 14;
     no: 5;
     pending: 25;
-    yesAdults: 9;
+    yesAdults: 11;
     yesChildren: 2;
     yesInfants: 1;
-    seats: 11;
+    seats: 14; // infants take a seat now (R-06): 11 + 2 + 1
   };
   /** people with a preference among the "yes" (diet or note) */
   withPrefs: 4;
 };
 
 /**
- * The dataset of the R-07 tools: 42 live people, 12 "Sì" (9 adults, 2 children, 1 infant), 5 "No",
- * 25 "In attesa". 40 of them are the group "Famiglia Esempio" with ONE shared group link and the
+ * The dataset of the R-07 tools: 42 live people added here, 12 "Sì" (9 adults, 2 children, 1 infant),
+ * 5 "No", 25 "In attesa"; with the 2 spouses of a new wedding the list has 44 and the "Sì" are 14. 40 of them are the group "Famiglia Esempio" with ONE shared group link and the
  * answers; 2 loose adults have no link. Preferences among the "yes": Prova1 vegetarian, Prova2 vegan +
  * a note with the canary, Prova3 a note only, Prova25 (the infant) lactose-free; Prova4 has none.
  * Category pattern of `seedGuests`: n % 25 = 0 infant, n % 10 = 0 child, else adult.
@@ -584,14 +659,14 @@ export async function seedRsvpTools(w: SeededWedding): Promise<SeededRsvpTools> 
     groupIds,
     looseIds,
     counts: {
-      total: 42,
-      yes: 12,
+      total: 44,
+      yes: 14,
       no: 5,
       pending: 25,
-      yesAdults: 9,
+      yesAdults: 11,
       yesChildren: 2,
       yesInfants: 1,
-      seats: 11,
+      seats: 14,
     },
     withPrefs: 4,
   };
@@ -635,15 +710,42 @@ export async function coupleAnswer(
   if (set.error) throw new Error(`seed: couple answer: ${set.error.message}`);
 }
 
-/** The stored answers of a wedding by person, as the DB keeps them (for before/after comparisons). */
+/**
+ * The stored answers of the INVITED people of a wedding, as the DB keeps them (for before/after
+ * comparisons). The 2 spouses every new wedding has (R-06) answer "yes" from the start, written by
+ * the system and never changed by the flows under test: `storedSpouseAnswers` reads those.
+ */
 export async function storedAnswers(w: SeededWedding) {
+  const spouses = await spouseIdsOf(w);
   const rows = await serviceClient()
     .from("rsvp_responses")
     .select("id,status,diet,diet_note,source,answered_at,updated_at")
     .eq("wedding_id", w.weddingId)
     .order("id");
   if (rows.error) throw new Error(`seed: answers: ${rows.error.message}`);
-  return rows.data;
+  return rows.data.filter((r) => !spouses.includes(r.id));
+}
+
+/** The answers of the spouses of a wedding (same shape as `storedAnswers`). */
+export async function storedSpouseAnswers(w: SeededWedding) {
+  const spouses = await spouseIdsOf(w);
+  const rows = await serviceClient()
+    .from("rsvp_responses")
+    .select("id,status,diet,diet_note,source,answered_at,updated_at")
+    .eq("wedding_id", w.weddingId)
+    .order("id");
+  if (rows.error) throw new Error(`seed: spouse answers: ${rows.error.message}`);
+  return rows.data.filter((r) => spouses.includes(r.id));
+}
+
+async function spouseIdsOf(w: SeededWedding): Promise<string[]> {
+  const spouses = await serviceClient()
+    .from("guests")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .not("spouse", "is", null);
+  if (spouses.error) throw new Error(`seed: spouses: ${spouses.error.message}`);
+  return spouses.data.map((g) => g.id);
 }
 
 /** The e2e clock at (about) midday in Rome of `day`: a test that reads "today" pins to it (REV-86). */

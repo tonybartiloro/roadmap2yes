@@ -3,7 +3,7 @@ id: FEAT-2026-009
 title: "Lista nozze"
 type: feature
 size: M
-phase: F5
+phase: done
 branch: feature/FEAT-2026-009-lista-nozze
 ticket: ""
 roadmap: R-05
@@ -14,10 +14,10 @@ gates:
   b_plan: "approved 2026-12-05 by tonybartiloro"
   c_production: "approved 2026-12-08 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-08"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/14"
   brief: ""
   plan: ""
   docs_functional: docs/functional/lista-nozze.md

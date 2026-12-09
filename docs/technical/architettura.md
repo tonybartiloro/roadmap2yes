@@ -163,6 +163,23 @@ Compatibilità nei due sensi (ARC-1):
 - **Codice vecchio su schema nuovo.** `cost_cents` resta leggibile e scrivibile, le colonne nuove hanno un default, `budget_items` è letto con `select *` e inserito senza collegamento. Un rollback dell'app mostra i costi che c'erano prima. Lo schema non torna indietro.
 - **Rilascio.** Migrazione e deploy partono insieme al merge. Nei minuti di differenza valgono le regole sopra.
 
+## Sala, posti e sposi (FEAT-2026-010)
+
+Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md). Niente librerie nuove: il trascinamento usa i pointer events, la stampa è solo CSS.
+
+- **Dove sta il codice.**
+  - Dominio puro in `src/domain/guests/`: `room.ts` (griglia 48 × 30, ingombri, primo spazio libero, `touchingPairs`, `canDrop`), `seats.ts` (capienza, posti, "Senza posto"), `seating.ts` (neonati con posto), `spouses.ts` (`isEmptyList`, BR13). Test unitari accanto a ogni file.
+  - Interfaccia in `src/features/guests/`: `RoomView` (vista e URL `?vista=sala`), `RoomMap`, `MapTable`, `MoveBar`, `UnplacedList`, `TouchBanner`, `RoomPrint`, `TableSheet`, `SeatList`, `ChangeSeatDialog`, `WitnessesSwitch`, `GuestSheet`.
+- **Sovrapposizioni controllate dall'app.** Ogni azione di posizione (sposta, posiziona, posiziona tutti, crea, Annulla, ripristino) rilegge sul server i tavoli vivi del matrimonio e applica `canDrop`. Un punto occupato è rifiutato con `spot_taken`. Il database non controlla le sovrapposizioni. Restano due casi, la corsa tra due partner e un tavolo che cresce: non si impediscono, e l'avviso di "tavoli che si toccano" (`touchingPairs`) li segnala. Nessuno spostamento automatico.
+- **Ritento sul deadlock.** Il database può rispondere `40P01` in rari ordini incrociati di lock (persona → tavolo contro tavolo → persone). `retryDeadlock` in `src/features/guests/data.ts` riprova la scrittura una sola volta: la transazione precedente è stata annullata per intero, quindi il nuovo tentativo è sicuro. Un secondo `40P01` diventa l'errore `busy`.
+- **Lettura a tre livelli dello schema.** `loadGuests` prova le colonne di M2 (`m2`), poi quelle di M1 (`m1`), poi quelle di R-03 (`r03`), e restituisce `schemaLevel`. Solo l'errore `42703` (colonna mancante) fa passare al livello successivo; un altro errore di sonda è un errore di caricamento. Il client scrive una colonna nuova solo se il livello la prevede e solo se il valore cambia.
+  - Sotto `m2` la Sala mostra "Sala non ancora pronta".
+  - Il codice vecchio sullo schema nuovo non conosce gli sposi: le regole stanno nel database, e il contratto `old-client` le prova via HTTP (To be confirmed: ancora in lavorazione con i test di QA, vedi la sezione di test).
+- **Stati di sola lettura.** `canWrite` arriva dal server. Senza permesso di scrittura la sala non ha trascinamento, tastiera, "Sposta", "Posiziona", "Cambia posto" né interruttori.
+- **Vista nell'URL.** `?vista=sala` apre Invitati sulla scheda Tavoli con la Sala. Con `history.pushState`, ricaricando e con Indietro si resta sulla vista. Un valore non valido mostra l'Elenco.
+- **Stampa.** `window.print()` con CSS `@media print` (A4 orizzontale, bianco e nero). Barra, pulsanti e vista sono `print:hidden`.
+- **Stato in locale.** "Mostra nomi" sta in `localStorage`, e non entra nel database.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -188,3 +205,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |
 | 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
 | 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open |
+| 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS |

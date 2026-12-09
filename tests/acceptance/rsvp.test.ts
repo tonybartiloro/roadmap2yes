@@ -28,7 +28,8 @@ import {
   type Reply,
   type TestLink,
 } from "./support/rsvp";
-import { sql } from "./support/sql";
+import { romeDay } from "./support/dates";
+import { SPOUSES, sql } from "./support/sql";
 
 /**
  * QA T10: the public RSVP edge over HTTP, on the BUILT app (`next start` on its own port, no
@@ -56,8 +57,7 @@ if (process.env["HEADERS_REQUIRED"] === "1" && !APP_BUILT) {
 const THEME = APPROVED_THEME_IDS.find((id) => id !== DEFAULT_THEME_ID)!;
 const NEUTRAL_BYTES = Buffer.from(neutralHtml());
 const NOTE = "senza-arachidi-QA-NOTE-7731";
-const day = (offset: number): string =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const day = romeDay;
 
 type Open = { name: string; token: string };
 
@@ -345,7 +345,7 @@ describe.skipIf(!APP_BUILT)("RSVP public edge (built app)", () => {
       ]);
       expect(answered.data).toMatchObject({ ok: true });
       const before = fingerprint(themed.weddingId);
-      expect(before).toContain("responses|1|");
+      expect(before).toContain(`responses|${1 + SPOUSES}|`); // the answer above and the spouses'
       for (const token of [live.token, ...dead.map((d) => d.token), "abc"]) {
         await open(token, { ip: ip() });
       }
@@ -449,7 +449,8 @@ describe("PostgREST gives the public no way to the RSVP internals (AC14, AC10)",
   {
     const args = () => ({ p_token_hash: live.hash, p_ip_key: undefined });
     const someone = async () =>
-      (await themed.founderClient.from("guests").select("id").limit(1)).data![0]!.id;
+      // a guest, never one of the spouses (M2): they are born with an answer
+      (await themed.founderClient.from("guests").select("id").is("spouse", null).limit(1)).data![0]!.id;
 
     it.each(["rsvp_gate", "rsvp_page"] as const)(
       "%s: refused for anon and for a signed-in user",

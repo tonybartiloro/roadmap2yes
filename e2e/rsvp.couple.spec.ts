@@ -35,6 +35,7 @@ import {
   seedWedding,
   setDeadlineOf,
   storedAnswers,
+  storedSpouseAnswers,
   submitRsvp,
   type SeededWedding,
 } from "./support/seed";
@@ -223,9 +224,10 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
   expect(before).toHaveLength(4);
 
   await openMenu(page, "Seleziona");
-  await page.getByRole("button", { name: "Seleziona tutti i 7", exact: true }).click();
+  // the list holds the 7 people plus the 2 spouses; "tutti" selects all 9, the action skips the spouses
+  await page.getByRole("button", { name: "Seleziona tutti i 9", exact: true }).click();
   const bar = page.getByTestId("selection-bar");
-  await expect(bar).toContainText("7 selezionati");
+  await expect(bar).toContainText("9 selezionati");
   await expect(bar.getByRole("button", { name: "Segna presenza" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Assegna…" })).toBeVisible();
   await bar.getByRole("button", { name: "Segna presenza" }).click();
@@ -239,8 +241,10 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
   await expect(mark.getByText("3 avevano già risposto, 2 dall'invitato.")).toBeVisible();
   await expect(mark.getByText("2 preferenze verranno cancellate.")).toBeVisible();
   await expect(mark.getByText("1 ha già detto No: resta come è.")).toBeVisible();
+  await expect(mark.getByText("2 sposi saltati.")).toBeVisible();
   await mark.getByRole("button", { name: "Segna No" }).click();
   await expect(alertDialog(page)).toHaveCount(0);
+  // (the dialog said "2 sposi saltati"; the spouses never reach the server, so the outcome has none)
   const done = toasts(page).getByText("6 persone segnate No. 1 era già No, non toccata.");
   await expect(done).toBeVisible();
   await expect
@@ -259,7 +263,7 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
 
   // "In attesa" removes the answers; the undo recreates them
   await openMenu(page, "Seleziona");
-  await page.getByRole("button", { name: "Seleziona tutti i 7", exact: true }).click();
+  await page.getByRole("button", { name: "Seleziona tutti i 9", exact: true }).click();
   await bar.getByRole("button", { name: "Segna presenza" }).click();
   await alertDialog(page).getByRole("radio", { name: "In attesa" }).click();
   await expect(alertDialog(page).getByText("Tolgo la risposta a 4 persone.")).toBeVisible();
@@ -268,6 +272,11 @@ test("'Segna presenza': the consequences with real numbers, the true outcome in 
   await expect.poll(async () => (await storedAnswers(w)).length).toBe(0);
   await toasts(page).getByRole("button", { name: "Annulla" }).click();
   await expect.poll(async () => strip(await storedAnswers(w))).toEqual(strip(before));
+  // the spouses were skipped by every step: their answers are still the 2 starting "yes"
+  expect((await storedSpouseAnswers(w)).map((r) => [r.status, r.source])).toEqual([
+    ["yes", "couple"],
+    ["yes", "couple"],
+  ]);
 });
 
 test("the deadline 'today': both partners read 'stasera alle 23:59' in the card and in the link sheet; a past date is refused; a stale sheet is told; it can be removed (AC9)", async ({

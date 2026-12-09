@@ -29,6 +29,7 @@ import {
   type TestPartnerB,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES } from "../acceptance/support/sql";
 
 /**
  * T4: the guests data layer against the local stack, with the users' own clients (RLS is the only
@@ -69,10 +70,23 @@ describe("guests data", () => {
   }, 60_000);
 
   it("reads nothing at first, and knows who may read", async () => {
-    expect(await loadGuests(db())).toEqual({ guests: [], groups: [], tables: [] });
+    // M2: a new wedding starts with its 2 spouses and the wedding-party table, nothing else
+    const first = await loadGuests(db());
+    expect(first.groups).toEqual([]);
+    expect(first.guests).toHaveLength(SPOUSES);
+    expect(first.guests.map((g) => g.firstName).sort()).toEqual(["Partner 1", "Partner 2"]);
+    expect(first.guests.map((g) => g.side).sort()).toEqual(["A", "B"]);
+    expect(first.guests.every((g) => g.category === "adult" && g.groupId === null)).toBe(true);
+    expect(first.tables).toMatchObject([{ name: "Tavolo degli sposi", deletedAt: null }]);
+    expect(first.guests.every((g) => g.tableId === first.tables[0]!.id)).toBe(true);
     expect(await canReadGuests(db())).toBe(true);
     expect(await canReadGuests(family as Db)).toBe(false);
-    expect(await loadGuests(family as Db)).toEqual({ guests: [], groups: [], tables: [] });
+    expect(await loadGuests(family as Db)).toEqual({
+      guests: [],
+      groups: [],
+      tables: [],
+      schemaLevel: "m2",
+    });
   });
 
   it("adds people and groups, edits them, and reads them back (AC2, AC5)", async () => {
@@ -82,7 +96,9 @@ describe("guests data", () => {
     expect(snapshot.groups).toMatchObject([
       { name: "Famiglia Rossi", deletedAt: null, version: 1 },
     ]);
-    expect(snapshot.guests).toMatchObject([
+    // the new person plus the spouses of M2
+    expect(snapshot.guests).toHaveLength(1 + SPOUSES);
+    expect(snapshot.guests.filter((g) => g.id === guest.guestId)).toMatchObject([
       {
         id: guest.guestId,
         firstName: "Mario",
@@ -268,7 +284,8 @@ describe("guests data", () => {
     snapshot = await loadGuests(db());
     expect(snapshot.guests.every((g) => g.deletedAt === null)).toBe(true);
     expect(snapshot.groups.every((g) => g.deletedAt === null)).toBe(true);
-    expect(snapshot.tables).toEqual([]);
+    // the wedding-party table is never deleted (M2), so it is the only one left
+    expect(snapshot.tables).toMatchObject([{ name: "Tavolo degli sposi", deletedAt: null }]);
     expect(await emptyDeleted(family as Db, { scope: "all" })).toMatchObject({
       ok: true,
       data: { guests: 0, groups: 0, tables: 0 },

@@ -4,6 +4,7 @@ begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
 select plan(72);
 
+select tests.spouses() as spouses \gset
 select * from tests.make_wedding('gr1') \gset w1_
 select * from tests.make_wedding('gr2') \gset w2_
 select tests.make_user('gr.stranger@example.test') as stranger \gset
@@ -94,7 +95,7 @@ select throws_ok(format($$insert into public.guests (wedding_id, first_name) val
 
 select tests.login(:'w2_founder'::uuid);
 select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid), 0, 'other wedding: sees no guest of W1');
-select is((select count(*)::int from public.guests), 1, 'other wedding: sees its own guest only');
+select is((select count(*)::int from public.guests), 1 + :spouses, 'other wedding: sees its own guest and its spouses only');
 select throws_ok(format($$insert into public.guests (wedding_id, first_name) values (%L, 'X')$$, :'w1_wedding'::uuid),
   '42501', null, 'other wedding: cannot insert into W1');
 select throws_ok(format($$insert into public.guests (wedding_id, first_name, group_id) values (%L, 'X', 'a0000000-0000-4000-8000-000000000001')$$, :'w2_wedding'::uuid),
@@ -108,9 +109,9 @@ select is(:ow_u_n::int + :ow_d_n::int, 0, 'other wedding: UPDATE and DELETE (eve
 
 -- ===== partner: write yes, hard DELETE only on soft-deleted rows ====================================
 select tests.login(:'w1_founder'::uuid);
-select is((select count(*)::int from public.guests), 3, 'partner sees the 3 guests of W1 (deleted ones included)');
+select is((select count(*)::int from public.guests), 3 + :spouses, 'partner sees the 3 guests of W1 and its spouses (deleted ones included)');
 select lives_ok(format($$insert into public.guest_groups (wedding_id, name) values (%L, 'Nuovo')$$, :'w1_wedding'::uuid), 'partner inserts a group');
-select lives_ok(format($$insert into public.guest_tables (wedding_id, name, capacity, shape, pos_x, pos_y) values (%L, 'Nuovo', 10, 'rect', 1.5, 2.5)$$, :'w1_wedding'::uuid), 'partner inserts a table with shape and position');
+select lives_ok(format($$insert into public.guest_tables (wedding_id, name, capacity, shape, pos_x, pos_y) values (%L, 'Nuovo', 10, 'rect', 1, 2)$$, :'w1_wedding'::uuid), 'partner inserts a table with shape and position');
 select lives_ok(format($$insert into public.guests (wedding_id, first_name, side, group_id) values (%L, 'Nuovo', 'both', 'a0000000-0000-4000-8000-000000000001')$$, :'w1_wedding'::uuid), 'partner inserts a guest');
 select throws_ok(format($$insert into public.guests (wedding_id, first_name) values (%L, 'X')$$, :'w2_wedding'::uuid),
   '42501', null, 'partner cannot insert into W2');

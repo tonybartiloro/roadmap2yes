@@ -128,6 +128,21 @@ describe("exportMenuAction description (AC12, PO-2)", () => {
     );
   });
 
+  it("QA-F2: the number is the rows of the file: the spouses are not counted (AC14)", () => {
+    const spouse = (id: string) => ({ id, firstName: "S", spouse: "A", deletedAt: null });
+    const people = [
+      ...live,
+      { id: "2", firstName: "Due", deletedAt: null },
+      spouse("s1"),
+      spouse("s2"),
+    ] as unknown as GuestView[];
+    expect(exportMenuAction(people, [], names).description).toContain("tutti i 2 invitati");
+    // only the spouses: nothing to export, as with an empty list (BR13)
+    const only = exportMenuAction([spouse("s1")] as unknown as GuestView[], [], names);
+    expect(only.disabled).toBe(true);
+    expect(only.description).toBe("Nessun invitato da esportare.");
+  });
+
   it("without RSVP data it does not promise them", () => {
     const action = exportMenuAction(live, [], names);
     expect(action.description).toBe(

@@ -230,7 +230,7 @@ Sono i primi dati di persone che non usano l'app: nomi, telefoni, email, note (a
 
 - **Solo RLS.** L'area `guests` è solo per `partner`, con `read`, `write` e `delete`. Nessun grant né policy per `anon`, ora e in R-04. Famiglia e planner non hanno righe. I pgTAP negano l'accesso ad `anon`, a un altro matrimonio e a `family`/`planner`.
 - **Cancellazione vera.** Il `DELETE` è permesso dalla RLS solo su righe già eliminate logicamente e con `guests/delete`. Le chiavi esterne dei membri si azzerano (`on delete set null`).
-- **Audit senza dati personali.** `audit_row` esclude `first_name`, `last_name`, `phone`, `email` e `notes` di `guests`, e `name` di gruppi e tavoli. Il test pgTAP controlla `audit_log.old_data` e `new_data` dopo insert, update, delete e svuota. Le tabelle non entrano in "Novità".
+- **Audit senza dati personali.** `audit_row` esclude `first_name`, `last_name`, `phone`, `email` e `notes` di `guests`, e `name` di gruppi e tavoli. Il test pgTAP controlla `audit_log.old_data` e `new_data` dopo insert, update, delete e svuota. Le tabelle non entrano in "Novità". Da FEAT-2026-010 l'audit registra anche posizione, forma, posto, testimone e sposo: sono dati strutturali, come tavolo e gruppo.
 - **Nessun valore nei log né negli errori.** Le server action restituiscono codici e messaggi fissi, mai `message` o `details` di Postgres. Le RPC sollevano codici stabili (`invalid_row`, `too_many_rows`, `payload_too_large`, `group_deleted`, `table_deleted`) e `42501` per i dinieghi. Un test di integrazione spia `console` e non trova valori.
 - **Il file non lascia il browser prima della conferma.** L'importazione legge il CSV nel client. La server action rivalida le righe e le scrive con `import_guests`; il file intero non viene mai inviato.
 - **Nessun dato reale nel repository.** Il seed `supabase/seeds/04_guests.sql` usa nomi inventati, telefoni finti ed email `@example.test`. Una guardia Vitest (`tests/unit/guests-seed.test.ts`) e `check:test-emails` lo verificano.
@@ -238,6 +238,7 @@ Sono i primi dati di persone che non usano l'app: nomi, telefoni, email, note (a
   - REV-8: se una scrittura diretta viola un vincolo, Postgres scrive nei propri log la riga ("Failing row contains (...)"). L'app non lo restituisce né lo registra, ma i log del fornitore lo conservano fino alla rotazione.
   - I backup gestiti da Supabase ruotano da soli.
   - I file CSV o JSON già scaricati dalla coppia restano sul loro dispositivo.
+  - Residuo noto, non introdotto da R-06 (SEC-11): l'audit di `wedding_partners` (R-01) registra nome, cognome ed email delle parti. Va chiuso con una voce di backlog che esclude le tre colonne, da aprire a cura dello sviluppatore. R-06 non lo cambia.
 - **Revisione.** Il round di sicurezza del reviewer ha riguardato la migrazione e le server action (code-2, REV-5..10). È un requisito del piano prima del merge.
 
 ## Pagina pubblica RSVP (ADR-0003)
@@ -309,6 +310,20 @@ La lista nozze contiene nomi di chi regala e importi: sono dati di terzi, come g
 - **Dati di terzi nell'esportazione.** Il JSON e il CSV dei regali contengono nomi e importi; l'avviso è in [Esportazione](../functional/esportazione.md). Un file già scaricato resta sul dispositivo finché non lo cancellate.
 - **Residuo.** Chi regala è testo libero, senza legame con gli invitati: un invitato rinominato o eliminato non cambia i regali (BR6).
 
+## Sala, posti e sposi (FEAT-2026-010)
+
+Le regole sono nell'[ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md). Si applicano le stesse regole di ADR-0001 e ADR-0002: RLS resta l'unico livello di autorizzazione.
+
+- **Solo RLS per `guests`.** La RLS non cambia. Le colonne nuove seguono i grant: `witness` si scrive dal partner (insert e update), `seat_witnesses` in update. `spouse` e `spouses` non sono concesse a nessun ruolo degli utenti: solo il database le scrive.
+- **Guardie degli sposi nel database.** Gli sposi non si eliminano, non cambiano tavolo, nome, gruppo o presenza. Le violazioni danno `P0001` con codici stabili (`spouse_locked`, `spouses_table_locked`, `spouse_presence_locked`). Le guardie valgono per ogni ruolo, anche per il proprietario del database.
+- **Eliminazione futura.** Le guardie bloccano anche il `DELETE` fisico di uno sposo, del Tavolo degli sposi e della risposta di uno sposo. Una cancellazione futura (di matrimonio, di account o a mano) deve girare dentro una funzione `SECURITY DEFINER` che imposta `r2y.spouse_admin` (SEC-12). Senza, fallisce con `spouse_locked` o `spouses_table_locked`.
+- **Flag di transazione.** `r2y.spouse_admin` e `r2y.spouse_sync` aggirano le guardie solo quando a scrivere non è un ruolo dell'app (`anon`, `authenticated`). Sono locali alla transazione: dopo il commit uno sposo torna protetto (SEC-8).
+- **Funzioni admin non eseguibili.** `private.admin_mark_spouse` e `private.admin_unmark_spouse`, insieme alle guardie, non hanno grant per `public`, `anon`, `authenticated` né `service_role`. Le usa solo l'operazione una tantum, fuori dall'app, con l'OK dello sviluppatore. Non sono una funzione dell'app e non hanno un comando nell'interfaccia.
+- **Trigger sui posti con un lock di tabella.** `guests_a_seat` (DEFINER) prende un lock `FOR NO KEY UPDATE` sul tavolo. Scatta anche su `INSERT` prima del controllo RLS: con un `wedding_id` falsificato e un UUID di tavolo indovinato, blocca per la durata di una singola istruzione una riga di un altro matrimonio. È lo stesso effetto del `FOR SHARE` di `guests_guard_refs`. Accettato: serve un UUID non indovinabile e il lock dura una sola istruzione. `seat` non è inseribile, quindi non c'è un oracolo sulla capienza (SEC-6).
+- **Nessun dato personale nell'audit.** L'audit registra posizione, forma, posto, testimone e sposo, mai nomi, note o preferenze. Una allowlist pgTAP fallisce su ogni colonna non classificata. Il residuo di `wedding_partners` è descritto sopra, nei dati personali degli invitati.
+- **Nessun valore negli errori.** Le server action restituiscono codici fissi (`seat_taken`, `seat_out_of_range`, `not_spouses_table`, ...). Un'azione singola su uno sposo, da codice vecchio, riceve un codice stabile che il codice vecchio mostra come messaggio generico.
+- **Test.** La matrice di sicurezza (`qa_sala_sposi_security.test.sql`) copre sola lettura, altro matrimonio, `anon`, colonne non concesse, funzioni admin e guardie non eseguibili, `private` non esposto. Il contratto del codice vecchio è in `tests/acceptance/old-client.contract.test.ts` (To be confirmed: ancora in lavorazione con i test di QA, da chiudere alla fine di S5).
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -331,3 +346,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-11-28 | FEAT-2026-004 | Pagina pubblica RSVP (ADR-0003): token derivato, quinto ambito della chiave segreta, limiti, intestazioni per tipo di pagina, residui REV-114..126; `RSVP_LINK_SECRET` tra i segreti |
 | 2026-11-29 | FEAT-2026-006 | Costi delle location: RLS su `decisions` e `budget`, errore uniforme `location_not_chosen`, conteggi solo aggregati, `private.cost_items_ok` come unica funzione `private` eseguibile dai ruoli API, storico con soli nomi di campo |
 | 2026-12-08 | FEAT-2026-009 | Lista nozze: area `gifts` solo per il partner, nessun `DELETE` né `anon`, guardie `SECURITY DEFINER` senza esecuzione per i ruoli API, audit senza nomi, link, note e "Da chi" |
+| 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: guardie degli sposi nel database (anche contro il `DELETE`), flag di transazione validi solo fuori dai ruoli dell'app, funzioni admin senza grant, `guests_a_seat` e il lock (SEC-6), audit strutturale, residuo di `wedding_partners` (SEC-11) |

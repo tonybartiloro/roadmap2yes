@@ -1,12 +1,14 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
-import { infantsText, overText, seatsText, type GuestTable, type Occupancy } from "@/domain/guests";
+import { Heart, TriangleAlert } from "lucide-react";
+import { overText, seatsText, type GuestTable, type Occupancy } from "@/domain/guests";
+import { SHAPE_LABELS } from "./field-labels";
 
 /**
- * One table: name, seats in text ("7 / 8 posti"), "Oltre la capienza di 8" with an icon (never
- * only colour), the infants line when there are any. The bar is decoration (`aria-hidden`). The
- * card is a button that opens the table sheet; its name is its visible text (WCAG 2.5.3).
+ * One table: name, shape ("Rotondo"), seats in text ("7 / 8 posti", infants counted), "Oltre la
+ * capienza di 8" with an icon (never only colour), "Sposi" for the wedding-party table. The bar is
+ * decoration (`aria-hidden`). The card is a button that opens the table sheet; its name is its
+ * visible text (WCAG 2.5.3).
  */
 export function TableCard({
   table,
@@ -18,7 +20,6 @@ export function TableCard({
   onOpen: () => void;
 }) {
   const over = overText(occupancy);
-  const infants = infantsText(occupancy);
   const percent =
     occupancy.capacity === null
       ? 0
@@ -32,6 +33,15 @@ export function TableCard({
     >
       <span className="font-semibold break-words">{table.name}</span>{" "}
       <span className="tabular-nums">{seatsText(occupancy)}</span>
+      {table.shape ? (
+        <span className="text-muted-foreground text-sm">{SHAPE_LABELS[table.shape]}</span>
+      ) : null}
+      {table.spouses ? (
+        <span className="flex items-center gap-1.5 text-sm font-medium">
+          <Heart aria-hidden className="size-4 shrink-0" />
+          Sposi
+        </span>
+      ) : null}
       {occupancy.capacity !== null ? (
         <span aria-hidden className="bg-muted block h-2 w-full overflow-hidden rounded-full">
           <span
@@ -46,7 +56,6 @@ export function TableCard({
           {over}
         </span>
       ) : null}
-      {infants ? <span className="text-muted-foreground text-sm">{infants}</span> : null}
     </button>
   );
 }

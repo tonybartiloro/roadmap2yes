@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  NO_FILTERS,
+  activeFilterCount,
+  filterGuests,
+  guestsBesidesSpouses,
+  isEmptyList,
   infantsText,
   occupancy,
   occupancyByTable,
@@ -42,7 +47,7 @@ const table = (
 describe("occupancy (AC14)", () => {
   const t = table("t1", 3);
 
-  it("infants take no seat but are counted apart; deleted guests never count", () => {
+  it("AC24/BR10: infants take a seat; deleted guests never count; the old infants line is gone", () => {
     const guests = [
       guest({ tableId: "t1" }),
       guest({ tableId: "t1", category: "child" }),
@@ -51,9 +56,9 @@ describe("occupancy (AC14)", () => {
       guest({ tableId: "t2" }),
     ];
     const o = occupancy(t, guests);
-    expect(o).toMatchObject({ seated: 2, infants: 1, over: 0 });
-    expect(seatsText(o)).toBe("2 / 3 posti");
-    expect(infantsText(o)).toBe("Neonati: 1 (non occupano posto)");
+    expect(o).toMatchObject({ seated: 3, infants: 1, over: 0 });
+    expect(seatsText(o)).toBe("3 / 3 posti");
+    expect(infantsText(o)).toBeNull();
     expect(overText(o)).toBeNull();
   });
 
@@ -65,12 +70,15 @@ describe("occupancy (AC14)", () => {
     expect(overText(over)).toBe("Oltre la capienza di 3");
   });
 
-  it("an infant never pushes a table over", () => {
+  it("AC24: an infant can push a table over the capacity, in the table summary too", () => {
     const guests = [
       ...Array.from({ length: 3 }, () => guest({ tableId: "t1" })),
       guest({ tableId: "t1", category: "infant" }),
     ];
-    expect(occupancy(t, guests).over).toBe(0);
+    const o = occupancy(t, guests);
+    expect(o.over).toBe(1);
+    expect(overText(o)).toBe("Oltre la capienza di 3");
+    expect(overSummary(occupancyByTable([t], guests).values())).toBe("1 tavolo oltre la capienza");
   });
 
   it("without capacity there is no limit and the text only counts seats", () => {
@@ -97,6 +105,44 @@ describe("occupancy (AC14)", () => {
     expect(overSummary(map.values())).toBe("2 tavoli oltre la capienza");
     expect(overSummary([map.get("a")!, map.get("c")!])).toBe("1 tavolo oltre la capienza");
     expect(overSummary([map.get("c")!])).toBeNull();
+  });
+});
+
+describe("BR13 isEmptyList", () => {
+  const live = { deletedAt: null };
+  it("is empty with 0 people, with only the 2 spouses, or with only deleted people", () => {
+    expect(isEmptyList([])).toBe(true);
+    expect(
+      isEmptyList([
+        { ...live, spouse: "A" },
+        { ...live, spouse: "B" },
+      ]),
+    ).toBe(true);
+    expect(isEmptyList([{ ...live, spouse: "A" }, { deletedAt: "2026-01-01" }])).toBe(true);
+  });
+  it("is not empty with 1 person besides the spouses, an infant included", () => {
+    expect(isEmptyList([live])).toBe(false);
+    expect(isEmptyList([{ ...live, spouse: "A" }, live])).toBe(false);
+    expect(
+      isEmptyList([
+        { ...live, spouse: "A" },
+        { ...live, spouse: null },
+      ]),
+    ).toBe(false);
+    expect(guestsBesidesSpouses([{ ...live, spouse: "B" }, live])).toHaveLength(1);
+  });
+});
+
+describe("AC18 witnesses filter", () => {
+  const ctx = { groups: [], tables: [] };
+  it("shows only live witnesses and counts as one active filter", () => {
+    const w = { ...guest(), witness: true };
+    const other = { ...guest(), witness: false };
+    const dead = { ...guest({ deletedAt: "2026-01-01" }), witness: true };
+    const f = { ...NO_FILTERS, witnesses: true };
+    expect(filterGuests([w, other, dead], f, ctx)).toEqual([w]);
+    expect(filterGuests([w, other], NO_FILTERS, ctx)).toHaveLength(2);
+    expect(activeFilterCount(f)).toBe(1);
   });
 });
 

@@ -372,7 +372,7 @@ insert into public.rsvp_responses (id, wedding_id, status) values (pg_temp.lc_gi
 select pg_temp.lc_rotate(:'wc'::uuid, 'g1', 'g2');
 select is((select shared_at is null and revoked_at is null from public.rsvp_links where id = pg_temp.lc_lid(:'wc'::uuid, 'g2')), true, 'rotate: the new link is "Da condividere" (active, never shared)');
 select is((select revoked_at is not null and shared_at is not null from public.rsvp_links where id = pg_temp.lc_lid(:'wc'::uuid, 'g1')), true, 'and the old one is revoked, keeping its "Condiviso il"');
-select is((select count(*)::int from public.rsvp_responses where wedding_id = :'wc'::uuid), 1, 'the answers are kept');
+select is((select count(*)::int from public.rsvp_responses where wedding_id = :'wc'::uuid), 1 + tests.spouses(), 'the answers are kept (the spouses have theirs)');
 select is((select count(*)::int from public.rsvp_link_people where link_id = pg_temp.lc_lid(:'wc'::uuid, 'g2')), 0, 'the new link has no snapshot until it is shared');
 
 -- rsvp_expires_on and p_now default: real clock.

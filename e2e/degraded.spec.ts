@@ -196,6 +196,7 @@ test.describe("new code on the old schema (P12)", () => {
     const proxy = await startOldSchemaProxy(stackEnv().url);
     try {
       const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      seed.existingWedding(w.weddingId); // the old schema has no spouses: a wedding of before R-06 (counts of 1)
       const group = await seed.addGuestGroup(w, "Famiglia Rossi");
       const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
       await seed.addGuest(w, { firstName: "Luca", lastName: "Rossi", groupId: group });
@@ -533,4 +534,122 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
       await proxy.close();
     }
   });
+});
+
+// FEAT-2026-010 QA-3, P7: the new code on the schema before M1 (`r03`, proxy mode `sala`) and before M2
+// (`m1`, mode `sposi`, the window in which M2 failed). Invitati, the Elenco of the tables, Presenze, Esporta
+// and Scelte keep working, the Sala says it is not ready, no new column or RPC is ever sent.
+for (const [mode, level] of [
+  ["sala", "r03"],
+  ["sposi", "m1"],
+] as const) {
+  test.describe(`new code on the schema at level ${level} (Sala, QA-3)`, () => {
+    async function stack() {
+      const { stackEnv } = await import("../tests/support/supabase");
+      const { loginAs } = await import("./support/auth");
+      const { uniqueIp } = await import("./support/fixtures");
+      const seed = await import("./support/seed");
+      return { backend: stackEnv().url, loginAs, uniqueIp, seed };
+    }
+
+    test(`AC28, NFR: ${level}: Invitati, Elenco, Presenze, Esporta and Scelte work, the Sala is "non ancora pronta", newColumnWrites stays 0`, async ({
+      page,
+    }) => {
+      const { backend, loginAs, uniqueIp, seed } = await stack();
+      const proxy = await startOldSchemaProxy(backend, { rsvp: false, [mode]: true });
+      try {
+        const w = await seed.seedWedding({ templateTasks: false });
+        seed.existingWedding(w.weddingId); // before M2 nobody was a spouse
+        const table = await seed.addGuestTable(w, "Tavolo 1", { capacity: 4 });
+        await seed.addGuest(w, { firstName: "Anna", lastName: "Prova", tableId: table });
+        await loginAs(page, w.wedding.founder, uniqueIp());
+
+        await page.goto("/invitati");
+        await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+        await expect(page.getByTestId("guests-error")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^Anna Prova/ })).toBeVisible();
+
+        // the Elenco of the tables, and a plain write on it (a rename): no new column in the body
+        await page.getByRole("tab", { name: "Tavoli" }).click();
+        const card = page.getByTestId("table-card").filter({ hasText: "Tavolo 1" });
+        await expect(card).toContainText("/ 4 posti");
+        await card.click();
+        await page.getByRole("dialog").getByLabel("Nome del tavolo").fill("Tavolo Uno");
+        await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
+        await expect(page.getByText("Tavolo salvato.")).toBeVisible();
+        await expect(page.getByTestId("table-card").filter({ hasText: "Tavolo Uno" })).toBeVisible();
+
+        // the Sala: not ready, no error page, nothing sent
+        await page.goto("/invitati?vista=sala");
+        await expect(page.getByTestId("room-not-ready")).toContainText("Sala non ancora pronta");
+        await expect(page.getByTestId("guests-error")).toHaveCount(0);
+
+        // Presenze are part of Invitati; Esporta and Scelte open
+        await page.goto("/invitati");
+        await expect(page.getByText(/Presenze|Conferme/).first()).toBeVisible();
+        const response = await page.goto("/altro/esporta");
+        expect(response?.status()).toBeLessThan(500);
+        await expect(page.getByTestId("export-json")).toBeVisible();
+        const scelte = await page.goto("/scelte");
+        expect(scelte?.status()).toBeLessThan(500);
+
+        expect(proxy.stripped() + proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+        expect(proxy.newColumnWrites(), "no write sent a column of M1/M2").toBe(0);
+        expect(proxy.newRpcCalls(), "no RPC of M1/M2 was called").toBe(0);
+      } finally {
+        await proxy.close();
+      }
+    });
+
+    test(`NFR: ${level}: a person is added and moved to a table with no new column in any write`, async ({
+      page,
+    }) => {
+      const { backend, loginAs, uniqueIp, seed } = await stack();
+      const proxy = await startOldSchemaProxy(backend, { rsvp: false, [mode]: true });
+      try {
+        const w = await seed.seedWedding({ templateTasks: false });
+        seed.existingWedding(w.weddingId);
+        const table = await seed.addGuestTable(w, "Tavolo 1", { capacity: 4 });
+        await seed.addGuest(w, { firstName: "Anna", lastName: "Prova" });
+        await loginAs(page, w.wedding.founder, uniqueIp());
+        await page.goto("/invitati");
+        await page.getByRole("button", { name: /^Anna Prova/ }).click();
+        await page.getByRole("dialog").getByLabel("Tavolo").selectOption({ label: "Tavolo 1" });
+        await page.getByRole("dialog").getByRole("button", { name: /^Salva/ }).click();
+        const { serviceClient } = await import("./support/fixtures");
+        await expect
+          .poll(
+            async () =>
+              (await serviceClient().from("guests").select("table_id").eq("wedding_id", w.weddingId).eq("first_name", "Anna").single()).data?.table_id,
+          )
+          .toBe(table);
+        expect(proxy.newColumnWrites()).toBe(0);
+        expect(proxy.newRpcCalls()).toBe(0);
+      } finally {
+        await proxy.close();
+      }
+    });
+  });
+}
+
+test("NFR: a failing probe of the new columns (not 42703) is a loading error, never 'Sala non ancora pronta' or the old list", async ({
+  page,
+}) => {
+  const { stackEnv } = await import("../tests/support/supabase");
+  const { loginAs } = await import("./support/auth");
+  const { uniqueIp } = await import("./support/fixtures");
+  const seed = await import("./support/seed");
+  const proxy = await startOldSchemaProxy(stackEnv().url, {
+    rsvp: false,
+    sala: { probeError: { status: 500, code: "XX000", message: "boom (stub)" } },
+  });
+  try {
+    const w = await seed.seedWedding({ templateTasks: false });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.goto("/invitati?vista=sala");
+    await expect(page.getByTestId("guests-error")).toContainText("Non riesco a caricare gli invitati");
+    await expect(page.getByTestId("room-not-ready")).toHaveCount(0);
+  } finally {
+    await proxy.close();
+  }
 });

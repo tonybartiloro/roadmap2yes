@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { createLinksAction } from "./actions";
 import { RSVP_STALE_CODES } from "./constants";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
+import { ONLY_SPOUSES, spousesSkippedText } from "./MarkPresenceDialog";
 import type { Recipient } from "./view";
 
 const FAILURE = "Non sono riuscito a crearli tutti.";
@@ -29,9 +30,12 @@ const FAILURE = "Non sono riuscito a crearli tutti.";
 export function CreateAllDialog({
   recipients,
   dateChosen,
+  skippedSpouses = 0,
   onOpenChange,
 }: {
   recipients: readonly Recipient[];
+  /** Spouses have no link and are never recipients (AC17): how many the list left out. */
+  skippedSpouses?: number;
   dateChosen: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -80,6 +84,11 @@ export function CreateAllDialog({
             {`Creo ${plural(count, "link nuovo", "link nuovi")}? Poi li condividi uno a uno da ogni gruppo o persona.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {skippedSpouses > 0 ? (
+          <p role="note" className="text-base">
+            {count === 0 ? ONLY_SPOUSES : `${spousesSkippedText(skippedSpouses)}.`}
+          </p>
+        ) : null}
         {!dateChosen ? (
           <p role="note" className="text-base">
             La data non è ancora decisa: chi apre il link vedrà &quot;Data da confermare&quot;.

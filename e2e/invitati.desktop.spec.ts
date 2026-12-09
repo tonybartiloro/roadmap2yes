@@ -22,6 +22,7 @@ import {
   addGuestTable,
   seedGuests,
   seedWedding,
+  SPOUSES,
   type SeededGuests,
   type SeededWedding,
 } from "./support/seed";
@@ -180,7 +181,7 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
       await page.waitForFunction(() => (window as unknown as { __ready?: number }).__ready !== undefined);
       ready.push(await page.evaluate(() => (window as unknown as { __ready: number }).__ready));
     }
-    await expect(page.getByTestId("guests-count")).toHaveText("500 persone");
+    await expect(page.getByTestId("guests-count")).toHaveText(`${500 + SPOUSES} persone`); // the 2 spouses are on the list too (R-06)
     // the stamp is the server-rendered list; a click before hydration would be lost
     await page.waitForLoadState("networkidle");
     // above 100 people the group starts closed: opening it renders 100 rows (not 500) and says so
@@ -200,7 +201,7 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
       return rows;
     });
     await expect(page.getByTestId("guest-row")).toHaveCount(100);
-    await expect(page.getByRole("button", { name: "Mostra altre 100 (ne restano 400)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Mostra altre 100 (ne restano ${400 + SPOUSES})` })).toBeVisible();
     test.info().annotations.push({ type: "list ready ms (3 loads)", description: ready.map(Math.round).join(", ") });
     test.info().annotations.push({ type: "open group ms", description: String(Math.round(open)) });
     console.log(`[scale] 500: list ready ${ready.map(Math.round)} ms, open group ${Math.round(open)} ms`);
@@ -216,21 +217,21 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
     expect(seeded.reduce((total, s) => total + s.total, 0)).toBe(1200);
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/invitati");
-    await expect(page.getByTestId("guests-count")).toHaveText("1200 persone");
+    await expect(page.getByTestId("guests-count")).toHaveText(`${1200 + SPOUSES} persone`);
     await expect(page.getByTestId("guests-summary")).toContainText(
-      `${sum("adults")} adulti · ${sum("children")} bambini · ${sum("infants")} neonati`,
+      `${sum("adults") + SPOUSES} adulti · ${sum("children")} bambini · ${sum("infants")} neonati`,
     );
 
     await page.waitForLoadState("networkidle"); // hydrated: the in-page input event is handled
     // one of the 700 added later (past the first 1000 by id): searchable, measured in the page
     const search = page.getByRole("searchbox", { name: "Cerca per nome" });
-    const ms = await page.evaluate(async () => {
+    const ms = await page.evaluate(async (total) => {
       const input = document.querySelector<HTMLInputElement>("#guest-search")!;
       const target = document.querySelector('[data-testid="guests-count"]')!;
       const started = performance.now();
       const done = new Promise<number>((resolve) => {
         new MutationObserver((_, observer) => {
-          if (target.textContent?.startsWith("1 di 1200")) {
+          if (target.textContent?.startsWith(`1 di ${total}`)) {
             observer.disconnect();
             resolve(performance.now() - started);
           }
@@ -240,17 +241,17 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
       set.call(input, "Prova1150");
       input.dispatchEvent(new Event("input", { bubbles: true }));
       return done;
-    });
+    }, 1200 + SPOUSES);
     test.info().annotations.push({ type: "search 1200 ms", description: String(Math.round(ms)) });
     console.log(`[scale] 1200: search ${Math.round(ms)} ms`);
     expect(ms, "search over 1200 guests").toBeLessThan(1000);
-    await expect(page.getByTestId("guests-count")).toHaveText("1 di 1200 persone");
+    await expect(page.getByTestId("guests-count")).toHaveText(`1 di ${1200 + SPOUSES} persone`);
     await expect(row(page, "Prova1150 Esempio1150")).toBeVisible();
 
     // a search matching many: 100 at a time, with the remainder stated ("Prova1" matches 111 people)
     await search.fill("Prova11");
     const matchesNow = async () =>
-      Number((/^(\d+) di 1200/.exec((await page.getByTestId("guests-count").textContent()) ?? "") ?? [])[1]);
+      Number((new RegExp(`^(\\d+) di ${1200 + SPOUSES}`).exec((await page.getByTestId("guests-count").textContent()) ?? "") ?? [])[1]);
     // the count follows the deferred query: wait for it instead of reading it once
     await expect.poll(matchesNow).toBeGreaterThan(100);
     const matches = await matchesNow();
@@ -278,12 +279,12 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
       guestGroups: unknown[];
       guestTables: unknown[];
     };
-    expect(parsed.guests).toHaveLength(1201);
+    expect(parsed.guests).toHaveLength(1201 + SPOUSES); // the JSON holds the spouses too (AC14)
     expect(parsed.guests.filter((g) => g.deleted).map((g) => g.firstName)).toEqual(["Eliminata"]);
     expect(Array.isArray(parsed.guestGroups) && Array.isArray(parsed.guestTables)).toBe(true);
 
     const lines = (await download("guestsCsv")).replace(/^﻿/, "").split("\r\n").filter(Boolean);
-    expect(lines).toHaveLength(1201); // header + 1200 live guests
+    expect(lines).toHaveLength(1201); // header + 1200 live guests: the CSV leaves out the spouses
     const names = lines.slice(1).map((line) => line.split(";")[0]);
     expect(new Set(names)).toEqual(new Set(seeded.flatMap((s) => s.firstNames)));
   });

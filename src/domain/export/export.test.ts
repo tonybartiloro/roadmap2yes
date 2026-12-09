@@ -114,6 +114,9 @@ const input: ExportInput = {
       notes: "=cmd",
       groupId: "gr1",
       tableId: "t1",
+      seat: 3,
+      witness: true,
+      spouse: null,
       deleted: false,
       deletedAt: null,
     },
@@ -128,6 +131,9 @@ const input: ExportInput = {
       notes: null,
       groupId: "gr2",
       tableId: null,
+      seat: null,
+      witness: false,
+      spouse: null,
       deleted: false,
       deletedAt: null,
     },
@@ -142,8 +148,28 @@ const input: ExportInput = {
       notes: null,
       groupId: null,
       tableId: null,
+      seat: null,
+      witness: false,
+      spouse: null,
       deleted: true,
       deletedAt: "2026-11-20T10:00:00Z",
+    },
+    {
+      id: "g4",
+      firstName: "Partner 1",
+      lastName: null,
+      category: "adult",
+      side: "A",
+      phone: null,
+      email: null,
+      notes: null,
+      groupId: null,
+      tableId: "t3",
+      seat: 1,
+      witness: false,
+      spouse: "A",
+      deleted: false,
+      deletedAt: null,
     },
   ],
   guestGroups: [
@@ -151,8 +177,42 @@ const input: ExportInput = {
     { id: "gr2", name: "Gruppo eliminato", deleted: true, deletedAt: "2026-11-21T10:00:00Z" },
   ],
   guestTables: [
-    { id: "t1", name: "Rosa", capacity: 8, deleted: false, deletedAt: null },
-    { id: "t2", name: "Vecchio", capacity: null, deleted: true, deletedAt: "2026-11-21T10:00:00Z" },
+    {
+      id: "t1",
+      name: "Rosa",
+      capacity: 8,
+      shape: "rect",
+      posX: 4,
+      posY: 7,
+      spouses: false,
+      seatWitnesses: true,
+      deleted: false,
+      deletedAt: null,
+    },
+    {
+      id: "t2",
+      name: "Vecchio",
+      capacity: null,
+      shape: "round",
+      posX: null,
+      posY: null,
+      spouses: false,
+      seatWitnesses: false,
+      deleted: true,
+      deletedAt: "2026-11-21T10:00:00Z",
+    },
+    {
+      id: "t3",
+      name: "Tavolo degli sposi",
+      capacity: null,
+      shape: "rect",
+      posX: null,
+      posY: null,
+      spouses: true,
+      seatWitnesses: false,
+      deleted: false,
+      deletedAt: null,
+    },
   ],
 };
 
@@ -460,6 +520,7 @@ describe("guests in the export (AC21, AC22)", () => {
       ["g1", false],
       ["g2", false],
       ["g3", true],
+      ["g4", false],
     ]);
     expect(json.guests[0]).toMatchObject({
       firstName: "Anna",
@@ -468,6 +529,36 @@ describe("guests in the export (AC21, AC22)", () => {
     });
     expect(json.guestGroups[1]).toMatchObject({ id: "gr2", deleted: true });
     expect(json.guestTables[1]).toMatchObject({ id: "t2", deleted: true });
+  });
+
+  it("AC14: new keys on guests and tables, schemaVersion stays 1; the old keys are unchanged", () => {
+    expect(json.schemaVersion).toBe(1);
+    expect(json.guests[0]).toMatchObject({ id: "g1", seat: 3, witness: true, spouse: null });
+    expect(json.guests[1]).toMatchObject({ seat: null, witness: false, spouse: null });
+    expect(json.guests[3]).toMatchObject({ id: "g4", seat: 1, spouse: "A", tableId: "t3" });
+    expect(json.guestTables[0]).toMatchObject({
+      id: "t1",
+      capacity: 8,
+      shape: "rect",
+      posX: 4,
+      posY: 7,
+      spouses: false,
+      seatWitnesses: true,
+    });
+    expect(json.guestTables[1]).toMatchObject({ shape: "round", posX: null, posY: null });
+    // `spouses` is true only for the spouses' table
+    expect(json.guestTables.map((t: { spouses: boolean }) => t.spouses)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("AC14, AC17: the CSV never has the spouses, the JSON keeps them (old and new invariant)", () => {
+    // old: live non-spouses are all there; new: the spouse is not, even though it is live
+    expect(bundle.guestsCsv.split("\r\n")).toHaveLength(4);
+    expect(bundle.guestsCsv).not.toContain("Partner 1");
+    expect(json.guests.some((g: { spouse: string | null }) => g.spouse === "A")).toBe(true);
   });
 
   it("the CSV has the live guests only, with the partner's name as side and no formula injection", () => {

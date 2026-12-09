@@ -1,4 +1,4 @@
-import type { RsvpLookup } from "@/domain/guests";
+import { isSpouse, type RsvpLookup, type SpouseAware } from "@/domain/guests";
 import type { GuestView } from "@/features/guests/data";
 import { DIET_OPTIONS } from "./constants";
 import {
@@ -31,6 +31,11 @@ export interface RsvpIndexEntry {
 
 export type RsvpIndex = ReadonlyMap<string, RsvpIndexEntry>;
 
+/** `isSpouse` takes a weak type: this keeps a full guest assignable to it. */
+const isSpouseGuest = (g: SpouseAware): boolean => isSpouse(g);
+const spousesOf = <G extends SpouseAware>(guests: readonly G[]): G[] =>
+  guests.filter((g) => g.deletedAt === null && isSpouseGuest(g));
+
 /** A person with a preference: at least one diet value or a note (the filter uses the same rule). */
 export const hasPreferences = (e: RsvpIndexEntry): boolean =>
   e.presence === "yes" && (e.diet.length > 0 || e.dietNote !== null);
@@ -44,9 +49,22 @@ export function buildRsvpIndex(
   snapshot: RsvpSnapshot,
   model: { recipients: readonly Recipient[] },
   now: Date,
+  guests: readonly (SpouseAware & { id: string })[],
 ): RsvpIndex {
   const responses = responsesById(snapshot.responses);
   const index = new Map<string, RsvpIndexEntry>();
+  // The spouses are in no recipient (no link, AC17) but their answer is always "yes": presence and
+  // preferences come from the saved response, the link is "none".
+  for (const spouse of spousesOf(guests)) {
+    const r = responses.get(spouse.id);
+    const yes = !r || r.status === "yes";
+    index.set(spouse.id, {
+      presence: r?.status ?? "yes",
+      diet: yes && r ? r.diet : [],
+      dietNote: yes && r ? (r.dietNote ?? "").trim() || null : null,
+      link: "none",
+    });
+  }
   for (const recipient of model.recipients) {
     const link = linkState(recipient, snapshot, now).kind;
     for (const id of recipient.memberIds) {
@@ -82,7 +100,7 @@ export interface PresenceCounts {
   yesAdults: number;
   yesChildren: number;
   yesInfants: number;
-  /** Seats: the "yes" without the infants (BR4). */
+  /** Seats: the "yes", infants included (BR10). */
   seats: number;
 }
 
@@ -99,7 +117,8 @@ export function presenceCounts(live: readonly GuestView[], index: RsvpIndex): Pr
   };
   for (const g of live) {
     if (g.deletedAt !== null) continue;
-    const presence = index.get(g.id)?.presence ?? "pending";
+    // A spouse is always "yes", even for an index built without them (AC17).
+    const presence = index.get(g.id)?.presence ?? (isSpouseGuest(g) ? "yes" : "pending");
     if (presence === "yes") {
       c.yes += 1;
       if (g.category === "adult") c.yesAdults += 1;
@@ -108,7 +127,8 @@ export function presenceCounts(live: readonly GuestView[], index: RsvpIndex): Pr
     } else if (presence === "no") c.no += 1;
     else c.pending += 1;
   }
-  c.seats = c.yes - c.yesInfants;
+  // Infants take a seat like everyone (BR10): the seats are the "yes".
+  c.seats = c.yes;
   return c;
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   CalendarClock,
   CheckSquare,
@@ -27,6 +28,8 @@ import {
   countGuests,
   filterGuests,
   hasActiveFilters,
+  isEmptyList,
+  isSpouse,
   NO_FILTERS,
   occupancyByTable,
   overSummary,
@@ -70,6 +73,16 @@ import {
 import { GuestSheet, type GuestSheetRsvp } from "./GuestSheet";
 import { RecentlyDeleted, ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { RenameGroupSheet } from "./RenameGroupSheet";
+import {
+  buildItems,
+  createTouchTracker,
+  RoomView,
+  type TouchHit,
+  touchingPairsOf,
+  useVista,
+  VistaSwitch,
+  type MoveRequest,
+} from "./RoomView";
 import { SelectionBar } from "./SelectionBar";
 import { exportMenuAction } from "./ExportButton";
 import { ImportSheet } from "./ImportSheet";
@@ -77,6 +90,7 @@ import { Summary } from "./Summary";
 import { TablesTab } from "./TablesTab";
 import { TableSheet } from "./TableSheet";
 import { useGuestActions } from "./use-guest-actions";
+import { WitnessesSwitch } from "./WitnessesSwitch";
 import {
   buildSections,
   COLLAPSE_ABOVE,
@@ -114,7 +128,7 @@ type Sheet_ =
   | { kind: "rename"; group: GroupView }
   | { kind: "add" }
   | { kind: "deleted" }
-  | { kind: "table"; table: TableView | null }
+  | { kind: "table"; table: TableView | null; fromRoom?: boolean }
   | { kind: "import" }
   | { kind: "link"; recipient: { kind: "group" | "guest"; id: string } }
   | { kind: "mode"; groupId: string }
@@ -148,8 +162,14 @@ export function GuestsScreen({
   menuActions = [],
   emptyExtra,
   rsvp,
+  canWrite,
+  initialVista = "lista",
 }: {
   snapshot: GuestsSnapshot;
+  /** `guests/write` of the caller, read on the server by the page (the server decides anyway). */
+  canWrite: boolean;
+  /** `?vista` as the server saw it, so the first render already shows the right view (REV-39). */
+  initialVista?: "lista" | "sala";
   rsvp?: RsvpProps;
   partners: PartnerNames;
   /** Real first names (`null` = not set) for the `lato` column of the import and export. */
@@ -189,6 +209,14 @@ export function GuestsScreen({
     [hasTables, liveTables],
   );
   const [tab, setTab] = useState<"people" | "tables">("people");
+  // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
+  const [vista, setVista] = useVista(initialVista);
+  const shownTab = vista === "sala" ? "tables" : tab;
+  const canWriteTables = canWrite;
+  const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
+  const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
+  const moveCount = useRef(0);
+  const touchTracker = useRef(createTouchTracker());
   const rsvpNow = useMemo(() => (rsvp ? new Date(rsvp.now) : null), [rsvp]);
   const model = useMemo(
     () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
@@ -196,8 +224,8 @@ export function GuestsScreen({
   );
   // R-07: one index per person feeds the Presenze card, the dietary summary and the RSVP filters.
   const rsvpIndex = useMemo(
-    () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow) : null),
-    [rsvp, rsvpNow, model],
+    () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow, live) : null),
+    [rsvp, rsvpNow, model, live],
   );
   const lookup = useMemo(() => (rsvpIndex ? rsvpLookup(rsvpIndex) : null), [rsvpIndex]);
   const counts = useMemo(
@@ -271,6 +299,7 @@ export function GuestsScreen({
     () => (rsvp ? dateNoticeCount(rsvp.snapshot, live) : 0),
     [rsvp, live],
   );
+  const spouseIds = useMemo(() => new Set(live.filter(isSpouse).map((g) => g.id)), [live]);
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
 
@@ -503,9 +532,50 @@ export function GuestsScreen({
   function changeTab(next: string) {
     if (next === "people" || next === "tables") {
       if (next === "tables" && selecting) stopSelecting();
+      if (next === "people" && vista === "sala") setVista("lista", "replace");
       setTab(next);
     }
   }
+
+  function changeVista(next: "lista" | "sala") {
+    setTab("tables");
+    setVista(next);
+  }
+
+  /** "Sposta" (panel, banner, toast): the room opens with the bar on that table. */
+  function startMove(id: string) {
+    setSheet(null);
+    setTab("tables");
+    if (vista !== "sala") setVista("sala");
+    moveCount.current += 1;
+    setMoveRequest({ id, n: moveCount.current });
+  }
+
+  function refocusTable(id: string) {
+    // After the sheet's own focus return (it runs first), only if the table is still there.
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-table-id="${id}"]`)?.focus();
+    }, 50);
+  }
+
+  // D26: after "Salva" of a table, if it now touches a table it did not touch in the snapshot
+  // before, say so. "Before" is the previous snapshot, kept here, so the order in which the save
+  // result and the new data arrive does not matter (REV-39).
+  function sayTouching(hit: TouchHit | null) {
+    if (!hit) return;
+    toast(`Il ${hit.mine.label} ora tocca il ${hit.other.label}.`, {
+      action: { label: "Sposta", onClick: () => startMove(hit.mine.id) },
+    });
+  }
+  useEffect(() => {
+    const pairs = touchingPairsOf(buildItems(tables, live)).map(([a, b]) => ({
+      a: { id: a.table.id, label: a.label },
+      b: { id: b.table.id, label: b.label },
+    }));
+    sayTouching(touchTracker.current.snapshot(pairs));
+    // reads only the new data; `startMove` is stable enough for a toast action
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tables, live]);
 
   function askDeleteTable(table: TableView) {
     const n = live.filter((g) => g.tableId === table.id).length;
@@ -532,13 +602,13 @@ export function GuestsScreen({
       className={`flex flex-col gap-4 ${selecting ? "pb-44" : "pb-12"}`}
       data-testid="guests-screen"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 print:hidden">
         <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <HelpLink route="/invitati" />
+        <HelpLink route={vista === "sala" ? "/invitati?vista=sala" : "/invitati"} />
       </div>
 
-      <Tabs value={tab} onValueChange={changeTab}>
-        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit">
+      <Tabs value={shownTab} onValueChange={changeTab}>
+        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit print:hidden">
           <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
             Persone
           </TabsTrigger>
@@ -547,7 +617,7 @@ export function GuestsScreen({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="people" className="flex flex-col gap-4">
-          {live.length === 0 ? (
+          {isEmptyList(live) ? (
             <EmptyState
               icon={<UsersRound className="size-8" />}
               title="Ancora nessun invitato"
@@ -682,22 +752,41 @@ export function GuestsScreen({
           )}
         </TabsContent>
         <TabsContent value="tables">
-          <TablesTab
-            tables={tables}
-            occupancies={occupancies}
-            onCreate={() => setSheet({ kind: "table", table: null })}
-            onOpen={(table) => setSheet({ kind: "table", table })}
-          />
+          <div className="flex flex-col gap-4">
+            <VistaSwitch vista={vista} onChange={changeVista} />
+            {vista === "sala" ? (
+              <RoomView
+                tables={tables}
+                guests={live}
+                canWrite={canWriteTables}
+                ready={(snapshot.schemaLevel ?? "m2") === "m2"}
+                onOpen={(table) => setSheet({ kind: "table", table })}
+                onCreate={() => setSheet({ kind: "table", table: null, fromRoom: true })}
+                focusRequest={focusRequest}
+                onFocusHandled={() => setFocusRequest(null)}
+                moveRequest={moveRequest}
+                onMoveHandled={() => setMoveRequest(null)}
+              />
+            ) : (
+              <TablesTab
+                tables={tables}
+                occupancies={occupancies}
+                readOnly={!canWriteTables}
+                onCreate={() => setSheet({ kind: "table", table: null })}
+                onOpen={(table) => setSheet({ kind: "table", table })}
+              />
+            )}
+          </div>
         </TabsContent>
       </Tabs>
 
-      {live.length === 0 && deletedCount > 0 ? (
+      {isEmptyList(live) && deletedCount > 0 ? (
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "deleted" })}>
           Eliminati di recente ({deletedCount})
         </Button>
       ) : null}
 
-      {tab === "tables" ? null : selecting ? (
+      {shownTab === "tables" ? null : selecting ? (
         <SelectionBar
           {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
           tables={liveTables}
@@ -715,6 +804,8 @@ export function GuestsScreen({
             })
           }
           selectedCount={selectedIds.length}
+          skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
+          onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
           filteredCount={filtered.length}
           filtering={filtering}
           groups={groups}
@@ -763,9 +854,7 @@ export function GuestsScreen({
           <PanelContent aria-describedby="add-hint">
             <SheetHeader>
               <SheetTitle>Aggiungi</SheetTitle>
-              <SheetDescription id="add-hint">
-                Una persona o un gruppo intero.
-              </SheetDescription>
+              <SheetDescription id="add-hint">Una persona o un gruppo intero.</SheetDescription>
             </SheetHeader>
             <Button
               type="button"
@@ -800,6 +889,7 @@ export function GuestsScreen({
           guests={live}
           partners={partners}
           rsvp={guestSheetRsvp(sheet.guest)}
+          canWrite={canWrite}
           onStale={stale}
           onDelete={(guest) => {
             setSheet(null);
@@ -831,9 +921,40 @@ export function GuestsScreen({
           guests={live}
           groups={groups}
           actions={actions}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            // The panel gives the focus back to the table that opened it (the map redraws, so by id).
+            const id = sheet.table?.id;
+            setSheet(null);
+            if (id) refocusTable(id);
+          }}
           onDelete={askDeleteTable}
           onStale={stale}
+          readOnly={!canWriteTables}
+          {...(sheet.fromRoom
+            ? {
+                placeOnCreate: true,
+                onCreated: (id: string) => {
+                  moveCount.current += 1;
+                  setFocusRequest({ id, n: moveCount.current });
+                },
+              }
+            : {})}
+          witnesses={
+            sheet.table ? (
+              <WitnessesSwitch
+                table={sheet.table}
+                guests={live}
+                canEdit={canWriteTables}
+                onStale={stale}
+              />
+            ) : undefined
+          }
+          {...(canWriteTables && (snapshot.schemaLevel ?? "m2") === "m2"
+            ? { onMove: (table: TableView) => startMove(table.id) }
+            : {})}
+          onTableSaved={(id) => {
+            sayTouching(touchTracker.current.saved(id));
+          }}
         />
       ) : null}
       {sheet?.kind === "import" ? (
@@ -851,6 +972,7 @@ export function GuestsScreen({
       {rsvp && canWriteRsvp && sheet?.kind === "markPresence" ? (
         <MarkPresenceDialog
           ids={selectedIds}
+          spouseIds={spouseIds}
           responses={rsvp.snapshot.responses}
           onOpenChange={closeSheet}
           onDone={stopSelecting}
@@ -884,6 +1006,11 @@ export function GuestsScreen({
       {rsvp && createAll && sheet?.kind === "createAll" ? (
         <CreateAllDialog
           recipients={createAll.recipients}
+          skippedSpouses={
+            new Set(
+              createAll.recipients.flatMap((r) => r.memberIds.filter((id) => spouseIds.has(id))),
+            ).size
+          }
           dateChosen={rsvp.snapshot.expiresOn !== null}
           onOpenChange={closeSheet}
         />

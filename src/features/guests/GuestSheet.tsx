@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, Clock, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Clock, Heart, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetDescription,
@@ -17,6 +19,7 @@ import {
   CATEGORY_LABELS,
   findDuplicates,
   GUEST_CATEGORIES,
+  isSpouse,
   liveTableOf,
   LIMITS,
   validateGuest,
@@ -30,6 +33,7 @@ import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { addGuestAction, updateGuestAction } from "./actions";
+import { ChangeSeatDialog } from "./ChangeSeatDialog";
 import type { GroupView, GuestValues, GuestView, TableView } from "./data";
 import { formatConflictValue, GUEST_FIELD_LABELS } from "./field-labels";
 import {
@@ -103,7 +107,7 @@ const PRESENCE_VIEW = {
 } as const;
 const DIET_LABELS = new Map<string, string>(DIET_OPTIONS.map((o) => [o.value, o.label]));
 
-function PresenceSection({ rsvp }: { rsvp: GuestSheetRsvp }) {
+function PresenceSection({ rsvp, spouse }: { rsvp: GuestSheetRsvp; spouse: boolean }) {
   const { response } = rsvp;
   const { Icon, text } = PRESENCE_VIEW[rsvp.presence];
   const prefs =
@@ -121,6 +125,7 @@ function PresenceSection({ rsvp }: { rsvp: GuestSheetRsvp }) {
         <Icon aria-hidden className="size-4 shrink-0" />
         {text}
       </p>
+      {spouse ? <p className="text-muted-foreground text-sm">{SPOUSE_PRESENCE}</p> : null}
       {prefs.length > 0 ? <p className="text-base">Preferenze: {prefs.join(", ")}</p> : null}
       {response ? <p className="text-muted-foreground text-sm">{lastAnswer(response)}</p> : null}
       <InviteRow invite={rsvp.invite} />
@@ -139,7 +144,19 @@ interface Form {
   group: GroupChoice;
   /** Id of the chosen live table, "" = Senza tavolo. */
   tableId: string;
+  /** "Testimone" (AC18): only a saved person, never a spouse. */
+  witness: boolean;
 }
+
+/** A locked field looks locked: muted, no pointer cursor (DESV-12). */
+const READONLY = "bg-muted text-muted-foreground cursor-default";
+const SPOUSE_NAME = "Il nome degli sposi si cambia in Opzioni.";
+const SPOUSE_TYPE = "Gli sposi sono sempre adulti.";
+const SPOUSE_GROUP = "Gli sposi non fanno parte di un gruppo.";
+const SPOUSE_TABLE = "Gli sposi siedono sempre al loro tavolo.";
+const SPOUSE_WITNESS = "Gli sposi non sono testimoni.";
+const SPOUSE_PRESENCE = "La presenza degli sposi è sempre Sì.";
+const SPOUSE_DELETE = "Gli sposi non si possono eliminare.";
 
 const orNull = (text: string): string | null => (text.trim() === "" ? null : text.trim());
 
@@ -172,6 +189,7 @@ function initialForm(
     notes: guest?.notes ?? "",
     group: group ? { kind: "existing", id: group } : NO_GROUP,
     tableId: guest ? (liveTableOf(guest, tables)?.id ?? "") : "",
+    witness: guest?.witness === true,
   };
 }
 
@@ -192,7 +210,10 @@ export function GuestSheet({
   onDelete,
   onStale,
   rsvp,
+  canWrite,
 }: {
+  /** The person has `guests/write`: without it the controls of R-06 (Testimone, Cambia posto) are off. */
+  canWrite: boolean;
   /** Presence and invite, read only; absent while the RSVP data is not there. */
   rsvp?: GuestSheetRsvp | undefined;
   open: boolean;
@@ -244,15 +265,33 @@ export function GuestSheet({
   const router = useRouter();
   const saved = rsvp?.response ?? null;
   const writable = Boolean(guest && rsvp?.canWrite && rsvp.writesReady);
-  const [draft, setDraft] = useState(() => draftOf(saved));
+  // A spouse (AC17): name, type, group, table, presence and deletion are locked by the database;
+  // the sheet says so in place instead of offering what would fail. Read-only people see, not change.
+  const spouse = guest ? isSpouse(guest) : false;
+  const canEdit = canWrite;
+  const [seatOpen, setSeatOpen] = useState(false);
+  // The answer of a spouse is always "Sì": the draft starts there, so only preferences can differ.
+  const baseDraft = () => (spouse ? { ...draftOf(saved), status: "yes" as const } : draftOf(saved));
+  const [draft, setDraft] = useState(baseDraft);
   const [responseConflict, setResponseConflict] = useState<{
     current: ResponseRow | null;
     resolve: (force: boolean) => void;
   } | null>(null);
-  const responseChanged = writable && !sameResponse(draft, draftOf(saved));
+  const responseChanged = writable && !sameResponse(draft, baseDraft());
   // What the first Salva wrote, so a retry after a failed answer writes only the answer.
   const guestDone = useRef<string | null>(null);
   const guestVersion = useRef(guest?.version ?? 0);
+  // "Cambia posto" keeps the sheet open (REV-34): after it, the person as the refreshed list has them
+  // gives the table field and the version to save against (the change is the user's own, not a conflict).
+  const fresh = (guest && guests.find((g) => g.id === guest.id)) || guest;
+  const seatDone = useRef(false);
+  const freshTable = fresh && liveTableOf(fresh, tables)?.id;
+  useEffect(() => {
+    if (!seatDone.current || !fresh) return;
+    seatDone.current = false;
+    guestVersion.current = fresh.version;
+    if (!tableTouched.current) setForm((f) => ({ ...f, tableId: freshTable ?? "" }));
+  }, [fresh, freshTable]);
   useEffect(() => {
     if (formError) errorRef.current?.focus();
   }, [formError]);
@@ -301,7 +340,17 @@ export function GuestSheet({
 
   async function submit(another: boolean) {
     setFormError(null);
-    const values = toValues(form);
+    // A spouse is written back exactly as stored: the database refuses any change of the name, and
+    // "" against null would count as one.
+    const values: GuestValues =
+      guest && spouse
+        ? {
+            ...toValues(form),
+            firstName: guest.firstName,
+            lastName: guest.lastName,
+            category: guest.category,
+          }
+        : toValues(form);
     const found: GuestErrors & { group?: string } = { ...validateGuest(values) };
     const groupError = groupChoiceError(form.group);
     if (groupError) found.group = groupError;
@@ -350,10 +399,14 @@ export function GuestSheet({
       return;
     }
 
+    // REV-20: `witness` goes only when the box changed, so a plain edit of someone who is already a
+    // witness, seated elsewhere, never pulls them to the wedding-party table.
+    const witnessChanged = !spouse && form.witness !== (guest.witness === true);
     const signature = JSON.stringify([
       values,
       groupTouched.current ? resolved.groupId : undefined,
       tableTouched.current ? form.tableId : undefined,
+      witnessChanged ? form.witness : undefined,
     ]);
     // Anagrafica already saved by a Salva whose answer failed: write only the answer again.
     if (guestDone.current === signature) {
@@ -361,10 +414,22 @@ export function GuestSheet({
       return;
     }
     // Nothing of the person changed (REV-70): no write, so no new version, audit row or false conflict.
-    const base = initialForm(guest, groups, groupId, tables);
+    const base = initialForm(fresh ?? guest, groups, groupId, tables);
     const personChanged =
+      witnessChanged ||
       JSON.stringify([values, form.group, form.tableId]) !==
-      JSON.stringify([toValues(base), base.group, base.tableId]);
+        JSON.stringify([
+          spouse
+            ? {
+                ...toValues(base),
+                firstName: guest.firstName,
+                lastName: guest.lastName,
+                category: guest.category,
+              }
+            : toValues(base),
+          base.group,
+          base.tableId,
+        ]);
     if (!personChanged) {
       if (responseChanged) await writeResponse(false);
       else {
@@ -380,6 +445,7 @@ export function GuestSheet({
         guest: values,
         ...(groupTouched.current ? { groupId: resolved.groupId } : {}),
         ...(tableTouched.current ? { tableId: form.tableId || null } : {}),
+        ...(witnessChanged ? { witness: form.witness } : {}),
       });
       if (written.ok) {
         guestVersion.current = written.data.version;
@@ -488,7 +554,13 @@ export function GuestSheet({
               void submit(false);
             }}
           >
-            <Field label="Nome" error={errors.firstName}>
+            {spouse ? (
+              <p className="flex items-center gap-1 text-base font-semibold">
+                <Heart aria-hidden className="size-4 shrink-0" />
+                Sposi
+              </p>
+            ) : null}
+            <Field label="Nome" error={errors.firstName} hint={spouse ? SPOUSE_NAME : undefined}>
               {(control) => (
                 <Input
                   {...control}
@@ -498,6 +570,9 @@ export function GuestSheet({
                   required
                   aria-required="true"
                   autoComplete="off"
+                  readOnly={spouse}
+                  aria-readonly={spouse || undefined}
+                  className={spouse ? READONLY : undefined}
                   onChange={(event) => set("firstName", event.target.value)}
                 />
               )}
@@ -507,13 +582,16 @@ export function GuestSheet({
                 Hai già un {fullName(duplicates[0]!)}. Puoi salvare lo stesso.
               </p>
             ) : null}
-            <Field label="Cognome" error={errors.lastName}>
+            <Field label="Cognome" error={errors.lastName} hint={spouse ? SPOUSE_NAME : undefined}>
               {(control) => (
                 <Input
                   {...control}
                   value={form.lastName}
                   maxLength={LIMITS.name}
                   autoComplete="off"
+                  readOnly={spouse}
+                  aria-readonly={spouse || undefined}
+                  className={spouse ? READONLY : undefined}
                   onChange={(event) => set("lastName", event.target.value)}
                 />
               )}
@@ -532,6 +610,7 @@ export function GuestSheet({
                       name="category"
                       value={value}
                       checked={form.category === value}
+                      disabled={spouse}
                       onChange={() => set("category", value)}
                       aria-describedby="category-hint"
                       className="sr-only"
@@ -541,7 +620,7 @@ export function GuestSheet({
                 ))}
               </div>
               <p id="category-hint" className="text-muted-foreground text-sm">
-                Neonato: 0-2 anni, conta nel totale ma non occupa un posto.
+                {spouse ? SPOUSE_TYPE : "Neonato: 0-2 anni, conta nel totale e occupa un posto."}
               </p>
             </fieldset>
 
@@ -560,21 +639,25 @@ export function GuestSheet({
               )}
             </Field>
 
-            <GroupPicker
-              groups={groups}
-              value={form.group}
-              error={errors.group}
-              onChange={(group) => {
-                groupTouched.current = true;
-                set("group", group);
-              }}
-            />
+            {spouse ? (
+              <p className="text-muted-foreground text-base">{SPOUSE_GROUP}</p>
+            ) : (
+              <GroupPicker
+                groups={groups}
+                value={form.group}
+                error={errors.group}
+                onChange={(group) => {
+                  groupTouched.current = true;
+                  set("group", group);
+                }}
+              />
+            )}
 
-            {tables.length > 0 ? (
-              <Field
-                label="Tavolo"
-                hint={form.category === "infant" ? "I neonati non occupano posto." : undefined}
-              >
+            {spouse && tables.length > 0 ? (
+              <p className="text-muted-foreground text-base">{SPOUSE_TABLE}</p>
+            ) : null}
+            {!spouse && tables.length > 0 ? (
+              <Field label="Tavolo">
                 {(control) => (
                   <NativeSelect
                     {...control}
@@ -593,6 +676,38 @@ export function GuestSheet({
                   </NativeSelect>
                 )}
               </Field>
+            ) : null}
+
+            {guest && canEdit && tables.length > 0 ? (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={pending}
+                  onClick={() => setSeatOpen(true)}
+                >
+                  Cambia posto
+                </Button>
+              </div>
+            ) : null}
+
+            {guest && guest.witness !== undefined ? (
+              spouse ? (
+                <p className="text-muted-foreground text-base">{SPOUSE_WITNESS}</p>
+              ) : (
+                <div className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    id="guest-witness"
+                    checked={form.witness}
+                    disabled={!canEdit}
+                    onCheckedChange={(checked) => set("witness", checked === true)}
+                  />
+                  <Label htmlFor="guest-witness" className="flex-1 py-2 text-base font-normal">
+                    Testimone
+                  </Label>
+                </div>
+              )
             ) : null}
 
             <div>
@@ -650,22 +765,34 @@ export function GuestSheet({
             {guest && rsvp && writable ? (
               <fieldset className="border-border flex flex-col gap-3 rounded-md border p-3">
                 <legend className="px-1 text-base font-semibold">Presenza</legend>
-                <ResponseFields
-                  draft={draft}
-                  onChange={setDraft}
-                  warning={
-                    draft.status !== "yes" && hasPreferences(saved)
-                      ? `Le preferenze di ${fullName(guest)} verranno cancellate.`
-                      : null
-                  }
-                />
+                {spouse ? (
+                  <>
+                    <p className="flex items-center gap-1 text-base">
+                      <Check aria-hidden className="size-4 shrink-0" />
+                      Sì
+                    </p>
+                    <p className="text-muted-foreground text-base">{SPOUSE_PRESENCE}</p>
+                  </>
+                ) : null}
+                {/* For a spouse only the preferences are left: the three answers are hidden. */}
+                <div className={`flex flex-col gap-3 ${spouse ? "[&>.grid]:hidden" : ""}`}>
+                  <ResponseFields
+                    draft={draft}
+                    onChange={setDraft}
+                    warning={
+                      draft.status !== "yes" && hasPreferences(saved)
+                        ? `Le preferenze di ${fullName(guest)} verranno cancellate.`
+                        : null
+                    }
+                  />
+                </div>
                 {saved ? (
                   <p className="text-muted-foreground text-sm">{lastAnswer(saved)}</p>
                 ) : null}
                 <InviteRow invite={rsvp.invite} />
               </fieldset>
             ) : guest && rsvp ? (
-              <PresenceSection rsvp={rsvp} />
+              <PresenceSection rsvp={rsvp} spouse={spouse} />
             ) : null}
 
             {formError ? (
@@ -704,7 +831,7 @@ export function GuestSheet({
               >
                 Annulla
               </Button>
-              {guest ? (
+              {guest && !spouse ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -716,11 +843,29 @@ export function GuestSheet({
                   Elimina
                 </Button>
               ) : null}
+              {guest && spouse ? (
+                <p className="text-muted-foreground text-base">{SPOUSE_DELETE}</p>
+              ) : null}
             </SheetFooter>
           </form>
         </PanelContent>
       </Sheet>
       {conflict.dialog}
+      {seatOpen && guest ? (
+        <ChangeSeatDialog
+          key={guest.id}
+          guest={fresh ?? guest}
+          tables={tables}
+          guests={guests}
+          onClose={() => setSeatOpen(false)}
+          onDone={() => {
+            // The sheet stays open with what was typed (REV-34); its toast is clickable over it.
+            seatDone.current = true;
+            setSeatOpen(false);
+          }}
+          onStale={onStale}
+        />
+      ) : null}
       {responseConflict ? (
         <ResponseConflict
           current={responseConflict.current}

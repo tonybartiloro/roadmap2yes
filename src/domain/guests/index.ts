@@ -6,3 +6,6 @@ export * from "./filters";
 export * from "./duplicates";
 export * from "./band";
 export * from "./seating";
+export * from "./room";
+export * from "./seats";
+export * from "./spouses";

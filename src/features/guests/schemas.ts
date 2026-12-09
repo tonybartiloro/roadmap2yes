@@ -92,12 +92,17 @@ const side = z.enum(GUEST_SIDES, "Scegli un lato valido.").nullable();
 const kind = z.enum(["guest", "group", "table"]);
 const optionalRef = uuid.nullable().optional();
 
-const previousEntry = z.object({
+/**
+ * One entry of `previous`. `seat` (M1) MUST be kept: zod drops unknown keys and the undo would
+ * lose the seats it is meant to give back.
+ */
+export const previousEntry = z.object({
   id: uuid,
   op: z.enum(["assign_group", "assign_table", "delete", "restore"]),
   group_id: uuid.nullable(),
   table_id: uuid.nullable(),
   deleted: z.boolean(),
+  seat: z.number().int().min(1).max(999).nullable().optional(),
 });
 
 export const schemas = {
@@ -108,6 +113,8 @@ export const schemas = {
     guest: guestInputSchema,
     groupId: optionalRef,
     tableId: optionalRef,
+    /** "Testimone", only when the user changed it (a new column: sent only if the database has it). */
+    witness: z.boolean().optional(),
   }),
   assignGuest: z.object({ guestId: uuid, groupId: optionalRef, tableId: optionalRef }),
   addGroup: z.object({ name: groupName }),

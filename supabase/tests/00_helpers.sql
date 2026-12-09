@@ -68,6 +68,27 @@ begin
 end;
 $$;
 
+-- Every NEW wedding starts with 2 spouses (answer yes, couple) and 1 wedding-party table (M2).
+-- Use this instead of a literal 2 wherever a count includes them.
+create or replace function tests.spouses() returns integer language sql immutable as $$ select 2 $$;
+
+-- A wedding as the ones created BEFORE M2 look: no spouses, only the wedding-party table.
+-- Same as make_wedding, then the two spouses and their answers are removed the way maintenance would
+-- (transaction-local r2y.spouse_admin flag, which M2 reserves to the one-off admin functions).
+-- Run as the table owner; leaves the role reset.
+create or replace function tests.existing_wedding(p_prefix text) returns table (founder uuid, wedding uuid)
+language plpgsql as $$
+begin
+  select w.founder, w.wedding into founder, wedding from tests.make_wedding(p_prefix) w;
+  perform set_config('r2y.spouse_admin', 'on', true);
+  delete from public.rsvp_responses r using public.guests g
+  where g.id = r.id and g.wedding_id = wedding and g.spouse is not null;
+  delete from public.guests g where g.wedding_id = wedding and g.spouse is not null;
+  perform set_config('r2y.spouse_admin', 'off', true);
+  return next;
+end;
+$$;
+
 select plan(1);
 select ok(true, 'pgTAP helpers installed');
 select * from finish();

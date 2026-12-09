@@ -46,8 +46,13 @@ export type OldSchemaProxy = StubSupabase & {
   stripped: () => number;
   /** Requests the location mode answered itself as the old schema would (missing table / RPC / column). */
   refused: () => number;
-  /** Writes (POST/PATCH) that carried a new location column: the new code must never send one. */
+  /**
+   * Writes (POST/PATCH) that carried a new column (location, or the Sala's in modes `sala` / `sposi`):
+   * the new code must never send one (FEAT-2026-010 QA-3).
+   */
   newColumnWrites: () => number;
+  /** Calls to an RPC the Sala modes pretend is missing (PGRST202): none are expected from a plain visit. */
+  newRpcCalls: () => number;
   /** Requests the gifts mode answered itself as the old schema would. */
   giftsRefused: () => number;
 };
@@ -74,7 +79,49 @@ export type OldSchemaOptions = {
    * instead (a loading error, NOT "not migrated"). Everything else is forwarded as is.
    */
   gifts?: boolean | { probeError?: ProbeError };
+  /**
+   * FEAT-2026-010 mode `sala` (QA-3): NEITHER M1 NOR M2 ran (level `r03`). `guests.seat|witness|spouse`
+   * and `guest_tables.spouses|seat_witnesses` answer 42703 when a select names them (PGRST204 when a write
+   * sends them), `select=*` answers lose them, `shape = rect_v` writes and the positions are counted as
+   * new-column writes, `guests_set_seat`, `guests_restore_seats` and `set_seat_witnesses` answer PGRST202,
+   * and `location_estimate_counts` has no `spouses` key. With `probeError` the read of `guests.seat` fails
+   * with that error instead (a loading error, which must NOT be taken for "old schema").
+   */
+  sala?: boolean | { probeError?: ProbeError };
+  /** Mode `sposi` (M1 ran, M2 did not: the "M2 failed" window, level `m1`): as `sala` without `seat`. */
+  sposi?: boolean;
 };
+
+const ROOM_MODES = {
+  sala: {
+    guests: ["seat", "witness", "spouse"],
+    guest_tables: ["spouses", "seat_witnesses", "pos_x", "pos_y"],
+    rpcs: ["guests_set_seat", "guests_restore_seats", "set_seat_witnesses"],
+  },
+  sposi: {
+    guests: ["witness", "spouse"],
+    guest_tables: ["spouses", "seat_witnesses"],
+    rpcs: ["set_seat_witnesses"],
+  },
+} as const;
+
+/** Deletes the given keys from every row of an answer; returns how many went. */
+function stripKeys(value: unknown, names: readonly string[]): number {
+  let removed = 0;
+  if (Array.isArray(value)) {
+    for (const v of value) removed += stripKeys(v, names);
+  } else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    for (const k of names) {
+      if (k in o) {
+        delete o[k];
+        removed += 1;
+      }
+    }
+    for (const v of Object.values(o)) removed += stripKeys(v, names);
+  }
+  return removed;
+}
 
 const NEW_OPTION_COLUMNS = [
   "price_adult_cents",
@@ -146,6 +193,13 @@ export async function startOldSchemaProxy(
   const probeError = typeof options.location === "object" ? options.location.probeError : undefined;
   const gifts = Boolean(options.gifts);
   const giftsProbeError = typeof options.gifts === "object" ? options.gifts.probeError : undefined;
+  const roomMode: keyof typeof ROOM_MODES | null = options.sala
+    ? "sala"
+    : options.sposi
+      ? "sposi"
+      : null;
+  const roomProbeError = typeof options.sala === "object" ? options.sala.probeError : undefined;
+  let newRpcCalls = 0;
   let giftsRefused = 0;
   let count = 0;
   let stripped = 0;
@@ -199,6 +253,48 @@ export async function startOldSchemaProxy(
               giftsRefused += 1;
               response.writeHead(200, { "content-type": "application/json" });
               response.end("false");
+              return;
+            }
+          }
+
+          if (roomMode) {
+            const spec = ROOM_MODES[roomMode];
+            const rpcName = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];
+            const names: readonly string[] =
+              table === "guests" ? spec.guests : table === "guest_tables" ? spec.guest_tables : [];
+            let refusal: { status: number; body: unknown } | null = null;
+            if (rpcName && (spec.rpcs as readonly string[]).includes(rpcName)) {
+              newRpcCalls += 1;
+              refusal = pgrst(
+                404,
+                "PGRST202",
+                `Could not find the function public.${rpcName} in the schema cache`,
+              );
+            } else if (names.length > 0 && (method === "GET" || method === "HEAD")) {
+              const text = `${parsed.searchParams.get("select") ?? ""} ${[...parsed.searchParams.keys()].join(" ")} ${parsed.searchParams.get("order") ?? ""}`;
+              const named = names.find((n) => new RegExp(`\\b${n}\\b`).test(text));
+              if (named === "seat" && roomProbeError && table === "guests") {
+                refusal = pgrst(roomProbeError.status, roomProbeError.code, roomProbeError.message);
+              } else if (named) {
+                refusal = pgrst(400, "42703", `column ${table}.${named} does not exist`);
+              }
+            } else if (names.length > 0 && body) {
+              const text = body.toString("utf8");
+              const named = names.find((n) => new RegExp(`"${n}"\\s*:`).test(text));
+              const vertical = table === "guest_tables" && /"shape"\s*:\s*"rect_v"/.test(text);
+              if (named || vertical) {
+                newColumnWrites += 1;
+                refusal = pgrst(
+                  400,
+                  "PGRST204",
+                  `Could not find the '${named ?? "shape"}' column of '${table}' in the schema cache`,
+                );
+              }
+            }
+            if (refusal) {
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
               return;
             }
           }
@@ -265,6 +361,29 @@ export async function startOldSchemaProxy(
               /* not JSON: forward as is */
             }
           }
+          if (roomMode && upstream.ok && payload.length > 0) {
+            const spec = ROOM_MODES[roomMode];
+            const names: readonly string[] =
+              table === "guests"
+                ? spec.guests
+                : table === "guest_tables"
+                  ? spec.guest_tables
+                  : path === "/rest/v1/rpc/location_estimate_counts"
+                    ? (["spouses"] as const)
+                    : [];
+            if (names.length > 0) {
+              try {
+                const json = JSON.parse(payload.toString("utf8")) as unknown;
+                const removed = stripKeys(json, names);
+                if (removed > 0) {
+                  stripped += removed;
+                  payload = Buffer.from(JSON.stringify(json));
+                }
+              } catch {
+                /* not JSON: forward as is */
+              }
+            }
+          }
           if (
             rsvp &&
             upstream.ok &&
@@ -309,6 +428,7 @@ export async function startOldSchemaProxy(
     stripped: () => stripped,
     refused: () => refused,
     newColumnWrites: () => newColumnWrites,
+    newRpcCalls: () => newRpcCalls,
     giftsRefused: () => giftsRefused,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

@@ -5,6 +5,7 @@ begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
 select plan(101);
 
+select tests.spouses() as spouses \gset
 select * from tests.make_wedding('rr1') \gset w1_
 select * from tests.make_wedding('rr2') \gset w2_
 select tests.make_user('rr.stranger@example.test') as stranger \gset
@@ -67,7 +68,7 @@ select is((select count(*)::int from public.rsvp_links), 1, 'other wedding: sees
 -- ===== partner: reads (without token_hash) and cannot write anything directly ========================
 select tests.login(:'w1_founder'::uuid);
 select is((select count(*)::int from public.rsvp_links), 1, 'partner reads the links of W1');
-select is((select count(*)::int from public.rsvp_responses), 1, 'partner reads the answers of W1');
+select is((select count(*)::int from public.rsvp_responses), 1 + :spouses, 'partner reads the answers of W1 (and its spouses)');
 select is((select count(*)::int from public.rsvp_link_people), 1, 'partner reads the snapshot of W1');
 select is((select diet from public.rsvp_responses where id = 'c5000000-0000-4000-8000-000000000001'), '{vegan}'::text[], 'with the preferences (the couple sees them)');
 select throws_ok(format($$insert into public.rsvp_responses (id, wedding_id, status) values ('c5000000-0000-4000-8000-000000000002', %L, 'yes')$$, :'w1_wedding'::uuid), '42501', null, 'partner: no direct INSERT of an answer (R-07 will add the RPC)');

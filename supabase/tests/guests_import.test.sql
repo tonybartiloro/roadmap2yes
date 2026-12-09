@@ -10,9 +10,11 @@ select tests.make_user('gi.family@example.test') as fam \gset
 insert into public.memberships (wedding_id, user_id, role) values (:'w1_wedding'::uuid, :'fam'::uuid, 'family');
 
 -- The demo seed has guests with the same first names: start from an empty module (rolled back at the end).
-delete from public.guests;
+-- M2: the spouses and the wedding-party table of every wedding are locked (spouse_locked,
+-- spouses_table_locked), so they stay; everything else goes.
+delete from public.guests where spouse is null;
 delete from public.guest_groups;
-delete from public.guest_tables;
+delete from public.guest_tables where not spouses;
 
 -- An existing group (live) and a deleted one with the same name as an import group.
 insert into public.guest_groups (id, wedding_id, name) values
@@ -38,7 +40,7 @@ select tests.login_service();
 select throws_ok($$select public.import_guests('[{"first_name":"A"}]')$$, '42501', 'forbidden', 'secret key (no auth.uid): import_guests refused');
 select throws_ok($$select public.undo_guest_import(gen_random_uuid())$$, '42501', 'forbidden', 'secret key: undo refused');
 :su
-select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid), 0, 'nothing was written by the denied calls');
+select is((select count(*)::int from public.guests where wedding_id = :'w1_wedding'::uuid), tests.spouses(), 'nothing was written by the denied calls: W1 holds exactly its spouses (M2)');
 
 -- ===== A successful import ========================================================================
 select tests.login(:'w1_founder'::uuid);
@@ -66,7 +68,7 @@ select is((select count(distinct group_id)::int from public.guests where first_n
 select isnt((select group_id from public.guests where first_name = 'Sara'), 'a2000000-0000-4000-8000-000000000002'::uuid, 'a deleted group is not reused: a new one is created');
 select isnt((select group_id from public.guests where first_name = 'Uni'), (select group_id from public.guests where first_name = 'Uni2'), 'accents are NOT ignored for groups (AC18)');
 select is((select group_id from public.guests where first_name = 'Senza gruppo'), null, 'a row without group stays without group');
-select is((select array_agg(side order by first_name) from public.guests where first_name in ('Mario', 'Lucia', 'Paolo', 'Anna')),
+select is((select array_agg(side order by first_name) from public.guests where wedding_id = :'w1_wedding'::uuid and spouse is null and first_name in ('Mario', 'Lucia', 'Paolo', 'Anna')),
   array[null, 'both', 'A', 'B']::text[], 'sides are stored as A / B / both / null');
 select is((select category from public.guests where first_name = 'Lucia'), 'infant', 'category stored');
 select is((select category from public.guests where first_name = 'Sara'), 'adult', 'a missing category defaults to adult');

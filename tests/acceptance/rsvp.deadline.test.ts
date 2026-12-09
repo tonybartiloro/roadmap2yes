@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deadlineDayText } from "@/features/rsvp/public/format";
 import { serviceClient } from "../support/supabase";
+import { romeDay } from "./support/dates";
 import {
   APP_BUILT,
   cleanupAttempts,
@@ -20,6 +21,7 @@ import {
   type TestLink,
 } from "./support/rsvp";
 import type { TestWedding } from "../support/supabase";
+import { SPOUSES } from "./support/sql";
 
 /**
  * QA T17 (FEAT-2026-005 PR2, QA-31..34), the public page after the deadline, over HTTP on the BUILT
@@ -44,14 +46,6 @@ if (process.env["HEADERS_REQUIRED"] === "1" && !APP_BUILT) {
 const NOTE = "nota-tardiva-QA-9142";
 // Three days ago: yesterday and today are "not in the past" for it, and the 3-year bound still covers the future.
 const THEN = new Date(Date.now() - 3 * 86_400_000).toISOString();
-/** A Europe/Rome calendar day `offset` days from now. */
-const romeDay = (offset: number): string => {
-  const base = new Date(
-    `${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date())}T00:00:00Z`,
-  );
-  base.setUTCDate(base.getUTCDate() + offset);
-  return base.toISOString().slice(0, 10);
-};
 
 async function setDeadline(w: TestWedding, until: string | null, version: number | null) {
   const r = await w.founderClient.rpc("rsvp_set_deadline", {
@@ -231,7 +225,10 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     expect(late.status).toBe(200);
     expect(late.text).toContain("Quello che hai appena scelto non è stato salvato");
     expect(linkAttempt(link.linkId)).toEqual(attempts);
-    expect(await answersOf(w.weddingId)).toEqual([]);
+    // nothing was saved: only the answers of the spouses (yes, couple), which M2 creates with the wedding
+    const rows = (await answersOf(w.weddingId)) ?? [];
+    expect(rows).toHaveLength(SPOUSES);
+    expect(rows.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
   });
 
   it("moving or removing the deadline reopens the same page; the old form works again (AC10, AC11)", async () => {
@@ -249,7 +246,10 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     const ok = await post(link, mine, form);
     expect(ok.status).toBe(200);
     expect(ok.text).not.toContain("Quello che hai appena scelto non è stato salvato");
-    expect((await answersOf(w.weddingId))?.map((r) => r.status)).toEqual(["yes"]);
+    // Alba's answer plus the spouses' (M2)
+    const saved = (await answersOf(w.weddingId)) ?? [];
+    expect(saved.map((r) => r.status)).toEqual(Array(1 + SPOUSES).fill("yes"));
+    expect(saved.find((r) => r.id === alba)).toMatchObject({ status: "yes", source: "guest" });
 
     await setDeadline(w, null, second.version);
     const gone = await open(link, mine);
@@ -268,6 +268,8 @@ describe.skipIf(!APP_BUILT)("RSVP public page after the deadline (built app)", (
     form.set(`status:${alba}`, "yes");
     const ok = await post(link, mine, form);
     expect(ok.text).not.toContain("Quello che hai appena scelto non è stato salvato");
-    expect((await answersOf(w.weddingId))?.map((r) => r.status)).toEqual(["yes"]);
+    const saved = (await answersOf(w.weddingId)) ?? [];
+    expect(saved.map((r) => r.status)).toEqual(Array(1 + SPOUSES).fill("yes")); // Alba and the spouses (M2)
+    expect(saved.find((r) => r.id === alba)).toMatchObject({ status: "yes", source: "guest" });
   });
 });

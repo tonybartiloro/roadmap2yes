@@ -31,7 +31,12 @@ async function partnerNames(
  * redirect: the guards send members away from /su-invito). A read failure is an `ErrorState` with
  * "Riprova"; a service outage goes to the root boundary.
  */
-export default async function GuestsRoute() {
+export default async function GuestsRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ vista?: string | string[] }>;
+}) {
+  const initialVista = (await searchParams).vista === "sala" ? "sala" : "lista";
   const { db } = await pageContext();
   if (!(await canReadGuests(db))) {
     return (
@@ -54,10 +59,14 @@ export default async function GuestsRoute() {
     throw error;
   }
   const names = await partnerNames(db);
-  const rsvp = await rsvpProps(db, [names.real.a, names.real.b]);
+  // One permission read for the whole screen: the room, the tables and the RSVP actions.
+  const canWrite = await canWriteGuests(db);
+  const rsvp = await rsvpProps(db, [names.real.a, names.real.b], canWrite);
   return (
     <GuestsScreen
       snapshot={snapshot}
+      canWrite={canWrite}
+      initialVista={initialVista}
       partners={names.shown}
       importNames={names.real}
       {...(rsvp ? { rsvp } : {})}
@@ -81,11 +90,14 @@ async function canWriteGuests(db: Db): Promise<boolean> {
  * The RSVP states. A missing schema (`loadRsvp` answers `null`) or a failed read leaves the list
  * as it was, without states and without an error: the guests list must open anyway.
  */
-async function rsvpProps(db: Db, couple: (string | null)[]): Promise<RsvpProps | null> {
+async function rsvpProps(
+  db: Db,
+  couple: (string | null)[],
+  canWrite: boolean,
+): Promise<RsvpProps | null> {
   try {
     const now = await getNow();
-    // In parallel: the permission check does not depend on the snapshot.
-    const [snapshot, canWrite] = await Promise.all([loadRsvp(db, now), canWriteGuests(db)]);
+    const snapshot = await loadRsvp(db, now);
     if (!snapshot) return null; // schema not migrated: the old list, silently
     return {
       snapshot,

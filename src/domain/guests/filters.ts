@@ -14,6 +14,8 @@ export type GuestFilters = {
   /** Only people who said Sì and have at least one preference. */
   withDiet: boolean;
   link: RsvpLinkFilter | null;
+  /** Only people marked "Testimone" (AC18). Works on any guest carrying `witness`. */
+  witnesses: boolean;
 };
 
 export type RsvpPresenceFilter = "yes" | "no" | "pending";
@@ -28,6 +30,7 @@ export const NO_FILTERS: GuestFilters = {
   presence: null,
   withDiet: false,
   link: null,
+  witnesses: false,
 };
 
 /**
@@ -63,7 +66,9 @@ export function matchesQuery(guest: Guest, query: string): boolean {
  * so counting them would leave a stuck, invisible filter.
  */
 export function activeFilterCount(f: GuestFilters, hasRsvp = false): number {
-  const base = [f.side, f.category, f.groupId, f.tableId].filter((v) => v !== null).length;
+  const base =
+    [f.side, f.category, f.groupId, f.tableId].filter((v) => v !== null).length +
+    (f.witnesses ? 1 : 0);
   const rsvp = [f.presence, f.link].filter((v) => v !== null).length + (f.withDiet ? 1 : 0);
   return base + (hasRsvp ? rsvp : 0);
 }
@@ -72,7 +77,7 @@ export const hasActiveFilters = (f: GuestFilters, hasRsvp = false): boolean =>
   activeFilterCount(f, hasRsvp) > 0 || normalizeText(f.query) !== "";
 
 /** Live guests matching all filters together. A deleted group/table counts as "none". */
-export function filterGuests<G extends Guest>(
+export function filterGuests<G extends Guest & { witness?: boolean }>(
   guests: readonly G[],
   filters: GuestFilters,
   { groups, tables, rsvp }: Context,
@@ -81,6 +86,7 @@ export function filterGuests<G extends Guest>(
   const liveTables = liveIds(tables);
   return guests.filter((g) => {
     if (g.deletedAt) return false;
+    if (filters.witnesses && !g.witness) return false;
     if (filters.side !== null && sideKeyOf(g) !== filters.side) return false;
     if (filters.category !== null && g.category !== filters.category) return false;
     if (filters.groupId !== null) {

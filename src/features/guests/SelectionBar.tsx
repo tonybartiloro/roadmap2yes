@@ -12,6 +12,7 @@ import {
 import { plural } from "@/components/format";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
+import { spousesSkippedText } from "@/features/rsvp/use-presence-actions";
 import type { GroupView, TableView } from "./data";
 import { MAX_SELECTION, SELECTION_TOO_LARGE } from "./schemas";
 import {
@@ -43,7 +44,13 @@ export function SelectionBar({
   onDelete,
   onMarkPresence,
   extraActions,
+  onlySpouses = false,
+  skippedSpouses = 0,
 }: {
+  /** Spouses among the selected: the assign sheets say they are left out (AC17), like Presenze. */
+  skippedSpouses?: number;
+  /** Every selected person is a spouse: the actions that skip them are disabled. */
+  onlySpouses?: boolean;
   selectedCount: number;
   filteredCount: number;
   /** Filters or search active: the button says "filtrati", otherwise just "tutti". */
@@ -78,6 +85,8 @@ export function SelectionBar({
   const [failure, setFailure] = useState<string | null>(null);
   const tooMany = selectedCount > MAX_SELECTION;
   const none = selectedCount === 0 || tooMany;
+  // Only spouses selected: delete and assign would change nobody (they are skipped, AC17).
+  const noChange = none || onlySpouses;
   const allSelected = selectedCount >= filteredCount && filteredCount > 0;
 
   async function assign() {
@@ -133,7 +142,7 @@ export function SelectionBar({
               type="button"
               variant="outline"
               aria-haspopup="dialog"
-              disabled={none || busy}
+              disabled={noChange || busy}
               onClick={() => setMenu(true)}
             >
               Assegna…
@@ -144,7 +153,7 @@ export function SelectionBar({
             <Button
               type="button"
               variant="outline"
-              disabled={none || busy}
+              disabled={noChange || busy}
               onClick={() => setAssigning(true)}
             >
               Assegna a gruppo
@@ -153,7 +162,7 @@ export function SelectionBar({
               <Button
                 type="button"
                 variant="outline"
-                disabled={none || busy}
+                disabled={noChange || busy}
                 onClick={() => setSeating(true)}
               >
                 Assegna a tavolo
@@ -165,7 +174,7 @@ export function SelectionBar({
         <Button
           type="button"
           variant="outline"
-          disabled={none || busy}
+          disabled={noChange || busy}
           className="text-destructive"
           onClick={onDelete}
         >
@@ -216,7 +225,9 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a gruppo</SheetTitle>
             <SheetDescription id="assign-hint">
-              {plural(selectedCount, "persona", "persone")} andranno nel gruppo scelto.
+              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno nel gruppo
+              scelto.
+              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
             </SheetDescription>
           </SheetHeader>
           <GroupPicker
@@ -247,8 +258,9 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a tavolo</SheetTitle>
             <SheetDescription id="seat-bar-hint">
-              {plural(selectedCount, "persona", "persone")} andranno al tavolo scelto. Se è pieno
-              puoi andare oltre la capienza: lo vedrai scritto.
+              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno al tavolo
+              scelto. Se è pieno puoi andare oltre la capienza: lo vedrai scritto.
+              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
             </SheetDescription>
           </SheetHeader>
           <Field label="Tavolo" error={tableError}>

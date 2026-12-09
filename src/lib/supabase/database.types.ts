@@ -295,14 +295,14 @@ isOneToOne: false
                   ]
                 },"guest_tables": {
                   Row: {
-                    "capacity": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"name": string,"pos_x": number | null,"pos_y": number | null,"shape": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "capacity": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"name": string,"pos_x": number | null,"pos_y": number | null,"seat_witnesses": boolean,"shape": string,"spouses": boolean,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name": string,"pos_x"?: number | null,"pos_y"?: number | null,"shape"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name": string,"pos_x"?: number | null,"pos_y"?: number | null,"seat_witnesses"?: boolean,"shape"?: string,"spouses"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name"?: string,"pos_x"?: number | null,"pos_y"?: number | null,"shape"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name"?: string,"pos_x"?: number | null,"pos_y"?: number | null,"seat_witnesses"?: boolean,"shape"?: string,"spouses"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -315,14 +315,14 @@ isOneToOne: false
                   ]
                 },"guests": {
                   Row: {
-                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"import_batch_id": string | null,"last_name": string | null,"notes": string | null,"phone": string | null,"side": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"import_batch_id": string | null,"last_name": string | null,"notes": string | null,"phone": string | null,"seat": number | null,"side": string | null,"spouse": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"witness": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"side"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"witness"?: boolean
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"side"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"witness"?: boolean
                   }
                   Relationships: [
                     {
@@ -766,6 +766,12 @@ isOneToOne: false
 "guests_bulk_undo":
 { Args: { "p_previous": Json }; Returns: Json
                            },
+"guests_restore_seats":
+{ Args: { "p_previous": Json }; Returns: Json
+                           },
+"guests_set_seat":
+{ Args: { "p_expected"?: string,"p_guest": string,"p_seat": number,"p_table": string }; Returns: Json
+                           },
 "has_permission":
 { Args: { "p_action": string,"p_area": string,"p_wedding_id": string }; Returns: boolean
                            },
@@ -881,6 +887,9 @@ isOneToOne: false
                            },
 "set_reference_scenario":
 { Args: { "p_option_id"?: string }; Returns: Json
+                           },
+"set_seat_witnesses":
+{ Args: { "p_move"?: (string)[],"p_on": boolean,"p_table": string }; Returns: Json
                            },
 "sync_my_email":
 { Args: Record<PropertyKey, never>; Returns: string

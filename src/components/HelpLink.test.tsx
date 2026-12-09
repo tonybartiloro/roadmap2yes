@@ -14,6 +14,13 @@ describe("HelpLink", () => {
     expect(link.getAttribute("href")).toBe("/guida/invitati");
   });
 
+  it("opens the Sala page from the Sala view of Invitati", () => {
+    render(<HelpLink route="/invitati?vista=sala" />);
+    expect(screen.getByRole("link", { name: "Aiuto" }).getAttribute("href")).toBe(
+      "/guida/sala-e-posti",
+    );
+  });
+
   it("keeps the text in the DOM and hides it visually only below 360 px", () => {
     render(<HelpLink route="/budget" />);
     const text = screen.getByText("Aiuto");

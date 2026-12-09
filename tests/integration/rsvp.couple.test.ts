@@ -18,6 +18,7 @@ import {
   signInAs,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES, existingWedding } from "../acceptance/support/sql";
 
 /**
  * T11: the couple side of the answers, the deadline and the date notice against the REAL local
@@ -113,7 +114,10 @@ describe("rsvp couple side: answers", () => {
       await setDeadline(family, { until: "2027-06-12", expectedVersion: 0, now: NOW }),
     ).toMatchObject(denied);
     expect(await dismissDateNotice(family, { chosenAt: NOW.toISOString() })).toMatchObject(denied);
-    expect((await loadRsvp(db, NOW))!.responses).toEqual([]);
+    // nothing written: only the answers the spouses have from the start (M2)
+    const left = (await loadRsvp(db, NOW))!.responses;
+    expect(left).toHaveLength(SPOUSES);
+    expect(left.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
   });
 
   it("token round trip: loadRsvp -> setResponse with that string is no conflict, after another write it is", async () => {
@@ -210,7 +214,7 @@ describe("rsvp couple side: answers", () => {
     const items = restoreItemsOf(changed as never);
     expect(await restoreResponses(db, { items })).toEqual({
       ok: true,
-      data: { restored: 3, left: 0 },
+      data: { restored: 3, left: 0, leftSpouses: 0 },
     });
     const after = await answers(db);
     expect(after.get(a)).toMatchObject({
@@ -224,7 +228,7 @@ describe("rsvp couple side: answers", () => {
     // a second Annulla finds other tokens: nothing is touched
     expect(await restoreResponses(db, { items })).toEqual({
       ok: true,
-      data: { restored: 0, left: 3 },
+      data: { restored: 0, left: 3, leftSpouses: 0 },
     });
   });
 
@@ -235,7 +239,7 @@ describe("rsvp couple side: answers", () => {
     await serviceClient().from("rsvp_responses").update({ status: "no" }).eq("id", x);
     expect(await restoreResponses(db, { items: restoreItemsOf(changed) })).toEqual({
       ok: true,
-      data: { restored: 1, left: 1 },
+      data: { restored: 1, left: 1, leftSpouses: 0 },
     });
     const now = await answers(db);
     expect(now.get(x)!.status).toBe("no");
@@ -249,7 +253,10 @@ describe("rsvp couple side: answers", () => {
       ids: [foreign!, "00000000-0000-4000-8000-0000000000ff"],
       status: "yes",
     });
-    expect(result).toEqual({ ok: true, data: { changed: [], unchanged: 0, skipped: 2 } });
+    expect(result).toEqual({
+      ok: true,
+      data: { changed: [], unchanged: 0, skipped: 2, skippedSpouses: 0 },
+    });
   });
 
   it("the actions validate the shape, never pass an invalid payload on, and log no note", async () => {
@@ -290,7 +297,7 @@ describe("rsvp couple side: answers", () => {
     const changed = changedOf(marked);
     expect(await restoreResponsesAction({ items: restoreItemsOf(changed) })).toEqual({
       ok: true,
-      data: { restored: 2, left: 0 },
+      data: { restored: 2, left: 0, leftSpouses: 0 },
     });
     state.client = family;
     expect(await markPresenceAction({ ids: [ids[7]!], status: "no" })).toMatchObject({
@@ -306,7 +313,9 @@ describe("rsvp couple side: volumes", () => {
   let ids: string[];
 
   beforeAll(async () => {
+    // the volume paths are about the people added here: a wedding as before M2 (no spouses)
     wedding = await createWedding();
+    existingWedding(wedding.weddingId);
     db = wedding.founderClient as unknown as Db;
     ids = await addGuests(wedding, 5000, "Massa");
   }, 120_000);
@@ -430,7 +439,7 @@ describe("rsvp couple side: volumes", () => {
     for (const part of chunks) {
       expect(await restoreResponses(db, { items: part })).toMatchObject({
         ok: true,
-        data: { restored: 500, left: 0 },
+        data: { restored: 500, left: 0, leftSpouses: 0 },
       });
     }
     const back = await serviceClient()

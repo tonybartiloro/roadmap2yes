@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { plural } from "@/components/format";
 import type { ActionFailure } from "@/features/decisions/types";
+import { ONLY_SPOUSES, spousesSkippedText } from "@/features/rsvp/use-presence-actions";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import {
   bulkGuestsAction,
@@ -19,6 +20,11 @@ export interface Target {
   kind: EntityKind;
   id: string;
   version: number;
+}
+
+/** "38 persone eliminate." + ", 2 sposi saltati" -> "38 persone eliminate, 2 sposi saltati." */
+function withSpouses(text: string, spouses: string): string {
+  return spouses === "" ? text : `${text.replace(/\.$/, "")}${spouses}.`;
 }
 
 const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
@@ -48,7 +54,9 @@ export function useGuestActions() {
   async function restore(target: Target, message = "Ripristinato."): Promise<boolean> {
     const result = await restoreEntityAction(target);
     if (!result.ok) return fail(result);
-    toast(message);
+    // A table whose spot was taken comes back in "Da posizionare" and says so (AC10, P10).
+    const notice = "notice" in result.data ? result.data.notice : null;
+    toast(notice ?? message);
     return true;
   }
 
@@ -87,14 +95,24 @@ export function useGuestActions() {
   ): Promise<boolean> {
     const result = await bulkGuestsAction({ ids, op, ...(target ? { target } : {}) });
     if (!result.ok) return fail(result);
-    const { previous, changed } = result.data;
-    undoToast(message(changed), async () => {
+    const { previous, changed, skipped } = result.data;
+    // AC17: the spouses are left out and the outcome says how many; only spouses = nothing done.
+    if (changed === 0 && skipped > 0) {
+      toast(ONLY_SPOUSES);
+      return true;
+    }
+    const spouses = skipped > 0 ? `, ${spousesSkippedText(skipped)}` : "";
+    undoToast(withSpouses(message(changed), spouses), async () => {
       const back = await undoBulkAction({ previous });
-      if (back.ok)
+      if (back.ok) {
+        const left = back.data.skipped > 0 ? `, ${spousesSkippedText(back.data.skipped)}` : "";
         toast(
-          `Annullato: ${plural(back.data.restored, "persona ripristinata", "persone ripristinate")}.`,
+          withSpouses(
+            `Annullato: ${plural(back.data.restored, "persona ripristinata", "persone ripristinate")}.`,
+            left,
+          ),
         );
-      else fail(back);
+      } else fail(back);
     });
     return true;
   }

@@ -134,9 +134,10 @@ begin
     select gen_random_uuid(), p_wedding, id, now(), extensions.digest('qx-' || p_wedding, 'sha256')
     from public.guest_groups where wedding_id = p_wedding;
   insert into public.rsvp_link_people (link_id, guest_id, wedding_id)
-    select l.id, g.id, p_wedding from public.rsvp_links l join public.guests g on g.wedding_id = l.wedding_id where l.wedding_id = p_wedding;
+    select l.id, g.id, p_wedding from public.rsvp_links l join public.guests g on g.wedding_id = l.wedding_id where l.wedding_id = p_wedding and g.spouse is null;
+  -- FEAT-2026-010: a new wedding already has its 2 spouses (with a `yes` answer each, no link): leave them out
   insert into public.rsvp_responses (id, wedding_id, status)
-    select id, p_wedding, 'yes' from public.guests where wedding_id = p_wedding;
+    select id, p_wedding, 'yes' from public.guests where wedding_id = p_wedding and spouse is null;
   insert into public.rsvp_settings (wedding_id, responses_until) values (p_wedding, current_date + 100);
   insert into public.location_estimates (wedding_id, source) values (p_wedding, 'guest_list');
   insert into public.gift_items (wedding_id, kind, name, amount_cents) values (p_wedding, 'fund', 'Viaggio', 500000);

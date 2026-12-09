@@ -22,7 +22,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { plural } from "@/components/format";
-import { liveTableOf, matchesQuery, planGroupSeating, type GuestTable } from "@/domain/guests";
+import {
+  isSpouse,
+  liveTableOf,
+  matchesQuery,
+  planGroupSeating,
+  type GuestTable,
+} from "@/domain/guests";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { GroupView, GuestView } from "./data";
@@ -74,7 +80,9 @@ export function TableAddPeople({
   const [emptyGroup, setEmptyGroup] = useState(false);
   const [ask, setAsk] = useState<ReturnType<typeof planGroupSeating> | null>(null);
 
+  // The spouses always sit at their own table: they are never offered here (AC17).
   const candidates = guests
+    .filter((g) => !isSpouse(g))
     .filter((g) => liveTableOf(g, tables)?.id !== table.id)
     .filter((g) => !onlyFree || !liveTableOf(g, tables))
     .filter((g) => matchesQuery(g, query))
@@ -102,7 +110,7 @@ export function TableAddPeople({
   }
 
   function addGroup() {
-    const members = guests.filter((g) => g.groupId === groupId);
+    const members = guests.filter((g) => g.groupId === groupId && !isSpouse(g));
     if (members.length === 0) {
       setEmptyGroup(true);
       return;

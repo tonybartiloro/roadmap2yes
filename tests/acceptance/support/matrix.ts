@@ -293,7 +293,8 @@ export const TABLES: Record<string, TableSpec> = {
     select: true,
     delete: "soft_deleted",
     insert: ["capacity", "name", "pos_x", "pos_y", "shape", "wedding_id"],
-    update: ["capacity", "deleted_at", "name", "pos_x", "pos_y", "shape"],
+    // M2: `seat_witnesses` is granted; `spouses` is not (a forged INSERT/UPDATE of it is a 42501).
+    update: ["capacity", "deleted_at", "name", "pos_x", "pos_y", "seat_witnesses", "shape"],
     patch: { name: "Hacked" },
   },
   guests: {
@@ -312,6 +313,7 @@ export const TABLES: Record<string, TableSpec> = {
       "side",
       "table_id",
       "wedding_id",
+      "witness", // M2; `spouse` is not granted
     ],
     update: [
       "category",
@@ -322,8 +324,10 @@ export const TABLES: Record<string, TableSpec> = {
       "last_name",
       "notes",
       "phone",
+      "seat",
       "side",
       "table_id",
+      "witness",
     ],
     patch: { first_name: "Hacked" },
   },
@@ -450,6 +454,9 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   create_guest_family: "user",
   guests_bulk: "user",
   guests_bulk_undo: "user",
+  guests_set_seat: "user",
+  guests_restore_seats: "user",
+  set_seat_witnesses: "user", // FEAT-2026-010 M2
   import_guests: "user",
   undo_guest_import: "user",
   rsvp_status: "user",

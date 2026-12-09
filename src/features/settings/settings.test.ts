@@ -5,10 +5,29 @@ import { guestBandText, recomputeUnknown } from "./model";
 import { personSchema, settingsSchema } from "./schemas";
 
 describe("guestBandText and countGuests (BR6)", () => {
-  const fakeDb = (result: { count?: number | null; error?: { code?: string; message: string } | null }) =>
-    ({
-      from: () => ({ select: () => ({ is: async () => ({ count: null, error: null, ...result }) }) }),
-    }) as unknown as Db;
+  type Result = { count?: number | null; error?: { code?: string; message: string } | null };
+  /** Answers each read with the next result; records the columns filtered with `is`. */
+  const fakeDb = (...results: Result[]) => {
+    const filters: string[][] = [];
+    let n = 0;
+    const db = {
+      from: () => {
+        const columns: string[] = [];
+        filters.push(columns);
+        const result = results[Math.min(n++, results.length - 1)]!;
+        const query = {
+          is: (column: string) => {
+            columns.push(column);
+            return query;
+          },
+          then: (resolve: (value: unknown) => void) =>
+            resolve({ count: null, error: null, ...result }),
+        };
+        return { select: () => query };
+      },
+    } as unknown as Db;
+    return Object.assign(db, { filters });
+  };
 
   it("words the computed band from the real count", () => {
     expect(guestBandText(62)).toBe("Sei a 62 persone: fascia 50-80.");
@@ -24,10 +43,22 @@ describe("guestBandText and countGuests (BR6)", () => {
     expect(await countGuests(fakeDb({ error: { code, message: "missing" } }))).toBe(0);
   });
 
+  it("counts the live people without the spouses (BR13)", async () => {
+    const db = fakeDb({ count: 3 });
+    expect(await countGuests(db)).toBe(3);
+    expect(db.filters).toEqual([["deleted_at", "spouse"]]);
+  });
+
+  it("without the spouse column (42703) it counts again without that filter", async () => {
+    const db = fakeDb({ error: { code: "42703", message: "no column" } }, { count: 5 });
+    expect(await countGuests(db)).toBe(5);
+    expect(db.filters).toEqual([["deleted_at", "spouse"], ["deleted_at"]]);
+  });
+
   it("any other error is not hidden", async () => {
-    await expect(countGuests(fakeDb({ error: { code: "XX000", message: "boom" } }))).rejects.toThrow(
-      "Impostazioni: invitati",
-    );
+    await expect(
+      countGuests(fakeDb({ error: { code: "XX000", message: "boom" } })),
+    ).rejects.toThrow("Impostazioni: invitati");
   });
 });
 

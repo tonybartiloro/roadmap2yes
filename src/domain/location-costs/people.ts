@@ -55,7 +55,7 @@ export function manualPeople(setting: EstimateSetting): People {
 /**
  * Numbers for the estimates (D1, D2, BR3, BR5).
  * - With a saved setting: its source. Manual keeps its own numbers whatever the source (BR5).
- * - Without: the guest list if it has people, else the band prefill as manual numbers (empty band
+ * - Without: the guest list if it has people besides the spouses (BR13), else the band prefill as manual numbers (empty band
  *   gives 0 people, the sheet then asks "Quante persone pensi di invitare?").
  * - `counts === null` (unreadable) and a list/yes source, or no setting: `people = null`.
  */
@@ -89,7 +89,9 @@ export function resolvePeople(
     };
   }
   const list = counts.guestList;
-  if (list.adult + list.child + list.infant > 0) {
+  // BR13: the spouses are inside the list and count in the estimate, but a list of only them is
+  // "empty": the band prefill applies as before. Absent `spouses` (old schema) is 0.
+  if (list.adult + list.child + list.infant - (counts.spouses ?? 0) > 0) {
     return {
       people: fromTriple(list),
       source: "guest_list",

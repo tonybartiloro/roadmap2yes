@@ -98,14 +98,17 @@ function partnerNameOf(rows: readonly PartnerRow[], userId: string): string {
 const MISSING_TABLE_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205"]);
 
 /**
- * People on the guest list (not deleted, RLS decides what is visible). A missing `guests` table
- * counts as an empty list: the settings keep working before the migration (BR6).
+ * People on the guest list (not deleted, RLS decides what is visible), WITHOUT the spouses: "empty
+ * list" means nobody besides them (BR13), so the band of Opzioni stays editable until someone else
+ * is added. A missing `guests` table counts as an empty list: the settings keep working before the
+ * migration (BR6). Without the `spouse` column (`42703`, schema before M2) there are no spouses: the
+ * count is retried without the filter.
  */
 export async function countGuests(db: Db): Promise<number> {
-  const result = await db
-    .from("guests")
-    .select("id", { count: "exact", head: true })
-    .is("deleted_at", null);
+  const base = () =>
+    db.from("guests").select("id", { count: "exact", head: true }).is("deleted_at", null);
+  let result = await base().is("spouse", null);
+  if (result.error?.code === "42703") result = await base();
   if (result.error) {
     if (result.error.code && MISSING_TABLE_CODES.has(result.error.code)) return 0;
     throw new SettingsLoadError("Impostazioni: invitati", result.error);

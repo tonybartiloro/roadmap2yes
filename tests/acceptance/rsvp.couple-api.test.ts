@@ -10,7 +10,7 @@ import {
 } from "../support/supabase";
 import { catalogFromOpenApi, fetchOpenApi } from "./support/matrix";
 import { newPerson } from "./support/rsvp";
-import { sql } from "./support/sql";
+import { SPOUSES, sql } from "./support/sql";
 
 /**
  * QA T20 (QA-26), HTTP half: the 5 couple RPCs of FEAT-2026-005 PR2 over PostgREST, with the real
@@ -146,7 +146,13 @@ describe("couple RPCs over HTTP (FEAT-2026-005 PR2, T20)", () => {
   it("the denied calls changed nothing (no answer, no deadline) and the partner sees none", async () => {
     const answers = await http("GET", `rsvp_responses?wedding_id=eq.${w1.weddingId}`, { jwt: w1Jwt });
     expect(answers.status).toBe(200);
-    expect(answers.body).toEqual([]);
+    // nothing written: only the answers of the spouses (yes, couple) that M2 creates with the wedding
+    const rows: unknown = answers.body; // PostgREST answers with an array (typed as a record by `http`)
+    if (!Array.isArray(rows)) throw new Error("rsvp_responses: expected an array");
+    expect(rows).toHaveLength(SPOUSES);
+    expect(
+      rows.every((r: Record<string, unknown>) => r["status"] === "yes" && r["source"] === "couple"),
+    ).toBe(true);
     const settings = await http("GET", `rsvp_settings?wedding_id=eq.${w1.weddingId}`, { jwt: w1Jwt });
     expect(settings.status).toBe(200);
     expect(settings.body).toEqual([]);

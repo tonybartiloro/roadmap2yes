@@ -7,6 +7,7 @@ import {
   prepareExport,
 } from "@/features/export/data";
 import { addDays, todayInRome } from "@/lib/dates/plain-date";
+import { SPOUSES } from "../acceptance/support/sql";
 import {
   addPartnerB,
   createWedding,
@@ -291,19 +292,43 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
       .insert({ wedding_id: strangers.weddingId, first_name: "Altrui", last_name: "Estraneo" });
   });
 
-  it("reads all 1200 live guests plus the deleted one, with no duplicates", async () => {
+  it("reads all 1200 live guests plus the deleted one and the spouses, with no duplicates", async () => {
     const input = await gatherExportInput(w.founderClient);
-    expect(input.guests).toHaveLength(COUNT + 1);
-    expect(new Set(input.guests.map((g) => g.id)).size).toBe(COUNT + 1);
+    // a new wedding has its spouses (M2) besides the 1200 and the deleted one
+    expect(input.guests).toHaveLength(COUNT + 1 + SPOUSES);
+    expect(new Set(input.guests.map((g) => g.id)).size).toBe(COUNT + 1 + SPOUSES);
     expect(input.guests.filter((g) => g.deleted)).toHaveLength(1);
+    expect(input.guests.filter((g) => !g.deleted && g.spouse === null)).toHaveLength(COUNT);
     expect(input.guestGroups.map((g) => [g.name, g.deleted]).sort()).toEqual([
       ["Gruppo eliminato", true],
       ["Gruppo vivo", false],
     ]);
     expect(input.guestTables.map((t) => [t.name, t.deleted]).sort()).toEqual([
+      ["Tavolo degli sposi", false],
       ["Tavolo eliminato", true],
       ["Tavolo vivo", false],
     ]);
+  });
+
+  it("AC14: the new keys come from the database, the spouses sit at the spouses' table", async () => {
+    const input = await gatherExportInput(w.founderClient);
+    const table = input.guestTables.find((t) => t.spouses);
+    expect(table).toMatchObject({
+      name: "Tavolo degli sposi",
+      shape: "rect",
+      capacity: null,
+      posX: null,
+      posY: null,
+      seatWitnesses: false,
+    });
+    expect(input.guestTables.filter((t) => t.spouses)).toHaveLength(1);
+    const spouses = input.guests.filter((g) => g.spouse !== null);
+    expect(spouses.map((g) => [g.spouse, g.seat, g.tableId]).sort()).toEqual([
+      ["A", 1, table?.id],
+      ["B", 2, table?.id],
+    ]);
+    expect(input.guests.filter((g) => g.spouse === null).every((g) => g.seat === null)).toBe(true);
+    expect(input.guests.every((g) => g.witness === false)).toBe(true);
   });
 
   it("the JSON marks the deleted ones and the CSV has the 1200 live guests only", async () => {
@@ -314,12 +339,14 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
       guestGroups: unknown[];
       guestTables: unknown[];
     };
-    expect(doc.guests).toHaveLength(COUNT + 1);
+    expect(doc.guests).toHaveLength(COUNT + 1 + SPOUSES); // the JSON is complete: spouses are in
     expect(doc.guests.find((g) => g.firstName === "Eliminato")?.deleted).toBe(true);
     expect(doc.guestGroups).toHaveLength(2);
-    expect(doc.guestTables).toHaveLength(2);
+    expect(doc.guestTables).toHaveLength(3); // two of the test and the spouses' table
     const lines = result.bundle.guestsCsv.split("\r\n");
-    expect(lines).toHaveLength(COUNT + 2); // header + 1200 + trailing newline
+    // unchanged: header + 1200 + trailing newline; the spouses are not in the CSV (AC14)
+    expect(lines).toHaveLength(COUNT + 2);
+    expect(result.bundle.guestsCsv).not.toContain("Partner");
     expect(result.bundle.guestsCsv).not.toContain("Eliminato");
     expect(result.bundle.fileNames.guestsCsv).toBe("roadmap2yes-invitati-2026-11-24.csv");
   });

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { countGuests, type Guest } from "@/domain/guests";
-import { linkState } from "@/domain/location-costs";
+import { linkState, resolvePeople } from "@/domain/location-costs";
+import { SPOUSES, existingWedding } from "../acceptance/support/sql";
 import {
   seedDefaultCategories,
   removeCategory,
@@ -125,9 +126,36 @@ describe("location costs: estimate context and setting", () => {
   it("without a saved choice: no setting, zero counts, writes ready", async () => {
     const ctx = await loadEstimateContext(db(), wedding.weddingId);
     expect(ctx).toMatchObject({ setting: null, writesReady: true });
+    // A new wedding has its two spouses (adults, always "yes"): they count (AC17) and are named.
+    expect(ctx.counts).toEqual({
+      guestList: { adult: SPOUSES, child: 0, infant: 0 },
+      yes: { adult: SPOUSES, child: 0, infant: 0 },
+      spouses: SPOUSES,
+    });
+  });
+
+  it("BR13: a list of only the spouses is empty: the band prefill applies, not the list", async () => {
+    const ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(resolvePeople(null, ctx.counts, "50_80")).toMatchObject({
+      isDefault: true,
+      source: "manual",
+      people: { adults: 80, children: 0, infants: 0 },
+    });
+  });
+
+  it("AC28: an existing wedding (no spouses) reads the same numbers as before", async () => {
+    const old = await createWedding();
+    existingWedding(old.weddingId);
+    const ctx = await loadEstimateContext(old.founderClient as Db, old.weddingId);
     expect(ctx.counts).toEqual({
       guestList: { adult: 0, child: 0, infant: 0 },
       yes: { adult: 0, child: 0, infant: 0 },
+      spouses: 0,
+    });
+    expect(resolvePeople(null, ctx.counts, "50_80").people).toEqual({
+      adults: 80,
+      children: 0,
+      infants: 0,
     });
   });
 
@@ -293,6 +321,7 @@ describe("location costs: parity of location_estimate_counts with the guest list
     expect(rpc).toEqual({
       guestList: { adult: counts.adult, child: counts.child, infant: counts.infant },
       yes: { adult: presence.yesAdults, child: presence.yesChildren, infant: presence.yesInfants },
+      spouses: SPOUSES,
     });
     return { snapshot, rpc: rpc! };
   }
@@ -345,7 +374,7 @@ describe("location costs: parity of location_estimate_counts with the guest list
   it("is the same above 1000 rows (no truncation)", async () => {
     await addGuests(40, 1460);
     const { snapshot, rpc } = await parity();
-    expect(snapshot.guests.length).toBe(1500);
+    expect(snapshot.guests.length).toBe(1500 + SPOUSES);
     expect(rpc.guestList.adult + rpc.guestList.child + rpc.guestList.infant).toBeGreaterThan(1000);
   }, 120_000);
 });

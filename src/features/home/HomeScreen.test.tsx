@@ -57,8 +57,8 @@ function makeHome(over: Partial<HomeData> = {}): HomeData {
   return {
     userId: "u1",
     mySlot: "A",
-    myName: "Tony",
-    partnerName: "Jessica",
+    myName: "Marco",
+    partnerName: "Giulia",
     today: TODAY,
     visit: { previousSeenAt: "2026-11-20T08:00:00Z", lastExportAt: null, welcomeDismissedAt: null },
     reference: reference("provisional"),
@@ -99,7 +99,7 @@ describe("Home screen", () => {
       />,
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Ciao Tony, ecco cosa ti aspetta oggi",
+      "Ciao Marco, ecco cosa ti aspetta oggi",
     );
     const section = screen.getByRole("region", { name: "Conto alla rovescia" });
     expect(
@@ -188,7 +188,7 @@ describe("Home screen", () => {
     const user = userEvent.setup();
     const { unmount } = render(<HomeScreen data={makeHome({ steps: { ok: true, data } })} />);
     expect(screen.queryByText("Prenotare il fotografo")).toBeNull();
-    await user.click(screen.getByRole("switch", { name: "Mostra anche i compiti di Jessica" }));
+    await user.click(screen.getByRole("switch", { name: "Mostra anche i compiti di Giulia" }));
     expect(screen.getByText("Prenotare il fotografo")).toBeTruthy();
     expect(window.localStorage.getItem("r2y-home-partner-tasks")).toBe("1");
     unmount();
@@ -242,13 +242,13 @@ describe("Home screen", () => {
       at: "2026-11-22T10:00:00Z",
       actorId: "u2",
       source: "decision" as const,
-      text: "Jessica ha scelto la location",
+      text: "Giulia ha scelto la location",
     };
     const { rerender } = render(
       <HomeScreen data={makeHome({ news: { ok: true, data: [item] } })} />,
     );
     const block = screen.getByRole("region", { name: "Novità dall'ultimo accesso" });
-    expect(within(block).getByText("Jessica ha scelto la location")).toBeTruthy();
+    expect(within(block).getByText("Giulia ha scelto la location")).toBeTruthy();
     rerender(<HomeScreen data={makeHome({ news: { ok: true, data: [] } })} />);
     expect(screen.getByText("Nessuna novità dall'ultima volta.")).toBeTruthy();
   });
@@ -257,17 +257,17 @@ describe("Home screen", () => {
     actions.dismissWelcomeAction.mockResolvedValue({ ok: true });
     const home = makeHome({
       mySlot: "B",
-      myName: "Jessica",
-      partnerName: "Tony",
+      myName: "Giulia",
+      partnerName: "Marco",
       visit: { previousSeenAt: null, lastExportAt: null, welcomeDismissedAt: null },
       news: { ok: true, data: null },
     });
     const user = userEvent.setup();
     render(<HomeScreen data={home} />);
     expect(
-      screen.getByRole("heading", { name: "Ciao Jessica, ti stavamo aspettando" }),
+      screen.getByRole("heading", { name: "Ciao Giulia, ti stavamo aspettando" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Tony ha già preparato un po' di cose/)).toBeTruthy();
+    expect(screen.getByText(/Marco ha già preparato un po' di cose/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Novità dall'ultimo accesso" })).toBeNull();
     expect(screen.getByRole("link", { name: "Guarda il Percorso" }).getAttribute("href")).toBe(
       "/percorso",

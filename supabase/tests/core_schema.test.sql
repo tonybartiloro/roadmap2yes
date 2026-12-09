@@ -17,6 +17,7 @@ select is(
     'authorize_account_op(text,text,text)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_wedding()', 'dismiss_welcome()', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
+    'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
     'has_permission(uuid,text,text)', 'import_guests(jsonb)', 'insert_template_tasks(jsonb)',
     'last_heartbeat(text)', 'location_estimate_counts()',
     'move_budget_items(uuid,uuid)', 'record_export()', 'record_seen()',
@@ -29,7 +30,7 @@ select is(
     'rsvp_set_deadline(date,integer,timestamp with time zone)',
     'rsvp_set_response(uuid,text,text[],text,timestamp with time zone)',
     'rsvp_status(timestamp with time zone)', 'rsvp_unmark_shared(uuid,jsonb)',
-    'set_reference_scenario(uuid)', 'sync_my_email()', 'undo_guest_import(uuid)', 'update_partner_email(text,text)',
+    'set_reference_scenario(uuid)', 'set_seat_witnesses(uuid,boolean,uuid[])', 'sync_my_email()', 'undo_guest_import(uuid)', 'update_partner_email(text,text)',
     'upsert_partner_b(text,text,text,text)'
   ]::text[], 'authenticated can execute exactly the allowlist (T8/T9 extend it)');
 
@@ -108,9 +109,10 @@ select is(
     'gifts_received.notes', 'gifts_received.received_on', 'gifts_received.thanked_on', 'gifts_received.what',
     'guest_groups.deleted_at', 'guest_groups.name', 'guest_groups.rsvp_mode',
     'guest_tables.capacity', 'guest_tables.deleted_at', 'guest_tables.name', 'guest_tables.pos_x',
-    'guest_tables.pos_y', 'guest_tables.shape',
+    'guest_tables.pos_y', 'guest_tables.seat_witnesses', 'guest_tables.shape',
     'guests.category', 'guests.deleted_at', 'guests.email', 'guests.first_name', 'guests.group_id',
-    'guests.last_name', 'guests.notes', 'guests.phone', 'guests.side', 'guests.table_id',
+    'guests.last_name', 'guests.notes', 'guests.phone', 'guests.seat', 'guests.side', 'guests.table_id',
+    'guests.witness',  -- FEAT-2026-010 M2; `guests.spouse` and `guest_tables.spouses` are NOT granted
     'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
     'location_estimates.source',
     'notification_preferences.digest_enabled', 'notification_preferences.reminders_enabled',
@@ -149,6 +151,7 @@ select is(
     'guest_tables.shape', 'guest_tables.wedding_id',
     'guests.category', 'guests.email', 'guests.first_name', 'guests.group_id', 'guests.last_name',
     'guests.notes', 'guests.phone', 'guests.side', 'guests.table_id', 'guests.wedding_id',
+    'guests.witness',  -- FEAT-2026-010 M2; `guests.spouse` is NOT insertable
     'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
     'location_estimates.source', 'location_estimates.wedding_id',
     'notification_preferences.digest_enabled', 'notification_preferences.reminders_enabled',

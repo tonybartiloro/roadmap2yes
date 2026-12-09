@@ -91,36 +91,66 @@ export async function gatherGuests(
     }
     throw new ExportLoadError("invitati", undefined, null);
   }
+  // The fields of M1/M2 are absent when `loadGuests` fell back to an older schema level: the keys
+  // are still in the file, with their neutral values (AC14, AC28).
   return {
-    guests: snapshot.guests.map((g) => ({
-      id: g.id,
-      firstName: g.firstName,
-      lastName: g.lastName,
-      category: g.category,
-      side: g.side,
-      phone: g.phone,
-      email: g.email,
-      notes: g.notes,
-      groupId: g.groupId,
-      tableId: g.tableId,
-      deleted: g.deletedAt !== null,
-      deletedAt: g.deletedAt,
-    })),
+    guests: snapshot.guests.map((guest) => {
+      const g = guest as typeof guest & NewGuestFields;
+      return {
+        id: g.id,
+        firstName: g.firstName,
+        lastName: g.lastName,
+        category: g.category,
+        side: g.side,
+        phone: g.phone,
+        email: g.email,
+        notes: g.notes,
+        groupId: g.groupId,
+        tableId: g.tableId,
+        seat: g.seat ?? null,
+        witness: g.witness ?? false,
+        spouse: g.spouse ?? null,
+        deleted: g.deletedAt !== null,
+        deletedAt: g.deletedAt,
+      };
+    }),
     guestGroups: snapshot.groups.map((g) => ({
       id: g.id,
       name: g.name,
       deleted: g.deletedAt !== null,
       deletedAt: g.deletedAt,
     })),
-    guestTables: snapshot.tables.map((t) => ({
-      id: t.id,
-      name: t.name,
-      capacity: t.capacity,
-      deleted: t.deletedAt !== null,
-      deletedAt: t.deletedAt,
-    })),
+    guestTables: snapshot.tables.map((table) => {
+      const t = table as typeof table & NewTableFields;
+      return {
+        id: t.id,
+        name: t.name,
+        capacity: t.capacity,
+        shape: t.shape ?? "round",
+        posX: t.posX ?? null,
+        posY: t.posY ?? null,
+        spouses: t.spouses ?? false,
+        seatWitnesses: t.seatWitnesses ?? false,
+        deleted: t.deletedAt !== null,
+        deletedAt: t.deletedAt,
+      };
+    }),
   };
 }
+
+/** Optional on purpose: absent below the M1/M2 schema levels (`loadGuests` falls back). */
+type NewGuestFields = {
+  seat?: number | null;
+  witness?: boolean;
+  spouse?: "A" | "B" | null;
+};
+type NewTableFields = {
+  shape?: "round" | "rect" | "rect_v";
+  posX?: number | null;
+  posY?: number | null;
+  spouses?: boolean;
+  seatWitnesses?: boolean;
+};
 
 const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "PGRST202"]);
 

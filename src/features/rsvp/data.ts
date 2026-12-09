@@ -437,6 +437,8 @@ export interface MarkPresenceOutcome {
   unchanged: number;
   /** Not of this wedding, deleted or unknown: counted together, never told apart. */
   skipped: number;
+  /** Of `skipped`, the spouses (AC17: they have no answer to set). Absent = 0 (before M2). */
+  skippedSpouses?: number;
 }
 
 function toChanged(raw: unknown): MarkChanged | undefined {
@@ -461,6 +463,7 @@ export async function markPresence(
   const done: MarkChanged[] = [];
   let unchanged = 0;
   let skipped = 0;
+  let skippedSpouses = 0;
   for (const ids of chunk([...new Set(input.ids)], PRESENCE_BATCH)) {
     const result = await db.rpc("rsvp_mark_presence", {
       p_ids: ids,
@@ -485,14 +488,17 @@ export async function markPresence(
     done.push(...(changed as MarkChanged[]));
     unchanged += body["unchanged"];
     skipped += body["skipped"];
+    if (typeof body["skipped_spouses"] === "number") skippedSpouses += body["skipped_spouses"];
   }
-  return { ok: true, data: { changed: done, unchanged, skipped } };
+  return { ok: true, data: { changed: done, unchanged, skipped, skippedSpouses } };
 }
 
 /** Result of one restore call: `left` = changed meanwhile or gone, not touched (BR7). */
 export interface RestoreOutcome {
   restored: number;
   left: number;
+  /** Of `left`, the spouses (AC17). Absent = 0 (before M2). */
+  leftSpouses?: number;
 }
 
 /**
@@ -507,11 +513,12 @@ export async function restoreResponses(
   const result = await db.rpc("rsvp_restore_responses", {
     p_items: input.items as unknown as Json,
   });
-  const body = result.data as { restored?: unknown; left?: unknown } | null;
+  const body = result.data as { restored?: unknown; left?: unknown; left_spouses?: unknown } | null;
   if (result.error || !body || typeof body.restored !== "number" || typeof body.left !== "number") {
     return failure(result.error, "Non sono riuscito ad annullare. Riprova.");
   }
-  return { ok: true, data: { restored: body.restored, left: body.left } };
+  const leftSpouses = typeof body.left_spouses === "number" ? body.left_spouses : 0;
+  return { ok: true, data: { restored: body.restored, left: body.left, leftSpouses } };
 }
 
 async function restoreAll(
@@ -520,13 +527,15 @@ async function restoreAll(
 ): Promise<ActionResult<RestoreOutcome>> {
   let restored = 0;
   let left = 0;
+  let leftSpouses = 0;
   for (const part of chunk([...items], PRESENCE_BATCH)) {
     const result = await restoreResponses(db, { items: part });
     if (!result.ok) return result;
     restored += result.data.restored;
     left += result.data.left;
+    leftSpouses += result.data.leftSpouses ?? 0;
   }
-  return { ok: true, data: { restored, left } };
+  return { ok: true, data: { restored, left, leftSpouses } };
 }
 
 // ---------------------------------------------------------------- deadline and date notice

@@ -57,12 +57,13 @@ Se la pagina è rimasta aperta su una versione precedente dell'app e la location
 
 Il numero di persone per il calcolo è uno solo per tutto il matrimonio: vale per tutte le location e per entrambi. Lo scegliete con **Cambia**, accanto al numero, tra tre fonti:
 
-- **La lista invitati**: le persone vive in Invitati, per adulti, bambini e neonati.
-- **Chi ha detto sì**: solo le risposte "sì" alla presenza (vedi [Conferme di presenza](conferme-di-presenza.md)).
+- **La lista invitati**: le persone vive in Invitati, per adulti, bambini e neonati, sposi compresi.
+- **Chi ha detto sì**: solo le risposte "sì" alla presenza (vedi [Conferme di presenza](conferme-di-presenza.md)). Gli sposi risultano sempre "sì", quindi entrano anche qui.
 - **Scrivo io i numeri**: tre numeri interi, da 0 a 9999.
 
 Finché non scegliete, la fonte è quella predefinita, segnata "(predefinita)": la lista invitati, se ha almeno una persona. Altrimenti è "Scrivo io i numeri", precompilato con la fascia di invitati indicata all'inizio: "Fino a 50" dà 50 adulti, "Da 50 a 80" dà 80, "Da 80 a 120" dà 120. "Oltre 120" dà 120 e vi chiede di correggerli. Con "Non lo so ancora" i campi restano vuoti. I numeri precompilati non si salvano finché non scegliete una fonte.
 
+Gli sposi contano nella stima. Ma se sulla lista non c'è nessun altro invitato oltre a loro, la lista è vuota: la fonte predefinita resta "Scrivo io i numeri", precompilato con la fascia, come prima di aggiungere invitati. Con altri invitati, la lista conta anche gli sposi.
 "Scrivo io i numeri" conserva i suoi numeri anche quando passate a un'altra fonte. Dopo un cambio compare "Cambiato da" con il nome di chi l'ha fatto: vince l'ultimo salvataggio. Il cambio del numero non entra nello storico della scelta. I totali si aggiornano alla prossima apertura della pagina, perché il totale non viene mai salvato.
 
 Se il vostro account non può leggere gli invitati, il numero è "Numero non disponibile" e l'app non calcola il totale.
@@ -110,7 +111,7 @@ Su telefono "Confronta 2" apre una tabella con le etichette fisse a sinistra: po
 - **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta". Se riaprite la location ed era già nel Budget, la conferma ricorda "La voce nel Budget resta com'è."
 - **Aggiungere una nota**: si accoda allo storico. Le voci già scritte non si modificano, né si cancellano.
 
-Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Tony ha impostato il 14 maggio 2028 come riferimento provvisorio".
+Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Marco ha impostato il 14 maggio 2028 come riferimento provvisorio".
 
 ## Reazioni
 
@@ -123,3 +124,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Ton
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Location: Costi (prezzo a persona, altri costi), numero per le stime, totale stimato, Costi a confronto, Confronta 2 con i costi; "Costo indicativo" sostituito |
 | 2026-11-29 | FEAT-2026-007 | Location: "A quantità" come terzo tipo di costo (prezzo unitario × quantità, da 0 a 9999); "Costi fissi" sostituisce "Una volta sola" in Costi a confronto; messaggio di 0 persone; avviso di pagina non aggiornata |
+| 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |

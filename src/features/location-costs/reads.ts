@@ -48,12 +48,16 @@ function counter(raw: unknown): CountTriple | null {
     : null;
 }
 
-function parseCounts(raw: unknown): EstimateCounts | null {
+/** `spouses` is there from M2 on; a missing or unreadable one is 0 (old schema, QA-3). */
+function parseCounts(raw: unknown): (EstimateCounts & { spouses: number }) | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const guestList = counter(r["guestList"]);
   const yes = counter(r["yes"]);
-  return guestList && yes ? { guestList, yes } : null;
+  const spouses = r["spouses"];
+  return guestList && yes
+    ? { guestList, yes, spouses: typeof spouses === "number" ? spouses : 0 }
+    : null;
 }
 
 /**

@@ -63,6 +63,8 @@ export interface EstimateSetting {
 export interface EstimateCounts {
   readonly guestList: CountTriple;
   readonly yes: CountTriple;
+  /** Live spouses, already inside both triples (M2); absent below M2 = 0. */
+  readonly spouses?: number;
 }
 
 export interface CountTriple {

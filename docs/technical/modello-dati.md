@@ -310,6 +310,54 @@ Le funzioni guardia non sono eseguibili da `public`, `anon` né `authenticated` 
 - Grant di colonna: `insert` su `wedding_id`, `kind`, `name`, `url`, `amount_cents`, `notes`, `promised`, `promised_by` per le voci; `item_id`, `giver`, `what`, `amount_cents`, `received_on`, `thanked_on`, `notes` per i ricevuti. `update` sulle stesse colonne senza `wedding_id`, più `deleted_at`.
 - Scritture dirette dall'app con il JWT dell'utente, senza RPC (P1).
 
+## Sala, posti e sposi (FEAT-2026-010)
+
+Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md). Due migrazioni additive, in quest'ordine, solo in avanti. Ognuna è atomica: il file e la sua riga di storico sono una transazione implicita della CLI, senza `begin`/`commit` espliciti. Il blocco `lock table` sta in un `do` con `lock_timeout` di 5 s.
+
+### M1 — `20261208100000_sala_posti.sql`
+
+- **`guest_tables.shape`**: `round`, `rect` o `rect_v`.
+- **`guest_tables.pos_x`, `pos_y`** (numeric, interi): o entrambi valorizzati o entrambi `null`. Un tavolo senza posizione è "Da posizionare". Il check fissa la griglia **48 × 30** (0..47, 0..29): cambiarla richiede una migrazione.
+- **`guests.seat`**: intero da 1 a 999, unico per tavolo tra le persone vive (indice parziale su `table_id, seat`). Ha senso solo con un tavolo.
+- **Versione per colonna.** `private.bump_version_except(cols…)` non alza `version` né `updated_*` quando cambiano solo le colonne elencate. Sostituisce `bump_version` su `guests` (`seat`) e su `guest_tables` (`pos_x`, `pos_y`). Vince l'ultimo spostamento (BR9).
+- **Trigger `guests_a_seat`** (BEFORE INSERT/UPDATE OF `table_id, seat, deleted_at`, DEFINER). Assegna, libera e ripristina il posto su ogni scrittura: insert, massa, famiglia, importazione, ripristino, codice vecchio e cascata della FK. Prende il lock `FOR NO KEY UPDATE` sul tavolo prima di `guests_guard_refs`. Un posto già preso dà `23505`, che l'app mostra come `seat_taken`.
+- **Trigger sulla capienza**: abbassando la capienza, i posti oltre il nuovo limite diventano `null` ("Senza posto"), senza alzare la versione.
+- **RPC INVOKER**:
+  - `guests_set_seat(p_guest, p_table, p_seat, p_expected)`: scambio o posto scelto, con i tavoli bloccati in ordine di id.
+  - `guests_restore_seats(p_previous)`: l'Annulla di un cambio di posto.
+  - Spostare una persona a un posto scelto passa da `guests_set_seat`. Un `UPDATE` diretto che cambia `table_id` e manda lo stesso numero di posto di prima viene letto come "posto non toccato": riceve il primo libero del nuovo tavolo (REV-8).
+- **Riempimento (BR14)**: alle persone già sedute viene dato un posto in ordine di cognome e nome, fino alla capienza. Chi resta fuori è "Senza posto".
+
+### M2 — `20261208200000_sposi_testimoni.sql`
+
+- **`guest_tables.spouses`** (boolean, uno per matrimonio, senza capienza) e **`seat_witnesses`** (vero solo se c'è il Tavolo degli sposi). Non concesse agli utenti: `spouses`. `seat_witnesses` si aggiorna con `set_seat_witnesses`.
+- **`guests.spouse`** (`A` o `B`, uno per slot per matrimonio, non concesso agli utenti) e **`guests.witness`** (insert e update concessi). Il check di `spouse` vuole un adulto senza gruppo e non testimone.
+- **Guardie (`P0001`)**, con codici stabili:
+  - `spouses_table_locked`: il Tavolo degli sposi non si elimina, e `spouses` non cambia;
+  - `spouse_locked`: su uno sposo non si cambiano `deleted_at`, `table_id`, nome, `spouse`, gruppo, categoria o testimone;
+  - `spouse_presence_locked`: la risposta di uno sposo non si elimina e non cambia da `yes`. Le preferenze restano modificabili.
+  - I flag di transazione `r2y.spouse_admin` (tutto, senza muovere `version`) e `r2y.spouse_sync` (solo i nomi) sono locali alla transazione e valgono solo fuori da `anon` e `authenticated`.
+- **Matrimoni esistenti**: `private.ensure_spouses_table(w)`, idempotente, crea il Tavolo degli sposi ("rect", senza capienza né posizione). Nessuno sposo (AC28).
+- **Matrimoni nuovi**: trigger AFTER INSERT su `weddings` che crea il tavolo e i due sposi, "Partner 1" e "Partner 2" (cognome vuoto), con la risposta `yes` salvata. Lo fa con il flag `r2y.rsvp_restore`.
+- **Nomi**: trigger su `wedding_partners` che copia nello sposo dello slot le parti non vuote. Un nome cancellato in Opzioni torna al nome provvisorio.
+- **Posti (BR16)**: il Tavolo degli sposi ha sempre almeno 2 posti. Chi non è sposo, seduto in automatico, parte dal posto 3. Uno sposo prende il posto 1 (A) o 2 (B) se è libero, altrimenti il primo libero.
+- **RPC rifatte con la stessa firma**, con chiavi solo aggiunte: `guests_bulk`, `guests_bulk_undo`, `rsvp_create_links`, `rsvp_mark_presence`, `rsvp_restore_responses`, `rsvp_cover`, `location_estimate_counts`. Saltano gli sposi e li contano (`skipped`, `skipped_spouses`, `left_spouses`, `spouses`). `guests_bulk_undo` rimette il posto se è libero.
+- **`set_seat_witnesses(p_table, p_on, p_move)`** (INVOKER): accende o spegne l'interruttore dei testimoni, con `previous` per l'Annulla.
+- **Funzioni admin** (una tantum, fuori dall'app, senza grant):
+  - `private.admin_mark_spouse(p_guest, p_slot, p_wedding)`: idempotente. Rifiuta una persona eliminata o di un altro matrimonio, e uno slot già occupato. Restituisce `previous` con soli id e valori strutturali (mai preferenze).
+  - `private.admin_unmark_spouse(p_previous, p_wedding)`: idempotente. Ripristina ciò che è ancora possibile, senza sovrascrivere i cambi successivi.
+
+### Codici nuovi
+
+| Codice | Dove | Significato |
+|---|---|---|
+| `seat_taken` | DB (`23505`) | Il posto è già occupato |
+| `seat_out_of_range` | DB | Il posto non c'è più: la capienza è cambiata |
+| `spouse_locked`, `spouses_table_locked`, `spouse_presence_locked` | DB (`P0001`) | Regole degli sposi |
+| `not_spouses_table` | DB | I testimoni si fanno sedere solo al Tavolo degli sposi |
+| `spouse_slot_taken`, `already_spouse`, `guest_not_found`, `guest_deleted`, `invalid_slot` | DB (admin) | Solo per l'operazione una tantum |
+| `spot_taken` | solo app | Il punto è occupato da un altro tavolo; controllo sul server, non nel database |
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -354,3 +402,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |
 | 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |
 | 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12) |
+| 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005 |

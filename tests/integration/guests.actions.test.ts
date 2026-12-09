@@ -1,3 +1,4 @@
+import { randomBytes, randomUUID } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { validateGuest } from "@/domain/guests";
 import { addGroup, addGuest, loadGuests, type Db } from "@/features/guests/data";
@@ -11,6 +12,7 @@ import {
   type TestClient,
   type TestWedding,
 } from "../support/supabase";
+import { SPOUSES } from "../acceptance/support/sql";
 
 /**
  * T4: the server actions are the trust boundary. They run for real (zod, session, data layer, RLS)
@@ -40,6 +42,7 @@ import {
   updateGroupAction,
   updateGuestAction,
 } from "@/features/guests/actions";
+import { addTableAction } from "@/features/guests/tables-actions";
 import {
   guestInputSchema,
   MAX_SELECTION,
@@ -145,7 +148,11 @@ describe("guests server actions", () => {
     for (const result of bad)
       expect((result as { message: string }).message).not.toMatch(/Invalid|expected/);
     expect(state.revalidate).toEqual([]);
-    expect((await loadGuests(wedding.founderClient as Db)).guests).toEqual([]);
+    // Nothing was written. A new wedding is not empty any more (M2): it starts with its two
+    // spouses (answer yes), and with them alone.
+    const guests = (await loadGuests(wedding.founderClient as Db)).guests;
+    expect(guests).toHaveLength(SPOUSES);
+    expect(guests.map((g) => g.spouse).sort()).toEqual(["A", "B"]);
   });
 
   it("the schema and validateGuest (the single source) agree on the boundaries (code-1 REV-1)", () => {
@@ -309,7 +316,11 @@ describe("guests server actions", () => {
     expect(done).toMatchObject({ ok: true, data: { changed: 1100 } });
     const previous = (done as { data: { previous: unknown[] } }).data.previous;
     expect(previous).toHaveLength(1100);
-    expect(await undoBulkAction({ previous })).toEqual({ ok: true, data: { restored: 1100 } });
+    // `skipped` is the spouses the database left out (none here: they were not selected)
+    expect(await undoBulkAction({ previous })).toEqual({
+      ok: true,
+      data: { restored: 1100, skipped: 0 },
+    });
     const snapshot = await loadGuests(wedding.founderClient as Db);
     expect(snapshot.guests.filter((g) => ids.includes(g.id) && g.deletedAt)).toHaveLength(0);
     // another role: nothing changes, and no error text
@@ -369,4 +380,163 @@ describe("guests server actions", () => {
       if (!result.ok) expect(typeof result.message).toBe("string");
     }
   });
+});
+
+/**
+ * REV-17, AC17: "seleziona tutti" on a NEW wedding sends 1000 ids that include both spouses to each
+ * of the bulk RPCs. Each one skips them, says how many, and changes nothing else about them.
+ */
+describe("select all with the spouses (REV-17, AC17)", () => {
+  let wedding: TestWedding;
+  let spouseIds: string[];
+  let ids: string[];
+  const service = serviceClient();
+  const rpc = (name: string, args: Record<string, unknown>) =>
+    (
+      wedding.founderClient as unknown as {
+        rpc: (
+          n: string,
+          a: unknown,
+        ) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+      }
+    ).rpc(name, args);
+  /** What of a spouse must stay as it is: table, seat, group, deleted, version, answer. */
+  const spouseState = async () => {
+    const guests = await service
+      .from("guests")
+      .select("id, table_id, seat, group_id, deleted_at, version, spouse, witness")
+      .in("id", spouseIds)
+      .order("id");
+    const answers = await service
+      .from("rsvp_responses")
+      .select("id, status, source")
+      .in("id", spouseIds)
+      .order("id");
+    return { guests: guests.data, answers: answers.data };
+  };
+
+  beforeAll(async () => {
+    wedding = await createWedding();
+    state.client = wedding.founderClient as TestClient;
+    const snapshot = await loadGuests(wedding.founderClient as Db);
+    spouseIds = snapshot.guests.filter((g) => g.spouse).map((g) => g.id);
+    expect(spouseIds).toHaveLength(SPOUSES);
+    const rows = Array.from({ length: 1000 - SPOUSES }, (_, i) => ({
+      wedding_id: wedding.weddingId,
+      first_name: `Tutti${i}`,
+    }));
+    const others: string[] = [];
+    for (let from = 0; from < rows.length; from += 500) {
+      const inserted = await service
+        .from("guests")
+        .insert(rows.slice(from, from + 500))
+        .select("id");
+      others.push(...inserted.data!.map((r) => r.id));
+    }
+    // the spouses sit in the middle of the selection, as in "Seleziona tutti"
+    ids = [...others.slice(0, 400), ...spouseIds, ...others.slice(400)];
+    expect(ids).toHaveLength(1000);
+  }, 120_000);
+  beforeEach(() => {
+    state.client = wedding.founderClient as TestClient;
+  });
+
+  it("guests_bulk: assign to a table, delete and their Annulla skip the two spouses, count them, and touch nothing else", async () => {
+    const before = await spouseState();
+    const table = await addTableForTest();
+    const assigned = await bulkGuestsAction({ ids, op: "assign_table", target: table });
+    expect(assigned).toMatchObject({ ok: true, data: { changed: 998, skipped: 2 } });
+    expect(await spouseState()).toEqual(before);
+    const seated = (await loadGuests(wedding.founderClient as Db)).guests.filter(
+      (g) => g.tableId === table,
+    );
+    // table without capacity: everybody has a seat, 1..998 once each, in the order of the selection
+    expect(seated.map((g) => g.seat).sort((a, b) => a! - b!)).toEqual(
+      Array.from({ length: 998 }, (_, i) => i + 1),
+    );
+    const previous = (assigned as { data: { previous: unknown[] } }).data.previous;
+    expect(previous).toHaveLength(998);
+    expect(await undoBulkAction({ previous })).toEqual({
+      ok: true,
+      data: { restored: 998, skipped: 0 },
+    });
+
+    const deleted = await bulkGuestsAction({ ids, op: "delete" });
+    expect(deleted).toMatchObject({ ok: true, data: { changed: 998, skipped: 2 } });
+    expect(await spouseState()).toEqual(before);
+    const back = await undoBulkAction({
+      previous: (deleted as { data: { previous: unknown[] } }).data.previous,
+    });
+    expect(back).toEqual({ ok: true, data: { restored: 998, skipped: 0 } });
+    // the spouses are in the Annulla payload when a client sends them: skipped and counted
+    const spouseEntry = (id: string) => ({
+      id,
+      op: "delete",
+      group_id: null,
+      table_id: null,
+      deleted: true,
+      seat: null,
+    });
+    expect(await undoBulkAction({ previous: spouseIds.map(spouseEntry) })).toEqual({
+      ok: true,
+      data: { restored: 0, skipped: 2 },
+    });
+    expect(await spouseState()).toEqual(before);
+  }, 120_000);
+
+  it("rsvp_mark_presence: 1000 ids with both spouses: 998 changed, 2 skipped as spouses, their answer still yes/couple", async () => {
+    const before = await spouseState();
+    const result = await rpc("rsvp_mark_presence", { p_ids: ids, p_status: "no" });
+    expect(result.error).toBeNull();
+    const body = result.data as {
+      changed: unknown[];
+      unchanged: number;
+      skipped: number;
+      skipped_spouses: number;
+    };
+    expect(body.changed).toHaveLength(998);
+    expect(body).toMatchObject({ unchanged: 0, skipped: 2, skipped_spouses: 2 });
+    expect(await spouseState()).toEqual(before);
+    expect(before.answers).toHaveLength(2);
+    expect(before.answers!.every((a) => a.status === "yes" && a.source === "couple")).toBe(true);
+
+    // rsvp_restore_responses: the same 998 plus the two spouses: 998 restored, the spouses are `left`
+    const items = [
+      ...body.changed,
+      ...spouseIds.map((id) => ({ id, previous: null, token: null })),
+    ];
+    const restored = await rpc("rsvp_restore_responses", { p_items: items });
+    expect(restored.error).toBeNull();
+    expect(restored.data).toEqual({ restored: 998, left: 2, left_spouses: 2 });
+    expect(await spouseState()).toEqual(before);
+    const { count } = await service
+      .from("rsvp_responses")
+      .select("id", { count: "exact", head: true })
+      .eq("wedding_id", wedding.weddingId);
+    expect(count).toBe(2); // only the spouses' answers remain: everything else was undone
+  }, 120_000);
+
+  it("rsvp_create_links: one personal link for each of the 998, none for the two spouses, nothing else changed", async () => {
+    const before = await spouseState();
+    const items = ids.map((guest_id) => ({
+      link_id: randomUUID(),
+      token_hash: `\\x${randomBytes(32).toString("hex")}`,
+      guest_id,
+    }));
+    const result = await rpc("rsvp_create_links", { p_items: items });
+    expect(result.error).toBeNull();
+    expect((result.data as { created: string[] }).created).toHaveLength(998);
+    const forSpouses = await service
+      .from("rsvp_links")
+      .select("id", { count: "exact", head: true })
+      .in("guest_id", spouseIds);
+    expect(forSpouses.count).toBe(0);
+    expect(await spouseState()).toEqual(before);
+  }, 120_000);
+
+  async function addTableForTest(): Promise<string> {
+    const added = await addTableAction({ name: "Tutti", capacity: null });
+    if (!added.ok) throw new Error("setup: table");
+    return added.data.tableId;
+  }
 });

@@ -2,15 +2,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   GUEST_CATEGORIES,
   GUEST_SIDES,
+  TABLE_SHAPES,
   type Guest,
   type GuestCategory,
   type GuestGroup,
   type GuestSide,
   type GuestTable,
+  type SpouseSlot,
+  type TableShape,
 } from "@/domain/guests";
 import { nameBook, type PartnerRow } from "@/features/budget/model";
 import type { ActionResult, VersionedResult } from "@/features/decisions/types";
-import { allPages, chunk, PageReadError } from "@/lib/supabase/all-pages";
+import { allPages, chunk, PageReadError, type PageResult } from "@/lib/supabase/all-pages";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -40,11 +43,21 @@ export type RsvpMode = "together" | "separate";
 export type GroupView = GuestGroup & { version: number; rsvpMode?: RsvpMode };
 export type TableView = GuestTable & { version: number };
 
+/**
+ * What the database has (FEAT-2026-010, P7): `r03` = guests and tables as of R-03; `m1` = seats,
+ * shapes and positions; `m2` = spouses, witnesses and the wedding-party table's switch. The code
+ * ships before the migrations run, so it reads at the highest level it finds and sends a new
+ * column only when the level has it.
+ */
+export type SchemaLevel = "r03" | "m1" | "m2";
+
 /** Everything the module shows, deleted rows included ("Eliminati di recente"). */
 export interface GuestsSnapshot {
   guests: GuestView[];
   groups: GroupView[];
   tables: TableView[];
+  /** Always set by `loadGuests`; optional only so older fixtures compile (absent reads as `m2`). */
+  schemaLevel?: SchemaLevel;
 }
 
 /** What a form sends for a person, already validated and normalized (empty text = null). */
@@ -68,6 +81,8 @@ export interface BulkPrevious {
   group_id: string | null;
   table_id: string | null;
   deleted: boolean;
+  /** Seat held before (M1); absent on a database without seats. Handed back unchanged. */
+  seat?: number | null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -106,10 +121,40 @@ const MESSAGES: Readonly<Record<string, string>> = {
   invalid_previous: "Non posso annullare questa azione: ricarica la pagina.",
   not_deleted: "Puoi eliminare per sempre solo ciò che è già tra gli eliminati.",
   not_migrated: "Gli invitati non sono ancora pronti: riprova tra un minuto.",
+  // Seats, spouses, witnesses (FEAT-2026-010); the texts come from design.md
+  seat_taken: "Questo posto è appena stato occupato.",
+  seat_out_of_range: "Quel posto non c'è più: la capienza è cambiata.",
+  seat_spouse: "Gli sposi siedono sempre al loro tavolo.",
+  spouse_locked: "Gli sposi non si possono eliminare, spostare o cambiare di tavolo.",
+  spouses_table_locked: "Il tavolo degli sposi non si può eliminare.",
+  spouse_presence_locked: "La presenza degli sposi è sempre Sì.",
+  not_spouses_table: "I testimoni si fanno sedere solo al tavolo degli sposi.",
+  spot_taken: "Qui c'è già un altro tavolo.",
+  table_gone: "Questo tavolo non c'è più.",
+  not_ready: "Questa funzione non è ancora pronta. Riprova tra qualche minuto.",
+  busy: "Il servizio è occupato: riprova tra un attimo.",
 };
 
+/** "Il posto 3 è appena stato occupato." (AC26); the generic line when the number is unknown. */
+export const seatTakenMessage = (seat?: number): string =>
+  seat ? `Il posto ${seat} è appena stato occupato.` : MESSAGES["seat_taken"]!;
+/** Undo of a table move onto a spot that is taken now (P10). */
+export const UNDO_SPOT_TAKEN = "Non posso rimetterlo lì: c'è già un altro tavolo.";
+export const SPOT_TAKEN = MESSAGES["spot_taken"]!;
+export const TABLE_GONE = MESSAGES["table_gone"]!;
+export const RESTORED_UNPLACED = "Il tavolo è tornato in Da posizionare: il suo posto è occupato.";
+
 /** Codes after which the screen is stale and must reload. */
-export const STALE_CODES: ReadonlySet<string> = new Set(["not_found", "invalid_target", "partial"]);
+export const STALE_CODES: ReadonlySet<string> = new Set([
+  "not_found",
+  "invalid_target",
+  "partial",
+  // the board was drawn from older data (AC26): the answer says so and the view reloads
+  "seat_taken",
+  "seat_out_of_range",
+  "spot_taken",
+  "table_deleted",
+]);
 
 const INVALID_SQLSTATES: ReadonlySet<string> = new Set(["23514", "22P02", "23502", "22001"]);
 
@@ -142,17 +187,66 @@ export function mapDbError(
   if (sqlstate === "23503") {
     return { code: "invalid_target", message: MESSAGES["invalid_target"]! };
   }
+  // A plain UPDATE onto a taken seat trips the unique index (M1, P3): same as the RPC's `seat_taken`.
+  // Only the seat index (REV-24): any other unique violation keeps the generic text. The database
+  // message is read to find the index name and never returned.
+  if (sqlstate === "23505" && (error.message ?? "").includes("guests_table_seat_key")) {
+    return { code: "seat_taken", message: MESSAGES["seat_taken"]! };
+  }
+  if (sqlstate === "40P01") return { code: "busy", message: MESSAGES["busy"]! };
+  // The column or the function is not there yet: the code is ahead of the migration (P7).
+  if (sqlstate === "PGRST204") return { code: "not_ready", message: MESSAGES["not_ready"]! };
   const code = (error.message ?? "").trim();
   const text = Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : undefined;
   if (text) return { code, message: text };
   return { code: "unknown", message: generic };
 }
 
-function failure(
+export function failure(
   error: { code?: string; message?: string } | null,
   generic?: string,
 ): ActionResult<never> {
   return { ok: false, ...mapDbError(error, generic) };
+}
+
+/**
+ * The function or column of a new feature is not there (the code is ahead of the migration):
+ * one stable code and the design's text, instead of "not migrated" or a generic line.
+ */
+export function notReady(result: ActionResult<never>): ActionResult<never> {
+  return !result.ok && result.code === "not_migrated"
+    ? { ok: false, code: "not_ready", message: MESSAGES["not_ready"]! }
+    : result;
+}
+
+/**
+ * A write that touched 0 rows (REV-21): if the row is still visible and live the database refused
+ * the write (a read-only member): `forbidden`; if it is not visible or deleted it is gone.
+ */
+export async function zeroRows(
+  db: Db,
+  table: "guest_tables" | "guests",
+  id: string,
+): Promise<ActionResult<never>> {
+  const row = await db.from(table).select("id, deleted_at").eq("id", id).maybeSingle();
+  if (row.error) return failure(row.error);
+  return row.data && row.data.deleted_at === null
+    ? failure({ code: "42501" })
+    : { ok: false, code: "not_found", message: TABLE_GONE };
+}
+
+export const DEADLOCK = "40P01";
+
+/**
+ * Runs a write once more when the database picked it as a deadlock victim (`40P01`, P3: a few rare
+ * cross-order cases between a person and a table lock). The statement was rolled back, so a second
+ * run is safe; a second `40P01` is the caller's failure (code `busy`).
+ */
+export async function retryDeadlock<R extends { error?: { code?: string } | null }>(
+  run: () => PromiseLike<R>,
+): Promise<R> {
+  const first = await run();
+  return first.error?.code === DEADLOCK ? run() : first;
 }
 
 function versionedFailure(error: unknown): VersionedResult {
@@ -166,11 +260,59 @@ function versionedFailure(error: unknown): VersionedResult {
 // Reads
 // ---------------------------------------------------------------------------------------------
 
-const GUEST_COLUMNS =
+const GUEST_COLUMNS_R03 =
   "id, first_name, last_name, category, side, phone, email, notes, group_id, table_id, deleted_at, version";
+/** Columns read at each schema level; the highest level the database has is the one used. */
+const GUEST_COLUMNS: Readonly<Record<SchemaLevel, string>> = {
+  r03: GUEST_COLUMNS_R03,
+  m1: `${GUEST_COLUMNS_R03}, seat`,
+  m2: `${GUEST_COLUMNS_R03}, seat, witness, spouse`,
+};
 const GROUP_COLUMNS = "id, name, deleted_at, version, rsvp_mode";
 const GROUP_COLUMNS_LEGACY = "id, name, deleted_at, version";
-const TABLE_COLUMNS = "id, name, capacity, deleted_at, version";
+const TABLE_COLUMNS_R03 = "id, name, capacity, deleted_at, version";
+const TABLE_COLUMNS: Readonly<Record<SchemaLevel, string>> = {
+  r03: TABLE_COLUMNS_R03,
+  m1: `${TABLE_COLUMNS_R03}, shape, pos_x, pos_y`,
+  m2: `${TABLE_COLUMNS_R03}, shape, pos_x, pos_y, spouses, seat_witnesses`,
+};
+const LEVELS: readonly SchemaLevel[] = ["m2", "m1", "r03"];
+
+type GuestRow = Omit<Tables<"guests">, "seat" | "witness" | "spouse"> & {
+  seat?: number | null;
+  witness?: boolean;
+  spouse?: string | null;
+};
+type TableRow = Omit<
+  Tables<"guest_tables">,
+  "shape" | "pos_x" | "pos_y" | "spouses" | "seat_witnesses"
+> & {
+  shape?: string;
+  pos_x?: number | null;
+  pos_y?: number | null;
+  spouses?: boolean;
+  seat_witnesses?: boolean;
+};
+type GroupRow = Pick<Tables<"guest_groups">, "id" | "name" | "deleted_at" | "version"> & {
+  rsvp_mode?: string;
+};
+
+type LooseDb = {
+  from: (table: string) => {
+    select: (columns: string) => {
+      order: (column: string) => { range: (from: number, to: number) => unknown };
+      limit: (n: number) => PromiseLike<{ error: { code?: string } | null }>;
+    };
+  };
+};
+
+/** One ordered, paged read of `columns`; the column list is data here, so the row type is declared. */
+function pagedRead<T>(db: Db, table: string, columns: string): Promise<T[]> {
+  const loose = db as unknown as LooseDb;
+  return allPages<T>(
+    (from, to) => loose.from(table).select(columns).order("id").range(from, to) as PageResult<T>,
+  );
+}
 
 function oneOf<T extends string>(values: readonly T[], value: string | null, fallback: T): T {
   return (values as readonly string[]).includes(value ?? "") ? (value as T) : fallback;
@@ -182,58 +324,18 @@ function oneOf<T extends string>(values: readonly T[], value: string | null, fal
  */
 export async function loadGuests(db: Db): Promise<GuestsSnapshot> {
   try {
-    const [guests, groups, tables] = await Promise.all([
-      allPages((from, to) => db.from("guests").select(GUEST_COLUMNS).order("id").range(from, to)),
-      // Code deployed before the R-04 migration: no `rsvp_mode` column yet (42703). Read the old
-      // columns instead, so the list keeps opening (every group is then "together").
-      allPages((from, to) =>
-        db.from("guest_groups").select(GROUP_COLUMNS).order("id").range(from, to),
-      ).catch((error: unknown) => {
-        if (!(error instanceof PageReadError) || error.code !== "42703") throw error;
-        return allPages((from, to) =>
-          db.from("guest_groups").select(GROUP_COLUMNS_LEGACY).order("id").range(from, to),
-        ).then((rows) => rows.map((row) => ({ ...row, rsvp_mode: "together" })));
-      }),
-      allPages((from, to) =>
-        db.from("guest_tables").select(TABLE_COLUMNS).order("id").range(from, to),
-      ),
-    ]);
-    // Pages are read at different instants: an insert or a hard delete between two pages can
-    // repeat a row. Keep the first of each id (a skipped row heals on the next refresh) (REV-19).
-    const unique = <T extends { id: string }>(rows: T[]): T[] => {
-      const seen = new Set<string>();
-      return rows.filter((row) => !seen.has(row.id) && !!seen.add(row.id));
-    };
-    return {
-      guests: unique(guests).map((g) => ({
-        id: g.id,
-        firstName: g.first_name,
-        lastName: g.last_name,
-        category: oneOf(GUEST_CATEGORIES, g.category, "adult"),
-        side: g.side === null ? null : oneOf(GUEST_SIDES, g.side, "A"),
-        phone: g.phone,
-        email: g.email,
-        notes: g.notes,
-        groupId: g.group_id,
-        tableId: g.table_id,
-        deletedAt: g.deleted_at,
-        version: g.version,
-      })),
-      groups: unique(groups).map((g) => ({
-        id: g.id,
-        name: g.name,
-        deletedAt: g.deleted_at,
-        version: g.version,
-        rsvpMode: g.rsvp_mode === "separate" ? ("separate" as const) : ("together" as const),
-      })),
-      tables: unique(tables).map((t) => ({
-        id: t.id,
-        name: t.name,
-        capacity: t.capacity,
-        deletedAt: t.deleted_at,
-        version: t.version,
-      })),
-    };
+    // The three schema levels, highest first (P7): a `42703` (unknown column) means the database
+    // is behind this code, so the next level is tried. Any other error, a `probeError` included,
+    // is a failed load, never a fallback.
+    for (const level of LEVELS) {
+      try {
+        return await readLevel(db, level);
+      } catch (error) {
+        const behind = error instanceof PageReadError && error.code === "42703";
+        if (!behind || level === "r03") throw error;
+      }
+    }
+    throw new PageReadError(undefined);
   } catch (error) {
     const code = error instanceof PageReadError ? error.code : undefined;
     throw new GuestsLoadError(
@@ -241,6 +343,92 @@ export async function loadGuests(db: Db): Promise<GuestsSnapshot> {
       error,
     );
   }
+}
+
+async function readLevel(db: Db, level: SchemaLevel): Promise<GuestsSnapshot> {
+  const [guests, groups, tables] = await Promise.all([
+    pagedRead<GuestRow>(db, "guests", GUEST_COLUMNS[level]),
+    // Code deployed before the R-04 migration: no `rsvp_mode` column yet (42703). Read the old
+    // columns instead, so the list keeps opening (every group is then "together").
+    pagedRead<GroupRow>(db, "guest_groups", GROUP_COLUMNS).catch((error: unknown) => {
+      if (!(error instanceof PageReadError) || error.code !== "42703") throw error;
+      return pagedRead<GroupRow>(db, "guest_groups", GROUP_COLUMNS_LEGACY);
+    }),
+    pagedRead<TableRow>(db, "guest_tables", TABLE_COLUMNS[level]),
+  ]);
+  // Pages are read at different instants: an insert or a hard delete between two pages can
+  // repeat a row. Keep the first of each id (a skipped row heals on the next refresh) (REV-19).
+  const unique = <T extends { id: string }>(rows: T[]): T[] => {
+    const seen = new Set<string>();
+    return rows.filter((row) => !seen.has(row.id) && !!seen.add(row.id));
+  };
+  const hasSeats = level !== "r03";
+  const hasSpouses = level === "m2";
+  return {
+    schemaLevel: level,
+    guests: unique(guests).map((g) => ({
+      id: g.id,
+      firstName: g.first_name,
+      lastName: g.last_name,
+      category: oneOf(GUEST_CATEGORIES, g.category, "adult"),
+      side: g.side === null ? null : oneOf(GUEST_SIDES, g.side, "A"),
+      phone: g.phone,
+      email: g.email,
+      notes: g.notes,
+      groupId: g.group_id,
+      tableId: g.table_id,
+      deletedAt: g.deleted_at,
+      version: g.version,
+      ...(hasSeats ? { seat: g.seat ?? null } : {}),
+      ...(hasSpouses
+        ? {
+            witness: g.witness === true,
+            spouse: g.spouse === "A" || g.spouse === "B" ? (g.spouse as SpouseSlot) : null,
+          }
+        : {}),
+    })),
+    groups: unique(groups).map((g) => ({
+      id: g.id,
+      name: g.name,
+      deletedAt: g.deleted_at,
+      version: g.version,
+      rsvpMode: g.rsvp_mode === "separate" ? ("separate" as const) : ("together" as const),
+    })),
+    tables: unique(tables).map((t) => ({
+      id: t.id,
+      name: t.name,
+      capacity: t.capacity,
+      deletedAt: t.deleted_at,
+      version: t.version,
+      ...(hasSeats
+        ? {
+            shape: oneOf<TableShape>(TABLE_SHAPES, t.shape ?? null, "round"),
+            posX: t.pos_x ?? null,
+            posY: t.pos_y ?? null,
+          }
+        : {}),
+      ...(hasSpouses
+        ? { spouses: t.spouses === true, seatWitnesses: t.seat_witnesses === true }
+        : {}),
+    })),
+  };
+}
+
+/**
+ * Which level a server action runs against, for the few writes that must not send a column the
+ * database lacks. `null` = the probe itself failed (not a "behind" answer): the caller fails.
+ */
+export async function detectSchemaLevel(db: Db): Promise<SchemaLevel | null> {
+  const loose = db as unknown as LooseDb;
+  for (const [level, columns] of [
+    ["m2", "seat, witness, spouse"],
+    ["m1", "seat"],
+  ] as const) {
+    const probe = await loose.from("guests").select(columns).limit(1);
+    if (!probe.error) return level;
+    if (probe.error.code !== "42703") return null;
+  }
+  return "r03";
 }
 
 /** The caller's `guests/read` permission (drives the "Questo spazio è su invito" panel). */
@@ -358,6 +546,8 @@ function guestFields(row: Tables<"guests">): Record<string, unknown> {
     notes: row.notes,
     groupId: row.group_id,
     tableId: row.table_id,
+    // Absent on a database before M2. The seat is NOT here: it never conflicts (BR9, AC26).
+    ...(row.witness === undefined ? {} : { witness: row.witness }),
     version: row.version,
   };
 }
@@ -366,8 +556,14 @@ function groupFields(row: Tables<"guest_groups">): Record<string, unknown> {
   return { name: row.name, rsvpMode: row.rsvp_mode, version: row.version };
 }
 
-function tableFields(row: Tables<"guest_tables">): Record<string, unknown> {
-  return { name: row.name, capacity: row.capacity, version: row.version };
+/** Name, capacity and shape conflict; the position never does (BR9), nor the witnesses switch. */
+export function tableFields(row: Tables<"guest_tables">): Record<string, unknown> {
+  return {
+    name: row.name,
+    capacity: row.capacity,
+    ...(row.shape === undefined ? {} : { shape: row.shape }),
+    version: row.version,
+  };
 }
 
 /** Builds the `conflict` result of a versioned write (who changed it, when, and the current row). */
@@ -405,7 +601,13 @@ export async function versioned<T extends VersionedTable>(
   fields: (row: Tables<T>) => Record<string, unknown>,
 ): Promise<VersionedResult> {
   try {
-    const result = await versionedUpdate(db, table, id, version, patch);
+    // One more try when the write was a deadlock victim (`40P01`); it was rolled back whole.
+    const result = await versionedUpdate(db, table, id, version, patch).catch((error: unknown) => {
+      if (error instanceof VersionedUpdateError && error.code === DEADLOCK) {
+        return versionedUpdate(db, table, id, version, patch);
+      }
+      throw error;
+    });
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     // Zero rows but the row is visible and still at the expected version: not a conflict, the
     // UPDATE was denied by RLS (REV-20).
@@ -434,6 +636,9 @@ export async function updateGuest(
     guest: GuestValues;
     groupId?: string | null;
     tableId?: string | null;
+    /** Only when the user changed it. Needs `schemaLevel` "m2": on an older database it is refused. */
+    witness?: boolean;
+    schemaLevel?: SchemaLevel | null;
   },
 ): Promise<VersionedResult> {
   const patch: VersionedPatch<"guests"> = {
@@ -441,6 +646,38 @@ export async function updateGuest(
     ...(input.groupId !== undefined ? { group_id: input.groupId } : {}),
     ...(input.tableId !== undefined ? { table_id: input.tableId } : {}),
   };
+  if (input.witness !== undefined) {
+    // A new column goes out only when the database has it (P7).
+    // `null` = the probe itself failed (outage): the generic text, not "not ready" (REV-25)
+    if (input.schemaLevel === null) return failure(null);
+    if (input.schemaLevel !== "m2") return failure({ code: "PGRST204" });
+    patch.witness = input.witness;
+    // The switch "Fai sedere i testimoni qui" is read now, on the server: the table may have
+    // changed since the screen was drawn (QA-13). A witness made now sits there, in this same
+    // versioned write; someone no longer a witness stays where they are (AC19). Only a
+    // false -> true change moves them: a plain edit of someone already a witness, left elsewhere
+    // on purpose, never pulls them to the table (REV-20).
+    if (input.witness && input.tableId === undefined) {
+      const current = await db
+        .from("guests")
+        .select("witness")
+        .eq("id", input.guestId)
+        .maybeSingle();
+      if (current.error) return failure(current.error);
+      if (current.data?.witness === true)
+        return versioned(db, userId, "guests", input.guestId, input.version, patch, guestFields);
+      const party = await db
+        .from("guest_tables")
+        .select("id")
+        .eq("spouses", true)
+        .eq("seat_witnesses", true)
+        .is("deleted_at", null)
+        .limit(1)
+        .maybeSingle();
+      if (party.error) return failure(party.error);
+      if (party.data) patch.table_id = party.data.id;
+    }
+  }
   return versioned(db, userId, "guests", input.guestId, input.version, patch, guestFields);
 }
 
@@ -472,7 +709,9 @@ export async function assignGuest(
     ...(input.groupId !== undefined ? { group_id: input.groupId } : {}),
     ...(input.tableId !== undefined ? { table_id: input.tableId } : {}),
   };
-  const updated = await db.from("guests").update(patch).eq("id", input.guestId).select("id");
+  const updated = await retryDeadlock(() =>
+    db.from("guests").update(patch).eq("id", input.guestId).select("id"),
+  );
   if (updated.error) return failure(updated.error);
   return (updated.data?.length ?? 0) === 1
     ? { ok: true, data: undefined }
@@ -602,14 +841,28 @@ export async function emptyDeleted(
 /** The database refuses more than this many ids per call (REV-7); larger selections are batched. */
 export const BULK_BATCH = 1000;
 
-async function undoBatch(db: Db, previous: readonly BulkPrevious[]): Promise<ActionResult<number>> {
-  const result = await db.rpc("guests_bulk_undo", {
-    p_previous: previous.map((entry) => ({ ...entry })),
-  });
+/** Spouses the database left out of a bulk call (`skipped_spouses`, else `skipped`; 0 before M2). */
+function skippedOf(body: { skipped_spouses?: unknown; skipped?: unknown }): number {
+  const value = body.skipped_spouses ?? body.skipped;
+  return typeof value === "number" ? value : 0;
+}
+
+interface UndoTally {
+  restored: number;
+  skipped: number;
+}
+
+async function undoBatch(
+  db: Db,
+  previous: readonly BulkPrevious[],
+): Promise<ActionResult<UndoTally>> {
+  const result = await retryDeadlock(() =>
+    db.rpc("guests_bulk_undo", { p_previous: previous.map((entry) => ({ ...entry })) }),
+  );
   if (result.error) return failure(result.error, BULK_ERROR);
-  const body = result.data as { restored?: unknown } | null;
+  const body = result.data as { restored?: unknown; skipped?: unknown } | null;
   if (!body || typeof body.restored !== "number") return failure(null, BULK_ERROR);
-  return { ok: true, data: body.restored };
+  return { ok: true, data: { restored: body.restored, skipped: skippedOf(body) } };
 }
 
 const PARTIAL_BULK: ActionResult<never> = {
@@ -637,16 +890,24 @@ const PARTIAL_UNDO: ActionResult<never> = {
 export async function bulkGuests(
   db: Db,
   input: { ids: readonly string[]; op: BulkOp; target?: string | null },
-): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number }>> {
+): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number; skipped: number }>> {
   const previous: BulkPrevious[] = [];
   let changed = 0;
+  let skipped = 0;
   for (const ids of chunk([...new Set(input.ids)], BULK_BATCH)) {
-    const result = await db.rpc("guests_bulk", {
-      p_ids: ids,
-      p_op: input.op,
-      ...(input.target ? { p_target: input.target } : {}),
-    });
-    const body = result.data as { previous?: unknown; changed?: unknown } | null;
+    const result = await retryDeadlock(() =>
+      db.rpc("guests_bulk", {
+        p_ids: ids,
+        p_op: input.op,
+        ...(input.target ? { p_target: input.target } : {}),
+      }),
+    );
+    const body = result.data as {
+      previous?: unknown;
+      changed?: unknown;
+      skipped?: unknown;
+      skipped_spouses?: unknown;
+    } | null;
     if (
       result.error ||
       !body ||
@@ -655,31 +916,32 @@ export async function bulkGuests(
     ) {
       if (previous.length > 0) {
         const rolledBack = await undo(db, previous);
-        if (!rolledBack.ok || rolledBack.data < previous.length) return PARTIAL_BULK;
+        if (!rolledBack.ok || rolledBack.data.restored < previous.length) return PARTIAL_BULK;
       }
       return failure(result.error ?? null, BULK_ERROR);
     }
     previous.push(...(body.previous as BulkPrevious[]));
     changed += body.changed;
+    skipped += skippedOf(body);
   }
-  return { ok: true, data: { previous, changed } };
+  return { ok: true, data: { previous, changed, skipped } };
 }
 
-async function undo(db: Db, previous: readonly BulkPrevious[]): Promise<ActionResult<number>> {
-  let restored = 0;
+async function undo(db: Db, previous: readonly BulkPrevious[]): Promise<ActionResult<UndoTally>> {
+  const tally: UndoTally = { restored: 0, skipped: 0 };
   for (const batch of chunk([...previous], BULK_BATCH)) {
     const result = await undoBatch(db, batch);
-    if (!result.ok) return restored > 0 ? PARTIAL_UNDO : result;
-    restored += result.data;
+    if (!result.ok) return tally.restored > 0 ? PARTIAL_UNDO : result;
+    tally.restored += result.data.restored;
+    tally.skipped += result.data.skipped;
   }
-  return { ok: true, data: restored };
+  return { ok: true, data: tally };
 }
 
 /** "Annulla" of a bulk action: replays the batches with the `previous` received, unchanged. */
 export async function undoBulk(
   db: Db,
   input: { previous: readonly BulkPrevious[] },
-): Promise<ActionResult<{ restored: number }>> {
-  const result = await undo(db, input.previous);
-  return result.ok ? { ok: true, data: { restored: result.data } } : result;
+): Promise<ActionResult<{ restored: number; skipped: number }>> {
+  return undo(db, input.previous);
 }

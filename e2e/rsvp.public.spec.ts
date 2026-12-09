@@ -31,6 +31,7 @@ import {
   deadlineVersionOf,
   revokeRsvpLink,
   romeDate,
+  SPOUSES,
   seedWedding,
   setDeadlineOf,
   submitRsvp,
@@ -110,9 +111,22 @@ const summary = (page: Page) => page.getByTestId("rsvp-summary").filter({ visibl
 /** The page is interactive once the "Solo se vieni" hint (shown without JavaScript) is gone. */
 const hydrated = (page: Page) => expect(page.getByText("Solo se vieni")).toHaveCount(0);
 
-const responses = async (w: SeededWedding) =>
-  (await serviceClient().from("rsvp_responses").select("*").eq("wedding_id", w.weddingId)).data ??
-  [];
+/**
+ * The answers of the INVITED people. Every new wedding also holds the spouses' answers (yes, source
+ * `couple`, written by the system, R-06): the form never touches them, so they are checked apart
+ * and kept out of the counts below.
+ */
+const responses = async (w: SeededWedding) => {
+  const db = serviceClient();
+  const spouses = (
+    (await db.from("guests").select("id").eq("wedding_id", w.weddingId).not("spouse", "is", null))
+      .data ?? []
+  ).map((g) => g.id);
+  const rows =
+    (await db.from("rsvp_responses").select("*").eq("wedding_id", w.weddingId)).data ?? [];
+  expect(rows.filter((r) => spouses.includes(r.id))).toHaveLength(SPOUSES);
+  return rows.filter((r) => !spouses.includes(r.id));
+};
 const randomToken = () => randomBytes(32).toString("base64url");
 
 test("the page shows only what AC3 allows: couple, date, place, the people with their type, notes (AC2, AC3, AC5)", async ({

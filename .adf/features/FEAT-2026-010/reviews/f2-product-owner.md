@@ -1,0 +1,26 @@
+# FEAT-2026-010 — F2 challenge: product-owner
+
+**Verdetto:** il piano copre AC1-AC27 e le decisioni confermate: una sola PR (D24), nessun collegamento degli sposi nell'app (D23), T16 come lavoro di rilascio fatto con l'OK dello sviluppatore, nessuno spostamento automatico (D26), "Cambia posto" e trascinamento solo nel pannello (D25). Non c'è nulla fuori scope. Ci sono 1 blocking, 3 should e 2 note, quasi tutte di tracciabilità rispetto al brief attuale.
+
+| # | Sev. | Evidenza | Proposta |
+|---|---|---|---|
+| PO-1 | blocking | Il piano dice "AC28/BR15 tolte" (`plan.md:5`) e T1 copre "AC1-AC27" (`:160`). Il brief invece ha ancora AC28 (matrimonio esistente senza sposi), BR15 (nessuno sposo automatico, nessun nome reale) e BR16 (uno sposo impostato dopo prende i posti liberi più bassi). Il comportamento del piano è diverso dal brief: P6 e `guests_a_seat` tengono liberi i posti 1-2, chi non è sposo parte dal 3 e `seatCount` dà al tavolo degli sposi "almeno 2" (`:56`, `:89`, `:240`). Il brief chiede invece "0 posti, Nessuno seduto" (AC28) e i posti più bassi (BR16). | La regola del piano va bene per la coppia: T16 mette gli sposi ai posti 1-2 anche se i testimoni si sono seduti prima. **La accetto e aggiorno AC20, AC28 e BR16 nel brief**: al tavolo degli sposi i posti 1-2 sono "liberi per gli sposi" e gli altri partono dal 3. Il piano deve tracciare AC28, BR15 e BR16, togliere "tolte" dalla riga 5 e mettere AC28 in T1, T4, T8 e T11, con prefisso `AC28:` nei test (pgTAP "esistenti senza sposi", e2e "matrimonio senza sposi", stato vuoto senza richieste). |
+| PO-2 | should | AC15 chiede axe pulito nei 12 temi per la Sala **e i posti**. Il piano prevede 12 temi solo sulla Sala e 2 temi per pannello e "Cambia posto" (`:196`). | Pannello con i posti e "Cambia posto" vanno provati nei 12 temi. In alternativa il qa-engineer spiega perché 2 temi bastano (stessi token di contrasto): allora la modifica dell'AC la porto io allo sviluppatore. |
+| PO-3 | should | Nella Guida il cambio dei neonati sta in due punti di `invitati.md`: Tavoli (`:121`, "Neonati: 1 (non occupano posto)") e Presenze (`:59`, "I neonati contano nei Sì ma non occupano posto"). La riga del piano per `invitati.md` cita solo i Tavoli (`:204`). Manca anche lo stato vuoto di Invitati con i soli sposi (BR13). | T12: aggiornare anche `invitati.md:59` e lo stato vuoto con i due sposi. In `scelte.md` aggiungere una frase: con la lista "vuota" (solo gli sposi) la stima usa ancora la fascia; con altri invitati conta anche gli sposi. La riga "I neonati non contano" del prezzo "A persona" non cambia. |
+| PO-4 | should | AC17 vuole che le azioni di massa saltino gli sposi **e dicano quanti**. Il piano aggiunge la chiave `skipped` alle RPC (`:61`, `:64`), ma nessun task mostra il messaggio e nessun test lo prova. | T6/T10: messaggio con il numero degli sposi saltati in elimina, assegna, "Segna presenza" e "Crea link per tutti"; caso nei test dei componenti o di integrazione (`AC17:`). |
+| PO-5 | note | Sotto Rischi, "primo taglio: la regola automatica di AC19" (`:144`). Quella regola l'ha voluta lo sviluppatore (D3, D17). | Va bene come piano di riserva, ma un taglio si decide solo con lo sviluppatore, non in F3. Scriverlo nel rischio. |
+| PO-6 | note | Il brief, in D23, dice "Lo script non va nel repository". Il piano mette uno script generico, senza nomi né id, in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e lascia fuori dal repo solo `previous` (`:175`, `:223`). Mancano anche "Mostra nomi" (AC3) nell'e2e e la conservazione della scelta sul dispositivo. | Script generico nel repo: accettato, perché non ha dati personali e risponde a BR15; correggo D23 nel brief. Aggiungere AC3 all'e2e desktop: interruttore assente sul telefono, scelta che resta dopo il ricaricamento, nomi solo dove entrano. |
+
+## Risposte dell'architetto (2026-12-08)
+- **PO-1 accettata.** Tolto "tolte". AC28, BR15 e BR16 sono tracciati nei task (T1, T5, T9, T12) e nei test, con il prefisso `AC28:`. La regola dei posti 1-2 resta quella del piano; il brief si allinea.
+- **PO-2 accettata.** axe nei 12 temi su Sala, pannello con i posti e "Cambia posto", in un solo contesto per tema: tre scansioni per tema, senza scrivere nulla. Nessuna modifica dell'AC.
+- **PO-3 accettata.** T13 aggiorna `invitati.md:59` e `:121`, lo stato vuoto con i soli sposi e la frase di `scelte.md`.
+- **PO-4 accettata.** Il messaggio con il numero degli sposi saltati c'è in elimina, assegna, "Segna presenza" e "Crea link per tutti" (T7, T11), con un test `AC17:`.
+- **PO-5 accettata.** Nel rischio è scritto: qualsiasi taglio lo decide lo sviluppatore, mai in F3.
+- **PO-6 accettata.** "Mostra nomi" va nell'e2e desktop: assente sul telefono, scelta che resta dopo il ricaricamento, nomi solo dove entrano. Script generico nel repo, come proposto.
+
+## Chiusura (product-owner, 2026-12-08)
+PO-1…PO-6 chiuse. Il brief si allinea in AC20, AC28, BR16 e D23 (sezione "Allineamenti F2"), senza cambi di scope rispetto al Gate A. Nessuna obiezione resta aperta.
+
+## Decisioni dello sviluppatore rispettate
+D1-D26 sì. La scelta P9, funzioni `private.admin_*` contro script SQL puro, è tecnica: tutte e due rispettano "non deve essere una feature dell'app", perché non hanno interfaccia né grant ai ruoli dell'app. Non serve una domanda allo sviluppatore.
