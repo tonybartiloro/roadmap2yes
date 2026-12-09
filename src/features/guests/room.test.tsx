@@ -101,7 +101,7 @@ Element.prototype.getBoundingClientRect = function (this: Element) {
 import type { GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
 import { accessibleName } from "./MapTable";
-import { buildItems, RoomView } from "./RoomView";
+import { buildItems, createTouchTracker, RoomView } from "./RoomView";
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const table = (id: string, name: string, extra: Partial<TableView> = {}): TableView => ({
@@ -626,5 +626,62 @@ describe("the page and its URL (AC1)", () => {
     const spouse = { ...person(null, null, "Partner 1"), spouse: "A" as const };
     screenWith(snapshot({ guests: [spouse] }));
     expect(screen.getByRole("heading", { name: "Ancora nessun invitato" })).toBeTruthy();
+  });
+});
+
+describe("D26: 'ora tocca' after a save (REV-39)", () => {
+  const pair = (a: string, b: string) => ({
+    a: { id: a, label: `Tavolo ${a}` },
+    b: { id: b, label: `Tavolo ${b}` },
+  });
+  const setup = () => {
+    let now = 0;
+    const tracker = createTouchTracker(() => now);
+    tracker.snapshot([]);
+    return { tracker, advance: (ms: number) => (now += ms) };
+  };
+
+  it("data before the callback: the snapshot of the save answers", () => {
+    const { tracker, advance } = setup();
+    advance(10_000);
+    expect(tracker.snapshot([pair("1", "2")])).toBeNull(); // nobody saved yet
+    advance(100);
+    expect(tracker.saved("1")).toEqual({
+      mine: { id: "1", label: "Tavolo 1" },
+      other: { id: "2", label: "Tavolo 2" },
+    });
+  });
+
+  it("callback before the data: the next snapshot answers", () => {
+    const { tracker, advance } = setup();
+    advance(10_000);
+    expect(tracker.saved("2")).toBeNull();
+    advance(200);
+    expect(tracker.snapshot([pair("1", "2")])?.mine.id).toBe("2");
+  });
+
+  it("a pair a partner made earlier does not toast on a plain save", () => {
+    const { tracker, advance } = setup();
+    advance(10_000);
+    tracker.snapshot([pair("1", "2")]);
+    advance(20_000); // the user edits the name and saves much later
+    expect(tracker.saved("1")).toBeNull();
+    advance(100);
+    expect(tracker.snapshot([pair("1", "2")])).toBeNull(); // same pair: not new
+  });
+
+  it("counts only the pairs of the saved table", () => {
+    const { tracker, advance } = setup();
+    advance(10_000);
+    tracker.saved("1");
+    expect(tracker.snapshot([pair("3", "4")])).toBeNull();
+  });
+
+  it("gives up when the data never comes", () => {
+    const { tracker, advance } = setup();
+    advance(10_000);
+    tracker.saved("1");
+    advance(6_000);
+    expect(tracker.snapshot([pair("1", "2")])).toBeNull();
   });
 });

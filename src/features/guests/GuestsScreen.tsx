@@ -75,7 +75,9 @@ import { RecentlyDeleted, ConfirmDialog, type ConfirmRequest } from "./RecentlyD
 import { RenameGroupSheet } from "./RenameGroupSheet";
 import {
   buildItems,
+  createTouchTracker,
   RoomView,
+  type TouchHit,
   touchingPairsOf,
   useVista,
   VistaSwitch,
@@ -214,8 +216,7 @@ export function GuestsScreen({
   const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
   const moveCount = useRef(0);
-  const pendingTouch = useRef<{ id: string; at: number } | null>(null);
-  const touchSeen = useRef<{ before: Set<string>; now: Set<string> } | null>(null);
+  const touchTracker = useRef(createTouchTracker());
   const rsvpNow = useMemo(() => (rsvp ? new Date(rsvp.now) : null), [rsvp]);
   const model = useMemo(
     () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
@@ -560,28 +561,19 @@ export function GuestsScreen({
   // D26: after "Salva" of a table, if it now touches a table it did not touch in the snapshot
   // before, say so. "Before" is the previous snapshot, kept here, so the order in which the save
   // result and the new data arrive does not matter (REV-39).
-  function runTouchCheck() {
-    const pending = pendingTouch.current;
-    const seen = touchSeen.current;
-    if (!pending || !seen || Date.now() - pending.at > 5000) return;
-    for (const [a, b] of touchingPairsOf(buildItems(tables, live))) {
-      if (a.table.id !== pending.id && b.table.id !== pending.id) continue;
-      if (seen.before.has(`${a.table.id}:${b.table.id}`)) continue;
-      const [mine, other] = a.table.id === pending.id ? [a, b] : [b, a];
-      pendingTouch.current = null;
-      toast(`Il ${mine.label} ora tocca il ${other.label}.`, {
-        action: { label: "Sposta", onClick: () => startMove(mine.table.id) },
-      });
-      return;
-    }
+  function sayTouching(hit: TouchHit | null) {
+    if (!hit) return;
+    toast(`Il ${hit.mine.label} ora tocca il ${hit.other.label}.`, {
+      action: { label: "Sposta", onClick: () => startMove(hit.mine.id) },
+    });
   }
   useEffect(() => {
-    const now = new Set(
-      touchingPairsOf(buildItems(tables, live)).map(([a, b]) => `${a.table.id}:${b.table.id}`),
-    );
-    touchSeen.current = { before: touchSeen.current?.now ?? now, now };
-    runTouchCheck();
-    // the check reads the props of this render
+    const pairs = touchingPairsOf(buildItems(tables, live)).map(([a, b]) => ({
+      a: { id: a.table.id, label: a.label },
+      b: { id: b.table.id, label: b.label },
+    }));
+    sayTouching(touchTracker.current.snapshot(pairs));
+    // reads only the new data; `startMove` is stable enough for a toast action
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tables, live]);
 
@@ -960,8 +952,7 @@ export function GuestsScreen({
             ? { onMove: (table: TableView) => startMove(table.id) }
             : {})}
           onTableSaved={(id) => {
-            pendingTouch.current = { id, at: Date.now() };
-            runTouchCheck();
+            sayTouching(touchTracker.current.saved(id));
           }}
         />
       ) : null}

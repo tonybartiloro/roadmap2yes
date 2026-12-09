@@ -491,3 +491,68 @@ function ReadyRoom({
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// D26: "Il Tavolo 3 ora tocca il Tavolo 5" after saving a table
+// ---------------------------------------------------------------------------------------------
+
+export type TouchPair = {
+  a: { id: string; label: string };
+  b: { id: string; label: string };
+};
+export type TouchHit = {
+  mine: { id: string; label: string };
+  other: { id: string; label: string };
+};
+
+/** A snapshot that arrived this soon before the "saved" callback is the one of that save. */
+const SAVE_WINDOW_MS = 1500;
+/** A "saved" waiting for its data is dropped after this long. */
+const PENDING_MS = 5000;
+
+/**
+ * Tells when a saved table now touches a table it did not touch in the snapshot before. It keeps
+ * the last two snapshots, so the order of the save result and the new data does not matter:
+ * data first (the callback sees a snapshot that has just arrived) or callback first (the next
+ * snapshot answers). A snapshot that arrived long before the save is not the save's (a plain
+ * name edit must not toast for a pair a partner created earlier). Only the saved table's pairs count.
+ */
+export function createTouchTracker(clock: () => number = Date.now) {
+  let before = new Map<string, TouchPair>();
+  let current = new Map<string, TouchPair>();
+  let changedAt = Number.NEGATIVE_INFINITY;
+  let first = true;
+  let pending: { id: string; at: number } | null = null;
+
+  const key = (p: TouchPair) => `${p.a.id}:${p.b.id}`;
+  function check(): TouchHit | null {
+    if (!pending || clock() - pending.at > PENDING_MS) return null;
+    for (const [k, p] of current) {
+      if (before.has(k)) continue;
+      if (p.a.id !== pending.id && p.b.id !== pending.id) continue;
+      const [mine, other] = p.a.id === pending.id ? [p.a, p.b] : [p.b, p.a];
+      pending = null;
+      return { mine, other };
+    }
+    return null;
+  }
+
+  return {
+    /** The room's pairs after new data arrived. */
+    snapshot(pairs: readonly TouchPair[]): TouchHit | null {
+      const next = new Map(pairs.map((p) => [key(p), p]));
+      before = first ? next : current;
+      current = next;
+      first = false;
+      changedAt = clock();
+      return check();
+    },
+    /** The save of table `id` came back. */
+    saved(id: string): TouchHit | null {
+      const at = clock();
+      pending = { id, at };
+      if (at - changedAt > SAVE_WINDOW_MS) return null;
+      return check();
+    },
+  };
+}
