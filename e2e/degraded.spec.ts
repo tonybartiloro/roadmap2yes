@@ -196,6 +196,7 @@ test.describe("new code on the old schema (P12)", () => {
     const proxy = await startOldSchemaProxy(stackEnv().url);
     try {
       const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      seed.existingWedding(w.weddingId); // the old schema has no spouses: a wedding of before R-06 (counts of 1)
       const group = await seed.addGuestGroup(w, "Famiglia Rossi");
       const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
       await seed.addGuest(w, { firstName: "Luca", lastName: "Rossi", groupId: group });
