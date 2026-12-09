@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
  * Two checks, no name written here:
  *  1. NAMES (optional, skipped when absent): the real names come from OUTSIDE the repo, either
  *     `R2Y_REAL_NAMES` (comma separated) or a file whose path is in `R2Y_REAL_NAMES_FILE` (one per line).
- *     The scan then looks for them, as whole words, in every scanned file.
+ *     The scan folds accents and case and looks for each name at the START of a word, so compounds
+ *     (`NameSurname`, `name2027`, `zz1name`) are caught too. The GitHub owner handle (from
+ *     `GITHUB_REPOSITORY_OWNER` or the `origin` remote) is removed first: it is public by nature.
  *  2. STRUCTURE (always): in the migrations and seeds every email literal is `@example.test`, every
  *     phone literal is the fictional `+39 000 ...` pattern, and a seed that inserts into `guests`
  *     uses no value outside those. The one-off script holds no uuid and no email.
@@ -38,7 +40,8 @@ const migrations = walk(join(root, "supabase/migrations"), text);
 const seeds = walk(join(root, "supabase/seeds"), text);
 const oneoff = walk(join(root, ".adf/features/FEAT-2026-010/oneoff"), text);
 // Everything the app and its tests are made of. `.adf/` stays out: it is the history of the method.
-const repoText = (f: string) => /\.(ts|tsx|js|mjs|cjs|sql|md|json|ya?ml|css|html|txt)$/.test(f);
+const repoText = (f: string) =>
+  /\.(ts|tsx|js|mjs|cjs|sql|md|json|ya?ml|toml|css|html|txt|fixture|example)$/.test(f) && !f.endsWith("package-lock.json");
 const skipDirs = new Set(["node_modules", ".next", "test-results", "playwright-report", "coverage"]);
 function walkRepo(path: string): string[] {
   if (!existsSync(path)) return [];
@@ -49,8 +52,23 @@ function walkRepo(path: string): string[] {
 }
 const repoFiles = [
   ...["src", "tests", "e2e", "scripts", "supabase", "docs", ".github"].flatMap((d) => walkRepo(join(root, d))),
-  ...[".env.example", "README.md", "package.json"].map((f) => join(root, f)).filter(existsSync),
+  // root files: configs, README, AGENTS.md, .env.example, .gitleaks.toml (not recursive)
+  ...readdirSync(root)
+    .map((f) => join(root, f))
+    .filter((f) => statSync(f).isFile() && repoText(f)),
 ];
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function ownerHandle(): string | null {
+  const env = process.env["GITHUB_REPOSITORY_OWNER"];
+  if (env) return env;
+  const config = join(root, ".git/config");
+  if (!existsSync(config)) return null;
+  const url = /\[remote "origin"\][^[]*?url\s*=\s*(\S+)/.exec(readFileSync(config, "utf8"))?.[1];
+  return url ? (/[:/]([^/:]+)\/[^/]+?(?:\.git)?$/.exec(url)?.[1] ?? null) : null;
+}
 
 const names = externalNames();
 const scope: [string, string[]][] = [
@@ -69,11 +87,13 @@ describe("BR15: no real data in the public repository", () => {
 
   it.runIf(names.length > 0).each(scope)("%s: none of the real names (R2Y_REAL_NAMES)", (_l, files) => {
     const hits: string[] = [];
+    const owner = ownerHandle();
+    const ownerRe = owner ? new RegExp(escape(fold(owner)), "g") : null;
+    const patterns = names.map((n) => new RegExp(`(?<!\\p{L})${escape(fold(n))}`, "u"));
     for (const file of files) {
-      const body = readFileSync(file, "utf8");
-      for (const name of names)
-        if (new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "iu").test(body))
-          hits.push(file.slice(root.length + 1));
+      let body = fold(readFileSync(file, "utf8"));
+      if (ownerRe) body = body.replace(ownerRe, " ");
+      for (const re of patterns) if (re.test(body)) hits.push(file.slice(root.length + 1));
     }
     expect(hits).toEqual([]);
   });
