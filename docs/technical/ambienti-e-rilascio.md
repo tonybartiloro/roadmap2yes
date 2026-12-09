@@ -542,6 +542,7 @@ Segna come sposi le due righe che la coppia ha già in lista. Non è automatica:
 - [ ] Lo sviluppatore **conferma i due id e i rispettivi slot** (A e B).
 - [ ] **Segna+Verifica** (blocco 2). Si ferma, senza scrivere, se: nome vuoto, id uguali, il matrimonio ha già sposi, una persona non è viva o non è di quel matrimonio, il nome della persona A non coincide con quello del partner A (o B con B; un soprannome si decide a mano con lo sviluppatore). Poi segna A e B e controlla: 2 sposi (A e B) adulti ai posti 1-2 del tavolo degli sposi, risposte `yes`, nessun link attivo per loro, totale delle persone vive invariato. L'esclusione dai "da rimandare" di `rsvp_status` è per costruzione (coperta dal pgTAP, SEC-10), non un controllo del blocco.
 - [ ] **Subito**, prima di fare altro: i due `previous` restituiti si salvano in un file locale **fuori dal repo** (il repo è pubblico).
+- [ ] Se la risposta del blocco 2 si perde dopo il commit, **non** rieseguirlo (si ferma comunque: "ha già sposi"): i `previous` si ricostruiscono da `guests_audit`. Prima del blocco 2, controlla che il progetto collegato allo strumento SQL sia quello di produzione e che non sia in sola lettura. Se i due partner hanno lo stesso nome, il controllo sul nome non basta: confronta a mano anche il cognome nella ricerca.
 - [ ] **Annulla**, se serve (blocco 3): incolla i due `previous` salvati. È atomico e idempotente: una seconda esecuzione risponde `unchanged`.
 
 **Controlli dello sviluppatore, dopo l'operazione una tantum**
