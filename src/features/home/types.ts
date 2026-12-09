@@ -30,7 +30,7 @@ export interface VisitState {
 
 export interface ReferenceData {
   readonly value: Countdown;
-  /** Who set a manual reference ("scelto da Tony"). */
+  /** Who set a manual reference ("scelto da Marco"). */
   readonly setBy: string | null;
   /** Candidate location linked to the reference date (AC60). */
   readonly locationName: string | null;
