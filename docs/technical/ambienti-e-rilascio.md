@@ -535,7 +535,7 @@ Checklist di FEAT-2026-010, una PR, taglia L. Ha **due migrazioni** in ordine: M
 
 **Operazione una tantum (T16): solo produzione, dopo `migrate` verde**
 
-Segna come sposi le due righe che la coppia ha già in lista. Non è automatica: l'app funziona anche senza (AC28). Lo script è generico (nessun nome né id) in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e usa le funzioni `private.admin_*`, senza grant.
+Segna come sposi le due righe che la coppia ha già in lista. Non è automatica: l'app funziona anche senza (AC28). Lo script è generico (nessun nome né id) in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e usa le funzioni `private.admin_*`, senza grant. Si lancia in **una sola sessione psql interattiva** (la transazione di "Segna" resta aperta fino al commit): `\set section lookup | mark | verify | undo`, poi `\i sposi.sql`; gli id e i `previous` passano come variabili psql (`wedding`, `guest_a`, `guest_b`, `previous_a`, `previous_b`). "Segna" si ferma da sola, prima di aprire la transazione, se un nome in Opzioni è vuoto. Provato in locale su un matrimonio finto (segna, verifica tutta vera, commit, annulla, stato iniziale).
 
 - [ ] **L'OK esplicito dello sviluppatore in quel momento.** Senza OK non si fa nulla.
 - [ ] **Lookup** in sola lettura: matrimonio, slot con i nomi di Opzioni, persone vive con id, gruppo, tavolo, link e risposta. **Controllare che i due nomi in Opzioni non siano vuoti** prima di segnare; se uno è vuoto, ci si ferma.
