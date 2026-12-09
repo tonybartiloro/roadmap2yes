@@ -19,7 +19,27 @@ Not checked, and why: sola lettura (the seeded `family` member lands on `/su-inv
 | DESV-11 | note | Drag a table onto an occupied spot: `aria-live` text appears in two regions (room region and Sonner) | Announced twice; the undo refusal is announced once. | design: one live region. | Use only the toast, or only the region, for "Qui c'è già un altro tavolo." | | ❌ |
 | DESV-12 | note | Guest sheet of a spouse: Nome and Cognome are `readonly` but look editable and open focused with the text selected (`sposo-scheda-360.png`) | The reason sits under "Nome" only; "Cognome" is empty with no explanation. | Users type and nothing happens. | Muted background for read-only fields, `aria-readonly`, reason under Cognome too ("si cambia in Opzioni"). | Fixed (ca861aa): muted background, `aria-readonly`, same reason under both fields. The initial focus on Nome is left to the sheet. | ❌ |
 
-## Checks that passed
+## Round 2 (re-check in the browser, fresh build of cc2abf1 + ca861aa + 2cf3682, port 3300)
+Screenshots: `/private/tmp/claude-501/s/181727429856/scratchpad/design-1/` (not in the repo). The "Closed" column above is superseded by this table.
+
+| ID | Result | Evidence |
+|---|---|---|
+| DESV-1 | ✅ closed | Panel at 768, 1024, 1280 (448 px): name span 198 px, buttons wrap to their own line, row 97 px. Rows still a bit tall (note). |
+| DESV-2 | ❌ open (reduced) | axe on Sala, 12 themes × light/dark × 360/1280 (48 runs): `label-content-name-mismatch` remains only on tables that show their name ("Tavolo 6, 3/20 posti" vs visible "Tavolo 6 3 / 20 posti"; "Tavolo 2, 6/10 posti"; "Tavolo 8, 0/8 posti"). Compact tables ("7/8") pass. Proposal: name starts with the exact visible string (same spaces, no comma): "Tavolo 6 3 / 20 posti, …". design.md updated. |
+| DESV-3 | ✅ closed | After Esc, mouse and keyboard opening: focus on "Tavolo 2, 6/10 posti" / "Tavolo 7, 0/6 posti" at 768, 1024, 1280. |
+| DESV-4 | ✅ closed | Switch false → ON → toast "2 testimoni siedono al tavolo degli sposi." → OFF → toast, switch false, text "2 testimoni, senza tavolo"; label "Fai sedere i testimoni qui". |
+| DESV-5 | ✅ closed | 80 tables at 320: only "n/m" inside, seats clear of the text; small tables show "n/m" at 1280; print: labels inside, legend "! Oltre la capienza · ⇄ Tocca un altro tavolo · n/m = persone sedute su posti". |
+| DESV-6 | ✅ closed | "⇄" badge on both touching tables with dashed outline, "!" badge on over capacity (Tavolo 5); legend lists both; names "…, tocca il Tavolo 4". |
+| DESV-7 | ✅ closed | Elimina "38 persone eliminate, 2 sposi saltati."; Assegna "38 persone al tavolo «Tavolo 7», 2 sposi saltati." Note: the Annulla toasts ("Annullato: 38 persone ripristinate.") and the Assegna dialog ("40 persone andranno…") do not mention them. |
+| DESV-8 | ✅ closed | Bounding boxes at 320: smallest table 24 × 24 (main wedding and 80 tables), no horizontal scroll. |
+| DESV-9 | ✅ closed (not re-seen in detail) | Names option unchanged in layout checks; map now 720 px at 1280. |
+| DESV-10 | ✅ closed | Map 720 px at 1280 (≥ 700). |
+| DESV-11 | not re-checked | Not exercised again; keep open as note until a test shows one live region. |
+| DESV-12 | ✅ closed | Nome and Cognome `aria-readonly`, reason under both, muted background. |
+
+Previously unchecked: "Cambia posto" from the person sheet ✅ (Drawer opens over the sheet, the sheet stays open after "Luca Prova0 al posto 8." + Annulla); "sala piena" ✅ (40 tables of 10 seats fill the room, new table → toast "La sala è piena: il tavolo è in Da posizionare.", "Da posizionare (2)"). Still not checked: read-only, "non pronto", skeleton, real PDF.
+
+## Checks that passed (round 1)
 - axe (WCAG 2.2 AA tags) in all 12 themes × light/dark, `reducedMotion: reduce`, mouse moved away: pannello tavolo (Tavolo 5, over capacity, "Senza posto") and Cambia posto, at 360 (Drawer) and 1280 (Dialog): 0 violations (96 runs). Sala: only DESV-2.
 - Contrast measured 3:1 or more in giardino light/dark and velluto light/dark: table outline on map 3.09-3.67, on card 3.61-4.58; occupied seat 7.3-10.1; free-seat outline 3.6-4.6; map border on page 3.4-4.2; text 14.3-17.2.
 - Widths 320, 360, 768, 1024, 1280, 1440: no horizontal scroll; map full width; "Mostra nomi" absent at 320/360, present from 768 where a table is ≥ 96 px; Sala opens by `?vista=sala`, survives reload and Indietro; invalid value falls back to Persone.
