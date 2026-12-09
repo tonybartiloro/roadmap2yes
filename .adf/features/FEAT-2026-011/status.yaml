@@ -3,15 +3,15 @@ id: FEAT-2026-011
 title: "Test: nomi finti al posto di quelli della coppia"
 type: change
 size: XS
-phase: F0                # F0 | F1 | F2 | F3 | F4 | F5 | done | cancelled
+phase: F5
 branch: change/FEAT-2026-011-nomi-finti
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
 created: 2026-12-09
 updated: 2026-12-09
 gates:
-  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
-  b_plan: pending
+  a_requirements: "skipped 2026-12-09"
+  b_plan: "skipped 2026-12-09"
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:
   staging: pending           # pending | deployed <date> | not-applicable

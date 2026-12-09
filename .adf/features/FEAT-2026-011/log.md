@@ -16,3 +16,8 @@
   - The GitHub username in the ADRs.
   - `src/content/weak-codes.ts`: five deny-list entries combine the names. They are behaviour, so the developer decides.
 - **Git history is not rewritten.**
+
+## Review and tests — 2026-12-09
+- **code-1 approved**, with REV-1 and REV-2 applied: the guard folds accents, catches compounds and scans the root files. With the real names it flags only `weak-codes.ts`, which the developer decides.
+- **unit**: 2399 passed. **integration + acceptance** on the touched files: 124 passed.
+- **e2e** on the 26 touched specs: 403 passed. `email-off` 5/5 passed when rerun on a fresh port; the first run hit a stale local server. REV-3 ("Titolo") showed no collision.
