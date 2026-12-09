@@ -236,7 +236,7 @@ select tests.login(:'w2_founder'::uuid);
 select public.set_seat_witnesses(:'t2'::uuid, false) as r \gset off_
 :su
 select is((:'off_r'::jsonb ->> 'changed') || '/' || (:'off_r'::jsonb ->> 'previousOn'), '2/true', 'AC19: OFF sends the witnesses seated here to "Senza tavolo"');
-select is((select count(*)::int from public.guests where witness and table_id is not null and deleted_at is null), 0, 'AC19: nobody is seated');
+select is((select count(*)::int from public.guests where wedding_id = :'w2_wedding'::uuid and witness and table_id is not null and deleted_at is null), 0, 'AC19: nobody is seated');
 select is((select seat_witnesses from public.guest_tables where id = :'t2'), false, 'AC19: the choice is off');
 select tests.login(:'w2_founder'::uuid);
 select public.guests_bulk_undo(:'off_r'::jsonb -> 'previous') as r \gset undo_
