@@ -11,7 +11,7 @@ In **Opzioni > Esporta** trovate cinque pulsanti. Ognuno scarica un file separat
 | Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, Percorso, budget, scenari di data, con la location collegata a ogni data, gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte, e la lista nozze con i regali ricevuti. |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
-| Invitati (CSV) | Tutti gli invitati vivi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
+| Invitati (CSV) | Tutti gli invitati vivi, tranne i due sposi, con le colonne dell'importazione più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
 | Regali (CSV) | I regali ricevuti non eliminati, uno per riga. Vedi la sezione Regali qui sotto. |
 
 I CSV usano il punto e virgola come separatore e si aprono in Excel o Numbers.
@@ -25,6 +25,8 @@ Il file **Invitati (CSV)** contiene **tutti** gli invitati vivi, anche se in Inv
 Nel CSV gli eliminati non ci sono mai. Nel JSON completo, invece, gli eliminati di recente ci sono, marcati con `deleted: true`. Quando li elimini definitivamente, spariscono da ogni esportazione successiva.
 
 Nel JSON completo gli invitati stanno nelle voci `guests`, con i gruppi in `guestGroups` e i tavoli in `guestTables`. Le risposte alla presenza sono in `rsvpResponses` e lo stato dei link in `rsvpLinks`: vedi [Conferme di presenza](conferme-di-presenza.md). La scadenza delle risposte è in `rsvpSettings` (`responsesUntil`, la data dell'ultimo giorno utile, o `null`). Nel file non c'è mai il link.
+
+Nel JSON completo i posti e i tavoli hanno qualche campo in più. In `guests`: `seat` (il numero del posto, o `null`), `witness` (testimone sì o no) e `spouse` (`A` o `B` per i due sposi, altrimenti `null`). In `guestTables`: `shape` (`round`, `rect` o `rect_v`), `posX` e `posY` (la posizione nella sala, o `null` se il tavolo è in Da posizionare), `spouses` (vero solo per il Tavolo degli sposi) e `seatWitnesses` (vero se i testimoni siedono al Tavolo degli sposi). `schemaVersion` resta 1: sono solo chiavi nuove, le altre non cambiano.
 
 Il CSV degli invitati usa le stesse colonne dell'importazione: reimportandolo in Invitati ottieni gli stessi dati. Le colonne **presenza** e **preferenze alimentari** vengono ignorate dall'importazione: le risposte si cambiano solo dall'app, quindi reimportare non cambia nessuna risposta. Vedi [Invitati](invitati.md).
 
@@ -80,3 +82,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-11-29 | FEAT-2026-006 | JSON completo con `pricePerPerson`, `costItems`, `locationEstimate` e `budget.items[].locationOptionId`; `costCents` non più aggiornato; regola di versione (`schemaVersion` resta 1) |
 | 2026-11-29 | FEAT-2026-007 | `costItems`: tipo `per_unit` ("a quantità") con `amountCents` = prezzo unitario; chiave `quantity` su ogni costo (intero o `null`); `schemaVersion` resta 1 |
 | 2026-12-08 | FEAT-2026-009 | JSON completo con `giftItems` e `giftsReceived` (eliminati marcati); quinto file "Regali (CSV)"; "Dati di terzi" con nomi e importi dei regali; `schemaVersion` resta 1 |
+| 2026-12-09 | FEAT-2026-010 | JSON completo con `seat`, `witness`, `spouse` in `guests` e `shape`, `posX`, `posY`, `spouses`, `seatWitnesses` in `guestTables`; CSV senza i due sposi; `schemaVersion` resta 1 |

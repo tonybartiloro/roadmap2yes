@@ -16,7 +16,7 @@ Il vostro profilo e quello del partner: etichetta, nome, cognome ed email. L'ema
 
 Le risposte dell'onboarding: rito, scenari di data, fascia di invitati, stile e luogo, budget iniziale. Ogni modifica può far comparire dei "Suggerimenti da rivedere" nel Percorso. L'app non cancella mai nulla da sola.
 
-**Fascia di invitati.** Finché non hai nessun invitato in lista puoi scegliere la fascia come all'inizio. Appena ne aggiungi, la fascia non si scrive più: l'app la calcola dal numero reale e la mostra in sola lettura, per esempio "Sei a 62 persone: fascia 50-80", con il link **Vedi la lista** che porta a [Invitati](invitati.md).
+**Fascia di invitati.** Finché non hai nessun invitato in lista, oltre ai due sposi, puoi scegliere la fascia come all'inizio. Con i soli sposi la lista è vuota, come dice [Invitati](invitati.md#gli-sposi). Appena ne aggiungi, la fascia non si scrive più: l'app la calcola dal numero reale e la mostra in sola lettura, per esempio "Sei a 62 persone: fascia 50-80", con il link **Vedi la lista** che porta a [Invitati](invitati.md).
 
 ## Invito
 
@@ -55,3 +55,4 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Nuovo nome della sezione (prima "Altro"), con icona a ingranaggio; file rinominato da `altro.md` |
 | 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista |
+| 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi |

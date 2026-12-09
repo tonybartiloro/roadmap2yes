@@ -16,7 +16,8 @@ Convenzioni per chi scrive qui:
 | [Percorso](percorso.md) | Le tappe, le scadenze, il riferimento e l'anteprima |
 | [Scelte](scelte.md) | Decisioni, date, location, confronto e riaperture |
 | [Budget](budget.md) | Totale, categorie, voci e pagamenti |
-| [Invitati](invitati.md) | Persone, gruppi, conteggi per lato, filtri, eliminati di recente |
+| [Invitati](invitati.md) | Persone, gruppi, sposi, conteggi per lato, filtri, eliminati di recente |
+| [Sala e posti](sala-e-posti.md) | La sala con i tavoli, lo spostamento, i posti numerati, il Tavolo degli sposi e i testimoni |
 | [Conferme di presenza](conferme-di-presenza.md) | Il link per gli invitati, le risposte, gli stati dei link e la scadenza |
 | [Lista nozze](lista-nozze.md) | Regali e quote, promesse, regali ricevuti, ringraziamenti e riepilogo |
 | [Home e Novità](home-e-novita.md) | Cosa fare adesso e cosa è cambiato |
@@ -36,3 +37,4 @@ Convenzioni per chi scrive qui:
 | 2026-11-28 | FEAT-2026-004 | Nuova pagina [Conferme di presenza](conferme-di-presenza.md) |
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
 | 2026-12-08 | FEAT-2026-009 | Nuova pagina [Lista nozze](lista-nozze.md) (R-05) |
+| 2026-12-09 | FEAT-2026-010 | Nuova pagina [Sala e posti](sala-e-posti.md) (R-06); [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md), [Scelte](scelte.md), [Opzioni](opzioni.md) ed [Esportazione](esportazione.md) per sposi, posti e stima |

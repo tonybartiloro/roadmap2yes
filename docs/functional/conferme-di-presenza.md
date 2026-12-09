@@ -25,7 +25,7 @@ In **Invitati** ogni gruppo "insieme" e ogni persona senza gruppo ha la sua riga
 - senza link, **Crea link**;
 - con il link, **Copia link**, **Condividi** (dove il telefono lo offre) e **WhatsApp**.
 
-Con **Altro > Crea link per tutti (N)** l'app crea i link che mancano: N sono i destinatari senza un link che funziona. Prima chiede conferma.
+Con **Altro > Crea link per tutti (N)** l'app crea i link che mancano: N sono i destinatari senza un link che funziona. Prima chiede conferma. Gli sposi non hanno link e non sono compresi in N: la loro presenza è sempre "Sì".
 
 Con **Altro > Invia i link** (o il pulsante **Invia i link** nella scheda Presenze, se non hai ancora nessun link) apri la coda, che ti fa mandare i link **uno alla volta**, nell'ordine della lista:
 
@@ -111,6 +111,7 @@ Selezionando più persone in Invitati, **Segna presenza** cambia la risposta di 
 
 - Prima di confermare, il dialogo dice le conseguenze con i numeri, per esempio "Segno Sì per 4 persone.", "3 avevano già risposto, 2 dall'invitato." e "3 hanno già detto Sì: restano come sono.". Il calcolo è sulla lista che vedi: l'esito vero compare nel messaggio finale.
 - Chi ha già il valore scelto non cambia: origine e data restano.
+- Gli sposi non cambiano: restano "Sì" e non entrano nella selezione. Se ne hai selezionati, il messaggio finale dice quanti ne ha saltati, per esempio "2 sposi saltati". Vedi [Invitati](invitati.md#gli-sposi).
 - Mentre lavora mostra "Segno… 2000 di 5000" e il dialogo non si chiude.
 - Il messaggio finale dice quante persone sono state segnate. **Annulla** per almeno 10 secondi riporta le persone com'erano, anche con preferenze, origine e data. Chi è cambiato nel frattempo non viene toccato e l'app lo dice. Annulla vale finché non ricarichi la pagina.
 - **Se qualcosa non va**, la modifica è tutto o niente: non resta nessuna persona segnata a metà.
@@ -148,3 +149,4 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-11-28 | FEAT-2026-005 | PR1: coda "Invia i link", scheda Presenze e riepilogo alimentare in Invitati, CSV con presenza e preferenze; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte scritte dalla coppia con Annulla, Segna presenza, scadenza delle risposte (23:59), avviso data; pagina chiusa in sola lettura; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-29 | FEAT-2026-008 | "Gruppo" al posto di "famiglia o gruppo" (R-13) |
+| 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |

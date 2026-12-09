@@ -181,6 +181,22 @@ Dove stanno i test del modulo, per livello:
 - **Dati**: solo dati finti. Nomi di prova come "Anna" o "Luca", nessun nome reale, nessun link di negozi reali. Il seed di prova dei regali è da definire con il QA, in `e2e/support/seed.ts`.
 - **Guida**: `docs/functional/lista-nozze.md` è letta dai test dei documenti. Il testo della pagina non contiene riferimenti a `docs/technical` né link fuori dalla cartella.
 
+## Sala e sposi (FEAT-2026-010)
+
+Ogni matrimonio nuovo ha ora due sposi e un Tavolo degli sposi, quindi i conteggi dei test vecchi includono gli sposi. Non scrivere mai il numero `2` a mano: usa le costanti e gli helper.
+
+- **`SPOUSES`** (`tests/acceptance/support/sql.ts`, valore `2`) e **`tests.spouses()`** (`supabase/tests/00_helpers.sql`, stesso valore) sono il numero di sposi di un matrimonio nuovo. Nei file SQL con `tests.login` leggi il valore prima con `\gset` (`:spouses`): lo schema `tests` non è accessibile ai ruoli dell'app.
+- **`existingWedding(weddingId)`** (TS) e **`tests.existing_wedding(prefix)`** (SQL) portano un matrimonio di test allo stato di un matrimonio esistente: tolgono gli sposi e le loro risposte con il flag `r2y.spouse_admin` e lasciano il solo Tavolo degli sposi, senza sposi (AC28). Usali per ogni test che parte da un matrimonio già esistente, e non per la creazione normale.
+- **`romeToday()`** (`tests/acceptance/support/dates.ts`) dà la data di oggi a Roma. Usala per i giorni delle scadenze, come gli altri test di date. Il tempo resta iniettato: nessuna attesa reale.
+- **Test per livello.**
+  - Dominio: `src/domain/guests/*.test.ts`, con le griglie, i posti, i neonati e BR13 (`isEmptyList`).
+  - Componenti: `room.test.tsx` e `seats.test.tsx` in `src/features/guests/`, con i casi di Sala, pannello, Cambia posto e testimoni.
+  - pgTAP: `supabase/tests/sala_posti.test.sql` (M1), `sposi.test.sql` (M2), `qa_sala_sposi_security.test.sql` (matrice di sicurezza).
+  - Integrazione: `tests/integration/guests.seats.test.ts` e i file `guests.*`.
+  - Acceptance: `tests/acceptance/seats.concurrency.test.ts` e `room.concurrency.test.ts`, con 50 giri che controllano gli invarianti (un solo posto per persona, nessun posto oltre la capienza, nessun `40P01` né `23505` che arrivi all'utente dopo il nuovo tentativo).
+- **Proxy dello schema vecchio** (`e2e/support/stub-supabase.ts`): oggi ha i modi `location` e `gifts`. I modi `sala` e `sposi` (Sala "non ancora pronta" sullo schema vecchio, `newColumnWrites = 0`) sono previsti dal piano e saranno nel proxy con i test e2e di QA. To be confirmed: non ancora presenti nel repository.
+- **E2E della Sala** (`e2e/invitati.sala.desktop.spec.ts`, `e2e/invitati.sala.mobile.spec.ts`): previsti dal piano, da confermare alla chiusura di S5.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -208,3 +224,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |
 | 2026-11-25 | FEAT-2026-003 | Test del modulo invitati per livello, seed finto e helper e2e |
 | 2026-12-08 | FEAT-2026-009 | Lista nozze: pgTAP di contratto e sicurezza, unit, integration, acceptance ed e2e previsti; modalità gifts del server degradato; `HelpLink` da aggiornare per `/regali` |
+| 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed) |

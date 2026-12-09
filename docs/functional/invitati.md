@@ -7,6 +7,7 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto il riepilogo (con **Per lato**) c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, sotto ancora, il **Riepilogo alimentare**.
 
 - Il totale è adulti + bambini + neonati. Un neonato è un bambino da 0 a 2 anni: conta nel totale e ha un conteggio suo.
+- Nel totale ci sono anche i due sposi, che pagano come gli altri invitati. Li trovi con il segno **Sposi**: vedi [Gli sposi](#gli-sposi).
 - **Per lato** (comprimibile) mostra gli stessi quattro numeri per il partner A, il partner B, "Entrambi" e "Non indicato".
 - Le persone eliminate non si contano mai.
 - Con i filtri attivi la riga dice **12 di 42 persone**. I numeri per lato restano sempre sul totale.
@@ -43,6 +44,21 @@ Un gruppo è solo un'etichetta: non ha un capofamiglia e puoi cambiarne il nome 
 
 In Persone la lista è divisa per gruppo, con un titolo come "Famiglia Rossi · 2 adulti, 1 bambino". Le persone senza gruppo stanno in fondo, sotto "Senza gruppo". Se un gruppo è vuoto, la sezione dice "Nessuno qui: aggiungi persone".
 
+Se sulla lista ci sono solo i due sposi, per l'app la lista è ancora vuota: leggi "Ancora nessun invitato", con **Aggiungi invitato** e **Importa**. Gli sposi non contano come invitati in questo caso: vedi [Gli sposi](#gli-sposi).
+
+## Gli sposi
+
+I due sposi sono nella lista come invitati, perché pagano anche loro. Li riconosci dal segno **Sposi**.
+
+- Sono adulti, uno per partner. Ognuno sta dal lato del suo partner e siede al Tavolo degli sposi, ai posti 1 e 2.
+- Il nome è quello scritto in [Opzioni](opzioni.md). Finché non c'è, si chiamano "Partner 1" e "Partner 2". Se cancelli il nome in Opzioni, lo sposo torna a Partner 1 o Partner 2 finché non lo riscrivi.
+- Contano nei totali, nei "Sì" di Presenze e nella stima della location, come gli altri.
+- La presenza è sempre **Sì** e non si cambia. Non hanno un link: non entrano in **Crea link per tutti**, nella coda **Invia i link** né in **Segna presenza**.
+- Non si eliminano, non entrano in un gruppo, non sono testimoni e non cambiano tavolo. Il posto cambia solo al loro tavolo.
+- Preferenze alimentari e note si scrivono come per gli altri.
+- Nelle azioni di massa (**Elimina**, **Assegna…**, **Segna presenza**, **Crea link per tutti**) gli sposi vengono saltati, e l'esito dice quanti: "5 persone aggiornate, 2 sposi saltati". Se la selezione è fatta solo di sposi, l'app dice: "Gli sposi non si possono includere: nessuna modifica."
+- Nel file CSV non ci sono; nell'esportazione completa in JSON sì, marcati con il lato (`A` o `B`). Vedi [Esportazione](esportazione.md).
+
 ## Presenze e link
 
 Ogni persona mostra la sua risposta: **In attesa**, **Sì** o **No**, in testo e con un'icona. Un gruppo riassume le sue risposte, per esempio "2 sì · 1 in attesa".
@@ -56,7 +72,7 @@ Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta
 La scheda **Presenze** mostra quanti hanno detto **Sì**, **No** e **In attesa**. I numeri valgono per l'intera lista, anche con i filtri attivi. Le persone eliminate non contano mai.
 
 - Toccando **Sì**, **No** o **In attesa** filtri la lista. Toccando di nuovo il filtro attivo lo togli. Lo zero è solo testo, non un pulsante.
-- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì ma non occupano posto. Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
+- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì e occupano un posto a tavolo, come tutti. Gli sposi sono nei Sì ma non hanno link: vedi [Gli sposi](#gli-sposi). Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
 - La riga della scadenza dice fino a quando si risponde (per esempio "Risposte aperte fino al 12 giu") o "Nessuna scadenza delle risposte". Chi può modificare la tocca per aprire **Scadenza delle risposte**; in sola lettura è solo testo. Vedi [Conferme di presenza](conferme-di-presenza.md#scadenza-delle-risposte).
 - Con l'avviso data, sotto la scheda c'è **Ho capito**: vale per entrambi i partner. Dettagli in [Conferme di presenza](conferme-di-presenza.md#avviso-data).
 - Se non hai ancora mandato nessun link, la scheda dice "Non hai ancora mandato nessun link" con **Invia i link**, che apre la coda (vedi [Conferme di presenza](conferme-di-presenza.md)). Chi ha solo il permesso di lettura vede i numeri, senza il pulsante.
@@ -107,24 +123,28 @@ Per uscire tocca **Fine**.
 
 Gli eliminati non hanno scadenza: restano in **Eliminati di recente** finché non li ripristini o li elimini definitivamente tu.
 
+Gli sposi non si eliminano: il comando non li tocca, e in Invitati la riga dice perché (vedi [Gli sposi](#gli-sposi)).
+
 ## Privacy
 
 I dati degli invitati (nomi, telefoni, email e note) e le risposte alla presenza non entrano nella cronologia dell'app: né in **Novità** né nello storico delle modifiche. Restano solo nella lista degli invitati.
 
 ## Tavoli
 
-I tavoli sono facoltativi. La scheda **Tavoli**, accanto a Persone, è sempre visibile. Se non ne hai ancora, trovi "Ti servono i tavoli? Creali quando vuoi." con **Crea tavolo**.
+I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La scheda **Tavoli**, accanto a Persone, è sempre visibile. Qui trovi l'elenco; per la mappa della sala c'è la vista **Sala**, spiegata in [Sala e posti](sala-e-posti.md). Se non ne hai altri, trovi "Ti servono altri tavoli? Creali quando vuoi." con **Crea tavolo**.
 
-- **Crea un tavolo** con un nome (fino a 60 caratteri) e, se ti serve, una capienza da 1 a 50 posti. Senza capienza il tavolo non ha un limite.
-- Ogni tavolo mostra i posti occupati, per esempio **7 / 8 posti**. Contano le persone sedute, tranne i neonati.
+- **Crea un tavolo** con un nome (fino a 60 caratteri), una forma (rotondo, rettangolare orizzontale o verticale) e, se ti serve, una capienza da 1 a 50 posti. Senza capienza il tavolo non ha un limite e i posti sono quante persone ci sono sedute.
+- Ogni tavolo mostra i posti occupati, per esempio **7 / 8 posti**. Contano tutte le persone sedute, neonati compresi.
 - Se assegni più persone della capienza compare **Oltre la capienza di 8**, scritto in testo. L'app non blocca: il riepilogo in cima alla pagina aggiunge "1 tavolo oltre la capienza".
-- I **neonati** non occupano posto: il tavolo mostra "Neonati: 1 (non occupano posto)". Se un tavolo deve contarli, registra la persona come bambino.
-- Un invitato siede al massimo a un tavolo.
+- I **neonati** hanno un posto come tutti: occupano un numero di posto e, se il tavolo è pieno, finiscono in "Senza posto".
+- Ogni invitato siede al massimo a un tavolo, e ha un posto numerato a partire dall'1. Chi cambia posto lo fa da **Cambia posto**.
 - **Aggiungi persone** nel tavolo: spunti le persone, anche con la ricerca o il filtro **Senza tavolo**. **Rimuovi dal tavolo** toglie una persona dal suo posto.
 - **Aggiungi un gruppo intero** sistema tutti i membri del gruppo. Se qualcuno è già seduto a un altro tavolo, l'app lo chiede: puoi **Sposta** tutti qui, oppure **Lascia dove sono** e fa sedere solo chi non ha un tavolo.
-- Il campo **Tavolo**, il filtro e il comando **Assegna a tavolo** compaiono solo quando esiste almeno un tavolo.
+- Il campo **Tavolo**, il filtro e il comando **Assegna a tavolo** compaiono solo quando esiste almeno un tavolo. Con il Tavolo degli sposi, in pratica compaiono sempre.
+- Ogni persona seduta occupa un posto numerato. Se un posto è già preso da un altro partner, l'app ti dice "Il posto 3 è appena stato occupato" e aggiorna la vista.
+- Il **Tavolo degli sposi** ha i posti 1 e 2 per gli sposi. Le altre persone messe in automatico partono dal posto 3. Dal pannello del tavolo puoi far sedere i testimoni con **Fai sedere i testimoni qui**: vedi [Sala e posti](sala-e-posti.md#testimoni).
 
-**Eliminare un tavolo** chiede conferma e poi mostra **Annulla** per almeno 8 secondi. Le sue persone passano in "Senza tavolo". Il tavolo eliminato va in **Eliminati di recente**, nella sezione Tavoli, e se lo ripristini le persone tornano al loro posto. Se lo elimini definitivamente, le persone restano senza tavolo.
+**Eliminare un tavolo** chiede conferma e poi mostra **Annulla** per almeno 8 secondi. Le sue persone passano in "Senza tavolo". Il tavolo eliminato va in **Eliminati di recente**, nella sezione Tavoli, e se lo ripristini le persone tornano al loro posto, quando è libero. Se lo elimini definitivamente, le persone restano senza tavolo. Il Tavolo degli sposi non si elimina.
 
 ## Importare un elenco
 
@@ -153,7 +173,9 @@ Subito dopo compare il messaggio "38 invitati importati" con **Annulla importazi
 - Esporta sempre **tutti gli invitati vivi**, anche con i filtri attivi. Il menu lo dice: "Esporta tutti i 42 invitati, anche se hai dei filtri attivi." Subito dopo: "Include presenze e preferenze alimentari: custodiscilo con cura." Se le risposte non si leggono, la frase è "Presenze non disponibili ora: il file avrà solo l'anagrafica."
 - Gli eliminati di recente non entrano nel file.
 - Se non c'è nessun invitato, il pulsante è disattivato con "Nessun invitato da esportare".
-- Il file contiene nomi, telefoni, email, note, presenze e preferenze alimentari: custodiscilo con cura, come un documento privato. Le preferenze possono essere dati sulla salute.
+- Il file contiene nomi, telefoni, email, note, presenze e preferenze alimentari: custodiscilo con cura, come un documento privato.
+
+Nel CSV non ci sono i due sposi: le loro righe stanno solo nell'esportazione completa, in [Esportazione](esportazione.md). Le preferenze possono essere dati sulla salute.
 
 Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati definitivamente: l'app non lo può cancellare. Vedi [Esportazione](esportazione.md).
 
@@ -167,3 +189,4 @@ Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati de
 | 2026-11-28 | FEAT-2026-005 | PR1: scheda Presenze, filtri Risposte, riepilogo alimentare, coda Invia i link; CSV con presenza e preferenze alimentari, ignorate all'importazione |
 | 2026-11-28 | FEAT-2026-005 | PR2: Segna presenza e Assegna… nella barra della selezione; riga della scadenza e avviso data nella scheda; risposta a mano dal foglio |
 | 2026-11-29 | FEAT-2026-008 | "Una famiglia" diventa "Un gruppo": una sola parola per i gruppi di invitati (R-13) |
+| 2026-12-09 | FEAT-2026-010 | Gli sposi (segno Sposi, senza link né presenza da cambiare, saltati nelle azioni di massa); neonati con un posto; Tavoli con forma, posti numerati, Cambia posto e testimoni; stato vuoto con i soli sposi; CSV senza sposi; rimando a Sala e posti |
