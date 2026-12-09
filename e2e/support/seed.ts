@@ -707,15 +707,42 @@ export async function coupleAnswer(
   if (set.error) throw new Error(`seed: couple answer: ${set.error.message}`);
 }
 
-/** The stored answers of a wedding by person, as the DB keeps them (for before/after comparisons). */
+/**
+ * The stored answers of the INVITED people of a wedding, as the DB keeps them (for before/after
+ * comparisons). The 2 spouses every new wedding has (R-06) answer "yes" from the start, written by
+ * the system and never changed by the flows under test: `storedSpouseAnswers` reads those.
+ */
 export async function storedAnswers(w: SeededWedding) {
+  const spouses = await spouseIdsOf(w);
   const rows = await serviceClient()
     .from("rsvp_responses")
     .select("id,status,diet,diet_note,source,answered_at,updated_at")
     .eq("wedding_id", w.weddingId)
     .order("id");
   if (rows.error) throw new Error(`seed: answers: ${rows.error.message}`);
-  return rows.data;
+  return rows.data.filter((r) => !spouses.includes(r.id));
+}
+
+/** The answers of the spouses of a wedding (same shape as `storedAnswers`). */
+export async function storedSpouseAnswers(w: SeededWedding) {
+  const spouses = await spouseIdsOf(w);
+  const rows = await serviceClient()
+    .from("rsvp_responses")
+    .select("id,status,diet,diet_note,source,answered_at,updated_at")
+    .eq("wedding_id", w.weddingId)
+    .order("id");
+  if (rows.error) throw new Error(`seed: spouse answers: ${rows.error.message}`);
+  return rows.data.filter((r) => spouses.includes(r.id));
+}
+
+async function spouseIdsOf(w: SeededWedding): Promise<string[]> {
+  const spouses = await serviceClient()
+    .from("guests")
+    .select("id")
+    .eq("wedding_id", w.weddingId)
+    .not("spouse", "is", null);
+  if (spouses.error) throw new Error(`seed: spouses: ${spouses.error.message}`);
+  return spouses.data.map((g) => g.id);
 }
 
 /** The e2e clock at (about) midday in Rome of `day`: a test that reads "today" pins to it (REV-86). */
