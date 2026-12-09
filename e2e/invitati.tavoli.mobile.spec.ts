@@ -22,6 +22,7 @@ import {
   addGuestGroup,
   addGuestTable,
   seedWedding,
+  SPOUSES,
   type SeededWedding,
 } from "./support/seed";
 
@@ -56,12 +57,19 @@ async function axeAfterAnimations(page: Page) {
     .toBe(0);
   return axeFindings(page);
 }
+/** The invited people; the 2 spouses every wedding starts with (R-06) are on the party table. */
 const guestRows = async (w: SeededWedding) =>
-  (await db().from("guests").select("*").eq("wedding_id", w.weddingId)).data ?? [];
+  (await db().from("guests").select("*").eq("wedding_id", w.weddingId).is("spouse", null)).data ??
+  [];
+/** The tables added here: the "Tavolo degli sposi" every wedding has is left out. */
+const ownTables = async (w: SeededWedding) =>
+  (await db().from("guest_tables").select("id,name,capacity").eq("wedding_id", w.weddingId).eq("spouses", false))
+    .data ?? [];
+const PARTY = "Tavolo degli sposi";
 const tableOf = async (w: SeededWedding, first: string) =>
   (await guestRows(w)).find((g) => g.first_name === first)?.table_id;
 
-test("no table: the Tavoli tab is a calm empty state and the table field, filter and bulk action do not exist; creating one makes them appear (AC16, AC14)", async ({
+test("no table of its own: only the party table; the table field, filter and bulk action are there from the start; creating a table adds a card (AC16, AC14)", async ({
   page,
 }) => {
   const w = await start();
@@ -70,27 +78,29 @@ test("no table: the Tavoli tab is a calm empty state and the table field, filter
   await expect(page.getByRole("tablist")).toBeVisible();
   await expect(tabs.people(page)).toHaveAttribute("aria-selected", "true");
 
-  // Persone without tables: nothing about tables anywhere
+  // R-06: a wedding always has the "Tavolo degli sposi", so the table parts are there from the
+  // start (a calm "no table" state no longer exists): the filter, the field and the bulk action
   await page.getByTestId("filters-button").click();
-  await expect(sheet(page).getByText("Tavolo", { exact: true })).toHaveCount(0);
+  await expect(sheet(page).getByLabel("Tavolo")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await sheet(page).getByRole("button", { name: "Seleziona" }).click();
-  // (the bar says "Assegna…" and, opened, offers the group only: no "Assegna a tavolo" without a table)
-  await expect(page.getByTestId("selection-bar").getByRole("button", { name: "Assegna a tavolo" })).toHaveCount(0);
   await page.getByRole("checkbox", { name: /^Seleziona Anna Prova/ }).check();
   await page.getByTestId("selection-bar").getByRole("button", { name: "Assegna…" }).click();
   await expect(sheet(page).getByRole("button", { name: "Assegna a gruppo" })).toBeVisible();
-  await expect(sheet(page).getByRole("button", { name: "Assegna a tavolo" })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: "Assegna a tavolo" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
   await page.getByRole("button", { name: /^Anna Prova/ }).click();
-  await expect(sheet(page).getByLabel("Tavolo")).toHaveCount(0);
+  await expect(sheet(page).getByLabel("Tavolo")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText(/oltre la capienza/)).toHaveCount(0);
 
+  // the Tavoli tab holds the party table with the 2 spouses, and nothing else
   await tabs.tables(page).click();
-  await expect(page.getByText("Ti servono i tavoli? Creali quando vuoi.")).toBeVisible();
+  await expect(page.getByTestId("table-card")).toHaveCount(1);
+  await expect(card(page, PARTY)).toContainText(`${SPOUSES} posti occupati`); // no capacity set
+  await expect(page.getByText("Ti servono i tavoli? Creali quando vuoi.")).toHaveCount(0);
   const empty = await axeFindings(page);
   expect(empty, describeFindings(empty)).toEqual([]);
 
@@ -105,7 +115,7 @@ test("no table: the Tavoli tab is a calm empty state and the table field, filter
     await form.getByRole("button", { name: "Crea tavolo" }).click();
     await expect(form.getByText("La capienza è un numero intero da 1 a 50.")).toBeVisible();
   }
-  expect((await db().from("guest_tables").select("id").eq("wedding_id", w.weddingId)).data).toEqual([]);
+  expect(await ownTables(w)).toEqual([]);
   await form.getByLabel("Capienza").fill("2");
   await form.getByRole("button", { name: "Crea tavolo" }).click();
   await expect(page.getByText("Tavolo creato.")).toBeVisible();
@@ -174,7 +184,9 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   const cards = await axeAfterAnimations(page);
   expect(cards, describeFindings(cards)).toEqual([]);
   await card(page, "Rosa").click();
-  await expect(sheet(page).getByRole("heading", { name: "Al tavolo (4)" })).toBeVisible();
+  // numbered seats: 2 seats are taken, the other 2 people are "Senza posto" and say why
+  await expect(sheet(page).getByRole("list", { name: "Posti" }).getByRole("listitem")).toHaveCount(2);
+  await expect(sheet(page).getByRole("heading", { name: "Senza posto (2)" })).toBeVisible();
   await expect(sheet(page).getByText("Oltre la capienza di 2").first()).toBeVisible();
   const open_ = await axeAfterAnimations(page);
   expect(open_, describeFindings(open_)).toEqual([]);
@@ -253,13 +265,15 @@ test("delete a table: the members stay 'Senza tavolo' and return with the restor
   await expect(confirm).toContainText("Le 2 persone restano, senza tavolo.");
   await confirm.getByRole("button", { name: "Elimina il tavolo" }).click();
   await expect(card(page, "Blu")).toHaveCount(0);
-  await expect(page.getByText("Ti servono i tavoli? Creali quando vuoi.")).toBeVisible();
-  // the pointer is kept; the two people are in the list, with no table field since no table is live
+  // only the party table is left (it cannot be deleted): the tab is never empty
+  await expect(page.getByTestId("table-card")).toHaveCount(1);
+  await expect(card(page, PARTY)).toBeVisible();
+  // the pointer is kept; the two people are in the list (with the 2 spouses), still "Senza tavolo"
   expect(await seats()).toEqual([blu, blu]);
   await tabs.people(page).click();
-  await expect(page.getByTestId("guests-count")).toHaveText("2 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(`${2 + SPOUSES} persone`);
   await page.getByTestId("filters-button").click();
-  await expect(sheet(page).getByLabel("Tavolo")).toHaveCount(0);
+  await expect(sheet(page).getByLabel("Tavolo")).toBeVisible();
   await page.keyboard.press("Escape");
 
   // restore from "Eliminati di recente": the members are back, nothing else to do
@@ -293,7 +307,7 @@ test("delete a table: the members stay 'Senza tavolo' and return with the restor
   await page.getByRole("alertdialog").getByRole("button", { name: "Elimina definitivamente" }).click();
   await expect(page.getByText("Eliminato per sempre.")).toBeVisible();
   await expect.poll(seats).toEqual([null, null]);
-  expect((await db().from("guest_tables").select("id").eq("wedding_id", w.weddingId)).data).toEqual([]);
+  expect(await ownTables(w)).toEqual([]);
   const alive = (await guestRows(w)).filter((g) => ids.includes(g.id) && g.deleted_at === null);
   expect(alive).toHaveLength(2);
 });
@@ -321,7 +335,7 @@ test("conflict on a table: the second save names the partner; 'Salva comunque' r
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Jessica ha modificato questo elemento");
   const read = async () =>
-    (await db().from("guest_tables").select("name,capacity").eq("wedding_id", w.weddingId).single()).data!;
+    (await ownTables(w))[0]!;
   expect(await read()).toMatchObject({ name: "Verde", capacity: 10 });
   await dialog.getByRole("button", { name: "Salva comunque" }).click();
   await expect.poll(read).toMatchObject({ name: "Verde mare" });
