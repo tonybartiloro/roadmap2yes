@@ -277,10 +277,13 @@ export async function seedGuests(
   options: { groupId?: string } = {},
 ): Promise<SeededGuests> {
   const db = w.wedding.founderClient;
+  // the numbering (names, type pattern) goes on after the invited people: the 2 spouses of a new
+  // wedding (R-06) do not take a number, so "Prova1" is still the first person added
   const existing = await db
     .from("guests")
     .select("id", { count: "exact", head: true })
-    .eq("wedding_id", w.weddingId);
+    .eq("wedding_id", w.weddingId)
+    .is("spouse", null);
   if (existing.error) throw new Error(`seed: guests count: ${existing.error.message}`);
   const first = (existing.count ?? 0) + 1;
   const rows = Array.from({ length: count }, (_, i) => {
@@ -608,24 +611,24 @@ export type SeededRsvpTools = {
   groupIds: string[];
   /** two people with no link (adults) */
   looseIds: string[];
-  /** the numbers the Presenze card must show */
+  /** the numbers the Presenze card must show: the 42 people below plus the 2 spouses (R-06), always "Sì" */
   counts: {
-    total: 42;
-    yes: 12;
+    total: 44;
+    yes: 14;
     no: 5;
     pending: 25;
-    yesAdults: 9;
+    yesAdults: 11;
     yesChildren: 2;
     yesInfants: 1;
-    seats: 11;
+    seats: 14; // infants take a seat now (R-06): 11 + 2 + 1
   };
   /** people with a preference among the "yes" (diet or note) */
   withPrefs: 4;
 };
 
 /**
- * The dataset of the R-07 tools: 42 live people, 12 "Sì" (9 adults, 2 children, 1 infant), 5 "No",
- * 25 "In attesa". 40 of them are the group "Famiglia Esempio" with ONE shared group link and the
+ * The dataset of the R-07 tools: 42 live people added here, 12 "Sì" (9 adults, 2 children, 1 infant),
+ * 5 "No", 25 "In attesa"; with the 2 spouses of a new wedding the list has 44 and the "Sì" are 14. 40 of them are the group "Famiglia Esempio" with ONE shared group link and the
  * answers; 2 loose adults have no link. Preferences among the "yes": Prova1 vegetarian, Prova2 vegan +
  * a note with the canary, Prova3 a note only, Prova25 (the infant) lactose-free; Prova4 has none.
  * Category pattern of `seedGuests`: n % 25 = 0 infant, n % 10 = 0 child, else adult.
@@ -656,14 +659,14 @@ export async function seedRsvpTools(w: SeededWedding): Promise<SeededRsvpTools> 
     groupIds,
     looseIds,
     counts: {
-      total: 42,
-      yes: 12,
+      total: 44,
+      yes: 14,
       no: 5,
       pending: 25,
-      yesAdults: 9,
+      yesAdults: 11,
       yesChildren: 2,
       yesInfants: 1,
-      seats: 11,
+      seats: 14,
     },
     withPrefs: 4,
   };

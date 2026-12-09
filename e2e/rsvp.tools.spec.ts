@@ -31,6 +31,8 @@ import {
   seedQueueRecipients,
   seedRsvpTools,
   seedWedding,
+  existingWedding,
+  SPOUSES,
   submitRsvp,
   type SeededWedding,
 } from "./support/seed";
@@ -105,15 +107,18 @@ test("Presenze card: the numbers add up, the detail line, the toggles filter wit
     await expect(toggle(word, n)).toHaveAttribute("aria-pressed", "false");
   }
   expect(d.counts.yes + d.counts.no + d.counts.pending).toBe(d.counts.total);
+  // the 2 spouses are in the Sì (R-06): 11 adults; infants are in the Sì, and now take a seat
   await expect(card(page)).toContainText(
-    /9 adulti\s*·\s*2 bambini\s*·\s*1 neonato\s*·\s*11 posti/, // infants are in the Sì, not in the seats
+    new RegExp(
+      `${d.counts.yesAdults} adulti\\s*·\\s*${d.counts.yesChildren} bambini\\s*·\\s*${d.counts.yesInfants} neonato\\s*·\\s*${d.counts.seats} posti`,
+    ),
   );
-  await expect(count(page)).toHaveText("42 persone");
+  await expect(count(page)).toHaveText(`${d.counts.total} persone`);
 
-  // a tap filters: chip, "12 di 42", the other numbers do not move
-  await toggle("Sì", 12).click();
-  await expect(toggle("Sì", 12)).toHaveAttribute("aria-pressed", "true");
-  await expect(count(page)).toHaveText("12 di 42 persone");
+  // a tap filters: chip, "14 di 44", the other numbers do not move
+  await toggle("Sì", d.counts.yes).click();
+  await expect(toggle("Sì", d.counts.yes)).toHaveAttribute("aria-pressed", "true");
+  await expect(count(page)).toHaveText(`${d.counts.yes} di ${d.counts.total} persone`);
   await expect(page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeVisible();
   await expect(toggle("No", 5)).toBeVisible();
   await expect(toggle("In attesa", 25)).toBeVisible();
@@ -122,34 +127,37 @@ test("Presenze card: the numbers add up, the detail line, the toggles filter wit
 
   // single choice: another toggle replaces it
   await toggle("No", 5).click();
-  await expect(count(page)).toHaveText("5 di 42 persone");
-  await expect(toggle("Sì", 12)).toHaveAttribute("aria-pressed", "false");
+  await expect(count(page)).toHaveText(`5 di ${d.counts.total} persone`);
+  await expect(toggle("Sì", d.counts.yes)).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Rimuovi filtro Presenza: No" })).toBeVisible();
   await toggle("In attesa", 25).click();
-  await expect(count(page)).toHaveText("25 di 42 persone");
+  await expect(count(page)).toHaveText(`25 di ${d.counts.total} persone`);
 
   // the numbers are the whole list's, whatever else is filtered (D3)
-  await toggle("Sì", 12).click();
+  await toggle("Sì", d.counts.yes).click();
   await openFilters(page);
   await dialog(page).getByRole("radio", { name: "Bambino" }).click();
   await page.keyboard.press("Escape");
-  await expect(count(page)).toHaveText("2 di 42 persone"); // the two children who said Sì
-  await expect(toggle("Sì", 12)).toBeVisible();
+  await expect(count(page)).toHaveText(`2 di ${d.counts.total} persone`); // the two children who said Sì
+  await expect(toggle("Sì", d.counts.yes)).toBeVisible();
   await expect(toggle("No", 5)).toBeVisible();
 
   // a tap on the active toggle clears it, the chip goes, the other filter stays
-  await toggle("Sì", 12).click();
+  await toggle("Sì", d.counts.yes).click();
   await expect(page.getByRole("button", { name: /^Rimuovi filtro Presenza/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Rimuovi filtro Tipo: Bambino" })).toBeVisible();
-  await expect(count(page)).toHaveText("4 di 42 persone"); // the four children of the group
+  await expect(count(page)).toHaveText(`4 di ${d.counts.total} persone`); // the four children of the group
   await page.getByRole("button", { name: "Rimuovi filtro Tipo: Bambino" }).click();
-  await expect(count(page)).toHaveText("42 persone");
+  await expect(count(page)).toHaveText(`${d.counts.total} persone`);
 });
 
 test("a zero is text, not a button; an empty card says 'Ancora nessun sì' and, with no link, offers 'Invia i link' (AC1, AC2, AC13)", async ({
   page,
 }) => {
   const w = await start();
+  // "no Sì at all" can only be a wedding that existed before R-06 (no spouses: AC28); a new wedding
+  // starts with the 2 spouses as Sì, see the next test
+  existingWedding(w.weddingId);
   for (const [firstName, lastName] of [
     ["Mario", "Verdi"],
     ["Sara", "Neri"],
@@ -186,6 +194,24 @@ test("a zero is text, not a button; an empty card says 'Ancora nessun sì' and, 
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test("a new wedding: the card starts with the 2 spouses as Sì, 'No' is a zero in text, and there is no link yet (R-06 AC17)", async ({
+  page,
+}) => {
+  const w = await start();
+  await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
+  await open(page, w);
+  await expect(
+    card(page).getByRole("button", { name: `Sì ${SPOUSES}, mostra solo loro` }),
+  ).toBeVisible();
+  await expect(card(page).getByTestId("presence-no")).toHaveText(/No\s*0/);
+  await expect(card(page).getByRole("button", { name: "In attesa 1, mostra solo loro" })).toBeVisible();
+  await expect(card(page)).toContainText(/2 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*2 posti/);
+  await expect(card(page).getByText("Non hai ancora mandato nessun link")).toBeVisible();
+  // the spouses are no recipient: the queue holds only Mario
+  await card(page).getByRole("button", { name: "Invia i link" }).click();
+  await expect(queue(page).getByText("1 destinatario non ha un link che funziona.")).toBeVisible();
+});
+
 test("a Sì with no preference says so; once a link exists the 'no link yet' line is gone (AC1, AC8)", async ({
   page,
 }) => {
@@ -194,8 +220,11 @@ test("a Sì with no preference says so; once a link exists the 'no link yet' lin
   const link = await addRsvpLink(w, { guestId: mario }, { shared: true });
   await submitRsvp(link, [{ id: mario, status: "yes" }]);
   await open(page, w);
-  await expect(card(page).getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeVisible();
-  await expect(card(page)).toContainText(/1 adulto\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*1 posto/);
+  // Mario and the 2 spouses
+  await expect(
+    card(page).getByRole("button", { name: `Sì ${1 + SPOUSES}, mostra solo loro` }),
+  ).toBeVisible();
+  await expect(card(page)).toContainText(/3 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*3 posti/);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toHaveCount(0);
   await diet(page).click();
   await expect(
@@ -219,13 +248,13 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   await expect(sheet.getByRole("heading", { name: "Risposte" })).toBeVisible();
   const show = (n: number) =>
     sheet.getByRole("button", { name: `Mostra ${n} ${n === 1 ? "persona" : "persone"}` });
-  await expect(show(42)).toBeVisible();
+  await expect(show(d.counts.total)).toBeVisible();
 
   await sheet
     .getByRole("radiogroup", { name: "Presenza" })
     .getByRole("radio", { name: "Sì" })
     .click();
-  await expect(show(12)).toBeVisible();
+  await expect(show(d.counts.yes)).toBeVisible();
   await sheet.getByRole("checkbox", { name: "Con preferenze alimentari" }).check();
   await expect(show(d.withPrefs)).toBeVisible(); // only people who come, with a diet or a note
   await expect(sheet.getByText("Solo persone che vengono.")).toBeVisible();
@@ -240,7 +269,7 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   await sheet.getByRole("checkbox", { name: "Con preferenze alimentari" }).uncheck();
   await expect(show(5)).toBeVisible();
 
-  // link: the group's link is shared, the two loose people have none
+  // link: the group's link is shared; the two loose people and the 2 spouses (no link, ever) have none
   const link = sheet.getByRole("radiogroup", { name: "Link" });
   await sheet
     .getByRole("radiogroup", { name: "Presenza" })
@@ -249,24 +278,26 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   await link.getByRole("radio", { name: "Condiviso", exact: true }).click();
   await expect(show(40)).toBeVisible();
   await link.getByRole("radio", { name: "Nessun link" }).click();
-  await expect(show(2)).toBeVisible();
+  await expect(show(2 + SPOUSES)).toBeVisible();
   await sheet.getByLabel("Gruppo").selectOption({ label: "Famiglia Esempio" });
   await expect(show(0)).toBeVisible();
   await sheet.getByLabel("Gruppo").selectOption({ label: "Tutti" });
 
-  await show(2).click();
-  await expect(count(page)).toHaveText("2 di 42 persone");
+  await show(2 + SPOUSES).click();
+  await expect(count(page)).toHaveText(`${2 + SPOUSES} di ${d.counts.total} persone`);
   await expect(
     page.getByRole("button", { name: "Rimuovi filtro Link: Nessun link" }),
   ).toBeVisible();
   await expect(row(page, "Libera Uno")).toBeVisible();
   await expect(row(page, "Libero Due")).toBeVisible();
+  await expect(row(page, "Tony")).toBeVisible();
+  await expect(row(page, "Jessica")).toBeVisible();
 
   await openFilters(page);
   await dialog(page).getByRole("button", { name: "Azzera filtri" }).click();
-  await expect(show(42)).toBeVisible();
+  await expect(show(d.counts.total)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(count(page)).toHaveText("42 persone");
+  await expect(count(page)).toHaveText(`${d.counts.total} persone`);
   await expect(page.getByTestId("filter-chips").filter({ visible: true })).toHaveCount(0);
 });
 
@@ -282,7 +313,8 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await diet(page).click();
   const panel = page.getByTestId("diet-summary").filter({ visible: true });
   await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(panel.getByText("4 persone su 12 con preferenze")).toBeVisible(); // infants count (D12)
+  // infants count (D12); the 2 spouses are in the Sì, with no preference
+  await expect(panel.getByText(`4 persone su ${d.counts.yes} con preferenze`)).toBeVisible();
   for (const label of ["Vegetariano · 1", "Vegano · 1", "Senza lattosio · 1"]) {
     await expect(panel.getByRole("button", { name: label })).toHaveAttribute(
       "aria-expanded",
@@ -310,12 +342,12 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
 
   // the button filters the list and leaves the summary open
   await panel.getByRole("button", { name: "Mostra nell'elenco" }).click();
-  await expect(count(page)).toHaveText(`${d.withPrefs} di 42 persone`);
+  await expect(count(page)).toHaveText(`${d.withPrefs} di ${d.counts.total} persone`);
   await expect(
     page.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
   ).toBeVisible();
   await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(card(page).getByRole("button", { name: "Sì 12, mostra solo loro" })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` })).toBeVisible();
 
   // health data of other people: closed again after a reload
   await page.reload();
@@ -368,7 +400,7 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
 
   // reimport: the two columns are ignored and said so, and not one answer moves
   const before = await answersOf(w);
-  expect(before).toHaveLength(17);
+  expect(before).toHaveLength(17 + SPOUSES); // the 17 answers plus the spouses' two "Sì" (not in the CSV)
   await openMenu(page, "Importa");
   await page.getByLabel("File CSV").setInputFiles({
     name: "invitati.csv",
@@ -397,7 +429,7 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
             .eq("wedding_id", w.weddingId)
         ).count,
     )
-    .toBe(84);
+    .toBe(84 + SPOUSES); // 42 + 42 imported, plus the spouses (never in the CSV, so never twice)
   expect(await answersOf(w)).toEqual(before);
 
   // without a header (ten columns) the same sentence, and the new person has no answer

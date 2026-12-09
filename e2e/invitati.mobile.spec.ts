@@ -425,7 +425,7 @@ test("multiple selection: assign to a group and delete, each undone with Annulla
   const group = await addGuestGroup(w, "Gruppo Prova");
   await open(page, w);
   const groupsOf = async () => (await guestsOf(w)).map((g) => g.group_id);
-  const names = seeded.firstNames.map((f, i) => `${f} Esempio${i + 1 + SPOUSES}`); // numbering goes on after the spouses
+  const names = seeded.firstNames.map((f, i) => `${f} Esempio${i + 1}`);
 
   await openMenu(page, "Seleziona");
   const bar = page.getByTestId("selection-bar");
@@ -506,7 +506,7 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   expect(await clear(page.getByTestId("guest-row").last()), "bar over the last row").toBe(true);
 
   // the selection is cleared when the search changes
-  await page.getByRole("checkbox", { name: /^Seleziona Prova5 / }).first().check();
+  await page.getByRole("checkbox", { name: /^Seleziona Prova1 / }).first().check();
   await expect(page.getByTestId("selection-bar")).toContainText("1 selezionato");
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("Prova14");
   await expect(page.getByTestId("selection-bar")).toContainText("0 selezionati");
