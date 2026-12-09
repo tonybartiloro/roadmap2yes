@@ -34,5 +34,7 @@ T12b (e2e churn), found while updating the old specs. Tests kept, left failing o
   choose the date: the notice says 4, expected 2; with no guest answers it would still say 2 for people who
   have no link to resend. Tests: `rsvp.couple.spec.ts` "the date notice" (mobile and desktop) and
   `cross-browser.spec.ts` "RSVP PR2" (webkit-smoke).
+- Response QA-F2 (developer): fixed. `exportMenuAction` counts `guestsBesidesSpouses(live)`, the same people as the CSV; only spouses means disabled, "Nessun invitato da esportare." Unit test in `ExportPanel.test.tsx`. E2e not run.
+- Response QA-F3 (developer): fixed. `dateNoticeCount` skips spouses (`guestsBesidesSpouses`). Unit test in `view.test.ts` (2 early spouse answers: count stays 2, and 0 with only spouses). E2e not run.
 - Observation (not a bug): after "Segna presenza" on a selection with spouses, the dialog says "2 sposi
   saltati." but the result toast does not (the spouses never reach the server); test asserts the dialog.

@@ -371,6 +371,24 @@ describe("dateNoticeCount (AC14, BR9)", () => {
       dateNoticeCount({ responses, dateChosenAt: CHOSEN, dateNoticeDismissedFor: null }, guests),
     ).toBe(2);
   });
+  it("QA-F3: the spouses' automatic Sì is not counted: they have no link to resend", () => {
+    const spouses = [
+      { ...guest("s1", null), spouse: "A" },
+      { ...guest("s2", null), spouse: "B" },
+    ] as GuestView[];
+    const early = [
+      resp("s1", "2027-01-01T10:00:00+00:00"),
+      resp("s2", "2027-01-01T10:00:00+00:00"),
+    ];
+    const snapshot = { dateChosenAt: CHOSEN, dateNoticeDismissedFor: null };
+    expect(
+      dateNoticeCount({ responses: [...responses, ...early], ...snapshot }, [
+        ...guests,
+        ...spouses,
+      ]),
+    ).toBe(2);
+    expect(dateNoticeCount({ responses: early, ...snapshot }, spouses)).toBe(0);
+  });
   it("is 0 without a taken date, after 'Ho capito' for this date, and on old data", () => {
     expect(dateNoticeCount({ responses, dateChosenAt: null }, guests)).toBe(0);
     expect(

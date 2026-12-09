@@ -1,5 +1,5 @@
 import { MONTHS_LONG, formatLongDate } from "@/components/format";
-import { guestsBesidesSpouses } from "@/domain/guests";
+import { guestsBesidesSpouses, type SpouseAware } from "@/domain/guests";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { GroupView, GuestView } from "@/features/guests/data";
 import { withArticle } from "./public/format";
@@ -434,13 +434,14 @@ export function compareInstants(a: string, b: string): number | null {
  */
 export function dateNoticeCount(
   snapshot: Pick<RsvpSnapshot, "responses" | "dateChosenAt" | "dateNoticeDismissedFor">,
-  guests: readonly Pick<GuestView, "id" | "deletedAt">[],
+  guests: readonly (Pick<GuestView, "id" | "deletedAt"> & SpouseAware)[],
 ): number {
   const chosen = snapshot.dateChosenAt ?? null;
   if (chosen === null) return 0;
   const dismissed = snapshot.dateNoticeDismissedFor ?? null;
   if (dismissed !== null && compareInstants(dismissed, chosen) === 0) return 0;
-  const alive = new Set(guests.filter((g) => g.deletedAt === null).map((g) => g.id));
+  // The spouses answer "yes" at creation, always before the date, and have no link to resend.
+  const alive = new Set(guestsBesidesSpouses(guests).map((g) => g.id));
   let count = 0;
   for (const r of responsesById(snapshot.responses).values()) {
     if (alive.has(r.guestId) && compareInstants(r.answeredAt, chosen) === -1) count += 1;

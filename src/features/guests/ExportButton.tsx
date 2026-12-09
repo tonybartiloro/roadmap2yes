@@ -9,6 +9,7 @@ import {
   type GuestRsvp,
   type PartnerNames,
 } from "@/domain/guests/csv-export";
+import { guestsBesidesSpouses } from "@/domain/guests/spouses";
 import { todayInRome } from "@/lib/dates/plain-date";
 import { downloadText } from "@/features/export/download";
 import type { GroupView, GuestView } from "./data";
@@ -30,7 +31,8 @@ export function exportMenuAction(
   rsvp?: ReadonlyMap<string, GuestRsvp>,
   now: () => Date = () => new Date(),
 ): MenuAction {
-  const count = live.length;
+  // The same people as the file: the spouses are not in the CSV (AC14).
+  const count = guestsBesidesSpouses(live).length;
   const dataNote = rsvp ? RSVP_INCLUDED : RSVP_UNAVAILABLE;
   return {
     label: "Esporta CSV",
