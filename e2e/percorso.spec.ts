@@ -118,15 +118,15 @@ test.describe("filters (AC30)", () => {
   test("status, category, assignee and due date, one by one, with the counter and the shortcut", async ({
     page,
   }) => {
-    const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     await addTask(w, {
-      title: "Tony prossimo",
+      title: "Tito prossimo",
       assignee: "A",
       category: "location",
       due: romeDate(5),
     });
     await addTask(w, {
-      title: "Jessica scaduto",
+      title: "Jolanda scaduto",
       assignee: "B",
       category: "catering",
       due: romeDate(-4),
@@ -172,7 +172,7 @@ test.describe("filters (AC30)", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("filters-count")).toHaveText(/3/);
     await expect(rows).toHaveCount(1);
-    await expect(row(page, "Jessica scaduto")).toBeVisible();
+    await expect(row(page, "Jolanda scaduto")).toBeVisible();
 
     // reset
     panel = await open();
@@ -185,16 +185,16 @@ test.describe("filters (AC30)", () => {
     panel = await open();
     await panel.getByText("I miei e di Entrambi").click();
     await page.keyboard.press("Escape");
-    await expect(row(page, "Jessica scaduto")).toHaveCount(0);
-    await expect(row(page, "Tony prossimo")).toBeVisible();
+    await expect(row(page, "Jolanda scaduto")).toHaveCount(0);
+    await expect(row(page, "Tito prossimo")).toBeVisible();
     await expect(row(page, "Entrambi senza data")).toBeVisible();
 
-    // the shortcut: Miei / Di Jessica / Tutti
+    // the shortcut: Miei / Di Jolanda / Tutti
     await page.getByTestId("assignee-shortcut-partner").click();
-    await expect(row(page, "Jessica scaduto")).toBeVisible();
-    await expect(row(page, "Tony prossimo")).toHaveCount(0);
+    await expect(row(page, "Jolanda scaduto")).toBeVisible();
+    await expect(row(page, "Tito prossimo")).toHaveCount(0);
     await page.getByTestId("assignee-shortcut-mine").click();
-    await expect(row(page, "Tony prossimo")).toBeVisible();
+    await expect(row(page, "Tito prossimo")).toBeVisible();
     await page.getByTestId("assignee-shortcut-all").click();
     await expect(rows).toHaveCount(4);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -357,7 +357,7 @@ test.describe("two partners on the same task (AC40)", () => {
     page,
     browser,
   }, testInfo) => {
-    const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     await addTask(w, { title: "Prenotare il fotografo", due: romeDate(10) });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/percorso");
@@ -370,29 +370,29 @@ test.describe("two partners on the same task (AC40)", () => {
       await row(p, "Prenotare il fotografo").getByTestId("task-title").click();
       await p.getByTestId("task-edit").click();
     }
-    // Jessica saves first
-    await b.page.getByTestId("task-form").getByLabel("Note").fill("Chiedere il listino a Jessica");
+    // Jolanda saves first
+    await b.page.getByTestId("task-form").getByLabel("Note").fill("Chiedere il listino a Jolanda");
     await b.page.getByTestId("task-form").getByRole("button", { name: "Salva" }).click();
     await expect(b.page.getByText("Modifiche salvate.")).toBeVisible();
-    // Tony saves a different change on the old version
-    await page.getByTestId("task-form").getByLabel("Note").fill("Nota di Tony");
+    // Tito saves a different change on the old version
+    await page.getByTestId("task-form").getByLabel("Note").fill("Nota di Tito");
     await page.getByTestId("task-form").getByRole("button", { name: "Salva" }).click();
 
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("Jessica ha modificato questo elemento");
+    await expect(dialog).toContainText("Jolanda ha modificato questo elemento");
     await expect(dialog.getByRole("button", { name: "Vedi cosa è cambiato" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Salva comunque" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Annulla" })).toBeVisible();
     await dialog.getByRole("button", { name: "Vedi cosa è cambiato" }).click();
     await expect(dialog).toContainText("Note"); // the field is named in words, not by its column
-    await expect(dialog).toContainText("Chiedere il listino a Jessica");
+    await expect(dialog).toContainText("Chiedere il listino a Jolanda");
     // nothing was overwritten yet
     const mid = await serviceClient()
       .from("tasks")
       .select("notes")
       .eq("wedding_id", w.weddingId)
       .single();
-    expect(mid.data?.notes).toBe("Chiedere il listino a Jessica");
+    expect(mid.data?.notes).toBe("Chiedere il listino a Jolanda");
 
     await dialog.getByRole("button", { name: "Salva comunque" }).click();
     await expect
@@ -406,7 +406,7 @@ test.describe("two partners on the same task (AC40)", () => {
               .single()
           ).data?.notes,
       )
-      .toBe("Nota di Tony");
+      .toBe("Nota di Tito");
     await b.context.close();
   });
 });

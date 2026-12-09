@@ -193,7 +193,7 @@ describe("DietSummary", () => {
 function FiltersHarness({ rsvp }: { rsvp: boolean }) {
   const [filters, setFilters] = useState<GuestFilters>(NO_FILTERS);
   const trigger = useRef<HTMLButtonElement>(null);
-  const partners = { a: "Tony", b: "Jessica" };
+  const partners = { a: "Tito", b: "Jolanda" };
   return (
     <>
       <FilterChips

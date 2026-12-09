@@ -72,9 +72,9 @@ describe("ReferenceBadge", () => {
     const a = renderToStaticMarkup(<ReferenceBadge status="definitive" />);
     expect(a).toContain("Riferimento · definitivo");
     const b = renderToStaticMarkup(
-      <ReferenceBadge status="provisional" setBy="Jessica" locationName="Villa Aurora" />,
+      <ReferenceBadge status="provisional" setBy="Jolanda" locationName="Villa Aurora" />,
     );
-    expect(b).toContain("provvisorio · scelto da Jessica");
+    expect(b).toContain("provvisorio · scelto da Jolanda");
     expect(b).toContain("Villa Aurora");
     expect(b).toContain("Location collegata");
   });

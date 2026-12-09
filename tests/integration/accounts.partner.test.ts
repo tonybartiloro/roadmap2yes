@@ -61,7 +61,7 @@ const eventsOf = async (weddingId: string) => {
 describe("createPartnerWithCode (AC5)", () => {
   it("creates the account with the initial code; B enters and the membership is made by the DB (AC4, AC6)", async () => {
     const w = await createWedding();
-    const email = uniqueEmail("jessica");
+    const email = uniqueEmail("jolanda");
     const code = randomCode();
 
     const result = await createPartnerWithCode(asRpc(w.founderClient), { email, code });

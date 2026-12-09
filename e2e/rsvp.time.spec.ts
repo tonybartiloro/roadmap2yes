@@ -43,7 +43,7 @@ const NEXT_DAY_AFTER_MIDNIGHT = "2027-10-03T22:30:00Z"; // 00:30 in Rome on 4 Oc
 const seed = (): Promise<SeededWedding> =>
   seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     scenarios: [
       { kind: "fixed", date_from: DATE, label: "Settembre" },
       { kind: "fixed", date_from: LATER, label: "Dicembre" },
@@ -164,7 +164,7 @@ for (const c of CASES) {
     context,
     baseURL,
   }) => {
-    const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     const sara = await addGuest(w, { firstName: "Sara", lastName: "Bianchi" });
     const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
     const link = await addRsvpLink(w, { guestId: sara });
@@ -224,7 +224,7 @@ test("couple side: 'stasera alle 23:59' at 23:30, 'Risposte chiuse il 12 giu' at
   context,
   baseURL,
 }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const group = await addGuestGroup(w, "Famiglia Rossi");
   await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
   await addRsvpLink(w, { groupId: group }, { shared: true });

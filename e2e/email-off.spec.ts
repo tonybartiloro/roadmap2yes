@@ -73,7 +73,7 @@ test("Altro > Invito: no invite by email, but the access with a code works, and 
 test("onboarding step 2 hides the email invite and says why", async ({ page }) => {
   const founder = await newFounder();
   await loginAs(page, founder, uniqueIp());
-  await page.locator("#you-first-name").fill("Tony");
+  await page.locator("#you-first-name").fill("Tito");
   await page.getByTestId("step-continue").click();
   await expect(page.getByTestId("partner-email-off")).toBeVisible();
   await expect(page.getByTestId("partner-mode-email")).toHaveCount(0);

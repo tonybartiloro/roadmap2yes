@@ -48,7 +48,7 @@ import type { GroupView, GuestView, GuestsSnapshot } from "./data";
 import { exportMenuAction } from "./ExportButton";
 import { GuestsScreen } from "./GuestsScreen";
 
-const PARTNERS = { a: "Tony", b: "Jessica" };
+const PARTNERS = { a: "Tito", b: "Jolanda" };
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const BATCH = "00000000-0000-4000-8000-0000000000aa";
 
@@ -404,7 +404,7 @@ describe("Esporta CSV (AC21)", () => {
     expect(name).toMatch(/^roadmap2yes-invitati-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(mime).toBe("text/csv;charset=utf-8");
     expect(content.startsWith("﻿nome;cognome;tipo;lato;gruppo;telefono;email;note\r\n")).toBe(true);
-    expect(content).toContain("Mario;Rossi;adulto;Tony;Famiglia Rossi");
+    expect(content).toContain("Mario;Rossi;adulto;Tito;Famiglia Rossi");
     expect(content).toContain("Luca;Rossi;bambino;entrambi");
     expect(content).not.toContain("Gone");
     expect(toast).toHaveBeenCalledWith(`File salvato: ${name}`);

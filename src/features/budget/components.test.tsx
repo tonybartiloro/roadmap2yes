@@ -65,7 +65,7 @@ const TODAY = "2026-11-24";
 function snapshot(overrides: Partial<BudgetSnapshot> = {}): BudgetSnapshot {
   return {
     weddingId: "w",
-    partnerName: "Jessica",
+    partnerName: "Jolanda",
     versions: [],
     categories: [
       {
@@ -122,7 +122,7 @@ const withTotal = (totalCents: number) => ({
       totalCents,
       createdAt: "2026-11-20T10:00:00.000Z",
       reason: null,
-      authorName: "Tony",
+      authorName: "Tito",
     },
   ],
 });
@@ -274,14 +274,14 @@ describe("BudgetOverview (AC33, AC37)", () => {
               totalCents: 3_000_000,
               createdAt: "2026-11-22T10:00:00.000Z",
               reason: "Regalo dei nonni",
-              authorName: "Jessica",
+              authorName: "Jolanda",
             },
             {
               id: "v1",
               totalCents: 2_500_000,
               createdAt: "2026-11-20T10:00:00.000Z",
               reason: null,
-              authorName: "Tony",
+              authorName: "Tito",
             },
           ],
         })}
@@ -292,7 +292,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
     const history = screen.getByTestId("budget-history");
     expect(within(history).getAllByRole("listitem")).toHaveLength(2);
     expect(within(history).getByText("Regalo dei nonni")).toBeTruthy();
-    expect(history.textContent).toContain("Jessica");
+    expect(history.textContent).toContain("Jolanda");
   });
 });
 
@@ -347,7 +347,7 @@ describe("ItemSheet (AC35, AC40)", () => {
         onOpenChange={() => {}}
         categoryId="cat"
         item={null}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -367,7 +367,7 @@ describe("ItemSheet (AC35, AC40)", () => {
         onOpenChange={() => {}}
         categoryId="cat"
         item={null}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -383,7 +383,7 @@ describe("ItemSheet (AC35, AC40)", () => {
         onOpenChange={() => {}}
         categoryId="cat"
         item={null}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -406,7 +406,7 @@ describe("ItemSheet (AC35, AC40)", () => {
             agreedCents: 600_000,
             version: 5,
           },
-          changedByName: "Jessica",
+          changedByName: "Jolanda",
           changedAt: new Date().toISOString(),
         },
       })
@@ -418,7 +418,7 @@ describe("ItemSheet (AC35, AC40)", () => {
         onOpenChange={onOpenChange}
         categoryId="cat"
         item={menu}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -426,7 +426,7 @@ describe("ItemSheet (AC35, AC40)", () => {
     await userEvent.clear(field);
     await userEvent.type(field, "5300");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
-    await screen.findByText(/Jessica ha modificato questo elemento/);
+    await screen.findByText(/Jolanda ha modificato questo elemento/);
     await userEvent.click(screen.getByRole("button", { name: "Vedi cosa è cambiato" }));
     expect(screen.getByRole("rowheader", { name: "Importo concordato" })).toBeTruthy();
     expect(screen.getByText("€ 6.000")).toBeTruthy();
@@ -453,7 +453,7 @@ describe("PaymentSheet (AC36)", () => {
       payment={payment}
       siblings={siblings}
       today={TODAY}
-      partnerName="Jessica"
+      partnerName="Jolanda"
       onStale={() => {}}
     />
   );
@@ -661,7 +661,7 @@ describe("T13 review round 1", () => {
         payment={null}
         siblings={[]}
         today={TODAY}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -679,7 +679,7 @@ describe("T13 review round 1", () => {
         onOpenChange={() => {}}
         categoryId="cat"
         item={menu}
-        partnerName="Jessica"
+        partnerName="Jolanda"
         onStale={() => {}}
       />,
     );
@@ -713,7 +713,7 @@ describe("T13 review round 1", () => {
             paidOn: null,
             version: 4,
           },
-          changedByName: "Jessica",
+          changedByName: "Jolanda",
           changedAt: new Date().toISOString(),
         },
       })
@@ -725,7 +725,7 @@ describe("T13 review round 1", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Segna pagato" }));
-    await screen.findByText(/Jessica ha modificato questo elemento/);
+    await screen.findByText(/Jolanda ha modificato questo elemento/);
     await userEvent.click(screen.getByRole("button", { name: "Salva comunque" }));
     await waitFor(() =>
       expect(mocks.actions.updatePaymentAction).toHaveBeenLastCalledWith(

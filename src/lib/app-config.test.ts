@@ -101,7 +101,7 @@ describe("readEmailCaps", () => {
 
 describe("readBootstrapConfig", () => {
   const full = {
-    R2Y_BOOTSTRAP_EMAIL: "  Tony@Example.test ",
+    R2Y_BOOTSTRAP_EMAIL: "  Tito@Example.test ",
     R2Y_BOOTSTRAP_ACCESS_CODE: "fake-code-0123",
     R2Y_BOOTSTRAP_ROLE: "sposo",
   };
@@ -122,7 +122,7 @@ describe("readBootstrapConfig", () => {
   it("normalises the email and returns the code untouched", () => {
     expect(readBootstrapConfig(full)).toEqual({
       status: "ok",
-      email: "tony@example.test",
+      email: "tito@example.test",
       accessCode: "fake-code-0123",
       role: "sposo",
     });

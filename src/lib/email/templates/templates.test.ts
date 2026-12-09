@@ -36,7 +36,7 @@ describe("invite", () => {
   it("subject has no line breaks", () => {
     const m = renderInviteEmail({
       inviteeName: null,
-      inviterName: "Tony\r\nBcc: x",
+      inviterName: "Tito\r\nBcc: x",
       url: URL,
       expiresAt: new Date(),
     });
@@ -46,7 +46,7 @@ describe("invite", () => {
 
 describe("security notices", () => {
   it("temp code notice escapes and has no unsubscribe", () => {
-    const m = renderTempCodeNotice({ recipientName: "Tony", actorName: EVIL, loginUrl: URL });
+    const m = renderTempCodeNotice({ recipientName: "Tito", actorName: EVIL, loginUrl: URL });
     expect(m.html).toContain(ESCAPED);
     expect(m.html).not.toContain("<img");
     expect(m.headers).toBeUndefined();
@@ -63,7 +63,7 @@ describe("reminder", () => {
   const task = (title: string, dueDate = "2026-11-30") => ({ title, dueDate });
   it("single task, 7 days", () => {
     const m = renderReminderEmail({
-      recipientName: "Tony",
+      recipientName: "Tito",
       sevenDays: [task("Prenotare la location")],
       today: [],
       appUrl: URL,
@@ -74,7 +74,7 @@ describe("reminder", () => {
   });
   it("single task, today", () => {
     const m = renderReminderEmail({
-      recipientName: "Tony",
+      recipientName: "Tito",
       sevenDays: [],
       today: [task("Prenotare la location")],
       appUrl: URL,
@@ -85,7 +85,7 @@ describe("reminder", () => {
   it("groups, limits to 5 rows per block, escapes, adds unsubscribe link and headers", () => {
     const many = Array.from({ length: 7 }, (_, i) => task(`${EVIL} ${i}`));
     const m = renderReminderEmail({
-      recipientName: "Tony",
+      recipientName: "Tito",
       sevenDays: many,
       today: [{ title: "Location", dueDate: "2026-11-23", provisional: true }],
       appUrl: URL,
@@ -141,8 +141,8 @@ describe("reminder", () => {
 
 describe("digest", () => {
   const base = {
-    recipientName: "Tony",
-    partnerName: "Jessica",
+    recipientName: "Tito",
+    partnerName: "Jolanda",
     appUrl: URL,
     preferencesUrl: "https://app.example.test/altro/promemoria",
     unsubscribeUrl: UNSUB,
@@ -163,7 +163,7 @@ describe("digest", () => {
     expect(m).not.toBeNull();
     expect(m!.text).toContain("Location, da recuperare");
     expect(m!.text).toContain("Acconto, € 1.500, martedì 1 dicembre");
-    expect(m!.text).toContain("Novità di Jessica");
+    expect(m!.text).toContain("Novità di Jolanda");
     expect(m!.text).toContain("e altri 1");
     expect(m!.html).toContain(ESCAPED);
     expect(m!.html).not.toContain("<img");

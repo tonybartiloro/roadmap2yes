@@ -135,7 +135,7 @@ describe("reference (AC24, D28)", () => {
     );
     expect(view.reference?.scenario.optionId).toBe("s-far");
     expect(view.reference?.source).toBe("manual");
-    expect(view.reference?.setByName).toBe("Jessica");
+    expect(view.reference?.setByName).toBe("Jolanda");
   });
 
   it("decision taken: the chosen scenario is definitive and the picker disappears", () => {
@@ -369,7 +369,7 @@ describe("filters and 'Scadenze ricalcolate' (DES-19)", () => {
         ],
       }),
     );
-    expect(fromPartner.recalculated).toEqual({ byName: "Jessica" });
+    expect(fromPartner.recalculated).toEqual({ byName: "Jolanda" });
 
     const mine = build(
       makeData({

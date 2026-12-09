@@ -68,6 +68,6 @@ export interface NewsItem {
   readonly at: string;
   readonly actorId: string | null;
   readonly source: "audit" | "account" | "decision";
-  /** Full sentence, "Jessica ha scelto la location". */
+  /** Full sentence, "Jolanda ha scelto la location". */
   readonly text: string;
 }

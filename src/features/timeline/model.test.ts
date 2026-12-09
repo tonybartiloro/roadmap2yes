@@ -70,10 +70,10 @@ describe("names and copy", () => {
 
   it("shows Entrambi or the partner name, with initials", () => {
     expect(assigneeName(partners, "both")).toBe("Entrambi");
-    expect(assigneeName(partners, "B")).toBe("Jessica");
+    expect(assigneeName(partners, "B")).toBe("Jolanda");
     expect(assigneeName([], "A")).toBe("il tuo partner");
     expect(initialsOf("Maria Rossi")).toBe("MR");
-    expect(initialsOf("tony")).toBe("T");
+    expect(initialsOf("tito")).toBe("T");
   });
 
   it("relative deadlines in Italian, exact date for screen readers", () => {
@@ -103,7 +103,7 @@ describe("conflict labels (AC40, DES-29)", () => {
     expect(rows.map((r) => [r.label, r.mine, r.theirs])).toEqual([
       ["Titolo", "Fiori e candele", "Fiori"],
       ["Scadenza", "1 dic 2026", "15 dic 2026"],
-      ["Chi se ne occupa", "Entrambi", "Jessica"],
+      ["Chi se ne occupa", "Entrambi", "Jolanda"],
     ]);
   });
 });

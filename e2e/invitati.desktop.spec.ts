@@ -36,7 +36,7 @@ const guestOf = async (w: SeededWedding, first: string) =>
     .data!;
 
 async function bothOpenMario(page: Page, browser: import("@playwright/test").Browser, testInfo: import("@playwright/test").TestInfo) {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   await addGuest(w, { firstName: "Mario", lastName: "Rossi", side: "A" });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -47,16 +47,16 @@ async function bothOpenMario(page: Page, browser: import("@playwright/test").Bro
     await row(p, "Mario Rossi").click();
     await expect(sheet(p).getByRole("heading", { name: "Modifica l'invitato" })).toBeVisible();
   }
-  // Jessica saves first: a new surname
+  // Jolanda saves first: a new surname
   await sheet(b.page).getByLabel("Cognome").fill("Bianchi");
   await sheet(b.page).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(b.page.getByText("Modifiche salvate.")).toBeVisible();
-  // Tony saves a different change on the old version
+  // Tito saves a different change on the old version
   await sheet(page).getByRole("button", { name: "Altri dati" }).click();
-  await sheet(page).getByLabel("Note").fill("Nota di Tony");
+  await sheet(page).getByLabel("Note").fill("Nota di Tito");
   await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Jessica ha modificato questo elemento");
+  await expect(dialog).toContainText("Jolanda ha modificato questo elemento");
   return { w, b, dialog };
 }
 
@@ -73,7 +73,7 @@ test("conflict: the second save names the partner; 'Salva comunque' replaces wit
   expect((await guestOf(w, "Mario")).notes).toBeNull();
 
   await dialog.getByRole("button", { name: "Salva comunque" }).click();
-  await expect.poll(async () => (await guestOf(w, "Mario")).notes).toBe("Nota di Tony");
+  await expect.poll(async () => (await guestOf(w, "Mario")).notes).toBe("Nota di Tito");
   await expect(page.getByText("Modifiche salvate.")).toBeVisible();
   await b.context.close();
 });
@@ -92,14 +92,14 @@ test("conflict: 'Annulla' keeps the partner's version and shows it; the Home of 
 
   // "Novita" of the partner who did not make the change: no name, no note
   await page.goto("/");
-  await expect(page.getByRole("main")).not.toContainText(/Mario|Bianchi|Nota di Tony/);
+  await expect(page.getByRole("main")).not.toContainText(/Mario|Bianchi|Nota di Tito/);
   await b.context.close();
 });
 
 test("desktop columns: 6 columns at 768 px keep the name readable and the rows short; no sideways scroll and axe clean at 1100 px, also while selecting (DES-03)", async ({
   page,
 }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   // realistic group and table names; the person's name is the long one (stress on the Nome column)
   const group = await addGuestGroup(w, "Famiglia Esempio");
   const table = await addGuestTable(w, "Tavolo 3", { capacity: 8 });
@@ -158,7 +158,7 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
 
   test.beforeAll(async () => {
     test.setTimeout(180_000);
-    w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+    w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     seeded.push(await seedGuests(w, 500));
   });
 

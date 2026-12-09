@@ -613,7 +613,7 @@ describe("the page and its URL (AC1)", () => {
     ...extra,
   });
   const screenWith = (s: GuestsSnapshot) =>
-    render(<GuestsScreen snapshot={s} partners={{ a: "Tony", b: "Jessica" }} canWrite />);
+    render(<GuestsScreen snapshot={s} partners={{ a: "Tito", b: "Jolanda" }} canWrite />);
 
   it("?vista=sala opens Tavoli with the room", () => {
     window.history.replaceState(null, "", "/invitati?vista=sala");

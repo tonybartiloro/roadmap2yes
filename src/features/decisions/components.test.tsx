@@ -135,8 +135,8 @@ function dateView(overrides: Partial<DecisionDetailView> = {}): DecisionDetailVi
     changedCounts: { a: 0, b: 14 },
     locationChoices: [{ id: "loc-a", title: "Mamma Rosa" }],
     locationCosts: null,
-    partnerName: "Jessica",
-    meName: "Tony",
+    partnerName: "Jolanda",
+    meName: "Tito",
     ...overrides,
   };
 }
@@ -188,7 +188,7 @@ describe("ReactionButtons (AC22)", () => {
     rerender(
       <ReactionButtons
         option={locationOption({
-          reactions: [{ userId: "me", name: "Tony", reaction: "prefer", mine: true }],
+          reactions: [{ userId: "me", name: "Tito", reaction: "prefer", mine: true }],
         })}
         onReact={onReact}
       />,
@@ -203,13 +203,13 @@ describe("ReactionButtons (AC22)", () => {
     render(
       <ReactionButtons
         option={locationOption({
-          reactions: [{ userId: "her", name: "Jessica", reaction: "doubt", mine: false }],
+          reactions: [{ userId: "her", name: "Jolanda", reaction: "doubt", mine: false }],
         })}
         onReact={() => {}}
         disabled
       />,
     );
-    expect(screen.getByText("Jessica: ha dei dubbi")).toBeTruthy();
+    expect(screen.getByText("Jolanda: ha dei dubbi")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -287,7 +287,7 @@ describe("HistoryList (AC21)", () => {
       id: 1,
       kind: "option_added",
       at: "2026-11-24T10:00:00Z",
-      actorName: "Tony",
+      actorName: "Tito",
       optionId: "a",
       optionTitle: "3 settembre 2027",
       reason: null,
@@ -297,7 +297,7 @@ describe("HistoryList (AC21)", () => {
       id: 2,
       kind: "reference_set",
       at: "2026-11-24T10:05:00Z",
-      actorName: "Jessica",
+      actorName: "Jolanda",
       optionId: "b",
       optionTitle: "Maggio 2028",
       reason: null,
@@ -307,7 +307,7 @@ describe("HistoryList (AC21)", () => {
       id: 3,
       kind: "reference_auto",
       at: "2026-11-24T10:06:00Z",
-      actorName: "Jessica",
+      actorName: "Jolanda",
       optionId: null,
       optionTitle: null,
       reason: null,
@@ -320,9 +320,9 @@ describe("HistoryList (AC21)", () => {
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(3);
     expect(items[1]!.textContent).toContain(
-      "Jessica ha impostato il 14 mag 2028 come riferimento provvisorio",
+      "Jolanda ha impostato il 14 mag 2028 come riferimento provvisorio",
     );
-    expect(items[2]!.textContent).toContain("Jessica è tornato al riferimento automatico");
+    expect(items[2]!.textContent).toContain("Jolanda è tornato al riferimento automatico");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -549,11 +549,11 @@ describe("DecisionDetail: date decision and reference actions (AC24, D28)", () =
         isPeriod: true,
         status: "provisional",
         source: "manual",
-        setByName: "Jessica",
+        setByName: "Jolanda",
       },
     });
     render(<DecisionDetail view={view} />);
-    expect(screen.getByText(/scelto da Jessica/)).toBeTruthy();
+    expect(screen.getByText(/scelto da Jolanda/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Torna automatico (il più vicino)" }));
     await waitFor(() =>
       expect(mocks.actions.setReferenceAction).toHaveBeenCalledWith({ optionId: null }),
@@ -581,7 +581,7 @@ describe("DecisionDetail: date decision and reference actions (AC24, D28)", () =
       state: "taken",
       chosenOptionId: "b",
       chosenAt: "2026-11-24T10:00:00Z",
-      chosenByName: "Jessica",
+      chosenByName: "Jolanda",
       options: [b, a],
       reference: {
         optionId: "b",
@@ -713,7 +713,7 @@ describe("DecisionDetail: location decision", () => {
       state: "taken" as const,
       chosenOptionId: "loc-a",
       chosenAt: "2026-11-24T10:00:00Z",
-      chosenByName: "Tony",
+      chosenByName: "Tito",
       options: [
         locationOption({ status: "chosen" }),
         locationOption({ id: "loc-b", title: "Villa Rosa", status: "discarded" }),
@@ -754,7 +754,7 @@ describe("OptionFormSheet", () => {
       decision: { id: "d-loc", type: "location", status: "open" },
       option: null,
       locationChoices: [{ id: "loc-a", title: "Mamma Rosa" }],
-      partnerName: "Jessica",
+      partnerName: "Jolanda",
       api: api(),
       onSaved: vi.fn(),
       onStale: vi.fn(),
@@ -840,7 +840,7 @@ describe("OptionFormSheet", () => {
             costItems: [],
             version: 7,
           },
-          changedByName: "Jessica",
+          changedByName: "Jolanda",
           changedAt: new Date().toISOString(),
         },
       })
@@ -853,7 +853,7 @@ describe("OptionFormSheet", () => {
     await userEvent.type(screen.getByLabelText("Nome"), "Mamma Rosa Due");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() =>
-      expect(screen.getByText(/Jessica ha modificato questo elemento/)).toBeTruthy(),
+      expect(screen.getByText(/Jolanda ha modificato questo elemento/)).toBeTruthy(),
     );
     expect(updateOption).toHaveBeenCalledTimes(1);
     expect(updateOption.mock.calls[0]![0].version).toBe(2);
@@ -871,7 +871,7 @@ describe("OptionFormSheet", () => {
       message: "conflitto",
       conflict: {
         current: { title: "Altro", version: 7 },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: new Date().toISOString(),
       },
     });

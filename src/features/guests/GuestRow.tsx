@@ -85,11 +85,11 @@ function PresenceCell({
 
 /**
  * The " · " between details stays in the DOM so the accessible name reads "Luca Rossi Bambino ·
- * Tony · Famiglia Rossi" (REV-60): visible below 768 px, visually hidden (not removed) from 768 px,
+ * Tito · Famiglia Rossi" (REV-60): visible below 768 px, visually hidden (not removed) from 768 px,
  * where the columns separate the cells. After a non-visible adult marker it is always hidden.
  */
 function Sep({ visible }: { visible: boolean }) {
-  // The spaces are text nodes OUTSIDE the span, so the accessible name keeps "Bambino · Tony".
+  // The spaces are text nodes OUTSIDE the span, so the accessible name keeps "Bambino · Tito".
   return (
     <>
       {" "}

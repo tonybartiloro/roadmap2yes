@@ -29,7 +29,7 @@ import {
 test.describe.configure({ timeout: 90_000 });
 
 const start = (): Promise<SeededWedding> =>
-  seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
 const open = async (page: Page, w: SeededWedding) => {
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -333,7 +333,7 @@ test("conflict on a table: the second save names the partner; 'Salva comunque' r
   await sheet(page).getByLabel("Nome del tavolo").fill("Verde mare");
   await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Jessica ha modificato questo elemento");
+  await expect(dialog).toContainText("Jolanda ha modificato questo elemento");
   const read = async () =>
     (await ownTables(w))[0]!;
   expect(await read()).toMatchObject({ name: "Verde", capacity: 10 });

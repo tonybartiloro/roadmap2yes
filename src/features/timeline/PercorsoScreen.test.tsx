@@ -169,7 +169,7 @@ describe("groups and states (AC29, AC30; design §4)", () => {
     expect(rowsIn("adesso")).toHaveLength(2);
     expect(screen.getByTestId("filters-count").textContent).toContain("1");
     await userEvent.click(screen.getByTestId("assignee-shortcut-partner"));
-    expect(screen.getByRole("button", { name: /Di Jessica/ }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: /Di Jolanda/ }).getAttribute("aria-pressed")).toBe(
       "true",
     );
   });
@@ -255,7 +255,7 @@ describe("task actions (AC31, AC40)", () => {
       message: "x",
       conflict: {
         currentVersion: 9,
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: new Date().toISOString(),
         theirs: {
           title: "Fiori",
@@ -276,7 +276,7 @@ describe("task actions (AC31, AC40)", () => {
     await userEvent.type(title, "Fiori e candele");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
-    expect(await screen.findByText(/Jessica ha modificato questo elemento/)).toBeTruthy();
+    expect(await screen.findByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
     expect(actions.updateTaskAction).toHaveBeenCalledWith(
       expect.objectContaining({ id: "a", expectedVersion: 4 }),
     );
@@ -327,7 +327,7 @@ describe("task actions (AC31, AC40)", () => {
     expect(actions.createTaskAction).not.toHaveBeenCalled();
 
     await userEvent.type(screen.getByLabelText("Titolo"), "Provare il menù");
-    await userEvent.click(screen.getByRole("radio", { name: "Jessica" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Jolanda" }));
     await userEvent.click(screen.getByRole("switch", { name: /Ricordamelo per email/ }));
     await userEvent.click(screen.getByRole("button", { name: "Aggiungi compito" }));
     await waitFor(() => expect(actions.createTaskAction).toHaveBeenCalled());
@@ -433,7 +433,7 @@ describe("reopened date, suggestions (AC16, AC20)", () => {
       ],
     });
     expect(screen.getByTestId("recalc-strip").textContent).toContain(
-      "Jessica ha cambiato qualcosa",
+      "Jolanda ha cambiato qualcosa",
     );
   });
 });
@@ -616,7 +616,7 @@ describe("scenario selector and preview (AC32)", () => {
   });
 
   it("the partner shortcut reads well without a name (QA-3)", () => {
-    renderScreen({ partners: [{ slot: "A", name: "Tony", userId: ME }] });
+    renderScreen({ partners: [{ slot: "A", name: "Tito", userId: ME }] });
     expect(screen.getByTestId("assignee-shortcut-partner").textContent).toBe("Del tuo partner");
   });
 

@@ -100,7 +100,7 @@ const TABLE: TableView = {
   spouses: true,
   seatWitnesses: false,
 };
-const PARTNERS = { a: "Tony", b: "Jessica" };
+const PARTNERS = { a: "Tito", b: "Jolanda" };
 
 function sheet(guest: GuestView, canWrite = true) {
   render(

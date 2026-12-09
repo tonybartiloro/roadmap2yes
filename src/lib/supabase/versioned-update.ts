@@ -7,7 +7,7 @@ import type { Database, Tables, TablesUpdate } from "./database.types";
  * Every versioned table has `version` (bumped by the `bump_version` trigger on each UPDATE),
  * `updated_at` and `updated_by`. `versionedUpdate` writes only when the row still has the version
  * the user was looking at; otherwise nothing is written and the caller gets the current row plus
- * who changed it and when, to show the conflict dialog ("Jessica ha modificato questo elemento
+ * who changed it and when, to show the conflict dialog ("Jolanda ha modificato questo elemento
  * 2 minuti fa": view changes / save anyway / cancel).
  *
  * "Save anyway" = call again with `current.version` as `expectedVersion`.

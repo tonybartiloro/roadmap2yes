@@ -96,7 +96,7 @@ describe("planDigest", () => {
   });
 
   it("is not empty when only the partner's news exist", () => {
-    expect(plan({ news: ["Jessica ha completato «Prenotare»"] })?.news).toHaveLength(1);
+    expect(plan({ news: ["Jolanda ha completato «Prenotare»"] })?.news).toHaveLength(1);
   });
 
   it("carries the provisional flag to the tasks", () => {

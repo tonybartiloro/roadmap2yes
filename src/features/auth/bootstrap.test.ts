@@ -12,7 +12,7 @@ describe("supabaseTarget (the script refuses a remote target without --remote)",
 });
 
 const ENV = {
-  R2Y_BOOTSTRAP_EMAIL: "Tony@Example.test",
+  R2Y_BOOTSTRAP_EMAIL: "Tito@Example.test",
   R2Y_BOOTSTRAP_ACCESS_CODE: "first-run-code-4821",
   R2Y_BOOTSTRAP_ROLE: "sposo",
 };
@@ -27,9 +27,9 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("isBootstrapEmail", () => {
   it("compares normalized emails, and only when configured", () => {
-    expect(isBootstrapEmail("  tony@example.TEST ", ENV)).toBe(true);
+    expect(isBootstrapEmail("  tito@example.TEST ", ENV)).toBe(true);
     expect(isBootstrapEmail("other@example.test", ENV)).toBe(false);
-    expect(isBootstrapEmail("tony@example.test", {})).toBe(false);
+    expect(isBootstrapEmail("tito@example.test", {})).toBe(false);
   });
 });
 
@@ -46,7 +46,7 @@ describe("ensureBootstrapUser", () => {
     const { admin, createUser } = fakeAdmin();
     expect(await ensureBootstrapUser(ENV, admin)).toEqual({ status: "created" });
     expect(createUser).toHaveBeenCalledWith({
-      email: "tony@example.test",
+      email: "tito@example.test",
       password: "first-run-code-4821",
       email_confirm: true,
       app_metadata: { r2y_founder: true, r2y_role: "sposo" },
@@ -106,7 +106,7 @@ describe("ensureBootstrapUser", () => {
   it("a code that contains the email's local part is refused", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { admin, createUser } = fakeAdmin();
-    const env = { ...ENV, R2Y_BOOTSTRAP_ACCESS_CODE: "tony-secret-9981" };
+    const env = { ...ENV, R2Y_BOOTSTRAP_ACCESS_CODE: "tito-secret-9981" };
     expect(await ensureBootstrapUser(env, admin)).toEqual({ status: "invalid-config" });
     expect(createUser).not.toHaveBeenCalled();
   });
@@ -114,7 +114,7 @@ describe("ensureBootstrapUser", () => {
   it("the example code of .env.example passes the policy", async () => {
     const { admin } = fakeAdmin();
     const env = {
-      R2Y_BOOTSTRAP_EMAIL: "tony@example.test",
+      R2Y_BOOTSTRAP_EMAIL: "tito@example.test",
       R2Y_BOOTSTRAP_ACCESS_CODE: "local-demo-code-2026",
       R2Y_BOOTSTRAP_ROLE: "sposo",
     };

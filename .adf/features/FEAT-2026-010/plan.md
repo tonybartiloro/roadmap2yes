@@ -279,3 +279,17 @@ La PR porta `e2e-full`. Niente screenshot di riferimento.
 | 2026-12-08 | Round F2: AC28/BR15/BR16 tracciate; P10 sovrapposizioni; lettura a 3 livelli e regola delle colonne nuove; proxy `sala`/`sposi` e contratto `old-client`; admin idempotenti con i casi di QA-6; churn assegnato a T6 con `SPOUSES`; contrasto dei token; test deterministico al posto di quello a tempo; axe nei 12 temi anche su pannello e Cambia posto; DES-25-33 e PO-2-6 nei task; T4-T17 rinumerati | QA-1-19, DES-25-33, PO-1-6 | — (Gate B) |
 
 ## Outcome
+- **Consegnata in produzione il 2026-12-09:** PR #15, squash `b7a255f`. `migrate.yml` è verde: ha applicato `20261208100000_sala_posti.sql` e `20261208200000_sposi_testimoni.sql` in produzione. Vercel è READY (`dpl_ESFrN68wXkWuemZgVwP1mVPqjm7m`).
+- **Controlli post-deploy:**
+  - **72-73:** le pagine anonime `/`, `/invitati`, `/invitati?vista=sala` e `/guida/sala-e-posti` rimandano a `/accesso`; le intestazioni di sicurezza sono invariate.
+  - **74:** nei log di produzione non ci sono errori né avvisi nei 30 minuti dopo il deploy.
+  - **75:** 1 matrimonio, 1 tavolo degli sposi, nessuna persona seduta senza posto.
+  - **76-81:** sono controlli dall'app con l'accesso della coppia, lasciati allo sviluppatore.
+- **Una tantum T16:** eseguita in produzione con l'ok esplicito dello sviluppatore. Tutti i 7 controlli sono passati: 2 sposi A/B ai posti 1-2, risposte `yes`, nessun link, totale delle persone invariato. I due sposi sono usciti dal loro gruppo, come prevede `admin_mark_spouse`. I valori `previous` per l'annullamento sono salvati fuori dal repo.
+- **CI:** verde al primo giro, con `e2e-full` e `e2e-mobile`.
+- **Prove:** pgTAP 3319, integrazione 1260, e2e 554 più il blocco seriale di scala, Sala e2e 21/21. Review code-1..5, security-1..2, qa-1..2, design-1..2.
+- **Follow-up:**
+  - circa 45 file di test vecchi con i nomi veri della coppia (CHANGE successiva);
+  - l'audit di `wedding_partners` con nomi ed email (SEC-11);
+  - l'e2e "500 invitati" che risente del carico;
+  - `brief.md` oltre la lunghezza obiettivo.

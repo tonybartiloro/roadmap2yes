@@ -8,7 +8,7 @@ import {
 } from "./access-code";
 import { WEAK_CODES_SET } from "@/content/weak-codes";
 
-const subject = { email: "tony.rossi@example.test", firstName: "Tony", lastName: "Rossi" };
+const subject = { email: "tito.rossi@example.test", firstName: "Tito", lastName: "Rossi" };
 const errorOf = (code: string, s: AccessCodeSubject = subject) => {
   const r = validateAccessCode(code, s);
   return r.ok ? null : r.code;
@@ -61,23 +61,23 @@ describe("validateAccessCode (BR20, D49)", () => {
 
   it("rejects codes containing the email local part, first or last name", () => {
     const p = { ok: false, code: "personal" };
-    expect(validateAccessCode("xx-TonyRossi-77", subject)).toMatchObject(p);
-    expect(validateAccessCode("fiore9tony9fiore", subject)).toMatchObject(p);
+    expect(validateAccessCode("xx-TitoRossi-77", subject)).toMatchObject(p);
+    expect(validateAccessCode("fiore9tito9fiore", subject)).toMatchObject(p);
     expect(validateAccessCode("cavallo4rossi4", subject)).toMatchObject(p);
     expect(
-      validateAccessCode("zz1tonyrossizz", { email: "tony.rossi@example.test" }),
+      validateAccessCode("zz1titorossizz", { email: "tito.rossi@example.test" }),
     ).toMatchObject(p);
     expect(
-      validateAccessCode("zz1tonyrossizz", { email: "tony.rossi@example.test" }),
+      validateAccessCode("zz1titorossizz", { email: "tito.rossi@example.test" }),
     ).toMatchObject(p);
-    expect(validateAccessCode("nome-Jessica-9", { firstName: "Jéssica" })).toMatchObject(p);
+    expect(validateAccessCode("nome-Jolanda-9", { firstName: "Jólanda" })).toMatchObject(p);
     expect(ACCESS_CODE_ERRORS.personal).toBe(
       "Il codice non deve contenere l'email, il nome o il cognome.",
     );
   });
 
   it("is separator-insensitive for the personal-data check", () => {
-    expect(validateAccessCode("tony-rossi-4821", subject)).toMatchObject({ code: "personal" });
+    expect(validateAccessCode("tito-rossi-4821", subject)).toMatchObject({ code: "personal" });
     expect(validateAccessCode("t-o-n-y-r-o-s-s-i-9", subject)).toMatchObject({ code: "personal" });
   });
 

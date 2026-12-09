@@ -188,7 +188,7 @@ test("Impostazioni: a new rite proposes suggestions and changes nothing by itsel
 test("Profili: either partner edits both names; no date of birth anywhere (AC46)", async ({
   page,
 }) => {
-  const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ names: { a: "Tito", b: "Jolanda" } });
   await loginAs(page, w.partnerB!.user, uniqueIp());
   await page.goto("/altro/profili");
   expect(await page.getByLabel(/nascita|compleanno|birth/i).count()).toBe(0);
@@ -218,7 +218,7 @@ test("offline: the banner appears and what was typed survives a reload once back
   page,
   context,
 }) => {
-  const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ names: { a: "Tito", b: "Jolanda" } });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro/profili");
   const lastName = page.getByTestId("profile-me-form").getByLabel("Cognome");

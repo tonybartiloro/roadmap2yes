@@ -88,11 +88,11 @@ describe("Scelte data layer", () => {
     partnerB = await addPartnerB(wedding);
     await wedding.founderClient
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", wedding.founder.id);
     await serviceClient()
       .from("wedding_partners")
-      .update({ first_name: "Jessica" })
+      .update({ first_name: "Jolanda" })
       .eq("user_id", partnerB.user.id);
 
     const done = await wedding.founderClient.rpc("complete_onboarding", {
@@ -126,8 +126,8 @@ describe("Scelte data layer", () => {
       status: "provisional",
       source: "automatic",
     });
-    expect(view.partnerName).toBe("Jessica");
-    expect(view.meName).toBe("Tony");
+    expect(view.partnerName).toBe("Jolanda");
+    expect(view.meName).toBe("Tito");
   });
 
   it("adds a location, and a date linked to it (AC60); the link shows by name", async () => {
@@ -197,8 +197,8 @@ describe("Scelte data layer", () => {
 
     const seenByB = (await detail("date", "b")).options.find((o) => o.id === aId)!;
     expect(seenByB.reactions.map((r) => [r.name, r.reaction, r.mine]).sort()).toEqual([
-      ["Jessica", "doubt", true],
-      ["Tony", "doubt", false],
+      ["Jolanda", "doubt", true],
+      ["Tito", "doubt", false],
     ]);
     expect(
       (
@@ -209,7 +209,7 @@ describe("Scelte data layer", () => {
       ).ok,
     ).toBe(true);
     const after = (await detail("date", "b")).options.find((o) => o.id === aId)!;
-    expect(after.reactions.map((r) => r.name)).toEqual(["Jessica"]);
+    expect(after.reactions.map((r) => r.name)).toEqual(["Jolanda"]);
     // a reaction does not change the decision
     expect((await detail("date")).status).toBe("open");
   });
@@ -231,7 +231,7 @@ describe("Scelte data layer", () => {
     expect(stale).toMatchObject({
       ok: false,
       code: "conflict",
-      conflict: { changedByName: "Tony" },
+      conflict: { changedByName: "Tito" },
     });
     if (!stale.ok && "conflict" in stale) {
       expect(stale.conflict.current).toMatchObject({ comune: "Pisa" });
@@ -257,9 +257,9 @@ describe("Scelte data layer", () => {
       data: { optionId: bId, status: "provisional", source: "manual", referenceDate: "2028-05-01" },
     });
     let view = await detail("date");
-    expect(view.reference).toMatchObject({ optionId: bId, source: "manual", setByName: "Tony" });
+    expect(view.reference).toMatchObject({ optionId: bId, source: "manual", setByName: "Tito" });
     expect(view.manualReferenceId).toBe(bId);
-    expect(view.events.at(-1)).toMatchObject({ kind: "reference_set", actorName: "Tony" });
+    expect(view.events.at(-1)).toMatchObject({ kind: "reference_set", actorName: "Tito" });
 
     const auto = await setReference(wedding.founderClient, null);
     expect(auto).toMatchObject({ ok: true, data: { source: "automatic" } });
@@ -300,7 +300,7 @@ describe("Scelte data layer", () => {
       expectedVersion: view.version + 5,
     });
     expect(result).toMatchObject({ ok: false, code: "version_conflict" });
-    if (!result.ok) expect(result.message).toMatch(/^Jessica /);
+    if (!result.ok) expect(result.message).toMatch(/^Jolanda /);
   });
 
   it("chooses the period with an exact day: it becomes a fixed date, the history keeps the period (D33)", async () => {
@@ -315,7 +315,7 @@ describe("Scelte data layer", () => {
 
     const taken = await detail("date");
     expect(taken.state).toBe("taken");
-    expect(taken.chosenByName).toBe("Tony");
+    expect(taken.chosenByName).toBe("Tito");
     expect(taken.reference).toMatchObject({
       optionId: bId,
       status: "definitive",
@@ -412,7 +412,7 @@ describe("Scelte data layer", () => {
     const event = reopened.events.at(-1)!;
     expect(event).toMatchObject({
       kind: "reopened",
-      actorName: "Jessica",
+      actorName: "Jolanda",
       reason: "La location non è libera",
     });
     expect(
@@ -439,7 +439,7 @@ describe("Scelte data layer", () => {
     expect(after.events.at(-1)).toMatchObject({
       kind: "note",
       reason: "Chiamare lunedì",
-      actorName: "Tony",
+      actorName: "Tito",
     });
   });
 
@@ -579,7 +579,7 @@ describe("Scelte data layer", () => {
         .from("location_estimates")
         .insert({ wedding_id: (await detail("location")).weddingId, source: "guest_list" });
       expect(error).toBeNull();
-      expect((await detail("location")).locationCosts?.estimateWriterName).toBe("Jessica");
+      expect((await detail("location")).locationCosts?.estimateWriterName).toBe("Jolanda");
     });
 
     it("a malformed cost_items that skips the form is a readable CHECK error, not an unknown one", async () => {

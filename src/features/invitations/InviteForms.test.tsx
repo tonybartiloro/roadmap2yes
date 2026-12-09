@@ -38,10 +38,10 @@ function renderAll() {
       <CreateWithCodeForm defaults={defaults} />
       <InviteByEmailForm defaults={defaults} />
       <ResendForm invitationId="00000000-0000-4000-8000-000000000001" />
-      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jessica" />
+      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jolanda" />
       <ChangePendingEmailForm currentEmail="b@example.test" />
       <TemporaryCodeForm
-        partnerName="Jessica"
+        partnerName="Jolanda"
         subject={{ email: "b@example.test", firstName: null, lastName: null }}
       />
     </div>,
@@ -71,7 +71,7 @@ describe("Altro > Invito ids and accessible names (code-16 REV-2)", () => {
 describe("revoke confirmation (QA-1)", () => {
   it("'Sì, revoca' really submits the form with the invitation id, then the dialog closes", async () => {
     render(
-      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jessica" />,
+      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jolanda" />,
     );
     const user = userEvent.setup();
     await user.click(screen.getByTestId("revoke-open"));
@@ -85,7 +85,7 @@ describe("revoke confirmation (QA-1)", () => {
   it("'No, lascia stare' sends nothing", async () => {
     revokeSpy.mockClear();
     render(
-      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jessica" />,
+      <RevokeForm invitationId="00000000-0000-4000-8000-000000000001" partnerName="Jolanda" />,
     );
     const user = userEvent.setup();
     await user.click(screen.getByTestId("revoke-open"));

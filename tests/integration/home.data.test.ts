@@ -58,11 +58,11 @@ describe("Home (T14) on the local stack", () => {
     b = partnerB.client;
     await a
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", wedding.founder.id);
     await serviceClient()
       .from("wedding_partners")
-      .update({ first_name: "Jessica" })
+      .update({ first_name: "Jolanda" })
       .eq("user_id", partnerB.user.id);
 
     const done = await a.rpc("complete_onboarding", {
@@ -137,7 +137,7 @@ describe("Home (T14) on the local stack", () => {
   it("first visit of the founder: countdown, 'Prossimo passo' in AC27 order, payments, no news (AC26, AC27)", async () => {
     const home = await loadA();
     if (!home) throw new Error("no home");
-    expect(home).toMatchObject({ mySlot: "A", myName: "Tony", partnerName: "Jessica" });
+    expect(home).toMatchObject({ mySlot: "A", myName: "Tito", partnerName: "Jolanda" });
 
     expect(home.reference).toMatchObject({
       ok: true,
@@ -181,7 +181,7 @@ describe("Home (T14) on the local stack", () => {
   it("the second partner's first visit shows the welcome card until 'Ho capito' (DES-20)", async () => {
     const first = await loadB();
     if (!first) throw new Error("no home");
-    expect(first).toMatchObject({ mySlot: "B", myName: "Jessica", partnerName: "Tony" });
+    expect(first).toMatchObject({ mySlot: "B", myName: "Jolanda", partnerName: "Tito" });
     expect(first.visit).toMatchObject({ previousSeenAt: null, welcomeDismissedAt: null });
     expect(showWelcome(first.visit, first.mySlot)).toBe(true);
     // B's own list: the shared and B's tasks, not A's.
@@ -196,7 +196,7 @@ describe("Home (T14) on the local stack", () => {
   });
 
   it("'Novità' list the partner's changes since the previous session, never your own (AC41)", async () => {
-    // Tony does things after Jessica's first visit.
+    // Tito does things after Jolanda's first visit.
     const loc = await addOption(a, {
       decisionId: locationDecisionId,
       option: {
@@ -222,17 +222,17 @@ describe("Home (T14) on the local stack", () => {
       .from("tasks")
       .insert({ wedding_id: wedding.weddingId, title: "Scegliere le fedi" });
     expect(task.error).toBeNull();
-    // Jessica does one too: it must not show up for her.
+    // Jolanda does one too: it must not show up for her.
     await b.from("tasks").insert({ wedding_id: wedding.weddingId, title: "Provare l'abito" });
 
     const back = await loadB(Date.now() + 2 * HOUR);
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
     const texts = back.news.data.map((n) => n.text);
-    expect(texts).toContain("Tony ha scelto la location");
-    expect(texts).toContain("Tony ha aggiunto un'opzione: Mamma Rosa");
-    expect(texts).toContain("Tony ha aggiunto il compito «Scegliere le fedi»");
+    expect(texts).toContain("Tito ha scelto la location");
+    expect(texts).toContain("Tito ha aggiunto un'opzione: Mamma Rosa");
+    expect(texts).toContain("Tito ha aggiunto il compito «Scegliere le fedi»");
     expect(texts.join("|")).not.toContain("Provare l'abito");
-    expect(texts.every((t) => t.startsWith("Tony "))).toBe(true);
+    expect(texts.every((t) => t.startsWith("Tito "))).toBe(true);
 
     // Reload (same session): the same news, not an empty list.
     const reload = await loadB();
@@ -316,17 +316,17 @@ describe("Home (T14) on the local stack", () => {
       loadHomeData(asB, second.user.id, { today: TODAY, ...(nowMs ? { nowMs } : {}) });
     await serviceClient()
       .from("wedding_partners")
-      .update({ first_name: "Jessica" })
+      .update({ first_name: "Jolanda" })
       .eq("user_id", second.user.id);
     await asA
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", other.founder.id);
 
     await loadOther(); // first visit of B
     const one = await asA
       .from("tasks")
-      .insert({ wedding_id: other.weddingId, title: "Compito di Tony" });
+      .insert({ wedding_id: other.weddingId, title: "Compito di Tito" });
     expect(one.error).toBeNull();
     // 250 newer rows of the viewer's own, more than the fetch window.
     const own = Array.from({ length: 250 }, (_, i) => ({
@@ -339,7 +339,7 @@ describe("Home (T14) on the local stack", () => {
     const back = await loadOther(Date.now() + 2 * HOUR);
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
     expect(back.news.data.map((n) => n.text)).toEqual([
-      "Tony ha aggiunto il compito «Compito di Tony»",
+      "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
   });
 
@@ -418,18 +418,18 @@ describe("Home (T14) on the local stack", () => {
       loadHomeData(second.client, second.user.id, { today: TODAY, ...(nowMs ? { nowMs } : {}) });
     await serviceClient()
       .from("wedding_partners")
-      .update({ first_name: "Jessica" })
+      .update({ first_name: "Jolanda" })
       .eq("user_id", second.user.id);
     await asA
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", other.founder.id);
     await loadOther(); // first visit of B: what follows is "news" for B
 
-    // Tony does one thing the Home reports, then the whole RSVP life: link, answers, revoke, new link.
+    // Tito does one thing the Home reports, then the whole RSVP life: link, answers, revoke, new link.
     const task = await asA
       .from("tasks")
-      .insert({ wedding_id: other.weddingId, title: "Compito di Tony" });
+      .insert({ wedding_id: other.weddingId, title: "Compito di Tito" });
     expect(task.error).toBeNull();
     const group = await newGroup(other, "Famiglia Segreta");
     const ada = await newPerson(other, "Ada", group);
@@ -447,7 +447,7 @@ describe("Home (T14) on the local stack", () => {
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
     const shown = JSON.stringify(back.news.data);
     expect(back.news.data.map((n) => n.text)).toEqual([
-      "Tony ha aggiunto il compito «Compito di Tony»",
+      "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
     for (const word of [
       "rsvp",
@@ -483,17 +483,17 @@ describe("Home (T14) on the local stack", () => {
       loadHomeData(second.client, second.user.id, { today: TODAY, ...(nowMs ? { nowMs } : {}) });
     await serviceClient()
       .from("wedding_partners")
-      .update({ first_name: "Jessica" })
+      .update({ first_name: "Jolanda" })
       .eq("user_id", second.user.id);
     await asA
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", other.founder.id);
     await loadOther();
 
     const task = await asA
       .from("tasks")
-      .insert({ wedding_id: other.weddingId, title: "Compito di Tony" });
+      .insert({ wedding_id: other.weddingId, title: "Compito di Tito" });
     expect(task.error).toBeNull();
     const group = await newGroup(other, "Famiglia Riservata");
     const eva = await newPerson(other, "Eva", group);
@@ -524,7 +524,7 @@ describe("Home (T14) on the local stack", () => {
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
     const shown = JSON.stringify(back.news.data);
     expect(back.news.data.map((n) => n.text)).toEqual([
-      "Tony ha aggiunto il compito «Compito di Tony»",
+      "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
     for (const word of ["rsvp", "Famiglia Riservata", "Eva", "Ugo", "sesamo", "vegan", "scadenza"]) {
       expect(shown.toLowerCase(), word).not.toContain(word.toLowerCase());

@@ -29,7 +29,7 @@ test.describe.configure({ timeout: 60_000 });
 async function createPartnerWithCode(
   page: Page,
   email: string,
-  names = { first: "Jessica", last: "Rossi" },
+  names = { first: "Jolanda", last: "Rossi" },
 ): Promise<string> {
   await page.goto("/altro/invito");
   const form = page.getByTestId("create-with-code-form");
@@ -52,7 +52,7 @@ test.describe("partner with an initial code", () => {
   }, testInfo) => {
     const { wedding, weddingId } = await seedWedding({ withPartnerB: false });
     await loginAs(page, wedding.founder, uniqueIp());
-    const email = uniqueEmail("jessica");
+    const email = uniqueEmail("jolanda");
     const code = await createPartnerWithCode(page, email);
 
     // the code is never shown again, and the invitation is "In attesa"
@@ -65,7 +65,7 @@ test.describe("partner with an initial code", () => {
     const landing = await loginAs(b.page, { email, code }, uniqueIp());
     expect(landing).toBe("/");
     await expect(
-      b.page.getByRole("heading", { name: "Ciao Jessica, ti stavamo aspettando" }),
+      b.page.getByRole("heading", { name: "Ciao Jolanda, ti stavamo aspettando" }),
     ).toBeVisible();
     const members = await serviceClient()
       .from("memberships")
@@ -245,7 +245,7 @@ test.describe("email rules (AC58)", () => {
     await b.page.goto("/altro/account");
     const form = b.page.getByTestId("change-email-form");
     await expect(b.page.getByTestId("email-is-login")).toContainText(newEmail);
-    const mine = uniqueEmail("jessica.new");
+    const mine = uniqueEmail("jolanda.new");
 
     await form.locator("#new-email").fill(mine);
     await form.locator("#new-email-confirm").fill(uniqueEmail("typo"));

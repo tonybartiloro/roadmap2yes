@@ -15,8 +15,8 @@ import {
 const input: ExportInput = {
   wedding: { id: "w1", rite: "civile", birth_date: "1990-01-01" },
   partners: [
-    { slot: "A", first_name: "Tony", birthDate: "1990-01-01", email: "tony@example.test" },
-    { slot: "B", first_name: "Jessica", user_id: "u2" },
+    { slot: "A", first_name: "Tito", birthDate: "1990-01-01", email: "tito@example.test" },
+    { slot: "B", first_name: "Jolanda", user_id: "u2" },
   ],
   decisions: [{ id: "d1", key: "location" }],
   decisionOptions: [
@@ -489,7 +489,7 @@ describe("guests CSV of the full export, read back by the import (AC21, REV-38)"
   it("a partner without a first name: the side comes back as the same A/B", () => {
     const { guestsCsv, sides } = roundTrip([
       { slot: "A", first_name: null, label: null },
-      { slot: "B", first_name: "Jessica" },
+      { slot: "B", first_name: "Jolanda" },
     ]);
     expect(guestsCsv).not.toContain("Partner A"); // never the fallback text
     expect(sides).toEqual(["A", "B", "both", null]);
@@ -567,7 +567,7 @@ describe("guests in the export (AC21, AC22)", () => {
     // Bruno is in a deleted group: written without group; Eliminato is not there at all
     // the leading + of the phone is neutralised like any formula start (the import removes it)
     expect(lines[1]).toBe(
-      "Anna;Prova;adulto;Tony;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd",
+      "Anna;Prova;adulto;Tito;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd",
     );
     expect(lines[2]).toBe("Bruno;;bambino;entrambi;;;;");
     expect(lines).toHaveLength(4);

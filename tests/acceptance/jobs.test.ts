@@ -128,7 +128,7 @@ describe("reminders reach the mailbox once (AC50, AC52, AC53, AC61)", () => {
   it("one grouped mail per partner: 7-day and today blocks, no done/deleted/switched-off task, unsubscribe link and one-click headers", async () => {
     const w = await createWedding();
     const b = await addPartnerB(w);
-    await w.founderClient.from("wedding_partners").update({ first_name: "Tony" }).eq("slot", "A");
+    await w.founderClient.from("wedding_partners").update({ first_name: "Tito" }).eq("slot", "A");
     await task(w, "Prenotare la sala prove", plus(7));
     await task(w, "Ritirare le bomboniere", plus(0));
     await task(w, "Solo per lei", plus(0), { assignee: "B" });

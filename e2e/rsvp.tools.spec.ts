@@ -40,7 +40,7 @@ import {
 test.describe.configure({ timeout: 120_000 });
 
 const start = (): Promise<SeededWedding> =>
-  seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
 const open = async (page: Page, w: SeededWedding) => {
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -290,8 +290,8 @@ test("filters 'Risposte': presence, preferences and link, with 'Mostra N', chips
   ).toBeVisible();
   await expect(row(page, "Libera Uno")).toBeVisible();
   await expect(row(page, "Libero Due")).toBeVisible();
-  await expect(row(page, "Tony")).toBeVisible();
-  await expect(row(page, "Jessica")).toBeVisible();
+  await expect(row(page, "Tito")).toBeVisible();
+  await expect(row(page, "Jolanda")).toBeVisible();
 
   await openFilters(page);
   await dialog(page).getByRole("button", { name: "Azzera filtri" }).click();

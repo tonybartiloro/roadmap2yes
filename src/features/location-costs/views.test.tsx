@@ -56,7 +56,7 @@ import type { EstimateContext } from "./types";
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
-const NAMES = { partnerName: "Jessica", meName: "Tony" };
+const NAMES = { partnerName: "Jolanda", meName: "Tito" };
 const ZERO = { adult: 0, child: 0, infant: 0 };
 const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
 const adults = (euro: number): PerPersonPrices => ({
@@ -295,7 +295,7 @@ describe("EstimateSummary states", () => {
         items={[]}
         context={ctx({ setting })}
         {...NAMES}
-        writerName="Tony"
+        writerName="Tito"
       />,
     );
     rerender(
@@ -304,12 +304,12 @@ describe("EstimateSummary states", () => {
         items={[]}
         context={ctx({ setting })}
         {...NAMES}
-        writerName="Jessica"
+        writerName="Jolanda"
       />,
     );
     return userEvent.click(screen.getByRole("button", { name: /Cambia/ })).then(async () => {
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByText("Cambiato da Jessica")).toBeTruthy();
+      expect(within(dialog).getByText("Cambiato da Jolanda")).toBeTruthy();
     });
   });
 
@@ -385,7 +385,7 @@ describe("GuestCountDialog through 'Cambia'", () => {
       within(dialog).getByText("Chi ha detto sì (40 adulti, 0 bambini, 0 neonati)"),
     ).toBeTruthy();
     expect(within(dialog).getByText("Scrivo io i numeri")).toBeTruthy();
-    expect(within(dialog).getByText("Vale per tutte le location e per Jessica.")).toBeTruthy();
+    expect(within(dialog).getByText("Vale per tutte le location e per Jolanda.")).toBeTruthy();
   });
 
   it("shows 'Cambiato da {nome}'", async () => {
@@ -396,8 +396,8 @@ describe("GuestCountDialog through 'Cambia'", () => {
       manualInfants: null,
       updatedBy: "u",
     };
-    const { dialog } = await openDialog(ctx({ setting }), "Jessica");
-    expect(within(dialog).getByText("Cambiato da Jessica")).toBeTruthy();
+    const { dialog } = await openDialog(ctx({ setting }), "Jolanda");
+    expect(within(dialog).getByText("Cambiato da Jolanda")).toBeTruthy();
     expect(within(dialog).queryByText(/\(predefinita\)/)).toBeNull();
   });
 
@@ -754,10 +754,10 @@ describe("DecisionDetail wired with location costs", () => {
         context: ctx({ setting }),
         links: [],
         categories: [],
-        estimateWriterName: "Jessica",
+        estimateWriterName: "Jolanda",
       },
-      partnerName: "Jessica",
-      meName: "Tony",
+      partnerName: "Jolanda",
+      meName: "Tito",
     };
   }
 
@@ -771,7 +771,7 @@ describe("DecisionDetail wired with location costs", () => {
     const empty = screen.getByTestId("option-b");
     // "Cambiato da" reaches the card's dialog
     await userEvent.click(within(card).getByRole("button", { name: /Cambia/ }));
-    expect(within(await screen.findByRole("dialog")).getByText("Cambiato da Jessica")).toBeTruthy();
+    expect(within(await screen.findByRole("dialog")).getByText("Cambiato da Jolanda")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
     await userEvent.click(within(empty).getByRole("button", { name: "Aggiungi i costi" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();

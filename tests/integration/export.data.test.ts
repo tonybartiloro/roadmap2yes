@@ -39,7 +39,7 @@ describe("Esportazione (T15) on the local stack", () => {
 
     await a
       .from("wedding_partners")
-      .update({ first_name: "Tony" })
+      .update({ first_name: "Tito" })
       .eq("user_id", wedding.founder.id);
     const done = await a.rpc("complete_onboarding", {
       p_scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "3 settembre 2027" }],
@@ -129,7 +129,7 @@ describe("Esportazione (T15) on the local stack", () => {
     expect(input.partners).toHaveLength(2);
     expect(input.tasks.map((t) => t.title).sort()).toContain("Chiamare il comune");
     expect(input.tasks.find((t) => t.title === "Compito eliminato")?.deleted).toBe(true);
-    expect(input.tasks.find((t) => t.title === "Chiamare il comune")?.assigneeLabel).toBe("Tony");
+    expect(input.tasks.find((t) => t.title === "Chiamare il comune")?.assigneeLabel).toBe("Tito");
     expect(input.decisions.length).toBeGreaterThan(0);
     expect(input.decisionEvents.length).toBeGreaterThan(0);
     expect(input.budgetVersions).toHaveLength(1);
@@ -179,7 +179,7 @@ describe("Esportazione (T15) on the local stack", () => {
     const doc = JSON.parse(result.bundle.json) as {
       decisionEvents: { actor: { slot: string; name: string } | null }[];
     };
-    expect(doc.decisionEvents.some((e) => e.actor?.slot === "A" && e.actor.name === "Tony")).toBe(
+    expect(doc.decisionEvents.some((e) => e.actor?.slot === "A" && e.actor.name === "Tito")).toBe(
       true,
     );
   });

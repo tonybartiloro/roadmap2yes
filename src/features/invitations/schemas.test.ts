@@ -25,8 +25,8 @@ describe("partner schemas: optional names", () => {
   });
 
   it("a real name is trimmed; a too-long one is rejected on ITS field, not on the email", () => {
-    expect(partnerSchema.parse({ email: "b@example.test", firstName: " Jessica " }).firstName).toBe(
-      "Jessica",
+    expect(partnerSchema.parse({ email: "b@example.test", firstName: " Jolanda " }).firstName).toBe(
+      "Jolanda",
     );
     const bad = partnerSchema.safeParse({ email: "b@example.test", label: "x".repeat(41) });
     expect(bad.success ? null : bad.error.issues[0]?.path[0]).toBe("label");

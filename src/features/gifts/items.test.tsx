@@ -303,7 +303,7 @@ describe("AC11 edit conflict", () => {
           promise: "by:Anna",
           version: 2,
         },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: "2026-12-05T10:00:00Z",
       },
     });

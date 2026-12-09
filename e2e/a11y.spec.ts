@@ -88,7 +88,7 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
     await expect(page.getByTestId("onboarding-title")).toBeVisible();
     let findings = await axeFindings(page);
     expect(findings, `step 1\n${describeFindings(findings)}`).toEqual([]);
-    await page.locator("#you-first-name").fill("Tony");
+    await page.locator("#you-first-name").fill("Tito");
     await page.getByTestId("step-continue").click();
     await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Passo 2 di 8");
     await expect(page.getByTestId("onboarding-title")).toContainText("partner");
@@ -203,7 +203,7 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
       for (const theme of ["giardino", "velluto"]) {
         const w = await seedWedding({
           templateTasks: false,
-          names: { a: "Tony", b: "Jessica" },
+          names: { a: "Tito", b: "Jolanda" },
           scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
         });
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
@@ -270,7 +270,7 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
     test(`${scheme}: Presenze, Riepilogo alimentare, filters, queue (default theme and Velluto)`, async ({
       page,
     }) => {
-      const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
       const d = await seedRsvpTools(w);
       await seedQueueRecipients(w, { missing: true });
       await loginAs(page, w.wedding.founder, uniqueIp());
@@ -336,7 +336,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
     }) => {
       const w = await seedWedding({
         templateTasks: false,
-        names: { a: "Tony", b: "Jessica" },
+        names: { a: "Tito", b: "Jolanda" },
         scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
       });
       const t = await seedCoupleTools(w);
@@ -414,7 +414,7 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
     test(`${scheme}: sheet, card, comparison, dialogs, Budget notice (default theme and Velluto)`, async ({
       page,
     }) => {
-      const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
       await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
       const rosa = await addLocation(w, "Villa Rosa", {
         comune: "Siena",

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { buildNews, formatShortDate, type NewsInput } from ".";
 
 const people = [
-  { userId: "tony", firstName: "Tony" },
-  { userId: "jess", firstName: "Jessica" },
+  { userId: "tito", firstName: "Tito" },
+  { userId: "jola", firstName: "Jolanda" },
 ];
-const base: NewsInput = { viewerId: "tony", since: "2026-11-20T10:00:00Z", people };
+const base: NewsInput = { viewerId: "tito", since: "2026-11-20T10:00:00Z", people };
 const texts = (input: Partial<NewsInput>) => buildNews({ ...base, ...input }).map((n) => n.text);
 
 describe("news (AC41, plan §9)", () => {
@@ -18,7 +18,7 @@ describe("news (AC41, plan §9)", () => {
             id: 1,
             at: "2026-11-21T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
         ],
@@ -34,21 +34,21 @@ describe("news (AC41, plan §9)", () => {
             id: 1,
             at: "2026-11-21T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
           {
             id: 2,
             at: "2026-11-22T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "date",
           },
           {
             id: 3,
             at: "2026-11-22T11:00:00Z",
             kind: "option_added",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
             optionTitle: "Villa Rossi",
           },
@@ -56,15 +56,15 @@ describe("news (AC41, plan §9)", () => {
             id: 4,
             at: "2026-11-22T12:00:00Z",
             kind: "note",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
         ],
       }),
     ).toEqual([
-      "Jessica ha aggiunto un'opzione: Villa Rossi",
-      "Jessica ha scelto la data",
-      "Jessica ha scelto la location",
+      "Jolanda ha aggiunto un'opzione: Villa Rossi",
+      "Jolanda ha scelto la data",
+      "Jolanda ha scelto la location",
     ]);
   });
 
@@ -76,21 +76,21 @@ describe("news (AC41, plan §9)", () => {
             id: 1,
             at: "2026-11-19T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
           {
             id: 2,
             at: "2026-11-20T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
           {
             id: 3,
             at: "2026-11-21T10:00:00Z",
             kind: "chosen",
-            actorId: "tony",
+            actorId: "tito",
             decisionKey: "date",
           },
         ],
@@ -104,7 +104,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 1,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "weddings",
         op: "UPDATE",
         oldData: { applied_reference_date: "2027-09-03" },
@@ -113,7 +113,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 2,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "weddings",
         op: "UPDATE",
         oldData: { applied_reference_date: "2027-09-03", rite: "a" },
@@ -122,7 +122,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 3,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "tasks",
         op: "UPDATE",
         oldData: { status: "todo", title: "Fotografo" },
@@ -131,7 +131,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 4,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "tasks",
         op: "INSERT",
         newData: { title: "Fedi", source: "user" },
@@ -139,7 +139,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 5,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "tasks",
         op: "INSERT",
         newData: { title: "Template", source: "template" },
@@ -147,7 +147,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 6,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "budget_versions",
         op: "INSERT",
         newData: { total_cents: 3_000_000 },
@@ -155,7 +155,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 7,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "payments",
         op: "UPDATE",
         oldData: { paid: false },
@@ -164,7 +164,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 8,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "invitations",
         op: "UPDATE",
         oldData: {},
@@ -173,7 +173,7 @@ describe("news (AC41, plan §9)", () => {
       {
         id: 9,
         at,
-        actorId: "jess",
+        actorId: "jola",
         tableName: "weddings",
         op: "UPDATE",
         oldData: { applied_reference_date: "2027-09-03" },
@@ -181,10 +181,10 @@ describe("news (AC41, plan §9)", () => {
       },
     ] as const;
     expect(texts({ audit })).toEqual([
-      "Jessica ha completato «Fotografo»",
-      "Jessica ha aggiunto il compito «Fedi»",
-      "Jessica ha impostato il budget a € 30.000",
-      "Jessica ha segnato un pagamento come pagato",
+      "Jolanda ha completato «Fotografo»",
+      "Jolanda ha aggiunto il compito «Fedi»",
+      "Jolanda ha impostato il budget a € 30.000",
+      "Jolanda ha segnato un pagamento come pagato",
     ]);
   });
 
@@ -196,7 +196,7 @@ describe("news (AC41, plan §9)", () => {
         {
           id: 1,
           at,
-          actorId: "jess",
+          actorId: "jola",
           tableName: "weddings",
           op: "UPDATE",
           oldData: { applied_reference_date: "2027-09-03" },
@@ -208,14 +208,14 @@ describe("news (AC41, plan §9)", () => {
           id: 1,
           at,
           kind: "reference_set",
-          actorId: "jess",
+          actorId: "jola",
           decisionKey: "date",
           referenceDate: "2027-03-12",
         },
       ],
     });
     expect(items.map((i) => i.text)).toEqual([
-      "Jessica ha impostato il 12 mar 2027 come riferimento per le scadenze",
+      "Jolanda ha impostato il 12 mar 2027 come riferimento per le scadenze",
     ]);
   });
 
@@ -253,50 +253,50 @@ describe("news (AC41, plan §9)", () => {
     expect(
       texts({
         accountEvents: [
-          { id: 1, at, kind: "temp_code_set", actorId: "jess", targetUserId: "tony" },
+          { id: 1, at, kind: "temp_code_set", actorId: "jola", targetUserId: "tito" },
           {
             id: 2,
             at: "2026-11-21T11:00:00Z",
             kind: "email_changed",
-            actorId: "jess",
+            actorId: "jola",
             targetUserId: null,
           },
           {
             id: 3,
             at: "2026-11-21T12:00:00Z",
             kind: "code_changed",
-            actorId: "jess",
+            actorId: "jola",
             targetUserId: null,
           },
           {
             id: 4,
             at: "2026-11-21T13:00:00Z",
             kind: "invite_revoked",
-            actorId: "jess",
+            actorId: "jola",
             targetUserId: null,
           },
           {
             id: 5,
             at: "2026-11-21T14:00:00Z",
             kind: "partner_account_created",
-            actorId: "jess",
-            targetUserId: "tony",
+            actorId: "jola",
+            targetUserId: "tito",
           },
           {
             id: 6,
             at: "2026-11-21T15:00:00Z",
             kind: "temp_code_set",
-            actorId: "tony",
-            targetUserId: "jess",
+            actorId: "tito",
+            targetUserId: "jola",
           },
         ],
       }),
     ).toEqual([
-      "Jessica ha creato il tuo accesso",
-      "Jessica ha annullato l'invito",
-      "Jessica ha cambiato il proprio codice d'accesso",
-      "Jessica ha cambiato la propria email di accesso",
-      "Jessica ha impostato un codice temporaneo per te",
+      "Jolanda ha creato il tuo accesso",
+      "Jolanda ha annullato l'invito",
+      "Jolanda ha cambiato il proprio codice d'accesso",
+      "Jolanda ha cambiato la propria email di accesso",
+      "Jolanda ha impostato un codice temporaneo per te",
     ]);
   });
 
@@ -309,17 +309,17 @@ describe("news (AC41, plan §9)", () => {
           id: 1,
           at: "2026-11-21T10:00:00Z",
           kind: "code_changed",
-          actorId: "jess",
+          actorId: "jola",
           targetUserId: null,
         },
       ],
       decisionEvents: [
-        { id: 1, at: "2026-11-23T10:00:00Z", kind: "chosen", actorId: "jess", decisionKey: "date" },
+        { id: 1, at: "2026-11-23T10:00:00Z", kind: "chosen", actorId: "jola", decisionKey: "date" },
         {
           id: 2,
           at: "2026-11-22T10:00:00Z",
           kind: "reopened",
-          actorId: "jess",
+          actorId: "jola",
           decisionKey: "location",
         },
       ],
@@ -330,13 +330,13 @@ describe("news (AC41, plan §9)", () => {
   it("falls back to the label and then to a generic name when a name is missing", () => {
     expect(
       texts({
-        people: [{ userId: "jess", label: "Sposa" }],
+        people: [{ userId: "jola", label: "Sposa" }],
         decisionEvents: [
           {
             id: 1,
             at: "2026-11-21T10:00:00Z",
             kind: "chosen",
-            actorId: "jess",
+            actorId: "jola",
             decisionKey: "location",
           },
         ],

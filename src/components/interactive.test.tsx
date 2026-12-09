@@ -127,8 +127,8 @@ describe("AccessCodeField", () => {
     render(
       <AccessCodeField
         label="Codice"
-        value="tonyxk29qw7"
-        subject={{ firstName: "Tony" }}
+        value="titoxk29qw7"
+        subject={{ firstName: "Tito" }}
         onChange={() => {}}
       />,
     );
@@ -147,7 +147,7 @@ describe("ConflictDialog", () => {
   const theirs = {
     title: "Prenotare la location",
     dueDate: "2026-12-10",
-    assignee: "jessica",
+    assignee: "jolanda",
     version: 4,
   };
   const now = new Date("2026-11-24T12:02:00Z");
@@ -166,7 +166,7 @@ describe("ConflictDialog", () => {
     render(
       <ConflictDialog
         open
-        partnerName="Jessica"
+        partnerName="Jolanda"
         changedAt={changedAt}
         now={now}
         labels={labels}
@@ -182,7 +182,7 @@ describe("ConflictDialog", () => {
 
   it("names the partner and the elapsed time and offers the three actions", () => {
     setup();
-    expect(screen.getByText("Jessica ha modificato questo elemento 2 minuti fa")).toBeTruthy();
+    expect(screen.getByText("Jolanda ha modificato questo elemento 2 minuti fa")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Vedi cosa è cambiato" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Salva comunque" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Annulla" })).toBeTruthy();
@@ -197,7 +197,7 @@ describe("ConflictDialog", () => {
     expect(table.textContent).toContain("Scadenza");
     expect(table.textContent).toContain("2026-12-10");
     expect(screen.getByRole("columnheader", { name: "Tu" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Jessica" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Jolanda" })).toBeTruthy();
     expect(table.textContent).not.toContain("version");
   });
 

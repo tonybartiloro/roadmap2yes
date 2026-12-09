@@ -18,7 +18,7 @@ test("after the links expire (date + 30 days) the queue entry is off and says wh
 }) => {
   const w = await seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "Settembre" }],
   });
   const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });

@@ -117,7 +117,7 @@ function renderSheet(props: Partial<React.ComponentProps<typeof OptionFormSheet>
     option: option(),
     locationChoices: [],
     costContext: CONTEXT,
-    partnerName: "Jessica",
+    partnerName: "Jolanda",
     api: api(),
     onSaved: vi.fn(),
     onStale: vi.fn(),
@@ -661,11 +661,11 @@ describe("OptionFormSheet costs", () => {
           updatedBy: "u",
         },
       },
-      estimateWriterName: "Jessica",
+      estimateWriterName: "Jolanda",
     });
     await user.click(screen.getByRole("button", { name: /Cambia/ }));
     const dialog = await screen.findByRole("dialog", { name: "Per quante persone?" });
-    expect(within(dialog).getByText("Cambiato da Jessica")).toBeTruthy();
+    expect(within(dialog).getByText("Cambiato da Jolanda")).toBeTruthy();
   });
 
   it("a list the row checks accept but the domain refuses shows an alert and takes the focus (REV-27)", async () => {
@@ -811,7 +811,7 @@ describe("OptionFormSheet costs", () => {
             costItems: [partyItem, { ...partyItem, id: ID_1, included: false }],
             version: 7,
           },
-          changedByName: "Jessica",
+          changedByName: "Jolanda",
           changedAt: new Date().toISOString(),
         },
       })
@@ -853,7 +853,7 @@ describe("OptionFormSheet costs", () => {
           ],
           version: 7,
         },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: new Date().toISOString(),
       },
     });

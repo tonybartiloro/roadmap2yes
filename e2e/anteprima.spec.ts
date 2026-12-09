@@ -191,7 +191,7 @@ test.describe("set as reference from the preview (AC24, AC28)", () => {
     await page.getByTestId("reference-confirm-ok").click();
     await expect(page.getByTestId("preview-banner")).toHaveCount(0);
     await expect(page.getByTestId("reference-status")).toContainText("provvisorio");
-    await expect(page.getByTestId("reference-status")).toContainText("Tony");
+    await expect(page.getByTestId("reference-status")).toContainText("Tito");
     expect(await appliedReference(w)).toBe(far);
     // the decision is still open: it is a provisional reference, not a choice (AC24)
     const decision = await serviceClient()

@@ -85,7 +85,7 @@ test("AC11: the other partner saved the same item: conflict dialog with readable
   const id = await addGiftItem(w, { name: "Vaso finto", amountCents: 5_000 });
   const b = await twoPartners(page, context, baseURL!, browser, testInfo, w);
 
-  // Tony opens "Modifica", Jessica promises the item to Anna Finta and saves first
+  // Tito opens "Modifica", Jolanda promises the item to Anna Finta and saves first
   await moreOf(itemRow(page, "Vaso finto")).click();
   await itemRow(page, "Vaso finto").getByRole("button", { name: "Modifica" }).click();
   await expect(sheet(page).getByRole("heading", { name: "Modifica la voce" })).toBeVisible();
@@ -95,7 +95,7 @@ test("AC11: the other partner saved the same item: conflict dialog with readable
   await sheet(b.page).getByRole("button", { name: "Segna promesso" }).click();
   await expect(itemRow(b.page, "Vaso finto")).toContainText("Promesso da Anna Finta");
 
-  // Tony saves a new price on the old version
+  // Tito saves a new price on the old version
   await sheet(page).getByLabel("Prezzo indicativo").fill("95,50");
   await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
@@ -109,7 +109,7 @@ test("AC11: the other partner saved the same item: conflict dialog with readable
   await dialog.getByRole("button", { name: "Salva comunque" }).click();
   await expect.poll(async () => (await giftRowsOf(w)).items.find((i) => i.id === id)?.amount_cents).toBe(9_550);
   rows = await giftRowsOf(w);
-  // the partner's promise survived "Salva comunque" (only Tony's changed field was written)
+  // the partner's promise survived "Salva comunque" (only Tito's changed field was written)
   expect(rows.items.find((i) => i.id === id)?.promised_by).toBe("Anna Finta");
   await b.context.close();
 });
@@ -164,10 +164,10 @@ test("AC11: the item was deleted meanwhile: 'Questa voce non c'è più', the she
   await addGiftItem(w, { name: "Tazza finta" });
   const b = await twoPartners(page, context, baseURL!, browser, testInfo, w);
 
-  // Tony opens "Segna ricevuto" on both items
+  // Tito opens "Segna ricevuto" on both items
   await itemRow(page, "Piatto finto").getByRole("button", { name: /^Segna ricevuto/ }).click();
   await sheet(page).getByLabel("Da chi *").fill("Anna Esempio");
-  // Jessica deletes the Piatto, then Tony saves
+  // Jolanda deletes the Piatto, then Tito saves
   await moreOf(itemRow(b.page, "Piatto finto")).click();
   await itemRow(b.page, "Piatto finto").getByRole("button", { name: "Elimina" }).click();
   await expect(itemRow(b.page, "Piatto finto")).toHaveCount(0);
@@ -176,7 +176,7 @@ test("AC11: the item was deleted meanwhile: 'Questa voce non c'è più', the she
   await expect(sheet(page).getByRole("heading", { name: "Regalo ricevuto" })).toBeVisible();
   await sheet(page).getByRole("button", { name: "Annulla" }).click();
 
-  // Tony opens the Tazza, Jessica marks it received first: Tony's save is refused with the clear text
+  // Tito opens the Tazza, Jolanda marks it received first: Tito's save is refused with the clear text
   await itemRow(page, "Tazza finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
   await sheet(page).getByLabel("Da chi *").fill("Amici Finti");
   await itemRow(b.page, "Tazza finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
