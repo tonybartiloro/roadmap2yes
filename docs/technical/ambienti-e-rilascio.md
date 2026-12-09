@@ -508,6 +508,58 @@ Quelli dello sviluppatore, con la **prima voce vera** della lista (Q1: nessun da
 - **Codice**: Instant Rollback di Vercel **solo per un guasto vero**. Cosa vedono gli utenti: "Regali" sparisce dalla barra e `/regali` non c'è; l'Esportazione torna ai file precedenti. I dati restano e tornano al deploy successivo.
 - **Schema**: solo in avanti, con una migrazione nuova. Non si cancella quella applicata né le tabelle.
 
+### Rilascio R-06 (Sala, posti al tavolo, tavolo degli sposi)
+
+Checklist di FEAT-2026-010, una PR, taglia L. Ha **due migrazioni** in ordine: M1 `20261208100000_sala_posti.sql` (posizione dei tavoli, posti dal database, versione per colonna) e M2 `20261208200000_sposi_testimoni.sql` (righe di sistema, regole degli sposi, RPC rifatte con la stessa firma). Nessun flag, nessun servizio nuovo. Ogni file è **atomico** sotto `supabase db push` (niente `begin`/`commit` espliciti: la prova è in `reviews/code-1.md`, REV-1, con una migrazione di prova che finiva con un errore e non lasciava né tabella né riga di storico).
+
+**Prima del merge**
+
+- [ ] CI verde: `db` (pgTAP su M1 e M2), preview, `e2e-mobile`.
+- [ ] `e2e-full` verde. Attenzione: l'etichetta `e2e-full` messa **alla creazione** della PR annulla la corsa completa. Si aggiunge **dopo** l'apertura, oppure si spinge un commit vuoto.
+- [ ] La preview non ha le migrazioni: lì gira il livello di compatibilità `r03` (nessun posto dal database, nessuno sposo). È atteso.
+- [ ] Reviews chiuse e **Gate C esplicito** dello sviluppatore. Poi merge **squash** su `main`: il merge **è** la produzione.
+
+**Al merge** (Vercel e `migrate.yml` partono insieme, ciascuno può finire per primo)
+
+1. Il job `migrate` parte da solo, senza approvazione: lo si segue fino al verde. Applica M1 e poi M2, ciascuna in transazione.
+2. Nella finestra in parallelo il codice nuovo può girare sullo schema vecchio: la lettura a tre livelli (`r03`, `m1`, `m2`) e la regola "colonne nuove scritte solo quando rilevate" la coprono. Nessun errore atteso per gli utenti.
+3. **Se M2 fallisce**: M1 resta applicata, M2 non applica nulla e l'app gira al livello `m1`. Si corregge con una **migrazione nuova**; non si tocca né si cancella M1.
+4. Staging: `workflow_dispatch` di `migrate.yml` da `main` dopo il merge, per allinearlo.
+
+**Controlli post-deploy** (release manager, senza accesso ai dati)
+
+72. Il job `migrate` è verde su `20261208100000_sala_posti.sql` e `20261208200000_sposi_testimoni.sql` (dry-run e applicazione).
+73. Deploy Vercel in stato READY; `curl -I` sulla home e sulle pagine pubbliche: intestazioni invariate.
+74. Nei log di Vercel, dopo il deploy e dopo `migrate`, nessun errore nuovo su Invitati, Presenze, Esporta e Scelte.
+75. Conteggio di `guest_tables` in produzione (sola lettura): prima era 0; ora ogni matrimonio esistente ha **1** tavolo degli sposi.
+
+**Operazione una tantum (T16): solo produzione, dopo `migrate` verde**
+
+Segna come sposi le due righe che la coppia ha già in lista. Non è automatica: l'app funziona anche senza (AC28). Lo script è generico (nessun nome né id) in `.adf/features/FEAT-2026-010/oneoff/sposi.sql` e usa le funzioni `private.admin_*`, senza grant.
+
+- [ ] **L'OK esplicito dello sviluppatore in quel momento.** Senza OK non si fa nulla.
+- [ ] **Lookup** in sola lettura: matrimonio, slot con i nomi di Opzioni, persone vive con id, gruppo, tavolo, link e risposta. **Controllare che i due nomi in Opzioni non siano vuoti** prima di segnare; se uno è vuoto, ci si ferma.
+- [ ] Lo sviluppatore **conferma i due id e i rispettivi slot** (A e B).
+- [ ] **Segna** in un'unica transazione: `admin_mark_spouse(<id_a>, 'A', <wedding>)` e `admin_mark_spouse(<id_b>, 'B', <wedding>)`.
+- [ ] **Verifica prima del commit**: 2 sposi ai posti 1-2 del tavolo degli sposi; risposte `yes`; nessun link attivo per loro; totale delle persone vive invariato; `rsvp_status` non li elenca più tra i "da rimandare". Se qualcosa non torna: `rollback`.
+- [ ] Il valore `previous` restituito si salva in un file locale **fuori dal repo** (il repo è pubblico).
+- [ ] **Annulla**, se serve: `admin_unmark_spouse(<previous>, <wedding>)`. Le funzioni sono idempotenti.
+
+**Controlli dello sviluppatore, dopo l'operazione una tantum**
+
+76. La Sala mostra "Metti il Tavolo degli sposi per cominciare".
+77. Voi due avete il segno "Sposi" ai posti 1-2.
+78. Totali e stima del budget sono invariati.
+79. In Presenze non c'è alcun link per voi due.
+80. I posti sono numerati ovunque.
+81. I "posti" di Presenze contano anche i neonati.
+
+**Rollback di R-06**
+
+- **Codice**: Instant Rollback di Vercel, **solo per un guasto vero**.
+- **Schema**: solo in avanti, con una migrazione nuova. Il codice vecchio sullo schema nuovo è provato dal test di contratto `old-client`.
+- **Dati dell'una tantum**: si annulla con `admin_unmark_spouse`, non con il rollback del codice.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
