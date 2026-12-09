@@ -57,18 +57,44 @@ export function countText(item: RoomItem, roomy: boolean): string {
   return roomy ? `${item.seated} / ${item.capacity} posti` : `${item.seated}/${item.capacity}`;
 }
 
+/** Which lines of the table are drawn as text (what `bodyFit` says fits). */
+export type VisibleParts = { label: boolean; count: boolean; sposi: boolean };
+
 /**
- * Accessible name: begins with the visible words in the same order ("Tavolo 3", "7/8", "Sposi"),
- * so it contains the visible text (2.5.3, axe `label-content-name-mismatch`), then the rest.
+ * Accessible name. It begins with the visible text, character for character and joined by single
+ * spaces as the lines are read ("Tavolo 6 3 / 20 posti"), so it contains it (2.5.3, axe
+ * `label-content-name-mismatch`); then come the rest of the facts. With nothing drawn the name
+ * is the full sentence.
  */
-export function accessibleName(item: RoomItem, roomy = false): string {
-  const count = countText(item, roomy);
+export function accessibleName(
+  item: RoomItem,
+  roomy = false,
+  visible: VisibleParts = { label: false, count: false, sposi: false },
+): string {
+  const count = countText(item, roomy && visible.count);
   const unit =
-    item.capacity === null ? (item.seated === 1 ? " persona" : " persone") : roomy ? "" : " posti";
+    item.capacity === null
+      ? item.seated === 1
+        ? " persona"
+        : " persone"
+      : roomy && visible.count
+        ? ""
+        : " posti";
+  const shown = [
+    visible.label ? item.label : null,
+    visible.count ? count : null,
+    visible.sposi ? "Sposi" : null,
+  ].filter((part): part is string => part !== null);
+  const head =
+    shown.length === 0
+      ? `${item.label}, ${count}${unit}`
+      : visible.label
+        ? // the visible words first, exactly; the unit of a short count follows only if no line comes after it
+          `${shown.join(" ")}${visible.sposi ? "" : unit}`
+        : `${item.label}, ${shown.join(" ")}${visible.sposi ? "" : unit}`;
   return [
-    item.label,
-    `${count}${unit}`,
-    item.spouses ? "Sposi" : null,
+    head,
+    item.spouses && !visible.sposi ? "Sposi" : null,
     item.noSeat > 0 ? `${item.noSeat} senza posto` : null,
     item.over > 0 ? "Oltre la capienza" : null,
     ...item.touching.map((name) => `tocca il ${name}`),
@@ -149,7 +175,7 @@ export function MapTable({
       <button
         type="button"
         data-table-id={item.table.id}
-        aria-label={accessibleName(item, roomy && fit.count)}
+        aria-label={accessibleName(item, roomy, fit)}
         tabIndex={tabIndex}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}

@@ -203,7 +203,10 @@ describe("what the map shows", () => {
     const name = alfa().getAttribute("aria-label")!;
     // 100 px of table: the long form is drawn, and the name holds the same words
     expect(alfa().textContent).toBe("Tavolo Alfa2 / 8 posti");
-    expect(name.startsWith("Tavolo Alfa, 2 / 8 posti")).toBe(true);
+    expect(name.startsWith("Tavolo Alfa 2 / 8 posti")).toBe(true);
+    // what axe compares: the drawn lines, one space between them, against the start of the name
+    const lines = [...alfa().querySelectorAll("span.truncate")].map((l) => l.textContent);
+    expect(name.startsWith(lines.join(" "))).toBe(true);
   });
 
   it("over capacity and touching have their own marks, outside the button (DESV-6)", () => {
