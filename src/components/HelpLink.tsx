@@ -13,6 +13,8 @@ export const HELP_PAGES = {
   "/scelte": "scelte",
   "/budget": "budget",
   "/invitati": "invitati",
+  // The Sala view of Invitati (`?vista=sala`) has its own page.
+  "/invitati?vista=sala": "sala-e-posti",
   "/regali": "lista-nozze",
   "/altro": "opzioni",
 } as const;

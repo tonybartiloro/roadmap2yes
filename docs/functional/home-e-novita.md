@@ -22,7 +22,7 @@ Novità riassume cosa ha fatto l'altro partner dall'ultima visita. Include:
 
 - le decisioni prese, riaperte o con una nota nuova;
 - il riferimento cambiato e le scadenze ricalcolate;
-- le modifiche agli account (per esempio "Jessica ha impostato un codice temporaneo per Tony"). Non vedrete mai il codice, solo l'evento.
+- le modifiche agli account (per esempio "Giulia ha impostato un codice temporaneo per Marco"). Non vedrete mai il codice, solo l'evento.
 
 Alla prima visita del secondo partner, al posto di Novità compare la carta "Ciao {nome}, ti stavamo aspettando": un invito a dare un'occhiata al Percorso e a controllare i propri dati. Si chiude con "Ho capito" e non torna.
 

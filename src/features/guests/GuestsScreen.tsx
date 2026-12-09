@@ -604,7 +604,7 @@ export function GuestsScreen({
     >
       <div className="flex items-center justify-between gap-2 print:hidden">
         <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <HelpLink route="/invitati" />
+        <HelpLink route={vista === "sala" ? "/invitati?vista=sala" : "/invitati"} />
       </div>
 
       <Tabs value={shownTab} onValueChange={changeTab}>
