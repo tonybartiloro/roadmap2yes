@@ -167,7 +167,7 @@ test.describe("welcome and news (AC41)", () => {
     page,
     browser,
   }, testInfo) => {
-    const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+    const w = await seedWedding({ names: { a: "Tito", b: "Jolanda" } });
     await addLocation(w, "Villa Rosa");
     await loginAs(page, w.partnerB!.user, uniqueIp()); // first visit: welcome, "seen" is recorded
     await page.getByRole("button", { name: "Ho capito" }).click();
@@ -194,7 +194,7 @@ test.describe("welcome and news (AC41)", () => {
     await loginAs(b.page, w.partnerB!.user, uniqueIp());
     const news = b.page.getByRole("region", { name: /Novità dall'ultimo accesso/ });
     await expect(news).toBeVisible();
-    await expect(news).toContainText(/Tony/);
+    await expect(news).toContainText(/Tito/);
     await expect(news).toContainText(/location/i);
     await b.context.close();
   });

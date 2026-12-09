@@ -144,7 +144,7 @@ test.describe("choose and reopen (AC18, AC19, AC21)", () => {
     await discarded.locator("summary").click();
     await expect(discarded).toContainText("Castello Alto");
     // history: who and when
-    await expect(page.getByTestId("history")).toContainText("Tony");
+    await expect(page.getByTestId("history")).toContainText("Tito");
 
     // reopen: the reason is mandatory (inline error)
     await page.getByRole("button", { name: "Riapri la scelta" }).first().click();
@@ -199,7 +199,7 @@ test.describe("reactions (AC22)", () => {
     const b = await newSession(browser, testInfo);
     await loginAs(b.page, w.partnerB!.user, uniqueIp());
     await b.page.goto("/scelte/location");
-    await expect(optionCard(b.page, "Villa Rosa")).toContainText("Tony: preferisce");
+    await expect(optionCard(b.page, "Villa Rosa")).toContainText("Tito: preferisce");
     await expect(b.page.getByTestId("decision-status")).toHaveText("Aperta");
     await b.context.close();
   });

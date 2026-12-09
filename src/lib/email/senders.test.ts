@@ -4,7 +4,7 @@ import { ResendSender } from "./resend";
 import { SmtpSender } from "./smtp";
 
 const message = {
-  to: "jessica@example.test",
+  to: "jolanda@example.test",
   subject: "Ciao\r\nBcc: x@example.test",
   html: "<p>x</p>",
   text: "x",
@@ -101,7 +101,7 @@ describe("ResendSender", () => {
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({
       from: "App <n@example.test>",
-      to: ["jessica@example.test"],
+      to: ["jolanda@example.test"],
       text: "x",
     });
     expect(body.subject).toBe("Ciao Bcc: x@example.test");

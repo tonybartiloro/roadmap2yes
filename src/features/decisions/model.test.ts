@@ -30,11 +30,11 @@ import {
 import { formatConflictValue, OPTION_FIELD_LABELS } from "./field-labels";
 import type { EventView, LocationCostsView, OptionView } from "./types";
 
-const ME = "user-tony";
-const HER = "user-jessica";
+const ME = "user-tito";
+const HER = "user-jolanda";
 const partners: PartnerRow[] = [
-  { user_id: ME, first_name: "Tony", last_name: null, label: "Sposo", slot: "a" },
-  { user_id: HER, first_name: "Jessica", last_name: null, label: null, slot: "b" },
+  { user_id: ME, first_name: "Tito", last_name: null, label: "Sposo", slot: "a" },
+  { user_id: HER, first_name: "Jolanda", last_name: null, label: null, slot: "b" },
 ];
 
 const stamp = "2026-11-24T10:00:00Z";
@@ -156,8 +156,8 @@ describe("mapDbError", () => {
     expect(mapDbError({ code: "P0001", message: "decision_taken" }).message).toMatch(/riaprila/);
   });
   it("names the partner in a version conflict", () => {
-    expect(mapDbError({ code: "P0001", message: "version_conflict" }, "Jessica").message).toMatch(
-      /^Jessica /,
+    expect(mapDbError({ code: "P0001", message: "version_conflict" }, "Jolanda").message).toMatch(
+      /^Jolanda /,
     );
   });
   it("maps 42501 to forbidden and anything else to a generic message", () => {
@@ -350,7 +350,7 @@ describe("costs of an option row (BR7, NFR compatibility)", () => {
         costs,
       }),
     );
-    expect(view.locationCosts?.estimateWriterName).toBe("Jessica");
+    expect(view.locationCosts?.estimateWriterName).toBe("Jolanda");
   });
 
   it("conflict contract: the same prices and costs in two key orders show no difference", () => {
@@ -401,7 +401,7 @@ describe("history and conflict labels (AC13, AC14)", () => {
     id: 1,
     kind: "option_updated",
     at: stamp,
-    actorName: "Jessica",
+    actorName: "Jolanda",
     optionId: "l",
     optionTitle: "Villa X",
     reason: null,
@@ -413,7 +413,7 @@ describe("history and conflict labels (AC13, AC14)", () => {
       "Cambiato: Prezzi a persona, Altri costi",
     );
     expect(describeEvent(updated(["per_person_prices", "cost_items"])).text).toBe(
-      "Jessica ha modificato «Villa X»",
+      "Jolanda ha modificato «Villa X»",
     );
     expect(describeEvent(updated(["title", "cost_cents"])).detail).toBe(
       "Cambiato: nome, costo indicativo",
@@ -569,7 +569,7 @@ describe("buildDetailView: reference (AC24, D28)", () => {
         ],
       }),
     );
-    expect(view.reference).toMatchObject({ optionId: "b", source: "manual", setByName: "Jessica" });
+    expect(view.reference).toMatchObject({ optionId: "b", source: "manual", setByName: "Jolanda" });
   });
 
   it("after a reopening the previous scenario stays the reference, provisional, with no 'scelto da'", () => {
@@ -600,7 +600,7 @@ describe("buildDetailView: reference (AC24, D28)", () => {
       }),
     );
     expect(view.reference).toMatchObject({ optionId: "b", status: "definitive", source: "chosen" });
-    expect(view.chosenByName).toBe("Jessica");
+    expect(view.chosenByName).toBe("Jolanda");
     expect(view.options.map((o) => o.id)).toEqual(["b", "a"]);
     expect(view.changedCounts).toEqual({});
   });
@@ -673,10 +673,10 @@ describe("buildDetailView: reference (AC24, D28)", () => {
       }),
     );
     expect(view.options[0]!.reactions).toEqual([
-      { userId: ME, name: "Tony", reaction: "prefer", mine: true },
-      { userId: HER, name: "Jessica", reaction: "doubt", mine: false },
+      { userId: ME, name: "Tito", reaction: "prefer", mine: true },
+      { userId: HER, name: "Jolanda", reaction: "doubt", mine: false },
     ]);
-    expect(view.partnerName).toBe("Jessica");
+    expect(view.partnerName).toBe("Jolanda");
   });
 
   it("a location decision has no reference", () => {
@@ -693,7 +693,7 @@ describe("history text (AC21, design §3.8)", () => {
     id: 1,
     kind,
     at: stamp,
-    actorName: "Tony",
+    actorName: "Tito",
     optionId: "a",
     optionTitle: "Mamma Rosa",
     reason: null,
@@ -706,9 +706,9 @@ describe("history text (AC21, design §3.8)", () => {
       describeEvent(
         ev("reference_set", { payload: { reference_date: "2028-05-14", kind: "fixed" } }),
       ).text,
-    ).toBe("Tony ha impostato il 14 mag 2028 come riferimento provvisorio");
+    ).toBe("Tito ha impostato il 14 mag 2028 come riferimento provvisorio");
     expect(describeEvent(ev("reference_auto")).text).toBe(
-      "Tony è tornato al riferimento automatico",
+      "Tito è tornato al riferimento automatico",
     );
   });
 
@@ -728,7 +728,7 @@ describe("history text (AC21, design §3.8)", () => {
         },
       }),
     );
-    expect(text.text).toBe("Tony ha scelto «Mamma Rosa»");
+    expect(text.text).toBe("Tito ha scelto «Mamma Rosa»");
     expect(text.detail).toBe("Giorno scelto: 20 mag 2028, dentro il periodo mag–giu 2028");
   });
 
@@ -739,7 +739,7 @@ describe("history text (AC21, design §3.8)", () => {
     expect(
       describeEvent(ev("note", { optionId: null, optionTitle: null, reason: "Chiamare lunedì" })),
     ).toMatchObject({
-      text: "Tony ha scritto una nota",
+      text: "Tito ha scritto una nota",
       quote: "Chiamare lunedì",
     });
   });
@@ -751,8 +751,8 @@ describe("history text (AC21, design §3.8)", () => {
   });
 
   it("manualSetBy only counts while nothing else touched the reference", () => {
-    const set = ev("reference_set", { id: 1, actorName: "Jessica" });
-    expect(manualSetBy([set], "a")).toBe("Jessica");
+    const set = ev("reference_set", { id: 1, actorName: "Jolanda" });
+    expect(manualSetBy([set], "a")).toBe("Jolanda");
     expect(manualSetBy([set, ev("reopened", { id: 2 })], "a")).toBeNull();
     expect(manualSetBy([set], "other")).toBeNull();
   });

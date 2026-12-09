@@ -86,7 +86,7 @@ function Harness({
       canWrite={canWrite}
       suggestions={["Anna Rossi"]}
       today={TODAY}
-      partnerName="Jessica"
+      partnerName="Jolanda"
       filter={filter}
       onFilterChange={setFilter}
     />
@@ -312,7 +312,7 @@ describe("AC6 foglio Regalo ricevuto", () => {
       received={[gift("r1", { itemId: "i2", what: null })]}
       suggestions={["Anna Rossi"]}
       today={TODAY}
-      partnerName="Jessica"
+      partnerName="Jolanda"
       {...extra}
     />
   );
@@ -392,7 +392,7 @@ describe("AC6 foglio Regalo ricevuto", () => {
       message: "x",
       conflict: {
         current: { version: 9, giver: "Marco", thankedOn: "2027-03-02" },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: "2027-03-09T10:00:00Z",
       },
     });

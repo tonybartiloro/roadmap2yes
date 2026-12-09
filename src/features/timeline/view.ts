@@ -42,7 +42,7 @@ export interface ReferenceView {
   readonly scenario: ScenarioDisplay;
   readonly status: ResolvedReference["status"];
   readonly source: ResolvedReference["source"];
-  /** Who set a manual reference ("scelto da Tony"). */
+  /** Who set a manual reference ("scelto da Tito"). */
   readonly setByName: string | null;
 }
 

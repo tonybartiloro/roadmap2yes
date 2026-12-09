@@ -31,7 +31,7 @@ import {
 
 test.describe.configure({ timeout: 90_000 });
 
-const NAMES = { a: "Tony", b: "Jessica" };
+const NAMES = { a: "Tito", b: "Jolanda" };
 
 const start = (): Promise<SeededWedding> => seedWedding({ templateTasks: false, names: NAMES });
 const open = async (page: Page, w: SeededWedding) => {
@@ -68,7 +68,7 @@ test("empty state, then a person with every field: rules, keyboards and the stor
   await expect(page.getByText("Ancora nessun invitato")).toBeVisible();
   await expect(page.getByText("Aggiungili uno a uno o incolla la tua lista.")).toBeVisible();
   // "empty" means nobody besides the spouses: they exist from the start, named after the partners
-  expect((await spousesOf(w)).map((g) => g.first_name).sort()).toEqual(["Jessica", "Tony"]);
+  expect((await spousesOf(w)).map((g) => g.first_name).sort()).toEqual(["Jolanda", "Tito"]);
   const empty = await axeFindings(page);
   expect(empty, describeFindings(empty)).toEqual([]);
 
@@ -82,13 +82,13 @@ test("empty state, then a person with every field: rules, keyboards and the stor
 
   // the side options are the partners' names, never "A" / "B"
   const side = form.getByLabel("Lato");
-  await expect(side.locator("option")).toHaveText(["Non indicato", "Tony", "Jessica", "Entrambi"]);
+  await expect(side.locator("option")).toHaveText(["Non indicato", "Tito", "Jolanda", "Entrambi"]);
   await expect(side).toHaveValue("");
 
   await form.getByLabel("Nome", { exact: true }).fill("Marta");
   await form.getByLabel("Cognome").fill("Prova");
   await form.getByText("Bambino", { exact: true }).click();
-  await side.selectOption({ label: "Jessica" });
+  await side.selectOption({ label: "Jolanda" });
   await form.getByRole("button", { name: "Altri dati" }).click();
   await expect(form.getByLabel("Telefono")).toHaveAttribute("type", "tel");
   await expect(form.getByLabel("Email")).toHaveAttribute("type", "email");
@@ -114,7 +114,7 @@ test("empty state, then a person with every field: rules, keyboards and the stor
     first_name: "Marta",
     last_name: "Prova",
     category: "child",
-    side: "B", // the slot, not the name "Jessica"
+    side: "B", // the slot, not the name "Jolanda"
     phone: "+39 000 000111",
     email: "marta.prova@example.test",
   });
@@ -178,7 +178,7 @@ test("a family in one save, then 'Aggiungi persona' from the group; the group sh
   await form.getByRole("button", { name: "Salva il gruppo" }).click();
   await expect(form.getByText("Aggiungi almeno una persona.")).toBeVisible();
 
-  await form.getByLabel("Lato di tutto il gruppo").selectOption({ label: "Tony" });
+  await form.getByLabel("Lato di tutto il gruppo").selectOption({ label: "Tito" });
   await form.getByLabel("Nome (persona 1)", { exact: true }).fill("Gino");
   await expect(form.getByLabel("Cognome (persona 1)", { exact: true })).toHaveValue("Verdi");
   await form.getByLabel("Nome (persona 2)", { exact: true }).fill("Rita");
@@ -239,8 +239,8 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
   await expect(page.getByRole("heading", { level: 2, name: /Senza gruppo/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Per lato" }).click();
-  await expect(page.getByTestId("side-A")).toContainText("Tony: 4 persone");
-  await expect(page.getByTestId("side-B")).toContainText("Jessica: 3 persone");
+  await expect(page.getByTestId("side-A")).toContainText("Tito: 4 persone");
+  await expect(page.getByTestId("side-B")).toContainText("Jolanda: 3 persone");
   await expect(page.getByTestId("side-B")).toContainText("2 adulti · 0 bambini · 1 neonato");
   await expect(page.getByTestId("side-both")).toContainText("Entrambi: 1 persona");
   await expect(page.getByTestId("side-none")).toContainText("Non indicato: 1 persona");
@@ -250,13 +250,13 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
   await expect(count).toHaveText(`3 di ${7 + SPOUSES} persone`);
   await expect(page.getByTestId("guest-list-flat")).toBeVisible();
   await expect(page.getByTestId("guest-row")).toHaveCount(3);
-  await expect(page.getByTestId("side-B")).toContainText("Jessica: 3 persone");
+  await expect(page.getByTestId("side-B")).toContainText("Jolanda: 3 persone");
 
   // filters in a sheet, with removable chips
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("");
   await page.getByTestId("filters-button").click();
   const filters = sheet(page);
-  await filters.getByRole("radio", { name: "Jessica" }).click();
+  await filters.getByRole("radio", { name: "Jolanda" }).click();
   await expect(filters.getByRole("button", { name: "Mostra 3 persone" })).toBeVisible();
   await filters.getByRole("radio", { name: "Neonato (0-2 anni)" }).click();
   await expect(filters.getByRole("button", { name: "Mostra 1 persona" })).toBeVisible();
@@ -515,7 +515,7 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   ).toBeVisible();
 });
 
-test("at 390 px the visible separator has spaces around it: 'Bambino · Tony' (REV-63)", async ({
+test("at 390 px the visible separator has spaces around it: 'Bambino · Tito' (REV-63)", async ({
   page,
 }) => {
   const w = await start();
@@ -525,8 +525,8 @@ test("at 390 px the visible separator has spaces around it: 'Bambino · Tony' (R
   const details = row(page, "Luca Rossi").locator("button > span").first();
   const text = await details.evaluate((el) => (el as HTMLElement).innerText);
   // what is drawn, with the whitespace the browser really renders
-  expect(text.replace(/\s+/g, " ").trim()).toBe("Luca Rossi Bambino · Tony · In attesa Nessun link");
-  // and the pixels: the gap between "Bambino" and the dot, and between the dot and "Tony"
+  expect(text.replace(/\s+/g, " ").trim()).toBe("Luca Rossi Bambino · Tito · In attesa Nessun link");
+  // and the pixels: the gap between "Bambino" and the dot, and between the dot and "Tito"
   const gaps = await details.evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const boxes: { t: string; l: number; r: number }[] = [];
@@ -542,6 +542,6 @@ test("at 390 px the visible separator has spaces around it: 'Bambino · Tony' (R
   });
   const at = (t: string) => gaps.find((g) => g.t === t)!;
   expect(at("·").l - at("Bambino").r, "gap before the dot (px)").toBeGreaterThan(1);
-  expect(at("Tony").l - at("·").r, "gap after the dot (px)").toBeGreaterThan(1);
+  expect(at("Tito").l - at("·").r, "gap after the dot (px)").toBeGreaterThan(1);
   await row(page, "Luca Rossi").screenshot({ path: "test-results/rev63-separator.png" });
 });

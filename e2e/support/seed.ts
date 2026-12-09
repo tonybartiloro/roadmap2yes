@@ -1078,7 +1078,7 @@ export async function seedWedding(
 ): Promise<SeededWedding> {
   const wedding = await createWedding(options.role ?? "sposo");
   const a = wedding.founderClient;
-  const names = options.names ?? { a: "Tony", b: "Jessica" };
+  const names = options.names ?? { a: "Tito", b: "Jolanda" };
   const withB = options.withPartnerB ?? true;
   const partnerB = withB ? await addPartnerB(wedding) : null;
 

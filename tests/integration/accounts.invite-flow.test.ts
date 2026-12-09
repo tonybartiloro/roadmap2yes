@@ -81,7 +81,7 @@ const pendingInvitation = async (weddingId: string) => {
   return data ?? [];
 };
 
-async function inviteFlow(w: TestWedding, email = uniqueEmail("jessica")) {
+async function inviteFlow(w: TestWedding, email = uniqueEmail("jolanda")) {
   const mail = capture();
   const result = await inviteByEmail(asDb(w.founderClient), depsWith(mail.sender), { email });
   if (!result.ok) throw new Error(`setup failed: ${result.message}`);
@@ -152,10 +152,10 @@ describe("invite by email", () => {
 
   it("a name on A's profile is shown as the inviter, never the email", async () => {
     const w = await createWedding();
-    await w.founderClient.from("wedding_partners").update({ first_name: "Tony" }).eq("slot", "A");
+    await w.founderClient.from("wedding_partners").update({ first_name: "Tito" }).eq("slot", "A");
     const { token } = await inviteFlow(w);
     const peek = await peekInviteToken(hashInviteToken(token));
-    expect(peek).toMatchObject({ ok: true, inviterName: "Tony" });
+    expect(peek).toMatchObject({ ok: true, inviterName: "Tito" });
   });
 
   it("every bad link gets the same neutral answer: unknown, wrong shape, expired, revoked", async () => {
@@ -305,8 +305,8 @@ describe("createPartnerByCode (service)", () => {
     expect(weak).toMatchObject({ ok: false, error: "weak_code", field: "code" });
     const named = await createPartnerByCode(db, {
       email,
-      code: "Jessica2027xyz",
-      firstName: "Jessica",
+      code: "Jolanda2027xyz",
+      firstName: "Jolanda",
     });
     expect(named).toMatchObject({ ok: false, error: "weak_code" });
     expect(await pendingInvitation(w.weddingId)).toEqual([]); // no invitation, no event
@@ -324,7 +324,7 @@ describe("createPartnerByCode (service)", () => {
     const created = await createPartnerByCode(db, {
       email: first,
       code: randomCode(),
-      firstName: "Jessica",
+      firstName: "Jolanda",
       lastName: "Bianchi",
       label: "sposa",
     });
@@ -334,7 +334,7 @@ describe("createPartnerByCode (service)", () => {
       .select("email, first_name, last_name, label")
       .eq("slot", "B");
     expect(row.data).toEqual([
-      { email: first, first_name: "Jessica", last_name: "Bianchi", label: "sposa" },
+      { email: first, first_name: "Jolanda", last_name: "Bianchi", label: "sposa" },
     ]);
 
     const invitation = (await pendingInvitation(w.weddingId))[0];
@@ -346,7 +346,7 @@ describe("createPartnerByCode (service)", () => {
       .from("wedding_partners")
       .select("email, first_name")
       .eq("slot", "B");
-    expect(moved.data).toEqual([{ email: second, first_name: "Jessica" }]); // names kept
+    expect(moved.data).toEqual([{ email: second, first_name: "Jolanda" }]); // names kept
   });
 });
 

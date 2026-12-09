@@ -308,10 +308,10 @@ test("AC16-AC19: the party table: spouses at 1-2 without 'Rimuovi', witnesses sw
   await openRoom(page, w);
   await mapTable(page, "Tavolo degli sposi").click();
   const list = dialog(page).getByRole("list", { name: "Posti" });
-  await expect(list).toContainText("1 · Tony");
-  await expect(list).toContainText("2 · Jessica");
+  await expect(list).toContainText("1 · Tito");
+  await expect(list).toContainText("2 · Jolanda");
   await expect(list.getByText("Sposi", { exact: true })).toHaveCount(2);
-  await expect(dialog(page).getByRole("button", { name: /^Rimuovi dal tavolo (Tony|Jessica)/ })).toHaveCount(0);
+  await expect(dialog(page).getByRole("button", { name: /^Rimuovi dal tavolo (Tito|Jolanda)/ })).toHaveCount(0);
   await expect(dialog(page).getByLabel("Capienza")).toHaveCount(0);
   await expect(dialog(page).getByRole("button", { name: "Elimina il tavolo" })).toHaveCount(0);
   await expect(dialog(page).getByText("1 testimone")).toBeVisible();

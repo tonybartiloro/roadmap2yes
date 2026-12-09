@@ -114,7 +114,7 @@ test.describe("backend paused (HTTP 540)", () => {
 
     const main = page.locator("main");
     await expect(main).toContainText("chi gestisce l'app");
-    await expect(main).not.toContainText(/Tony|Jessica|sviluppator/i);
+    await expect(main).not.toContainText(/Tito|Jolanda|sviluppator/i);
     const details = page.locator("details");
     await expect(details).toBeVisible();
     await expect(details.locator("summary")).toContainText("Per chi gestisce l'app");
@@ -195,7 +195,7 @@ test.describe("new code on the old schema (P12)", () => {
     const seed = await import("./support/seed");
     const proxy = await startOldSchemaProxy(stackEnv().url);
     try {
-      const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+      const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
       seed.existingWedding(w.weddingId); // the old schema has no spouses: a wedding of before R-06 (counts of 1)
       const group = await seed.addGuestGroup(w, "Famiglia Rossi");
       const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });

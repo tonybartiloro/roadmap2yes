@@ -78,7 +78,7 @@ import { GuestsScreen, type RsvpProps } from "./GuestsScreen";
 import { SelectionBar } from "./SelectionBar";
 import { SELECTION_TOO_LARGE } from "./schemas";
 
-const PARTNERS = { a: "Tony", b: "Jessica" };
+const PARTNERS = { a: "Tito", b: "Jolanda" };
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 
 let n = 0;
@@ -150,7 +150,7 @@ describe("summary and empty state (AC1, AC8)", () => {
       "5 persone · 3 adulti · 1 bambino · 1 neonato",
     );
     await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
-    expect(screen.getByTestId("side-A").textContent).toContain("Tony: 2 persone");
+    expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
     expect(screen.getByTestId("side-none").textContent).toContain("Non indicato: 1 persona");
   });
 });
@@ -163,7 +163,7 @@ describe("row accessible name (WCAG 2.5.3)", () => {
     });
     const row = screen.getByRole("button", { name: /^Luca Rossi/ });
     expect(row.hasAttribute("aria-label")).toBe(false);
-    expect(row.textContent).toBe("Luca Rossi Bambino · Tony");
+    expect(row.textContent).toBe("Luca Rossi Bambino · Tito");
   });
 });
 
@@ -205,10 +205,10 @@ describe("desktop columns (design 7, DES-03)", () => {
     await userEvent.type(screen.getByRole("searchbox"), "Luca");
     expect(headers(container)).toEqual(["Nome", "Tipo", "Lato", "Gruppo"]);
     expect(screen.getByTestId("guest-row").textContent).toBe(
-      "Luca Rossi Bambino · Tony · Famiglia Rossi",
+      "Luca Rossi Bambino · Tito · Famiglia Rossi",
     );
     expect(
-      screen.getByRole("button", { name: /^Luca Rossi Bambino · Tony · Famiglia Rossi$/ }),
+      screen.getByRole("button", { name: /^Luca Rossi Bambino · Tito · Famiglia Rossi$/ }),
     ).toBeTruthy();
   });
 
@@ -232,13 +232,13 @@ describe("filters (AC9)", () => {
   it("shows '2 di 5 persone' with a chip, keeps the side numbers on the total, and clears", async () => {
     renderScreen({ guests: people() });
     await userEvent.click(screen.getByRole("button", { name: /Filtri/ }));
-    await userEvent.click(screen.getByRole("radio", { name: "Tony" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Tito" }));
     const panel = screen.getByRole("dialog");
     await userEvent.click(within(panel).getByRole("button", { name: /Mostra 2 persone/ }));
     expect(screen.getByTestId("guests-count").textContent).toBe("2 di 5 persone");
     await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
-    expect(screen.getByTestId("side-A").textContent).toContain("Tony: 2 persone");
-    await userEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Lato: Tony" }));
+    expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
+    await userEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Lato: Tito" }));
     expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
   });
 
@@ -331,7 +331,7 @@ describe("guest sheet (AC2, AC3, BR4)", () => {
       message: "x",
       conflict: {
         current: { firstName: "Marco", version: 4 },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: new Date().toISOString(),
       },
     });
@@ -339,7 +339,7 @@ describe("guest sheet (AC2, AC3, BR4)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Mario Rossi/ }));
     await userEvent.type(screen.getByRole("textbox", { name: "Nome" }), "o");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
-    expect(await screen.findByText(/Jessica ha modificato questo elemento/)).toBeTruthy();
+    expect(await screen.findByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Salva comunque" })).toBeTruthy();
   });
 });
@@ -905,7 +905,7 @@ describe("tables (AC14-AC16)", () => {
       message: "x",
       conflict: {
         current: { name: "Altro", capacity: 4, version: 3 },
-        changedByName: "Jessica",
+        changedByName: "Jolanda",
         changedAt: new Date().toISOString(),
       },
     });
@@ -914,7 +914,7 @@ describe("tables (AC14-AC16)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Rossi/ }));
     await userEvent.type(screen.getByRole("textbox", { name: "Nome del tavolo" }), "x");
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
-    expect(await screen.findByText(/Jessica ha modificato questo elemento/)).toBeTruthy();
+    expect(await screen.findByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
   });
 
   it("removes a person from the table with a direct assignment", async () => {
@@ -1031,7 +1031,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
                 rsvp: {
                   snapshot: snap(),
                   now: NOW,
-                  couple: ["Tony", "Jessica"],
+                  couple: ["Tito", "Jolanda"],
                   canWrite: true,
                   ...rsvp,
                 },

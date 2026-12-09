@@ -127,7 +127,7 @@ test("the progress has a text equivalent and the page works at 360 px (AC42)", a
 test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON with guests, groups, tables, deleted marked (AC21, AC22)", async ({
   page,
 }) => {
-  const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ names: { a: "Tito", b: "Jolanda" } });
   const group = await addGuestGroup(w, "Famiglia Esempio");
   const table = await addGuestTable(w, "Tavolo Uno", { capacity: 8 });
   await addGuestTable(w, "Tavolo Vecchio", { deleted: true });
@@ -146,7 +146,7 @@ test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON wi
   expect(csv.text.charCodeAt(0)).toBe(0xfeff); // UTF-8 with BOM: Excel opens "Niccolò" right
   expect(csv.text).toContain("Niccolò");
   expect(csv.text).toContain("'+39 000 000401"); // a "+" phone is neutralized like any formula start
-  expect(csv.text).toContain("Tony");
+  expect(csv.text).toContain("Tito");
   expect(csv.text).not.toContain("Cancellata");
   expect(csv.text.replace(/^﻿/, "").split("\r\n").filter(Boolean)).toHaveLength(3);
 
@@ -158,16 +158,16 @@ test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON wi
   // the JSON is complete: it holds the 2 spouses too, with their `spouse` slot (AC14)
   expect(json.guests.map((g) => [g.firstName, g.deleted]).sort()).toEqual([
     ["Cancellata", true],
-    ["Jessica", false],
+    ["Jolanda", false],
     ["Maria", false],
     ["Niccolò", false],
-    ["Tony", false],
+    ["Tito", false],
   ]);
   expect(
     json.guests.filter((g) => g.spouse !== null).map((g) => [g.firstName, g.spouse]).sort(),
   ).toEqual([
-    ["Jessica", "B"],
-    ["Tony", "A"],
+    ["Jolanda", "B"],
+    ["Tito", "A"],
   ]);
   expect(json.guestGroups.map((g) => g.name)).toEqual(["Famiglia Esempio"]);
   // ...and the "Tavolo degli sposi" every wedding has, the only one flagged `spouses`
@@ -182,7 +182,7 @@ test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON wi
 test("gifts: five files; JSON with exact keys and the deleted marked; 'Regali (CSV)' with the live received gifts, formulas neutralised, deleted item named (AC13, BR4, BR9)", async ({
   page,
 }) => {
-  const w = await seedWedding({ names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ names: { a: "Tito", b: "Jolanda" } });
   const plate = await addGiftItem(w, { name: "Servizio di piatti finto", amountCents: 9_550 });
   const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 300_000, promisedBy: null });
   const gone = await addGiftItem(w, { name: "Vaso eliminato finto" });
@@ -205,7 +205,7 @@ test("gifts: five files; JSON with exact keys and the deleted marked; 'Regali (C
 
   const csv = await download(page, "giftsCsv");
   expect(csv.name).toBe(`roadmap2yes-regali-${romeDate(0)}.csv`);
-  expect(csv.name).not.toMatch(/Esempio|Finti|Tony|Jessica/);
+  expect(csv.name).not.toMatch(/Esempio|Finti|Tito|Jolanda/);
   expect(csv.text.charCodeAt(0)).toBe(0xfeff);
   const lines = csv.text.replace(/^﻿/, "").split("\r\n").filter(Boolean);
   expect(lines[0]).toBe("Data;Da chi;Cosa;Importo;Ringraziato il;Note");

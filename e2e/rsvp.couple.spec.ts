@@ -46,7 +46,7 @@ const DATE = romeDate(200);
 const start = (withDate = false): Promise<SeededWedding> =>
   seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     ...(withDate ? { scenarios: [{ kind: "fixed" as const, date_from: DATE }] } : {}),
   });
 const as = async (page: Page, user: { email: string; code: string }) => {
@@ -126,13 +126,13 @@ test("two partners answer the same person: the second gets a dialog naming the f
   const { ids } = await family(w);
   const [, luca] = ids as [string, string];
   await as(page, w.wedding.founder);
-  const jessica = await newSession(browser, testInfo);
-  await as(jessica.page, w.partnerB!.user);
+  const jolanda = await newSession(browser, testInfo);
+  await as(jolanda.page, w.partnerB!.user);
 
-  for (const p of [page, jessica.page]) await row(p, "Luca Rossi").click();
-  await choose(jessica.page, "No");
-  await dialog(jessica.page).getByRole("button", { name: "Salva", exact: true }).click();
-  await expect(toasts(jessica.page).getByText("Modifiche salvate.")).toBeVisible();
+  for (const p of [page, jolanda.page]) await row(p, "Luca Rossi").click();
+  await choose(jolanda.page, "No");
+  await dialog(jolanda.page).getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(toasts(jolanda.page).getByText("Modifiche salvate.")).toBeVisible();
 
   await choose(page, "Sì");
   await dialog(page).getByRole("button", { name: "Salva", exact: true }).click();
@@ -140,13 +140,13 @@ test("two partners answer the same person: the second gets a dialog naming the f
   await expect(conflict).toContainText("Il tuo partner");
   await conflict.getByRole("button", { name: "Vedi cosa è cambiato" }).click();
   await expect(conflict).toContainText("Presenza");
-  await expect(conflict.getByText("No", { exact: true })).toBeVisible(); // Jessica's saved answer
-  await expect(conflict.getByText("Sì", { exact: true })).toBeVisible(); // Tony's
+  await expect(conflict.getByText("No", { exact: true })).toBeVisible(); // Jolanda's saved answer
+  await expect(conflict.getByText("Sì", { exact: true })).toBeVisible(); // Tito's
   // nothing was overwritten yet
   expect((await storedAnswers(w))[0]).toMatchObject({ id: luca, status: "no" });
   await conflict.getByRole("button", { name: "Salva comunque" }).click();
   await expect.poll(async () => (await storedAnswers(w))[0]?.status).toBe("yes");
-  await jessica.context.close();
+  await jolanda.context.close();
 });
 
 test("the guest answered meanwhile: the dialog says 'L'invitato' and the guest's answer is not lost until 'Salva comunque' (AC5)", async ({
@@ -291,17 +291,17 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   const day = (n: number) => romeDate(n, new Date(middayOf(TODAY)));
   await setNow(page.context(), baseURL!, middayOf(TODAY));
   await as(page, w.wedding.founder);
-  const jessica = await newSession(browser, testInfo);
-  await setNow(jessica.context, baseURL!, middayOf(TODAY));
-  await as(jessica.page, w.partnerB!.user);
+  const jolanda = await newSession(browser, testInfo);
+  await setNow(jolanda.context, baseURL!, middayOf(TODAY));
+  await as(jolanda.page, w.partnerB!.user);
   await expect(card(page).getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
 
-  // Jessica opens the sheet on the old state (no deadline) and keeps it open
-  await openMenu(jessica.page, "Scadenza delle risposte");
-  const stale = dialog(jessica.page);
+  // Jolanda opens the sheet on the old state (no deadline) and keeps it open
+  await openMenu(jolanda.page, "Scadenza delle risposte");
+  const stale = dialog(jolanda.page);
   await expect(stale.getByRole("heading", { name: "Scadenza delle risposte" })).toBeVisible();
 
-  // Tony sets TODAY: the only extra line is "stasera alle 23:59", no confirmation
+  // Tito sets TODAY: the only extra line is "stasera alle 23:59", no confirmation
   await openMenu(page, "Scadenza delle risposte");
   const sheet = dialog(page);
   await sheet.getByLabel("Rispondono entro il", { exact: true }).fill(TODAY);
@@ -310,19 +310,19 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   await expect(toasts(page).getByText("Scadenza salvata.")).toBeVisible();
   await expect(card(page).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
 
-  // Jessica's sheet was opened before: her save is refused with the new date, nothing is overwritten
+  // Jolanda's sheet was opened before: her save is refused with the new date, nothing is overwritten
   await stale.getByLabel("Rispondono entro il", { exact: true }).fill(day(3));
   await stale.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(
     stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è (?:il |l')/),
   ).toBeVisible();
   await expect(
-    card(jessica.page).getByText("Le risposte si chiudono stasera alle 23:59"),
+    card(jolanda.page).getByText("Le risposte si chiudono stasera alle 23:59"),
   ).toBeVisible();
-  await jessica.page.keyboard.press("Escape");
+  await jolanda.page.keyboard.press("Escape");
 
   // the link sheet says it too, to both
-  for (const p of [page, jessica.page]) {
+  for (const p of [page, jolanda.page]) {
     await p.reload();
     await expect(card(p).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
     await p.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
@@ -348,7 +348,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   await dialog(page).getByRole("button", { name: "Togli la scadenza" }).click();
   await expect(toasts(page).getByText("Scadenza tolta.")).toBeVisible();
   await expect(card(page).getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
-  await jessica.context.close();
+  await jolanda.context.close();
 });
 
 test("the queue with closed answers says so (D9) and the message carries 'Rispondi entro il ...' only while open (AC13, AC10)", async ({
@@ -398,37 +398,37 @@ test("the date notice: shown to both partners, 'Ho capito' hides it for both, th
   ]);
   await chooseDate(w);
   await as(page, w.wedding.founder);
-  const jessica = await newSession(browser, testInfo);
-  await as(jessica.page, w.partnerB!.user);
+  const jolanda = await newSession(browser, testInfo);
+  await as(jolanda.page, w.partnerB!.user);
 
   const notice = (p: Page) => p.getByTestId("date-notice").filter({ visible: true });
   const text =
     "2 persone hanno risposto prima che la data fosse scelta: forse non la conoscevano, rimanda il link se serve.";
   await expect(notice(page)).toContainText(text);
-  await expect(notice(jessica.page)).toContainText(text);
+  await expect(notice(jolanda.page)).toContainText(text);
 
   await notice(page).getByRole("button", { name: "Ho capito" }).click();
   await expect(notice(page)).toHaveCount(0);
   await expect(page.getByText("Avviso nascosto")).toBeAttached();
   await expect(card(page).getByRole("heading", { name: "Presenze" })).toBeFocused();
-  await jessica.page.reload();
-  await expect(card(jessica.page)).toBeVisible();
-  await expect(notice(jessica.page)).toHaveCount(0); // hidden for both: one row per wedding
+  await jolanda.page.reload();
+  await expect(card(jolanda.page)).toBeVisible();
+  await expect(notice(jolanda.page)).toHaveCount(0); // hidden for both: one row per wedding
 
   // choosing the SAME date again is a new decision moment: the notice is back
   await moveDate(w, DATE);
-  await jessica.page.reload();
-  await expect(notice(jessica.page)).toContainText(text);
+  await jolanda.page.reload();
+  await expect(notice(jolanda.page)).toContainText(text);
 
   // a guest answers again after the date: that person no longer counts
   await submitRsvp(link, [{ id: anna, status: "no" }]);
-  await jessica.page.reload();
-  await expect(notice(jessica.page)).toContainText(
+  await jolanda.page.reload();
+  await expect(notice(jolanda.page)).toContainText(
     "1 persona ha risposto prima che la data fosse scelta: forse non la conosceva, rimanda il link se serve.",
   );
   await submitRsvp(link, [{ id: luca, status: "yes" }]);
-  await jessica.page.reload();
-  await expect(card(jessica.page)).toBeVisible();
-  await expect(notice(jessica.page)).toHaveCount(0); // zero: it goes away by itself
-  await jessica.context.close();
+  await jolanda.page.reload();
+  await expect(card(jolanda.page)).toBeVisible();
+  await expect(notice(jolanda.page)).toHaveCount(0); // zero: it goes away by itself
+  await jolanda.context.close();
 });

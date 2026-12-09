@@ -309,7 +309,7 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
     const open = sheet.getByRole("button", { name: /^Cambia/ });
     await open.click();
     const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
-    await expect(dialog.getByText("Vale per tutte le location e per Jessica.")).toBeVisible();
+    await expect(dialog.getByText("Vale per tutte le location e per Jolanda.")).toBeVisible();
     // the default is marked; the lists show their own numbers
     await expect(dialog.getByTestId("source-guest_list")).toContainText(
       `La lista invitati (${11 + SPOUSES} adulti, 1 bambino, 0 neonati) (predefinita)`,
@@ -361,7 +361,7 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
       .getByRole("button", { name: /^Cambia/ })
       .click();
     await expect(b.page.getByRole("dialog", { name: "Per quante persone?" })).toContainText(
-      "Cambiato da Tony",
+      "Cambiato da Tito",
     );
     await b.context.close();
   });
@@ -680,7 +680,7 @@ test.describe("Porta nel Budget and the changed estimate (AC10-AC12)", () => {
       .getByRole("button", { name: "Sì, aggiorna" })
       .click();
     const conflict = page.getByRole("alertdialog");
-    await expect(conflict).toContainText("Jessica ha modificato questo elemento");
+    await expect(conflict).toContainText("Jolanda ha modificato questo elemento");
     const row = await serviceClient()
       .from("budget_items")
       .select("planned_cents")
@@ -947,7 +947,7 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     const rosaId = await seedRosa(w);
     await page.goto("/scelte/location");
     const sheet = await openEdit(page, "Villa Rosa");
-    // Jessica saves first: other prices and one cost fewer
+    // Jolanda saves first: other prices and one cost fewer
     const theirs = await w
       .partnerB!.client.from("decision_options")
       .update({
@@ -978,7 +978,7 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     await sheet.getByLabel("Adulti", { exact: true }).fill("100");
     await sheet.getByRole("button", { name: "Salva", exact: true }).click();
     const conflict = page.getByRole("alertdialog");
-    await expect(conflict).toContainText("Jessica ha modificato questo elemento");
+    await expect(conflict).toContainText("Jolanda ha modificato questo elemento");
     await conflict.getByRole("button", { name: "Vedi cosa è cambiato" }).click();
     await expect(conflict).toContainText("Prezzi a persona");
     await expect(conflict).toContainText("Altri costi");

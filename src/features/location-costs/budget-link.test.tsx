@@ -92,7 +92,7 @@ function control(
       context={over.context ?? ctx()}
       categories={over.categories ?? CATEGORIES}
       otherItemDescription={over.other ?? null}
-      partnerName="Jessica"
+      partnerName="Jolanda"
     />,
   );
 }
@@ -237,7 +237,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     [
       "forbidden",
       "Non puoi modificare il Budget.",
-      "Non puoi modificare il Budget: chiedi a Jessica.",
+      "Non puoi modificare il Budget: chiedi a Jolanda.",
     ],
   ])("%s: the message stays in the dialog, the dialog stays open", async (code, message, shown) => {
     const user = userEvent.setup();
@@ -338,7 +338,7 @@ function hint(
       item={{ ...ITEM, ...over.item }}
       option={over.option === null ? null : { ...OPTION, ...over.option }}
       context={over.context ?? ctx()}
-      partnerName="Jessica"
+      partnerName="Jolanda"
     />,
   );
 }
@@ -404,7 +404,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
             agreedCents: null,
             version: 5,
           },
-          changedByName: "Jessica",
+          changedByName: "Jolanda",
           changedAt: new Date().toISOString(),
         },
       })
@@ -413,7 +413,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     await user.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
     await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
     const conflict = await screen.findByRole("alertdialog");
-    expect(within(conflict).getByText(/Jessica ha modificato questo elemento/)).toBeTruthy();
+    expect(within(conflict).getByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
     expect(mocks.toast.error).not.toHaveBeenCalled();
     // only the planned amount differs: no invented row about the description (REV-31)
     await user.click(within(conflict).getByRole("button", { name: "Vedi cosa è cambiato" }));
@@ -444,7 +444,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
     await waitFor(() =>
       expect(mocks.toast.error).toHaveBeenCalledWith(
-        "Non puoi modificare il Budget: chiedi a Jessica.",
+        "Non puoi modificare il Budget: chiedi a Jolanda.",
       ),
     );
     mocks.updatePlannedFromEstimateAction.mockResolvedValueOnce({

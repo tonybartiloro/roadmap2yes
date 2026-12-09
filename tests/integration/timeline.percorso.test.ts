@@ -52,8 +52,8 @@ describe("Percorso (T11) on the local stack", () => {
     partnerB = await addPartnerB(wedding);
     const a = wedding.founderClient;
     await a.from("weddings").update({ rite: "unknown" }).eq("id", wedding.weddingId);
-    await a.from("wedding_partners").update({ first_name: "Tony" }).eq("slot", "A");
-    await a.from("wedding_partners").update({ first_name: "Jessica" }).eq("slot", "B");
+    await a.from("wedding_partners").update({ first_name: "Tito" }).eq("slot", "A");
+    await a.from("wedding_partners").update({ first_name: "Jolanda" }).eq("slot", "B");
 
     const year = Number(today.slice(0, 4));
     const tasks = generateTasks("unknown", null).map((g) => ({
@@ -88,7 +88,7 @@ describe("Percorso (T11) on the local stack", () => {
     const data = await load();
     expect(data.weddingId).toBe(wedding.weddingId);
     expect(data.mySlot).toBe("A");
-    expect(data.partners.map((p) => p.name).sort()).toEqual(["Jessica", "Tony"]);
+    expect(data.partners.map((p) => p.name).sort()).toEqual(["Jolanda", "Tito"]);
     expect(data.dateDecision?.status).toBe("open");
     expect(data.scenarios).toHaveLength(2);
     expect(data.tasks.length).toBeGreaterThanOrEqual(4);
@@ -242,7 +242,7 @@ describe("Percorso (T11) on the local stack", () => {
       });
       expect(stale.ok).toBe(false);
       if (stale.ok) return;
-      expect(stale.conflict?.changedByName).toBe("Jessica");
+      expect(stale.conflict?.changedByName).toBe("Jolanda");
       expect(stale.conflict?.theirs.title).toBe("Musica dal vivo");
       const { data: row } = await wedding.founderClient
         .from("tasks")
@@ -355,7 +355,7 @@ describe("Percorso (T11) on the local stack", () => {
       expect(resolveDataReference(data, today)?.source).toBe("manual");
       // the strip and the "scelto da" name come from the decision events
       const view = buildPercorsoView({ data, today, previewId: null, filters: DEFAULT_FILTERS });
-      expect(view.reference?.setByName).toBe("Tony");
+      expect(view.reference?.setByName).toBe("Tito");
 
       const undone = await setReferenceAction({ optionId: set.data.previousOptionId });
       expect(undone.ok).toBe(true);
@@ -381,7 +381,7 @@ describe("Percorso (T11) on the local stack", () => {
         previewId: null,
         filters: DEFAULT_FILTERS,
       });
-      expect(view.recalculated).toEqual({ byName: "Jessica" });
+      expect(view.recalculated).toEqual({ byName: "Jolanda" });
       as(wedding.founderClient);
       await setReferenceAction({ optionId: null });
     });

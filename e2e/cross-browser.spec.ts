@@ -36,7 +36,7 @@ test("login and the first onboarding steps", async ({ page }) => {
   const founder = await newFounder();
   expect(await loginAs(page, founder, uniqueIp())).toBe("/onboarding");
   await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Passo 1 di 8");
-  await page.locator("#you-first-name").fill("Tony");
+  await page.locator("#you-first-name").fill("Tito");
   await page.getByTestId("step-continue").click();
   await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Passo 2 di 8");
   // the partner step: radio cards, the code field with show/hide and "Genera"
@@ -95,7 +95,7 @@ test("the Percorso at 390 px: phases, filters and a task sheet", async ({ page }
  * device (WebKit in Playwright does not grant it), as the plan says.
  */
 test("RSVP: the public page opens and a guest sends the answers", async ({ page }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const group = await addGuestGroup(w, "Famiglia Rossi");
   const anna = await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
   const marta = await addGuest(w, {
@@ -106,7 +106,7 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
   });
   const link = await addRsvpLink(w, { groupId: group });
   await page.goto(link.path);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tony e Jessica si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
   await expect(page.getByText("Solo se vieni")).toHaveCount(0); // hydrated
   await page.getByRole("button", { name: "Vengono tutti" }).click();
   await page.getByTestId(`rsvp-person-${anna}`).getByLabel("Vegetariano").check();
@@ -143,7 +143,7 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
 test("RSVP: the link sheet of Invitati opens and loads the link without errors", async ({
   page,
 }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
   await addRsvpLink(w, { guestId: mario });
   await loginAs(page, w.wedding.founder, uniqueIp());
@@ -179,7 +179,7 @@ test("RSVP: the link sheet of Invitati opens and loads the link without errors",
 test("RSVP tools: the Presenze card filters, the dietary summary opens, the sheets fit", async ({
   page,
 }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const d = await seedRsvpTools(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -219,7 +219,7 @@ test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Con
   context,
 }) => {
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const { recipients } = await seedQueueRecipients(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -274,7 +274,7 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
 }) => {
   const w = await seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
   });
   const t = await seedCoupleTools(w);

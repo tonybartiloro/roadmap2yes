@@ -248,12 +248,12 @@ describe("createAllTargets", () => {
 });
 
 describe("WhatsApp text", () => {
-  const input = { couple: ["Tony", "Jessica"], url: "https://x.test/rsvp/T" };
+  const input = { couple: ["Tito", "Jolanda"], url: "https://x.test/rsvp/T" };
   it("greets 1, 2 and 3 first names", () => {
     expect(greetingNames(["Anna"])).toBe("Anna");
     expect(greetingNames(["Anna", "Luca"])).toBe("Anna e Luca");
     expect(whatsappText({ ...input, firstNames: ["Anna", "Luca", "Sara"] })).toBe(
-      "Ciao Anna, Luca e Sara! Tony e Jessica si sposano e vorrebbero sapere se ci sarete. Rispondi da qui, ci vuole un minuto: https://x.test/rsvp/T",
+      "Ciao Anna, Luca e Sara! Tito e Jolanda si sposano e vorrebbero sapere se ci sarete. Rispondi da qui, ci vuole un minuto: https://x.test/rsvp/T",
     );
   });
   it("with 4 people or none says 'Ciao a tutti!'", () => {

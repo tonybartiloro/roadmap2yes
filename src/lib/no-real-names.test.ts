@@ -3,17 +3,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * FEAT-2026-010 BR15, AC28, QA-1: the repository is PUBLIC, so what R-06 owns must stay free of real
- * data: the migrations, the seeds, the one-off script folder and the new Sala source files.
+ * FEAT-2026-010 BR15, AC28, QA-1: the repository is PUBLIC, so it must stay free of real data. The names
+ * scan covers the app, its tests, scripts, database files and docs (`.adf/`, the method's history, is
+ * out of scope).
  *
  * Two checks, no name written here:
  *  1. NAMES (optional, skipped when absent): the real names come from OUTSIDE the repo, either
  *     `R2Y_REAL_NAMES` (comma separated) or a file whose path is in `R2Y_REAL_NAMES_FILE` (one per line).
- *     The scan then looks for them, as whole words, in the R-06 scope.
+ *     The scan then looks for them, as whole words, in every scanned file.
  *  2. STRUCTURE (always): in the migrations and seeds every email literal is `@example.test`, every
  *     phone literal is the fictional `+39 000 ...` pattern, and a seed that inserts into `guests`
  *     uses no value outside those. The one-off script holds no uuid and no email.
- * Older fixtures with first names (R-01 onward) are a separate follow-up, out of scope here.
  */
 const root = process.cwd();
 
@@ -37,42 +37,34 @@ const text = (f: string) => /\.(ts|tsx|sql|md|json)$/.test(f);
 const migrations = walk(join(root, "supabase/migrations"), text);
 const seeds = walk(join(root, "supabase/seeds"), text);
 const oneoff = walk(join(root, ".adf/features/FEAT-2026-010/oneoff"), text);
-const salaCode = [
-  "src/domain/guests/room.ts",
-  "src/domain/guests/seats.ts",
-  "src/domain/guests/spouses.ts",
-  "src/features/guests/RoomView.tsx",
-  "src/features/guests/RoomMap.tsx",
-  "src/features/guests/MapTable.tsx",
-  "src/features/guests/SeatMarks.tsx",
-  "src/features/guests/MoveBar.tsx",
-  "src/features/guests/UnplacedList.tsx",
-  "src/features/guests/TouchBanner.tsx",
-  "src/features/guests/RoomPrint.tsx",
-  "src/features/guests/use-room-move.tsx",
-  "src/features/guests/SeatList.tsx",
-  "src/features/guests/ChangeSeatDialog.tsx",
-  "src/features/guests/WitnessesSwitch.tsx",
-  "src/features/guests/seats-data.ts",
-  "src/features/guests/seats-actions.ts",
-  "src/features/guests/tables-data.ts",
-]
-  .map((f) => join(root, f))
-  .filter(existsSync);
+// Everything the app and its tests are made of. `.adf/` stays out: it is the history of the method.
+const repoText = (f: string) => /\.(ts|tsx|js|mjs|cjs|sql|md|json|ya?ml|css|html|txt)$/.test(f);
+const skipDirs = new Set(["node_modules", ".next", "test-results", "playwright-report", "coverage"]);
+function walkRepo(path: string): string[] {
+  if (!existsSync(path)) return [];
+  if (statSync(path).isFile()) return repoText(path) ? [path] : [];
+  return readdirSync(path)
+    .filter((entry) => !skipDirs.has(entry))
+    .flatMap((entry) => walkRepo(join(path, entry)));
+}
+const repoFiles = [
+  ...["src", "tests", "e2e", "scripts", "supabase", "docs", ".github"].flatMap((d) => walkRepo(join(root, d))),
+  ...[".env.example", "README.md", "package.json"].map((f) => join(root, f)).filter(existsSync),
+];
 
 const names = externalNames();
 const scope: [string, string[]][] = [
   ["migrations", migrations],
   ["seeds", seeds],
   ["one-off script", oneoff],
-  ["Sala source", salaCode],
+  ["app, tests and docs", repoFiles],
 ];
 
-describe("BR15: no real data in what R-06 owns", () => {
+describe("BR15: no real data in the public repository", () => {
   it("has files to scan (the checks are not vacuous)", () => {
     expect(migrations.length).toBeGreaterThan(10);
     expect(seeds.length).toBeGreaterThan(3);
-    expect(salaCode.length).toBeGreaterThan(10);
+    expect(repoFiles.length).toBeGreaterThan(500);
   });
 
   it.runIf(names.length > 0).each(scope)("%s: none of the real names (R2Y_REAL_NAMES)", (_l, files) => {

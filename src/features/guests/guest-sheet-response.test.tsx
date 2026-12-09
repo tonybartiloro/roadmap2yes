@@ -95,7 +95,7 @@ const NEW_ROW: ResponseRow = {
   source: "couple",
   updated_at: "2026-06-13T09:00:00.654321+00:00",
 };
-const PARTNERS = { a: "Tony", b: "Jessica" };
+const PARTNERS = { a: "Tito", b: "Jolanda" };
 
 function sheet(
   rsvp: Partial<GuestSheetRsvp> | null = {},
@@ -187,7 +187,7 @@ describe("fields shared with the public form (P5)", () => {
         }}
         value={{ status: "yes", diet: [], note: "" }}
         enhanced
-        coupleLabel="Tony e Jessica"
+        coupleLabel="Tito e Jolanda"
         onChange={vi.fn()}
       />,
     );

@@ -47,7 +47,7 @@ export function dueExactText(due: PlainDate, today: PlainDate): string {
   return `${relativeDue(due, today)} (${formatShortDate(due)})`;
 }
 
-/** "Di Jessica" / "Del tuo partner": the partner name or the nameless fallback, grammatical either way. */
+/** "Di Jolanda" / "Del tuo partner": the partner name or the nameless fallback, grammatical either way. */
 export function ofPartner(name: string): string {
   return name === PARTNER_FALLBACK_NAME ? "Del tuo partner" : `Di ${name}`;
 }

@@ -33,7 +33,7 @@ import {
 test.describe.configure({ timeout: 90_000 });
 
 const start = (): Promise<SeededWedding> =>
-  seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
 const open = async (page: Page, w: SeededWedding) => {
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -93,7 +93,7 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   const message = link.getByLabel("Messaggio");
   await expect(message).toHaveValue(
     // (the order of the two names follows the list, which does not tie-break equal surnames)
-    /^Ciao (Anna e Luca|Luca e Anna)! Tony e Jessica si sposano e vorrebbero sapere se ci sarete\. Rispondi da qui, ci vuole un minuto: http/,
+    /^Ciao (Anna e Luca|Luca e Anna)! Tito e Jolanda si sposano e vorrebbero sapere se ci sarete\. Rispondi da qui, ci vuole un minuto: http/,
   );
   const made = (await currentRsvpLink(w, { groupId: group }))!;
   const url = `${baseURL}${made.path}`;
@@ -129,7 +129,7 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   // what the guest gets from the copied link
   const guest = await context.newPage();
   await guest.goto(url);
-  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Tony e Jessica si sposano");
+  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
   await expect(guest.getByText("Data da confermare")).toBeVisible();
   await expect(guest.getByText("Luogo da confermare")).toBeVisible();
   await expect(guest.getByTestId(/^rsvp-person-/)).toHaveCount(2);
@@ -397,7 +397,7 @@ test("'Annulla importazione' keeps who already has a link and says how many stay
   const names = (await db().from("guests").select("first_name").eq("wedding_id", w.weddingId))
     .data!;
   // the 2 spouses of a new wedding are not part of the import: they stay
-  expect(names.map((g) => g.first_name).sort()).toEqual(["Anna", "Gia", "Jessica", "Tony"]);
+  expect(names.map((g) => g.first_name).sort()).toEqual(["Anna", "Gia", "Jolanda", "Tito"]);
 });
 
 test("presence in the list and the person sheet; a note with <script> is only text (AC8, REV-127)", async ({

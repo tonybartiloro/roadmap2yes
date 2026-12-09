@@ -23,8 +23,8 @@ describe("limiter keys", () => {
   });
 
   it("normalizes the email (case and spaces)", () => {
-    expect(emailLimiterKey(SECRET, "  Tony@Example.TEST ")).toBe(
-      emailLimiterKey(SECRET, "tony@example.test"),
+    expect(emailLimiterKey(SECRET, "  Tito@Example.TEST ")).toBe(
+      emailLimiterKey(SECRET, "tito@example.test"),
     );
   });
 

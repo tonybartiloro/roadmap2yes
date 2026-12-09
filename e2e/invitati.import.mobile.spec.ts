@@ -30,7 +30,7 @@ import {
 test.describe.configure({ timeout: 90_000 });
 
 const start = (): Promise<SeededWedding> =>
-  seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
 const open = async (page: Page, w: SeededWedding) => {
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -68,8 +68,8 @@ async function axeSettled(page: Page) {
 const HEADER = "nome;cognome;tipo;lato;gruppo;telefono;email;note";
 const MIXED = [
   HEADER,
-  "Anna;Nuova;adulto;Tony;Famiglia Esempio;+39 000 000201;anna.nuova@example.test;Vegetariana",
-  "Bruno;Nuova;bambino;Jessica;famiglia  esempio;;;",
+  "Anna;Nuova;adulto;Tito;Famiglia Esempio;+39 000 000201;anna.nuova@example.test;Vegetariana",
+  "Bruno;Nuova;bambino;Jolanda;famiglia  esempio;;;",
   "Luisa;Rossi;adulto;entrambi;famiglia rossi;;;",
   "mario;rossi;;;;;;",
   ";Senzanome;;;;;;",
@@ -262,7 +262,7 @@ test("export with a filter on: all the guests, said in text; the file imported a
   expect(text).not.toContain("Cancellato");
   expect(text.replace(/^﻿/, "").split("\r\n").filter(Boolean)).toHaveLength(4); // header + 3
   expect(text).toContain("'=SOMMA(1;1)"); // the formula is neutralized in the file...
-  expect(text).toContain("Tony"); // ...and the side is the partner's name
+  expect(text).toContain("Tito"); // ...and the side is the partner's name
 
   // import it into a second wedding with the same partner names: same data, formula restored
   const w2 = await start();

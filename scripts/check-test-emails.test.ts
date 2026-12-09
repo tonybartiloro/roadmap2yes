@@ -8,7 +8,7 @@ describe("findForbiddenEmailLines", () => {
   it("accepts @example.test addresses (any case, subaddress, dots)", () => {
     expect(
       findForbiddenEmailLines(
-        "tony@example.test\nJessica.Rossi+1@EXAMPLE.TEST\nuser_1-x@example.test, other@example.test",
+        "tito@example.test\nJolanda.Rossi+1@EXAMPLE.TEST\nuser_1-x@example.test, other@example.test",
       ),
     ).toEqual([]);
   });

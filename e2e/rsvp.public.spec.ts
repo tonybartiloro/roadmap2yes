@@ -71,7 +71,7 @@ type Family = {
 async function family(): Promise<Family> {
   const w = await seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     scenarios: [{ kind: "fixed", date_from: WEDDING_DATE }],
   });
   await chooseDate(w);
@@ -96,7 +96,7 @@ async function family(): Promise<Family> {
 
 /** One person on their own with a personal link (the simplest form: one card). */
 async function lone(name = "Sara") {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const id = await addGuest(w, { firstName: name, lastName: "Bianchi" });
   return { w, id, link: await addRsvpLink(w, { guestId: id }) };
 }
@@ -147,7 +147,7 @@ test("the page shows only what AC3 allows: couple, date, place, the people with 
   await hydrated(page);
 
   await expect(page).toHaveTitle("Conferma la tua presenza");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tony e Jessica si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
   await expect(page.getByText(WEDDING_DATE_TEXT)).toBeVisible();
   await expect(page.getByText("Villa Aurora, Tivoli")).toBeVisible();
   await expect(page.getByText("Dicci chi di voi viene.")).toBeVisible();
@@ -165,7 +165,7 @@ test("the page shows only what AC3 allows: couple, date, place, the people with 
   }
   await expect(
     page.getByText(
-      "Le risposte le vedono solo Tony e Jessica, servono per organizzare il matrimonio; per farle cancellare scrivi a loro.",
+      "Le risposte le vedono solo Tito e Jolanda, servono per organizzare il matrimonio; per farle cancellare scrivi a loro.",
     ),
   ).toBeVisible();
   await expect(
@@ -326,7 +326,7 @@ test("a link revoked while the form is open: the whole page becomes the neutral 
   await expect(neutral).toContainText("Se pensi sia un errore, scrivi a chi ti ha invitato.");
   // nothing of the form, the names or the wedding is left, and nothing was saved
   await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
-  expect(await page.locator("body").innerText()).not.toMatch(/Sara|Tony|Jessica/);
+  expect(await page.locator("body").innerText()).not.toMatch(/Sara|Tito|Jolanda/);
   expect(await responses(w)).toHaveLength(0);
 });
 
@@ -380,7 +380,7 @@ test("a link that does not work is the same neutral 404 for every cause (AC6, AC
     bodies.push(await response!.text());
   }
   expect(new Set(bodies).size).toBe(1);
-  expect(bodies[0]).not.toMatch(/<script|Tony|Jessica|data-theme/);
+  expect(bodies[0]).not.toMatch(/<script|Tito|Jolanda|data-theme/);
   // the working link of the same wedding still opens
   expect((await page.goto(link.path))?.status()).toBe(200);
 });
@@ -425,7 +425,7 @@ test("a signed-in partner sees the page of the wedding the link belongs to (QA-1
   await expect(page.locator("html")).toHaveAttribute("data-theme", "toscana");
   await page.goto(link.path);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tony e Jessica si sposano");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
 });
 
 test("the server output never carries the token (AC10, plan T11)", async ({ page }) => {

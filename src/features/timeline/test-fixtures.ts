@@ -1,6 +1,6 @@
 import type { PercorsoData, ScenarioRow, TaskView } from "./model";
 
-/** Test builders (not imported by the app). Fixed names: Tony = slot A (me), Jessica = slot B. */
+/** Test builders (not imported by the app). Fixed names: Tito = slot A (me), Jolanda = slot B. */
 export const ME = "00000000-0000-4000-8000-00000000000a";
 export const PARTNER = "00000000-0000-4000-8000-00000000000b";
 
@@ -65,8 +65,8 @@ export function makeData(overrides: Partial<PercorsoData> = {}): PercorsoData {
     rite: "civile",
     manualReferenceId: null,
     partners: [
-      { slot: "A", name: "Tony", userId: ME },
-      { slot: "B", name: "Jessica", userId: PARTNER },
+      { slot: "A", name: "Tito", userId: ME },
+      { slot: "B", name: "Jolanda", userId: PARTNER },
     ],
     dateDecision: { id: "d-date", status: "open" },
     scenarios: [],

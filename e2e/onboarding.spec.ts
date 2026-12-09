@@ -56,7 +56,7 @@ test.describe("full onboarding", () => {
   }, testInfo) => {
     const founder = await newFounder("sposo");
     expect(await loginAs(page, founder, uniqueIp())).toBe("/onboarding");
-    const partnerEmail = uniqueEmail("jessica");
+    const partnerEmail = uniqueEmail("jolanda");
 
     // 1. you
     await expect(progress(page)).toHaveText("Passo 1 di 8");
@@ -70,7 +70,7 @@ test.describe("full onboarding", () => {
     // a missing first name is refused inline
     await next(page).click();
     await expect(page.getByText("Scrivi il tuo nome.")).toBeVisible();
-    await page.locator("#you-first-name").fill("Tony");
+    await page.locator("#you-first-name").fill("Tito");
     await page.locator("#you-last-name").fill("Rossi");
     await expectNoHorizontalScroll(page);
     await next(page).click();
@@ -88,7 +88,7 @@ test.describe("full onboarding", () => {
       page.getByTestId("onboarding-error").or(page.locator("#partner-email-error")),
     ).toBeVisible();
     await page.locator("#partner-email").fill(partnerEmail);
-    await page.locator("#partner-first-name").fill("Jessica");
+    await page.locator("#partner-first-name").fill("Jolanda");
     await page.locator("#partner-last-name").fill("Bianchi");
     const code = await page.locator("#partner-code").inputValue();
     expect(code.length).toBeGreaterThanOrEqual(10);
@@ -187,7 +187,7 @@ test.describe("full onboarding", () => {
     expect(total.data?.[0]?.total_cents).toBe(2_500_000);
 
     // the home
-    await expect(page.getByRole("heading", { name: /Ciao Tony/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ciao Tito/ })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "sera");
 
     // B enters with the code A generated (AC4): A's space, never a new one
@@ -260,7 +260,7 @@ test.describe("resumable onboarding (AC12)", () => {
   }, testInfo) => {
     const founder = await newFounder();
     await loginAs(page, founder, uniqueIp());
-    await page.locator("#you-first-name").fill("Tony");
+    await page.locator("#you-first-name").fill("Tito");
     await next(page).click();
     await skip(page).click(); // partner: later
     await page.getByTestId("choice-civile").click();
@@ -301,7 +301,7 @@ test.describe("resumable onboarding (AC12)", () => {
   }, testInfo) => {
     const founder = await newFounder();
     await loginAs(page, founder, uniqueIp());
-    await page.locator("#you-first-name").fill("Tony");
+    await page.locator("#you-first-name").fill("Tito");
     await next(page).click();
     await expect(progress(page)).toHaveText("Passo 2 di 8");
     const other = await newSession(browser, testInfo);

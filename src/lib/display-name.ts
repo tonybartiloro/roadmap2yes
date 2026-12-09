@@ -20,7 +20,7 @@ export function displayName(
   return clean(person?.firstName) || clean(person?.label) || fallback;
 }
 
-/** "Tony Rossi"; falls back like `displayName` when there is no first name. */
+/** "Tito Rossi"; falls back like `displayName` when there is no first name. */
 export function fullName(
   person: NameParts | null | undefined,
   fallback: string = PARTNER_FALLBACK_NAME,

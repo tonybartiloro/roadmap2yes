@@ -150,7 +150,7 @@ test("12 themes x light/dark: the shared toast (title, action) passes axe contra
 test("12 themes x light/dark on /invitati: filter chips, selection, over-capacity table, import errors (FEAT-2026-003)", async ({
   page,
 }) => {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const group = await addGuestGroup(w, "Famiglia Esempio");
   const table = await addGuestTable(w, "Tavolo Uno", { capacity: 1 });
   await addGuest(w, {
@@ -185,7 +185,7 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       .toBe(0);
   const mixed = [
     "nome;cognome;tipo;lato;gruppo;telefono;email;note",
-    "Dora;Nuova;adulto;Tony;Gruppo Nuovo;;;",
+    "Dora;Nuova;adulto;Tito;Gruppo Nuovo;;;",
     "anna;esempio;;;;;;",
     ";Senzanome;;;;;;",
     "Ennio;Errore;;Marte;;;;",
@@ -210,7 +210,7 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       await page.waitForLoadState("networkidle");
       // 1. the list with an active filter (chip) and the summary notice of the table over capacity
       await page.getByTestId("filters-button").filter({ visible: true }).click();
-      await page.getByRole("dialog").getByRole("radio", { name: "Tony" }).click();
+      await page.getByRole("dialog").getByRole("radio", { name: "Tito" }).click();
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("filter-chips").filter({ visible: true })).toBeVisible();
       await check(`${at} / filter chips`);
@@ -242,7 +242,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
   page,
 }) => {
   test.setTimeout(600_000);
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const d = await seedRsvpTools(w);
   await seedQueueRecipients(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
@@ -305,7 +305,7 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
   test.setTimeout(600_000);
   const w = await seedWedding({
     templateTasks: false,
-    names: { a: "Tony", b: "Jessica" },
+    names: { a: "Tito", b: "Jolanda" },
     scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
   });
   const t = await seedCoupleTools(w);
@@ -357,7 +357,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
   page,
 }) => {
   test.setTimeout(600_000);
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tony", b: "Jessica" } });
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
   const rosa = await addLocation(w, "Villa Rosa", {
     prices: { adult: 9500, child: 4500 },
