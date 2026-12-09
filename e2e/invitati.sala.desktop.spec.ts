@@ -324,7 +324,7 @@ test("AC3: 'Mostra nomi' puts short names at the seats where there is room and t
   page,
 }) => {
   const w = await start();
-  // 16 seats: side 8 cells, wide enough (96 px) for names at this width
+  // 16 seats: side 8 cells, wide enough (96 px) for names at this width; seat 1 always has room (DESV-14)
   const t1 = await addPlacedTable(w, "Tavolo 1", { x: 0, y: 0, capacity: 16 });
   await addGuest(w, { firstName: "Anna", lastName: "Prova", tableId: t1 });
   await openRoom(page, w);

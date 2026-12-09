@@ -144,3 +144,42 @@ export const tableSidePx = (seatCount: number, cellPx: number): number =>
 /** DES-28: names at the seats only when the table side is at least 96 px. */
 export const NAMES_MIN_SIDE_PX = 96;
 export const canShowNames = (sidePx: number): boolean => sidePx >= NAMES_MIN_SIDE_PX;
+
+/** A name chip as drawn (11 px text, 16 px line, "Mario R.") and the centre text block it must clear. */
+const CHIP = { w: 47, h: 16 } as const;
+const CENTRE = { w: 44, h: 26 } as const;
+/** The seat ring sits 0.75 cell inside every edge (SeatMarks). */
+const RING_INSET_CELLS = 0.75;
+
+/**
+ * DESV-14: the seats (1-based) of a table of `sidePx` that may show a name: from the 96 px floor,
+ * walking the seats in order, a chip is kept only if it clears the centre text and every chip kept
+ * before it; the other seats stay plain marks. Computed on the round ring (a rectangle has a longer
+ * ring, so this is the safe side).
+ */
+export function nameSeats(sidePx: number, seats: number): ReadonlySet<number> {
+  const kept = new Set<number>();
+  if (!canShowNames(sidePx)) return kept;
+  const n = Math.min(Math.max(seats, 1), 60);
+  const cell = sidePx / tableSide(n);
+  const radius = (sidePx - 2 * RING_INSET_CELLS * cell) / 2;
+  const hit = (dx: number, dy: number, w: number, h: number) =>
+    Math.abs(dx) < w && Math.abs(dy) < h;
+  const placed: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    const at = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+    const clear =
+      !hit(at.x, at.y, (CHIP.w + CENTRE.w) / 2, (CHIP.h + CENTRE.h) / 2) &&
+      placed.every((p) => !hit(at.x - p.x, at.y - p.y, CHIP.w, CHIP.h));
+    if (clear) {
+      placed.push(at);
+      kept.add(i + 1);
+    }
+  }
+  return kept;
+}
+
+/** Some seat of the table can show a name. */
+export const namesFit = (sidePx: number, seats: number): boolean =>
+  nameSeats(sidePx, seats).size > 0;

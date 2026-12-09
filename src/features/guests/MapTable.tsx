@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import { ROOM, canShowNames, type Footprint, type Rect } from "@/domain/guests";
+import { ROOM, canShowNames, nameSeats, type Footprint, type Rect } from "@/domain/guests";
 import { cn } from "@/lib/utils";
 import { SPOT_TAKEN, type GuestView, type TableView } from "./data";
 import { SeatMarks } from "./SeatMarks";
@@ -36,16 +36,19 @@ export interface RoomItem {
 const RING_CELLS = 1.3;
 /** Text size 11 px with a 13 px line. */
 const LINE_PX = 13;
+/** Width of one character of the count (11 px tabular, with a little room). */
+const CHAR_PX = 6.2;
 
 /** What fits inside the ring of a table: nothing is drawn over the seat marks. */
-export function bodyFit(fp: Footprint, cellPx: number, spouses: boolean) {
+export function bodyFit(fp: Footprint, cellPx: number, spouses: boolean, countChars = 3) {
   const innerW = (fp.w - 2 * RING_CELLS) * cellPx;
   const innerH = (fp.h - 2 * RING_CELLS) * cellPx;
   const lines = Math.max(0, Math.floor(innerH / LINE_PX));
   return {
     insetX: (RING_CELLS / fp.w) * 100,
     insetY: (RING_CELLS / fp.h) * 100,
-    count: lines >= 1 && innerW >= 20,
+    // the count is drawn whole or not at all: a clipped "1…" says nothing (DESV-13)
+    count: lines >= 1 && innerW >= countChars * CHAR_PX,
     label: lines >= 2 && innerW >= 40,
     sposi: spouses && lines >= 3 && innerW >= 50,
   };
@@ -144,13 +147,17 @@ export function MapTable({
 }) {
   const drag = useTableDrag({ enabled: canDrag, rect: at, fp: item.fp, others, onDrop, onRefuse });
   const sidePx = Math.min(item.fp.w, item.fp.h) * cellPx;
-  const roomy = canShowNames(sidePx);
+  const shownNames = nameSeats(sidePx, item.seats);
+  // The long count ("7 / 8 posti") only where it fits whole; else the short one, else none (DESV-13).
+  const roomy =
+    canShowNames(sidePx) &&
+    bodyFit(item.fp, cellPx, item.spouses, countText(item, true).length).count;
   const taken = moving !== null;
   const refused = moving?.refused === true;
   const clash = drag.blocked || (taken && wouldOverlap);
   const touches = item.touching.length > 0;
   const shape = item.table.shape ?? "round";
-  const fit = bodyFit(item.fp, cellPx, item.spouses);
+  const fit = bodyFit(item.fp, cellPx, item.spouses, countText(item, roomy).length);
   const status = refused
     ? SPOT_TAKEN
     : clash
@@ -229,7 +236,9 @@ export function MapTable({
         fp={item.fp}
         seats={item.seats}
         taken={item.takenSeats}
-        {...(showNames && roomy ? { names: item.shortNames } : {})}
+        {...(showNames
+          ? { names: new Map([...item.shortNames].filter(([seat]) => shownNames.has(seat))) }
+          : {})}
       />
       {item.over > 0 || touches ? (
         <span

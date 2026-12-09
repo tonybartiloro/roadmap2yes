@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  canShowNames,
+  namesFit,
   drawnRect,
   footprint,
   seatCount,
@@ -318,7 +318,7 @@ function ReadyRoom({
   const move = useRoomMove({ items, canWrite, pos, focusTable });
   const cellPx = width / ROOM.cols;
   const canName =
-    wide && items.some((i) => i.rect && canShowNames(Math.min(i.fp.w, i.fp.h) * cellPx));
+    wide && items.some((i) => i.rect && namesFit(Math.min(i.fp.w, i.fp.h) * cellPx, i.seats));
   const placed = items.filter((i) => i.rect);
   const unplaced = items
     .filter((i) => !i.rect)

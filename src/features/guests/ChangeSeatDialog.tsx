@@ -90,7 +90,7 @@ function Body({
     const occupant = o.occupantId ? byId.get(o.occupantId) : undefined;
     const why = table ? blocked(occupant, guest, table, here) : null;
     const reserved =
-      table?.spouses && (o.seat === SPOUSE_SEAT.A || o.seat === SPOUSE_SEAT.B)
+      !o.own && table?.spouses && (o.seat === SPOUSE_SEAT.A || o.seat === SPOUSE_SEAT.B)
         ? " · posto degli sposi"
         : "";
     const state = o.own

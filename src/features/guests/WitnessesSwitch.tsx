@@ -24,9 +24,18 @@ import { setSeatWitnessesAction, undoSeatWitnessesAction } from "./seats-actions
 export function witnessesText(here: number, elsewhere: number, free = 0): string {
   const total = here + elsewhere + free;
   if (total === 0) return "Nessun testimone: segnalo dalla scheda di una persona.";
+  if (elsewhere === total) {
+    return elsewhere === 1
+      ? "1 testimone siede già a un altro tavolo"
+      : `${elsewhere} testimoni siedono già ad altri tavoli`;
+  }
   const parts = [plural(total, "testimone", "testimoni")];
   if (elsewhere > 0)
-    parts.push(elsewhere === 1 ? "1 siede altrove" : `${elsewhere} siedono altrove`);
+    parts.push(
+      elsewhere === 1
+        ? "1 siede già a un altro tavolo"
+        : `${elsewhere} siedono già ad altri tavoli`,
+    );
   if (free > 0) parts.push("senza tavolo");
   return parts.join(", ");
 }

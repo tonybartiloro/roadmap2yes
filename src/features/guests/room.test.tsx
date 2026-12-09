@@ -100,7 +100,7 @@ Element.prototype.getBoundingClientRect = function (this: Element) {
 
 import type { GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
-import { accessibleName } from "./MapTable";
+import { accessibleName, bodyFit } from "./MapTable";
 import { buildItems, createTouchTracker, RoomView } from "./RoomView";
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
@@ -198,14 +198,21 @@ describe("what the map shows", () => {
     expect(document.activeElement).toBe(buttons[0]);
   });
 
+  it("DESV-13: a count too long for the ring is not drawn, never clipped", () => {
+    const fp = { w: 6, h: 6 };
+    expect(bodyFit(fp, 6, false, "7/8".length).count).toBe(true);
+    expect(bodyFit(fp, 6, false, "10/10".length).count).toBe(false);
+    expect(bodyFit(fp, 10, false, "10/10".length).count).toBe(true);
+  });
+
   it("the name contains the visible text, in order (2.5.3, DESV-2)", () => {
     renderRoom();
     const name = alfa().getAttribute("aria-label")!;
-    // 100 px of table: the long form is drawn, and the name holds the same words
     // the lines carry the space between them, so the text axe reads is the start of the name (QA-F5)
-    expect(alfa().textContent).toBe("Tavolo Alfa 2 / 8 posti");
+    // (100 px of table: the 11-character long form does not fit its ring, so the short one is drawn)
+    expect(alfa().textContent).toBe("Tavolo Alfa 2/8");
     expect(name.startsWith(alfa().textContent!)).toBe(true);
-    expect(name.startsWith("Tavolo Alfa 2 / 8 posti")).toBe(true);
+    expect(name.startsWith("Tavolo Alfa 2/8")).toBe(true);
     // what axe compares: the drawn lines, one space between them, against the start of the name
     const lines = [...alfa().querySelectorAll("span.truncate")].map((l) => l.textContent?.trim());
     expect(name.startsWith(lines.join(" "))).toBe(true);
@@ -563,6 +570,17 @@ describe("show names (AC3, DES-28)", () => {
     await userEvent.click(toggle);
     expect(window.localStorage.getItem("sala-mostra-nomi")).toBe("1");
     expect(screen.getByText("Mario R.")).toBeTruthy();
+  });
+
+  it("DESV-14: names that would collide are not drawn, the seats stay marks", async () => {
+    const t = big();
+    renderRoom({
+      tables: [t],
+      guests: [person(t.id, 1), person(t.id, 2)],
+    });
+    await userEvent.click(screen.getByRole("switch", { name: "Mostra nomi" }));
+    // seats 1 and 2 are 36 degrees apart on a 120 px table: only one chip fits
+    expect(screen.getAllByText("Mario R.")).toHaveLength(1);
   });
 
   it("is absent on a phone and when no table is big enough", () => {

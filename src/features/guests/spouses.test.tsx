@@ -235,7 +235,9 @@ describe("WitnessesSwitch (AC19)", () => {
   it("texts", () => {
     expect(witnessesText(0, 0)).toBe("Nessun testimone: segnalo dalla scheda di una persona.");
     expect(witnessesText(3, 0)).toBe("3 testimoni");
-    expect(witnessesText(2, 1)).toBe("3 testimoni, 1 siede altrove");
+    expect(witnessesText(2, 1)).toBe("3 testimoni, 1 siede già a un altro tavolo");
+    expect(witnessesText(0, 1)).toBe("1 testimone siede già a un altro tavolo");
+    expect(witnessesText(0, 2)).toBe("2 testimoni siedono già ad altri tavoli");
   });
 
   it("renders nothing for another table", () => {

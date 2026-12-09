@@ -4,6 +4,8 @@ import {
   ROOM,
   canDrop,
   canShowNames,
+  namesFit,
+  nameSeats,
   drawnPosition,
   drawnRect,
   firstFree,
@@ -199,9 +201,27 @@ describe("names on the map (DES-28)", () => {
     expect(canShowNames(95.9)).toBe(false);
     expect(canShowNames(96)).toBe(true);
   });
-  it("side 6 shows names from 16 px a cell, not at 14.7 px", () => {
+  it("side 6 passes the 96 px floor from 16 px a cell, not at 14.7 px", () => {
     expect(canShowNames(tableSidePx(10, 16))).toBe(true);
     expect(canShowNames(tableSidePx(10, 14.7))).toBe(false);
+  });
+  it("DESV-14: a 10-seat table of 98 px keeps only the chips that do not collide", () => {
+    const kept = nameSeats(98, 10);
+    expect(kept.has(1)).toBe(true);
+    expect(kept.size).toBeGreaterThan(0);
+    expect(kept.size).toBeLessThan(10);
+    expect(kept.has(2)).toBe(false); // 36 degrees from seat 1: its chip would overlap
+    expect(namesFit(98, 10)).toBe(true);
+  });
+  it("a 2-seat table has room for both names", () => {
+    expect([...nameSeats(120, 2)]).toEqual([1, 2]);
+  });
+  it("never under the 96 px floor, however few the seats", () => {
+    expect(nameSeats(95, 2).size).toBe(0);
+    expect(namesFit(95, 2)).toBe(false);
+  });
+  it("a bigger table keeps more names", () => {
+    expect(nameSeats(300, 10).size).toBeGreaterThan(nameSeats(98, 10).size);
   });
   it("the smallest table is 24 px at 320 px of room (6 px a cell)", () => {
     expect(tableSidePx(1, 288 / 48)).toBe(24);

@@ -78,7 +78,9 @@ export function RoomPrint({ items }: { items: readonly RoomItem[] }) {
         })}
       </div>
       <p className="mt-1 text-xs">
-        ! Oltre la capienza · ⇄ Tocca un altro tavolo · n/m = persone sedute su posti
+        ! Oltre la capienza ·{" "}
+        {placed.some((i) => i.touching.length > 0) ? "⇄ Tocca un altro tavolo · " : ""}n/m = persone
+        sedute su posti
       </p>
       <div className="mt-4 break-before-page">
         {byName.map((item) => (
