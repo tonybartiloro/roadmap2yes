@@ -804,6 +804,7 @@ export function GuestsScreen({
             })
           }
           selectedCount={selectedIds.length}
+          skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
           onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
           filteredCount={filtered.length}
           filtering={filtering}
