@@ -18,7 +18,14 @@ import type { Page } from "@playwright/test";
 import { axeFindings, describeFindings } from "./support/axe";
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { addGuest, addGuestGroup, romeDate, seedWedding, type SeededWedding } from "./support/seed";
+import {
+  addGuest,
+  addGuestGroup,
+  romeDate,
+  seedWedding,
+  SPOUSES,
+  type SeededWedding,
+} from "./support/seed";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -32,8 +39,10 @@ const open = async (page: Page, w: SeededWedding) => {
 const sheet = (page: Page) => page.getByRole("dialog");
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
 const db = () => serviceClient();
+/** The invited people; the 2 spouses of every new wedding (R-06) are never imported or exported. */
 const guestRows = async (w: SeededWedding) =>
-  (await db().from("guests").select("*").eq("wedding_id", w.weddingId)).data ?? [];
+  (await db().from("guests").select("*").eq("wedding_id", w.weddingId).is("spouse", null)).data ??
+  [];
 const groupRows = async (w: SeededWedding) =>
   (await db().from("guest_groups").select("*").eq("wedding_id", w.weddingId)).data ?? [];
 
@@ -162,7 +171,7 @@ test("a CSV in Windows-1252 bytes: 'Niccolò' stays right; no error row means th
   await sheet(page).getByRole("button", { name: "Importa 2 invitati" }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByText("2 invitati importati.", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("guests-count")).toHaveText("2 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(`${2 + SPOUSES} persone`);
   expect((await guestRows(w)).map((g) => g.first_name).sort()).toEqual(["Niccolò", "Zoë"]);
 });
 
@@ -235,9 +244,13 @@ test("export with a filter on: all the guests, said in text; the file imported a
   await open(page, w);
 
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("Esempio");
-  await expect(page.getByTestId("guests-count")).toHaveText("2 di 3 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(`2 di ${3 + SPOUSES} persone`);
   await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await expect(sheet(page).getByText("Esporta tutti i 3 invitati, anche se hai dei filtri attivi.")).toBeVisible();
+  // the file holds the 3 invited people, never the spouses (AC14): the text must say 3 as well.
+  // QA-F2: the menu says "tutti i 5 invitati" (it counts the spouses). Soft, so the rest still runs.
+  await expect
+    .soft(sheet(page).getByText("Esporta tutti i 3 invitati, anche se hai dei filtri attivi."))
+    .toBeVisible();
   const waiting = page.waitForEvent("download");
   await sheet(page).getByRole("button", { name: "Esporta CSV" }).click();
   const file = await waiting;
@@ -260,7 +273,7 @@ test("export with a filter on: all the guests, said in text; the file imported a
   await sheet(b.page).getByRole("button", { name: "Vedi l'anteprima" }).click();
   await expect(sheet(b.page).getByText("Pronte 3 · Da correggere 0 · Avvisi 0")).toBeVisible();
   await sheet(b.page).getByRole("button", { name: "Importa 3 invitati" }).click();
-  await expect(b.page.getByTestId("guests-count")).toHaveText("3 persone");
+  await expect(b.page.getByTestId("guests-count")).toHaveText(`${3 + SPOUSES} persone`);
 
   const shape = async (wedding: SeededWedding) => {
     const groups = new Map((await groupRows(wedding)).map((g) => [g.id, g.name]));
