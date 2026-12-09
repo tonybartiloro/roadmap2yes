@@ -151,20 +151,32 @@ test("guests: fourth button with the 'tutti' text; CSV of the live ones; JSON wi
   expect(csv.text.replace(/^﻿/, "").split("\r\n").filter(Boolean)).toHaveLength(3);
 
   const json = JSON.parse((await download(page, "json")).text) as {
-    guests: { firstName: string; deleted: boolean }[];
+    guests: { firstName: string; deleted: boolean; spouse: string | null }[];
     guestGroups: { name: string }[];
-    guestTables: { name: string; deleted: boolean }[];
+    guestTables: { name: string; deleted: boolean; spouses: boolean }[];
   };
+  // the JSON is complete: it holds the 2 spouses too, with their `spouse` slot (AC14)
   expect(json.guests.map((g) => [g.firstName, g.deleted]).sort()).toEqual([
     ["Cancellata", true],
+    ["Jessica", false],
     ["Maria", false],
     ["Niccolò", false],
+    ["Tony", false],
+  ]);
+  expect(
+    json.guests.filter((g) => g.spouse !== null).map((g) => [g.firstName, g.spouse]).sort(),
+  ).toEqual([
+    ["Jessica", "B"],
+    ["Tony", "A"],
   ]);
   expect(json.guestGroups.map((g) => g.name)).toEqual(["Famiglia Esempio"]);
+  // ...and the "Tavolo degli sposi" every wedding has, the only one flagged `spouses`
   expect(json.guestTables.map((t) => [t.name, t.deleted]).sort()).toEqual([
     ["Tavolo Uno", false],
     ["Tavolo Vecchio", true],
+    ["Tavolo degli sposi", false],
   ]);
+  expect(json.guestTables.filter((t) => t.spouses).map((t) => t.name)).toEqual(["Tavolo degli sposi"]);
 });
 
 test("gifts: five files; JSON with exact keys and the deleted marked; 'Regali (CSV)' with the live received gifts, formulas neutralised, deleted item named (AC13, BR4, BR9)", async ({
