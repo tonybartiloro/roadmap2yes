@@ -47,3 +47,11 @@ T12c (new Sala e2e run for the first time):
   create another on its spot, Persone > Altro > Eliminati di recente > Ripristina. Test left red:
   `invitati.sala.desktop.spec.ts` "AC10, P10: restoring a table whose spot was taken says so" (the placing itself,
   "AC10, BR11", is green). The Annulla of a delete toast has the same gap.
+- QA-F5 (medium, product, DESV-2 not fixed): axe `label-content-name-mismatch` (2.5.3) fails in all 12 themes,
+  light and dark, on a table that shows its name and count (roomy): `button[aria-label="Tavolo 2 0 / 20 posti"]`
+  while the button's `textContent` is "Tavolo 20 / 20 posti" (the two lines are block flex items with no space
+  between them, so the visible text is "Tavolo 2" + "0 / 20 posti" glued). Repro: a rect table of 20 seats on
+  the Sala at 1280 px, axe with the rule enabled. Round 8-seat tables (count only, "3/8") pass. Likely fix: a
+  space text node between the label and the count lines in MapTable.tsx (~line 211-214), or a name built from
+  the glued string. The 12-theme run is otherwise clean: the panel and "Cambia posto" have no findings.
+  Test left red: `invitati.sala.axe.desktop.spec.ts` (24 "Sala" findings, 0 elsewhere).
