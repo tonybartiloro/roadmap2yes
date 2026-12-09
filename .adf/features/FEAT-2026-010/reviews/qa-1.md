@@ -38,3 +38,12 @@ T12b (e2e churn), found while updating the old specs. Tests kept, left failing o
 - Response QA-F3 (developer): fixed. `dateNoticeCount` skips spouses (`guestsBesidesSpouses`). Unit test in `view.test.ts` (2 early spouse answers: count stays 2, and 0 with only spouses). E2e not run.
 - Observation (not a bug): after "Segna presenza" on a selection with spouses, the dialog says "2 sposi
   saltati." but the result toast does not (the spouses never reach the server); test asserts the dialog.
+
+T12c (new Sala e2e run for the first time):
+- QA-F4 (medium, product): restoring a table whose old spot was taken puts it in "Da posizionare" (right) but the
+  toast says only "Ripristinato."; design.md (states, AC10/P10) wants "Il tavolo è tornato in Da posizionare: il suo
+  posto è occupato.". `restoreTableAction` returns `data.notice` but `use-guest-actions.ts` `restore()` ignores it
+  (src/features/guests/use-guest-actions.ts:54-59); `RESTORED_UNPLACED` is never shown. Repro: Sala, delete a table,
+  create another on its spot, Persone > Altro > Eliminati di recente > Ripristina. Test left red:
+  `invitati.sala.desktop.spec.ts` "AC10, P10: restoring a table whose spot was taken says so" (the placing itself,
+  "AC10, BR11", is green). The Annulla of a delete toast has the same gap.
