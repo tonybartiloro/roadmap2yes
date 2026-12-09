@@ -209,9 +209,12 @@ export function MapTable({
             className="text-card-foreground absolute flex flex-col items-center justify-center overflow-hidden text-[11px] leading-[13px]"
           >
             {fit.label ? (
-              <span className="max-w-full truncate font-medium">{item.label}</span>
+              <span className="max-w-full truncate font-medium">{item.label} </span>
             ) : null}
-            <span className="tabular max-w-full truncate">{countText(item, roomy)}</span>
+            <span className="tabular max-w-full truncate">
+              {countText(item, roomy)}
+              {fit.sposi ? " " : null}
+            </span>
             {fit.sposi ? (
               <span className="flex items-center gap-0.5 font-medium">
                 <Heart aria-hidden className="size-2.5" />

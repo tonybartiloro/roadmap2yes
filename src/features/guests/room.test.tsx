@@ -202,10 +202,12 @@ describe("what the map shows", () => {
     renderRoom();
     const name = alfa().getAttribute("aria-label")!;
     // 100 px of table: the long form is drawn, and the name holds the same words
-    expect(alfa().textContent).toBe("Tavolo Alfa2 / 8 posti");
+    // the lines carry the space between them, so the text axe reads is the start of the name (QA-F5)
+    expect(alfa().textContent).toBe("Tavolo Alfa 2 / 8 posti");
+    expect(name.startsWith(alfa().textContent!)).toBe(true);
     expect(name.startsWith("Tavolo Alfa 2 / 8 posti")).toBe(true);
     // what axe compares: the drawn lines, one space between them, against the start of the name
-    const lines = [...alfa().querySelectorAll("span.truncate")].map((l) => l.textContent);
+    const lines = [...alfa().querySelectorAll("span.truncate")].map((l) => l.textContent?.trim());
     expect(name.startsWith(lines.join(" "))).toBe(true);
   });
 

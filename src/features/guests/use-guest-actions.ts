@@ -54,7 +54,9 @@ export function useGuestActions() {
   async function restore(target: Target, message = "Ripristinato."): Promise<boolean> {
     const result = await restoreEntityAction(target);
     if (!result.ok) return fail(result);
-    toast(message);
+    // A table whose spot was taken comes back in "Da posizionare" and says so (AC10, P10).
+    const notice = "notice" in result.data ? result.data.notice : null;
+    toast(notice ?? message);
     return true;
   }
 

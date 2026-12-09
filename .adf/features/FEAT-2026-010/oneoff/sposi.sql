@@ -136,7 +136,7 @@ declare
   live_before integer; live_after integer; ra jsonb; rb jsonb;
 begin
   if pa ->> 'wedding' is distinct from w::text or pb ->> 'wedding' is distinct from w::text
-     or pa ->> 'slot' <> 'A' or pb ->> 'slot' <> 'B' then
+     or pa ->> 'slot' is distinct from 'A' or pb ->> 'slot' is distinct from 'B' then
     raise exception 'STOP: previous values do not belong to this wedding / slots';
   end if;
   select count(*) into live_before from public.guests where wedding_id = w and deleted_at is null;
