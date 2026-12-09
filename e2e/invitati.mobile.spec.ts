@@ -20,7 +20,14 @@ import type { Page } from "@playwright/test";
 import { axeFindings, describeFindings } from "./support/axe";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { addGuest, addGuestGroup, seedGuests, seedWedding, type SeededWedding } from "./support/seed";
+import {
+  addGuest,
+  addGuestGroup,
+  seedGuests,
+  seedWedding,
+  SPOUSES,
+  type SeededWedding,
+} from "./support/seed";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -38,8 +45,15 @@ const row = (page: Page, name: string) => page.getByTestId("guest-row").filter({
 const undo = (page: Page) =>
   page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Annulla" });
 const db = () => serviceClient();
+/** The invited people. Every new wedding also holds the 2 spouses (R-06): `spousesOf` reads them. */
 const guestsOf = async (w: SeededWedding) =>
-  (await db().from("guests").select("*").eq("wedding_id", w.weddingId)).data ?? [];
+  (await db().from("guests").select("*").eq("wedding_id", w.weddingId).is("spouse", null)).data ??
+  [];
+const spousesOf = async (w: SeededWedding) =>
+  (await db().from("guests").select("*").eq("wedding_id", w.weddingId).not("spouse", "is", null))
+    .data ?? [];
+/** The count the list shows: the people added here plus the spouses. */
+const people = (n: number) => `${n + SPOUSES} persone`;
 
 async function openMenu(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -53,6 +67,8 @@ test("empty state, then a person with every field: rules, keyboards and the stor
   await open(page, w);
   await expect(page.getByText("Ancora nessun invitato")).toBeVisible();
   await expect(page.getByText("Aggiungili uno a uno o incolla la tua lista.")).toBeVisible();
+  // "empty" means nobody besides the spouses: they exist from the start, named after the partners
+  expect((await spousesOf(w)).map((g) => g.first_name).sort()).toEqual(["Jessica", "Tony"]);
   const empty = await axeFindings(page);
   expect(empty, describeFindings(empty)).toEqual([]);
 
@@ -214,8 +230,8 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
 
   const count = page.getByTestId("guests-count");
   const summary = page.getByTestId("guests-summary");
-  await expect(count).toHaveText("7 persone");
-  await expect(summary).toContainText("5 adulti · 1 bambino · 1 neonato");
+  await expect(count).toHaveText(people(7));
+  await expect(summary).toContainText("7 adulti · 1 bambino · 1 neonato");
   await expect(page.getByText("Cancellato")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { level: 2, name: /^Famiglia Rossi, 2 adulti, 1 bambino/ }),
@@ -223,29 +239,29 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
   await expect(page.getByRole("heading", { level: 2, name: /Senza gruppo/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Per lato" }).click();
-  await expect(page.getByTestId("side-A")).toContainText("Tony: 3 persone");
-  await expect(page.getByTestId("side-B")).toContainText("Jessica: 2 persone");
-  await expect(page.getByTestId("side-B")).toContainText("1 adulto · 0 bambini · 1 neonato");
+  await expect(page.getByTestId("side-A")).toContainText("Tony: 4 persone");
+  await expect(page.getByTestId("side-B")).toContainText("Jessica: 3 persone");
+  await expect(page.getByTestId("side-B")).toContainText("2 adulti · 0 bambini · 1 neonato");
   await expect(page.getByTestId("side-both")).toContainText("Entrambi: 1 persona");
   await expect(page.getByTestId("side-none")).toContainText("Non indicato: 1 persona");
 
   // search: the list is flat, the summary says "3 di 7", the sides stay on the total
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("rossi");
-  await expect(count).toHaveText("3 di 7 persone");
+  await expect(count).toHaveText(`3 di ${7 + SPOUSES} persone`);
   await expect(page.getByTestId("guest-list-flat")).toBeVisible();
   await expect(page.getByTestId("guest-row")).toHaveCount(3);
-  await expect(page.getByTestId("side-B")).toContainText("Jessica: 2 persone");
+  await expect(page.getByTestId("side-B")).toContainText("Jessica: 3 persone");
 
   // filters in a sheet, with removable chips
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("");
   await page.getByTestId("filters-button").click();
   const filters = sheet(page);
   await filters.getByRole("radio", { name: "Jessica" }).click();
-  await expect(filters.getByRole("button", { name: "Mostra 2 persone" })).toBeVisible();
+  await expect(filters.getByRole("button", { name: "Mostra 3 persone" })).toBeVisible();
   await filters.getByRole("radio", { name: "Neonato (0-2 anni)" }).click();
   await expect(filters.getByRole("button", { name: "Mostra 1 persona" })).toBeVisible();
   await filters.getByRole("button", { name: "Mostra 1 persona" }).click();
-  await expect(count).toHaveText("1 di 7 persone");
+  await expect(count).toHaveText(`1 di ${7 + SPOUSES} persone`);
   await expect(page.getByTestId("filter-chips").getByRole("button")).toHaveCount(2);
   await expect(row(page, "Neo Bianchi")).toBeVisible();
   await page.getByTestId("filter-chips").getByRole("button").first().click();
@@ -258,7 +274,7 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
   // it resets the search and the filters together
   await expect(page.getByRole("searchbox", { name: "Cerca per nome" })).toHaveValue("");
   await expect(page.getByTestId("filter-chips")).toHaveCount(0);
-  await expect(count).toHaveText("7 persone");
+  await expect(count).toHaveText(people(7));
 
   // 320 px: nothing sideways
   await page.setViewportSize({ width: 320, height: 700 });
@@ -295,7 +311,7 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   await row(page, "Anna Prova").click();
   await sheet(page).getByRole("button", { name: "Elimina", exact: true }).click();
   await expect(row(page, "Anna Prova")).toHaveCount(0);
-  await expect(page.getByTestId("guests-count")).toHaveText("2 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(people(2));
   await undo(page).click();
   await expect(row(page, "Anna Prova")).toBeVisible();
   await expect.poll(() => stateOf("Anna")).toBeNull();
@@ -370,7 +386,7 @@ test("delete a group: the members stay 'Senza gruppo', come back when it is rest
   await confirm.getByRole("button", { name: "Elimina gruppo" }).click();
   await expect(groupHeading).toHaveCount(0);
   // the 2 people are still in the list, now under "Senza gruppo"
-  await expect(page.getByTestId("guests-count")).toHaveText("3 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(people(3));
   await expect(row(page, "Mario Rossi")).toBeVisible();
   // the pointer is kept: restoring brings them back with no other step
   expect(await memberGroups()).toEqual([rossi, rossi]);
@@ -398,7 +414,7 @@ test("delete a group: the members stay 'Senza gruppo', come back when it is rest
   await expect.poll(memberGroups).toEqual([null, null]);
   expect((await guestsOf(w)).filter((g) => g.deleted_at !== null)).toHaveLength(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("guests-count")).toHaveText("3 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(people(3));
 });
 
 test("multiple selection: assign to a group and delete, each undone with Annulla at once (AC7)", async ({
@@ -409,7 +425,7 @@ test("multiple selection: assign to a group and delete, each undone with Annulla
   const group = await addGuestGroup(w, "Gruppo Prova");
   await open(page, w);
   const groupsOf = async () => (await guestsOf(w)).map((g) => g.group_id);
-  const names = seeded.firstNames.map((f, i) => `${f} Esempio${i + 1}`);
+  const names = seeded.firstNames.map((f, i) => `${f} Esempio${i + 1 + SPOUSES}`); // numbering goes on after the spouses
 
   await openMenu(page, "Seleziona");
   const bar = page.getByTestId("selection-bar");
@@ -434,14 +450,17 @@ test("multiple selection: assign to a group and delete, each undone with Annulla
   // delete all of them through "Seleziona tutti", then undo
   await openMenu(page, "Seleziona");
   // without search or filters the label has no "filtrati"
-  await page.getByRole("button", { name: "Seleziona tutti i 5", exact: true }).click();
-  await expect(page.getByTestId("selection-bar")).toContainText("5 selezionati");
+  await page.getByRole("button", { name: `Seleziona tutti i ${5 + SPOUSES}`, exact: true }).click();
+  await expect(page.getByTestId("selection-bar")).toContainText(`${5 + SPOUSES} selezionati`);
   await page.getByTestId("selection-bar").getByRole("button", { name: "Elimina" }).click();
-  await expect(page.getByText("5 persone eliminate.")).toBeVisible();
+  // the spouses are selected too but never deleted: the toast says so
+  await expect(page.getByText("5 persone eliminate, 2 sposi saltati.")).toBeVisible();
+  expect(await spousesOf(w)).toHaveLength(SPOUSES);
+  expect((await spousesOf(w)).every((g) => g.deleted_at === null)).toBe(true);
   await expect(page.getByText("Ancora nessun invitato")).toBeVisible();
   expect((await guestsOf(w)).every((g) => g.deleted_at !== null)).toBe(true);
   await undo(page).click();
-  await expect(page.getByTestId("guests-count")).toHaveText("5 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(people(5));
   await expect
     .poll(async () => (await guestsOf(w)).filter((g) => g.deleted_at !== null).length)
     .toBe(0);
@@ -455,10 +474,10 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   await open(page, w);
   await page.setViewportSize({ width: 320, height: 640 });
   // above 100 people the group starts closed: open it, 100 rows and a "Mostra altre"
-  await expect(page.getByTestId("guests-count")).toHaveText("150 persone");
+  await expect(page.getByTestId("guests-count")).toHaveText(people(150));
   await page.getByRole("heading", { level: 2, name: /Senza gruppo/ }).getByRole("button").click();
   await expect(page.getByTestId("guest-row")).toHaveCount(100);
-  const more = page.getByRole("button", { name: /^Mostra altre 50 \(ne restano 50\)/ });
+  const more = page.getByRole("button", { name: /^Mostra altre 52 \(ne restano 52\)/ });
 
   /** Is the element's box free of every fixed element (FAB, selection bar) once scrolled to the end? */
   const clear = async (target: import("@playwright/test").Locator) => {
@@ -479,7 +498,7 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   };
   expect(await clear(more), "FAB over 'Mostra altre'").toBe(true);
   await more.click();
-  await expect(page.getByTestId("guest-row")).toHaveCount(150);
+  await expect(page.getByTestId("guest-row")).toHaveCount(150 + SPOUSES);
   expect(await clear(page.getByTestId("guest-row").last()), "FAB over the last row").toBe(true);
 
   await openMenu(page, "Seleziona");
@@ -487,7 +506,7 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   expect(await clear(page.getByTestId("guest-row").last()), "bar over the last row").toBe(true);
 
   // the selection is cleared when the search changes
-  await page.getByRole("checkbox", { name: /^Seleziona Prova1 / }).first().check();
+  await page.getByRole("checkbox", { name: /^Seleziona Prova5 / }).first().check();
   await expect(page.getByTestId("selection-bar")).toContainText("1 selezionato");
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("Prova14");
   await expect(page.getByTestId("selection-bar")).toContainText("0 selezionati");
