@@ -21,4 +21,17 @@
   Not touched by T12a.
 
 ## Product bugs
-None found. Residual overlap race is as BR4 accepts: asserted as "touching only if both saved".
+T12a: none found. Residual overlap race is as BR4 accepts: asserted as "touching only if both saved".
+
+T12b (e2e churn), found while updating the old specs. Tests kept, left failing on purpose:
+- QA-F2 (low): the Altro menu "Esporta CSV" says "Esporta tutti i 5 invitati" (3 people + 2 spouses) but the
+  file has 3 rows: the CSV leaves the spouses out (AC14). `exportMenuAction` counts `live`, spouses included
+  (src/features/guests/ExportButton.tsx:34). Repro: new wedding, add 3 people, Altro: the text says 5.
+  Test: `invitati.import.mobile.spec.ts` "export with a filter on" (soft check, "tutti i 3 invitati").
+- QA-F3 (medium): the date notice "N persone hanno risposto prima che la data fosse scelta... rimanda il link"
+  counts the spouses (their automatic "yes" has `answered_at` at creation, always before the date):
+  `dateNoticeCount` (src/features/rsvp/view.ts:435) does not skip them. Repro: new wedding, 2 guests answer,
+  choose the date: the notice says 4, expected 2; with no guest answers it would still say 2 for people who
+  have no link to resend. Test: `rsvp.couple.spec.ts` "the date notice" (mobile and desktop).
+- Observation (not a bug): after "Segna presenza" on a selection with spouses, the dialog says "2 sposi
+  saltati." but the result toast does not (the spouses never reach the server); test asserts the dialog.
