@@ -396,7 +396,8 @@ test("'Annulla importazione' keeps who already has a link and says how many stay
   ).toBeVisible();
   const names = (await db().from("guests").select("first_name").eq("wedding_id", w.weddingId))
     .data!;
-  expect(names.map((g) => g.first_name).sort()).toEqual(["Anna", "Gia"]);
+  // the 2 spouses of a new wedding are not part of the import: they stay
+  expect(names.map((g) => g.first_name).sort()).toEqual(["Anna", "Gia", "Jessica", "Tony"]);
 });
 
 test("presence in the list and the person sheet; a note with <script> is only text (AC8, REV-127)", async ({
