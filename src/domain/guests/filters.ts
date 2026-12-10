@@ -16,7 +16,11 @@ export type GuestFilters = {
   link: RsvpLinkFilter | null;
   /** Only people marked "Testimone" (AC18). Works on any guest carrying `witness`. */
   witnesses: boolean;
+  /** "Viene a" (FEAT-2026-012): all, only "Tutto" or only "Solo al party". */
+  party: PartyFilter;
 };
+
+export type PartyFilter = "all" | "everything" | "party";
 
 export type RsvpPresenceFilter = "yes" | "no" | "pending";
 export type RsvpLinkFilter = "none" | "to_share" | "shared" | "resend" | "expired";
@@ -31,6 +35,7 @@ export const NO_FILTERS: GuestFilters = {
   withDiet: false,
   link: null,
   witnesses: false,
+  party: "all",
 };
 
 /**
@@ -68,7 +73,8 @@ export function matchesQuery(guest: Guest, query: string): boolean {
 export function activeFilterCount(f: GuestFilters, hasRsvp = false): number {
   const base =
     [f.side, f.category, f.groupId, f.tableId].filter((v) => v !== null).length +
-    (f.witnesses ? 1 : 0);
+    (f.witnesses ? 1 : 0) +
+    (f.party !== "all" ? 1 : 0);
   const rsvp = [f.presence, f.link].filter((v) => v !== null).length + (f.withDiet ? 1 : 0);
   return base + (hasRsvp ? rsvp : 0);
 }
@@ -87,6 +93,9 @@ export function filterGuests<G extends Guest & { witness?: boolean }>(
   return guests.filter((g) => {
     if (g.deletedAt) return false;
     if (filters.witnesses && !g.witness) return false;
+    if (filters.party !== "all" && (g.partyOnly === true) !== (filters.party === "party")) {
+      return false;
+    }
     if (filters.side !== null && sideKeyOf(g) !== filters.side) return false;
     if (filters.category !== null && g.category !== filters.category) return false;
     if (filters.groupId !== null) {
