@@ -9,7 +9,6 @@ import {
   otherCostsTotal,
   type GrandTotal,
   type LocationInput,
-  type OtherCost,
 } from "@/domain/other-costs";
 import {
   computeEstimate,
@@ -20,7 +19,7 @@ import {
 import type { LinkedLocation } from "@/features/location-costs/types";
 import type { Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import type { CostsPage, CostsSnapshot, CostsSummary } from "./types";
+import type { CostRecord, CostsPage, CostsSnapshot, CostsSummary } from "./types";
 
 /**
  * Reads of the estimated costs (FEAT-2026-013). They import nothing from the Budget (the Budget
@@ -42,11 +41,12 @@ export class OtherCostsLoadError extends Error {
 const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
 
 const COST_COLUMNS =
-  "id, name, category_id, kind, amount_cents, child_amount_cents, quantity, included";
+  "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included";
 
 type CostRow = Pick<
   Tables<"other_costs">,
   | "id"
+  | "version"
   | "name"
   | "category_id"
   | "kind"
@@ -56,9 +56,10 @@ type CostRow = Pick<
   | "included"
 >;
 
-export function costFromRow(r: CostRow): OtherCost {
+export function costFromRow(r: CostRow): CostRecord {
   return {
     id: r.id,
+    version: r.version,
     name: r.name,
     categoryId: r.category_id,
     kind: r.kind as CostKind,

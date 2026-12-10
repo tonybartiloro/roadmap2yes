@@ -144,6 +144,7 @@ describe("other costs: reads and writes", () => {
       childAmountCents: null,
     });
     const v2 = upd.ok ? upd.data.version : 0;
+    expect(page.ready && page.costs.find((c) => c.id === id)?.version).toBe(v2);
     const del = await deleteCost(db(), uid(), { id, version: v2 });
     expect(del).toMatchObject({ ok: true });
     const gone = await loadCostsPage(db());

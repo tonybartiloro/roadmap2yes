@@ -9,6 +9,11 @@ import type {
 export type { ActionResult, VersionedResult } from "@/features/decisions/types";
 export type { Db } from "@/features/location-costs/reads";
 
+/** A cost as the page holds it: the domain cost plus the `version` that update, delete and restore need. */
+export interface CostRecord extends OtherCost {
+  readonly version: number;
+}
+
 /** What the sheet sends for one cost (the shape rules of BR1 are in `schemas.ts` and in the database). */
 export interface CostInput {
   name: string;
@@ -29,7 +34,7 @@ export interface CostInput {
  */
 export interface CostsSnapshot {
   /** Live costs in insertion order. */
-  costs: OtherCost[];
+  costs: CostRecord[];
   /** Live categories in the order of the Budget. */
   categories: LiveCategory[];
   canReadDecisions: boolean;
