@@ -222,7 +222,7 @@ describe("AC3, AC14: the limit of 100 live costs", () => {
     expect((await c.a.from("other_costs").insert(cost(c, "Al posto"))).error).toBeNull();
     const restore = await c.a.from("other_costs").update({ deleted_at: null }).eq("id", gone.data!.id);
     expect(restore.error?.message).toBe("too_many_costs");
-    const one = await serviceClient().from("other_costs").select("id").eq("wedding_id", c.w.weddingId).limit(1);
+    const one = await serviceClient().from("other_costs").select("id").eq("wedding_id", c.w.weddingId).is("deleted_at", null).limit(1);
     expect(
       (await c.a.from("other_costs").update({ deleted_at: new Date().toISOString() }).eq("id", one.data![0]!.id)).error,
     ).toBeNull();
@@ -338,4 +338,221 @@ describe("AC14, BR5: a cost and the deletion of its category", () => {
       expect(stored).toBe(answers[1]!.error === null ? 1 : 0);
     }
   }, 120_000);
+});
+
+/* ------------------------------------------------------------------------------------------------
+ * Step B (T14): the Budget item linked to a cost (`budget_items.other_cost_id`).
+ * ---------------------------------------------------------------------------------------------- */
+
+const item = (c: Couple, costId: string | null, extra: Record<string, unknown> = {}) => ({
+  wedding_id: c.w.weddingId,
+  category_id: c.category,
+  description: "Fotografo",
+  status: "planned",
+  planned_cents: 250_000,
+  ...(costId ? { other_cost_id: costId } : {}),
+  ...extra,
+});
+
+const liveItems = async (c: Couple, costId: string): Promise<number> => {
+  const r = await serviceClient()
+    .from("budget_items")
+    .select("id", { count: "exact", head: true })
+    .eq("wedding_id", c.w.weddingId)
+    .eq("other_cost_id", costId)
+    .is("deleted_at", null);
+  if (r.error) throw new Error(r.error.message);
+  return r.count ?? 0;
+};
+
+async function newCost(c: Couple, name = "Fotografo", extra: Record<string, unknown> = {}): Promise<string> {
+  const r = await c.a.from("other_costs").insert(cost(c, name, extra)).select("id").single();
+  if (r.error) throw new Error(`cost: ${r.error.message}`);
+  return r.data.id;
+}
+
+describe("AC11, AC14: a Budget item linked to a cost, through the API", () => {
+  it("AC11: a partner brings a counted cost: a live 'Previsto' item linked to it", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const r = await c.b.from("budget_items").insert(item(c, id)).select("id,other_cost_id,status").single();
+    expect(r.error).toBeNull();
+    expect(r.data).toMatchObject({ other_cost_id: id, status: "planned" });
+  });
+
+  it("AC14: a second live item on the same cost is refused (23505); after the first is deleted the cost can be brought again", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const first = await c.a.from("budget_items").insert(item(c, id)).select("id").single();
+    expect(first.error).toBeNull();
+    const second = await c.b.from("budget_items").insert(item(c, id));
+    expect(second.error?.code).toBe("23505");
+    const gone = await c.a
+      .from("budget_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", first.data!.id);
+    expect(gone.error).toBeNull();
+    expect((await c.a.from("budget_items").insert(item(c, id))).error).toBeNull();
+    expect(await liveItems(c, id)).toBe(1);
+  });
+
+  it("AC14: restoring a deleted item while another is alive on the cost is refused (23505)", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const first = await c.a.from("budget_items").insert(item(c, id)).select("id").single();
+    await c.a.from("budget_items").update({ deleted_at: new Date().toISOString() }).eq("id", first.data!.id);
+    expect((await c.a.from("budget_items").insert(item(c, id))).error).toBeNull();
+    const back = await c.a.from("budget_items").update({ deleted_at: null }).eq("id", first.data!.id);
+    expect(back.error?.code).toBe("23505");
+  });
+
+  it("AC14: an optional cost, a deleted cost and a cost of another wedding are refused with cost_not_countable", async () => {
+    const c = await newCouple();
+    const other = await newCouple();
+    const optional = await newCost(c, "Facoltativo", { included: false });
+    const deleted = await newCost(c, "Eliminato");
+    await c.a.from("other_costs").update({ deleted_at: new Date().toISOString() }).eq("id", deleted);
+    const foreign = await newCost(other, "Altrui");
+    for (const id of [optional, deleted, foreign]) {
+      const r = await c.a.from("budget_items").insert(item(c, id));
+      expect(r.error?.code, id).toBe("P0001");
+      expect(r.error?.message, id).toBe("cost_not_countable");
+    }
+  });
+
+  it("AC14: a cost in a deleted category can still be brought into a live category", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const extra = await serviceClient()
+      .from("budget_categories")
+      .insert({ wedding_id: c.w.weddingId, name: "Fiori" })
+      .select("id")
+      .single();
+    await c.a.from("budget_categories").update({ deleted_at: new Date().toISOString() }).eq("id", c.category);
+    const r = await c.a.from("budget_items").insert(item(c, id, { category_id: extra.data!.id }));
+    expect(r.error).toBeNull();
+  });
+
+  it("AC14: an item cannot be linked to a location and a cost together (check)", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const dec = await serviceClient()
+      .from("decisions")
+      .select("id")
+      .eq("wedding_id", c.w.weddingId)
+      .eq("type", "location")
+      .single();
+    const opt = await serviceClient()
+      .from("decision_options")
+      .insert({ wedding_id: c.w.weddingId, decision_id: dec.data!.id, title: "Villa finta" })
+      .select("id")
+      .single();
+    const chosen = await c.a.rpc("choose_option", { p_decision_id: dec.data!.id, p_option_id: opt.data!.id });
+    expect(chosen.error).toBeNull(); // the location guard accepts only a chosen option: the check is what is left
+    const r = await c.a.from("budget_items").insert(item(c, id, { location_option_id: opt.data!.id }));
+    expect(r.error?.code).toBe("23514");
+  });
+
+  it("AC14: other_cost_id is insert-only and immutable: no update, not even to null or another cost", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const other = await newCost(c, "Musica");
+    const made = await c.a.from("budget_items").insert(item(c, id)).select("id").single();
+    for (const value of [null, other]) {
+      const r = await c.a.from("budget_items").update({ other_cost_id: value } as never).eq("id", made.data!.id);
+      expect(r.error, String(value)).not.toBeNull();
+    }
+    const row = await serviceClient().from("budget_items").select("other_cost_id").eq("id", made.data!.id).single();
+    expect(row.data?.other_cost_id).toBe(id);
+  });
+
+  it.each(["family", "planner"] as const)("AC14: a %s member cannot bring a cost", async (role) => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const member = await createUser();
+    await serviceClient().from("memberships").insert({ wedding_id: c.w.weddingId, user_id: member.id, role });
+    const client = await signInAs(member);
+    const r = await client.from("budget_items").insert(item(c, id));
+    expect(r.error).not.toBeNull();
+    expect(await liveItems(c, id)).toBe(0);
+  });
+
+  it("AC14: anon cannot bring a cost", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const r = await anonClient().from("budget_items").insert(item(c, id));
+    expect(r.error).not.toBeNull();
+    expect(await liveItems(c, id)).toBe(0);
+  });
+});
+
+describe("AC11, AC12, AC14: races on the link", () => {
+  it(`AC11: two partners bring the same cost together, ${ROUNDS} rounds: one item, the other is 23505`, async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      const c = await newCouple();
+      const id = await newCost(c);
+      const answers = await Promise.all([
+        c.a.from("budget_items").insert(item(c, id)),
+        c.b.from("budget_items").insert(item(c, id)),
+      ]);
+      expect(answers.filter((a) => a.error === null), `round ${round}`).toHaveLength(1);
+      const lost = answers.find((a) => a.error)!;
+      expect(lost.error?.code).toBe("23505");
+      expect(await liveItems(c, id)).toBe(1);
+    }
+  }, 120_000);
+
+  it("AC14: a held change that makes the cost optional makes a concurrent 'Porta' wait and then fail with cost_not_countable", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const held = heldTransaction();
+    try {
+      await held.run(`update public.other_costs set included = false where id = '${id}'`);
+      const racing = c.a.from("budget_items").insert(item(c, id));
+      await new Promise((r) => setTimeout(r, 400));
+      await held.commit();
+      expect((await racing).error?.message).toBe("cost_not_countable");
+    } finally {
+      await held.rollback().catch(() => undefined);
+    }
+    expect(await liveItems(c, id)).toBe(0);
+  }, 60_000);
+
+  it("AC14: a held delete of the cost makes a concurrent 'Porta' wait and then fail with cost_not_countable", async () => {
+    const c = await newCouple();
+    const id = await newCost(c);
+    const held = heldTransaction();
+    try {
+      await held.run(`update public.other_costs set deleted_at = now() where id = '${id}'`);
+      const racing = c.a.from("budget_items").insert(item(c, id));
+      await new Promise((r) => setTimeout(r, 400));
+      await held.commit();
+      expect((await racing).error?.message).toBe("cost_not_countable");
+    } finally {
+      await held.rollback().catch(() => undefined);
+    }
+    expect(await liveItems(c, id)).toBe(0);
+  }, 60_000);
+
+  it(`AC14: 'Porta' together with the cost made optional or deleted, ${ROUNDS} rounds each: never an item on a cost that was not counted first`, async () => {
+    for (const change of [{ included: false }, { deleted_at: new Date().toISOString() }]) {
+      for (let round = 0; round < ROUNDS; round++) {
+        const c = await newCouple();
+        const id = await newCost(c);
+        const [bring, edit] = await Promise.all([
+          c.a.from("budget_items").insert(item(c, id)),
+          c.b.from("other_costs").update(change).eq("id", id),
+        ]);
+        expect(edit.error, "the edit always works").toBeNull();
+        if (bring.error) {
+          expect(bring.error.code).toBe("P0001");
+          expect(bring.error.message).toBe("cost_not_countable");
+          expect(await liveItems(c, id)).toBe(0);
+        } else {
+          // the item won: it was written while the cost was still counted, and the cost changed after
+          expect(await liveItems(c, id)).toBe(1);
+        }
+      }
+    }
+  }, 180_000);
 });
