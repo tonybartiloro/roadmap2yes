@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   countBySide,
   countGuests,
+  countPeople,
   filterGuests,
   hasActiveFilters,
   isEmptyList,
@@ -236,18 +237,27 @@ export function GuestsScreen({
     [live, rsvpIndex],
   );
   const diet = useMemo(() => (rsvpIndex ? dietSummary(live, rsvpIndex) : null), [live, rsvpIndex]);
-  const matching = useMemo(
-    () => filterGuests(live, effective, { groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
-    [live, effective, groups, tables, lookup],
+  const context = useMemo(
+    () => ({ groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
+    [groups, tables, lookup],
   );
-  // "Senza tavolo" never lists who comes only to the party (they have no table by rule): a line
-  // says how many are left out (AC6).
-  const noTable = effective.tableId === "none";
   const filtered = useMemo(
-    () => (noTable ? matching.filter((g) => g.partyOnly !== true) : matching),
-    [matching, noTable],
+    () => filterGuests(live, effective, context),
+    [live, effective, context],
   );
-  const partyNoTable = noTable ? matching.length - filtered.length : 0;
+  // "Senza tavolo" does not list who comes only to the party (the filter leaves them out, AC6): the
+  // line says how many they are, among the people the other filters let through.
+  const partyNoTable = useMemo(
+    () =>
+      effective.tableId === "none"
+        ? filterGuests(
+            live.filter((g) => g.partyOnly === true),
+            { ...effective, tableId: null },
+            context,
+          ).length
+        : 0,
+    [live, effective, context],
+  );
   // The queue's order and first names: built once while the queue is open, never per render.
   const queueOpen = sheet?.kind === "queue";
   const queue = useMemo(() => {
@@ -316,7 +326,7 @@ export function GuestsScreen({
   // "Viene a" exists only on a database that has the column (m3); below it nothing of it shows (AC10).
   const partyReady = hasPartyColumn(snapshot.schemaLevel ?? "m2");
   const selectedGuests = live.filter((g) => selected.has(g.id));
-  const shownParty = useMemo(() => partyCount(filtered), [filtered]);
+  const shownParty = useMemo(() => countPeople(filtered).partyOnly, [filtered]);
 
   // A selection never outlives its filter: "Elimina" must only act on people that are in view.
   function setFilters(next: GuestFilters) {

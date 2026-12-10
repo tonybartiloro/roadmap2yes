@@ -60,23 +60,6 @@ export function validateNotes(value: string | null | undefined): string | null {
     : null;
 }
 
-/**
- * "Solo al party" is refused on a spouse (always "Tutto", BR2). `null` = allowed. A table is not
- * an error: marking clears it (`tableAfterParty`).
- */
-export function validatePartyOnly(input: {
-  partyOnly?: boolean | null;
-  spouse?: string | null;
-}): string | null {
-  return input.partyOnly === true && input.spouse
-    ? "Gli sposi vengono sempre a tutto: non possono essere solo al party."
-    : null;
-}
-
-/** The table a saved person keeps: party-only people never have one (database rule, BR4). */
-export const tableAfterParty = (partyOnly: boolean, tableId: string | null): string | null =>
-  partyOnly ? null : tableId;
-
 /** All field errors at once (empty object = valid). Category and side use the stored values. */
 export function validateGuest(input: GuestInput): GuestErrors {
   const errors: GuestErrors = {};

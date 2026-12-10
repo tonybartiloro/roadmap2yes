@@ -166,7 +166,6 @@ export function FamilySheet({
               <PartyField
                 value={groupParty}
                 hintId="family-party-hint"
-                legend="Viene a (tutto il gruppo)"
                 onChange={(party) => {
                   setGroupParty(party);
                   setRows((current) => current.map((row) => ({ ...row, partyOnly: party })));

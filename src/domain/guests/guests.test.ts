@@ -11,8 +11,6 @@ import {
   partyCount,
   planPartyChange,
   seatable,
-  tableAfterParty,
-  validatePartyOnly,
   filterGuests,
   findDuplicates,
   hasActiveFilters,
@@ -378,18 +376,15 @@ describe("solo al party (FEAT-2026-012)", () => {
     });
   });
 
-  describe("validation", () => {
-    it("refuses party-only on a spouse only", () => {
-      expect(validatePartyOnly({ partyOnly: true, spouse: "A" })).toMatch(/sposi/);
-      expect(validatePartyOnly({ partyOnly: true, spouse: null })).toBeNull();
-      expect(validatePartyOnly({ partyOnly: false, spouse: "A" })).toBeNull();
-      expect(validatePartyOnly({})).toBeNull();
-    });
-
-    it("clears the table when marking, keeps it otherwise", () => {
-      expect(tableAfterParty(true, "t1")).toBeNull();
-      expect(tableAfterParty(true, null)).toBeNull();
-      expect(tableAfterParty(false, "t1")).toBe("t1");
+  describe("'Senza tavolo'", () => {
+    it("never lists who is party-only, but a table filter on a table is unaffected", () => {
+      const ctx = { groups: [], tables: [{ id: "t1", deletedAt: null }] } as never;
+      const free = guest({ firstName: "Mario" });
+      const party = guest({ firstName: "Gino", partyOnly: true });
+      const none = filterGuests([free, party], { ...NO_FILTERS, tableId: "none" }, ctx);
+      expect(none.map((g) => g.firstName)).toEqual(["Mario"]);
+      const all = filterGuests([free, party], NO_FILTERS, ctx);
+      expect(all).toHaveLength(2);
     });
   });
 });

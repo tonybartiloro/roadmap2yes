@@ -127,6 +127,8 @@ export function SelectionBar({
   const none = selectedCount === 0 || tooMany;
   // Only spouses selected: delete and assign would change nobody (they are skipped, AC17).
   const noChange = none || onlySpouses;
+  // Only party-only people (and spouses) selected: nobody can sit, the sheet says why.
+  const nobodySeats = skippedParty > 0 && selectedCount - skippedSpouses - skippedParty <= 0;
   const allSelected = selectedCount >= filteredCount && filteredCount > 0;
 
   async function assign() {
@@ -152,6 +154,12 @@ export function SelectionBar({
       className="border-border bg-card fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1 border-t p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem] md:rounded-lg md:border"
       data-testid="selection-bar"
     >
+      {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {plan
+          ? `${outcomeText(plan)}${plan.leavingTable.length > 0 ? ` ${leavingText(plan.leavingTable)}` : ""}`
+          : ""}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-base font-semibold">
           {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
@@ -313,7 +321,7 @@ export function SelectionBar({
             ))}
           </RadioGroup>
           {plan ? (
-            <div aria-live="polite" className="flex flex-col gap-2 text-base">
+            <div className="flex flex-col gap-2 text-base">
               <p>{outcomeText(plan)}</p>
               {plan.leavingTable.length > 0 ? <p>{leavingText(plan.leavingTable)}</p> : null}
             </div>
@@ -375,10 +383,17 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a tavolo</SheetTitle>
             <SheetDescription id="seat-bar-hint">
-              {plural(selectedCount - skippedSpouses - skippedParty, "persona", "persone")} andranno
-              al tavolo scelto. Se è pieno puoi andare oltre la capienza: lo vedrai scritto.
-              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
-              {skippedParty > 0 ? ` ${partySkippedText(skippedParty)}.` : ""}
+              {nobodySeats ? (
+                "Chi viene solo al party non ha posto a tavola: nessuno da far sedere."
+              ) : (
+                <>
+                  {plural(selectedCount - skippedSpouses - skippedParty, "persona", "persone")}{" "}
+                  andranno al tavolo scelto. Se è pieno puoi andare oltre la capienza: lo vedrai
+                  scritto.
+                  {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
+                  {skippedParty > 0 ? ` ${partySkippedText(skippedParty)}.` : ""}
+                </>
+              )}
             </SheetDescription>
           </SheetHeader>
           <Field label="Tavolo" error={tableError}>
@@ -402,7 +417,7 @@ export function SelectionBar({
           <SheetFooter>
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || nobodySeats}
               onClick={() => {
                 if (tableId === "") return setTableError("Scegli un tavolo.");
                 setTableError(undefined);

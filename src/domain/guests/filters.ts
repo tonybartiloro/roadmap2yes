@@ -103,6 +103,8 @@ export function filterGuests<G extends Guest & { witness?: boolean }>(
       if (effective !== filters.groupId) return false;
     }
     if (filters.tableId !== null) {
+      // Who comes only to the party has no table by rule: "Senza tavolo" does not list them (AC6).
+      if (filters.tableId === "none" && g.partyOnly === true) return false;
       const effective = g.tableId && liveTables.has(g.tableId) ? g.tableId : "none";
       if (effective !== filters.tableId) return false;
     }

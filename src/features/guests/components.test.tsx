@@ -1477,10 +1477,11 @@ describe('"Viene a" (FEAT-2026-012, AC1-AC4, AC6)', () => {
     await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Seleziona Gino Rossi" }));
     await userEvent.click(screen.getByRole("button", { name: "Viene a" }));
-    expect(screen.getByText("Nessuno cambia. 1 ha già questo valore.")).toBeTruthy();
+    // the visible line and the live region that announces it
+    expect(screen.getAllByText("Nessuno cambia. 1 ha già questo valore.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Segna" }).hasAttribute("disabled")).toBe(true);
     await userEvent.click(screen.getByRole("radio", { name: "Tutto" }));
-    expect(screen.getByText("1 cambia.")).toBeTruthy();
+    expect(screen.getAllByText("1 cambia.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Segna" }).hasAttribute("disabled")).toBe(false);
   });
 
@@ -1576,7 +1577,7 @@ describe('"Viene a" (FEAT-2026-012, AC1-AC4, AC6)', () => {
       expect.objectContaining({ guestId: mario.id, partyOnly: true }),
     );
     const [text, options] = lastToast();
-    expect(text).toBe("Modifiche salvate.");
+    expect(text).toBe("Segnato solo al party.");
     expect(options.duration).toBeGreaterThanOrEqual(8_000);
     options.action.onClick();
     await waitFor(() =>
@@ -1684,6 +1685,16 @@ describe('"Viene a" (FEAT-2026-012, AC1-AC4, AC6)', () => {
     expect(screen.getByText("1 persona solo al party non ha tavolo.")).toBeTruthy();
     expect(screen.queryByText(/Gino Rossi/)).toBeNull();
     expect(screen.getByText(/Mario Rossi/)).toBeTruthy();
+  });
+
+  it("'Assegna a tavolo' with only party people selected says why and cannot be confirmed", async () => {
+    screen3({ guests: [guest({ firstName: "Gino", partyOnly: true })], tables: [table3] });
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Seleziona Gino Rossi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Assegna a tavolo" }));
+    expect(screen.getByText(/nessuno da far sedere/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Assegna" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("the accessible name of a group carries the party count only when above 0", () => {

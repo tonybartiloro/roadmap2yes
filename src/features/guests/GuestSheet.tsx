@@ -16,6 +16,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
+  canBePartyOnly,
   CATEGORY_LABELS,
   findDuplicates,
   GUEST_CATEGORIES,
@@ -32,7 +33,7 @@ import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
-import { addGuestAction, undoPartyAction, updateGuestAction } from "./actions";
+import { addGuestAction, updateGuestAction } from "./actions";
 import { ChangeSeatDialog } from "./ChangeSeatDialog";
 import type { GroupView, GuestValues, GuestView, TableView } from "./data";
 import { formatConflictValue, GUEST_FIELD_LABELS } from "./field-labels";
@@ -282,9 +283,9 @@ export function GuestSheet({
   const [seatOpen, setSeatOpen] = useState(false);
   // "Viene a" (a spouse has none). "Solo al party" takes the person off the table, so the table
   // field and "Cambia posto" give way to the help text (DES-19).
-  const partyField = partyReady && !spouse;
+  const partyField = partyReady && (guest ? canBePartyOnly(guest) : true);
   const partyOn = partyField && form.partyOnly;
-  const { partyUndo } = useGuestActions();
+  const { partyUndo, partyUndoNow } = useGuestActions();
   const [leaving, setLeaving] = useState<ConfirmRequest | null>(null);
   // Built from the person as loaded, BEFORE the save; the toast's Annulla replays it.
   const partyUndoRef = useRef<BulkPrevious | null>(null);
@@ -325,7 +326,10 @@ export function GuestSheet({
 
   /** "Modifiche salvate."; with Annulla when the sign changed (>= 8 s). */
   function savedToast() {
-    if (partyUndoRef.current) partyUndo([partyUndoRef.current], "Modifiche salvate.");
+    const entry = partyUndoRef.current;
+    // Annulla only sits on a message that says what it undoes (the sign, the table and the seat).
+    if (entry)
+      partyUndo([entry], entry.party_only ? "Ora viene a tutto." : "Segnato solo al party.");
     else toast("Modifiche salvate.");
   }
 
@@ -558,18 +562,22 @@ export function GuestSheet({
       const items = restoreItemsOf([
         { id: guest.id, previous, token: response?.updated_at ?? null },
       ]);
-      toast(`Modifiche salvate. Le preferenze di ${name} sono state cancellate.`, {
-        duration: UNDO_TOAST_MS,
-        action: {
-          label: "Annulla",
-          // One toast, one Annulla: it puts back the answer and, if the sign changed, the sign too.
-          onClick: () => {
-            void undoResponse(items, name);
-            const entry = partyUndoRef.current;
-            if (entry) void undoPartyAction({ previous: [entry] });
+      const entry = partyUndoRef.current;
+      toast(
+        `Modifiche salvate. Le preferenze di ${name} sono state cancellate.${entry ? " Annulla rimette anche «Viene a»." : ""}`,
+        {
+          duration: UNDO_TOAST_MS,
+          action: {
+            label: "Annulla",
+            // One toast, one Annulla: the answer first, then the sign with its own outcome message.
+            onClick: () =>
+              void (async () => {
+                await undoResponse(items, name);
+                if (entry) await partyUndoNow([entry]);
+              })(),
           },
         },
-      });
+      );
     } else {
       savedToast();
     }

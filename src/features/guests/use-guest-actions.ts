@@ -140,12 +140,15 @@ export function useGuestActions() {
 
   /** Toast with "Annulla" (>= 8 s) that puts the sign, the table and the seat back (AC3). */
   function partyUndo(previous: readonly BulkPrevious[], message: string) {
-    undoToast(message, async () => {
-      const back = await undoPartyAction({ previous });
-      if (back.ok) toast(back.data.message);
-      else if (back.code === "conflict" || STALE_CODES.has(back.code)) fail(back);
-      else toast.error(UNDO_FAILED);
-    });
+    undoToast(message, () => partyUndoNow(previous));
+  }
+
+  /** The Annulla itself: puts it back and says how it went (failures and "posto già occupato"). */
+  async function partyUndoNow(previous: readonly BulkPrevious[]) {
+    const back = await undoPartyAction({ previous });
+    if (back.ok) toast(back.data.message);
+    else if (back.code === "conflict" || STALE_CODES.has(back.code)) fail(back);
+    else toast.error(UNDO_FAILED);
   }
 
   /** "Assegna… > Viene a": `value` true = "Solo al party". Resolves true when it worked. */
@@ -164,5 +167,5 @@ export function useGuestActions() {
     return true;
   }
 
-  return { remove, restore, purge, empty, bulk, setParty, partyUndo };
+  return { remove, restore, purge, empty, bulk, setParty, partyUndo, partyUndoNow };
 }
