@@ -238,8 +238,8 @@ select is((select count(*)::int from public.audit_log where table_name = 'other_
 select is((select wedding_id from public.audit_log where table_name = 'other_costs' and op = 'INSERT'
   and row_id = 'd1000000-0000-4000-8000-000000000001'), :'w1_wedding'::uuid, 'AC14: the audit row belongs to the wedding of the cost');
 select is((select count(*)::int from public.audit_log where table_name = 'other_costs' and op = 'UPDATE'
-  and row_id = (select id::text from public.other_costs where name = 'Cento bis') and new_data ->> 'name' = 'Cento bis' and new_data ->> 'deleted_at' is not null), 1, 'AC14: a soft delete is audited');
-select is((select created_by from public.other_costs where name = 'Fotografo'), :'w1_founder'::uuid, 'AC14: created_by is stamped with the caller');
+  and row_id = (select id::text from public.other_costs where name = 'Cento bis' and wedding_id = :'w3_wedding'::uuid) and new_data ->> 'name' = 'Cento bis' and new_data ->> 'deleted_at' is not null), 1, 'AC14: a soft delete is audited');
+select is((select created_by from public.other_costs where name = 'Fotografo' and wedding_id = :'w1_wedding'::uuid), :'w1_founder'::uuid, 'AC14: created_by is stamped with the caller');
 select is((select version::int from public.other_costs where id = 'd1000000-0000-4000-8000-000000000003'), 4,'AC13: every update bumps the version (delete, restore, move: 1 + 3)');
 select is((select updated_by from public.other_costs where id = 'd1000000-0000-4000-8000-000000000003'), :'w1_founder'::uuid, 'AC14: updated_by is stamped with the editor');
 
