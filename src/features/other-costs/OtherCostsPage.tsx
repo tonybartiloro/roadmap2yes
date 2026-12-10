@@ -11,6 +11,7 @@ import {
   grandTotal,
   otherCostsTotal,
   perCandidate,
+  COST_BRING_BLOCK_TEXT,
   NUMBER_UNAVAILABLE_TEXT,
   type Candidate,
   type OtherCost,
@@ -202,9 +203,11 @@ export function OtherCostsPage({
                 {nameOf(group.categoryId)}
                 {group.unavailable
                   ? ` · ${NUMBER_UNAVAILABLE_TEXT}`
-                  : group.rows.some((r) => r.counted)
-                    ? ` · ${formatEuroBig(group.subtotal)}`
-                    : ""}
+                  : group.rows.some((r) => r.counted && r.state === "no_people")
+                    ? ` · ${COST_BRING_BLOCK_TEXT.no_people}`
+                    : group.rows.some((r) => r.counted)
+                      ? ` · ${formatEuroBig(group.subtotal)}`
+                      : ""}
               </h3>
               <ul className="flex flex-col gap-2">
                 {group.rows.map((row) => (

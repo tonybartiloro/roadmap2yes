@@ -320,6 +320,24 @@ describe("OtherCostsPage", () => {
     expect(screen.getAllByText(NO_PEOPLE_MESSAGE)).toHaveLength(1);
   });
 
+  it("withholds the group subtotal when a counted per-person cost has nobody to count", () => {
+    const nobody = {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 0, children: 0, infants: 0 },
+    };
+    render(
+      page(
+        snapshot({
+          headcount: nobody,
+          costs: [cost({ id: "p", kind: "per_person", name: "Menu" })],
+        }),
+      ),
+    );
+    const heading = screen.getByRole("heading", { level: 3 });
+    expect(heading.textContent).toContain("Persone da indicare");
+    expect(heading.textContent).not.toContain("€");
+  });
+
   it("explains the empty state and keeps Aggiungi un costo next to the heading", () => {
     render(page(snapshot()));
     expect(screen.getByText(/Qui scrivi i costi come te li danno i fornitori/)).toBeTruthy();
