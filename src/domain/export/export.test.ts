@@ -117,6 +117,7 @@ const input: ExportInput = {
       seat: 3,
       witness: true,
       spouse: null,
+      partyOnly: false,
       deleted: false,
       deletedAt: null,
     },
@@ -134,6 +135,7 @@ const input: ExportInput = {
       seat: null,
       witness: false,
       spouse: null,
+      partyOnly: true,
       deleted: false,
       deletedAt: null,
     },
@@ -151,6 +153,7 @@ const input: ExportInput = {
       seat: null,
       witness: false,
       spouse: null,
+      partyOnly: false,
       deleted: true,
       deletedAt: "2026-11-20T10:00:00Z",
     },
@@ -168,6 +171,7 @@ const input: ExportInput = {
       seat: 1,
       witness: false,
       spouse: "A",
+      partyOnly: false,
       deleted: false,
       deletedAt: null,
     },
@@ -535,6 +539,15 @@ describe("guests in the export (AC21, AC22)", () => {
     expect(json.schemaVersion).toBe(1);
     expect(json.guests[0]).toMatchObject({ id: "g1", seat: 3, witness: true, spouse: null });
     expect(json.guests[1]).toMatchObject({ seat: null, witness: false, spouse: null });
+    // AC9: every guest has the boolean `partyOnly`, spouses false; schemaVersion stays 1
+    expect(json.guests.map((g: { partyOnly: boolean }) => g.partyOnly)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(json.guests[3]).toMatchObject({ spouse: "A", partyOnly: false });
+    expect(json.schemaVersion).toBe(1);
     expect(json.guests[3]).toMatchObject({ id: "g4", seat: 1, spouse: "A", tableId: "t3" });
     expect(json.guestTables[0]).toMatchObject({
       id: "t1",

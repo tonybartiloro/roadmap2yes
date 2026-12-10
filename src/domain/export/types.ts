@@ -74,6 +74,8 @@ export interface ExportGuest {
   readonly witness: boolean;
   /** `A` or `B` for a spouse, `null` for everyone else (and on the old schema). */
   readonly spouse: "A" | "B" | null;
+  /** "Solo al party" (never seated); `false` for spouses and on the old schema (FEAT-2026-012). */
+  readonly partyOnly: boolean;
   readonly deleted: boolean;
   readonly deletedAt: string | null;
 }

@@ -110,6 +110,8 @@ export async function gatherGuests(
         seat: g.seat ?? null,
         witness: g.witness ?? false,
         spouse: g.spouse ?? null,
+        // Absent below schema level m3 (`loadGuests` falls back): the key stays, as `false`.
+        partyOnly: g.partyOnly ?? false,
         deleted: g.deletedAt !== null,
         deletedAt: g.deletedAt,
       };
@@ -143,6 +145,7 @@ type NewGuestFields = {
   seat?: number | null;
   witness?: boolean;
   spouse?: "A" | "B" | null;
+  partyOnly?: boolean;
 };
 type NewTableFields = {
   shape?: "round" | "rect" | "rect_v";

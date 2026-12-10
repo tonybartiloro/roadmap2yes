@@ -329,6 +329,8 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
     ]);
     expect(input.guests.filter((g) => g.spouse === null).every((g) => g.seat === null)).toBe(true);
     expect(input.guests.every((g) => g.witness === false)).toBe(true);
+    // AC9: `party_only` is read from the database (the stack has the migration); spouses are false
+    expect(input.guests.every((g) => g.partyOnly === false)).toBe(true);
   });
 
   it("the JSON marks the deleted ones and the CSV has the 1200 live guests only", async () => {
