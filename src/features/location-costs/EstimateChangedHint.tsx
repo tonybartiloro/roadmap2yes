@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -66,7 +66,13 @@ export function ChangedNotice({
   toastText,
   partnerName,
   refreshCodes = [],
+  focusAfterUpdate,
 }: {
+  /**
+   * Opt-in: where the focus goes once the update went through (the notice is gone by then), found
+   * from the notice's own element. Without it the focus is not moved (the location's behaviour).
+   */
+  focusAfterUpdate?: (notice: HTMLElement) => HTMLElement | null;
   /** More refusals after which the page is refreshed (the figure on screen is out of date). */
   refreshCodes?: readonly string[];
   item: HintItem;
@@ -83,6 +89,8 @@ export function ChangedNotice({
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
+  const notice = useRef<HTMLDivElement>(null);
+  const focusTarget = useRef<HTMLElement | null>(null);
 
   const conflict = useConflict({
     labels: ITEM_FIELD_LABELS,
@@ -98,6 +106,7 @@ export function ChangedNotice({
   function done(result: VersionedResult) {
     if (result.ok) {
       toast(toastText);
+      if (notice.current) focusTarget.current = focusAfterUpdate?.(notice.current) ?? null;
       router.refresh();
       return;
     }
@@ -124,6 +133,7 @@ export function ChangedNotice({
     <>
       <div
         role="status"
+        ref={notice}
         data-testid={testId}
         className="border-border border-l-warning flex flex-col items-start gap-2 rounded-md border border-l-4 p-3"
       >
@@ -133,7 +143,16 @@ export function ChangedNotice({
         </Button>
       </div>
       <Dialog open={asking} onOpenChange={(next) => (pending ? undefined : setAsking(next))}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            // The button that opened it is gone after a successful update.
+            const target = focusTarget.current;
+            if (!target) return;
+            event.preventDefault();
+            focusTarget.current = null;
+            target.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Aggiorna il previsto</DialogTitle>
             <DialogDescription className="tabular-nums">

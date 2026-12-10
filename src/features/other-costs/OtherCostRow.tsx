@@ -32,7 +32,11 @@ export interface CostLinkEnv {
 
 /** The calculation without the name (the name is the button above it). */
 function calcText(row: CostRow): string {
-  const text = costRowText(row);
+  // Nobody to count: no figure at all, never "€ 0" (D8).
+  const text =
+    row.state === "no_people"
+      ? `${row.cost.name} · a persona · ${COST_BRING_BLOCK_TEXT.no_people}`
+      : costRowText(row);
   const prefix = `${row.cost.name} · `;
   const calc = text.startsWith(prefix) ? text.slice(prefix.length) : text;
   // "Solo se lo vuoi" is always in the text, also when the figure is not available.

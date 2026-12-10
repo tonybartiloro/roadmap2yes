@@ -31,6 +31,10 @@ export function CostChangedHint({
       update={(version) => updatePlannedFromCostAction({ itemId: item.id, version, plannedCents })}
       toastText={costUpdatedText(cents)}
       partnerName={partnerName}
+      // The notice disappears once updated: the focus goes to "Vedi nel Budget" of the same row (DES-V2).
+      focusAfterUpdate={(notice) =>
+        notice.closest<HTMLElement>('[data-testid="budget-link"]')?.querySelector("a") ?? null
+      }
       // The server recomputes: a different amount or a cost no longer countable (BR4) shows the truth.
       refreshCodes={[
         "amount_changed",
