@@ -7,6 +7,8 @@ import {
   COST_NAME_TRIM_CHARS,
   bandPrefill,
   canBring,
+  canBringCents,
+  estimateChangedCents,
   compositionText,
   costItemsFromJson,
   estimate as estimateFull,
@@ -583,6 +585,19 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
     expect(estimateChanged(item(5), at)).toBe(true);
     expect(estimateChanged(item(5), over)).toBe(false);
     expect(estimateChanged(item(MAX_CENTS), at)).toBe(false);
+  });
+
+  it("estimateChangedCents and canBringCents: the shared rules in cents", () => {
+    expect(estimateChangedCents(item(1000), 1000n)).toBe(false);
+    expect(estimateChangedCents(item(1000), 999n)).toBe(true);
+    expect(estimateChangedCents(item(1000, "agreed"), 1n)).toBe(false);
+    expect(estimateChangedCents(item(1000, "cancelled"), 1n)).toBe(false);
+    expect(estimateChangedCents(null, 1n)).toBe(false);
+    expect(estimateChangedCents(item(5), BUDGET_CAP)).toBe(true);
+    expect(estimateChangedCents(item(5), BUDGET_CAP + 1n)).toBe(false);
+    expect(canBringCents(0n)).toEqual({ ok: true });
+    expect(canBringCents(BUDGET_CAP)).toEqual({ ok: true });
+    expect(canBringCents(BUDGET_CAP + 1n)).toEqual({ ok: false, reason: "too_large" });
   });
 
   it("linkState: the five states", () => {
