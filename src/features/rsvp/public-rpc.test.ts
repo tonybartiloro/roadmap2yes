@@ -220,6 +220,24 @@ describe("rsvpLoadPage", () => {
     expect(await rsvpLoadPage({ token: TOKEN, ip: null, now: NOW })).toEqual({ state: "retry" });
   });
 
+  it("parses party_only as a strict boolean: absent = false, invalid = retry (FEAT-2026-012)", async () => {
+    const load = async (people: unknown[]) => {
+      rpc.mockResolvedValueOnce({ data: { ...PAGE, people }, error: null });
+      return rsvpLoadPage({ token: TOKEN, ip: null, now: NOW });
+    };
+    const ok = await load([
+      { ...PERSON, party_only: true },
+      { ...PERSON, party_only: false },
+      PERSON,
+    ]);
+    expect(ok).toMatchObject({ state: "ok" });
+    const people = ok.state === "ok" ? ok.page.people : [];
+    expect(people.map((p) => p.party_only === true)).toEqual([true, false, false]);
+    for (const bad of ["true", 1, null, {}]) {
+      expect(await load([{ ...PERSON, party_only: bad }])).toEqual({ state: "retry" });
+    }
+  });
+
   it("parses the deadline of the new schema and treats an absent key (old schema) as null (P12)", async () => {
     const load = async (extra: Record<string, unknown>) => {
       rpc.mockResolvedValueOnce({ data: { ...PAGE, ...extra }, error: null });
@@ -229,7 +247,9 @@ describe("rsvpLoadPage", () => {
       state: "ok",
       page: { deadline: { on: "2027-06-12", closed: false } },
     });
-    expect(JSON.stringify(await load({ deadline: { on: "2027-06-12", closed: true, x: "leak" } }))).not.toContain("leak");
+    expect(
+      JSON.stringify(await load({ deadline: { on: "2027-06-12", closed: true, x: "leak" } })),
+    ).not.toContain("leak");
     expect(await load({ deadline: null })).toMatchObject({ page: { deadline: null } });
     expect(await load({})).toMatchObject({ state: "ok", page: { deadline: null } });
     for (const bad of [

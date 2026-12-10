@@ -24,6 +24,8 @@ export type RsvpPerson = {
   diet: string[];
   diet_note: string | null;
   answered_at: string | null;
+  /** Invited to the party only (FEAT-2026-012). Present only when true; absent = everything. */
+  party_only?: boolean;
 };
 
 /** The response deadline as the guest sees it: `on` = "YYYY-MM-DD" (Europe/Rome day, last open day). */
@@ -88,7 +90,11 @@ function pickPerson(raw: unknown): RsvpPerson | null {
   if (category !== "adult" && category !== "child" && category !== "infant") return null;
   if (status !== null && status !== "yes" && status !== "no") return null;
   if (!Array.isArray(diet)) return null;
+  // Strict boolean; absent (old DB) = false. Only `true` is kept as a key.
+  const partyOnly = raw["party_only"];
+  if (partyOnly !== undefined && typeof partyOnly !== "boolean") return null;
   return {
+    ...(partyOnly === true ? { party_only: true } : {}),
     id,
     first_name,
     last_name: last,
