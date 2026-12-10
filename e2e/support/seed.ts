@@ -966,6 +966,91 @@ export async function seedGiftItems(w: SeededWedding, count: number): Promise<vo
   if (inserted.error) throw new Error(`seed: gift items: ${inserted.error.message}`);
 }
 
+/** An `other_costs` row as the seed writes it (FEAT-2026-013): fake names only, amounts in cents. */
+export type SeedOtherCost = {
+  name: string;
+  /** Budget category id (see `budgetCategoryId`). */
+  categoryId: string;
+  kind: "per_person" | "one_off" | "per_unit";
+  amountCents: number;
+  /** `per_person` only: null/absent = same as adults. */
+  childAmountCents?: number | null;
+  /** `per_unit` only. */
+  quantity?: number | null;
+  /** "Contalo nel totale" (default true). */
+  included?: boolean;
+};
+
+// The generated types may not list `other_costs` yet (T1): a minimal structural view is enough here.
+type CostsTable = {
+  from(table: "other_costs"): {
+    insert(rows: unknown): {
+      select(columns: string): PromiseLike<{
+        data: { id: string }[] | null;
+        error: { message: string } | null;
+      }>;
+    };
+    update(values: unknown): {
+      eq(column: string, value: string): PromiseLike<{ error: { message: string } | null }>;
+    };
+  };
+};
+const costsOf = (): CostsTable => serviceClient() as unknown as CostsTable;
+
+const costRow = (w: SeededWedding, c: SeedOtherCost) => ({
+  wedding_id: w.weddingId,
+  category_id: c.categoryId,
+  name: c.name,
+  kind: c.kind,
+  amount_cents: c.amountCents,
+  child_amount_cents: c.kind === "per_person" ? (c.childAmountCents ?? null) : null,
+  quantity: c.kind === "per_unit" ? (c.quantity ?? 1) : null,
+  included: c.included ?? true,
+});
+
+/** One cost with the secret key (the guards still run: limit, category). Returns its id. */
+export async function addOtherCost(w: SeededWedding, c: SeedOtherCost): Promise<string> {
+  const inserted = await costsOf().from("other_costs").insert(costRow(w, c)).select("id");
+  if (inserted.error || !inserted.data?.[0]) {
+    throw new Error(`seed: other cost: ${inserted.error?.message ?? "no row"}`);
+  }
+  return inserted.data[0].id;
+}
+
+/** Soft-deletes a cost, as the app's "Elimina" does (the guard needs no category check for this). */
+export async function deleteOtherCost(w: SeededWedding, id: string): Promise<void> {
+  const gone = await costsOf()
+    .from("other_costs")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
+  if (gone.error) throw new Error(`seed: delete other cost: ${gone.error.message}`);
+}
+
+/**
+ * `count` live costs "Costo finto N" ("Una volta sola", € 10 each) in one category, with the secret
+ * key, so the limit cases start from 99 (the 100th goes through the UI) or 100 (the add is disabled)
+ * live costs without 100 sheet round trips. Rows are inserted in batches of 50: the guard counts the
+ * live rows under an advisory lock for every row.
+ */
+export async function seedOtherCosts(
+  w: SeededWedding,
+  count: number,
+  categoryId: string,
+): Promise<void> {
+  for (let start = 0; start < count; start += 50) {
+    const rows = Array.from({ length: Math.min(50, count - start) }, (_, i) =>
+      costRow(w, {
+        name: `Costo finto ${start + i + 1}`,
+        categoryId,
+        kind: "one_off",
+        amountCents: 1000,
+      }),
+    );
+    const inserted = await costsOf().from("other_costs").insert(rows).select("id");
+    if (inserted.error) throw new Error(`seed: other costs: ${inserted.error.message}`);
+  }
+}
+
 /** The rows of a wedding as stored, deleted ones included (for assertions). */
 export async function giftRowsOf(w: SeededWedding) {
   const items = await serviceClient().from("gift_items").select("*").eq("wedding_id", w.weddingId);

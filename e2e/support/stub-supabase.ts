@@ -90,6 +90,19 @@ export type OldSchemaOptions = {
   sala?: boolean | { probeError?: ProbeError };
   /** Mode `sposi` (M1 ran, M2 did not: the "M2 failed" window, level `m1`): as `sala` without `seat`. */
   sposi?: boolean;
+  /**
+   * FEAT-2026-013 mode `otherCosts`: NEITHER migration ran. `other_costs` answers PGRST205 (table
+   * missing) and `budget_items.other_cost_id` does not exist (42703 when a select names it, PGRST204
+   * when a write sends it, stripped from `select=*`). With `probeError` the table read fails with that
+   * error instead (a loading error, which must NOT be taken for "old schema").
+   */
+  otherCosts?: boolean | { probeError?: ProbeError };
+  /**
+   * Mode `costLink`: only migration A ran (the table works, step B's column is missing): the table is
+   * forwarded as is, `budget_items.other_cost_id` is rejected / stripped while `location_option_id` and
+   * every other column stay. Writes that carry the column count in `newColumnWrites`.
+   */
+  costLink?: boolean;
 };
 
 const ROOM_MODES = {
@@ -142,7 +155,10 @@ function tableOf(path: string): string | null {
   return m ? m[1]! : null;
 }
 
-/** The new column a select or a body names for this table, if any. */
+/** FEAT-2026-013: the column step B adds to `budget_items` (the link to an `other_costs` row). */
+const COST_COLUMN = "other_cost_id";
+
+/** The location-mode column a select or a body names for this table, if any. */
 function newColumnIn(table: string | null, text: string): string | null {
   const names =
     table === "decision_options"
@@ -150,27 +166,38 @@ function newColumnIn(table: string | null, text: string): string | null {
       : table === "budget_items"
         ? [LOCATION_COLUMN]
         : [];
+  return firstNamed(names, text);
+}
+
+/** The first of `names` that a select or a body mentions as a whole word, or null. */
+function firstNamed(names: readonly string[], text: string): string | null {
   return names.find((n) => new RegExp(`\\b${n}\\b`).test(text)) ?? null;
 }
 
-/** Deletes the new columns from every row of a PostgREST answer; returns how many keys went. */
-function stripNewColumns(value: unknown, table: string | null): number {
+/** Deletes the given columns from every row of a PostgREST answer; returns how many keys went. */
+function stripColumns(value: unknown, names: readonly string[]): number {
   let removed = 0;
   if (Array.isArray(value)) {
-    for (const v of value) removed += stripNewColumns(v, table);
+    for (const v of value) removed += stripColumns(v, names);
   } else if (value && typeof value === "object") {
     const o = value as Record<string, unknown>;
-    const names =
-      table === "budget_items" ? [...NEW_OPTION_COLUMNS, LOCATION_COLUMN] : NEW_OPTION_COLUMNS;
     for (const k of names) {
       if (k in o) {
         delete o[k];
         removed += 1;
       }
     }
-    for (const v of Object.values(o)) removed += stripNewColumns(v, table);
+    for (const v of Object.values(o)) removed += stripColumns(v, names);
   }
   return removed;
+}
+
+/** Deletes the location-mode new columns from every row of an answer; returns how many keys went. */
+function stripNewColumns(value: unknown, table: string | null): number {
+  return stripColumns(
+    value,
+    table === "budget_items" ? [...NEW_OPTION_COLUMNS, LOCATION_COLUMN] : NEW_OPTION_COLUMNS,
+  );
 }
 
 /**
@@ -199,6 +226,11 @@ export async function startOldSchemaProxy(
       ? "sposi"
       : null;
   const roomProbeError = typeof options.sala === "object" ? options.sala.probeError : undefined;
+  const otherCosts = Boolean(options.otherCosts);
+  const costsProbeError =
+    typeof options.otherCosts === "object" ? options.otherCosts.probeError : undefined;
+  const costLink = Boolean(options.costLink);
+  const costColumnMissing = otherCosts || costLink;
   let newRpcCalls = 0;
   let giftsRefused = 0;
   let count = 0;
@@ -299,6 +331,44 @@ export async function startOldSchemaProxy(
             }
           }
 
+          if (otherCosts && path === "/rest/v1/other_costs") {
+            refused += 1;
+            const miss = costsProbeError
+              ? pgrst(costsProbeError.status, costsProbeError.code, costsProbeError.message)
+              : pgrst(
+                  404,
+                  "PGRST205",
+                  "Could not find the table 'public.other_costs' in the schema cache",
+                );
+            response.writeHead(miss.status, { "content-type": "application/json" });
+            response.end(JSON.stringify(miss.body));
+            return;
+          }
+
+          if (costColumnMissing && table === "budget_items") {
+            let refusal: { status: number; body: unknown } | null = null;
+            if (method === "GET" || method === "HEAD") {
+              const named = firstNamed(
+                [COST_COLUMN],
+                `${parsed.searchParams.get("select") ?? ""} ${[...parsed.searchParams.keys()].join(" ")}`,
+              );
+              if (named) refusal = pgrst(400, "42703", `column ${table}.${named} does not exist`);
+            } else if (body && firstNamed([COST_COLUMN], body.toString("utf8"))) {
+              newColumnWrites += 1;
+              refusal = pgrst(
+                400,
+                "PGRST204",
+                `Could not find the '${COST_COLUMN}' column of '${table}' in the schema cache`,
+              );
+            }
+            if (refusal) {
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
+              return;
+            }
+          }
+
           if (location) {
             let refusal: { status: number; body: unknown } | null = null;
             if (path === "/rest/v1/location_estimates") {
@@ -353,6 +423,23 @@ export async function startOldSchemaProxy(
             try {
               const json = JSON.parse(payload.toString("utf8")) as unknown;
               const removed = stripNewColumns(json, table);
+              if (removed > 0) {
+                stripped += removed;
+                payload = Buffer.from(JSON.stringify(json));
+              }
+            } catch {
+              /* not JSON: forward as is */
+            }
+          }
+          if (
+            costColumnMissing &&
+            table === "budget_items" &&
+            upstream.ok &&
+            payload.length > 0
+          ) {
+            try {
+              const json = JSON.parse(payload.toString("utf8")) as unknown;
+              const removed = stripColumns(json, [COST_COLUMN]);
               if (removed > 0) {
                 stripped += removed;
                 payload = Buffer.from(JSON.stringify(json));

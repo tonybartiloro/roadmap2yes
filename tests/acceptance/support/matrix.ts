@@ -421,6 +421,36 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     patch: { giver: "Hacked" },
   },
+  // FEAT-2026-013 (T1, migration A): costs beyond the location (direct writes by column grant; no
+  // delete, soft delete via `deleted_at`). Area `budget`, so `select` is the budget/read policy.
+  // The column lists follow plan.md "Soluzione" and must be confirmed against the migration's grants.
+  other_costs: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [
+      "amount_cents",
+      "category_id",
+      "child_amount_cents",
+      "included",
+      "kind",
+      "name",
+      "quantity",
+      "wedding_id",
+    ],
+    update: [
+      "amount_cents",
+      "category_id",
+      "child_amount_cents",
+      "deleted_at",
+      "included",
+      "kind",
+      "name",
+      "quantity",
+    ],
+    patch: { name: "Hacked" },
+  },
 };
 
 /**
