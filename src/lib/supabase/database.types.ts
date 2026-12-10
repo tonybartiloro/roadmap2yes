@@ -485,6 +485,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"other_costs": {
+                  Row: {
+                    "amount_cents": number,"category_id": string,"child_amount_cents": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"included": boolean,"kind": string,"name": string,"quantity": number | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"category_id": string,"child_amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"included"?: boolean,"kind": string,"name": string,"quantity"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"category_id"?: string,"child_amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"included"?: boolean,"kind"?: string,"name"?: string,"quantity"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "other_costs_category_id_wedding_id_fkey"
+      columns: ["category_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "budget_categories"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "other_costs_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"payments": {
                   Row: {
                     "amount_cents": number,"created_at": string,"created_by": string | null,"deleted_at": string | null,"due_date": string | null,"id": string,"item_id": string,"kind": string,"paid": boolean,"paid_on": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
