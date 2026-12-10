@@ -12,9 +12,17 @@ import {
   purgeEntityAction,
   removeEntityAction,
   restoreEntityAction,
+  setPartyOnlyAction,
   undoBulkAction,
+  undoPartyAction,
 } from "./actions";
-import { STALE_CODES, type BulkOp, type EmptyScope, type EntityKind } from "./data";
+import {
+  STALE_CODES,
+  type BulkOp,
+  type BulkPrevious,
+  type EmptyScope,
+  type EntityKind,
+} from "./data";
 
 export interface Target {
   kind: EntityKind;
@@ -27,6 +35,11 @@ function withSpouses(text: string, spouses: string): string {
   return spouses === "" ? text : `${text.replace(/\.$/, "")}${spouses}.`;
 }
 
+/** "2 solo al party saltati" (the outcome of "Assegna a tavolo", AC6). */
+export const partySkippedText = (n: number): string =>
+  n === 1 ? "1 solo al party saltato" : `${n} solo al party saltati`;
+
+const UNDO_FAILED = "Non sono riuscito ad annullare.";
 const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
 
 /**
@@ -96,12 +109,20 @@ export function useGuestActions() {
     const result = await bulkGuestsAction({ ids, op, ...(target ? { target } : {}) });
     if (!result.ok) return fail(result);
     const { previous, changed, skipped } = result.data;
+    // "Assegna a tavolo" leaves out who comes only to the party (AC6): the outcome says how many.
+    const skippedParty = result.data.skippedParty ?? 0;
     // AC17: the spouses are left out and the outcome says how many; only spouses = nothing done.
-    if (changed === 0 && skipped > 0) {
+    if (changed === 0 && skipped > 0 && skippedParty === 0) {
       toast(ONLY_SPOUSES);
       return true;
     }
-    const spouses = skipped > 0 ? `, ${spousesSkippedText(skipped)}` : "";
+    if (changed === 0 && skippedParty > 0) {
+      toast(`${partySkippedText(skippedParty)}: nessuna modifica.`);
+      return true;
+    }
+    const spouses =
+      (skipped > 0 ? `, ${spousesSkippedText(skipped)}` : "") +
+      (skippedParty > 0 ? `, ${partySkippedText(skippedParty)}` : "");
     undoToast(withSpouses(message(changed), spouses), async () => {
       const back = await undoBulkAction({ previous });
       if (back.ok) {
@@ -117,5 +138,31 @@ export function useGuestActions() {
     return true;
   }
 
-  return { remove, restore, purge, empty, bulk };
+  /** Toast with "Annulla" (>= 8 s) that puts the sign, the table and the seat back (AC3). */
+  function partyUndo(previous: readonly BulkPrevious[], message: string) {
+    undoToast(message, async () => {
+      const back = await undoPartyAction({ previous });
+      if (back.ok) toast(back.data.message);
+      else if (back.code === "conflict" || STALE_CODES.has(back.code)) fail(back);
+      else toast.error(UNDO_FAILED);
+    });
+  }
+
+  /** "Assegna… > Viene a": `value` true = "Solo al party". Resolves true when it worked. */
+  async function setParty(ids: readonly string[], value: boolean): Promise<boolean> {
+    const result = await setPartyOnlyAction({ ids, value });
+    if (!result.ok) return fail(result);
+    const { previous, changed, skipped } = result.data;
+    if (changed === 0) {
+      toast(skipped > 0 ? ONLY_SPOUSES : "Nessuno cambia.");
+      return true;
+    }
+    const what = value ? "viene solo al party" : "viene a tutto";
+    const manyWhat = value ? "vengono solo al party" : "vengono a tutto";
+    const text = `${plural(changed, `persona ora ${what}`, `persone ora ${manyWhat}`)}`;
+    partyUndo(previous, skipped > 0 ? `${text}, ${spousesSkippedText(skipped)}` : text);
+    return true;
+  }
+
+  return { remove, restore, purge, empty, bulk, setParty, partyUndo };
 }

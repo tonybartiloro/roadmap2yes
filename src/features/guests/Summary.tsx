@@ -20,7 +20,10 @@ export function Summary({
   bySide,
   partners,
   extra,
+  partyOnly = 0,
 }: {
+  /** Among the people shown, those "Solo al party": "42 persone, di cui 10 solo al party". */
+  partyOnly?: number;
   total: GuestCounts;
   /** The people the current filters show (equal to `total` without filters). */
   shown: GuestCounts;
@@ -35,6 +38,7 @@ export function Summary({
       <p className="text-base font-semibold">
         <span aria-live="polite" data-testid="guests-count">
           {peopleSummary(shown.total, total.total)}
+          {partyOnly > 0 ? `, di cui ${partyOnly} solo al party` : ""}
         </span>
         <span className="text-muted-foreground font-normal"> · {breakdown(shown)}</span>
       </p>

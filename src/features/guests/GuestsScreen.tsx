@@ -33,6 +33,8 @@ import {
   NO_FILTERS,
   occupancyByTable,
   overSummary,
+  partyCount,
+  planPartyChange,
   type GuestFilters,
 } from "@/domain/guests";
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
@@ -58,7 +60,7 @@ import {
   type RsvpSnapshot,
 } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
-import { hasSpouseColumns } from "./data";
+import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { FamilySheet } from "./FamilySheet";
 import { FilterChips, FiltersSheet } from "./FiltersSheet";
@@ -303,6 +305,10 @@ export function GuestsScreen({
   const spouseIds = useMemo(() => new Set(live.filter(isSpouse).map((g) => g.id)), [live]);
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
+  // "Viene a" exists only on a database that has the column (m3); below it nothing of it shows (AC10).
+  const partyReady = hasPartyColumn(snapshot.schemaLevel ?? "m2");
+  const selectedGuests = live.filter((g) => selected.has(g.id));
+  const shownParty = useMemo(() => partyCount(filtered), [filtered]);
 
   // A selection never outlives its filter: "Elimina" must only act on people that are in view.
   function setFilters(next: GuestFilters) {
@@ -649,6 +655,7 @@ export function GuestsScreen({
                 shown={shownCounts}
                 bySide={bySide}
                 partners={partners}
+                partyOnly={shownParty}
                 extra={
                   overLine ? (
                     <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
@@ -711,6 +718,7 @@ export function GuestsScreen({
                   matchCount={filtered.length}
                   rsvp={rsvp !== undefined}
                   triggerRef={filtersButton}
+                  partyReady={partyReady}
                 />
                 <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
               </div>
@@ -723,7 +731,20 @@ export function GuestsScreen({
                 returnFocus={filtersButton}
               />
 
-              {filtered.length === 0 ? (
+              {filtered.length === 0 && visible.party === "party" && partyCount(live) === 0 ? (
+                <EmptyState
+                  title="Nessuno viene solo al party."
+                  action={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setFilters({ ...filters, party: "all" })}
+                    >
+                      Togli il filtro
+                    </Button>
+                  }
+                />
+              ) : filtered.length === 0 ? (
                 <EmptyState
                   title="Nessun invitato con questi filtri"
                   action={
@@ -806,6 +827,18 @@ export function GuestsScreen({
           }
           selectedCount={selectedIds.length}
           skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
+          skippedParty={partyCount(selectedGuests)}
+          {...(canWrite && partyReady
+            ? {
+                partyPlan: (value: boolean) => planPartyChange(selectedGuests, value, tables),
+                onSetParty: (value: boolean) =>
+                  run(async () => {
+                    const ok = await actions.setParty(selectedIds, value);
+                    if (ok) stopSelecting();
+                    return ok;
+                  }),
+              }
+            : {})}
           onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
           filteredCount={filtered.length}
           filtering={filtering}
@@ -891,6 +924,7 @@ export function GuestsScreen({
           partners={partners}
           rsvp={guestSheetRsvp(sheet.guest)}
           canWrite={canWrite}
+          partyReady={partyReady}
           onStale={stale}
           onDelete={(guest) => {
             setSheet(null);
@@ -902,7 +936,12 @@ export function GuestsScreen({
         />
       ) : null}
       {sheet?.kind === "family" ? (
-        <FamilySheet open onOpenChange={closeSheet} partners={partners} />
+        <FamilySheet
+          open
+          onOpenChange={closeSheet}
+          partners={partners}
+          partyReady={partyReady && canWrite}
+        />
       ) : null}
       {sheet?.kind === "rename" ? (
         <RenameGroupSheet

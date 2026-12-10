@@ -190,6 +190,15 @@ export const GuestRow = memo(function GuestRow({
           </>
         ) : null}
       </span>
+      {/* "Solo al party" in text under the name, before the answer (design §1.4); wraps at 320 px. */}
+      {guest.partyOnly === true ? (
+        <span
+          className="text-muted-foreground text-sm break-words md:col-span-full md:row-start-2"
+          data-testid="party-badge"
+        >
+          Solo al party
+        </span>
+      ) : null}
       {rsvp ? (
         <>
           <Sep visible={false} />
@@ -201,7 +210,9 @@ export const GuestRow = memo(function GuestRow({
         </>
       ) : null}
       {link ? (
-        <span className="text-muted-foreground text-sm md:col-span-full md:row-start-2">
+        <span
+          className={`text-muted-foreground text-sm md:col-span-full ${guest.partyOnly === true ? "md:row-start-3" : "md:row-start-2"}`}
+        >
           {linkStateText(link.state)}
         </span>
       ) : null}

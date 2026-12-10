@@ -28,6 +28,8 @@ const actions = vi.hoisted(() => ({
   emptyDeletedAction: vi.fn(),
   bulkGuestsAction: vi.fn(),
   undoBulkAction: vi.fn(),
+  setPartyOnlyAction: vi.fn(),
+  undoPartyAction: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
 const tableActions = vi.hoisted(() => ({ addTableAction: vi.fn(), updateTableAction: vi.fn() }));
@@ -74,6 +76,7 @@ import { toast, Toaster } from "sonner";
 import { LoadError } from "@/app/(app)/invitati/LoadError";
 import type { RsvpLink, RsvpSnapshot } from "@/features/rsvp/view";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
+import { GroupHeader } from "./GroupHeader";
 import { GuestsScreen, type RsvpProps } from "./GuestsScreen";
 import { SelectionBar } from "./SelectionBar";
 import { SELECTION_TOO_LARGE } from "./schemas";
@@ -1402,6 +1405,288 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       expect(toast).toHaveBeenCalledWith(
         "Ho annullato 1 persona; 2 restano perché hanno già risposto o hanno un link.",
       ),
+    );
+  });
+});
+
+describe('"Viene a" (FEAT-2026-012, AC1-AC4, AC6)', () => {
+  const HINT = "Chi viene solo al party non ha posto a tavola.";
+  const table3 = tbl("t1", "Tavolo 3", 8);
+  const screen3 = (snapshot: Partial<GuestsSnapshot> = {}) =>
+    renderScreen({ schemaLevel: "m3", ...snapshot });
+  const lastToast = () =>
+    vi.mocked(toast).mock.calls.at(-1) as unknown as [
+      string,
+      { duration: number; action: { label: string; onClick: () => void } },
+    ];
+  async function selectAll(count: number) {
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    await userEvent.click(screen.getByRole("button", { name: `Seleziona tutti i ${count}` }));
+  }
+
+  it("the bulk sheet shows the outcome beforehand, names who leaves a table (max 5), then marks with Annulla >= 8 s", async () => {
+    const seated = ["Mario", "Luca", "Sara", "Anna", "Paolo", "Elena", "Marco"].map((firstName) =>
+      guest({ firstName, tableId: "t1" }),
+    );
+    const already = guest({ firstName: "Gino", partyOnly: true });
+    const spouse = guest({ firstName: "Tito", spouse: "A" });
+    const everyone = [...seated, already, spouse];
+    const previous = [
+      { id: seated[0]!.id, op: "party", group_id: null, table_id: "t1", deleted: false },
+    ];
+    actions.setPartyOnlyAction.mockResolvedValue(ok({ previous, changed: 7, skipped: 1 }));
+    actions.undoPartyAction.mockResolvedValue(
+      ok({
+        restored: 7,
+        skipped: 0,
+        seatMoved: 1,
+        message: "Ho rimesso 7 persone; 1 posto era già occupato.",
+      }),
+    );
+    screen3({ guests: everyone, tables: [table3] });
+    await selectAll(9);
+    await userEvent.click(screen.getByRole("button", { name: "Viene a" }));
+
+    expect(screen.getByText("7 cambiano, 1 ha già questo valore, 1 sposo saltato.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Lasciano il tavolo: Mario Rossi, Luca Rossi, Sara Rossi, Anna Rossi, Paolo Rossi e altri 2.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Segna" }));
+
+    await waitFor(() => expect(actions.setPartyOnlyAction).toHaveBeenCalled());
+    const sent = actions.setPartyOnlyAction.mock.calls[0]![0] as { ids: string[]; value: boolean };
+    expect(sent.value).toBe(true);
+    expect(sent.ids).toHaveLength(9);
+    const [text, options] = lastToast();
+    expect(text).toBe("7 persone ora vengono solo al party, 1 sposo saltato");
+    expect(options.duration).toBeGreaterThanOrEqual(8_000);
+    expect(options.action.label).toBe("Annulla");
+    options.action.onClick();
+    await waitFor(() => expect(actions.undoPartyAction).toHaveBeenCalledWith({ previous }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Ho rimesso 7 persone; 1 posto era già occupato."),
+    );
+  });
+
+  it("says 'Nessuno cambia.' and disables 'Segna' when everybody already has that value", async () => {
+    screen3({ guests: [guest({ firstName: "Gino", partyOnly: true }), guest()] });
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Seleziona Gino Rossi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Viene a" }));
+    expect(screen.getByText("Nessuno cambia. 1 ha già questo valore.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Segna" }).hasAttribute("disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: "Tutto" }));
+    expect(screen.getByText("1 cambia.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Segna" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("the outcome of 'Assegna a tavolo' adds how many 'solo al party' were left out", async () => {
+    actions.bulkGuestsAction.mockResolvedValue(
+      ok({ previous: [], changed: 2, skipped: 0, skippedParty: 3 }),
+    );
+    screen3({
+      guests: [guest(), guest(), guest({ partyOnly: true })],
+      tables: [table3],
+    });
+    await selectAll(3);
+    await userEvent.click(screen.getByRole("button", { name: "Assegna a tavolo" }));
+    expect(screen.getByText(/1 solo al party saltato\./)).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Tavolo"), "t1");
+    await userEvent.click(screen.getByRole("button", { name: "Assegna" }));
+    await waitFor(() =>
+      expect(lastToast()[0]).toBe("2 persone al tavolo «Tavolo 3», 3 solo al party saltati."),
+    );
+  });
+
+  it("shows the sign in the row, the count in the summary, and filters with chip and empty state", async () => {
+    screen3({
+      guests: [guest({ firstName: "Mario" }), guest({ firstName: "Gino", partyOnly: true })],
+    });
+    expect(screen.getByTestId("guests-count").textContent).toBe(
+      "2 persone, di cui 1 solo al party",
+    );
+    const rowOf = (name: string) =>
+      screen.getAllByTestId("guest-row").find((row) => row.textContent?.includes(name))!;
+    expect(within(rowOf("Gino")).getByText("Solo al party")).toBeTruthy();
+    expect(within(rowOf("Mario")).queryByText("Solo al party")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("filters-button"));
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 1 persona/ }));
+    expect(
+      screen.getByRole("button", { name: "Rimuovi filtro Viene a: solo al party" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("guests-count").textContent).toBe(
+      "1 di 2 persone, di cui 1 solo al party",
+    );
+  });
+
+  it("an empty 'Solo al party' filter says nobody is and offers 'Togli il filtro'", async () => {
+    screen3({ guests: [guest({ firstName: "Mario" })] });
+    await userEvent.click(screen.getByTestId("filters-button"));
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 0 persone/ }));
+    expect(screen.getByText("Nessuno viene solo al party.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Togli il filtro" }));
+    expect(screen.getByText(/Mario Rossi/)).toBeTruthy();
+    expect(screen.queryByText("Nessuno viene solo al party.")).toBeNull();
+  });
+
+  it("below m3 there is no field, no filter and no bulk action, and no sign in the summary", async () => {
+    renderScreen({ schemaLevel: "m2", guests: [guest({ firstName: "Mario" })] });
+    expect(screen.getByTestId("guests-count").textContent).toBe("1 persona");
+    await userEvent.click(screen.getByTestId("filters-button"));
+    expect(screen.queryByRole("radio", { name: "Solo al party" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 1 persona/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Mario Rossi/ }));
+    expect(screen.queryByText("Viene a")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    expect(screen.queryByRole("button", { name: "Viene a" })).toBeNull();
+  });
+
+  it("the person form saves 'Solo al party' only after naming the table the person leaves, with Annulla", async () => {
+    const mario = guest({ firstName: "Mario", tableId: "t1" });
+    actions.updateGuestAction.mockResolvedValue(ok({ version: 2 }));
+    actions.undoPartyAction.mockResolvedValue(
+      ok({ restored: 1, skipped: 0, seatMoved: 0, message: "Rimesse a posto." }),
+    );
+    screen3({ guests: [mario], tables: [table3] });
+    await userEvent.click(screen.getByRole("button", { name: /^Mario Rossi/ }));
+    expect(screen.getByLabelText("Tavolo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cambia posto" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    // "Tavolo" and "Cambia posto" give way to the help text (DES-19)
+    expect(screen.queryByLabelText("Tavolo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cambia posto" })).toBeNull();
+    expect(screen.getAllByText(HINT)).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(await screen.findByText("Mario Rossi lascia il tavolo «Tavolo 3».")).toBeTruthy();
+    expect(actions.updateGuestAction).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Segna comunque" }));
+
+    await waitFor(() => expect(actions.updateGuestAction).toHaveBeenCalled());
+    expect(actions.updateGuestAction).toHaveBeenCalledWith(
+      expect.objectContaining({ guestId: mario.id, partyOnly: true }),
+    );
+    const [text, options] = lastToast();
+    expect(text).toBe("Modifiche salvate.");
+    expect(options.duration).toBeGreaterThanOrEqual(8_000);
+    options.action.onClick();
+    await waitFor(() =>
+      expect(actions.undoPartyAction).toHaveBeenCalledWith({
+        previous: [
+          {
+            id: mario.id,
+            op: "party",
+            group_id: null,
+            table_id: "t1",
+            deleted: false,
+            seat: null,
+            party_only: false,
+          },
+        ],
+      }),
+    );
+  });
+
+  it("'Salva e aggiungi un altro' keeps 'Solo al party' and sends it with the new person", async () => {
+    actions.addGuestAction.mockResolvedValue(ok({ guestId: "x" }));
+    screen3({ guests: [guest()] });
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Una persona" }));
+    expect(screen.getByText(HINT)).toBeTruthy();
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome" }), "Gino");
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salva e aggiungi un altro" }));
+    await waitFor(() => expect(actions.addGuestAction).toHaveBeenCalled());
+    expect(actions.addGuestAction).toHaveBeenCalledWith({
+      guest: expect.objectContaining({ firstName: "Gino", partyOnly: true }),
+      groupId: null,
+    });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("radio", { name: "Solo al party" }) as HTMLInputElement).checked,
+      ).toBe(true),
+    );
+  });
+
+  it("a spouse has no 'Viene a' field", async () => {
+    screen3({ guests: [guest({ firstName: "Tito", spouse: "A" }), guest()] });
+    await userEvent.click(screen.getByRole("button", { name: /^Tito Rossi/ }));
+    expect(screen.queryByRole("radio", { name: "Solo al party" })).toBeNull();
+  });
+
+  it("the edit conflict dialog has a 'Viene a' row in words (DES-20)", async () => {
+    const mario = guest({ firstName: "Mario" });
+    actions.updateGuestAction.mockResolvedValue({
+      ok: false,
+      code: "conflict",
+      message: "x",
+      conflict: {
+        current: { firstName: "Mario", lastName: "Rossi", partyOnly: true, version: 4 },
+        changedByName: "Jolanda",
+        changedAt: new Date().toISOString(),
+      },
+    });
+    screen3({ guests: [mario] });
+    await userEvent.click(screen.getByRole("button", { name: /^Mario Rossi/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Cognome" }), "i");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Vedi cosa è cambiato" }));
+    expect(within(dialog).getByText("Viene a")).toBeTruthy();
+    expect(within(dialog).getByText("Solo al party")).toBeTruthy();
+    expect(within(dialog).getByText("Tutto")).toBeTruthy();
+  });
+
+  it("'Nuovo gruppo' has a segment on top and a switch per row (a mixed group is allowed)", async () => {
+    actions.createFamilyAction.mockResolvedValue(ok({ groupId: "g", guestIds: ["a", "b"] }));
+    screen3();
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Un gruppo" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Nome del gruppo" }),
+      "Famiglia Rossi",
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome (persona 1)" }), "Mario");
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome (persona 2)" }), "Luca");
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    const switches = screen.getAllByRole("switch");
+    expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true"]);
+    await userEvent.click(switches[1]!);
+    await userEvent.click(screen.getByRole("button", { name: "Salva il gruppo" }));
+    await waitFor(() => expect(actions.createFamilyAction).toHaveBeenCalled());
+    expect(actions.createFamilyAction).toHaveBeenCalledWith({
+      name: "Famiglia Rossi",
+      side: null,
+      guests: [
+        { firstName: "Mario", lastName: "Rossi", category: "adult", partyOnly: true },
+        { firstName: "Luca", lastName: "Rossi", category: "adult" },
+      ],
+    });
+  });
+
+  it("the group title says how many members are 'solo al party'", () => {
+    render(
+      <GroupHeader
+        name="Famiglia Rossi"
+        summary="5 persone"
+        partyOnly={3}
+        open
+        onToggle={() => {}}
+        controlsId="list-x"
+        actions={[]}
+      />,
+    );
+    expect(screen.getByRole("heading").textContent).toContain(
+      "Famiglia Rossi · 5 persone · 3 solo al party",
     );
   });
 });

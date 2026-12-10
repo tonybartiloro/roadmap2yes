@@ -16,7 +16,11 @@ vi.mock("sonner", async () => {
   return { ...actual, toast };
 });
 
-const guestActions = vi.hoisted(() => ({ addGuestAction: vi.fn(), updateGuestAction: vi.fn() }));
+const guestActions = vi.hoisted(() => ({
+  addGuestAction: vi.fn(),
+  updateGuestAction: vi.fn(),
+  undoPartyAction: vi.fn(),
+}));
 vi.mock("./actions", () => guestActions);
 const rsvpActions = vi.hoisted(() => ({
   setResponseAction: vi.fn(),
@@ -504,5 +508,106 @@ describe("response in the person sheet", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(document.querySelector(`[data-guest-id="${ID}"]`)),
     );
+  });
+});
+
+describe('"Viene a" in the person form (FEAT-2026-012, AC1, AC2)', () => {
+  const HINT = "Chi viene solo al party non ha posto a tavola.";
+  const TABLE = { id: "t1", name: "Tavolo 3", capacity: 8, deletedAt: null, version: 1 };
+  const form = (
+    guest: GuestView | null,
+    props: { canWrite?: boolean; partyReady?: boolean; tables?: (typeof TABLE)[] } = {},
+  ) =>
+    render(
+      <>
+        <GuestSheet
+          open
+          canWrite={props.canWrite ?? true}
+          partyReady={props.partyReady ?? true}
+          onOpenChange={vi.fn()}
+          guest={guest}
+          groups={[]}
+          tables={props.tables ?? []}
+          guests={guest ? [guest] : []}
+          partners={PARTNERS}
+          onDelete={vi.fn()}
+          onStale={vi.fn()}
+        />
+        <Toaster />
+      </>,
+    );
+
+  it("a new person starts on 'Tutto' with the help text", () => {
+    form(null);
+    expect((screen.getByRole("radio", { name: "Tutto" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(HINT)).toBeTruthy();
+  });
+
+  it("a person who cannot write sees the value as text, not as a field", () => {
+    form({ ...GUEST, partyOnly: true }, { canWrite: false });
+    expect(screen.getByText("Viene a: solo al party")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Solo al party" })).toBeNull();
+  });
+
+  it("a spouse has no field, and below m3 nobody has one", () => {
+    const { unmount } = form({ ...GUEST, spouse: "A" });
+    expect(screen.queryByRole("radio", { name: "Solo al party" })).toBeNull();
+    unmount();
+    form(GUEST, { partyReady: false });
+    expect(screen.queryByText("Viene a")).toBeNull();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("a party-only person shows the help text in place of 'Tavolo' and 'Cambia posto'", () => {
+    form({ ...GUEST, partyOnly: true }, { tables: [TABLE] });
+    expect(screen.queryByLabelText("Tavolo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cambia posto" })).toBeNull();
+    expect(screen.getAllByText(HINT)).toHaveLength(1);
+  });
+
+  it("marking an unseated person saves at once (no confirmation), keeping the table out of it", async () => {
+    form(GUEST, { tables: [TABLE] });
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    await save();
+    await waitFor(() => expect(guestActions.updateGuestAction).toHaveBeenCalled());
+    expect(guestActions.updateGuestAction).toHaveBeenCalledWith(
+      expect.objectContaining({ guestId: ID, partyOnly: true }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("'Annulla' of the saved mark sends the entry built before the save", async () => {
+    guestActions.undoPartyAction.mockResolvedValue({
+      ok: true,
+      data: { restored: 1, skipped: 0, seatMoved: 0, message: "Rimesse a posto." },
+    });
+    const seated = { ...GUEST, tableId: "t1", seat: 4 };
+    form(seated, { tables: [TABLE] });
+    await userEvent.click(screen.getByRole("radio", { name: "Solo al party" }));
+    await save();
+    await userEvent.click(await screen.findByRole("button", { name: "Segna comunque" }));
+    await waitFor(() => expect(guestActions.updateGuestAction).toHaveBeenCalled());
+    const [, options] = vi.mocked(toast).mock.calls.at(-1) as unknown as [
+      string,
+      { duration: number; action: { onClick: () => void } },
+    ];
+    expect(options.duration).toBeGreaterThanOrEqual(8_000);
+    options.action.onClick();
+    await waitFor(() =>
+      expect(guestActions.undoPartyAction).toHaveBeenCalledWith({
+        previous: [
+          {
+            id: ID,
+            op: "party",
+            group_id: null,
+            table_id: "t1",
+            deleted: false,
+            seat: 4,
+            party_only: false,
+          },
+        ],
+      }),
+    );
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Rimesse a posto."));
   });
 });

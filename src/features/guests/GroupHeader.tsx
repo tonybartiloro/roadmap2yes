@@ -99,9 +99,12 @@ export function GroupHeader({
   controlsId,
   actions,
   rsvp,
+  partyOnly = 0,
 }: {
   name: string;
   summary: string;
+  /** Live members "Solo al party": "Famiglia Rossi · 5 persone · 3 solo al party" (0 = nothing). */
+  partyOnly?: number;
   open: boolean;
   onToggle: () => void;
   controlsId: string;
@@ -134,6 +137,12 @@ export function GroupHeader({
           )}
           <span className="min-w-0 break-words">
             {name} <span className="text-muted-foreground font-normal">· {summary}</span>
+            {partyOnly > 0 ? (
+              <span className="text-muted-foreground font-normal">
+                {" "}
+                · {partyOnly} solo al party
+              </span>
+            ) : null}
           </span>
         </button>
       </h2>
