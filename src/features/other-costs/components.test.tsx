@@ -33,20 +33,14 @@ vi.stubGlobal(
 Element.prototype.scrollIntoView = vi.fn();
 
 import { estimate, resolvePeople } from "@/domain/location-costs";
-import {
-  grandTotal,
-  otherCostsTotal,
-  perCandidate,
-  type Candidate,
-  type OtherCost,
-} from "@/domain/other-costs";
+import { grandTotal, otherCostsTotal, perCandidate, type Candidate } from "@/domain/other-costs";
 import type { EstimateContext } from "@/features/location-costs/types";
 import { CandidateTotals } from "./CandidateTotals";
 import { GrandTotal } from "./GrandTotal";
 import { OtherCostRow } from "./OtherCostRow";
 import { OtherCostsPage } from "./OtherCostsPage";
 import { OtherCostSheet } from "./OtherCostSheet";
-import type { CostsSnapshot } from "./types";
+import type { CostRecord, CostsSnapshot } from "./types";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,7 +53,8 @@ const CATEGORIES = [
   { id: "cat-musica", name: "Musica", defaultKey: null },
 ];
 
-const cost = (over: Partial<OtherCost> & { id: string }): OtherCost => ({
+const cost = (over: Partial<CostRecord> & { id: string }): CostRecord => ({
+  version: 3,
   name: "Fotografo",
   categoryId: "cat-foto",
   kind: "one_off",
@@ -92,8 +87,8 @@ function snapshot(over: Partial<CostsSnapshot> = {}): CostsSnapshot {
   };
 }
 
-const page = (s: CostsSnapshot, versions: Record<string, number> = {}) => (
-  <OtherCostsPage snapshot={s} versions={versions} partnerName="Giulia" writerName={null} />
+const page = (s: CostsSnapshot) => (
+  <OtherCostsPage snapshot={s} partnerName="Giulia" writerName={null} />
 );
 
 describe("GrandTotal", () => {
@@ -196,7 +191,7 @@ describe("CandidateTotals", () => {
 });
 
 describe("OtherCostRow", () => {
-  const row = (c: OtherCost) => otherCostsTotal([c], [c.categoryId], null).groups[0]!.rows[0]!;
+  const row = (c: CostRecord) => otherCostsTotal([c], [c.categoryId], null).groups[0]!.rows[0]!;
 
   it("has the anchor id, the calculation in text and the optional marker", () => {
     render(
@@ -297,7 +292,7 @@ describe("OtherCostsPage", () => {
       code: "forbidden",
       message: "Non puoi modificare i costi.",
     });
-    render(page(snapshot({ costs: [cost({ id: "a" })] }), { a: 3 }));
+    render(page(snapshot({ costs: [cost({ id: "a" })] })));
     await userEvent.click(screen.getByRole("button", { name: "Fotografo" }));
     await userEvent.clear(screen.getByLabelText("Nome"));
     await userEvent.type(screen.getByLabelText("Nome"), "Fotografo bis");

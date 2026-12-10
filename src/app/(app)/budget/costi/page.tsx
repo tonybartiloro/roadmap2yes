@@ -14,8 +14,6 @@ export const metadata: Metadata = { title: "Costi stimati" };
 export default async function OtherCostsRoute() {
   const ctx = await pageContext();
   const db = ctx.db as unknown as Db;
-  // Versions first: if a cost changes in between, the older version only gives a conflict (safe).
-  const versionRows = await db.from("other_costs").select("id, version").is("deleted_at", null);
   const page = await loadCostsPage(db);
 
   if (!page.ready) {
@@ -35,9 +33,6 @@ export default async function OtherCostsRoute() {
     );
   }
 
-  const versions: Record<string, number> = {};
-  for (const row of versionRows.data ?? []) versions[row.id] = row.version;
-
   const partners = await db
     .from("wedding_partners")
     .select("user_id, first_name, last_name, label, slot");
@@ -46,7 +41,6 @@ export default async function OtherCostsRoute() {
   return (
     <OtherCostsPage
       snapshot={page}
-      versions={versions}
       partnerName={book.partner}
       writerName={updatedBy ? book.nameOf(updatedBy) : null}
     />

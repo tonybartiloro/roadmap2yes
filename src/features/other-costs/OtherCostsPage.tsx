@@ -45,13 +45,10 @@ const groupDomId = (key: string | null): string => `cost-group-${key ?? NONE}`;
  */
 export function OtherCostsPage({
   snapshot,
-  versions,
   partnerName,
   writerName,
 }: {
   snapshot: CostsSnapshot;
-  /** Versions of the live costs, read before the costs themselves (a stale one only gives a conflict). */
-  versions: Readonly<Record<string, number>>;
   partnerName: string;
   /** Who changed the number of people last ("Cambiato da {nome}"), when known. */
   writerName: string | null;
@@ -113,7 +110,7 @@ export function OtherCostsPage({
     if (cost === null && atLimit) return;
     opener.current = from;
     setSheet((s) => ({
-      cost: cost ? { ...cost, version: versions[cost.id] ?? 1 } : null,
+      cost: costs.find((c) => c.id === cost?.id) ?? null,
       open: true,
       n: (s?.n ?? 0) + 1,
     }));
