@@ -36,8 +36,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('notification_log', 'service', '{}', '{}', '{}', false),
   ('decisions', 'wedding', '{}', '{}', '{question}', false),
   ('decision_options', 'wedding', '{}',
-    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
-    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
+    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
+    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
   ('date_scenarios', 'wedding', '{}',
     '{date_from,date_to,kind,location_option_id,option_id,wedding_id}',
     '{date_from,date_to,kind,location_option_id}', false),
@@ -76,8 +76,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_settings', 'wedding', '{}', '{}', '{}', false);
 -- FEAT-2026-006: the number of people for the location estimate; no delete (the row only changes source/numbers).
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
-  ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,source,wedding_id}',
-    '{manual_adults,manual_children,manual_infants,source}', false);
+  ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants,source,wedding_id}',
+    '{manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants,source}', false);
 -- FEAT-2026-009: wishlist and received gifts; direct writes by column grant, NO delete (D11), soft delete only.
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('gift_items', 'wedding', '{}', '{amount_cents,kind,name,notes,promised,promised_by,url,wedding_id}',

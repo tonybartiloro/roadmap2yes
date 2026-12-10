@@ -6,7 +6,7 @@
 -- Every refusal that is part of the contract is checked on the FULL error (sqlstate, message, detail, hint),
 -- so "the same error for everything" is proven by equality, not assumed. All names are FAKE.
 begin;
-select plan(167);
+select plan(189);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -219,23 +219,48 @@ from (values ('partner'), ('plDW'), ('plBWD'), ('other'), ('fam'), ('anon')) v (
 select is(pg_temp.x('partner', 'truncate public.location_estimates'), 'ERR 42501', 'nobody truncates it either');
 select is((select count(*)::int from public.location_estimates where wedding_id in (:'w1_wedding'::uuid, :'w2_wedding'::uuid)), 2, 'both estimates are still there');
 
+-- E2. FEAT-2026-012 T10: party prices and party numbers follow the same rules as the old columns ----------
+select is(pg_temp.x(w, $q$update public.decision_options set party_price_adult_cents = 4242 where id = '{oa2}'$q$), e,
+  w || ': updates the party price of a W1 candidate')
+from (values ('plD', 'ok:0'), ('plB', 'ok:0'), ('pl0', 'ok:0'), ('fam', 'ok:0'), ('other', 'ok:0'), ('stranger', 'ok:0'), ('anon', 'ERR 42501')) v (w, e);
+select is((select party_price_adult_cents from public.decision_options where id = :'oa2'::uuid), null,
+  'every refused write left the party price empty');
+select is(pg_temp.x('plDW', $q$update public.decision_options set party_price_adult_cents = 4242 where id = '{oa2}'$q$), 'ok:1',
+  'a planner with decisions/write updates it (control)');
+select is(pg_temp.x(w, $q$insert into public.decision_options (decision_id, wedding_id, title, party_price_child_cents) values ('{ll}', '{w1}', 'Party QA', 1)$q$), e,
+  w || ': inserts a W1 location option with a party price')
+from (values ('plD', 'ERR 42501'), ('fam', 'ERR 42501'), ('other', 'ERR 42501'), ('anon', 'ERR 42501'), ('partner', 'ok:1')) v (w, e);
+select is(pg_temp.x('partner', $q$insert into public.decision_options (decision_id, wedding_id, title, party_price_infant_cents) values ('{dd}', '{w1}', 'Party Data', 1)$q$),
+  'ERR P0001', 'a party price on a non-location decision is refused even for the partner');
+select is(pg_temp.x(w, $q$update public.location_estimates set manual_party_adults = 12 where wedding_id = '{w1}'$q$), e,
+  w || ': updates the party numbers of the W1 estimate')
+from (values ('plD', 'ok:0'), ('fam', 'ok:0'), ('other', 'ok:0'), ('stranger', 'ok:0'), ('anon', 'ERR 42501'), ('partner', 'ok:1')) v (w, e);
+select is((select manual_party_adults from public.location_estimates where wedding_id = :'w1_wedding'::uuid), 12,
+  'only the partner wrote the party numbers');
+
 -- F. location_estimate_counts() ----------------------------------------------------------------------------
 select is(pg_temp.q(w, 'select public.location_estimate_counts()')::jsonb, e::jsonb, w || ': gets the counts of their own wedding only')
 from (values
   -- M2: every new wedding adds its spouses (adults, answer yes) to both lists, and `spouses` says how many
   ('partner', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
-    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text),
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
+    'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
   ('plG', jsonb_build_object('guestList', jsonb_build_object('adult', 2 + tests.spouses(), 'child', 1, 'infant', 0),
-    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text),
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
+    'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text),
   ('other', jsonb_build_object('guestList', jsonb_build_object('adult', 5 + tests.spouses(), 'child', 0, 'infant', 0),
-    'yes', jsonb_build_object('adult', 0 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses())::text)) v (w, e);
+    'yes', jsonb_build_object('adult', 0 + tests.spouses(), 'child', 0, 'infant', 0), 'spouses', tests.spouses(),
+    'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0))::text)) v (w, e);
 select is(pg_temp.q(w, 'select public.location_estimate_counts()'), 'NULL', w || ': gets null (no guests/read)')
 from (values ('pl0'), ('plD'), ('plB'), ('plBWD'), ('fam'), ('stranger')) v (w);
 select is(pg_temp.q('anon', 'select public.location_estimate_counts()'), 'ERR 42501', 'anon cannot call it');
 select ok(pg_temp.q('partner', 'select public.location_estimate_counts()') !~* '(ada|bea|cleo|altro|name|diet|email|phone)',
   'the result holds numbers only: no name, diet or contact');
-select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,spouses,yes',
-  'exactly three keys (guestList, spouses, yes), nothing else');
+select is(pg_temp.q('partner', $q$select string_agg(k, ',' order by k) from jsonb_object_keys(public.location_estimate_counts()) k$q$), 'guestList,guestListParty,spouses,yes,yesParty',
+  'exactly five keys (the three old ones and the two party ones), numbers only, nothing else');
 
 -- G. The Budget link (QA-4): one uniform error, no probe of the option, no leak through 23503 or 23505 -------
 -- everything that must be "location_not_chosen", compared in full
