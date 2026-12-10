@@ -48,9 +48,13 @@ export interface CategoryItem {
   readonly agreedCents: number | null;
 }
 
-/** What "Porta nel Budget" sends: the amount and the description are recomputed by the server. */
+/**
+ * What "Porta nel Budget" sends: the description is the cost's name and the amount is recomputed by
+ * the server, which refuses (`amount_changed`) when it differs from `expectedCents`, the amount shown.
+ */
 export interface BringCostInput {
   costId: string;
+  expectedCents: number;
   /** A LIVE category, chosen in the dialog (it can differ from the cost's own, P8). */
   categoryId: string;
 }

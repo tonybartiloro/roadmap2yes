@@ -63,7 +63,9 @@ export async function deleteCostAction(input: unknown): Promise<VersionedResult>
 
 export async function bringCostToBudgetAction(
   input: unknown,
-): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
+): Promise<
+  ActionResult<{ itemId: string; categoryId: string; version: number; plannedCents: number }>
+> {
   const parsed = schemas.bring.safeParse(input);
   if (!parsed.success) return invalid;
   const ctx = await session();

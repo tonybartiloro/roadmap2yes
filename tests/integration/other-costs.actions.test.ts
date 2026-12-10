@@ -172,8 +172,8 @@ describe("other-costs server actions", () => {
       if (!made.ok) throw new Error(made.message);
       return made.data;
     };
-    const bring = (costId: string, cat: string = categoryId) =>
-      bringCostToBudgetAction({ costId, categoryId: cat });
+    const bring = (costId: string, cat: string = categoryId, expectedCents = 250_000) =>
+      bringCostToBudgetAction({ costId, categoryId: cat, expectedCents });
     const linkOf = async (costId: string) =>
       (await loadCostLinks(db(), wedding.weddingId)).links.find((l) => l.otherCostId === costId);
 
@@ -183,10 +183,11 @@ describe("other-costs server actions", () => {
       const r = await bringCostToBudgetAction({
         costId: id,
         categoryId,
+        expectedCents: 123_400,
         plannedCents: 1,
         description: "Altro",
       });
-      expect(r).toMatchObject({ ok: true, data: { categoryId } });
+      expect(r).toMatchObject({ ok: true, data: { categoryId, plannedCents: 123_400 } });
       expect(state.revalidate).toEqual(PATHS);
       expect(await linkOf(id)).toMatchObject({
         description: "Fiori",
@@ -195,12 +196,25 @@ describe("other-costs server actions", () => {
         categoryId,
       });
       state.revalidate = [];
-      expect(await bring(id)).toMatchObject({
+      expect(await bring(id, categoryId, 123_400)).toMatchObject({
         ok: false,
         code: "already_linked",
         message: "È già nel Budget.",
       });
       expect(state.revalidate).toEqual([]);
+    });
+
+    it("BR4: an amount different from the server's is refused with the new one, nothing is created (REV-12)", async () => {
+      const { id } = await make({ amountCents: 50_000 });
+      state.revalidate = [];
+      expect(await bring(id, categoryId, 40_000)).toMatchObject({
+        ok: false,
+        code: "amount_changed",
+        message: expect.stringMatching(/ora è €\s500\./),
+      });
+      expect(await linkOf(id)).toBeUndefined();
+      expect(state.revalidate).toEqual([]);
+      expect(await bring(id, categoryId, 50_000)).toMatchObject({ ok: true });
     });
 
     it("refuses what the calculation blocks: optional, no people, too large, deleted cost, deleted category", async () => {
@@ -211,7 +225,15 @@ describe("other-costs server actions", () => {
         message: "Prima contalo nel totale",
       });
       const nobody = await make({ kind: "per_person" });
-      expect(await bring(nobody.id)).toMatchObject({ ok: false, code: "no_people" });
+      // per person with nobody to count: blocked, never brought as 0, even if "0" is what was sent (REV-18)
+      for (const shown of [250_000, 0]) {
+        expect(await bring(nobody.id, categoryId, shown)).toMatchObject({
+          ok: false,
+          code: "no_people",
+          message: "Persone da indicare",
+        });
+      }
+      expect(await linkOf(nobody.id)).toBeUndefined();
       const gone = await make();
       const del = await deleteCostAction({ id: gone.id, version: gone.version });
       expect(del.ok).toBe(true);
@@ -236,7 +258,7 @@ describe("other-costs server actions", () => {
 
     it("the Budget's conflict and not_planned: 'Aggiorna il previsto' follows the cost only while planned (AC12)", async () => {
       const made = await make({ amountCents: 10_000 });
-      const brought = await bring(made.id);
+      const brought = await bring(made.id, categoryId, 10_000);
       if (!brought.ok) throw new Error(brought.message);
       const item = brought.data;
       const upd = await updateCostAction({ ...cost({ amountCents: 20_000 }), ...made });
@@ -244,6 +266,20 @@ describe("other-costs server actions", () => {
       const summary = await loadCostsSummary(db());
       expect(summary).toMatchObject({ status: "ready", staleCount: 1 });
       state.revalidate = [];
+      // BR4 (REV-17): a confirmed amount that is not the server's is refused, the item is untouched
+      expect(
+        await updatePlannedFromCostAction({
+          itemId: item.itemId,
+          version: item.version,
+          plannedCents: 15_000,
+        }),
+      ).toMatchObject({
+        ok: false,
+        code: "amount_changed",
+        message: expect.stringMatching(/ora è €\s200\./),
+      });
+      expect((await linkOf(made.id))?.plannedCents).toBe(10_000);
+      expect(state.revalidate).toEqual([]);
       const stale = await updatePlannedFromCostAction({
         itemId: item.itemId,
         version: item.version + 1,
@@ -303,7 +339,8 @@ describe("other-costs server actions", () => {
       state.revalidate = [];
       for (const bad of [
         await bringCostToBudgetAction({ costId: "nope", categoryId }),
-        await bringCostToBudgetAction({ costId: UUID }),
+        await bringCostToBudgetAction({ costId: UUID, categoryId }),
+        await bringCostToBudgetAction({ costId: UUID, categoryId, expectedCents: -1 }),
         await updatePlannedFromCostAction({ itemId: UUID, version: 1, plannedCents: -1 }),
         await categoryItemsAction({ categoryId: "x" }),
       ]) {
@@ -311,7 +348,7 @@ describe("other-costs server actions", () => {
       }
       state.client = anonClient();
       for (const r of [
-        await bringCostToBudgetAction({ costId: UUID, categoryId }),
+        await bringCostToBudgetAction({ costId: UUID, categoryId, expectedCents: 1 }),
         await updatePlannedFromCostAction({ itemId: UUID, version: 1, plannedCents: 1 }),
         await categoryItemsAction({ categoryId }),
       ]) {
@@ -324,9 +361,10 @@ describe("other-costs server actions", () => {
       const { id } = await make();
       state.client = family;
       state.revalidate = [];
-      expect(await bring(id)).toMatchObject({ ok: false });
+      expect(await bring(id)).toMatchObject({ ok: false, code: "cost_not_countable" });
       expect(state.revalidate).toEqual([]);
       state.client = wedding.founderClient;
+      expect(await linkOf(id)).toBeUndefined();
       const listed = await categoryItemsAction({ categoryId });
       expect(listed.ok).toBe(true);
       if (listed.ok) {
@@ -358,7 +396,13 @@ describe("other-costs server actions", () => {
       await expect(probeCostLinkReady(failing("XX000"))).rejects.toThrow();
       expect(await probeCostLinkReady(db())).toBe(true);
       const { id } = await make();
-      expect(await bringCostToBudget(failing("42703"), { costId: id, categoryId })).toMatchObject({
+      expect(
+        await bringCostToBudget(failing("42703"), {
+          costId: id,
+          categoryId,
+          expectedCents: 250_000,
+        }),
+      ).toMatchObject({
         ok: false,
         code: "no_schema",
         message: "Per ora non si può portare nel Budget.",

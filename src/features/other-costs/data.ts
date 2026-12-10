@@ -1,3 +1,4 @@
+import { formatEuroBig } from "@/lib/money";
 import { canBringCost, COST_BRING_BLOCK_TEXT, costLine } from "@/domain/other-costs";
 import { updateItemPlanned } from "@/features/budget/data";
 import { mapDbError as mapBudgetError } from "@/features/budget/model";
@@ -183,34 +184,60 @@ function bringFailure(error: DbError, generic = GENERIC_BRING): ActionResult<nev
     : fail(mapped.code, mapped.message);
 }
 
+/** BR4: the Budget never gets an amount the user did not see. */
+function amountChanged(cents: bigint): ActionResult<never> {
+  return fail(
+    "amount_changed",
+    `L'importo è cambiato: ora è ${formatEuroBig(cents)}. Ricontrolla e conferma.`,
+  );
+}
+
+/** The cost as the server sees it now, with the amount it would put in the Budget (never a fallback 0). */
+async function currentAmount(
+  db: Db,
+  costId: string,
+  writesReady: boolean,
+): Promise<
+  ActionResult<never> | { ok: true; name: string; id: string; weddingId: string; cents: bigint }
+> {
+  const found = await db
+    .from("other_costs")
+    .select(
+      "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, wedding_id, deleted_at",
+    )
+    .eq("id", costId)
+    .maybeSingle();
+  if (found.error) return bringFailure(found.error);
+  if (!found.data || found.data.deleted_at) return bringFailure({ message: "cost_not_countable" });
+  const cost = costFromRow(found.data);
+  const weddingId = found.data.wedding_id;
+  const result = costLine(cost, await loadHeadcount(db, weddingId));
+  const allowed = canBringCost(cost, result, writesReady);
+  if (!allowed.ok) return fail(allowed.reason, COST_BRING_BLOCK_TEXT[allowed.reason]);
+  if (!result.line) return fail("unavailable", COST_BRING_BLOCK_TEXT.unavailable);
+  return { ok: true, name: cost.name, id: cost.id, weddingId, cents: result.line.cents };
+}
+
 /**
  * "Porta nel Budget": one new "Previsto" item described "{nome}" for the CHOSEN live category. The
- * server recomputes the amount from its own reads (cost, people): the client sends no amount, and
- * what `canBringCost` refuses is refused (never brought as 0). The database has the last word: one
- * live item per cost (23505 = already linked) and only a counted, live cost (`cost_not_countable`).
+ * server recomputes the amount from its own reads (cost, people) and refuses (`amount_changed`)
+ * when it differs from `expectedCents`, the amount the user saw (BR4); what `canBringCost` refuses
+ * is refused (never brought as 0). The database has the last word: one live item per cost (23505 =
+ * already linked) and only a counted, live cost (`cost_not_countable`).
  */
 export async function bringCostToBudget(
   db: Db,
   input: BringCostInput,
-): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
+): Promise<
+  ActionResult<{ itemId: string; categoryId: string; version: number; plannedCents: number }>
+> {
   try {
     const writesReady = await probeCostLinkReady(db);
-    const found = await db
-      .from("other_costs")
-      .select(
-        "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, wedding_id, deleted_at",
-      )
-      .eq("id", input.costId)
-      .maybeSingle();
-    if (found.error) return bringFailure(found.error);
-    if (!found.data || found.data.deleted_at)
-      return bringFailure({ message: "cost_not_countable" });
-    const cost = costFromRow(found.data);
-    const weddingId = found.data.wedding_id;
-    const headcount = await loadHeadcount(db, weddingId);
-    const result = costLine(cost, headcount);
-    const allowed = canBringCost(cost, result, writesReady);
-    if (!allowed.ok) return fail(allowed.reason, COST_BRING_BLOCK_TEXT[allowed.reason]);
+    const now = await currentAmount(db, input.costId, writesReady);
+    if (!("cents" in now)) return now;
+    const cost = now;
+    const weddingId = now.weddingId;
+    if (now.cents !== BigInt(input.expectedCents)) return amountChanged(now.cents);
 
     const category = await db
       .from("budget_categories")
@@ -229,10 +256,10 @@ export async function bringCostToBudget(
         category_id: category.data.id,
         description: cost.name,
         status: "planned",
-        planned_cents: Number(result.line?.cents ?? 0n),
+        planned_cents: Number(now.cents),
         other_cost_id: cost.id,
       })
-      .select("id, version")
+      .select("id, version, planned_cents")
       .single();
     if (inserted.error) return bringFailure(inserted.error);
     return {
@@ -241,6 +268,7 @@ export async function bringCostToBudget(
         itemId: inserted.data.id,
         categoryId: category.data.id,
         version: inserted.data.version,
+        plannedCents: inserted.data.planned_cents,
       },
     };
   } catch (e) {
@@ -260,7 +288,7 @@ export async function updatePlannedFromCost(
   try {
     const current = await db
       .from("budget_items")
-      .select("status, other_cost_id, deleted_at")
+      .select("status, other_cost_id, deleted_at, wedding_id")
       .eq("id", input.itemId)
       .maybeSingle();
     if (current.error) return bringFailure(current.error, GENERIC_ERROR);
@@ -273,6 +301,10 @@ export async function updatePlannedFromCost(
         "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
       );
     }
+    // BR4: the confirmed amount is written only if the server computes the same one now.
+    const now = await currentAmount(db, current.data.other_cost_id, true);
+    if (!("cents" in now)) return now;
+    if (now.cents !== BigInt(input.plannedCents)) return amountChanged(now.cents);
     return await updateItemPlanned(db, userId, input);
   } catch (e) {
     return bringFailure((e instanceof Error && e.cause ? e.cause : e) as DbError, GENERIC_ERROR);
