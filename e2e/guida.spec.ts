@@ -291,6 +291,9 @@ test.describe("document title and structure (AC6)", () => {
     const slugs = ["", ...readmeRows().map((row) => `/${row.slug}`)];
     for (const rest of slugs) {
       await page.goto(`/guida${rest}`);
+      // The page streams in behind loading.tsx: its h1 first sits in a hidden node outside
+      // <main>, so wait until it is shown inside <main> before reading the heading levels.
+      await expect(page.locator("main h1")).toBeVisible();
       await expect(page.locator("h1")).toHaveCount(1);
       const levels = await page
         .locator("main")
