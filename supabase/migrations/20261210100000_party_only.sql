@@ -22,6 +22,8 @@
 --     skipped. assign_table items of people now at the party are skipped.
 --   * set_seat_witnesses skips party-only people in `p_move`. guests_set_seat and guests_restore_seats are
 --     NOT redefined: the trigger refuses them with `party_only_table`.
+--   * private.admin_mark_spouse (one-off, no app role can run it) is NOT redefined: on a party-only person it
+--     fails with `party_only_spouse` (the trigger). Whoever runs it must first set party_only = false.
 --   * Audit: `party_only` is structural like `category` (BR7): it enters audit_log (audit_row only
 --     excludes the personal columns); guests_model.test.sql lists it in the allowlist.
 --   * The public page gets ONE boolean per person (`party_only` in private.rsvp_people_json), only for the
@@ -208,7 +210,7 @@ begin
           or (x ->> 'op') is null
           or (x ->> 'op') not in ('assign_group', 'assign_table', 'delete', 'restore', 'party')
           or coalesce(x ->> 'seat', '') !~ '^([1-9][0-9]{0,2})?$' -- a seat is 1..999 or absent
-          or ((x ->> 'op') = 'party' and coalesce(x ->> 'party_only', '') not in ('true', 'false'))
+          or ((x ->> 'op') = 'party' and jsonb_typeof(x -> 'party_only') is distinct from 'boolean') -- a JSON boolean, not "true"
      ) then
     raise exception 'invalid_previous' using errcode = 'P0001';
   end if;

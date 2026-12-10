@@ -5,7 +5,7 @@
 -- The public RPC keys are in rsvp_public.test.sql, the anon grants in rsvp_rls.test.sql.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(77);
+select plan(82);
 
 select * from tests.make_wedding('po1') \gset w1_
 select * from tests.make_wedding('po2') \gset w2_
@@ -42,7 +42,11 @@ insert into public.guests (id, wedding_id, first_name, last_name, table_id) valu
 insert into public.guests (id, wedding_id, first_name, last_name) values (tests.pid(99), :'w2_wedding'::uuid, 'Altro', 'Matrimonio');
 
 -- ===== Default, and the rule on direct writes (check + trigger) ======================================
-select is((select count(*)::int from public.guests where party_only), 0, 'AC10: every existing person is "Tutto" (default false)');
+select is((select count(*)::int from public.guests where party_only and wedding_id in (:'w1_wedding'::uuid, :'w2_wedding'::uuid)), 0, 'AC10: every existing person of the test weddings is "Tutto" (default false)');
+select is((select column_default || '/' || is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'guests' and column_name = 'party_only'),
+  'false/NO', 'AC10: the column is NOT NULL with default false (existing rows get "Tutto")');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname = 'guests_a_party'
+  and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), 0, 'private.guests_a_party() is not executable by anon or authenticated');
 select is(tests.pv(array[1,2]), 'b7000000-0000-4000-8000-00000000000a/1/false b7000000-0000-4000-8000-00000000000a/2/false', 'sanity: 1 and 2 are seated');
 select throws_ok(format($$insert into public.guests (wedding_id, first_name, table_id, party_only) values (%L, 'X', 'b7000000-0000-4000-8000-00000000000a', true)$$, :'w1_wedding'::uuid),
   'P0001', 'party_only_table', 'insert path: a party-only person with a table is refused with a stable code');
@@ -56,10 +60,11 @@ select is(tests.pv(array[1]), 'b7000000-0000-4000-8000-00000000000a/1/false', 'a
 select throws_ok($$update public.guests set table_id = 'b7000000-0000-4000-8000-00000000000a' where id = tests.pid(6)$$, 'P0001', 'party_only_table', 'update: seating a party-only person is refused');
 select throws_ok(format($$update public.guests set party_only = true where id = %L$$, :'sa1'), 'P0001', 'party_only_spouse', 'update: a spouse can never be party-only');
 select lives_ok($$update public.guests set party_only = true, table_id = null where id = tests.pid(3)$$, 'update: flag and "no table" in one statement are accepted');
-alter table public.guests disable trigger guests_a_party;
+-- triggers off for this transaction only (no lock on the table, unlike ALTER TABLE ... DISABLE TRIGGER)
+set local session_replication_role = replica;
 select throws_ok($$update public.guests set table_id = 'b7000000-0000-4000-8000-00000000000a' where id = tests.pid(6)$$, '23514', null, 'backstop: the check refuses a table for a party-only person even with the trigger off');
 select throws_ok(format($$update public.guests set party_only = true where id = %L$$, :'sa1'), '23514', null, 'backstop: the check refuses a party-only spouse even with the trigger off');
-alter table public.guests enable trigger guests_a_party;
+set local session_replication_role = origin;
 update public.guests set party_only = false where id = tests.pid(3);
 
 -- ===== guests_set_seat and guests_restore_seats refuse them (not redefined: the trigger answers) ===========
@@ -154,7 +159,8 @@ select is(tests.pv(array[3,6]), 'b7000000-0000-4000-8000-00000000000c/2/false -/
 select tests.login(:'w1_founder'::uuid);
 select is((public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(6), 'op', 'assign_table', 'table_id', 'b7000000-0000-4000-8000-00000000000a', 'seat', 1))) ->> 'restored'),
   '0', 'undo assign_table on a person now at the party: skipped, no error');
-select is((public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', :'sa1'::uuid, 'op', 'party', 'party_only', 'true', 'table_id', null, 'seat', null))) ->> 'skipped_spouses'), '1', 'undo party on a spouse: skipped and counted');
+select is((public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', :'sa1'::uuid, 'op', 'party', 'party_only', true, 'table_id', null, 'seat', null))) ->> 'skipped_spouses'), '1', 'undo party on a spouse: skipped and counted');
+select throws_ok($$select public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(6), 'op', 'party', 'party_only', 'true')))$$, 'P0001', 'invalid_previous', 'undo party: the string "true" is not a boolean (strict, like family and import)');
 select throws_ok($$select public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(6), 'op', 'party')))$$, 'P0001', 'invalid_previous', 'undo party without party_only: invalid_previous');
 select throws_ok($$select public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(6), 'op', 'party', 'party_only', 'maybe')))$$, 'P0001', 'invalid_previous', 'undo party with a non-boolean value: invalid_previous');
 select is((public.guests_bulk_undo('[]') ->> 'seat_moved'), '0', 'the return always has seat_moved');
@@ -204,9 +210,19 @@ select is((public.guests_bulk(array[tests.pid(5)], 'party_on') ->> 'changed'), '
 select is(tests.pv(array[5]), 'b7000000-0000-4000-8000-00000000000c/1/false', 'and the person is untouched');
 select tests.login(:'w1_founder'::uuid);
 select is((public.guests_bulk(array[tests.pid(99)], 'party_on') ->> 'changed'), '0', 'another wedding: party_on changes nothing');
-select is((public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(99), 'op', 'party', 'party_only', 'true', 'table_id', null, 'seat', null))) ->> 'restored'), '0', 'another wedding: undo party changes nothing');
+select is((public.guests_bulk_undo(jsonb_build_array(jsonb_build_object('id', tests.pid(99), 'op', 'party', 'party_only', true, 'table_id', null, 'seat', null))) ->> 'restored'), '0', 'another wedding: undo party changes nothing');
 :su
 select is((select party_only from public.guests where id = tests.pid(99)), false, 'the other wedding person is still "Tutto"');
+
+-- ===== admin_mark_spouse on a party-only person fails (not redefined: the trigger answers) =================
+-- a wedding as the migration of FEAT-2026-010 left the old ones: no spouse (triggers off only to build it)
+set local session_replication_role = replica;
+insert into public.weddings (id) values ('d7000000-0000-4000-8000-000000000001');
+set local session_replication_role = origin;
+insert into public.guests (id, wedding_id, first_name, last_name, party_only) values
+  (tests.pid(80), 'd7000000-0000-4000-8000-000000000001', 'Rita', 'Verdi', true);
+select throws_ok($$select private.admin_mark_spouse(tests.pid(80), 'A', 'd7000000-0000-4000-8000-000000000001')$$, 'P0001', 'party_only_spouse', 'admin_mark_spouse on a party-only person fails with party_only_spouse (clear the flag first)');
+select is(tests.pv(array[80]), '-/-/true', 'and the person is unchanged');
 
 -- ===== Audit and grants ====================================================================================
 select ok(exists (select 1 from public.audit_log a where a.table_name = 'guests' and a.new_data ->> 'party_only' = 'true'), 'BR7: party_only enters audit_log (structural, like category)');
