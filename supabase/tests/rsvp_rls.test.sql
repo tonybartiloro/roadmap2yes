@@ -3,7 +3,7 @@
 -- only reads; every write goes through the RPCs (AC14, ADR-0002, ADR-0003). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(101);
+select plan(105);
 
 select tests.spouses() as spouses \gset
 select * from tests.make_wedding('rr1') \gset w1_
@@ -220,6 +220,17 @@ select is((select count(*)::int from information_schema.role_table_grants
    where table_schema = 'public' and table_name = 'rsvp_settings' and (grantee = 'anon' or (grantee = 'authenticated' and privilege_type <> 'SELECT'))),
   0, 'rsvp_settings: no anon grant, authenticated only SELECT');
 select is((select relrowsecurity from pg_class where oid = 'public.rsvp_settings'::regclass), true, 'rsvp_settings: RLS enabled');
+
+-- ===== guests.party_only (FEAT-2026-012, AC10): the public page gets it only through the DEFINER RPCs =====
+select tests.login_anon();
+select throws_ok($$select party_only from public.guests$$, '42501', null, 'anon: cannot read guests.party_only directly');
+select throws_ok(format($$update public.guests set party_only = true where wedding_id = %L$$, :'w1_wedding'::uuid), '42501', null, 'anon: cannot write guests.party_only');
+:su
+select is((select has_column_privilege('anon', 'public.guests', 'party_only', 'select')
+        or has_column_privilege('anon', 'public.guests', 'party_only', 'insert')
+        or has_column_privilege('anon', 'public.guests', 'party_only', 'update')), false, 'anon: no privilege at all on guests.party_only');
+select is((select has_column_privilege('authenticated', 'public.guests', 'party_only', 'update')
+       and has_column_privilege('authenticated', 'public.guests', 'party_only', 'insert')), true, 'authenticated: insert and update on guests.party_only (RLS decides which rows)');
 
 select * from finish();
 rollback;
