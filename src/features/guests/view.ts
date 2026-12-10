@@ -6,7 +6,24 @@ import {
   type GuestCounts,
   type GuestSide,
 } from "@/domain/guests";
-import type { GroupView, GuestView } from "./data";
+import type { BulkPrevious, GroupView, GuestView } from "./data";
+
+/**
+ * The `party` entry the Annulla of the form's mark sends to `undoPartyAction` (INVOKER, under RLS):
+ * built from the person as the screen loaded them, BEFORE the save: the value and the table (and
+ * seat) to put back. Needs level `m3` (`party_only` is then always set on the view).
+ */
+export function partyUndoEntry(guest: GuestView): BulkPrevious {
+  return {
+    id: guest.id,
+    op: "party",
+    group_id: guest.groupId,
+    table_id: guest.tableId,
+    deleted: false,
+    seat: guest.seat ?? null,
+    party_only: guest.partyOnly === true,
+  };
+}
 
 /** Rows shown at a time per list, and the size above which groups start closed (design §2.1). */
 export const PAGE_SIZE = 100;

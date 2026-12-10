@@ -4,6 +4,7 @@ import type { ActionResult } from "@/features/decisions/types";
 import {
   failure,
   notReady,
+  RESTORE_PARTY_ONLY,
   retryDeadlock,
   seatTakenMessage,
   undoBulk,
@@ -99,7 +100,13 @@ export async function restoreSeats(
   const result = await retryDeadlock(() =>
     db.rpc("guests_restore_seats", { p_previous: input.previous.map((entry) => ({ ...entry })) }),
   );
-  if (result.error) return seatFailure(result.error);
+  if (result.error) {
+    const failed = seatFailure(result.error);
+    // Someone was marked "solo al party" after the move: say so, never a generic error (PO-1)
+    return !failed.ok && failed.code === "party_only_table"
+      ? { ...failed, message: RESTORE_PARTY_ONLY }
+      : failed;
+  }
   const body = result.data as { restored?: unknown } | null;
   if (!body || typeof body.restored !== "number") return failure(null);
   return { ok: true, data: { restored: body.restored } };

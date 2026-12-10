@@ -55,6 +55,8 @@ export const guestInputSchema = z
     phone: optionalText,
     email: optionalText,
     notes: optionalText,
+    /** "Viene a: Solo al party" of a NEW person (add, family row); an edit sends `partyOnly` apart. */
+    partyOnly: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     const input: GuestInput = {
@@ -78,6 +80,7 @@ export const guestInputSchema = z
     phone: trimmedOrNull(value.phone),
     email: trimmedOrNull(value.email),
     notes: trimmedOrNull(value.notes),
+    ...(value.partyOnly === undefined ? {} : { partyOnly: value.partyOnly }),
   }));
 
 const groupName = z
@@ -94,15 +97,22 @@ const optionalRef = uuid.nullable().optional();
 
 /**
  * One entry of `previous`. `seat` (M1) MUST be kept: zod drops unknown keys and the undo would
- * lose the seats it is meant to give back.
+ * lose the seats it is meant to give back. Same for `party_only` (a `party` entry needs it).
  */
 export const previousEntry = z.object({
   id: uuid,
-  op: z.enum(["assign_group", "assign_table", "delete", "restore"]),
+  op: z.enum(["assign_group", "assign_table", "delete", "restore", "party"]),
   group_id: uuid.nullable(),
   table_id: uuid.nullable(),
   deleted: z.boolean(),
   seat: z.number().int().min(1).max(999).nullable().optional(),
+  party_only: z.boolean().optional(),
+});
+
+/** A `party` entry: the database refuses one without the previous value (`invalid_previous`). */
+const partyPrevious = previousEntry.extend({
+  op: z.literal("party"),
+  party_only: z.boolean(),
 });
 
 export const schemas = {
@@ -115,6 +125,8 @@ export const schemas = {
     tableId: optionalRef,
     /** "Testimone", only when the user changed it (a new column: sent only if the database has it). */
     witness: z.boolean().optional(),
+    /** "Viene a", only when the user changed it (a new column: sent only at schema level m3). */
+    partyOnly: z.boolean().optional(),
   }),
   assignGuest: z.object({ guestId: uuid, groupId: optionalRef, tableId: optionalRef }),
   addGroup: z.object({ name: groupName }),
@@ -139,6 +151,14 @@ export const schemas = {
     .refine((v) => (v.op !== "assign_group" && v.op !== "assign_table") || !!v.target, "target"),
   undo: z.object({
     previous: z.array(previousEntry).min(1).max(MAX_SELECTION, SELECTION_TOO_LARGE),
+  }),
+  /** "Viene a" for many people (AC3): `value` true = "Solo al party". */
+  setParty: z.object({
+    ids: z.array(uuid).min(1).max(MAX_SELECTION, SELECTION_TOO_LARGE),
+    value: z.boolean(),
+  }),
+  undoParty: z.object({
+    previous: z.array(partyPrevious).min(1).max(MAX_SELECTION, SELECTION_TOO_LARGE),
   }),
 };
 

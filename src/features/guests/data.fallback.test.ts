@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  addGuest,
   assignGuest,
   bulkGuests,
+  createFamily,
   detectSchemaLevel,
   GuestsLoadError,
   loadGuests,
   mapDbError,
+  setPartyOnly,
+  undoParty,
   updateGuest,
   type Db,
 } from "./data";
@@ -105,11 +109,22 @@ const GUEST = {
 const TABLE = { id: "t1", name: "Tavolo 1", capacity: 8, deleted_at: null, version: 1 };
 
 /** The database as each migration level leaves it: a select naming a column it lacks is `42703`. */
-function schemaDb(level: "r03" | "m1" | "m2") {
+function schemaDb(level: "r03" | "m1" | "m2" | "m3") {
   const missing: Record<string, string[]> = {
-    r03: ["seat", "witness", "spouse", "shape", "pos_x", "pos_y", "spouses", "seat_witnesses"],
-    m1: ["witness", "spouse", "spouses", "seat_witnesses"],
-    m2: [],
+    r03: [
+      "seat",
+      "witness",
+      "spouse",
+      "party_only",
+      "shape",
+      "pos_x",
+      "pos_y",
+      "spouses",
+      "seat_witnesses",
+    ],
+    m1: ["witness", "spouse", "party_only", "spouses", "seat_witnesses"],
+    m2: ["party_only"],
+    m3: [],
   };
   return levelDb((table, columns) => {
     if (missing[level]!.some((c) => columns.split(", ").includes(c))) {
@@ -122,6 +137,7 @@ function schemaDb(level: "r03" | "m1" | "m2") {
             ...GUEST,
             ...(columns.includes("seat") ? { seat: 3 } : {}),
             ...(columns.includes("witness") ? { witness: true, spouse: "B" } : {}),
+            ...(columns.includes("party_only") ? { party_only: true } : {}),
           },
         ],
         error: null,
@@ -143,12 +159,24 @@ function schemaDb(level: "r03" | "m1" | "m2") {
   });
 }
 
-describe("loadGuests at the three schema levels (P7, QA-3)", () => {
-  it("m2: reads seats, witnesses, spouses, shape, positions and the switch", async () => {
+describe("loadGuests at the four schema levels (P7, QA-3)", () => {
+  it("m3: reads party_only on top of m2 (one read of the people)", async () => {
+    const { db, reads } = schemaDb("m3");
+    const snapshot = await loadGuests(db);
+    expect(snapshot.schemaLevel).toBe("m3");
+    expect(snapshot.guests[0]).toMatchObject({ seat: 3, witness: true, partyOnly: true });
+    expect(reads.filter((r) => r.table === "guests")).toHaveLength(1);
+  });
+
+  it("m2: party_only is missing (42703): falls back once, partyOnly absent, the rest as m2", async () => {
     const { db, reads } = schemaDb("m2");
     const snapshot = await loadGuests(db);
     expect(snapshot.schemaLevel).toBe("m2");
     expect(snapshot.guests[0]).toMatchObject({ seat: 3, witness: true, spouse: "B" });
+    expect(snapshot.guests[0]).not.toHaveProperty("partyOnly");
+    expect(
+      reads.filter((r) => r.table === "guests").map((r) => r.columns.includes("party_only")),
+    ).toEqual([true, false]);
     expect(snapshot.tables[0]).toMatchObject({
       shape: "rect_v",
       posX: 4,
@@ -156,7 +184,6 @@ describe("loadGuests at the three schema levels (P7, QA-3)", () => {
       spouses: true,
       seatWitnesses: true,
     });
-    expect(reads.filter((r) => r.table === "guests")).toHaveLength(1);
   });
 
   it("m1: falls back once on 42703, keeps seats, shapes and positions, no spouse keys", async () => {
@@ -168,10 +195,10 @@ describe("loadGuests at the three schema levels (P7, QA-3)", () => {
     expect(snapshot.guests[0]).not.toHaveProperty("spouse");
     expect(snapshot.tables[0]).toMatchObject({ shape: "rect_v", posX: 4, posY: 5 });
     expect(snapshot.tables[0]).not.toHaveProperty("spouses");
-    // m2 first, then m1: never a third read of the people
+    // m3, m2, then m1: never a fourth read of the people
     expect(
       reads.filter((r) => r.table === "guests").map((r) => r.columns.includes("witness")),
-    ).toEqual([true, false]);
+    ).toEqual([true, true, false]);
   });
 
   it("r03: only the columns of R-03; nothing new in the views", async () => {
@@ -180,9 +207,9 @@ describe("loadGuests at the three schema levels (P7, QA-3)", () => {
     expect(snapshot.schemaLevel).toBe("r03");
     expect(snapshot.guests[0]).not.toHaveProperty("seat");
     expect(snapshot.tables[0]).not.toHaveProperty("shape");
-    expect(reads.filter((r) => r.table === "guests")).toHaveLength(3);
+    expect(reads.filter((r) => r.table === "guests")).toHaveLength(4);
     const last = reads.filter((r) => r.table === "guests").at(-1)!;
-    expect(last.columns).not.toMatch(/seat|witness|spouse/);
+    expect(last.columns).not.toMatch(/seat|witness|spouse|party_only/);
   });
 
   it("a probe error (not 42703) is a failed load, never a lower level", async () => {
@@ -194,6 +221,7 @@ describe("loadGuests at the three schema levels (P7, QA-3)", () => {
   });
 
   it("detectSchemaLevel finds the level, and null on a probe error", async () => {
+    expect(await detectSchemaLevel(schemaDb("m3").db)).toBe("m3");
     expect(await detectSchemaLevel(schemaDb("m2").db)).toBe("m2");
     expect(await detectSchemaLevel(schemaDb("m1").db)).toBe("m1");
     expect(await detectSchemaLevel(schemaDb("r03").db)).toBe("r03");
@@ -230,9 +258,11 @@ function writeDb(scripts: {
   db: Db;
   patches: { table: string; patch: Record<string, unknown> }[];
   rpcs: string[];
+  rpcArgs: Record<string, unknown>[];
 } {
   const patches: { table: string; patch: Record<string, unknown> }[] = [];
   const rpcs: string[] = [];
+  const rpcArgs: Record<string, unknown>[] = [];
   let u = 0;
   let r = 0;
   const db = {
@@ -243,12 +273,13 @@ function writeDb(scripts: {
       },
       select: () => chain(() => scripts.selectBy?.(table) ?? scripts.tables ?? { data: null }),
     }),
-    rpc: (name: string) => {
+    rpc: (name: string, args: Record<string, unknown>) => {
       rpcs.push(name);
+      rpcArgs.push(args);
       return chain(() => scripts.rpc?.[Math.min(r++, scripts.rpc.length - 1)] ?? {});
     },
   };
-  return { db: db as unknown as Db, patches, rpcs };
+  return { db: db as unknown as Db, patches, rpcs, rpcArgs };
 }
 
 const GUEST_VALUES = {
@@ -551,7 +582,256 @@ describe("bulk actions report the spouses they skipped (AC17)", () => {
     const old = writeDb({ rpc: [{ data: { previous: [], changed: 3 } }] });
     expect(await bulkGuests(old.db, { ids: ["a"], op: "delete" })).toMatchObject({
       ok: true,
-      data: { skipped: 0 },
+      data: { skipped: 0, skippedParty: 0 },
+    });
+  });
+
+  it("sums skipped_party (assign_table only) over the batches", async () => {
+    const big = Array.from(
+      { length: 1200 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    );
+    const { db } = writeDb({
+      rpc: [
+        { data: { previous: [], changed: 990, skipped: 0, skipped_party: 10 } },
+        { data: { previous: [], changed: 195, skipped: 0, skipped_party: 5 } },
+      ],
+    });
+    expect(await bulkGuests(db, { ids: big, op: "assign_table", target: "t" })).toMatchObject({
+      ok: true,
+      data: { changed: 1185, skippedParty: 15 },
+    });
+  });
+});
+
+describe("solo al party on an old database writes nothing (AC10, QA-2)", () => {
+  const row = { data: { version: 2 } };
+  const BELOW = ["r03", "m1", "m2", null, undefined] as const;
+
+  it("an edit that sets the flag is refused below m3 and sends no patch", async () => {
+    for (const schemaLevel of BELOW) {
+      for (const partyOnly of [true, false]) {
+        const { db, patches } = writeDb({ update: [row] });
+        const result = await updateGuest(db, "u", {
+          guestId: "p1",
+          version: 1,
+          guest: GUEST_VALUES,
+          partyOnly,
+          schemaLevel,
+        });
+        expect(result, String(schemaLevel)).toMatchObject({
+          ok: false,
+          code: schemaLevel === null ? "unknown" : "not_ready",
+        });
+        expect(patches).toEqual([]);
+      }
+    }
+  });
+
+  it("an edit without the flag never has party_only in the patch, at any level", async () => {
+    for (const schemaLevel of ["r03", "m1", "m2", "m3"] as const) {
+      const { db, patches } = writeDb({ update: [row] });
+      await updateGuest(db, "u", { guestId: "p1", version: 1, guest: GUEST_VALUES, schemaLevel });
+      expect(Object.keys(patches[0]!.patch)).not.toContain("party_only");
+    }
+  });
+
+  it("m3: marking sends party_only, table_id null and seat null, even when a table was chosen (PO-1)", async () => {
+    const { db, patches } = writeDb({ update: [row] });
+    const result = await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      tableId: "t-chosen",
+      partyOnly: true,
+      schemaLevel: "m3",
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(patches[0]!.patch).toMatchObject({ party_only: true, table_id: null, seat: null });
+  });
+
+  it("m3: unmarking sends only the flag (the person was not seated)", async () => {
+    const { db, patches } = writeDb({ update: [row] });
+    await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      partyOnly: false,
+      schemaLevel: "m3",
+    });
+    expect(patches[0]!.patch).toMatchObject({ party_only: false });
+    expect(Object.keys(patches[0]!.patch)).not.toContain("table_id");
+  });
+
+  it("m3: a witness made at the same time as the mark is not seated at the party table", async () => {
+    const { db, patches } = writeDb({ update: [row], tables: { data: { id: "party" } } });
+    await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      witness: true,
+      partyOnly: true,
+      schemaLevel: "m3",
+    });
+    expect(patches[0]!.patch).toMatchObject({ witness: true, party_only: true, table_id: null });
+  });
+
+  it("m3: a witness who is party-only already is not pulled to the party table by an edit", async () => {
+    const { db, patches } = writeDb({
+      update: [row],
+      tables: { data: { id: "party", witness: false, party_only: true } },
+    });
+    await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      witness: true,
+      schemaLevel: "m3",
+    });
+    expect(Object.keys(patches[0]!.patch)).not.toContain("table_id");
+  });
+
+  it("m3 keeps writing witness like m2", async () => {
+    const { db, patches } = writeDb({ update: [row], tables: { data: null } });
+    await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      witness: true,
+      schemaLevel: "m3",
+    });
+    expect(patches[0]!.patch).toMatchObject({ witness: true });
+  });
+
+  it("a new person marked party-only is refused below m3, nothing is sent", async () => {
+    for (const schemaLevel of BELOW) {
+      const { db, patches } = writeDb({});
+      const result = await addGuest(db, {
+        guest: { ...GUEST_VALUES, partyOnly: true },
+        schemaLevel,
+      });
+      expect(result, String(schemaLevel)).toMatchObject({ ok: false });
+      expect(patches).toEqual([]);
+    }
+  });
+
+  it("a family with a party row is refused below m3 and never reaches the RPC", async () => {
+    for (const schemaLevel of BELOW) {
+      const { db, rpcs } = writeDb({});
+      const result = await createFamily(db, {
+        name: "Famiglia Rossi",
+        side: null,
+        guests: [GUEST_VALUES, { ...GUEST_VALUES, partyOnly: true }],
+        schemaLevel,
+      });
+      expect(result, String(schemaLevel)).toMatchObject({ ok: false });
+      expect(rpcs).toEqual([]);
+    }
+  });
+
+  it("the family payload carries party_only only for a party row, and none at all otherwise", async () => {
+    const reply = { data: { group_id: "g", guest_ids: ["a", "b"] } };
+    const plain = writeDb({ rpc: [reply] });
+    await createFamily(plain.db, { name: "F", side: null, guests: [GUEST_VALUES, GUEST_VALUES] });
+    const plainRows = plain.rpcArgs[0]!["p_rows"] as Record<string, unknown>[];
+    expect(plainRows.every((r) => !("party_only" in r))).toBe(true);
+
+    const mixed = writeDb({ rpc: [reply] });
+    await createFamily(mixed.db, {
+      name: "F",
+      side: null,
+      guests: [GUEST_VALUES, { ...GUEST_VALUES, partyOnly: true }],
+      schemaLevel: "m3",
+    });
+    const rows = mixed.rpcArgs[0]!["p_rows"] as Record<string, unknown>[];
+    expect("party_only" in rows[0]!).toBe(false);
+    expect(rows[1]).toMatchObject({ party_only: true });
+  });
+
+  it("setPartyOnly: refused below m3; m3 calls guests_bulk with party_on / party_off", async () => {
+    for (const schemaLevel of BELOW) {
+      const { db, rpcs } = writeDb({});
+      expect(await setPartyOnly(db, { ids: ["a"], value: true, schemaLevel })).toMatchObject({
+        ok: false,
+      });
+      expect(rpcs).toEqual([]);
+    }
+    for (const value of [true, false]) {
+      const { db, rpcArgs } = writeDb({
+        rpc: [{ data: { previous: [{ id: "a", op: "party" }], changed: 1, skipped: 2 } }],
+      });
+      expect(
+        await setPartyOnly(db, { ids: ["a"], value, schemaLevel: "m3" }),
+      ).toMatchObject({ ok: true, data: { changed: 1, skipped: 2 } });
+      expect(rpcArgs[0]).toMatchObject({ p_op: value ? "party_on" : "party_off" });
+    }
+  });
+});
+
+describe("undoParty: the outcome is readable (DES-5, PO-1)", () => {
+  const entry = {
+    id: "a",
+    op: "party" as const,
+    group_id: null,
+    table_id: "t",
+    deleted: false,
+    seat: 2,
+    party_only: false,
+  };
+
+  it("calls guests_bulk_undo and says nothing odd when every seat came back", async () => {
+    const { db, rpcs } = writeDb({
+      rpc: [{ data: { restored: 3, skipped: 0, seat_moved: 0 } }],
+    });
+    expect(await undoParty(db, { previous: [entry] })).toMatchObject({
+      ok: true,
+      data: { restored: 3, seatMoved: 0, message: "Rimesse a posto." },
+    });
+    expect(rpcs).toEqual(["guests_bulk_undo"]);
+  });
+
+  it("names the seats that were taken, singular and plural", async () => {
+    const one = writeDb({ rpc: [{ data: { restored: 3, skipped: 0, seat_moved: 1 } }] });
+    expect(await undoParty(one.db, { previous: [entry] })).toMatchObject({
+      data: { message: "Ho rimesso 3 persone; 1 posto era già occupato." },
+    });
+    const two = writeDb({ rpc: [{ data: { restored: 1, skipped: 0, seat_moved: 2 } }] });
+    expect(await undoParty(two.db, { previous: [entry] })).toMatchObject({
+      data: { message: "Ho rimesso 1 persona; 2 posti erano già occupati." },
+    });
+  });
+
+  it("an old database without seat_moved reads as 0", async () => {
+    const { db } = writeDb({ rpc: [{ data: { restored: 1 } }] });
+    expect(await undoParty(db, { previous: [entry] })).toMatchObject({
+      ok: true,
+      data: { seatMoved: 0 },
+    });
+  });
+});
+
+describe("messages of the party codes (design.md)", () => {
+  it("maps party_only_table and party_only_spouse to fixed Italian texts", () => {
+    expect(mapDbError({ code: "P0001", message: "party_only_table" })).toEqual({
+      code: "party_only_table",
+      message: "Chi viene solo al party non ha posto a tavola.",
+    });
+    expect(mapDbError({ code: "P0001", message: "party_only_spouse" })).toEqual({
+      code: "party_only_spouse",
+      message: "Gli sposi vengono sempre a tutto.",
+    });
+  });
+
+  it("the Annulla of Cambia posto on someone marked meanwhile gets the readable line", async () => {
+    const { db } = writeDb({
+      rpc: [{ data: null, error: { code: "P0001", message: "party_only_table" } }],
+    });
+    expect(
+      await restoreSeats(db, { previous: [{ id: "a", table_id: "t", seat: 1 }] }),
+    ).toMatchObject({
+      ok: false,
+      code: "party_only_table",
+      message: "Ora viene solo al party: non torna a tavola.",
     });
   });
 });
