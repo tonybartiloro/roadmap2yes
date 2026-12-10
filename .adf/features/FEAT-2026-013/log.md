@@ -1,132 +1,92 @@
-# FEAT-2026-013 — decision log
+# FEAT-2026-013 — registro decisioni
 
-<!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
+<!-- Una sezione per transizione di fase, stop, aggiornamento di step o round di discussione: chi ha deciso cosa e perché, in poche righe. Dettagli in reviews/ e nei commit. -->
 
 ## F0 intake — 2026-12-10
-- Request: "Procedi con R-11" → roadmap R-11 "Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi" (`.adf/roadmap.md → R-11`). Roadmap approvata il 2026-12-05: Gate A passa dalla roadmap.
-- Goal: la coppia raccoglie in un posto i costi che non dipendono dalla location (fotografo, musica, fiori, abiti, …) e vede quanto spende in tutto.
-- Size: M — una nuova sezione con la sua tabella (migrazione solo additiva, RLS come le altre) e il calcolo dei costi già fatto per la location; precedente: R-05 Lista nozze (M, nuova tabella). Diventa L se F1 porta collegamenti che cambiano contratti condivisi (Budget, esportazione) oltre l'aggiunta.
+- Richiesta: "Procedi con R-11" → roadmap R-11 "Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi" (`.adf/roadmap.md → R-11`). Roadmap approvata il 2026-12-05: Gate A passa dalla roadmap.
+- Obiettivo: la coppia raccoglie in un posto i costi che non dipendono dalla location (fotografo, musica, fiori, abiti, …) e vede quanto spende in tutto.
+- Dimensione: M — nuova sezione con sua tabella (migrazione solo additiva, RLS come le altre) e calcolo dei costi già fatto per la location; precedente R-05 (M, nuova tabella). Diventa L se F1 porta collegamenti che cambiano contratti condivisi (Budget, esportazione).
 - Team: product-owner, architect, designer, developer, qa-engineer, reviewer, technical-writer, release-manager.
-- Housekeeping: FEAT-2026-012 (R-10) chiusa (done, Gate C e produzione 2026-12-10, Outcome completato).
+- Housekeeping: FEAT-2026-012 (R-10) chiusa (done, Gate C e produzione 2026-12-10).
 
-## Objections — designer (F1)
-Verdetto: il brief regge (riuso alto, copy coerente con la location); 0 blocking, 6 should, 3 note. Bozza in `design.md`.
-- **DES-1 (should)** Ingresso. Un solo link in cima a Budget si trova, ma oggi `BudgetOverview` ha il ramo "Budget da definire" senza totale: il link deve stare fuori da `hasTotal`, subito sotto l'intestazione, come riga-card intera (≥ 44 px) con totale o "Da inserire". Proposta: in più un link testuale "Altri costi della coppia" nel riepilogo della location scelta in Scelte (dove nasce la domanda "e il resto?"); non nella Home (R-11 la esclude), non nel menu. question-for-developer: ok il secondo ingresso da Scelte?
-- **DES-2 (should)** Il totale complessivo con location incompleta (AC10) è ambiguo: "Incompleta" col numero parziale ingannerebbe. Proposta: nessun numero grande; "Incompleta: manca il prezzo a persona della location" + righe note "Altri costi € B". Stesso per "Numero non disponibile" con costi a persona: mostrare solo la parte che non dipende dalle persone, etichettata.
-- **DES-3 (should)** Pagina densa a 320 px (numero persone, totale, dettaglio, lista candidate AC8, gruppi, avvisi). Proposta: ordine fisso totale → persone → candidate (AC8, due righe: nome+totale / dettaglio muted) → "Costi" con "Aggiungi un costo" accanto al titolo (no FAB: Budget ne ha già uno per le categorie, qui due FAB confonderebbero) → gruppi. Riga costo: tocco su riga = foglio; "Elimina" nel foglio; fuori dal foglio solo "Porta nel Budget"/"Vedi nel Budget".
-- **DES-4 (should)** "Porta nel Budget" su ogni riga con 20+ costi è un muro di pulsanti. Proposta: pulsante outline solo per i costi contati, testo di stato per gli altri (già "È nel Budget: € X previsti"); nessun menu kebab (non c'è nel progetto).
-- **DES-5 (should)** Focus e annunci: dopo salva/elimina il totale cambia ma il focus non si sposta; il totale sta in `role=status` polite con testo "Totale € X" (solo totale e stato, come LIVE_TOTAL); dopo eliminazione il focus va al titolo del gruppo successivo o a "Aggiungi un costo"; dopo "Porta" a "Vedi nel Budget" (come BudgetLinkControl).
-- **DES-6 (should)** Categoria obbligatoria senza preselezione + tipo senza preselezione: due scelte vuote prima dell'importo; con select nativo e radio a 3 voci con una riga d'aiuto ciascuna ("A persona: adulti e bambini, non i neonati") il foglio resta corto. I campi dell'importo compaiono solo dopo il tipo, ma l'errore "Scegli come si paga" va al salvataggio. Categoria eliminata (BR5): gruppo "Senza categoria" e nel foglio "Scegli una nuova categoria".
-- **DES-7 (note)** Deriva silenziosa: la riga-card in Budget può dire "2 stime cambiate" (dati già letti per il totale); non è una Novità, resta testo. question-for-developer: lo vuoi?
-- **DES-8 (note)** Percorso `/budget/costi` accanto a `/budget/[id]`: la voce statica vince; "← Budget" in cima, Budget resta attivo nel menu, `<title>` "Costi stimati". Il test e2e deve coprire una categoria con id che non sia "costi".
-- **DES-9 (note)** Nome "Costi stimati" accanto a "Previsto" del Budget può confondere: sottotitolo "Quanto spendi oltre la location e in tutto. Il Budget cambia solo se lo porti tu." Copy "Contalo nel totale / Solo se lo vuoi / extra a scelta" già coerente con la location: nessuna modifica.
+## F1 — obiezioni designer
+Verdetto: il brief regge (riuso alto, copy coerente con la location). 0 blocking, 6 should, 3 note. Bozza in `design.md`.
+- DES-1 (should) — Ingresso: link fuori da `hasTotal`, riga-card intera sotto l'intestazione; in più link "Altri costi della coppia" da Scelte. Accettata (AC1, D1).
+- DES-2 (should) — Totale con location incompleta ambiguo: nessun numero grande, parti note separate. Accettata (AC10, D8).
+- DES-3 (should) — Pagina densa a 320 px: ordine fisso totale → persone → candidate → costi → gruppi; "Aggiungi" accanto al titolo, niente FAB. Accettata (AC2-AC4).
+- DES-4 (should) — "Porta nel Budget" solo sui costi contati, testo di stato per gli altri, niente menu kebab. Accettata (AC11).
+- DES-5 (should) — Focus e annunci dopo salva/elimina/porta, totale in `role=status`. Accettata (NFR).
+- DES-6 (should) — Categoria e tipo senza preselezione, righe d'aiuto; categoria eliminata → "Scegli una nuova categoria". Accettata (AC2, BR5).
+- DES-7 (note) — "N stime cambiate" sulla riga-card, testo non Novità. Accettata (AC1, D9).
+- DES-8 (note) — Percorso `/budget/costi` accanto a `/budget/[id]`, "← Budget", e2e su `/budget/{id}`. Accettata (AC1, NFR).
+- DES-9 (note) — Sottotitolo per evitare confusione con "Previsto", copy invariata. Accettata (design.md).
 
-## Objections — architect (F1)
-Verdetto: fattibile nell'architettura attuale (tabella per riga + colonna sulle voci, stesso schema della location), nessun servizio o dipendenza nuova; 0 blocking, 7 should, 2 note. Taglia: M al limite superiore (vedi ARC-7).
-- **ARC-1 (should)** `estimate()` non si riusa così com'è per i costi senza location: senza prezzi a persona dà `incomplete`/`missing: main` appena c'è qualcuno nel numero (`src/domain/location-costs/estimate.ts:187-192`), e con conteggi illeggibili azzera tutto in `unavailable` anche i costi "Una volta sola"/"A quantità" (`estimate.ts:174`), contro AC10. Proposta: esportare `itemLine` (`estimate.ts:126`) e aggiungere un modello puro `other-costs` (per costo: `complete`, oppure `unavailable`/`no_people` solo per "A persona"; somma contati/facoltativi) più `grandTotal(locationEstimate | null, otherCosts)` con stati espliciti; `budget-link.ts` (`canBring`, `estimateChanged`) generalizzato a {state, cents}. AC5 invariato.
-- **ARC-2 (should)** Numero condiviso tra aree. `location_estimates` legge/scrive solo con `decisions` (`supabase/migrations/20261205100000_location_costs.sql:295-301`); senza `decisions/read` la RLS restituisce "nessuna riga", indistinguibile da "mai impostato", e `resolvePeople` ripiega sulla lista invitati (`src/domain/location-costs/people.ts:111-130`): numero diverso in silenzio. Oggi è latente (solo `partner`, tutte le aree: `20261201100000_core.sql:263-269`). Proposta: nessuna modifica RLS; in `/budget/costi` senza `decisions/read` persone = "Numero non disponibile" (mai il ripiego), "Cambia" solo con `decisions/write` (altrimenti come R-08 D14). question-for-developer: chi ha solo `budget/write` può cambiare il numero? proposta no.
-- **ARC-3 (should)** Collegamento al Budget: va replicato tutto lo schema della location, non solo una colonna: `other_cost_id` con FK `(other_cost_id, wedding_id)`, indice unico parziale sulle voci vive (`location_costs.sql:364-365`), solo insert-grant, `budget_items_guard` ricreato con `guard_row('location_option_id','other_cost_id')` (`:369-370`), trigger di insert (costo vivo, contato, stesso matrimonio, `for share` sul costo come `:376-398`, qui INVOKER: stessa area), `check (num_nonnulls(location_option_id, other_cost_id) <= 1)`. Lato Budget AC12 tocca `src/features/budget/data.ts:120-125` e `CategoryDetail.tsx` (oggi solo location): contratto condiviso, in scope.
-- **ARC-4 (should)** Limite 100: conteggio + insert concorrenti superano il limite; precedente: lock e poi conteggio (`20261201200000_decisions_timeline.sql:1112-1116`). Proposta: trigger su insert e su ripristino con `pg_advisory_xact_lock` per matrimonio; anche "Annulla" al 100° costo vivo è rifiutato. AC3 deve dire il motivo in quel caso.
-- **ARC-5 (should)** BR5 regge senza toccare il Budget: l'eliminazione di una categoria guarda solo le voci (`20261201300000_budget_notifications.sql:199-216`). Serve però un guard sui costi come `budget_item_guard_category` (`:222-243`): insert/cambio categoria/ogni modifica con categoria eliminata rifiutati, eliminazione e ripristino ammessi (il costo resta in "Senza categoria"). La conferma di eliminazione nel Budget dovrebbe dire "N costi stimati andranno in Senza categoria" (designer). Alternativa più semplice: bloccare l'eliminazione della categoria con costi vivi (una riga nel guard esistente), ma il messaggio rimanda a un'altra pagina. question-for-developer: BR5 o blocco? proposta BR5.
-- **ARC-6 (should)** Esportazione: il backup copia anche voci e categorie eliminate con `deleted_at` (`src/features/export/data.ts:503-517`); esportando solo i costi vivi (BR7) l'`otherCostId` di una voce rimasta punta a niente. Proposta: AC15/BR7 esportano tutti i costi con `deletedAt`, categoria come id (nome/chiave già nelle categorie esportate, anche eliminate); lettura con fallback propria per lo schema vecchio (`export/data.ts:336-337`). `schemaVersion` resta 1.
-- **ARC-7 (should)** Taglia. Nuova tabella con RLS, grant per colonna e 4-5 trigger; colonna, indice e guard su `budget_items`; pagina, foglio, elimina/Annulla, totale per ogni candidata, collegamento ai due lati, export, docs, pgTAP/e2e/axe nei 12 temi: più di R-08 (M). Resta M solo con due step separabili: A costi + totali + export (AC1-AC10, AC13-AC15 senza collegamento), B collegamento al Budget (AC11-AC12, colonna su `budget_items`). Ognuno ha migrazione additiva e si può rilasciare da solo (il merge va in produzione). question-for-developer (D8): una PR o due? proposta due.
-- **ARC-8 (note)** AC7-AC9: la location "senza extra a scelta" è già `Estimate.total` (`estimate.ts:180-186`) e "Con gli extra" è `withExtras` + facoltativi; l'ordine AC8 riusa `sortByEstimate` (`estimate.ts:240`) sul totale complessivo, con candidate `empty` in "Costi da inserire". La pagina legge tutte le candidate (`decisions/read`) come "Costi a confronto": lettura incrociata Budget → Scelte, nessuna scrittura.
-- **ARC-9 (note)** AC2 "come nella location": la location modifica una lista jsonb dentro `OptionFormSheet` (`src/features/decisions/OptionFormSheet.tsx:627`), validata da `private.cost_item_ok`; qui ogni costo è una riga con CHECK per colonna (tipo, importi 0-1e11, importo bambini solo "A persona", quantità 0-9999 solo "A quantità", nome 1-80). Si riusano parser zod e testi (`cost-form.ts`, `text.ts`), non il componente.
+## F1 — obiezioni architect
+Verdetto: fattibile nell'architettura attuale (tabella per riga più colonna sulle voci, stesso schema della location), nessun servizio nuovo. 0 blocking, 7 should, 2 note. Taglia M al limite superiore.
+- ARC-1 (should) — `estimate()` non riusabile così com'è per costi senza location: serve un modello puro `other-costs` con stati espliciti e `grandTotal`. Accettata (NFR; AC5 invariato).
+- ARC-2 (should) — Numero condiviso: senza `decisions/read` la RLS darebbe "nessuna riga" e il ripiego sulla lista invitati cambierebbe il numero in silenzio. Persone = "Numero non disponibile", nessun ripiego, "Cambia" solo con `decisions/write`. Accettata (AC6, AC10, D5).
+- ARC-3 (should) — Collegamento al Budget con lo schema completo della location (FK, indice unico, guard, trigger, check). Lato Budget in scope. Accettata (Scope, AC12, AC14).
+- ARC-4 (should) — Limite 100 sicuro in concorrenza (lock advisory, poi conteggio). Accettata (AC3, AC14).
+- ARC-5 (should) — BR5: eliminazione categoria ammessa, costi restano in "Senza categoria", avviso nella conferma. Proposta BR5 invece del blocco. Accettata (BR5, D7).
+- ARC-6 (should) — Esportazione di tutti i costi con `deletedAt`, categoria per id; `schemaVersion` resta 1. Accettata (AC15, BR7, D10).
+- ARC-7 (should) — Taglia: due step separabili A (costi, totali, export) e B (collegamento al Budget), ognuno con migrazione additiva. Due PR no: una PR come per R-10 (alternativa in D11). Accettata in parte.
+- ARC-8 (note) — Riuso dei calcoli della location, ordine con `sortByEstimate`. Nessuna modifica.
+- ARC-9 (note) — Riuso di parser e testi, non del componente della location. Accettata (AC2 invariato).
 
 ## F1 round 1 — product-owner, 2026-12-10
-- DES-1 should: accettata — riga-card fuori da `hasTotal` (AC1); link da Scelte proposto (D1).
-- DES-2 should: accettata — nessuna cifra grande se incompleto o senza numero, parti note separate (AC10, D8).
-- DES-3 should: accettata — ordine fisso della pagina, "Aggiungi" accanto al titolo, tocco sulla riga, Elimina nel foglio (AC2-AC4).
-- DES-4 should: accettata — "Porta nel Budget" solo sui contati, testo di stato per gli altri (AC11).
-- DES-5 should: accettata — area di stato del totale e focus dopo salva/elimina/porta (NFR).
-- DES-6 should: accettata — campi del tipo dopo la scelta, righe d'aiuto, "Scegli una nuova categoria" (AC2, BR5).
-- DES-7 note: accettata — "N stime cambiate" sulla riga-card (AC1, D9).
-- DES-8 note: accettata — "← Budget", Budget attivo, e2e su `/budget/{id}` (AC1, NFR).
-- DES-9 note: accettata — sottotitolo in `design.md`, copy invariata.
-- ARC-1 should: accettata — modello puro per costo e totale con stati espliciti (NFR); AC5 invariato.
-- ARC-2 should: accettata — persone solo con `decisions/read`, "Cambia" solo con `decisions/write`, nessun ripiego (AC6, AC10, D5).
-- ARC-3 should: accettata — collegamento completo come la location, lato Budget in scope (Scope, AC12, AC14).
-- ARC-4 should: accettata — limite 100 sicuro in concorrenza, "Annulla" rifiutato al limite (AC3, AC14).
-- ARC-5 should: accettata — BR5 con avviso nella conferma di eliminazione della categoria (BR5, D7).
-- ARC-6 should: accettata — esportati tutti i costi con `deletedAt`, categoria per id (AC15, BR7, D10).
-- ARC-7 should: accettata in parte — due step A/B sì, due PR no: una PR come per R-10; alternativa riportata in D11. Taglia M al limite superiore.
-- ARC-8 note: accettata — nessuna modifica (AC7-AC9 già coerenti).
-- ARC-9 note: accettata — riuso di parser e testi, non del componente; AC2 invariato.
+- Tutte le obiezioni DES-1…DES-9 e ARC-1…ARC-9 accettate come sopra (ARC-7 in parte).
 - Brief: 15 AC, D1-D11 proposte da confermare dallo sviluppatore.
 
 ## Gate A (via roadmap R-11) — 2026-12-10
-- Lo sviluppatore conferma D1-D11 così come proposte ("Sì, confermo"); requisiti approvati tramite la roadmap. Size M (due step A/B in una PR).
+- Lo sviluppatore conferma D1-D11 così come proposte ("Sì, confermo"). Requisiti approvati tramite la roadmap. Dimensione M, due step A/B in una PR.
 
 ## F2 — 2026-12-10
-- Architect scrive plan.md; challenge di qa-engineer, designer (allinea design.md al brief: comandi visibili in sola lettura, il DB rifiuta, R-08 D14) e product-owner.
+- Architect scrive `plan.md`; challenge di qa-engineer, designer (allinea `design.md` al brief: comandi visibili in sola lettura, il DB rifiuta, R-08 D14) e product-owner.
 
-## Objections — qa (F2)
-Verdetto: il piano è proporzionato (nessuna matrice nuova, 12 temi solo in F4, un solo spec e2e per step) ma T7/T14 non sono eseguibili come scritti (QA-1) e alcune concorrenze e compatibilità non hanno un test (QA-2..QA-6).
+## F2 — obiezioni qa
+Verdetto: piano proporzionato (nessuna matrice nuova, 12 temi solo in F4, un solo spec e2e per step), ma T7/T14 non eseguibili come scritti. 1 blocking, 5 should, 3 note, 2 domande allo sviluppatore.
+- QA-1 (blocking) — File di supporto non posseduti (`e2e/support/stub-supabase.ts`, seed): T7 li possiede, T14 li usa. Accettata.
+- QA-2 (should) — AC senza test al livello giusto: casi aggiunti (due insert vivi, update dopo delete, restore al 100°, `updatePlannedFromCost`, "Cambiato da", menu a 7 voci); tabella AC → caso in F3. Accettata.
+- QA-3 (should) — Concorrenza: tre gare in acceptance, un ciclo, solo invarianti finali. Accettata.
+- QA-4 (should) — pgTAP possibile: toglie `budget/write` e `decisions/read` al partner in transazione. Accettata.
+- QA-5 (should) — Compatibilità: stato solo-A, schema vecchio, sonde con altri errori, client vecchio. Accettata.
+- QA-6 (should) — `/budget/costi` vs `/budget/[id]`: 404 per percorsi annidati e id non uuid, `/budget/{id}` intatto, ancora a freddo, `revalidatePath`. Accettata.
+- QA-7 (note) — Proporzione giusta; casi axe fissati; 100° costo da seed. Accettata.
+- QA-8 (note) — Confini numerici esatti in unit e pgTAP. Accettata.
+- QA-9 (domanda) — Costo in categoria eliminata: risposta del coordinatore = P8 (il dialogo "Porta" non preseleziona una categoria eliminata). Gate B.
+- QA-10 (domanda) — Nome del costo in `audit_log`: P7, come la descrizione delle voci del Budget (già nell'audit, nessun dato invitati). Gate B.
 
-- **QA-1 (blocking) — file di supporto non posseduti.** T7/T14 elencano `degraded.spec.ts` ma non `e2e/support/stub-supabase.ts`: `startOldSchemaProxy` va esteso con due modi nuovi (`otherCosts`: tabella assente, risposta PostgREST come nei precedenti; `costLink`: solo `other_cost_id` rifiutato con 42703/PGRST204 e `newColumnWrites()` che lo riconosce) e il seed e2e/acceptance deve poter creare costi (anche 99 e 100 per il limite). Senza, nessuno dei due "degraded" né il 101° è scrivibile. Proposta: aggiungere a T7 `e2e/support/stub-supabase.ts`, i seed di `e2e/support/` e `tests/acceptance/support/*` (QA); T14 li usa, non li modifica.
-- **QA-2 (should) — AC senza test al livello giusto.** (a) AC13 "due costi aggiunti insieme restano entrambi" e "l'altro ha eliminato, io salvo" non compaiono: acceptance con due insert paralleli (entrambi vivi) e integration su `updateCost` dopo `deleteCost` (conflitto). (b) AC3 "Annulla oltre il limite" ha solo pgTAP: aggiungere integration su `restoreCost` con 100 vivi → "Hai raggiunto i 100 costi." (c) AC12 "Concordato/Annullata senza avviso" solo unit: basta, ma `updatePlannedFromCost` su voce non "Previsto" o con `version` vecchia va in integration (conflitto del Budget). (d) AC6 "Cambiato da {nome}" e AC1 "barra a 7 voci"/"Budget attivo nel menu": una asserzione e2e ciascuna. Proposta: aggiungere al Test plan una tabella AC → test (nome del caso) in F3, a cura di QA; qui basta accettare le righe.
-- **QA-3 (should) — concorrenza: solo il caso facile.** Il piano ha 101° e doppio "Porta", ma non le gare che l'advisory lock e il `for share` dovrebbero chiudere: (1) ripristino ∥ insert a 99 vivi → solo uno; (2) "Porta" ∥ costo reso facoltativo/eliminato (la guardia legge `for share`: o la voce nasce prima e poi il costo si aggiorna, o `cost_not_countable`, mai voce su costo non contato); (3) elimina categoria ∥ insert costo (`category_deleted` o categoria con costi, mai costo vivo in categoria eliminata). Con `Promise.all` la sovrapposizione non è garantita: asserire solo l'invariante finale (conteggio vivi ≤ 100, una voce viva per costo), non chi vince, e se `tests/acceptance` ha una connessione pg diretta tenere la transazione A aperta mentre parte la B (deterministico). Un solo ciclo, niente ripetizioni a tappeto.
-- **QA-4 (should) — "pgTAP non possibile" non è vero.** I permessi vengono da `private.role_permissions` (`core.sql:367`); un pgTAP in transazione può cancellare `budget/write` o `decisions/read` al ruolo `partner` e provare: sola lettura rifiutata (42501), `has_permission(decisions, read)` falso. Il rischio "ripiego silenzioso senza decisions/read" (D5) ha così un test sul DB oltre all'unit con contesto `null`. Proposta: casi nel pgTAP di T1 (read-only e senza decisions/read) e, se `loadCostsSummary` regge con un client reale, un integration con la stessa manipolazione.
-- **QA-5 (should) — compatibilità: casi mancanti.** Nuovo-su-vecchio: (a) stato A-only: il proxy deve togliere solo `other_cost_id` e la `select` separata dell'export deve lasciare `locationOptionId` intatto (il piano lo dice, serve un caso e2e/integration con entrambi i valori presenti nel seed); (b) schema vecchio: anche il link "Altri costi della coppia" in Scelte assente e `/budget/costi` diretto = pagina "non ancora disponibile", non 500 né 404 muto; (c) sonda con errore diverso da tabella assente → errore di caricamento (precedente QA-1 FEAT-2026-006, replicarlo per `costsReady` e `costLinkReady`). Vecchio-su-nuovo (`old-client.contract.test.ts`): oltre agli insert di voci di T14, serve già in T7 il caso "categoria con costi vivi eliminata dal client vecchio": riesce e i costi restano leggibili in "Senza categoria"; e insert/update/delete di voci con `guard_row` ricreato (T14).
-- **QA-6 (should) — `/budget/costi` vs `/budget/[id]`.** Un solo e2e "apre la pagina" non basta: aggiungere `/budget/costi/…`-simili e id non-uuid → `notFound` (non la pagina costi), `/budget/{id}` di una categoria reale dopo aver creato `costi` (nessun regresso), link `/budget/costi#cost-{id}` da una voce collegata con focus/scroll sul costo anche a freddo (B), e `revalidatePath` provato con: costo creato → `/budget` mostra il nuovo totale senza ricarica manuale. Verificare in F3 anche la guida Next citata in AGENTS.md, non solo la regola "statica vince".
-- **QA-7 (note) — proporzione.** Giusti: nessuna matrice per stato del totale (si copre in unit), 12 temi solo in F4, 320 px + un desktop sulla card. Casi axe da fissare (step A): pagina vuota e piena, foglio con errori, conferma eliminazione, conferma BR5, conflitto, card; (B): dialogo "Porta", "stima cambiata". Il 100° costo non si crea da UI nell'e2e: seed + asserzione su "Aggiungi" disattivato (unit già previsto).
-- **QA-8 (note) — limiti numerici.** Aggiungere in unit/integration i confini esatti: importo 1e11 ammesso e 1e11+1 rifiutato (zod e DB), quantità 0 e 9999 con prezzo 1e11 (totale > 2^53, solo bigint), previsto per "Porta" = 1e11 ammesso e totale calcolato > 1e11 → comando disattivato con il motivo (BR2), e che il server ricalcola e non si fida del previsto inviato.
-- **QA-9 (question-for-developer) — costo in categoria eliminata.** AC14 vieta la modifica dei campi, BR5 chiede "Scegli una nuova categoria" prima di salvare: si può comunque cambiare "Contalo nel totale" o eliminare senza scegliere la categoria? E "Porta nel Budget" su quel costo usa la categoria scelta nella conferma (AC11) senza cambiare il costo? Il piano ammette solo `deleted_at`; servono la risposta e un caso e2e (BR5) coerente.
-- **QA-10 (question-for-developer) — nome del costo in `audit_log`.** Il piano lo lascia incluso "da approvare". È il nome di un fornitore, non un dato di invitati: confermare o escludere prima di T1, perché cambia il pgTAP sull'audit.
+## F2 — obiezioni designer
+design.md finale. 0 blocking, 4 should, 3 note.
+- DES-10 (should) — Gruppo "Senza categoria" nel piano (`OtherCostsPage`, ultimo, contato). Accettata.
+- DES-11 (should) — Messaggi per 42501 (sola lettura). Accettata.
+- DES-12 (should) — Stato "non ancora disponibili" per `/budget/costi` con `costsReady` falso. Accettata.
+- DES-13 (should) — Conferma di eliminazione di un costo già nel Budget ("La voce nel Budget resta"). Accettata (T11).
+- DES-14 (note) — Testo completo nella riga di "Sposta in…". Accettata.
+- DES-15 (note) — Testi propri `COST_BRING_BLOCK_TEXT`; quelli della location non cambiano. Accettata con modifica.
+- DES-16 (note) — `id="cost-{id}"` e focus sul nome con l'hash. Accettata.
 
-## Objections — designer (F2)
-design.md finale (12 KB). Il piano copre quasi tutti gli stati; 0 blocking, 4 should, 3 note.
-- **DES-10 (should)** Il gruppo "Senza categoria" (BR5) non è nel piano: `reads.ts` legge solo le categorie vive e T4 non lo cita. Proposta: `OtherCostsPage` raggruppa per `category_id`, e un costo con categoria assente o eliminata va in "Senza categoria" (ultimo); unit sul caso.
-- **DES-11 (should)** Sola lettura (R-08 D14): `data.ts` mappa solo `too_many_costs` e `category_deleted`; il 42501 di `other_costs_guard`, di "Porta" e di "Cambia" senza `decisions/write` non ha testo. Proposta: mappare 42501 su "Non puoi modificare i costi." / "Non puoi modificare il Budget: chiedi a {partner}." / "Non puoi cambiare il numero.", e un caso e2e/integration con permesso solo `read`.
-- **DES-12 (should)** Apertura diretta di `/budget/costi` con `costsReady` falso: il piano nasconde card e link ma non dice cosa mostra la pagina. Proposta: stato "I costi stimati non sono ancora disponibili. Riprova tra poco." con "← Budget", senza 500; aggiungerlo a T4 e a `degraded.spec.ts`.
-- **DES-13 (should)** Eliminare un costo già nel Budget: la voce resta (AC12) ma la conferma non lo dice. Proposta: nella conferma "La voce nel Budget resta: la togli da lì."; `OtherCostSheet` conosce il collegamento (serve dal loader dello step B).
-- **DES-14 (note)** "Sposta in…" sposta le voci, non i costi (vanno in "Senza categoria"): la riga di `MoveSheet` deve dirlo ("Le voci vanno nella categoria scelta. N costi stimati andranno in Senza categoria."), non solo il numero.
-- **DES-15 (note)** `BRING_BLOCK_TEXT` ha bisogno di un motivo nuovo per `no_schema` ("Per ora non si può portare nel Budget.") e per "Prima contalo nel totale" (facoltativo non ha comando, ma il rifiuto del server sì); è una modifica ai testi condivisi della location: i test esistenti non devono cambiare.
-- **DES-16 (note)** L'ancora `/budget/costi#cost-{id}`: la riga deve avere `id` e prendere il focus sul nome (la pagina è renderizzata dal server, l'hash non basta a spostare il focus). Da citare in T4/T12.
-
-## Objections — product-owner (F2)
-Verdetto: il piano copre AC1-AC15, BR1-BR7 e D1-D11 (task e test per ciascuno) e non porta nulla fuori dal brief (Home, menu, candidati, anagrafica, pagamenti restano fuori; la riga BR5 in "Sposta in…" è dentro BR5). 0 blocking, 1 should, 4 note.
-- **PO-1 (should)** Costi in una categoria eliminata. Evidenza: T3 legge "costi vivi e categorie vive" (plan.md → Soluzione 3); BR5 vuole quei costi visibili nel gruppo "Senza categoria" e, restando costi vivi, contati nel totale e nel loro subtotale; nessun test lo dice (il test plan copre solo "Scegli una nuova categoria" nel foglio). Rischio: costi che spariscono dalla lista o dal totale. Proposta: in `otherCostsTotal.byCategory` e nella pagina un gruppo "Senza categoria" in fondo per i costi la cui categoria non è tra le vive; unit (conteggio nel totale e nel subtotale) ed e2e (categoria eliminata → costo ancora visibile e contato).
-- **PO-2 (note)** AC11, conferma "Porta nel Budget": l'elenco "In {categoria} c'è già: …" deve seguire la categoria scelta nel dialogo, non solo quella del costo; cambiarla nel dialogo cambia solo la voce del Budget, non il costo. Proposta: dirlo in T10/T11 e un caso unit.
-- **PO-3 (note)** D9, "N stime cambiate" sulla riga-card: contare solo i costi stimati collegati in "Previsto" con stima diversa (la location ha già il suo avviso nella voce). Proposta: scriverlo in T12 e nel caso unit della card.
-- **PO-4 (note)** AC12, voce collegata a un costo eliminato: "porta al costo" non può puntare a `#cost-{id}` di un costo non più in lista. Proposta: testo "Il costo collegato è stato eliminato" con link alla pagina senza ancora (o senza link); caso nell'e2e di T14.
-- **PO-5 (note)** AC13 dice "salvato **o eliminato**": nell'e2e di T7 il conflitto copre due contesti, ma non l'eliminazione da parte dell'altro partner. Proposta: aggiungere il caso (A elimina, B salva → dialogo, nessun ripristino silenzioso).
-
-Risposte alle domande dell'architetto (vista di prodotto, nessuna domanda allo sviluppatore):
-- **Nome del costo nell'audit (Critical points, riga Sicurezza):** sì, come la descrizione delle voci del Budget, che ha lo stesso contenuto (fornitore o servizio) ed è già nell'audit; nessun dato degli invitati. La Lista nozze faceva eccezione per un motivo che qui non c'è.
-- **`otherCosts: []` sullo schema vecchio (P6):** accettato: per la coppia "nessun costo" è vero (la tabella non esiste) ed è coerente con `giftItems`. Il PO allinea il testo di AC15 ("senza `otherCosts`" → "`otherCosts` vuoto") se il coordinatore conferma.
+## F2 — obiezioni product-owner
+Verdetto: il piano copre AC1-AC15, BR1-BR7 e D1-D11, nulla fuori dal brief. 0 blocking, 1 should, 4 note.
+- PO-1 (should) — Costi in categoria eliminata visibili e contati. Accettata (come DES-10).
+- PO-2 (note) — Le voci seguono la categoria scelta nel dialogo, il costo non cambia. Accettata.
+- PO-3 (note) — "N stime cambiate" conta solo le voci collegate a costi. Accettata.
+- PO-4 (note) — Costo eliminato: testo senza link al costo. Accettata.
+- PO-5 (note) — E2e "l'altro elimina, io salvo". Accettata.
+- Risposte alle domande dell'architetto: nome del costo nell'audit sì (P7); `otherCosts: []` sullo schema vecchio accettato (P6), perché per la coppia "nessun costo" è vero; AC15 dice "vuoto".
 
 ## F2 round 1 — architect, 2026-12-10
-22 obiezioni: 22 accettate, 0 respinte. plan.md 28,8 KB.
-- QA-1 blocking: accettata — T7 possiede `e2e/support/{stub-supabase,seed}.ts` (modi `otherCosts` e `costLink`, `newColumnWrites`) e `tests/acceptance/support/{sql,matrix}.ts`; T14 li usa senza modificarli.
-- QA-2 should: accettata — casi aggiunti (due insert vivi, update dopo delete, restore al 100°, `updatePlannedFromCost` non "Previsto"/versione vecchia, "Cambiato da", menu a 7 voci); tabella AC → caso di QA in F3.
-- QA-3 should: accettata — tre gare in acceptance, un ciclo, solo invarianti, transazione aperta via `sql.ts` se possibile.
-- QA-4 should: accettata — pgTAP che toglie `budget/write` e `decisions/read` al `partner` in transazione; rischio aggiornato.
-- QA-5 should: accettata — solo-A con entrambi i collegamenti nell'export, schema vecchio (link Scelte, pagina "non ancora disponibili"), sonde con altri errori, client vecchio che elimina una categoria con costi (A) e voci con `guard_row` (B).
-- QA-6 should: accettata — 404 per `/budget/costi/x` e id non uuid, `/budget/{id}` intatto, ancora a freddo, revalidate di `/budget`.
-- QA-7 note: accettata — casi axe elencati; il 100° costo da seed.
-- QA-8 note: accettata — confini esatti in unit e pgTAP; il server ignora il previsto se il calcolo lo blocca.
-- QA-9 question: risposta del coordinatore applicata come P8 (proposta, Gate B): nessun motivo tecnico contro; il dialogo "Porta" non preseleziona una categoria eliminata.
-- QA-10 question: P7 (proposta, Gate B) — nome nell'audit come le descrizioni del Budget.
-- DES-10 should: accettata — "Senza categoria" in `otherCostsTotal.groups`, ultimo e contato.
-- DES-11 should: accettata — 42501 mappato per costi e "Porta"; "Cambia" ha già "Non puoi cambiare il numero." (`location-costs/data.ts:85`).
-- DES-12 should: accettata — stato "non ancora disponibili" in T4 e `degraded`.
-- DES-13 should: accettata — riga nella conferma di eliminazione di un costo collegato (T11, `OtherCostSheet` passa a T11 dopo T4).
-- DES-14 note: accettata — testo completo nella riga di `MoveSheet`.
-- DES-15 note: accettata con modifica — testi propri `COST_BRING_BLOCK_TEXT` in `other-costs`; `BRING_BLOCK_TEXT` della location non cambia.
-- DES-16 note: accettata — `id="cost-{id}"` e focus sul nome con l'hash (T4, T12).
-- PO-1 should: accettata — come DES-10, con unit ed e2e.
-- PO-2 note: accettata — le voci seguono la categoria scelta nel dialogo; il costo non cambia (T10/T11, unit).
-- PO-3 note: accettata — "N stime cambiate" conta solo le voci collegate a costi (T12).
-- PO-4 note: accettata — costo eliminato: testo senza link al costo (T12, e2e T14).
-- PO-5 note: accettata — e2e "l'altro elimina, io salvo" in T7.
+- 22 obiezioni: 22 accettate, 0 respinte. `plan.md` 28,8 KB.
+- QA-1 blocking: T7 possiede i file di supporto di test; T14 li usa senza modificarli.
+- Tutte le altre QA, DES-10…16 e PO-1…5 accettate come sopra, con i casi in T4, T5, T7, T10-T12 e T14.
 
 ## Gate B — 2026-12-10
-- Lo sviluppatore approva architettura e punti critici, P6-P8 confermati ("Sì, approvo"); copre commit, push del branch, PR e correzioni CI (repo pubblico). AC15 allineato a P6 dal coordinatore (parola "vuoto", nessun cambio di sostanza). Aggiornamenti per step senza pause.
+- Lo sviluppatore approva architettura e punti critici; P6-P8 confermati ("Sì, approvo"). Copre commit, push del branch, PR e correzioni CI (repo pubblico). AC15 allineato a P6 dal coordinatore (parola "vuoto", nessun cambio di sostanza). Aggiornamenti per step senza pause.
 
 ## F3 — 2026-12-10
 - Step A: T1 ∥ T2 ∥ T7 (solo supporto di test) → T3 → T4 ∥ T5 ∥ T6 → T7 (test) → review.
-- Step A review: code-1 approvata al round 2 (REV-1..REV-11 chiusi). Proprietà estese da coordinatore: T5 su budget/[id]/page.tsx, scelte/[key]/page.tsx, decisions/components.test.tsx; T4 aggiunge other-costs/sheet-form.ts; `version` nello snapshot (T3) per update/delete.
-- QA step A: acceptance 18 + rls/grants 516 + old-client 29 verdi; e2e other-costs 36/36; difetti QA-1 (sonda HEAD vera su schema vecchio → T3) e QA-2 (aria-label della card → T5) in correzione.
-- AC13: il dialogo di conflitto esistente elenca i campi cambiati ("Importo € 2.800 / € 3.000"); il coordinatore lo accetta come lettura di AC13 (dialogo esistente, campi in testo), nessun cambio.
-- Step A chiuso — 2026-12-10: QA-1 (65e5f55) e QA-2 (41052f2) chiusi; e2e other-costs 36/36, degraded 27/27, a11y step A 2/2, acceptance 18/18, rls+grants 516/516, old-client 29/29; adf verify pass. Prossimo: step B (T8 ∥ T9 → T10 → T11 → T12; T13 dopo T8; T14 QA).
+- Step A review: code-1 approvata al round 2 (REV-1..REV-11 chiusi). Proprietà estese dal coordinatore: T5 su `budget/[id]/page.tsx`, `scelte/[key]/page.tsx`, `decisions/components.test.tsx`; T4 aggiunge `other-costs/sheet-form.ts`; `version` nello snapshot (T3) per update/delete.
+- AC13: il dialogo di conflitto esistente elenca i campi cambiati; il coordinatore lo accetta come lettura di AC13, nessun cambio.
+- QA step A: difetti QA-1 (sonda su schema vecchio → T3) e QA-2 (aria-label della card → T5) corretti.
+- Step A chiuso — 2026-12-10: QA-1 (65e5f55) e QA-2 (41052f2) chiusi; e2e other-costs 36/36, degraded 27/27, a11y step A 2/2, acceptance 18/18, rls+grants 516/516, old-client 29/29; `adf verify` pass.
+- Prossimo: step B (T8 ∥ T9 → T10 → T11 → T12; T13 dopo T8; T14 QA).
