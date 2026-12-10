@@ -629,7 +629,8 @@ describe("budget data: linked location items", () => {
     });
     if (!made.ok) throw new Error(`createCost failed: ${made.message}`);
     const costId = made.data.id;
-    const bring = () => bringCostToBudget(db(), { costId, categoryId: cat.id });
+    const bring = () =>
+      bringCostToBudget(db(), { costId, categoryId: cat.id, expectedCents: 200_000 });
     const first = await bring();
     if (!first.ok) throw new Error(`bring failed: ${first.message}`);
 
@@ -679,7 +680,8 @@ describe("budget data: linked location items", () => {
       included: true,
     });
     if (!made.ok) throw new Error("createCost failed");
-    const bring = () => bringCostToBudget(db(), { costId: made.data.id, categoryId: cat.id });
+    const bring = () =>
+      bringCostToBudget(db(), { costId: made.data.id, categoryId: cat.id, expectedCents: 90_000 });
     const first = await bring();
     if (!first.ok) throw new Error("bring failed");
     const removed = await removeItem(db(), wedding.founder.id, {
