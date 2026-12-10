@@ -382,8 +382,8 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
   it("canBringCost: counted, computable, within the cap", () => {
     expect(canBringCost(live, res(cost()), true)).toEqual({ ok: true });
     expect(canBringCost(live, res(perPerson(100)), true)).toEqual({ ok: true });
-    expect(canBringCost(live, res(perPerson(100), hc(NOBODY)), true)).toEqual({ ok: true });
     expect(canBringCost(live, res(cost({ amountCents: 0 })), true)).toEqual({ ok: true });
+    expect(canBringCost(live, res(perPerson(0)), true)).toEqual({ ok: true });
   });
 
   it("canBringCost: blocked with a reason", () => {
@@ -393,6 +393,14 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
       ok: false,
       reason: "unavailable",
     });
+    const nobody = res(perPerson(100), hc(NOBODY));
+    expect(canBringCost(live, nobody, true)).toEqual({ ok: false, reason: "no_people" });
+    expect(canBringCost(opt, res(perPerson(100, null, { included: false }), hc(NOBODY)), true)).toEqual({
+      ok: false,
+      reason: "not_counted",
+    });
+    expect(COST_BRING_BLOCK_TEXT.no_people).toBe("Persone da indicare");
+    expect(costLinkState(item(1000), live, null)).toBe("linked");
     expect(canBringCost(live, res(cost()), false)).toEqual({ ok: false, reason: "no_schema" });
     expect(canBringCost(opt, res(opt), false)).toEqual({ ok: false, reason: "no_schema" });
   });

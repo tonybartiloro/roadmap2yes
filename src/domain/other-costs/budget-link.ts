@@ -29,7 +29,12 @@ export function costLinkState(
   return totalCents !== null && estimateChangedCents(item, totalCents) ? "stale" : "linked";
 }
 
-export type CostBringBlock = "no_schema" | "not_counted" | "unavailable" | "too_large";
+export type CostBringBlock =
+  | "no_schema"
+  | "not_counted"
+  | "no_people"
+  | "unavailable"
+  | "too_large";
 
 export type CanBringCost =
   | { readonly ok: true }
@@ -39,13 +44,15 @@ export type CanBringCost =
 export const COST_BRING_BLOCK_TEXT: Record<CostBringBlock, string> = {
   no_schema: "Per ora non si può portare nel Budget.",
   not_counted: "Prima contalo nel totale",
+  no_people: "Persone da indicare",
   unavailable: "Numero non disponibile",
   too_large: "Il costo supera il limite del Budget (€ 1 miliardo).",
 };
 
 /**
  * Only counted costs with a computable amount within the Budget cap, on a database that has
- * the link column (AC11, BR2). A per-person cost with nobody to count is 0 and can go in.
+ * the link column (AC11, BR2). A per-person cost with nobody to count shows no figure (REV-3,
+ * D8) and is blocked, never brought as € 0. For `costLinkState` pass `null` for such a cost.
  */
 export function canBringCost(
   cost: Pick<LinkedCost, "included">,
@@ -54,6 +61,7 @@ export function canBringCost(
 ): CanBringCost {
   if (!writesReady) return { ok: false, reason: "no_schema" };
   if (!cost.included) return { ok: false, reason: "not_counted" };
+  if (result.state === "no_people") return { ok: false, reason: "no_people" };
   if (result.line === null) return { ok: false, reason: "unavailable" };
   return canBringCents(result.line.cents);
 }
