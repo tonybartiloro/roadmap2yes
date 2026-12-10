@@ -63,6 +63,13 @@ const INSERT_ROWS: Record<string, (w: string, p: Ids, user: string) => Record<st
   budget_categories: (w) => ({ wedding_id: w, name: "Extra" }),
   budget_items: (w, p) => ({ wedding_id: w, category_id: p.category, description: "Extra" }),
   payments: (w, p) => ({ wedding_id: w, item_id: p.item, amount_cents: 1 }),
+  other_costs: (w, p) => ({
+    wedding_id: w,
+    category_id: p.category,
+    name: "Extra",
+    kind: "one_off",
+    amount_cents: 1,
+  }),
   notification_preferences: (w, _p, u) => ({ user_id: u, wedding_id: w }),
   guest_groups: (w) => ({ wedding_id: w, name: "Extra" }),
   guest_tables: (w) => ({ wedding_id: w, name: "Extra" }),
@@ -75,6 +82,7 @@ const PARENT: Record<string, { column: string; pick: (ids: Ids) => string }> = {
   option_reactions: { column: "option_id", pick: (i) => i.optionFree },
   budget_items: { column: "category_id", pick: (i) => i.category },
   payments: { column: "item_id", pick: (i) => i.item },
+  other_costs: { column: "category_id", pick: (i) => i.category },
   guests: { column: "group_id", pick: (i) => i.group },
 };
 
@@ -238,6 +246,11 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     [
       "location_estimates",
       { wedding_id: w.weddingId, source: "manual", manual_adults: 80, manual_children: 10, manual_infants: 2 },
+    ],
+    // FEAT-2026-013: one estimated cost in the wedding's category (fake name)
+    [
+      "other_costs",
+      { wedding_id: w.weddingId, category_id: category, name: "Fotografo finto", kind: "one_off", amount_cents: 250_000 },
     ],
     // FEAT-2026-009: one wishlist item and one off-list received gift (fake names)
     ["gift_items", { wedding_id: w.weddingId, kind: "item", name: "Regalo finto", amount_cents: 1000 }],

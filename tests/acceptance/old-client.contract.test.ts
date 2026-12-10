@@ -477,3 +477,58 @@ describe("the pre-party-prices client on the schema with party prices (BR8)", ()
     expect(sum(d["guestListParty"])).toBe(2);
   });
 });
+
+/**
+ * QA T7 (FEAT-2026-013 AC15, BR5, step A): the Budget code of before R-11 knows nothing of `other_costs`. It deletes a
+ * category with one `deleted_at` update, as it always did; that must still work with live costs in it (the costs
+ * then show in "Senza categoria", they are not lost and not counted twice).
+ */
+describe("the pre-R-11 client on the schema with other_costs (step A)", () => {
+  it("an old category delete with live costs in it succeeds and the costs stay alive in the deleted category", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Foto e video" }).select("id").single();
+    expect(cat.error).toBeNull();
+    const costs = await c.db
+      .from("other_costs")
+      .insert([
+        { wedding_id: w, category_id: cat.data!.id, name: "Fotografo finto", kind: "one_off", amount_cents: 250_000 },
+        { wedding_id: w, category_id: cat.data!.id, name: "Album finto", kind: "one_off", amount_cents: 40_000 },
+      ])
+      .select("id");
+    expect(costs.error).toBeNull();
+    const del = await c.a
+      .from("budget_categories")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", cat.data!.id)
+      .select("id");
+    expect(del.error).toBeNull();
+    expect(del.data).toHaveLength(1);
+    const left = await c.db.from("other_costs").select("deleted_at,category_id").eq("wedding_id", w);
+    expect(left.data).toHaveLength(2);
+    for (const row of left.data!) {
+      expect(row.deleted_at).toBeNull();
+      expect(row.category_id).toBe(cat.data!.id);
+    }
+  });
+
+  it("an old budget item insert, update and delete keep working next to costs (no other_cost_id column is sent)", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Fiori" }).select("id").single();
+    const item = await c.a
+      .from("budget_items")
+      .insert({ wedding_id: w, category_id: cat.data!.id, description: "Bouquet finto", planned_cents: 10_000 })
+      .select("id,version")
+      .single();
+    expect(item.error).toBeNull();
+    const upd = await c.a.from("budget_items").update({ planned_cents: 12_000 }).eq("id", item.data!.id).select("id");
+    expect(upd.error).toBeNull();
+    const gone = await c.a
+      .from("budget_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", item.data!.id)
+      .select("id");
+    expect(gone.error).toBeNull();
+  });
+});
