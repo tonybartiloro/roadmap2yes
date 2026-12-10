@@ -221,6 +221,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
   const budgetItems = input.budgetItems.map((i) => ({
     ...i,
     locationOptionId: i.locationOptionId ?? null,
+    otherCostId: i.otherCostId ?? null,
   }));
   const doc = {
     schemaVersion: EXPORT_SCHEMA_VERSION,

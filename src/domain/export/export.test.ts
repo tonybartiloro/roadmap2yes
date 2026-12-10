@@ -273,6 +273,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     });
     expect(json.decisionOptions[0].costItems).toEqual([]);
     expect(json.budget.items[0].locationOptionId).toBeNull();
+    expect(json.budget.items[0].otherCostId).toBeNull();
 
     const costItems: CostItem[] = [
       {
@@ -298,7 +299,7 @@ describe("export (AC42, AC60, plan §10)", () => {
               pricePerPerson: { adultCents: 9000, childCents: 4500, infantCents: null },
             },
           ],
-          budgetItems: [{ ...input.budgetItems[0]!, locationOptionId: "o2" }],
+          budgetItems: [{ ...input.budgetItems[0]!, locationOptionId: "o2", otherCostId: "k1" }],
           locationEstimate: {
             source: "manual",
             manualAdults: 80,
@@ -316,6 +317,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     );
     expect(full.decisionOptions[0].pricePerPerson.adultCents).toBe(9000);
     expect(full.budget.items[0].locationOptionId).toBe("o2");
+    expect(full.budget.items[0].otherCostId).toBe("k1");
     expect(full.locationEstimate).toEqual({
       source: "manual",
       manualAdults: 80,

@@ -362,6 +362,7 @@ type CostFields = Pick<ExportOption, "pricePerPerson" | "partyPricePerPerson" | 
 type LocationCosts = {
   readonly options: ReadonlyMap<string, CostFields>;
   readonly budgetLinks: ReadonlyMap<string, string | null>;
+  readonly otherCostLinks: ReadonlyMap<string, string | null>;
   readonly estimate: ExportLocationEstimate | null;
 };
 
@@ -375,6 +376,7 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
   const missing = (e: { code?: string }): boolean => !!e.code && COSTS_NOT_MIGRATED.has(e.code);
   const options = new Map<string, CostFields>();
   const budgetLinks = new Map<string, string | null>();
+  const otherCostLinks = new Map<string, string | null>();
   let estimate: ExportLocationEstimate | null = null;
   try {
     // The party prices and headcount come from a migration of their own (FEAT-2026-012): each has
@@ -393,6 +395,12 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
         .limit(1)
         .maybeSingle(),
     ]);
+    // The link to a cost comes from its own migration (R-11): own select and fallback, so
+    // `locationOptionId` survives a schema that has only the location link.
+    const costLinks = await allRows("voci collegate ai costi", (from, to) =>
+      db.from("budget_items").select("id, other_cost_id").order("id").range(from, to),
+    ).catch(swallow(missing, []));
+    for (const i of costLinks) otherCostLinks.set(i.id, i.other_cost_id);
     const [opts, items, est] = await Promise.all([
       allRows("costi delle location", (from, to) =>
         db
@@ -455,7 +463,7 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
       error instanceof ExportLoadError ? error.infra : classifyDbError(error),
     );
   }
-  return { options, budgetLinks, estimate };
+  return { options, budgetLinks, otherCostLinks, estimate };
 }
 
 /** Turns a "not migrated" failure of a paged read into `fallback`; rethrows anything else. */
@@ -681,6 +689,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     agreedCents: i.agreed_cents,
     deleted: i.deleted_at !== null,
     locationOptionId: costs.budgetLinks.get(i.id) ?? null,
+    otherCostId: costs.otherCostLinks.get(i.id) ?? null,
   }));
   const budgetPayments: Payment[] = payments.map((p) => ({
     id: p.id,

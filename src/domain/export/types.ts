@@ -60,7 +60,10 @@ export interface ExportLocationEstimate {
 }
 
 /** A budget item, with the location it was created from when there is one. */
-export type ExportBudgetItem = BudgetItem & { readonly locationOptionId?: string | null };
+export type ExportBudgetItem = BudgetItem & {
+  readonly locationOptionId?: string | null;
+  readonly otherCostId?: string | null;
+};
 
 /** A guest as the export carries it (deleted ones included, marked). Side is the stored letter. */
 export interface ExportGuest {
