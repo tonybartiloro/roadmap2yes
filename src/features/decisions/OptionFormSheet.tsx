@@ -614,7 +614,7 @@ export function OptionFormSheet({
                         live.items,
                         costContext ?? NO_CONTEXT,
                       );
-                      return liveTotalText(estimate, resolved.people);
+                      return liveTotalText(estimate, resolved.people?.main ?? null);
                     }}
                     renderTotal={(live) => (
                       <EstimateSummary

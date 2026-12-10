@@ -442,6 +442,7 @@ describe("CostsSection", () => {
 
 describe("liveTotalText (same content as the visible summary)", () => {
   const people = { adults: 80, children: 10, infants: 2 };
+  const noParty = { adults: 0, children: 0, infants: 0 };
   const none: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
   const hall = {
     id: ID_2,
@@ -452,7 +453,10 @@ describe("liveTotalText (same content as the visible summary)", () => {
     included: true,
   };
   const text = (prices: typeof none, items: (typeof hall)[], p: typeof people | null) =>
-    liveTotalText(estimate(prices, items, p), p).replaceAll(NBSP, " ");
+    liveTotalText(estimate(prices, none, items, p && { main: p, party: noParty }), p).replaceAll(
+      NBSP,
+      " ",
+    );
 
   it("complete: total, people and extras", () => {
     const prices = { ...none, adultCents: 9500 };
@@ -488,7 +492,10 @@ describe("liveTotalText (same content as the visible summary)", () => {
     };
     const prices = { ...none, adultCents: 9500 };
     const live = (p: typeof people | null) =>
-      liveTotalText(estimate(prices, [party], p), p).replaceAll(NBSP, " ");
+      liveTotalText(
+        estimate(prices, none, [party], p && { main: p, party: noParty }),
+        p,
+      ).replaceAll(NBSP, " ");
     expect(live(people)).toBe("Totale stimato € 9.750 per 92 persone");
     const zero = { adults: 0, children: 0, infants: 0 };
     expect(live(zero)).toBe(

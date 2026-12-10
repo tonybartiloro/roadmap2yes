@@ -112,7 +112,9 @@ export function computeEstimate(
   context: EstimateContext,
 ): Estimate {
   const { people } = resolvePeople(context.setting, context.counts, context.band);
-  return estimate(prices, items, people);
+  // No party prices read yet (T12 adds them): the estimate stays as it was.
+  const noParty: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+  return estimate(prices, noParty, items, people);
 }
 
 /** Live Budget items that come from a location (AC10-AC12). Old schema (no column) = no links. */

@@ -80,9 +80,9 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
   const [draft, setDraft] = useState<Draft>(
     toDraft(
       setting
-        ? manualPeople(setting)
+        ? manualPeople(setting).main
         : resolved.source === "manual" && resolved.people
-          ? resolved.people
+          ? resolved.people.main
           : { adults: 0, children: 0, infants: 0 },
     ),
   );

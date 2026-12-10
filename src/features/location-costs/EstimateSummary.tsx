@@ -20,6 +20,9 @@ import { CostBreakdown } from "./CostBreakdown";
 import { GuestCountDialog } from "./GuestCountDialog";
 import type { EstimateContext } from "./types";
 
+/** No party prices yet in the callers (T12/T13 add them): the estimate stays as it was. */
+const NO_PARTY_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+
 /** Who the dialogs speak about; the same three values everywhere the number can be changed. */
 export interface PeopleNames {
   partnerName: string;
@@ -45,8 +48,9 @@ export function computeFor(
   context: EstimateContext,
 ): Computed {
   const resolved = resolvePeople(context.setting, context.counts, context.band);
-  const people = context.writesReady ? resolved.people : { adults: 0, children: 0, infants: 0 };
-  return { estimate: estimateOf(prices, items, people), resolved };
+  const none = { adults: 0, children: 0, infants: 0 };
+  const people = context.writesReady ? resolved.people : { main: none, party: none };
+  return { estimate: estimateOf(prices, NO_PARTY_PRICES, items, people), resolved };
 }
 
 /** "per 92 persone · dalla lista invitati · Cambia" (or "Numero non disponibile · Cambia"). */
@@ -164,7 +168,7 @@ export function EstimateSummary({
         {extras ? <p className="tabular-nums">{extras}</p> : null}
         <CostBreakdown
           estimate={estimate}
-          people={legacy ? null : resolved.people}
+          people={legacy ? null : (resolved.people?.main ?? null)}
           source={resolved.source}
         />
       </>
