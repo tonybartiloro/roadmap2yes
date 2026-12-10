@@ -217,3 +217,4 @@ Note: pgTAP e unit li scrive lo sviluppatore. QA ne controlla i nomi contro AC10
 | 2026-12-10 | F2 round 1: `table_id` tolto sempre; Undo solo verso tavoli vivi; file `decisions/` in T12/T13; "Tavolo"/"Cambia posto" nascosti; T18 dorato congelato; casi di test aggiunti | DES-18..23, QA-1..10, PO-1..4 | architect |
 
 ## Outcome
+Prima del merge (2026-12-10). Consegnato: invitati solo al party (categoria, conteggi, RSVP, posti, prezzo party), due migrazioni additive (`20261210100000_party_only`, `20261210200000_party_prices`), nessun feature flag. Revisioni chiuse: code 5 round, security 2, qa pass, design approved. Test: pgTAP 3470, integrazione/accettazione 1300, e2e 584 (tutti i browser), unit 2581. PR aperta su `main`; il merge pubblica la produzione (Gate C). Dopo il merge: job `migrate`, controlli post-deploy del piano, data di produzione da registrare.
