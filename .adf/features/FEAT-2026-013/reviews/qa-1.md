@@ -41,3 +41,17 @@ Observation: the bring dialog says "per 92 persone" (infants included in the tex
 ## Step B re-run, 2026-12-10 (after aff5b51, 63603be, 5c15e63, a9e052a)
 
 E2E `other-costs.spec.ts` mobile + desktop 54/54 (new case: the number changes under an open "Porta" → `amount_changed` "L'importo è cambiato: ora è € 640…", no item, confirming again brings € 640; the "per 92 persone" assertion is now "per 90 persone"); degraded (step A + step B) 6/6; a11y (step A + B) 3/3; acceptance `other-costs.test.ts` 32/32. QA-3 closed (the refused "Porta" now refreshes the row to only "Prima contalo nel totale"); the "92 persone" observation is closed.
+
+## Run integrato, 2026-12-10 (HEAD 7a2b528, fresh build, no db reset)
+
+| Suite | Result |
+|---|---|
+| pgTAP `npx supabase test db` | 37 files ok, 1 FAIL: `other_costs.test.sql` ran 78 of 84 (see QA-4) |
+| `npm run test:integration` (integration + whole acceptance) | 62 files, 1379 passed, 2 skipped, 0 failed |
+| Full e2e, all servers (mobile, desktop, webkit-smoke, time, degraded, email-off, themes incl. the 12-theme axe pass) | 648 passed, 16 skipped (by design: mobile-only passes on desktop), 0 failed, 0 flaky (no retries needed) |
+
+| ID | Severity | Where | Result |
+|---|---|---|---|
+| QA-4 | low | T1 pgTAP `other_costs.test.sql:242` `select created_by from other_costs where name = 'Fotografo'` is not scoped to the test wedding: with `Fotografo` costs left in the local DB by the acceptance and e2e suites it returns more than one row ("more than one row returned by a subquery"), the script dies and 6 assertions do not run. Not a product defect. Fix: filter by `wedding_id` (or id). It passes on a freshly reset DB, which I did not do (designer is on the same DB); pgTAP of the other 37 files and `other_costs_budget_link.test.sql` pass | open, needs developer, then rerun after a `db:reset` |
+
+No flaky test in this run.
