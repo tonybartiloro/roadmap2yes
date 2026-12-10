@@ -900,6 +900,23 @@ describe("Esportazione dei costi stimati (FEAT-2026-013 T6) on the local stack",
     const old = await prepareExport(db, NOW);
     if (!old.ok) throw new Error(old.message);
     expect((JSON.parse(old.bundle.json) as { otherCosts: unknown[] }).otherCosts).toEqual([]);
+
+    // Any other error (including 42501) fails the export: costs are never dropped silently.
+    for (const code of ["42501", "XX000"]) {
+      const broken = { code, message: "boom" };
+      const failing = {
+        from: (table: string) =>
+          table === "other_costs"
+            ? {
+                select: () => ({
+                  order: () => ({ range: () => Promise.resolve({ data: null, error: broken }) }),
+                }),
+              }
+            : real.from(table as never),
+        rpc: real.rpc.bind(real),
+      } as unknown as typeof real;
+      expect((await prepareExport(failing, NOW)).ok).toBe(false);
+    }
   });
 });
 

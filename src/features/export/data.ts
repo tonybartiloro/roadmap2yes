@@ -314,7 +314,9 @@ export async function gatherGifts(
 export async function gatherOtherCosts(
   db: Db,
 ): Promise<Required<Pick<ExportInput, "otherCosts">>> {
-  const missing = (e: { code?: string }): boolean => !!e.code && GIFTS_UNAVAILABLE.has(e.code);
+  // Only "table missing": RLS gives an empty set, never 42501, so a denial here is a real fault
+  // that must not silently drop the costs from the only backup.
+  const missing = (e: { code?: string }): boolean => !!e.code && NOT_MIGRATED_CODES.has(e.code);
   try {
     const rows = await allRows("costi", (from, to) =>
       db
@@ -330,10 +332,7 @@ export async function gatherOtherCosts(
         id: r.id,
         name: r.name,
         categoryId: r.category_id,
-        kind: (r.kind === "per_person" || r.kind === "per_unit" ? r.kind : "one_off") as
-          | "per_person"
-          | "one_off"
-          | "per_unit",
+        kind: r.kind as NonNullable<ExportInput["otherCosts"]>[number]["kind"],
         amountCents: r.amount_cents,
         childAmountCents: r.child_amount_cents,
         quantity: r.quantity,
