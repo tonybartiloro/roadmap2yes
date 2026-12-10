@@ -561,7 +561,9 @@ export function parseGuestsCsv(
     hasHeader: header !== null,
     ignoredColumns: header
       ? header.some((name) => IGNORED_SET.has(name))
-      : dataRecords.some(({ record }) => [9, 10].some((i) => (record.cells[i] ?? "").trim() !== "")),
+      : dataRecords.some(({ record }) =>
+          [9, 10].some((i) => (record.cells[i] ?? "").trim() !== ""),
+        ),
     payloadBytes,
   };
 }

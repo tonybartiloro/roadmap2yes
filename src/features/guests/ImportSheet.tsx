@@ -67,7 +67,7 @@ export function ImportSheet({
   groups,
   guests,
   onStale,
-  partyReady = true,
+  partyReady = false,
 }: {
   /** `hasPartyColumn(level)`: below m3 an `invito` = party row is a preview error (ARC-6). */
   partyReady?: boolean;

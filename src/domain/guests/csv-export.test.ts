@@ -93,10 +93,7 @@ describe("guestsToCsv", () => {
       [],
       { a: "Sam", b: "sam" },
     );
-    expect(lines(csv).slice(1, 3)).toEqual([
-      "Uno;;adulto;A;;;;;tutto",
-      "Due;;adulto;B;;;;;tutto",
-    ]);
+    expect(lines(csv).slice(1, 3)).toEqual(["Uno;;adulto;A;;;;;tutto", "Due;;adulto;B;;;;;tutto"]);
   });
 
   it("a guest of a deleted group is written without a group", () => {
@@ -120,7 +117,9 @@ describe("guestsToCsv", () => {
       [],
       { a: null, b: null },
     );
-    expect(lines(csv)[1]).toBe(`'=Somma;;adulto;;;'+39 000 000 0001;;"Dice ""ciao""; poi\nva";tutto`);
+    expect(lines(csv)[1]).toBe(
+      `'=Somma;;adulto;;;'+39 000 000 0001;;"Dice ""ciao""; poi\nva";tutto`,
+    );
   });
 });
 
