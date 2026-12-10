@@ -2,7 +2,7 @@
 
 | Brief | Design | Size | Status |
 |---|---|---|---|
-| brief.md (approvato 2026-12-10, AC1-AC15, D1-D11) | design.md (finale F2) | M (limite superiore, due step) | draft (F2 round 1 chiuso) |
+| brief.md (approvato 2026-12-10, AC1-AC15, D1-D11) | design.md (finale F2) | M (limite superiore, due step) | approved (Gate B 2026-12-10) |
 
 ## Critical points
 | Area | Cosa cambia | Costo / rischio | Reversibile? |
@@ -193,9 +193,9 @@ Note: unit e pgTAP li scrive lo sviluppatore. QA aggiunge in F3 la tabella AC �
 | P3 | `itemLine` esportata, modello `other-costs` con stati propri; varianti in centesimi, testi della location invariati | architect | 2026-12-10 |
 | P4 | Persone e location solo con `has_permission(decisions, read)`; RLS di `location_estimates` invariata | architect | 2026-12-10 |
 | P5 | Due migrazioni, una per step, sonde indipendenti, `select` di export separate | architect | 2026-12-10 |
-| P6 | Schema vecchio: `otherCosts: []` come `giftItems` (il PO allinea AC15 dopo Gate B) | proposta (coordinatore, PO), da confermare a Gate B | 2026-12-10 |
-| P7 | Nome del costo nell'audit, come le descrizioni delle voci del Budget (QA-10) | proposta (coordinatore, PO), da confermare a Gate B | 2026-12-10 |
-| P8 | Costo in categoria eliminata: eliminare e ripristinare sì; ogni altro salvataggio, "Contalo nel totale" compreso, chiede prima la nuova categoria; "Porta nel Budget" sì, con la categoria scelta nella conferma (QA-9) | proposta (coordinatore), da confermare a Gate B | 2026-12-10 |
+| P6 | Schema vecchio: `otherCosts: []` come `giftItems` (il PO allinea AC15 dopo Gate B) | sviluppatore (Gate B) | 2026-12-10 |
+| P7 | Nome del costo nell'audit, come le descrizioni delle voci del Budget (QA-10) | sviluppatore (Gate B) | 2026-12-10 |
+| P8 | Costo in categoria eliminata: eliminare e ripristinare sì; ogni altro salvataggio, "Contalo nel totale" compreso, chiede prima la nuova categoria; "Porta nel Budget" sì, con la categoria scelta nella conferma (QA-9) | sviluppatore (Gate B) | 2026-12-10 |
 
 ## Change log
 | Data | Cambio | Perché | Approvato da |

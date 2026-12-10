@@ -120,3 +120,9 @@ Risposte alle domande dell'architetto (vista di prodotto, nessuna domanda allo s
 - PO-3 note: accettata — "N stime cambiate" conta solo le voci collegate a costi (T12).
 - PO-4 note: accettata — costo eliminato: testo senza link al costo (T12, e2e T14).
 - PO-5 note: accettata — e2e "l'altro elimina, io salvo" in T7.
+
+## Gate B — 2026-12-10
+- Lo sviluppatore approva architettura e punti critici, P6-P8 confermati ("Sì, approvo"); copre commit, push del branch, PR e correzioni CI (repo pubblico). AC15 allineato a P6 dal coordinatore (parola "vuoto", nessun cambio di sostanza). Aggiornamenti per step senza pause.
+
+## F3 — 2026-12-10
+- Step A: T1 ∥ T2 ∥ T7 (solo supporto di test) → T3 → T4 ∥ T5 ∥ T6 → T7 (test) → review.
