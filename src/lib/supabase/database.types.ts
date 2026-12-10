@@ -61,14 +61,14 @@ isOneToOne: false
                   ]
                 },"budget_items": {
                   Row: {
-                    "agreed_cents": number | null,"category_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string,"id": string,"location_option_id": string | null,"planned_cents": number,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "agreed_cents": number | null,"category_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string,"id": string,"location_option_id": string | null,"other_cost_id": string | null,"planned_cents": number,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agreed_cents"?: number | null,"category_id": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description": string,"id"?: string,"location_option_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "agreed_cents"?: number | null,"category_id": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description": string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "agreed_cents"?: number | null,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string,"id"?: string,"location_option_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "agreed_cents"?: number | null,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -76,6 +76,12 @@ isOneToOne: false
       columns: ["category_id","wedding_id"]
 isOneToOne: false
       referencedRelation: "budget_categories"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "budget_items_cost_fk"
+      columns: ["other_cost_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "other_costs"
       referencedColumns: ["id","wedding_id"]
     },{
       foreignKeyName: "budget_items_location_fk"

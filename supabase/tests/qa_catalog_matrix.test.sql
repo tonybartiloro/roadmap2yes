@@ -52,8 +52,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
     '{assigned_cents,default_key,name,sort_order,wedding_id}',
     '{assigned_cents,deleted_at,name,sort_order}', false),
   ('budget_items', 'wedding', '{}',
-    '{agreed_cents,category_id,description,location_option_id,planned_cents,status,wedding_id}',
-    '{agreed_cents,deleted_at,description,planned_cents,status}', false),   -- location_option_id: insert only (FEAT-2026-006)
+    '{agreed_cents,category_id,description,location_option_id,other_cost_id,planned_cents,status,wedding_id}',
+    '{agreed_cents,deleted_at,description,planned_cents,status}', false),   -- location_option_id, other_cost_id: insert only (FEAT-2026-006, 013)
   ('payments', 'wedding', '{}',
     '{amount_cents,due_date,item_id,kind,paid,paid_on,wedding_id}',
     '{amount_cents,deleted_at,due_date,kind,paid,paid_on}', false),
