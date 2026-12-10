@@ -104,7 +104,11 @@ export function TableAddPeople({
   async function seat(ids: readonly string[], partySkipped = 0) {
     if (ids.length === 0) {
       // Nobody to seat (all already at a table): say so and close, never a silent no-op.
-      toast("Nessuno aggiunto: sono rimasti dove erano.");
+      toast(
+        partySkipped > 0
+          ? `Nessuno aggiunto: sono rimasti dove erano; ${partySkipped} solo al party non ${partySkipped === 1 ? "ha" : "hanno"} posto.`
+          : "Nessuno aggiunto: sono rimasti dove erano.",
+      );
       onDone();
       return;
     }

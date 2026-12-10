@@ -604,6 +604,20 @@ describe("Sala without party-only people (R-10, AC6)", () => {
     expect(message(3)).toBe("Aggiunte 3 persone; 2 solo al party non hanno posto.");
   });
 
+  it("a mixed group with nobody left to seat still says how many have no seat", async () => {
+    await open(
+      "Aggiungi un gruppo intero",
+      [guest({ groupId: "gp", tableId: "t1" }), party({ groupId: "gp" }), party({ groupId: "gp" })],
+      [group] as never[],
+    );
+    await userEvent.selectOptions(screen.getByRole("combobox"), "gp");
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi il gruppo" }));
+    expect(bulk).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      "Nessuno aggiunto: sono rimasti dove erano; 2 solo al party non hanno posto.",
+    );
+  });
+
   it("the witnesses switch does not count party-only witnesses", async () => {
     const { WitnessesSwitch } = await import("./WitnessesSwitch");
     render(
