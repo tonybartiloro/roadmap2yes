@@ -126,3 +126,7 @@ Risposte alle domande dell'architetto (vista di prodotto, nessuna domanda allo s
 
 ## F3 — 2026-12-10
 - Step A: T1 ∥ T2 ∥ T7 (solo supporto di test) → T3 → T4 ∥ T5 ∥ T6 → T7 (test) → review.
+- Step A review: code-1 approvata al round 2 (REV-1..REV-11 chiusi). Proprietà estese da coordinatore: T5 su budget/[id]/page.tsx, scelte/[key]/page.tsx, decisions/components.test.tsx; T4 aggiunge other-costs/sheet-form.ts; `version` nello snapshot (T3) per update/delete.
+- QA step A: acceptance 18 + rls/grants 516 + old-client 29 verdi; e2e other-costs 36/36; difetti QA-1 (sonda HEAD vera su schema vecchio → T3) e QA-2 (aria-label della card → T5) in correzione.
+- AC13: il dialogo di conflitto esistente elenca i campi cambiati ("Importo € 2.800 / € 3.000"); il coordinatore lo accetta come lettura di AC13 (dialogo esistente, campi in testo), nessun cambio.
+- Step A chiuso — 2026-12-10: QA-1 (65e5f55) e QA-2 (41052f2) chiusi; e2e other-costs 36/36, degraded 27/27, a11y step A 2/2, acceptance 18/18, rls+grants 516/516, old-client 29/29; adf verify pass. Prossimo: step B (T8 ∥ T9 → T10 → T11 → T12; T13 dopo T8; T14 QA).
