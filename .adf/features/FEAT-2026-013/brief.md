@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "Procedi con R-11" — roadmap R-11, nata da "mi servirà anche inserire i costi che esulano dalla location, come fotografo ecc." ("probabilmente una sezione apposta") | — | M | in discussion (Gate A via roadmap R-11, approvata 2026-12-05; proposte D1-D11 da confermare) |
+| "Procedi con R-11" — roadmap R-11, nata da "mi servirà anche inserire i costi che esulano dalla location, come fotografo ecc." ("probabilmente una sezione apposta") | — | M | approved (Gate A via roadmap R-11; D1-D11 confermate 2026-12-10) |
 
 ## Goal
 Oggi solo la location ha costi calcolati (R-08/R-09/R-10); fotografo, musica, fiori, abiti sono voci "Previsto" scritte a mano nel Budget, senza calcolo né facoltativi. Con R-11 la coppia scrive in un posto i costi degli altri fornitori, con gli stessi tipi della location, e vede un **totale complessivo** (location + altri costi) sul proprio numero di persone; ogni costo si può portare nel Budget come la location.
@@ -64,20 +64,20 @@ Oggi solo la location ha costi calcolati (R-08/R-09/R-10); fotografo, musica, fi
 Tutte accettate, ARC-7 in parte (D11): dettaglio in `log.md → F1 round 1`.
 
 ## Decisions
-Proposte del product owner, applicate al brief: da confermare dallo sviluppatore.
+Confermate dallo sviluppatore il 2026-12-10 ("Sì, confermo").
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Dove vive la sezione | proposta: pagina "Costi stimati" in Budget, più un link dalla location scelta in Scelte (AC1); non nel menu (8 voci non stanno in 320 px), non nella Home. | — |
-| D2 | Candidati alternativi per lo stesso fornitore | proposta: Out, un costo per fornitore; eventuale voce di roadmap successiva. | — |
-| D3 | Totale senza location scelta | proposta: una riga per ogni candidata (AC8); con la location scelta, solo quella. | — |
-| D4 | Rapporto col Budget | proposta: "Porta nel Budget", "stima cambiata" e "Aggiorna il previsto" per singolo costo, solo per i contati, con le voci già nella categoria in conferma (AC11-AC12). | — |
-| D5 | Permessi e numero per le stime | proposta: costi nell'area `budget`; location e persone con `decisions/read` (senza: "Numero non disponibile"); "Cambia" il numero solo con `decisions/write`. | — |
-| D6 | Chi conta un costo "A persona" | proposta: come nella location, adulti e bambini "a tutto", non neonati né solo al party; per il resto "A quantità". | — |
-| D7 | Categoria e limiti | proposta: categoria del Budget obbligatoria; massimo 100 costi vivi; categoria eliminata → BR5 (non blocco dell'eliminazione). | — |
-| D8 | Totale incompleto o senza numero | proposta: nessuna cifra grande; motivo e parti note separate (AC10). | — |
-| D9 | Stime cambiate visibili dal Budget | proposta: sì, "N stime cambiate" in testo sulla riga-card (non una Novità). | — |
-| D10 | Esportazione | proposta: tutti i costi, eliminati con `deletedAt`; `schemaVersion` 1. | — |
-| D11 | Una o due PR | proposta: una PR in due step (A costi, totali, esportazione; B collegamento al Budget), come per R-10. Alternativa dell'architetto: due PR rilasciabili da sole. | — |
+| D1 | Dove vive la sezione | pagina "Costi stimati" in Budget, più un link dalla location scelta in Scelte (AC1); non nel menu (8 voci non stanno in 320 px), non nella Home. | 2026-12-10 |
+| D2 | Candidati alternativi per lo stesso fornitore | Out, un costo per fornitore; eventuale voce di roadmap successiva. | 2026-12-10 |
+| D3 | Totale senza location scelta | una riga per ogni candidata (AC8); con la location scelta, solo quella. | 2026-12-10 |
+| D4 | Rapporto col Budget | "Porta nel Budget", "stima cambiata" e "Aggiorna il previsto" per singolo costo, solo per i contati, con le voci già nella categoria in conferma (AC11-AC12). | 2026-12-10 |
+| D5 | Permessi e numero per le stime | costi nell'area `budget`; location e persone con `decisions/read` (senza: "Numero non disponibile"); "Cambia" il numero solo con `decisions/write`. | 2026-12-10 |
+| D6 | Chi conta un costo "A persona" | come nella location, adulti e bambini "a tutto", non neonati né solo al party; per il resto "A quantità". | 2026-12-10 |
+| D7 | Categoria e limiti | categoria del Budget obbligatoria; massimo 100 costi vivi; categoria eliminata → BR5 (non blocco dell'eliminazione). | 2026-12-10 |
+| D8 | Totale incompleto o senza numero | nessuna cifra grande; motivo e parti note separate (AC10). | 2026-12-10 |
+| D9 | Stime cambiate visibili dal Budget | sì, "N stime cambiate" in testo sulla riga-card (non una Novità). | 2026-12-10 |
+| D10 | Esportazione | tutti i costi, eliminati con `deletedAt`; `schemaVersion` 1. | 2026-12-10 |
+| D11 | Una o due PR | una PR in due step (A costi, totali, esportazione; B collegamento al Budget), come per R-10. Alternativa dell'architetto: due PR rilasciabili da sole. | 2026-12-10 |
 
 ## Open questions
-D1-D11 sono proposte: Gate A passa dalla roadmap, ma lo sviluppatore le conferma o corregge prima del piano.
+Nessuna: D1-D11 confermate il 2026-12-10.

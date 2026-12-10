@@ -53,3 +53,9 @@ Verdetto: fattibile nell'architettura attuale (tabella per riga + colonna sulle 
 - ARC-8 note: accettata — nessuna modifica (AC7-AC9 già coerenti).
 - ARC-9 note: accettata — riuso di parser e testi, non del componente; AC2 invariato.
 - Brief: 15 AC, D1-D11 proposte da confermare dallo sviluppatore.
+
+## Gate A (via roadmap R-11) — 2026-12-10
+- Lo sviluppatore conferma D1-D11 così come proposte ("Sì, confermo"); requisiti approvati tramite la roadmap. Size M (due step A/B in una PR).
+
+## F2 — 2026-12-10
+- Architect scrive plan.md; challenge di qa-engineer, designer (allinea design.md al brief: comandi visibili in sola lettura, il DB rifiuta, R-08 D14) e product-owner.
