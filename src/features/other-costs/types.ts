@@ -27,6 +27,34 @@ export interface CostInput {
   included: boolean;
 }
 
+/** A live Budget item that comes from a cost; the Budget's conflict dialog reads description and agreed. */
+export interface CostBudgetLink {
+  readonly id: string;
+  readonly version: number;
+  readonly status: "planned" | "agreed" | "cancelled";
+  readonly description: string;
+  readonly agreedCents: number | null;
+  readonly plannedCents: number;
+  readonly categoryId: string;
+  readonly otherCostId: string;
+}
+
+/** A live item already in a category (anti-duplicates list of the confirmation, PO-2). */
+export interface CategoryItem {
+  readonly id: string;
+  readonly description: string;
+  readonly status: "planned" | "agreed" | "cancelled";
+  readonly plannedCents: number;
+  readonly agreedCents: number | null;
+}
+
+/** What "Porta nel Budget" sends: the amount and the description are recomputed by the server. */
+export interface BringCostInput {
+  costId: string;
+  /** A LIVE category, chosen in the dialog (it can differ from the cost's own, P8). */
+  categoryId: string;
+}
+
 /**
  * Everything the page needs, plain JSON (no bigint: totals are computed where they are shown).
  * Without `decisions/read` (`canReadDecisions = false`) there is no context, no headcount and no
@@ -44,6 +72,10 @@ export interface CostsSnapshot {
   headcount: Headcount | null;
   /** Live options of the `location` decision (candidates, chosen, discarded); `[]` without permission. */
   locations: LinkedLocation[];
+  /** `costLinkReady`: the Budget has the link column (absent = false, "Porta nel Budget" disabled). */
+  costLinkReady?: boolean;
+  /** Live Budget items linked to a cost (absent = none). Empty without the column or `budget/read`. */
+  links?: CostBudgetLink[];
 }
 
 /** `ready = false`: the table is not there (old schema), the page says "non ancora disponibili". */
@@ -59,6 +91,6 @@ export type CostsSummary =
       state: GrandState;
       /** Bigint as a decimal string (plain JSON); `null` = no figure to show (D8). */
       totalCents: string | null;
-      /** Step B: linked items whose estimate changed. */
+      /** Linked "Previsto" items of counted costs whose amount changed (PO-3). */
       staleCount: number;
     };

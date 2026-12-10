@@ -1,7 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedDefaultCategories } from "@/features/budget/data";
 import { schemas } from "@/features/other-costs/schemas";
-import type { Db } from "@/features/other-costs/data";
+import {
+  bringCostToBudget,
+  loadCostLinks,
+  loadCostsSummary,
+  probeCostLinkReady,
+  type Db,
+} from "@/features/other-costs/data";
 import {
   anonClient,
   createUser,
@@ -25,6 +31,9 @@ vi.mock("next/cache", () => ({
 }));
 
 import {
+  bringCostToBudgetAction,
+  categoryItemsAction,
+  updatePlannedFromCostAction,
   createCostAction,
   deleteCostAction,
   restoreCostAction,
@@ -154,5 +163,206 @@ describe("other-costs server actions", () => {
       message: "Non puoi modificare i costi.",
     });
     expect(state.revalidate).toEqual([]);
+  });
+
+  describe("the link to the Budget (AC11, AC12, AC14)", () => {
+    const db = () => wedding.founderClient as Db;
+    const make = async (patch: Record<string, unknown> = {}) => {
+      const made = await createCostAction(cost(patch));
+      if (!made.ok) throw new Error(made.message);
+      return made.data;
+    };
+    const bring = (costId: string, cat: string = categoryId) =>
+      bringCostToBudgetAction({ costId, categoryId: cat });
+    const linkOf = async (costId: string) =>
+      (await loadCostLinks(db(), wedding.weddingId)).links.find((l) => l.otherCostId === costId);
+
+    it("brings a counted cost: amount and name from the server, a client amount is ignored, 23505 on the second", async () => {
+      const { id } = await make({ name: "Fiori", amountCents: 123_400 });
+      state.revalidate = [];
+      const r = await bringCostToBudgetAction({
+        costId: id,
+        categoryId,
+        plannedCents: 1,
+        description: "Altro",
+      });
+      expect(r).toMatchObject({ ok: true, data: { categoryId } });
+      expect(state.revalidate).toEqual(PATHS);
+      expect(await linkOf(id)).toMatchObject({
+        description: "Fiori",
+        status: "planned",
+        plannedCents: 123_400,
+        categoryId,
+      });
+      state.revalidate = [];
+      expect(await bring(id)).toMatchObject({
+        ok: false,
+        code: "already_linked",
+        message: "È già nel Budget.",
+      });
+      expect(state.revalidate).toEqual([]);
+    });
+
+    it("refuses what the calculation blocks: optional, no people, too large, deleted cost, deleted category", async () => {
+      const optional = await make({ included: false });
+      expect(await bring(optional.id)).toMatchObject({
+        ok: false,
+        code: "not_counted",
+        message: "Prima contalo nel totale",
+      });
+      const nobody = await make({ kind: "per_person" });
+      expect(await bring(nobody.id)).toMatchObject({ ok: false, code: "no_people" });
+      const gone = await make();
+      const del = await deleteCostAction({ id: gone.id, version: gone.version });
+      expect(del.ok).toBe(true);
+      expect(await bring(gone.id)).toMatchObject({ ok: false, code: "cost_not_countable" });
+      expect(await bring(UUID)).toMatchObject({ ok: false, code: "cost_not_countable" });
+      const cat = await db()
+        .from("budget_categories")
+        .insert({ wedding_id: wedding.weddingId, name: "Da togliere", sort_order: 99 })
+        .select("id")
+        .single();
+      const { id } = await make();
+      await db()
+        .from("budget_categories")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", cat.data?.id ?? "");
+      expect(await bring(id, cat.data?.id ?? "")).toMatchObject({
+        ok: false,
+        code: "category_deleted",
+      });
+      expect(await linkOf(id)).toBeUndefined();
+    });
+
+    it("the Budget's conflict and not_planned: 'Aggiorna il previsto' follows the cost only while planned (AC12)", async () => {
+      const made = await make({ amountCents: 10_000 });
+      const brought = await bring(made.id);
+      if (!brought.ok) throw new Error(brought.message);
+      const item = brought.data;
+      const upd = await updateCostAction({ ...cost({ amountCents: 20_000 }), ...made });
+      if (!upd.ok) throw new Error(upd.message);
+      const summary = await loadCostsSummary(db());
+      expect(summary).toMatchObject({ status: "ready", staleCount: 1 });
+      state.revalidate = [];
+      const stale = await updatePlannedFromCostAction({
+        itemId: item.itemId,
+        version: item.version + 1,
+        plannedCents: 20_000,
+      });
+      expect(stale).toMatchObject({ ok: false, code: "conflict" });
+      expect(state.revalidate).toEqual([]);
+      const ok = await updatePlannedFromCostAction({
+        itemId: item.itemId,
+        version: item.version,
+        plannedCents: 20_000,
+      });
+      expect(ok).toMatchObject({ ok: true });
+      expect(state.revalidate).toEqual(PATHS);
+      expect(await loadCostsSummary(db())).toMatchObject({ staleCount: 0 });
+      // "Concordato": no longer follows the cost, no notice
+      const patched = await db()
+        .from("budget_items")
+        .update({ status: "agreed", agreed_cents: 15_000 })
+        .eq("id", item.itemId)
+        .select("version")
+        .single();
+      await updateCostAction({
+        ...cost({ amountCents: 30_000 }),
+        id: made.id,
+        version: upd.data.version,
+      });
+      expect(await loadCostsSummary(db())).toMatchObject({ staleCount: 0 });
+      expect(
+        await updatePlannedFromCostAction({
+          itemId: item.itemId,
+          version: patched.data?.version ?? 0,
+          plannedCents: 30_000,
+        }),
+      ).toMatchObject({ ok: false, code: "not_planned" });
+    });
+
+    it("a plain item (not from a cost) is not_planned; malformed input is rejected; no session", async () => {
+      const plain = await db()
+        .from("budget_items")
+        .insert({
+          wedding_id: wedding.weddingId,
+          category_id: categoryId,
+          description: "Libero",
+          status: "planned",
+          planned_cents: 100,
+        })
+        .select("id, version")
+        .single();
+      expect(
+        await updatePlannedFromCostAction({
+          itemId: plain.data?.id,
+          version: plain.data?.version,
+          plannedCents: 5,
+        }),
+      ).toMatchObject({ ok: false, code: "not_planned" });
+      state.revalidate = [];
+      for (const bad of [
+        await bringCostToBudgetAction({ costId: "nope", categoryId }),
+        await bringCostToBudgetAction({ costId: UUID }),
+        await updatePlannedFromCostAction({ itemId: UUID, version: 1, plannedCents: -1 }),
+        await categoryItemsAction({ categoryId: "x" }),
+      ]) {
+        expect(bad).toMatchObject({ ok: false, code: "invalid" });
+      }
+      state.client = anonClient();
+      for (const r of [
+        await bringCostToBudgetAction({ costId: UUID, categoryId }),
+        await updatePlannedFromCostAction({ itemId: UUID, version: 1, plannedCents: 1 }),
+        await categoryItemsAction({ categoryId }),
+      ]) {
+        expect(r).toMatchObject({ ok: false, code: "session" });
+      }
+      expect(state.revalidate).toEqual([]);
+    });
+
+    it("family cannot bring a cost; the items of the chosen category are listed (PO-2)", async () => {
+      const { id } = await make();
+      state.client = family;
+      state.revalidate = [];
+      expect(await bring(id)).toMatchObject({ ok: false });
+      expect(state.revalidate).toEqual([]);
+      state.client = wedding.founderClient;
+      const listed = await categoryItemsAction({ categoryId });
+      expect(listed.ok).toBe(true);
+      if (listed.ok) {
+        expect(listed.data.items.map((i) => i.description)).toContain("Libero");
+      }
+      expect(state.revalidate).toEqual([]);
+    });
+
+    it("old schema: no column means not ready and 'no_schema'; another error is an error, not false", async () => {
+      const failing = (code: string) =>
+        new Proxy(db(), {
+          get(target, prop) {
+            if (prop !== "from") return Reflect.get(target, prop);
+            return (t: string) => {
+              if (t !== "budget_items") return target.from(t as "weddings");
+              const chain: unknown = new Proxy(() => undefined, {
+                get: (_t, p) =>
+                  p === "then"
+                    ? (res: (v: unknown) => void) =>
+                        res({ data: null, error: { message: "x", code } })
+                    : chain,
+                apply: () => chain,
+              });
+              return chain;
+            };
+          },
+        }) as Db;
+      expect(await probeCostLinkReady(failing("42703"))).toBe(false);
+      await expect(probeCostLinkReady(failing("XX000"))).rejects.toThrow();
+      expect(await probeCostLinkReady(db())).toBe(true);
+      const { id } = await make();
+      expect(await bringCostToBudget(failing("42703"), { costId: id, categoryId })).toMatchObject({
+        ok: false,
+        code: "no_schema",
+        message: "Per ora non si può portare nel Budget.",
+      });
+    });
   });
 });

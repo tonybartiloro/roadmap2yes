@@ -49,4 +49,8 @@ export const schemas = {
   update: cost.and(z.object(idVersion)),
   remove: z.object(idVersion),
   restore: z.object(idVersion),
+  /** No amount, no description: the server recomputes both (BR4, P2). */
+  bring: z.object({ costId: uuid, categoryId: uuid }),
+  updatePlanned: z.object({ itemId: uuid, version: z.number().int().min(1), plannedCents: cents }),
+  categoryItems: z.object({ categoryId: uuid }),
 };

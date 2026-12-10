@@ -1,3 +1,6 @@
+import { canBringCost, COST_BRING_BLOCK_TEXT, costLine } from "@/domain/other-costs";
+import { updateItemPlanned } from "@/features/budget/data";
+import { mapDbError as mapBudgetError } from "@/features/budget/model";
 import { conflictResult, GENERIC_ERROR } from "@/features/guests/data";
 import type { Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
@@ -6,7 +9,8 @@ import {
   VersionedUpdateError,
   type VersionedPatch,
 } from "@/lib/supabase/versioned-update";
-import type { ActionResult, CostInput, Db, VersionedResult } from "./types";
+import { costFromRow, loadHeadcount, probeCostLinkReady } from "./reads";
+import type { ActionResult, BringCostInput, CostInput, Db, VersionedResult } from "./types";
 
 /**
  * Writes of the estimated costs (FEAT-2026-013). USER'S client only (RLS and the guard decide);
@@ -14,7 +18,14 @@ import type { ActionResult, CostInput, Db, VersionedResult } from "./types";
  * Italian texts by SQLSTATE or by the exact business code the guard raises as the message; no
  * database text and no cost name is ever returned.
  */
-export { loadCostsPage, loadCostsSummary, probeCostsReady } from "./reads";
+export {
+  loadCategoryItems,
+  loadCostLinks,
+  loadCostsPage,
+  loadCostsSummary,
+  probeCostLinkReady,
+  probeCostsReady,
+} from "./reads";
 export type { Db } from "./types";
 
 export const COST_MESSAGES = {
@@ -148,6 +159,124 @@ export function updateCost(
 export function deleteCost(db: Db, userId: string, input: { id: string; version: number }) {
   const patch = { deleted_at: new Date().toISOString() };
   return versioned(db, userId, input.id, input.version, patch, { delete: true });
+}
+
+const BUDGET_DENIED = "Non puoi modificare il Budget.";
+const GENERIC_BRING = "Non è stato possibile portarlo nel Budget. Riprova.";
+
+/** Errors of the Budget side of the link: its own codes first, then the Budget's mapping. */
+function bringFailure(error: DbError, generic = GENERIC_BRING): ActionResult<never> {
+  const kind = classifyDbError(error);
+  if (kind) return mapCostError(error);
+  if (error?.code === "23505") return fail("already_linked", "È già nel Budget.");
+  if (error?.code === "42501") return fail("forbidden", BUDGET_DENIED);
+  const message = (error?.message ?? "").trim();
+  if (message === "cost_not_countable") {
+    return fail("cost_not_countable", COST_BRING_BLOCK_TEXT.not_counted);
+  }
+  if (message === "category_deleted") {
+    return fail("category_deleted", COST_MESSAGES.category_deleted);
+  }
+  const mapped = mapBudgetError(error);
+  return mapped.code === "unknown" || mapped.code === "invalid_amount"
+    ? fail(mapped.code, generic)
+    : fail(mapped.code, mapped.message);
+}
+
+/**
+ * "Porta nel Budget": one new "Previsto" item described "{nome}" for the CHOSEN live category. The
+ * server recomputes the amount from its own reads (cost, people): the client sends no amount, and
+ * what `canBringCost` refuses is refused (never brought as 0). The database has the last word: one
+ * live item per cost (23505 = already linked) and only a counted, live cost (`cost_not_countable`).
+ */
+export async function bringCostToBudget(
+  db: Db,
+  input: BringCostInput,
+): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
+  try {
+    const writesReady = await probeCostLinkReady(db);
+    const found = await db
+      .from("other_costs")
+      .select(
+        "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, wedding_id, deleted_at",
+      )
+      .eq("id", input.costId)
+      .maybeSingle();
+    if (found.error) return bringFailure(found.error);
+    if (!found.data || found.data.deleted_at)
+      return bringFailure({ message: "cost_not_countable" });
+    const cost = costFromRow(found.data);
+    const weddingId = found.data.wedding_id;
+    const headcount = await loadHeadcount(db, weddingId);
+    const result = costLine(cost, headcount);
+    const allowed = canBringCost(cost, result, writesReady);
+    if (!allowed.ok) return fail(allowed.reason, COST_BRING_BLOCK_TEXT[allowed.reason]);
+
+    const category = await db
+      .from("budget_categories")
+      .select("id")
+      .eq("id", input.categoryId)
+      .eq("wedding_id", weddingId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (category.error) return bringFailure(category.error);
+    if (!category.data) return fail("category_deleted", COST_MESSAGES.category_deleted);
+
+    const inserted = await db
+      .from("budget_items")
+      .insert({
+        wedding_id: weddingId,
+        category_id: category.data.id,
+        description: cost.name,
+        status: "planned",
+        planned_cents: Number(result.line?.cents ?? 0n),
+        other_cost_id: cost.id,
+      })
+      .select("id, version")
+      .single();
+    if (inserted.error) return bringFailure(inserted.error);
+    return {
+      ok: true,
+      data: {
+        itemId: inserted.data.id,
+        categoryId: category.data.id,
+        version: inserted.data.version,
+      },
+    };
+  } catch (e) {
+    return bringFailure((e instanceof Error && e.cause ? e.cause : e) as DbError);
+  }
+}
+
+/**
+ * "Aggiorna il previsto": only a live, linked item still "Previsto" follows the cost, through the
+ * Budget's own `updateItemPlanned` (one contract: a stale version is the Budget's conflict, DES-19).
+ */
+export async function updatePlannedFromCost(
+  db: Db,
+  userId: string,
+  input: { itemId: string; version: number; plannedCents: number },
+): Promise<VersionedResult> {
+  try {
+    const current = await db
+      .from("budget_items")
+      .select("status, other_cost_id, deleted_at")
+      .eq("id", input.itemId)
+      .maybeSingle();
+    if (current.error) return bringFailure(current.error, GENERIC_ERROR);
+    if (!current.data || current.data.deleted_at) {
+      return fail("not_found", "Questo elemento non c'è più. Ho ricaricato la pagina.");
+    }
+    if (!current.data.other_cost_id || current.data.status !== "planned") {
+      return fail(
+        "not_planned",
+        "Questa voce non è più «Previsto»: il previsto non si aggiorna dalla stima.",
+      );
+    }
+    return await updateItemPlanned(db, userId, input);
+  } catch (e) {
+    return bringFailure((e instanceof Error && e.cause ? e.cause : e) as DbError, GENERIC_ERROR);
+  }
 }
 
 /** "Annulla": at the 100th live cost the guard refuses it (`too_many_costs`). */

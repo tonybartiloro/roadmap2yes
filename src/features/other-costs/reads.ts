@@ -2,9 +2,12 @@ import {
   costItemsFromJson,
   resolvePeople,
   type CostKind,
+  type Headcount,
   type PartyPrices,
 } from "@/domain/location-costs";
 import {
+  costLine,
+  costLinkState,
   grandTotal,
   otherCostsTotal,
   type GrandTotal,
@@ -19,7 +22,14 @@ import {
 import type { LinkedLocation } from "@/features/location-costs/types";
 import type { Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import type { CostRecord, CostsPage, CostsSnapshot, CostsSummary } from "./types";
+import type {
+  CategoryItem,
+  CostBudgetLink,
+  CostRecord,
+  CostsPage,
+  CostsSnapshot,
+  CostsSummary,
+} from "./types";
 
 /**
  * Reads of the estimated costs (FEAT-2026-013). They import nothing from the Budget (the Budget
@@ -68,6 +78,92 @@ export function costFromRow(r: CostRow): CostRecord {
     quantity: r.quantity,
     included: r.included,
   };
+}
+
+/** Column missing: the link migration (step B) is not applied. */
+const COLUMN_MISSING = "42703";
+
+/**
+ * `costLinkReady`: does `budget_items` have `other_cost_id`? ONLY "column missing" means no; any other
+ * error is a loading error, never a silent `false`.
+ */
+export async function probeCostLinkReady(db: Db): Promise<boolean> {
+  const res = await db.from("budget_items").select("other_cost_id").limit(1);
+  if (!res.error) return true;
+  if (res.error.code === COLUMN_MISSING) return false;
+  throw new OtherCostsLoadError("Costi: sonda collegamento", res.error);
+}
+
+/** Live Budget items that come from a cost; no column = `ready: false` and no links. */
+export async function loadCostLinks(
+  db: Db,
+  weddingId: string,
+): Promise<{ ready: boolean; links: CostBudgetLink[] }> {
+  const res = await db
+    .from("budget_items")
+    .select(
+      "id, version, status, description, planned_cents, agreed_cents, category_id, other_cost_id",
+    )
+    .eq("wedding_id", weddingId)
+    .is("deleted_at", null)
+    .not("other_cost_id", "is", null);
+  if (res.error) {
+    if (res.error.code === COLUMN_MISSING) return { ready: false, links: [] };
+    throw new OtherCostsLoadError("Costi: collegamenti", res.error);
+  }
+  const links = res.data.flatMap((r) =>
+    r.other_cost_id
+      ? [
+          {
+            id: r.id,
+            version: r.version,
+            status: r.status === "agreed" || r.status === "cancelled" ? r.status : "planned",
+            description: r.description,
+            plannedCents: r.planned_cents,
+            agreedCents: r.agreed_cents,
+            categoryId: r.category_id,
+            otherCostId: r.other_cost_id,
+          } satisfies CostBudgetLink,
+        ]
+      : [],
+  );
+  return { ready: true, links };
+}
+
+/** Live items already in a category, oldest first: the anti-duplicates list of the confirmation (PO-2). */
+export async function loadCategoryItems(db: Db, categoryId: string): Promise<CategoryItem[]> {
+  const res = await db
+    .from("budget_items")
+    .select("id, description, status, planned_cents, agreed_cents")
+    .eq("category_id", categoryId)
+    .is("deleted_at", null)
+    .order("created_at")
+    .order("id");
+  if (res.error) throw new OtherCostsLoadError("Costi: voci della categoria", res.error);
+  return res.data.map((r) => ({
+    id: r.id,
+    description: r.description,
+    status: r.status === "agreed" || r.status === "cancelled" ? r.status : "planned",
+    plannedCents: r.planned_cents,
+    agreedCents: r.agreed_cents,
+  }));
+}
+
+/** The amount a counted cost would put in the Budget; `null` for no people or no number (never 0, D8). */
+export function costAmountCents(cost: CostRecord, headcount: Headcount | null): bigint | null {
+  const result = costLine(cost, headcount);
+  return result.state === "complete" && result.line ? result.line.cents : null;
+}
+
+/** Linked "Previsto" items of counted costs whose amount changed (PO-3); a deleted cost is not in the page. */
+export function staleCountOf(page: CostsSnapshot): number {
+  const byId = new Map(page.costs.map((c) => [c.id, c]));
+  return (page.links ?? []).filter((item) => {
+    const cost = byId.get(item.otherCostId);
+    if (!cost) return false;
+    const amount = costAmountCents(cost, page.headcount);
+    return costLinkState(item, { included: cost.included, deletedAt: null }, amount) === "stale";
+  }).length;
 }
 
 async function weddingIdOf(db: Db): Promise<string> {
@@ -148,7 +244,7 @@ async function loadLocations(db: Db, partyReady: boolean): Promise<LinkedLocatio
  */
 export async function loadCostsPage(db: Db): Promise<CostsPage> {
   const weddingId = await weddingIdOf(db);
-  const [costs, categories, canRead] = await Promise.all([
+  const [costs, categories, canRead, link] = await Promise.all([
     db
       .from("other_costs")
       .select(COST_COLUMNS)
@@ -160,6 +256,7 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
       throw new OtherCostsLoadError("Costi: categorie", e instanceof Error ? (e.cause ?? e) : e);
     }),
     canReadDecisions(db, weddingId),
+    loadCostLinks(db, weddingId),
   ]);
   if (costs.error) {
     if (costs.error.code && TABLE_MISSING.has(costs.error.code)) return { ready: false };
@@ -172,6 +269,8 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
     context: null,
     headcount: null,
     locations: [],
+    costLinkReady: link.ready,
+    links: link.links,
   };
   if (!canRead) return { ready: true, ...snapshot };
   try {
@@ -186,6 +285,13 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
       e instanceof Error ? (e.cause ?? e) : e,
     );
   }
+}
+
+/** The people the estimates use; `null` without `decisions/read` (never a fallback, D5). */
+export async function loadHeadcount(db: Db, weddingId: string): Promise<Headcount | null> {
+  if (!(await canReadDecisions(db, weddingId))) return null;
+  const context = await loadEstimateContext(db, weddingId);
+  return resolvePeople(context.setting, context.counts, context.band).people;
 }
 
 /** The chosen location as the total wants it: none, denied (no `decisions/read`) or chosen with its estimate. */
@@ -233,7 +339,7 @@ export async function loadCostsSummary(db: Db): Promise<CostsSummary> {
       count: page.costs.length,
       state: gt.state,
       totalCents: gt.total === null ? null : gt.total.toString(),
-      staleCount: 0,
+      staleCount: staleCountOf(page),
     };
   } catch {
     return { status: "error" };

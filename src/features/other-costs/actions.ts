@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
 import type { Db } from "./data";
 import { schemas } from "./schemas";
-import type { ActionResult, VersionedResult } from "./types";
+import type { ActionResult, CategoryItem, VersionedResult } from "./types";
 
 /**
  * Server actions of the estimated costs. Each one: shape check, session from the cookies (never a
@@ -59,6 +59,42 @@ export async function deleteCostAction(input: unknown): Promise<VersionedResult>
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await data.deleteCost(ctx.db, ctx.userId, parsed.data));
+}
+
+export async function bringCostToBudgetAction(
+  input: unknown,
+): Promise<ActionResult<{ itemId: string; categoryId: string; version: number }>> {
+  const parsed = schemas.bring.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.bringCostToBudget(ctx.db, parsed.data));
+}
+
+export async function updatePlannedFromCostAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.updatePlanned.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.updatePlannedFromCost(ctx.db, ctx.userId, parsed.data));
+}
+
+/** Read for the confirmation: the items already in the category chosen in the dialog (PO-2). Revalidates nothing. */
+export async function categoryItemsAction(
+  input: unknown,
+): Promise<ActionResult<{ items: CategoryItem[] }>> {
+  const parsed = schemas.categoryItems.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  try {
+    return {
+      ok: true,
+      data: { items: await data.loadCategoryItems(ctx.db, parsed.data.categoryId) },
+    };
+  } catch {
+    return { ok: false, code: "unknown", message: "Non riesco a leggere le voci. Riprova." };
+  }
 }
 
 export async function restoreCostAction(input: unknown): Promise<VersionedResult> {
