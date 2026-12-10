@@ -58,6 +58,7 @@ import {
   type RsvpSnapshot,
 } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { FamilySheet } from "./FamilySheet";
 import { FilterChips, FiltersSheet } from "./FiltersSheet";
@@ -759,7 +760,7 @@ export function GuestsScreen({
                 tables={tables}
                 guests={live}
                 canWrite={canWriteTables}
-                ready={(snapshot.schemaLevel ?? "m2") === "m2"}
+                ready={hasSpouseColumns(snapshot.schemaLevel ?? "m2")}
                 onOpen={(table) => setSheet({ kind: "table", table })}
                 onCreate={() => setSheet({ kind: "table", table: null, fromRoom: true })}
                 focusRequest={focusRequest}
@@ -949,7 +950,7 @@ export function GuestsScreen({
               />
             ) : undefined
           }
-          {...(canWriteTables && (snapshot.schemaLevel ?? "m2") === "m2"
+          {...(canWriteTables && hasSpouseColumns(snapshot.schemaLevel ?? "m2")
             ? { onMove: (table: TableView) => startMove(table.id) }
             : {})}
           onTableSaved={(id) => {

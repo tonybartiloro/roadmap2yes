@@ -668,7 +668,7 @@ describe("seats and witnesses", () => {
       (await snap()).tables.map((x) => x.id).sort(),
     );
 
-    expect(await detectSchemaLevel(dbA())).toBe("m2");
+    expect(await detectSchemaLevel(dbA())).toBe("m3");
     expect(await detectSchemaLevel(m1)).toBe("m1");
     expect(await detectSchemaLevel(r03)).toBe("r03");
 

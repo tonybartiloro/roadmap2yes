@@ -290,7 +290,7 @@ describe("the room: position actions (AC4-AC11, BR4, BR9, P10)", () => {
 
   it("the load reports the schema level and the new fields of a new wedding", async () => {
     const s = await snap();
-    expect(s.schemaLevel).toBe("m2");
+    expect(s.schemaLevel).toBe("m3");
     const party = s.tables.find((t) => t.spouses)!;
     expect(party).toMatchObject({
       name: "Tavolo degli sposi",
