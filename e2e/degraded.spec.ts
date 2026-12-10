@@ -659,6 +659,81 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
   });
 });
 
+// FEAT-2026-013 step B (QA T14): migration A only (no `budget_items.other_cost_id`, proxy mode `costLink`): the cost rows
+// have no working "Porta nel Budget" (disabled, with the reason), nothing is written with the new column, and the
+// export has both: the costs (from A) and `otherCostId: null` on every item.
+test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
+  async function stack() {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    return { backend: stackEnv().url, loginAs, uniqueIp, seed };
+  }
+
+  test("AC11: 'Porta nel Budget' is disabled with the reason, a click opens nothing and no write names other_cost_id", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, costLink: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      await seed.setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+      const foto = await seed.budgetCategoryId(w, "foto-video");
+      const id = await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/budget/costi");
+      await page.waitForLoadState("networkidle");
+      const rowOf = page.getByTestId(`cost-${id}`);
+      const bring = rowOf.getByRole("button", { name: "Porta nel Budget" });
+      await expect(bring).toHaveAttribute("aria-disabled", "true");
+      await expect(rowOf).toContainText("Per ora non si può portare nel Budget.");
+      await bring.click({ force: true });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(proxy.newColumnWrites()).toBe(0);
+      expect(
+        (await (await import("./support/fixtures")).serviceClient().from("budget_items").select("id").eq("other_cost_id", id)).data,
+      ).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("AC15: the export has the cost and every item with otherCostId null", async ({ page }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, costLink: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      const foto = await seed.budgetCategoryId(w, "foto-video");
+      await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+      await w.wedding.founderClient.from("budget_items").insert({
+        wedding_id: w.weddingId,
+        category_id: foto,
+        description: "Album",
+        planned_cents: 1000,
+      });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/altro/esporta");
+      const waiting = page.waitForEvent("download");
+      await page.getByTestId("export-json").click();
+      const file = await waiting;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+        schemaVersion: number;
+        otherCosts: { name: string }[];
+        budget: { items: { description: string; otherCostId: string | null }[] };
+      };
+      expect(doc.schemaVersion).toBe(1);
+      expect(doc.otherCosts.map((c) => c.name)).toEqual(["Fotografo"]);
+      expect(doc.budget.items.length).toBeGreaterThan(0);
+      for (const item of doc.budget.items) expect(item.otherCostId).toBeNull();
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
 // FEAT-2026-010 QA-3, P7: the new code on the schema before M1 (`r03`, proxy mode `sala`) and before M2
 // (`m1`, mode `sposi`, the window in which M2 failed). Invitati, the Elenco of the tables, Presenze, Esporta
 // and Scelte keep working, the Sala says it is not ready, no new column or RPC is ever sent.

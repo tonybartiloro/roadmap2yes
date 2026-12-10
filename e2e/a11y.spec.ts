@@ -1026,3 +1026,53 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
   });
 });
+
+test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", () => {
+  test("the 'Porta nel Budget' dialog, the linked row, the changed-estimate notice and its confirmation have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, budgetCents: 2_000_000 });
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    const fiori = await budgetCategoryId(w, "fiori-allestimento");
+    const cost = await addOtherCost(w, { name: "Bomboniere", categoryId: fiori, kind: "per_person", amountCents: 600, childAmountCents: 400 });
+    await w.wedding.founderClient.from("budget_items").insert({
+      wedding_id: w.weddingId,
+      category_id: fiori,
+      description: "Centrotavola",
+      planned_cents: 30_000,
+    });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    await page.goto("/budget/costi");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Porta nel Budget" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-existing")).toBeVisible();
+    await settled(); // the dialog with the category's items
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(page.getByTestId(`cost-${cost}`).getByTestId("budget-link")).toContainText("È nel Budget");
+    await settled(); // the linked row
+
+    await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
+    await page.reload();
+    await expect(page.getByTestId("cost-changed")).toBeVisible();
+    await settled(); // "La stima è cambiata"
+    await page.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toBeVisible();
+    await settled(); // the confirmation
+    await page.keyboard.press("Escape");
+
+    await page.goto(`/budget/${fiori}`);
+    await expect(page.getByText("La stima è cambiata").first()).toBeVisible();
+    await settled(); // the Budget side of the notice
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+  });
+});

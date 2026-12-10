@@ -21,3 +21,19 @@ AC coverage: see `qa-plan.md` (AC1-AC10, AC13, AC14, AC15 and BR5, step A part, 
 | QA-2 | serious | T5: `CostsLink` aria-label did not contain the visible subtitle (axe `label-content-name-mismatch`) | Closed: a11y "the Budget card…" passes |
 
 Open observations (no action required): the conflict dialog lists only the changed field (AC13 example wording shows the whole line); `/budget/<non-uuid>` answers 200 with the not-found view (streaming), `/budget/costi/x` answers 404.
+
+## Step B run, 2026-12-10 (T14; build with T12 8c450df)
+
+| Suite | Result |
+|---|---|
+| Acceptance `other-costs.test.ts` (step A + B) | 32/32 (one step A test fixed: it deleted a random row, not a live one) |
+| Acceptance `old-client.contract` | 31/31; `rls-api` + `grants` 516/516 |
+| E2E `other-costs.spec.ts` mobile + desktop | 50/52 |
+| E2E degraded "migration A only" | 2/2 |
+| E2E a11y step B (mobile) | 1/1 |
+
+| ID | Severity | Where | Result |
+|---|---|---|---|
+| QA-3 | medium | T11: after 'Porta' is refused with `cost_not_countable` (cost made optional by the partner meanwhile) the dialog shows the reason but the page is not refreshed: the row keeps a working "Porta nel Budget" even after the dialog is closed (still there 3 s later). Test: "'Porta' on a cost that stopped counting meanwhile" (2 failures) | open |
+
+Observation: the bring dialog says "per 92 persone" (infants included in the text) while the amount counts adults and children only (80 × € 6 + 10 × € 4 = € 520); same wording as the location.
