@@ -168,7 +168,7 @@ export function CategoryDetail({
     const cents = cost.cents === null ? null : BigInt(cost.cents);
     const state = costLinkState(
       item,
-      { included: cost.included, deletedAt: cost.deleted ? "x" : null },
+      { included: cost.included, deletedAt: cost.deletedAt },
       cents,
     );
     const note = costLinkNote(state);
@@ -178,7 +178,8 @@ export function CategoryDetail({
           <CostChangedHint item={item} cents={cents} partnerName={snapshot.partnerName} />
         ) : null}
         {note ? (
-          <p className="text-muted-foreground text-sm" data-testid="cost-link-note">
+          // Same as the location's state text: a polite status, read with the item.
+          <p role="status" className="text-muted-foreground text-sm" data-testid="cost-link-note">
             {note}
           </p>
         ) : null}

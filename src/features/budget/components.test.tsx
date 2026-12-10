@@ -986,7 +986,7 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
     version: 5,
     otherCostId: COST_ID,
   };
-  const cost = { id: COST_ID, name: "Fotografo", included: true, deleted: false, cents: "250000" };
+  const cost = { id: COST_ID, name: "Fotografo", included: true, deletedAt: null, cents: "250000" };
   const page = (over: Partial<BudgetSnapshot> = {}, item: ItemView = costItem) => (
     <CategoryDetail
       snapshot={snapshot({ items: [item], linkedCosts: [cost], ...over })}
@@ -1025,7 +1025,7 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
   });
 
   it("cost deleted: the text, no link and no 'Aggiorna il previsto'", () => {
-    render(page({ linkedCosts: [{ ...cost, deleted: true }] }));
+    render(page({ linkedCosts: [{ ...cost, deletedAt: "2026-12-01T10:00:00Z" }] }));
     expect(screen.getByText("Il costo collegato è stato eliminato")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();

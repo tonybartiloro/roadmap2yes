@@ -160,6 +160,9 @@ export async function loadBudget(
  * costs are read too (the notice says so); one not found counts as deleted. Isolated like the
  * card: a failed read gives `undefined` (the items show without a notice), never an error.
  */
+/** `deletedAt` of a cost that is not found at all (hard-deleted or unreadable): treated as deleted. */
+const GONE = new Date(0).toISOString();
+
 async function loadLinkedCosts(
   db: Db,
   weddingId: string,
@@ -178,13 +181,13 @@ async function loadLinkedCosts(
     const byId = new Map(rows.data.map((r) => [r.id, r]));
     return costIds.map((id) => {
       const row = byId.get(id);
-      if (!row) return { id, name: "", included: false, deleted: true, cents: null };
+      if (!row) return { id, name: "", included: false, deletedAt: GONE, cents: null };
       const cents = costAmountCents(costFromRow(row), headcount);
       return {
         id,
         name: row.name,
         included: row.included,
-        deleted: row.deleted_at !== null,
+        deletedAt: row.deleted_at,
         cents: cents === null ? null : cents.toString(),
       };
     });

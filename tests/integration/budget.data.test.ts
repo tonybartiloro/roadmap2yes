@@ -638,7 +638,7 @@ describe("budget data: linked location items", () => {
     expect(plain.linkedCosts).toBeUndefined();
     const withCosts = await loadBudget(db(), { ...me(), withLinkedLocations: true });
     expect(withCosts.linkedCosts).toEqual([
-      { id: costId, name: "Fotografo", included: true, deleted: false, cents: "200000" },
+      { id: costId, name: "Fotografo", included: true, deletedAt: null, cents: "200000" },
     ]);
 
     // the cost changes: the page carries the new amount; deleted: it says so
@@ -656,7 +656,7 @@ describe("budget data: linked location items", () => {
     if (!upd.ok) throw new Error("updateCost failed");
     expect(
       (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedCosts?.[0],
-    ).toMatchObject({ included: false, deleted: false, cents: "250000" });
+    ).toMatchObject({ included: false, deletedAt: null, cents: "250000" });
     const gone = await deleteCost(db(), wedding.founder.id, {
       id: costId,
       version: upd.data.version,
@@ -664,7 +664,7 @@ describe("budget data: linked location items", () => {
     expect(gone.ok).toBe(true);
     expect(
       (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedCosts?.[0],
-    ).toMatchObject({ id: costId, deleted: true });
+    ).toMatchObject({ id: costId, deletedAt: expect.any(String) });
   }, 60_000);
 
   it("restoring a removed item whose cost already has another live item is 'already linked'", async () => {

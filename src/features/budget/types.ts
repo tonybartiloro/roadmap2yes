@@ -36,7 +36,7 @@ export interface LinkedCostView {
   readonly name: string;
   readonly included: boolean;
   /** Soft-deleted (or no longer readable): the item keeps its figure, the notice says why. */
-  readonly deleted: boolean;
+  readonly deletedAt: string | null;
   /** The amount the cost has now, in cents as a string (a bigint is not plain JSON); `null` = none. */
   readonly cents: string | null;
 }
