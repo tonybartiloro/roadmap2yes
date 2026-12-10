@@ -440,7 +440,7 @@ test("CSV: the menu says what it holds, the file has 11 columns, no request carr
   // without a header (ten columns) the same sentence, and the new person has no answer
   await page.keyboard.press("Escape");
   await openMenu(page, "Importa");
-  await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;sì;Vegano");
+  await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;;sì;Vegano");
   await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
   await expect(
     dialog(page).getByRole("note").filter({ hasText: "vengono ignorate" }),
@@ -467,7 +467,7 @@ test("CSV with nobody answered: still 11 columns, both cells empty (AC12)", asyn
   for await (const chunk of await (await waiting).createReadStream()) chunks.push(chunk as Buffer);
   const lines = Buffer.concat(chunks).toString("utf8").slice(1).split("\r\n").filter(Boolean);
   expect(lines[0]).toMatch(/;presenza;preferenze alimentari$/);
-  expect(lines[1]).toMatch(/^Mario;Verdi;adulto;.*;;;$/);
+  expect(lines[1]).toMatch(/^Mario;Verdi;adulto;.*;tutto;;$/);
 });
 
 // ------------------------------------------------------------------------------------- the queue
