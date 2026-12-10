@@ -103,7 +103,8 @@ export function DietSummary({
                 <ul className="flex flex-col gap-1 pl-4 text-base">
                   {notes.map((note, i) => (
                     <li key={`${note.name}-${i}`} className="break-words">
-                      {note.name}: {note.text}
+                      {note.name}
+                      {note.party ? " · solo al party" : ""}: {note.text}
                     </li>
                   ))}
                 </ul>

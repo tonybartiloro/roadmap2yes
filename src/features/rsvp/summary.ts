@@ -152,7 +152,7 @@ export interface DietSummary {
     partyCount: number;
   }[];
   /** "Allergie o altro": name and text, in list order. */
-  notes: { name: string; text: string }[];
+  notes: { name: string; text: string; party?: boolean }[];
 }
 
 /** Dietary summary of the "yes" among `live` (the R-03 notes are not read: they stay apart). */
@@ -181,7 +181,7 @@ export function dietSummary(live: readonly GuestView[], index: RsvpIndex): DietS
       row.party.push(party);
       if (party) row.partyCount += 1;
     }
-    if (e.dietNote !== null) out.notes.push({ name, text: e.dietNote });
+    if (e.dietNote !== null) out.notes.push({ name, text: e.dietNote, party });
   }
   return out;
 }

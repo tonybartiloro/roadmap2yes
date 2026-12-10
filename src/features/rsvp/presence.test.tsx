@@ -198,6 +198,11 @@ describe("DietSummary", () => {
     expect(screen.getByText("Anna Rossi")).toBeTruthy();
     expect(screen.getByText("Vegano · 0")).toBeTruthy();
     unmount();
+    const noted = diet({ notes: [{ name: "Gina Rossi", text: "noci", party: true }] });
+    const second = render(<DietSummary summary={noted} onShowInList={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    expect(screen.getByText("Gina Rossi · solo al party: noci")).toBeTruthy();
+    second.unmount();
     render(<DietSummary summary={diet()} onShowInList={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
     expect(screen.queryByText(/al party/)).toBeNull();

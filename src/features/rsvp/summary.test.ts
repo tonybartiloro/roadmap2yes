@@ -198,7 +198,7 @@ describe("dietSummary", () => {
       ["gluten_free", ["A Rossi"]],
       ["lactose_free", ["C Rossi"]],
     ]);
-    expect(s.notes).toEqual([{ name: "B Rossi", text: "noci" }]);
+    expect(s.notes).toEqual([{ name: "B Rossi", text: "noci", party: false }]);
   });
 
   it("ignores preferences of a No and the R-03 notes of the guest", () => {
@@ -238,6 +238,20 @@ describe("dietSummary", () => {
     expect(veg.names).toEqual(["A Rossi", "P1 Rossi", "P2 Rossi"]);
     expect(veg.party).toEqual([false, true, true]);
     expect(veg.partyCount).toBe(2);
+    const noted = [guest("n1", { partyOnly: true }), guest("n2")];
+    const withNotes = dietSummary(
+      noted,
+      indexOf(
+        noted,
+        snap({
+          responses: [response("n1", { dietNote: "noci" }), response("n2", { dietNote: "kiwi" })],
+        }),
+      ),
+    );
+    expect(withNotes.notes.map((n) => [n.name, n.party])).toEqual([
+      ["N1 Rossi", true],
+      ["N2 Rossi", false],
+    ]);
     expect(s.byDiet.find((r) => r.value === "vegan")!.partyCount).toBe(1);
     expect(s.byDiet.find((r) => r.value === "gluten_free")!.partyCount).toBe(0);
   });
