@@ -11,11 +11,13 @@ const WHO: Record<"adults" | "children" | "infants", readonly [string, string]> 
   infants: ["neonato", "neonati"],
 };
 
-const PARTY_WHO = {
-  party_adults: "adults",
-  party_children: "children",
-  party_infants: "infants",
-} as const;
+/** Words of every people part of a row (main and party), one typed record. */
+const PART_WORDS: Record<Exclude<LinePart["who"], "units">, readonly [string, string]> = {
+  ...WHO,
+  party_adults: WHO.adults,
+  party_children: WHO.children,
+  party_infants: WHO.infants,
+};
 
 /** "30 × € 40": the quantity names no unit (a plain number, grouped). */
 export const unitsText = (quantity: number, unitCents: number): string =>
@@ -23,12 +25,10 @@ export const unitsText = (quantity: number, unitCents: number): string =>
 
 const partText = (p: LinePart): string => {
   if (p.who === "units") return unitsText(p.count, p.unitCents);
-  const who =
-    p.who in PARTY_WHO ? PARTY_WHO[p.who as keyof typeof PARTY_WHO] : (p.who as keyof typeof WHO);
   // A party infant row exists even with no price: "2 neonati × gratis".
   const unit =
     p.who === "party_infants" && p.unitCents === 0 ? "gratis" : formatEuroNb(p.unitCents);
-  return `${plural(p.count, ...WHO[who])} × ${unit}`;
+  return `${plural(p.count, ...PART_WORDS[p.who])} × ${unit}`;
 };
 
 const isHeadcount = (p: People | Headcount): p is Headcount => "main" in p;
