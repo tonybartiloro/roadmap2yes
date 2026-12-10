@@ -139,7 +139,11 @@ export function OtherCostsPage({
         </p>
       </div>
 
-      <GrandTotal gt={gt} location={location} />
+      <GrandTotal
+        gt={gt}
+        location={location}
+        optionalOnly={others.hasOptional && !others.optionalUnavailable ? others.optional : null}
+      />
 
       {context && resolved ? (
         <PeopleChange

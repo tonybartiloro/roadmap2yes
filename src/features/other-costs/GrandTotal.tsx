@@ -8,18 +8,33 @@ import {
   type GrandTotal as GrandTotalValue,
   type LocationInput,
 } from "@/domain/other-costs";
+import { formatEuroBig } from "@/lib/money";
 
 /**
  * The total of the page (AC4, AC7, AC10), first in the fixed order. Only the figure and its state
  * are in the polite status; without a figure (incomplete, no number, no `decisions/read`) there is
  * never a big number and never "€ 0" (D8): the reason and the known parts, labelled.
  */
-export function GrandTotal({ gt, location }: { gt: GrandTotalValue; location: LocationInput }) {
+export function GrandTotal({
+  gt,
+  location,
+  optionalOnly = null,
+}: {
+  gt: GrandTotalValue;
+  location: LocationInput;
+  /** Optional costs alone (nothing counted yet): the extras line shows even without a total. */
+  optionalOnly?: bigint | null;
+}) {
   const estimate = location.kind === "chosen" ? location.estimate : null;
   const total = grandTotalText(gt);
-  const reason = grandReasonText(gt, estimate);
+  // "No people" is said once, under the box with "Cambia" (the page's people line): not here too.
+  const reason = gt.state === "no_people" ? null : grandReasonText(gt, estimate);
   const breakdown = location.kind === "chosen" ? grandBreakdownText(gt, location.name) : null;
-  const extras = grandWithExtrasText(gt);
+  const extras =
+    grandWithExtrasText(gt) ??
+    (gt.state === "to_enter" && optionalOnly !== null && optionalOnly > 0n
+      ? `Con gli extra a scelta: ${formatEuroBig(optionalOnly)}`
+      : null);
   const empty = gt.state === "to_enter";
   const heading =
     gt.state === "no_location_access"

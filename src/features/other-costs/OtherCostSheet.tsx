@@ -101,7 +101,15 @@ export function OtherCostSheet({
   const [shown, setShown] = useState(values);
   const deletedCategory = cost !== null && costToForm(cost, categories).categoryId === "";
 
-  const set = (patch: Partial<CostFormValues>) => setValues((v) => ({ ...v, ...patch }));
+  // A changed field drops its own error (the summary follows: it shows while any error is left).
+  const set = (patch: Partial<CostFormValues>) => {
+    setValues((v) => ({ ...v, ...patch }));
+    setErrors((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(patch)) delete next[key as keyof CostFormErrors];
+      return next;
+    });
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setShown(values), LIVE_TOTAL_MS);
@@ -241,14 +249,7 @@ export function OtherCostSheet({
                 <NativeSelect
                   {...control}
                   value={values.categoryId}
-                  onChange={(event) => {
-                    set({ categoryId: event.target.value });
-                    setErrors((current) => {
-                      const next = { ...current };
-                      delete next.categoryId;
-                      return next;
-                    });
-                  }}
+                  onChange={(event) => set({ categoryId: event.target.value })}
                 >
                   <option value="">Scegli una categoria</option>
                   {categories.map((c) => (
@@ -340,6 +341,7 @@ export function OtherCostSheet({
             <Label htmlFor={`${uid}-included`} className="flex min-h-11 items-center gap-3">
               <Switch
                 id={`${uid}-included`}
+                className="data-[state=unchecked]:border-muted-foreground"
                 checked={values.included}
                 onCheckedChange={(included) => set({ included })}
               />

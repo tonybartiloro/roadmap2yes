@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -187,7 +187,8 @@ describe("GrandTotal", () => {
     );
     const location = { kind: "none" as const };
     render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
-    expect(screen.getByText(NO_PEOPLE_MESSAGE)).toBeTruthy();
+    // The sentence is said once, by the page's people line: not inside the total box too.
+    expect(screen.queryByText(NO_PEOPLE_MESSAGE)).toBeNull();
     expect(screen.getByText(/Una volta sola e a quantità/)).toBeTruthy();
     expect(screen.queryByText(/Totale stimato €/)).toBeNull();
     expect(document.body.textContent).not.toContain("€ 0");
@@ -306,6 +307,19 @@ describe("OtherCostsPage", () => {
     expect(groups[0]).toContain("€");
   });
 
+  it("shows the extras line with only optional costs, and the no-people sentence once", () => {
+    render(page(snapshot({ costs: [cost({ id: "a", included: false })] })));
+    expect(screen.getByText("Da inserire")).toBeTruthy();
+    expect(screen.getByText(/Con gli extra a scelta: .*2\.500/)).toBeTruthy();
+    cleanup();
+    const nobody = {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 0, children: 0, infants: 0 },
+    };
+    render(page(snapshot({ headcount: nobody, costs: [cost({ id: "b", kind: "per_person" })] })));
+    expect(screen.getAllByText(NO_PEOPLE_MESSAGE)).toHaveLength(1);
+  });
+
   it("explains the empty state and keeps Aggiungi un costo next to the heading", () => {
     render(page(snapshot()));
     expect(screen.getByText(/Qui scrivi i costi come te li danno i fornitori/)).toBeTruthy();
@@ -388,6 +402,12 @@ describe("OtherCostSheet", () => {
     expect(screen.getByText("Scegli come si paga")).toBeTruthy();
     expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
     expect(mocks.create).not.toHaveBeenCalled();
+    // Fixing a field drops its own error; the others stay.
+    await userEvent.type(screen.getByLabelText("Nome"), "DJ");
+    expect(screen.queryByText("Scrivi un nome")).toBeNull();
+    expect(screen.getByText("Scegli come si paga")).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: /Una volta sola/ }));
+    expect(screen.queryByText("Scegli come si paga")).toBeNull();
   });
 
   it("creates a cost with the chosen values and toasts", async () => {
@@ -598,7 +618,8 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
     expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(
       "Persone da indicare",
     );
-    expect(screen.getByTestId("cost-a").textContent).not.toContain("€ 0");
+    expect(screen.getByTestId("cost-a").textContent).not.toMatch(/€\s0(?!\d)/);
+    expect(screen.getByTestId("cost-a").textContent).toContain("Persone da indicare");
   });
 
   it("a cost that stops counting meanwhile: the refusal is read in the open dialog, the page refreshes, the row keeps only the reason", async () => {
@@ -802,6 +823,10 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
       expect.stringMatching(/^Previsto aggiornato a €\s2\.500$/),
     );
     expect(mocks.refresh).toHaveBeenCalled();
+    // the notice goes away once the amounts agree: the focus is on "Vedi nel Budget" of the row (DES-V2)
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("link", { name: "Vedi nel Budget" })),
+    );
   });
 
   it("CostChangedHint: a refusal is a toast with the partner's name, not a silent change", async () => {
