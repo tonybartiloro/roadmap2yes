@@ -26,6 +26,19 @@ export interface ItemView extends BudgetItem {
   readonly version: number;
   /** The location this item came from ("Porta nel Budget"); absent or `null` for a plain item. */
   readonly locationOptionId?: string | null;
+  /** The cost this item came from (FEAT-2026-013); absent or `null` for a plain item. */
+  readonly otherCostId?: string | null;
+}
+
+/** The cost behind a linked item, as the category page needs it (FEAT-2026-013, AC12). */
+export interface LinkedCostView {
+  readonly id: string;
+  readonly name: string;
+  readonly included: boolean;
+  /** Soft-deleted (or no longer readable): the item keeps its figure, the notice says why. */
+  readonly deleted: boolean;
+  /** The amount the cost has now, in cents as a string (a bigint is not plain JSON); `null` = none. */
+  readonly cents: string | null;
 }
 
 export interface PaymentView extends Payment {
@@ -58,6 +71,8 @@ export interface BudgetSnapshot {
    */
   readonly linkedLocations?: readonly LinkedLocation[];
   readonly estimateContext?: EstimateContext | null;
+  /** The costs behind linked items (FEAT-2026-013); loaded with `withLinkedLocations`. */
+  readonly linkedCosts?: readonly LinkedCostView[];
   /**
    * Live estimated costs per live category id (FEAT-2026-013, BR5): only categories with costs
    * appear. Opt-in (`withCostCounts`); absent = not loaded or old schema.

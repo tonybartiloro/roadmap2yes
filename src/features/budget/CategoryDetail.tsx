@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
+import { costLinkNote, costLinkState } from "@/domain/other-costs";
+import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -26,7 +28,7 @@ import { KIND_LABELS, budgetInput, STATUS_LABELS, UNDO_MS } from "./model";
 import { costsGoText, MoveSheet } from "./MoveSheet";
 import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
 import { PaymentSheet } from "./PaymentSheet";
-import type { BudgetSnapshot, ItemView, PaymentView } from "./types";
+import type { BudgetSnapshot, ItemView, LinkedCostView, PaymentView } from "./types";
 import { usePaymentActions } from "./use-payment-actions";
 
 type Sheet =
@@ -158,8 +160,44 @@ export function CategoryDetail({
     return result;
   }
 
+  /**
+   * The linked cost's notice (FEAT-2026-013, AC12): the changed estimate with "Aggiorna il
+   * previsto" while the item is "Previsto"; a deleted or uncounted cost only says so (no update).
+   */
+  const costHint = (item: ItemView, cost: LinkedCostView): ReactNode => {
+    const cents = cost.cents === null ? null : BigInt(cost.cents);
+    const state = costLinkState(
+      item,
+      { included: cost.included, deletedAt: cost.deleted ? "x" : null },
+      cents,
+    );
+    const note = costLinkNote(state);
+    return (
+      <>
+        {state === "stale" && cents !== null ? (
+          <CostChangedHint item={item} cents={cents} partnerName={snapshot.partnerName} />
+        ) : null}
+        {note ? (
+          <p className="text-muted-foreground text-sm" data-testid="cost-link-note">
+            {note}
+          </p>
+        ) : null}
+        {state === "deleted" ? null : (
+          <Link
+            href={`/budget/costi#cost-${cost.id}`}
+            className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Vedi il costo
+          </Link>
+        )}
+      </>
+    );
+  };
+
   /** The linked location's notice (FEAT-2026-006): the same component as on the Scelte card. */
   const hintFor = (item: ItemView): ReactNode => {
+    const cost = snapshot.linkedCosts?.find((c) => c.id === item.otherCostId);
+    if (item.otherCostId && cost) return costHint(item, cost);
     const location = snapshot.linkedLocations?.find((l) => l.id === item.locationOptionId);
     if (!item.locationOptionId || !location || !snapshot.estimateContext) return null;
     return (

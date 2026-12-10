@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
 import { loadLinkedLocations } from "@/features/location-costs/reads";
+import { costAmountCents, costFromRow, loadHeadcount } from "@/features/other-costs/reads";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -14,6 +15,7 @@ import type {
   ActionResult,
   BudgetSnapshot,
   ItemInput,
+  LinkedCostView,
   PaymentInput,
   VersionedResult,
 } from "./types";
@@ -132,6 +134,11 @@ export async function loadBudget(
     context.withLinkedLocations && optionIds.length > 0
       ? await loadLinkedLocations(db, weddingId, optionIds)
       : undefined;
+  const costIds = [...new Set(itemRows.flatMap((i) => (i.other_cost_id ? [i.other_cost_id] : [])))];
+  const linkedCosts =
+    context.withLinkedLocations && costIds.length > 0
+      ? await loadLinkedCosts(db, weddingId, costIds)
+      : undefined;
   const snapshot = buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),
@@ -141,10 +148,50 @@ export async function loadBudget(
     partners,
     meUserId: context.userId,
     ...(linked ? { linked } : {}),
+    ...(linkedCosts ? { linkedCosts } : {}),
   });
   if (!context.withCostCounts) return snapshot;
   const costCounts = await loadCostCounts(db, weddingId);
   return costCounts ? { ...snapshot, costCounts } : snapshot;
+}
+
+/**
+ * The costs behind linked items, with the amount each has now (FEAT-2026-013, AC12). Deleted
+ * costs are read too (the notice says so); one not found counts as deleted. Isolated like the
+ * card: a failed read gives `undefined` (the items show without a notice), never an error.
+ */
+async function loadLinkedCosts(
+  db: Db,
+  weddingId: string,
+  costIds: string[],
+): Promise<LinkedCostView[] | undefined> {
+  try {
+    const rows = await db
+      .from("other_costs")
+      .select(
+        "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, deleted_at",
+      )
+      .eq("wedding_id", weddingId)
+      .in("id", costIds);
+    if (rows.error) throw rows.error;
+    const headcount = await loadHeadcount(db, weddingId);
+    const byId = new Map(rows.data.map((r) => [r.id, r]));
+    return costIds.map((id) => {
+      const row = byId.get(id);
+      if (!row) return { id, name: "", included: false, deleted: true, cents: null };
+      const cents = costAmountCents(costFromRow(row), headcount);
+      return {
+        id,
+        name: row.name,
+        included: row.included,
+        deleted: row.deleted_at !== null,
+        cents: cents === null ? null : cents.toString(),
+      };
+    });
+  } catch (error) {
+    console.error("Budget: costi collegati", error);
+    return undefined;
+  }
 }
 
 /**

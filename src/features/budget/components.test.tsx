@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
   updatePlanned: vi.fn(),
+  updateFromCost: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   actions: {
     addCategoryAction: vi.fn(),
@@ -35,6 +36,11 @@ vi.mock("@/features/location-costs/actions", () => ({
   setEstimateAction: vi.fn(),
   bringToBudgetAction: vi.fn(),
   updatePlannedFromEstimateAction: mocks.updatePlanned,
+}));
+vi.mock("@/features/other-costs/actions", () => ({
+  updatePlannedFromCostAction: mocks.updateFromCost,
+  bringCostToBudgetAction: vi.fn(),
+  categoryItemsAction: vi.fn(),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 // Radix radio items measure themselves; jsdom has no ResizeObserver.
@@ -965,5 +971,78 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     render(page(linked({ linkedLocations: [] })));
     expect(screen.queryByTestId("estimate-changed")).toBeNull();
     expect(screen.queryByText(/La location collegata/)).toBeNull();
+  });
+});
+
+describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
+  const COST_ID = "c0570000-0000-4000-8000-000000000001";
+  const costItem: ItemView = {
+    id: "item-cost",
+    categoryId: "loc",
+    description: "Fotografo",
+    status: "planned",
+    plannedCents: 200_000,
+    agreedCents: null,
+    version: 5,
+    otherCostId: COST_ID,
+  };
+  const cost = { id: COST_ID, name: "Fotografo", included: true, deleted: false, cents: "250000" };
+  const page = (over: Partial<BudgetSnapshot> = {}, item: ItemView = costItem) => (
+    <CategoryDetail
+      snapshot={snapshot({ items: [item], linkedCosts: [cost], ...over })}
+      categoryId="loc"
+      today={TODAY}
+    />
+  );
+
+  it("changed amount: the notice, a link to the cost, and the update with the confirmation", async () => {
+    mocks.updateFromCost.mockResolvedValue({ ok: true, data: { version: 6 } });
+    render(page());
+    expect(screen.getByText("La stima è cambiata: € 2.500 (nel Budget € 2.000)")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi il costo" }).getAttribute("href")).toBe(
+      `/budget/costi#cost-${COST_ID}`,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
+    await waitFor(() =>
+      expect(mocks.updateFromCost).toHaveBeenCalledWith({
+        itemId: "item-cost",
+        version: 5,
+        plannedCents: 250_000,
+      }),
+    );
+  });
+
+  it("same amount, agreed or cancelled item, no amount: no 'La stima è cambiata'", () => {
+    const { rerender } = render(page({ linkedCosts: [{ ...cost, cents: "200000" }] }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({}, { ...costItem, status: "agreed", agreedCents: 1 }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({}, { ...costItem, status: "cancelled" }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({ linkedCosts: [{ ...cost, cents: null }] }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+  });
+
+  it("cost deleted: the text, no link and no 'Aggiorna il previsto'", () => {
+    render(page({ linkedCosts: [{ ...cost, deleted: true }] }));
+    expect(screen.getByText("Il costo collegato è stato eliminato")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
+  });
+
+  it("cost no longer counted: the text, the link, no 'Aggiorna il previsto'", () => {
+    render(page({ linkedCosts: [{ ...cost, included: false }] }));
+    expect(screen.getByText("Il costo collegato non è più contato")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi il costo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
+  });
+
+  it("old schema or unreadable costs (no linkedCosts): the item shows as today", () => {
+    render(
+      <CategoryDetail snapshot={snapshot({ items: [costItem] })} categoryId="loc" today={TODAY} />,
+    );
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
   });
 });
