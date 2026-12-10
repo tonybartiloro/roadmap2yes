@@ -155,14 +155,14 @@ export async function loadBudget(
   return costCounts ? { ...snapshot, costCounts } : snapshot;
 }
 
+/** `deletedAt` of a cost that is not found at all (hard-deleted or unreadable): treated as deleted. */
+const GONE = new Date(0).toISOString();
+
 /**
  * The costs behind linked items, with the amount each has now (FEAT-2026-013, AC12). Deleted
  * costs are read too (the notice says so); one not found counts as deleted. Isolated like the
  * card: a failed read gives `undefined` (the items show without a notice), never an error.
  */
-/** `deletedAt` of a cost that is not found at all (hard-deleted or unreadable): treated as deleted. */
-const GONE = new Date(0).toISOString();
-
 async function loadLinkedCosts(
   db: Db,
   weddingId: string,
