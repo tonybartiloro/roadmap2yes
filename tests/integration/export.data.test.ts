@@ -249,6 +249,8 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
       last_name: `Esempio${i + 1}`,
       category: "adult",
       phone: `+39 000 ${String(i + 1).padStart(6, "0")}`,
+      // one of the 1200 comes only to the party (counts stay the same)
+      party_only: i === 0,
     }));
     for (let at = 0; at < rows.length; at += 500) {
       const inserted = await db.from("guests").insert(rows.slice(at, at + 500));
@@ -329,8 +331,9 @@ describe("Esportazione degli invitati (T14) on the local stack", () => {
     ]);
     expect(input.guests.filter((g) => g.spouse === null).every((g) => g.seat === null)).toBe(true);
     expect(input.guests.every((g) => g.witness === false)).toBe(true);
-    // AC9: `party_only` is read from the database (the stack has the migration); spouses are false
-    expect(input.guests.every((g) => g.partyOnly === false)).toBe(true);
+    // AC9: `party_only` is read from the database: only the seeded guest is true, spouses are false
+    expect(input.guests.filter((g) => g.partyOnly).map((g) => g.firstName)).toEqual(["Prova1"]);
+    expect(input.guests.filter((g) => g.spouse !== null).every((g) => !g.partyOnly)).toBe(true);
   });
 
   it("the JSON marks the deleted ones and the CSV has the 1200 live guests only", async () => {

@@ -398,7 +398,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     // AC12: with the answers read, the guests CSV gets the two columns; without, it stays at 8.
     const rows = withRsvp.guestsCsv.replace("﻿", "").split("\r\n");
     expect(rows[0]).toBe(
-      "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza;preferenze alimentari",
     );
     expect(rows[1]).toMatch(/^Anna;.*;sì;"Vegano; niente noci"$/);
     expect(bundle.guestsCsv.split("\r\n")[0]).not.toContain("presenza");
@@ -576,13 +576,13 @@ describe("guests in the export (AC21, AC22)", () => {
 
   it("the CSV has the live guests only, with the partner's name as side and no formula injection", () => {
     const lines = bundle.guestsCsv.split("\r\n");
-    expect(lines[0]).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note`);
+    expect(lines[0]).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito`);
     // Bruno is in a deleted group: written without group; Eliminato is not there at all
     // the leading + of the phone is neutralised like any formula start (the import removes it)
     expect(lines[1]).toBe(
-      "Anna;Prova;adulto;Tito;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd",
+      "Anna;Prova;adulto;Tito;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd;tutto",
     );
-    expect(lines[2]).toBe("Bruno;;bambino;entrambi;;;;");
+    expect(lines[2]).toBe("Bruno;;bambino;entrambi;;;;;party");
     expect(lines).toHaveLength(4);
     expect(bundle.guestsCsv).not.toContain("Eliminato");
   });
@@ -591,7 +591,7 @@ describe("guests in the export (AC21, AC22)", () => {
     const empty = buildExport({ ...input, guests: [], guestGroups: [], guestTables: [] }, now);
     expect(JSON.parse(empty.json).guests).toEqual([]);
     expect(empty.guestsCsv.split("\r\n")).toEqual([
-      `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note`,
+      `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito`,
       "",
     ]);
   });
