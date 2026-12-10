@@ -976,6 +976,23 @@ describe("CostsSection party price (AC12, AC17)", () => {
     expect(screen.queryByText(message)).toBeNull();
   });
 
+  it("every party field is described by its hint (DES-V2)", () => {
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    const description = (name: string) => {
+      const field = screen.getByRole("textbox", { name });
+      return (field.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+    };
+    expect(description("Prezzo party, adulti")).toBe(
+      "Manca il prezzo party: senza, il totale è incompleto.",
+    );
+    expect(description("Prezzo party, bambini")).toBe("Vuoto: come gli adulti");
+    expect(description("Prezzo party, neonati")).toBe("Vuoto: gratis");
+  });
+
   it("no message with 0 party people", () => {
     render(<PartyHarness initial={EMPTY_COSTS} partyPeople={0} />);
     expect(screen.queryByText(/Manca il prezzo party/)).toBeNull();
