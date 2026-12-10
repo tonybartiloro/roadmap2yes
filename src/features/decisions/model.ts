@@ -844,7 +844,7 @@ export function comparisonRows(
   b: OptionView,
   type: string,
   reference: ReferenceView | null,
-  partyReady = true,
+  partyReady = false,
 ): CompareRow[] {
   const pair = <T>(fn: (option: OptionView) => T): [T, T] => [fn(a), fn(b)];
   const rows: CompareRow[] = [];

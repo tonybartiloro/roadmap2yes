@@ -878,6 +878,7 @@ describe("comparisonRows (AC17)", () => {
       },
       "location",
       null,
+      true,
     );
     expect(rows.map((r) => r.label)).toEqual([
       "Comune",
@@ -929,6 +930,7 @@ describe("comparisonRows (AC17)", () => {
       base,
       "location",
       null,
+      true,
     );
     expect(withCosts[5]!.cells[0]).toEqual({
       kind: "list",
@@ -951,13 +953,13 @@ describe("comparisonRows (AC17)", () => {
       ...base,
       partyPricePerPerson: { adultCents: 4000, childCents: null, infantCents: null },
     };
-    const rows = comparisonRows(priced, base, "location", null);
+    const rows = comparisonRows(priced, base, "location", null, true);
     const party = rows.find((r) => r.label === "Prezzo party")!;
     expect(party.cells).toEqual([
       { kind: "text", text: "Adulti € 40 · Bambini come gli adulti · Neonati gratis" },
       { kind: "empty" },
     ]);
-    const old = comparisonRows(priced, base, "location", null, false);
+    const old = comparisonRows(priced, base, "location", null);
     expect(old.some((r) => r.label === "Prezzo party")).toBe(false);
     const dates = comparisonRows(base, base, "date", null);
     expect(dates.some((r) => r.label === "Prezzo party")).toBe(false);

@@ -20,14 +20,7 @@ import {
 import { formatEuroBig } from "@/lib/money";
 import { CostBreakdown } from "./CostBreakdown";
 import { GuestCountDialog } from "./GuestCountDialog";
-import type { EstimateContext } from "./types";
-
-/** No party price (below `partyReady`, or an option that has none): the party part prices at nothing. */
-export const NO_PARTY_PRICES: PartyPrices = {
-  adultCents: null,
-  childCents: null,
-  infantCents: null,
-};
+import { NO_PARTY_PRICES, type EstimateContext } from "./types";
 
 /** Who the dialogs speak about; the same three values everywhere the number can be changed. */
 export interface PeopleNames {

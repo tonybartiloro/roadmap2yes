@@ -14,7 +14,13 @@ import {
 } from "@/domain/location-costs";
 import type { Database } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import type { BudgetLink, EstimateContext, LinkedLocation, LiveCategory } from "./types";
+import {
+  NO_PARTY_PRICES,
+  type BudgetLink,
+  type EstimateContext,
+  type LinkedLocation,
+  type LiveCategory,
+} from "./types";
 
 /**
  * The reads of the location costs (FEAT-2026-006). They import nothing from the Budget, so the
@@ -172,8 +178,6 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
     partyReady: party.ready,
   };
 }
-
-const NO_PARTY_PRICES: PartyPrices = { adultCents: null, childCents: null, infantCents: null };
 
 /**
  * The estimate of one location with the current context (render time and the server check). The

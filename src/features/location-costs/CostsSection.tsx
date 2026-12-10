@@ -276,8 +276,8 @@ export function CostsSection({
           <Alert role="status" data-testid="party-double-count">
             <Info aria-hidden className="size-5" />
             <AlertDescription>
-              Hai {groupThousands(String(partyPeople))} persone solo al party. Se un costo a
-              quantità le conta già, non contarle due volte.
+              Hai {groupThousands(String(partyPeople))} {partyPeople === 1 ? "persona" : "persone"}{" "}
+              solo al party. Se un costo a quantità le conta già, non contarle due volte.
             </AlertDescription>
           </Alert>
         ) : null}

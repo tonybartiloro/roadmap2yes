@@ -991,6 +991,15 @@ describe("CostsSection party price (AC12, AC17)", () => {
     ).toBeTruthy();
   });
 
+  it("the double-counting alert uses the singular for 1 person", () => {
+    render(<PartyHarness initial={withUnitCost(1)} partyPeople={1} />);
+    expect(
+      screen.getByText(
+        "Hai 1 persona solo al party. Se un costo a quantità le conta già, non contarle due volte.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("the double-counting alert is one per sheet, only with party people and a per-unit cost (AC17)", async () => {
     const user = userEvent.setup();
     const alert =

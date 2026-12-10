@@ -515,6 +515,30 @@ describe("location costs: bring to Budget and link", () => {
     ).toMatchObject({ code: "location_not_chosen" });
   }, 60_000);
 
+  it("REV-1: a chosen location with only a party price is not 'empty': it can be brought", async () => {
+    const w = (await setup()).wedding;
+    const d = w.founderClient as Db;
+    await seedDefaultCategories(d);
+    const id = await newLocation(w, "Solo party", null);
+    const patched = await d
+      .from("decision_options")
+      .update({ party_price_adult_cents: 4_000 })
+      .eq("id", id);
+    expect(patched.error).toBeNull();
+    await setEstimate(d, {
+      weddingId: w.weddingId,
+      source: "manual",
+      manual: manual(0),
+      manualParty: manual(5),
+    });
+    const res = await bringToBudget(d, {
+      optionId: id,
+      description: "Party",
+      plannedCents: 20_000,
+    });
+    expect(res).toMatchObject({ ok: true });
+  }, 60_000);
+
   it("two partners bring together: exactly one item, the others 'already linked'; again after deleting it", async () => {
     const s = await setup();
     const w = s.wedding;

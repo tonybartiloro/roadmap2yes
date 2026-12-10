@@ -21,6 +21,7 @@ import {
   type People,
   type PerPersonPrices,
 } from "@/domain/location-costs";
+import { NO_PARTY_PRICES } from "./types";
 import { MONEY_ERROR_MESSAGE, formatCents, formatEuroBig, parseEuroToCents } from "@/lib/money";
 
 /** What the "Costi" section holds while the partner types: text as typed, one row per cost. */
@@ -67,14 +68,12 @@ export const EMPTY_COSTS: CostsFormState = {
   rows: [],
 };
 
-const NO_PARTY: PartyPrices = { adultCents: null, childCents: null, infantCents: null };
-
 const centsText = (cents: number | null): string => (cents === null ? "" : formatCents(cents));
 
 export function costsToFormState(
   prices: PerPersonPrices,
   items: readonly CostItem[],
-  partyPrices: PartyPrices = NO_PARTY,
+  partyPrices: PartyPrices = NO_PARTY_PRICES,
 ): CostsFormState {
   return {
     adult: centsText(prices.adultCents),

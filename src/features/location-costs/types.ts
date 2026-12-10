@@ -10,6 +10,13 @@ import type {
 
 export type { ActionResult, VersionedResult } from "@/features/decisions/types";
 
+/** No party price (below `partyReady`, or an option that has none): the party part prices at nothing. */
+export const NO_PARTY_PRICES: PartyPrices = {
+  adultCents: null,
+  childCents: null,
+  infantCents: null,
+};
+
 /**
  * Everything the estimates need besides the option itself (T5). Plain JSON, no bigint: totals are
  * computed where they are shown (ARC-6).
