@@ -691,6 +691,26 @@ describe("solo al party on an old database writes nothing (AC10, QA-2)", () => {
     expect(Object.keys(patches[0]!.patch)).not.toContain("table_id");
   });
 
+  it("m3: a stored party-only person made a witness while saved as 'Tutto' sits at the party table (REV-3)", async () => {
+    const { db, patches } = writeDb({
+      update: [row],
+      tables: { data: { id: "party", witness: false, party_only: true } },
+    });
+    await updateGuest(db, "u", {
+      guestId: "p1",
+      version: 1,
+      guest: GUEST_VALUES,
+      witness: true,
+      partyOnly: false,
+      schemaLevel: "m3",
+    });
+    expect(patches[0]!.patch).toMatchObject({
+      witness: true,
+      party_only: false,
+      table_id: "party",
+    });
+  });
+
   it("m3 keeps writing witness like m2", async () => {
     const { db, patches } = writeDb({ update: [row], tables: { data: null } });
     await updateGuest(db, "u", {
@@ -799,6 +819,15 @@ describe("undoParty: the outcome is readable (DES-5, PO-1)", () => {
     expect(await undoParty(two.db, { previous: [entry] })).toMatchObject({
       data: { message: "Ho rimesso 1 persona; 2 posti erano già occupati." },
     });
+  });
+
+  it("says so when nobody could be put back (0 restored)", async () => {
+    const { db } = writeDb({ rpc: [{ data: { restored: 0, skipped: 0, seat_moved: 0 } }] });
+    const result = await undoParty(db, { previous: [entry] });
+    expect(result).toMatchObject({ ok: true, data: { restored: 0 } });
+    expect(result.ok && result.data.message).toBe(
+      "Non ho rimesso nessuno: nel frattempo è cambiato qualcosa.",
+    );
   });
 
   it("an old database without seat_moved reads as 0", async () => {

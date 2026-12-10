@@ -1,9 +1,6 @@
 import { partyCount } from "./party";
 import type { Guest, GuestCounts, SideKey } from "./types";
 
-// The package index (not part of this task) exports counts, so the party helpers travel with it.
-export * from "./party";
-
 export const SIDE_KEYS: readonly SideKey[] = ["A", "B", "both", "none"];
 
 export const emptyCounts = (): GuestCounts => ({ total: 0, adult: 0, child: 0, infant: 0 });

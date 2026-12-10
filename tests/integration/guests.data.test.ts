@@ -642,6 +642,22 @@ describe("guests data", () => {
       });
     });
 
+    it("the Annulla of a swap rolls back whole when one of the two was marked meanwhile, and says why", async () => {
+      const table = await newTable("Tavolo Party 7");
+      const a = await newGuest("Marta", table); // seat 1
+      const b = await newGuest("Nico");
+      await seatAt(b, table, 2);
+      const swapped = ok(await setSeat(db(), { guestId: a, tableId: table, seat: 2, expected: b }));
+      expect(swapped.swapped).toBe(true);
+      ok(await setPartyOnly(db(), { ids: [b], value: true, schemaLevel: "m3" }));
+      expect(await restoreSeats(db(), { previous: swapped.previous })).toMatchObject({
+        ok: false,
+        code: "party_only_table",
+        message: "Ora viene solo al party: non torna a tavola.",
+      });
+      expect(await view(a)).toMatchObject({ tableId: table, seat: 2 }); // untouched: atomic
+    });
+
     it("bulk mark and Annulla: people leave the table, spouses are skipped, seats come back (AC3, AC6)", async () => {
       const table = await newTable("Tavolo Party 4");
       const a = await newGuest("Anna", table);

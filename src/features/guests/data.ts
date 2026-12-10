@@ -750,8 +750,10 @@ export async function updateGuest(
         .maybeSingle();
       if (current.error) return failure(current.error);
       const row = current.data as { witness?: boolean; party_only?: boolean } | null;
-      // already a witness, or at the party only: not pulled to the table
-      if (row?.witness !== true && row?.party_only !== true) {
+      // already a witness, or at the party only AFTER this save: not pulled to the table. The value
+      // being saved wins over the stored one (a witness made with "Tutto" at the same time sits).
+      const partyAfter = input.partyOnly ?? row?.party_only === true;
+      if (row?.witness !== true && !partyAfter) {
         const party = await db
           .from("guest_tables")
           .select("id")
@@ -1087,6 +1089,7 @@ export async function undoBulk(
 
 /** "Ho rimesso 3 persone; 1 posto era già occupato." (design, DES-5); else the plain line. */
 export function partyUndoMessage(restored: number, seatMoved: number): string {
+  if (restored <= 0) return "Non ho rimesso nessuno: nel frattempo è cambiato qualcosa.";
   if (seatMoved <= 0) return "Rimesse a posto.";
   const people = `${restored} ${restored === 1 ? "persona" : "persone"}`;
   const seats = seatMoved === 1 ? "1 posto era già occupato" : `${seatMoved} posti erano già occupati`;
@@ -1097,8 +1100,8 @@ export function partyUndoMessage(restored: number, seatMoved: number): string {
  * "Annulla" of `setPartyOnly` or of the form's mark (one `party` entry built from the loaded view):
  * `guests_bulk_undo` puts the sign back and, for a person who was seated at a table still live,
  * the table and the seat; a seat taken meanwhile goes to the first free one and is counted in
- * `seatMoved`, with a readable `message` (never a generic error). A person marked or seated
- * meanwhile is not touched (`skipped`/not counted in `restored`).
+ * `seatMoved`, with a readable `message` (never a generic error). A person whose state changed
+ * meanwhile is left alone and is simply not counted in `restored`; `skipped` counts only spouses.
  */
 export async function undoParty(
   db: Db,
