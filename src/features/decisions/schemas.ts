@@ -55,6 +55,14 @@ export const optionInputSchema = z.object({
     childCents: cents.nullable(),
     infantCents: cents.nullable(),
   }),
+  // Optional: an old client sends none and the party price columns stay as they are (BR8).
+  partyPricePerPerson: z
+    .object({
+      adultCents: cents.nullable(),
+      childCents: cents.nullable(),
+      infantCents: cents.nullable(),
+    })
+    .optional(),
   costItems: costItemsSchema,
 });
 

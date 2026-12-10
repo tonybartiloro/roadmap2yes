@@ -15,6 +15,7 @@ import {
   type CostItem,
   type CostKind,
   type Estimate,
+  type PartyPrices,
   type People,
   type PerPersonPrices,
 } from "@/domain/location-costs";
@@ -37,11 +38,15 @@ export interface CostsFormState {
   adult: string;
   child: string;
   infant: string;
+  /** The party price per person ("solo al party"), same text rules as the main prices; absent = "". */
+  partyAdult?: string;
+  partyChild?: string;
+  partyInfant?: string;
   rows: CostRowForm[];
 }
 
 export type RowField = "name" | "kind" | "amount" | "childAmount" | "quantity";
-export type PriceField = "adult" | "child" | "infant";
+export type PriceField = "adult" | "child" | "infant" | "partyAdult" | "partyChild" | "partyInfant";
 
 export interface CostsErrors {
   prices: Partial<Record<PriceField, string>>;
@@ -50,18 +55,32 @@ export interface CostsErrors {
   general?: string;
 }
 
-export const EMPTY_COSTS: CostsFormState = { adult: "", child: "", infant: "", rows: [] };
+export const EMPTY_COSTS: CostsFormState = {
+  adult: "",
+  child: "",
+  infant: "",
+  partyAdult: "",
+  partyChild: "",
+  partyInfant: "",
+  rows: [],
+};
+
+const NO_PARTY: PartyPrices = { adultCents: null, childCents: null, infantCents: null };
 
 const centsText = (cents: number | null): string => (cents === null ? "" : formatCents(cents));
 
 export function costsToFormState(
   prices: PerPersonPrices,
   items: readonly CostItem[],
+  partyPrices: PartyPrices = NO_PARTY,
 ): CostsFormState {
   return {
     adult: centsText(prices.adultCents),
     child: centsText(prices.childCents),
     infant: centsText(prices.infantCents),
+    partyAdult: centsText(partyPrices.adultCents),
+    partyChild: centsText(partyPrices.childCents),
+    partyInfant: centsText(partyPrices.infantCents),
     rows: items.map((item) => ({
       id: item.id,
       name: item.name,
@@ -140,13 +159,14 @@ function cents(text: string): number | null | undefined {
 }
 
 export type CostsParse =
-  { ok: true; prices: PerPersonPrices; items: CostItem[] } | { ok: false; errors: CostsErrors };
+  | { ok: true; prices: PerPersonPrices; partyPrices: PartyPrices; items: CostItem[] }
+  | { ok: false; errors: CostsErrors };
 
 /** Mirrors the DB checks (`validateCostItems`) so each problem shows next to its field. */
 export function parseCosts(state: CostsFormState): CostsParse {
   const errors: CostsErrors = { prices: {}, rows: {} };
   const price = (field: PriceField): number | null => {
-    const value = cents(state[field]);
+    const value = cents(state[field] ?? "");
     if (value === undefined) {
       errors.prices[field] = MONEY_ERROR_MESSAGE;
       return null;
@@ -157,6 +177,11 @@ export function parseCosts(state: CostsFormState): CostsParse {
     adultCents: price("adult"),
     childCents: price("child"),
     infantCents: price("infant"),
+  };
+  const partyPrices: PartyPrices = {
+    adultCents: price("partyAdult"),
+    childCents: price("partyChild"),
+    infantCents: price("partyInfant"),
   };
 
   const items: CostItem[] = [];
@@ -203,7 +228,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
   if (!checked.ok) {
     return { ok: false, errors: { ...errors, general: "Controlla i costi: uno non è valido." } };
   }
-  return { ok: true, prices, items: checked.items };
+  return { ok: true, prices, partyPrices, items: checked.items };
 }
 
 /**
@@ -212,6 +237,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
  */
 export function lenientCosts(state: CostsFormState): {
   prices: PerPersonPrices;
+  partyPrices: PartyPrices;
   items: CostItem[];
 } {
   const value = (text: string): number | null => cents(text) ?? null;
@@ -237,6 +263,11 @@ export function lenientCosts(state: CostsFormState): {
       adultCents: value(state.adult),
       childCents: value(state.child),
       infantCents: value(state.infant),
+    },
+    partyPrices: {
+      adultCents: value(state.partyAdult ?? ""),
+      childCents: value(state.partyChild ?? ""),
+      infantCents: value(state.partyInfant ?? ""),
     },
     items,
   };

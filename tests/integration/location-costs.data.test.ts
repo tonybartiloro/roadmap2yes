@@ -14,6 +14,7 @@ import {
   loadDecisionDetail,
   removeOption,
   reopenDecision,
+  updateOption,
 } from "@/features/decisions/data";
 import type { OptionInput } from "@/features/decisions/types";
 import { loadGuests } from "@/features/guests/data";
@@ -107,6 +108,8 @@ async function newLocation(
 }
 
 const manual = (adults: number, children = 0, infants = 0) => ({ adults, children, infants });
+const NOBODY = { adult: 0, child: 0, infant: 0 };
+const ZERO_PEOPLE = { adults: 0, children: 0, infants: 0 };
 
 describe("location costs: estimate context and setting", () => {
   let wedding: TestWedding;
@@ -131,7 +134,10 @@ describe("location costs: estimate context and setting", () => {
       guestList: { adult: SPOUSES, child: 0, infant: 0 },
       yes: { adult: SPOUSES, child: 0, infant: 0 },
       spouses: SPOUSES,
+      guestListParty: NOBODY,
+      yesParty: NOBODY,
     });
+    expect(ctx.partyReady).toBe(true);
   });
 
   it("BR13: a list of only the spouses is empty: the band prefill applies, not the list", async () => {
@@ -139,7 +145,7 @@ describe("location costs: estimate context and setting", () => {
     expect(resolvePeople(null, ctx.counts, "50_80")).toMatchObject({
       isDefault: true,
       source: "manual",
-      people: { adults: 80, children: 0, infants: 0 },
+      people: { main: { adults: 80, children: 0, infants: 0 }, party: ZERO_PEOPLE },
     });
   });
 
@@ -151,11 +157,12 @@ describe("location costs: estimate context and setting", () => {
       guestList: { adult: 0, child: 0, infant: 0 },
       yes: { adult: 0, child: 0, infant: 0 },
       spouses: 0,
+      guestListParty: NOBODY,
+      yesParty: NOBODY,
     });
     expect(resolvePeople(null, ctx.counts, "50_80").people).toEqual({
-      adults: 80,
-      children: 0,
-      infants: 0,
+      main: { adults: 80, children: 0, infants: 0 },
+      party: ZERO_PEOPLE,
     });
   });
 
@@ -322,6 +329,9 @@ describe("location costs: parity of location_estimate_counts with the guest list
       guestList: { adult: counts.adult, child: counts.child, infant: counts.infant },
       yes: { adult: presence.yesAdults, child: presence.yesChildren, infant: presence.yesInfants },
       spouses: SPOUSES,
+      // nobody is marked "solo al party" in this set
+      guestListParty: NOBODY,
+      yesParty: NOBODY,
     });
     return { snapshot, rpc: rpc! };
   }
@@ -764,4 +774,221 @@ describe("location costs: old schema, read-only roles and guards of the linked i
       }),
     ).toMatchObject({ ok: false, code: "not_planned" });
   }, 60_000);
+});
+
+/**
+ * A client on which the party columns of `location_estimates` do not exist (42703): the schema with
+ * migration 1 only. Everything else is real. The probe of `partyReady` is independent of `m3`.
+ */
+function withoutParty(real: Db, code = "42703"): Db {
+  const missing = { data: null, error: { message: "x", code } };
+  const dead = { eq: () => ({ maybeSingle: async () => missing }), limit: async () => missing };
+  return new Proxy(real, {
+    get(target, prop) {
+      if (prop === "from") {
+        return (t: string) => {
+          const builder = target.from(t as "weddings");
+          if (t !== "location_estimates") return builder;
+          return new Proxy(builder, {
+            get(b, p) {
+              if (p === "select") {
+                return (cols: string) =>
+                  cols.includes("manual_party")
+                    ? dead
+                    : (b.select as (c: string) => unknown).call(b, cols);
+              }
+              const value = Reflect.get(b, p);
+              return typeof value === "function" ? value.bind(b) : value;
+            },
+          });
+        };
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Db;
+}
+
+describe("location costs: party prices and party headcount (FEAT-2026-012)", () => {
+  let wedding: TestWedding;
+  const db = () => wedding.founderClient as Db;
+  const prices = { adultCents: 10_000, childCents: null, infantCents: null };
+  const party = { adultCents: 4_000, childCents: null, infantCents: null };
+
+  async function partyColumns(optionId: string) {
+    const res = await wedding.founderClient
+      .from("decision_options")
+      .select("party_price_adult_cents, party_price_child_cents, party_price_infant_cents")
+      .eq("id", optionId)
+      .single();
+    if (res.error) throw new Error(res.error.message);
+    return [
+      res.data.party_price_adult_cents,
+      res.data.party_price_child_cents,
+      res.data.party_price_infant_cents,
+    ];
+  }
+
+  beforeAll(async () => {
+    wedding = (await setup()).wedding;
+  }, 60_000);
+
+  it("AC12: the manual party numbers are saved and read back; the context is party-ready", async () => {
+    const saved = await setEstimate(db(), {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(80, 10, 2),
+      manualParty: manual(30, 4, 1),
+    });
+    expect(saved).toMatchObject({ ok: true });
+    const ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(ctx.partyReady).toBe(true);
+    expect(ctx.setting).toMatchObject({
+      manualAdults: 80,
+      manualPartyAdults: 30,
+      manualPartyChildren: 4,
+      manualPartyInfants: 1,
+    });
+    expect(resolvePeople(ctx.setting, ctx.counts, ctx.band).people).toEqual({
+      main: { adults: 80, children: 10, infants: 2 },
+      party: { adults: 30, children: 4, infants: 1 },
+    });
+  });
+
+  it("keeps the party numbers when only the source changes, refuses a number out of range", async () => {
+    expect(
+      await setEstimate(db(), { weddingId: wedding.weddingId, source: "guest_list" }),
+    ).toMatchObject({ ok: true });
+    const ctx = await loadEstimateContext(db(), wedding.weddingId);
+    expect(ctx.setting).toMatchObject({ source: "guest_list", manualPartyAdults: 30 });
+    expect(
+      await setEstimate(db(), {
+        weddingId: wedding.weddingId,
+        source: "manual",
+        manualParty: manual(10_000),
+      }),
+    ).toMatchObject({ ok: false, code: "invalid_number" });
+  });
+
+  it("AC15, AC16: an option saves its party prices on add and on update; the total counts them", async () => {
+    const decision = await locationDetail(wedding);
+    const added = await addOption(db(), {
+      decisionId: decision.id,
+      option: { ...place("Villa Rosa"), pricePerPerson: prices, partyPricePerPerson: party },
+    });
+    if (!added.ok) throw new Error("addOption failed");
+    const id = added.data.optionId;
+    expect(await partyColumns(id)).toEqual([4_000, null, null]);
+
+    const fresh = await locationDetail(wedding);
+    const version = fresh.options.find((o) => o.id === id)!.version;
+    const updated = await updateOption(db(), wedding.founder.id, {
+      optionId: id,
+      version,
+      option: {
+        ...place("Villa Rosa"),
+        pricePerPerson: prices,
+        partyPricePerPerson: { adultCents: 5_000, childCents: 0, infantCents: null },
+      },
+    });
+    expect(updated).toMatchObject({ ok: true });
+    expect(await partyColumns(id)).toEqual([5_000, 0, null]);
+
+    // an update that sends no party price (an old client) leaves the columns as they are (BR8)
+    const again = await locationDetail(wedding);
+    const noParty = await updateOption(db(), wedding.founder.id, {
+      optionId: id,
+      version: again.options.find((o) => o.id === id)!.version,
+      option: { ...place("Villa Rosa"), pricePerPerson: prices },
+    });
+    expect(noParty).toMatchObject({ ok: true });
+    expect(await partyColumns(id)).toEqual([5_000, 0, null]);
+
+    // 80 + 30 people at the manual numbers: 80 x 100 + 30 x 50 (children of the party are free: 0)
+    await setEstimate(db(), {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(80),
+      manualParty: manual(30, 4),
+    });
+    const { options, context } = await loadLinkedLocations(db(), wedding.weddingId, [id]);
+    expect(context?.partyReady).toBe(true);
+    expect(options[0]!.partyPrices).toEqual({
+      adultCents: 5_000,
+      childCents: 0,
+      infantCents: null,
+    });
+    const est = computeEstimate(
+      options[0]!.prices,
+      options[0]!.costItems,
+      context!,
+      options[0]!.partyPrices!,
+    );
+    expect(est.missing).toBeNull();
+    expect(est.total).toBe(BigInt(80 * 10_000 + 30 * 5_000));
+  }, 60_000);
+
+  it("a location option shows its party prices in the detail view; none read as 'not filled in'", async () => {
+    const view = await locationDetail(wedding);
+    const villa = view.options.find((o) => o.title === "Villa Rosa")!;
+    expect(villa.partyPricePerPerson).toEqual({
+      adultCents: 5_000,
+      childCents: 0,
+      infantCents: null,
+    });
+  });
+
+  it("migration 1 only: no party numbers, no party counts, nothing new is written or sent", async () => {
+    const old = withoutParty(db());
+    const ctx = await loadEstimateContext(old, wedding.weddingId);
+    expect(ctx.partyReady).toBe(false);
+    expect(ctx.writesReady).toBe(true);
+    expect(ctx.setting?.manualPartyAdults).toBeUndefined();
+    expect(ctx.counts).not.toHaveProperty("guestListParty");
+    expect(ctx.counts).not.toHaveProperty("yesParty");
+    expect(resolvePeople(ctx.setting, ctx.counts, ctx.band).people).toMatchObject({
+      party: { adults: 0, children: 0, infants: 0 },
+    });
+
+    // the party numbers of the call are dropped, the rest is saved
+    const before = (await loadEstimateContext(db(), wedding.weddingId)).setting;
+    const saved = await setEstimate(old, {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(70),
+      manualParty: manual(99),
+    });
+    expect(saved).toMatchObject({ ok: true });
+    const after = (await loadEstimateContext(db(), wedding.weddingId)).setting;
+    expect(after).toMatchObject({ manualAdults: 70, manualPartyAdults: before?.manualPartyAdults });
+
+    // an option saved on the old schema keeps the party prices it had
+    const decision = await locationDetail(wedding);
+    const villa = decision.options.find((o) => o.title === "Villa Rosa")!;
+    const result = await updateOption(old, wedding.founder.id, {
+      optionId: villa.id,
+      version: villa.version,
+      option: {
+        ...place("Villa Rosa"),
+        pricePerPerson: prices,
+        partyPricePerPerson: { adultCents: 1, childCents: 1, infantCents: 1 },
+      },
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(await partyColumns(villa.id)).toEqual([5_000, 0, null]);
+
+    // linked locations are read without the party columns
+    const linked = await loadLinkedLocations(old, wedding.weddingId, [villa.id]);
+    expect(linked.options[0]!.partyPrices).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
+    });
+  }, 60_000);
+
+  it("any other error of the party probe is a loading error, not the old schema", async () => {
+    await expect(
+      loadEstimateContext(withoutParty(db(), "42501"), wedding.weddingId),
+    ).rejects.toBeInstanceOf(LocationCostsLoadError);
+  });
 });
