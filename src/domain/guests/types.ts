@@ -40,6 +40,11 @@ export type Guest = {
   witness?: boolean;
   /** The partner this person stands for: `A`/`B`, `null` for everyone else (M2). */
   spouse?: SpouseSlot | null;
+  /**
+   * "Viene a": `true` = only the party, never a table or a seat (FEAT-2026-012, database rule).
+   * Optional like the R-06 fields: absent reads as `false` ("Tutto"), and a spouse is never true.
+   */
+  partyOnly?: boolean;
 };
 
 export type GuestGroup = { id: string; name: string; deletedAt: string | null };

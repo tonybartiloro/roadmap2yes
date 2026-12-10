@@ -266,10 +266,16 @@ export function groupAccessibleName(
   name: string,
   summary: string,
   state: LinkState | null,
+  partyOnly = 0,
 ): string {
   // "Nessun link" is not repeated as "link nessun link": a group without a link says nothing more.
   const text = state && state.kind !== "none" ? linkStateText(state) : "";
-  return [name, summary.replaceAll(" · ", ", "), text ? `link ${text.toLowerCase()}` : ""]
+  return [
+    name,
+    summary.replaceAll(" · ", ", "),
+    partyOnly > 0 ? `${partyOnly} solo al party` : "",
+    text ? `link ${text.toLowerCase()}` : "",
+  ]
     .filter(Boolean)
     .join(", ");
 }

@@ -274,6 +274,7 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
             id: option.id,
             title: option.title,
             prices: option.pricePerPerson,
+            ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
             costItems: option.costItems,
           }}
           link={link}
@@ -290,6 +291,7 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
               status: option.status,
               deletedAt: null,
               prices: option.pricePerPerson,
+              ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
               costItems: option.costItems,
             }}
             context={costs.context}

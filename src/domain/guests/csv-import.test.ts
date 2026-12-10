@@ -163,6 +163,7 @@ describe("header and columns", () => {
       phone: "+39 000 000 0001",
       email: "mario@example.test",
       notes: "ciao",
+      partyOnly: false,
     });
     expect(preview.rows[0]?.group).toEqual({ name: "Rossi sr", isNew: true });
   });
@@ -425,6 +426,7 @@ describe("round trip: export, then import", () => {
       groupId: null,
       tableId: null,
       deletedAt: null,
+      partyOnly: true,
     },
     {
       id: "4",
@@ -452,6 +454,7 @@ describe("round trip: export, then import", () => {
     phone: guest.phone,
     email: guest.email,
     notes: guest.notes,
+    partyOnly: guest.partyOnly === true,
   });
 
   it.each([
@@ -571,10 +574,12 @@ describe("limits: 500 rows, 900 KB", () => {
 });
 
 describe("RSVP columns of the export are ignored (AC12)", () => {
+  // Header of an export from BEFORE `invito` existed (QA-5a): 10 columns, no `invito`.
   const HEADER10 =
     "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari";
+  const HEADER11 = HEADER10.replace(";presenza", ";invito;presenza");
 
-  it("with the header: same people, values never read, ignoredColumns", () => {
+  it("with the pre-change header (no invito): same people as tutto, values never read (QA-5a)", () => {
     const preview = parse(
       `${HEADER10}\nMario;Rossi;adulto;;;;;ciao;sì;"Vegano; =1+1"\nLuca;;;;;;;;no;`,
     );
@@ -582,23 +587,53 @@ describe("RSVP columns of the export are ignored (AC12)", () => {
     expect(preview.ignoredColumns).toBe(true);
     expect(preview.invalid).toBe(0);
     const payload = toImportPayload(preview);
-    expect(payload.map((p) => [p.first_name, p.notes])).toEqual([
-      ["Mario", "ciao"],
-      ["Luca", null],
+    expect(payload.map((p) => [p.first_name, p.notes, p.party_only])).toEqual([
+      ["Mario", "ciao", undefined],
+      ["Luca", null, undefined],
     ]);
     expect(JSON.stringify(payload)).not.toContain("Vegano");
   });
 
-  it("without a header, 10 columns: the 9th and 10th are ignored", () => {
-    const preview = parse("Mario;Rossi;adulto;;;;;ciao;sì;Vegano\nLuca;;;;;;;;no;");
-    expect(preview.hasHeader).toBe(false);
+  it("with the header, 11 columns: invito is read, presenza and diet are ignored", () => {
+    const preview = parse(
+      `${HEADER11}\nMario;Rossi;adulto;;;;;ciao;party;sì;"Vegano; =1+1"\nLuca;;;;;;;;tutto;no;`,
+    );
     expect(preview.ignoredColumns).toBe(true);
-    expect(toImportPayload(preview).map((p) => p.first_name)).toEqual(["Mario", "Luca"]);
+    expect(preview.invalid).toBe(0);
+    expect(toImportPayload(preview).map((p) => [p.first_name, p.party_only])).toEqual([
+      ["Mario", true],
+      ["Luca", undefined],
+    ]);
+    expect(JSON.stringify(toImportPayload(preview))).not.toContain("Vegano");
   });
 
-  it("is false for a plain 8-column file, with or without header", () => {
+  it("without a header, 11 columns: the 9th is invito, the 10th and 11th are ignored", () => {
+    const preview = parse("Mario;Rossi;adulto;;;;;ciao;party;sì;Vegano\nLuca;;;;;;;;tutto;no;");
+    expect(preview.hasHeader).toBe(false);
+    expect(preview.ignoredColumns).toBe(true);
+    expect(toImportPayload(preview).map((p) => [p.first_name, p.party_only])).toEqual([
+      ["Mario", true],
+      ["Luca", undefined],
+    ]);
+  });
+
+  it("a headerless copy of an OLD export with answers fails visibly on the 9th column (QA-5c)", () => {
+    const preview = parse("Mario;Rossi;adulto;;;;;ciao;sì;Vegano\nLuca;;;;;;;;no;");
+    expect(preview.invalid).toBe(2);
+    expect(preview.ready).toBe(0);
+    expect(preview.rows[0]?.errors).toEqual(["«invito» deve essere «tutto» o «party»"]);
+  });
+
+  it("a headerless old file with EMPTY answers (pending) still imports as tutto", () => {
+    const preview = parse("Mario;Rossi;adulto;;;;;ciao;;");
+    expect(preview.invalid).toBe(0);
+    expect(toImportPayload(preview)[0]?.party_only).toBeUndefined();
+  });
+
+  it("is false for a plain 8- or 9-column file, with or without header", () => {
     expect(parse("nome;cognome\nMario;Rossi").ignoredColumns).toBe(false);
     expect(parse("Mario;Rossi;adulto;;;;;ciao").ignoredColumns).toBe(false);
+    expect(parse("Mario;Rossi;adulto;;;;;ciao;party").ignoredColumns).toBe(false);
   });
 
   it("round trip of an export with RSVP data gives the same people", () => {
@@ -615,7 +650,10 @@ describe("RSVP columns of the export are ignored (AC12)", () => {
       tableId: null,
       deletedAt: null,
     });
-    const people = [person("1", "Mario", "ciao"), person("2", "Luca")];
+    const people = [
+      person("1", "Mario", "ciao"),
+      { ...person("2", "Luca"), partyOnly: true },
+    ];
     const rsvp = new Map<string, GuestRsvp>([
       ["1", { status: "yes", diet: ["vegan"], dietNote: "=x" }],
       ["2", { status: "no", diet: [], dietNote: null }],
@@ -623,8 +661,49 @@ describe("RSVP columns of the export are ignored (AC12)", () => {
     const plain = parse(guestsToCsv(people, [], { a: "Marco", b: "Anna" }));
     const withRsvp = parse(guestsToCsv(people, [], { a: "Marco", b: "Anna" }, rsvp));
     expect(toImportPayload(withRsvp)).toEqual(toImportPayload(plain));
+    expect(toImportPayload(withRsvp).map((p) => p.party_only)).toEqual([undefined, true]);
     expect(withRsvp.ignoredColumns).toBe(true);
     expect(plain.ignoredColumns).toBe(false);
+  });
+});
+
+describe("invito column (AC8, DES-16)", () => {
+  const HEAD = "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito";
+  const only = (cell: string, over: Partial<ImportContext> = {}) =>
+    parse(`${HEAD}\nMario;Rossi;;;;;;;${cell}`, over).rows[0]!;
+
+  it("9th positional column and by name: party / tutto, case and spaces ignored", () => {
+    expect(only(" Party ").guest?.partyOnly).toBe(true);
+    expect(only("TUTTO").guest?.partyOnly).toBe(false);
+    expect(parse("Mario;Rossi;;;;;;;party").rows[0]?.guest?.partyOnly).toBe(true);
+    expect(parse("invito;nome\nParty;Mario").rows[0]?.guest?.partyOnly).toBe(true);
+  });
+
+  it("empty or absent means tutto", () => {
+    expect(only("").guest?.partyOnly).toBe(false);
+    expect(parse("Mario;Rossi;;;;;;ciao").rows[0]?.guest?.partyOnly).toBe(false); // 8 columns, no header (QA-5b)
+    expect(parse("nome;note\nMario;ciao").rows[0]?.guest?.partyOnly).toBe(false);
+  });
+
+  it("any other value is a row error with the design's text", () => {
+    const row = only("forse");
+    expect(row.status).toBe("error");
+    expect(row.errors).toEqual(["«invito» deve essere «tutto» o «party»"]);
+    expect(only("sì").status).toBe("error");
+  });
+
+  it("below the party level a party row is an error, never a silent tutto (ARC-6)", () => {
+    const row = only("party", { partyAvailable: false });
+    expect(row.status).toBe("error");
+    expect(row.errors).toEqual(["il segno «party» non è disponibile ora"]);
+    expect(only("tutto", { partyAvailable: false }).status).toBe("ready");
+    expect(only("", { partyAvailable: false }).status).toBe("ready");
+  });
+
+  it("the payload has party_only: true only for party rows", () => {
+    const preview = parse(`${HEAD}\nMario;;;;;;;;party\nLuca;;;;;;;;tutto\nAnna`);
+    expect(toImportPayload(preview).map((p) => "party_only" in p)).toEqual([true, false, false]);
+    expect(toImportPayload(preview)[0]?.party_only).toBe(true);
   });
 });
 
@@ -633,6 +712,7 @@ describe("toImportPayload", () => {
     const preview = parse(
       "nome;cognome;tipo;lato;gruppo;telefono;email;note\nMario;Rossi;neonato;Anna;Rossi;+39 000 000 0001;m@example.test;ciao\n;Senza nome;;;;;;\nLuca;;;;;;;",
     );
+    // a "tutto" row has no `party_only` key at all (AC8)
     expect(toImportPayload(preview)).toEqual([
       {
         first_name: "Mario",

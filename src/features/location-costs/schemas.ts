@@ -9,6 +9,7 @@ export const schemas = {
   setEstimate: z.object({
     source: z.enum(["guest_list", "rsvp_yes", "manual"]),
     manual: z.object({ adults: people, children: people, infants: people }).optional(),
+    manualParty: z.object({ adults: people, children: people, infants: people }).optional(),
   }),
   bring: z.object({
     optionId: uuid,

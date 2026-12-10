@@ -9,9 +9,10 @@ import {
   canBring,
   compositionText,
   costItemsFromJson,
-  estimate,
+  estimate as estimateFull,
   estimateChanged,
   hasTotal,
+  incompleteText,
   forPeopleText,
   itemsSummary as rawItemsSummary,
   lineText as rawLineText,
@@ -27,6 +28,7 @@ import {
   type Estimate,
   type EstimateCounts,
   type EstimateSetting,
+  type Headcount,
   type People,
   type PerPersonPrices,
   type PerUnitCostItem,
@@ -48,6 +50,12 @@ const people = (adults: number, children = 0, infants = 0): People => ({
   children,
   infants,
 });
+const NOBODY: People = { adults: 0, children: 0, infants: 0 };
+/** Everyone comes to everything: a `Headcount` with no party people. */
+const everyone = (p: People): Headcount => ({ main: p, party: NOBODY });
+/** The estimate with no party people and no party prices: the tests below are the main rules. */
+const estimate = (p: PerPersonPrices, items: readonly CostItem[], n: People | null): Estimate =>
+  estimateFull(p, NO_PRICES, items, n === null ? null : everyone(n));
 let seq = 0;
 const cost = (over: Partial<PersonCostItem> = {}): CostItem => {
   seq += 1;
@@ -371,7 +379,7 @@ describe("people (D1, D2, BR3, BR5)", () => {
 
   it("default: the list if it has people", () => {
     expect(resolvePeople(null, counts, "50_80")).toEqual({
-      people: people(80, 10, 2),
+      people: everyone(people(80, 10, 2)),
       source: "guest_list",
       isDefault: true,
       writerId: null,
@@ -385,16 +393,16 @@ describe("people (D1, D2, BR3, BR5)", () => {
       yes: { adult: 0, child: 0, infant: 0 },
     };
     expect(resolvePeople(null, zero, "50_80")).toMatchObject({
-      people: people(80),
+      people: everyone(people(80)),
       source: "manual",
       isDefault: true,
     });
     expect(resolvePeople(null, zero, "over_120")).toMatchObject({
-      people: people(120),
+      people: everyone(people(120)),
       needsReview: true,
     });
     expect(resolvePeople(null, zero, "unknown")).toMatchObject({
-      people: people(0),
+      people: everyone(people(0)),
       source: "manual",
     });
   });
@@ -405,22 +413,56 @@ describe("people (D1, D2, BR3, BR5)", () => {
 
   it("explicit sources", () => {
     expect(resolvePeople({ ...manual(), source: "rsvp_yes" }, counts, "50_80")).toMatchObject({
-      people: people(50, 5, 1),
+      people: everyone(people(50, 5, 1)),
       source: "rsvp_yes",
       isDefault: false,
       writerId: "u1",
     });
     expect(resolvePeople({ ...manual(), source: "guest_list" }, counts, null).people).toEqual(
-      people(80, 10, 2),
+      everyone(people(80, 10, 2)),
     );
   });
 
   it("manual keeps its own numbers whatever the counts (BR5); null = 0", () => {
-    expect(resolvePeople(manual(), counts, "50_80").people).toEqual(people(70, 4, 0));
-    expect(resolvePeople(manual(), null, null).people).toEqual(people(70, 4, 0));
+    expect(resolvePeople(manual(), counts, "50_80").people).toEqual(everyone(people(70, 4, 0)));
+    expect(resolvePeople(manual(), null, null).people).toEqual(everyone(people(70, 4, 0)));
     expect(
       resolvePeople(manual({ manualAdults: null, manualChildren: null }), counts, null).people,
-    ).toEqual(people(0));
+    ).toEqual(everyone(people(0)));
+  });
+
+  it("list and yes split the party-only subset out of everyone (AC11, BR10)", () => {
+    const withParty: EstimateCounts = {
+      ...counts,
+      guestListParty: { adult: 30, child: 2, infant: 1 },
+      yesParty: { adult: 10, child: 0, infant: 0 },
+    };
+    expect(resolvePeople(null, withParty, null).people).toEqual({
+      main: people(50, 8, 1),
+      party: people(30, 2, 1),
+    });
+    expect(resolvePeople({ ...manual(), source: "rsvp_yes" }, withParty, null).people).toEqual({
+      main: people(40, 5, 1),
+      party: people(10),
+    });
+    // The band default never has party people, even when the counts do.
+    const emptyList: EstimateCounts = {
+      guestList: { adult: 0, child: 0, infant: 0 },
+      yes: { adult: 0, child: 0, infant: 0 },
+      guestListParty: { adult: 0, child: 0, infant: 0 },
+    };
+    expect(resolvePeople(null, emptyList, "50_80").people).toEqual(everyone(people(80)));
+  });
+
+  it("manual has three party numbers of its own; null = 0, whatever the source (BR5)", () => {
+    const m = manual({ manualPartyAdults: 30, manualPartyInfants: 2 });
+    expect(resolvePeople(m, counts, null).people).toEqual({
+      main: people(70, 4, 0),
+      party: people(30, 0, 2),
+    });
+    expect(resolvePeople(manual({ manualPartyAdults: null }), null, null).people?.party).toEqual(
+      people(0),
+    );
   });
 
   it("list or yes source with unreadable counts: people null", () => {
@@ -872,3 +914,149 @@ describe("per_unit costs (FEAT-2026-007: AC2-AC6, AC8, AC10, BR1, BR3)", () => {
 const lineTextPlain = (l: Parameters<typeof rawLineText>[0]): string =>
   rawLineText(l).replaceAll(NBSP, " ");
 const item1 = (plannedCents: number) => ({ status: "planned", plannedCents }) as const;
+
+describe("party headcount and party prices (FEAT-2026-012: AC11, AC13, AC14)", () => {
+  const hc = (main: People, party: People): Headcount => ({ main, party });
+  const run = (
+    p: PerPersonPrices,
+    pp: PerPersonPrices,
+    items: readonly CostItem[],
+    h: Headcount | null,
+  ) => estimateFull(p, pp, items, h);
+  const lineIds = (e: Estimate) => e.lines.map((l) => l.id);
+
+  it("party adults, children (empty = adults) and infants (empty = free)", () => {
+    const e = run(NO_PRICES, prices(4000), [], hc(people(0), people(30, 5, 2)));
+    expect(e.total).toBe(30n * 4000n + 5n * 4000n);
+    expect(lineIds(e)).toEqual(["party-adults", "party-children", "party-infants"]);
+    expect(e.lines.map((l) => l.cents)).toEqual([120000n, 20000n, 0n]);
+    expect(e.state).toBe("complete");
+    const own = run(NO_PRICES, prices(4000, 2000, 500), [], hc(people(0), people(30, 5, 2)));
+    expect(own.total).toBe(120000n + 10000n + 1000n);
+  });
+
+  it("0 is a price, empty is not: party adults at € 0 is complete, empty is incomplete", () => {
+    const zero = run(NO_PRICES, prices(0), [], hc(people(0), people(30)));
+    expect(zero).toMatchObject({ state: "complete", missing: null, total: 0n });
+    const empty = run(NO_PRICES, NO_PRICES, [cost({ amountCents: 5 })], hc(people(0), people(30)));
+    expect(empty).toMatchObject({ state: "incomplete", missing: "party" });
+    // party children with no price at all (adults empty too) have nothing to charge
+    expect(lineIds(run(NO_PRICES, prices(null, 100), [], hc(people(0), people(0, 4))))).toEqual([
+      "party-children",
+    ]);
+  });
+
+  it("per-person prices and 'A persona' costs count only the main people (D4)", () => {
+    const openBar = cost({ kind: "per_person", amountCents: 1000, childAmountCents: 500 });
+    const e = run(prices(9500), prices(4000), [openBar], hc(people(80, 10, 2), people(30, 0, 0)));
+    expect(e.total).toBe(80n * 9500n + 10n * 9500n + 80n * 1000n + 10n * 500n + 30n * 4000n);
+    const row = e.lines.find((l) => l.id === openBar.id)!;
+    expect(row.fullCount).toBe(92);
+    expect(lineTextPlain(row)).toBe(
+      `${openBar.name} · 92 persone a tutto: 80 adulti × € 10 + 10 bambini × € 5 = € 850`,
+    );
+    expect(sumLines(e)).toBe(e.total);
+  });
+
+  it("one-off and per-unit costs ignore both parts", () => {
+    const items = [cost({ amountCents: 700 }), unitCost(3, 100)];
+    const a = run(NO_PRICES, NO_PRICES, items, hc(people(1), people(0)));
+    const b = run(NO_PRICES, NO_PRICES, items, hc(people(1), people(500, 5, 5)));
+    expect(a.total).toBe(1000n);
+    expect(b.total).toBe(1000n);
+  });
+
+  it("missing: main, party, both, none; the three messages", () => {
+    const m = (p: PerPersonPrices, pp: PerPersonPrices, h: Headcount) =>
+      run(p, pp, [cost({ amountCents: 1 })], h);
+    expect(m(NO_PRICES, prices(1), hc(people(5), people(5)))).toMatchObject({
+      state: "incomplete",
+      missing: "main",
+    });
+    expect(m(prices(1), NO_PRICES, hc(people(5), people(5)))).toMatchObject({
+      state: "incomplete",
+      missing: "party",
+    });
+    expect(m(NO_PRICES, NO_PRICES, hc(people(5), people(5)))).toMatchObject({
+      state: "incomplete",
+      missing: "both",
+    });
+    expect(m(prices(1), prices(1), hc(people(5), people(5)))).toMatchObject({
+      state: "complete",
+      missing: null,
+    });
+    // a missing price of a part with nobody in it is not missing
+    expect(m(NO_PRICES, prices(1), hc(people(0), people(5)))).toMatchObject({
+      state: "complete",
+      missing: null,
+    });
+    expect(incompleteText("main")).toBe("Incompleta: manca il prezzo a persona");
+    expect(incompleteText("party")).toBe("Incompleta: manca il prezzo party");
+    expect(incompleteText("both")).toBe(
+      "Incompleta: mancano il prezzo a persona e il prezzo party",
+    );
+  });
+
+  it("no_people only with both parts at 0; empty only without prices of both kinds", () => {
+    expect(run(prices(1), prices(1), [], hc(people(0), people(0))).state).toBe("no_people");
+    expect(run(prices(1), prices(1), [], hc(people(0), people(0, 0, 1))).state).toBe("complete");
+    expect(run(NO_PRICES, NO_PRICES, [], hc(people(5), people(5))).state).toBe("empty");
+    expect(run(NO_PRICES, prices(0), [], hc(people(0), people(5))).state).toBe("complete");
+    expect(run(NO_PRICES, NO_PRICES, [cost()], null).state).toBe("unavailable");
+  });
+
+  it("fixed costs and the sum of the rows stay consistent with party rows", () => {
+    const e = run(prices(100), prices(40), [cost({ amountCents: 900 })], hc(people(2), people(3)));
+    expect(fixedCents(e)).toBe(900n);
+    expect(sumLines(e)).toBe(e.total);
+  });
+
+  it("texts: party row, the 'a tutto' scope, headcount and composition", () => {
+    const e = run(prices(10000), prices(4000, null, 0), [], hc(people(2), people(30, 0, 2)));
+    expect(e.lines.map(lineTextPlain)).toEqual([
+      "2 adulti × € 100 = € 200",
+      "Party · 30 adulti × € 40 = € 1.200",
+      "Party · 2 neonati × gratis = € 0",
+    ]);
+    const h = hc(people(80, 10, 2), people(30));
+    expect(forPeopleText(h).replaceAll(NBSP, " ")).toBe("per 92 persone + 30 solo al party");
+    expect(forPeopleText(hc(people(80, 10, 2), people(0)))).toBe("per 92 persone");
+    expect(forPeopleText(hc(people(1), people(1)))).toBe("per 1 persona + 1 solo al party");
+    expect(peopleText(hc(people(1), people(0)))).toBe(peopleText(people(1)));
+    expect(compositionText(h, "guest_list")).toContain("solo al party");
+    expect(compositionText(everyone(people(3)), "manual")).toBe(
+      compositionText(people(3), "manual"),
+    );
+  });
+
+  it("with no party people the rows carry no 'a tutto' scope (BR6)", () => {
+    const openBar = cost({ kind: "per_person", amountCents: 1000 });
+    const e = run(prices(100), prices(40), [openBar], hc(people(10), people(0)));
+    expect(e.lines.every((l) => l.fullCount === undefined)).toBe(true);
+    expect(lineIds(e)).toEqual(["price-adults", openBar.id]);
+  });
+
+  it("every line at its maximum at once: exact bigint cents (QA-6)", () => {
+    const M = BigInt(MAX_CENTS);
+    const N = 9999n;
+    const all = people(9999, 9999, 9999);
+    const openBar = cost({
+      kind: "per_person",
+      amountCents: MAX_CENTS,
+      childAmountCents: MAX_CENTS,
+    });
+    const oneOff = cost({ amountCents: MAX_CENTS });
+    const perUnit = unitCost(9999, MAX_CENTS);
+    const extra = cost({ amountCents: MAX_CENTS, included: false });
+    const top = prices(MAX_CENTS, MAX_CENTS, MAX_CENTS);
+    const e = run(top, top, [openBar, oneOff, perUnit, extra], hc(all, all));
+    // main: 3 price rows + per-person (adults + children); party: 3 rows; one-off; per-unit (QA-6)
+    const expected = 3n * N * M + 2n * N * M + 3n * N * M + M + N * M;
+    expect(e.total).toBe(expected);
+    expect(sumLines(e)).toBe(expected);
+    expect(e.withExtras).toBe(expected + M);
+    // Within a rounding error of 2^53 for JS numbers: this is why the sum must stay bigint.
+    expect(e.total > 8_000_000_000_000_000n).toBe(true);
+    expect(e.state).toBe("complete");
+  });
+});

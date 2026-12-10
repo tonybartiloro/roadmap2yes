@@ -3,6 +3,7 @@ import {
   itemsSummary,
   pricesSummary,
   type CostItem,
+  type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import { formatShortDate } from "@/components/format";
@@ -17,6 +18,7 @@ export const OPTION_FIELD_LABELS: FieldLabels = {
   comune: "Comune",
   link: "Link",
   pricePerPerson: "Prezzi a persona",
+  partyPricePerPerson: "Prezzo party a persona",
   costItems: "Altri costi",
   pros: "Pro",
   cons: "Contro",
@@ -48,6 +50,8 @@ export const EVENT_FIELD_LABELS: Readonly<Record<string, string>> = {
   // Past events keep their old label; the new ones carry only the names of the fields (AC14).
   cost_cents: "costo indicativo",
   per_person_prices: "Prezzi a persona",
+  // No amounts in the history: only the name of the field (AC16).
+  party_prices: "Prezzo party a persona",
   cost_items: "Altri costi",
   location_option_id: "location collegata",
   kind: "tipo",
@@ -55,9 +59,29 @@ export const EVENT_FIELD_LABELS: Readonly<Record<string, string>> = {
   date_to: "fine del periodo",
 };
 
+/**
+ * The party price per person as text, "Adulti € 40 · Bambini come gli adulti · Neonati gratis";
+ * `null` when no party price is filled in (the caller shows "—").
+ */
+export function partyPricesText(prices: PartyPrices): string | null {
+  const { adultCents, childCents, infantCents } = prices;
+  if (adultCents === null && childCents === null && infantCents === null) return null;
+  return pricesSummary(prices);
+}
+
 /** Renders a value of the conflict table (euros, lists, dates). */
 export function formatConflictValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
+  if (field === "partyPricePerPerson" && typeof value === "object" && !Array.isArray(value)) {
+    const p = value as Partial<PartyPrices>;
+    return (
+      partyPricesText({
+        adultCents: p.adultCents ?? null,
+        childCents: p.childCents ?? null,
+        infantCents: p.infantCents ?? null,
+      }) ?? "Nessun prezzo party"
+    );
+  }
   if (field === "pricePerPerson" && typeof value === "object" && !Array.isArray(value)) {
     const p = value as Partial<PerPersonPrices>;
     return pricesSummary({

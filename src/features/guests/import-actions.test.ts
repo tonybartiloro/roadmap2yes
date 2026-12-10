@@ -4,12 +4,23 @@ const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   claims: { claims: { sub: "00000000-0000-4000-8000-000000000001" } } as { claims: unknown } | null,
   revalidated: [] as string[],
+  // select-probes of detectSchemaLevel: the first column list the "database" lacks
+  probeError: null as { code: string } | null,
+  probes: [] as string[],
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getClaims: async () => ({ data: state.claims }) },
     rpc: state.rpc,
+    from: () => ({
+      select: (columns: string) => ({
+        limit: async () => {
+          state.probes.push(columns);
+          return { error: columns.includes("party_only") ? state.probeError : null };
+        },
+      }),
+    }),
   }),
 }));
 vi.mock("next/cache", () => ({
@@ -54,6 +65,8 @@ const leaks = (value: unknown) =>
 beforeEach(() => {
   state.rpc.mockReset();
   state.revalidated = [];
+  state.probeError = null;
+  state.probes = [];
   state.claims = { claims: { sub: "00000000-0000-4000-8000-000000000001" } };
   for (const spy of Object.values(logs)) spy.mockClear();
 });
@@ -76,6 +89,48 @@ describe("importGuestsAction", () => {
       p_rows: [row(), row({ first_name: "Anna" })],
     });
     expect(state.revalidated).toEqual(["/invitati", "/altro/impostazioni"]);
+  });
+
+  it("sends party_only: true for a party row on a database that has the column (AC8)", async () => {
+    state.rpc.mockResolvedValue({
+      data: { batch_id: "00000000-0000-4000-8000-0000000000aa", guests: 2, groups: 0 },
+      error: null,
+    });
+    const rows = [row({ party_only: true }), row({ first_name: "Anna" })];
+    expect(await importGuestsAction({ rows })).toMatchObject({ ok: true });
+    expect(state.rpc).toHaveBeenCalledWith("import_guests", { p_rows: rows });
+  });
+
+  it("never probes the schema for a file without party rows", async () => {
+    state.rpc.mockResolvedValue({
+      data: { batch_id: "00000000-0000-4000-8000-0000000000aa", guests: 1, groups: 0 },
+      error: null,
+    });
+    await importGuestsAction({ rows: [row()] });
+    expect(state.probes).toEqual([]);
+  });
+
+  it("refuses a party row below m3, before the RPC: never saved as tutto (ARC-6)", async () => {
+    state.probeError = { code: "42703" };
+    const result = await importGuestsAction({ rows: [row({ party_only: true })] });
+    expect(result).toMatchObject({ ok: false, code: "not_ready" });
+    expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a party row when the probe itself fails", async () => {
+    state.probeError = { code: "XX000" };
+    const result = await importGuestsAction({ rows: [row({ party_only: true })] });
+    expect(result).toMatchObject({ ok: false, code: "unknown" });
+    expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a party_only that is not the boolean true", async () => {
+    for (const bad of ["true", 1, false, null]) {
+      expect(await importGuestsAction({ rows: [row({ party_only: bad })] })).toMatchObject({
+        ok: false,
+      });
+    }
+    expect(state.rpc).not.toHaveBeenCalled();
   });
 
   it("re-checks the rows with the browser's rules, before the database, with fixed texts", async () => {

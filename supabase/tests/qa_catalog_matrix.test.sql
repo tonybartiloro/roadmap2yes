@@ -36,8 +36,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('notification_log', 'service', '{}', '{}', '{}', false),
   ('decisions', 'wedding', '{}', '{}', '{question}', false),
   ('decision_options', 'wedding', '{}',
-    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
-    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
+    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
+    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
   ('date_scenarios', 'wedding', '{}',
     '{date_from,date_to,kind,location_option_id,option_id,wedding_id}',
     '{date_from,date_to,kind,location_option_id}', false),
@@ -64,8 +64,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del, del_soft) value
   ('guest_groups', 'wedding', '{}', '{name,wedding_id}', '{deleted_at,name,rsvp_mode}', true, true),
   ('guest_tables', 'wedding', '{}', '{capacity,name,pos_x,pos_y,shape,wedding_id}',
     '{capacity,deleted_at,name,pos_x,pos_y,seat_witnesses,shape}', true, true),  -- M2: `spouses` NOT granted
-  ('guests', 'wedding', '{}', '{category,email,first_name,group_id,last_name,notes,phone,side,table_id,wedding_id,witness}',
-    '{category,deleted_at,email,first_name,group_id,last_name,notes,phone,seat,side,table_id,witness}', true, true);  -- M2: `spouse` NOT granted
+  ('guests', 'wedding', '{}', '{category,email,first_name,group_id,last_name,notes,party_only,phone,side,table_id,wedding_id,witness}',
+    '{category,deleted_at,email,first_name,group_id,last_name,notes,party_only,phone,seat,side,table_id,witness}', true, true);  -- M2: `spouse` NOT granted
 -- FEAT-2026-004: SELECT-only tables (every write goes through the RPCs); token_hash is never readable.
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_links', 'wedding', '{token_hash}', '{}', '{}', false),
@@ -76,8 +76,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_settings', 'wedding', '{}', '{}', '{}', false);
 -- FEAT-2026-006: the number of people for the location estimate; no delete (the row only changes source/numbers).
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
-  ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,source,wedding_id}',
-    '{manual_adults,manual_children,manual_infants,source}', false);
+  ('location_estimates', 'wedding', '{}', '{manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants,source,wedding_id}',
+    '{manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants,source}', false);
 -- FEAT-2026-009: wishlist and received gifts; direct writes by column grant, NO delete (D11), soft delete only.
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('gift_items', 'wedding', '{}', '{amount_cents,kind,name,notes,promised,promised_by,url,wedding_id}',

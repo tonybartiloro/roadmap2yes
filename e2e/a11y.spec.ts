@@ -18,7 +18,9 @@ import {
   addGuest,
   addGuestGroup,
   addLocation,
+  addPlacedTable,
   addRsvpLink,
+  coupleAnswer,
   addTask,
   blockRsvpIp,
   bringLocation,
@@ -32,6 +34,7 @@ import {
   romeDate,
   seedGiftsRich,
   seedCoupleTools,
+  seedGuests,
   seedQueueRecipients,
   seedRsvpTools,
   seedWedding,
@@ -740,5 +743,177 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Ricevuti" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toBeVisible();
+  });
+});
+
+/**
+ * FEAT-2026-012 T15 (QA-9): axe on the NEW surfaces of "Invitati solo al party" only, one theme (the default),
+ * 320 px, mobile project. The 12 themes run once in F4. Surfaces: the list with the sign and the summary, the
+ * person sheet and its segments, "Nuovo gruppo" with the switches, the bulk "Viene a" sheet, the filters, Presenze,
+ * the Sala table sheet with its candidates, and the public card of a party person.
+ */
+test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
+  test("list, sheets, filters, Presenze, Sala and the public card have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+    const rosa = await addPlacedTable(w, "Rosa", { capacity: 6, x: 4, y: 4 });
+    const group = await addGuestGroup(w, "Famiglia Verdi");
+    const anna = await addGuest(w, { firstName: "Anna", lastName: "Rossi", tableId: rosa });
+    const bruno = await addGuest(w, { firstName: "Bruno", lastName: "Verdi", groupId: group });
+    const carla = await addGuest(w, { firstName: "Carla", lastName: "Verdi", groupId: group });
+    await serviceClient().from("guests").update({ party_only: true }).in("id", [bruno, carla]);
+    await coupleAnswer(w, anna, "yes");
+    await coupleAnswer(w, bruno, "yes");
+    const link = await addRsvpLink(w, { groupId: group }, { shared: true });
+    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
+    const settled = async () => {
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    const dialog = page.getByRole("dialog");
+
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/invitati");
+    await expect(page.getByTestId("party-badge").first()).toBeVisible();
+    await settled(); // list, rows with the sign, summary "di cui 2 solo al party", Presenze with "Posti a tavola"
+    await expect(page.getByTestId("presence-party")).toBeVisible();
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+
+    await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+    await dialog.getByRole("group", { name: "Viene a" }).getByText("Solo al party", { exact: true }).click();
+    await settled(); // person sheet with the segment on "Solo al party" and the hint in place of "Tavolo"
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await dialog.getByRole("button", { name: "Un gruppo" }).click();
+    await dialog.getByRole("switch", { name: "Solo al party (persona 1)" }).click();
+    await settled(); // "Nuovo gruppo": group segment + one switch per row
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("filters-button").click();
+    await dialog.getByRole("radiogroup", { name: "Viene a" }).getByRole("radio", { name: "Solo al party" }).click();
+    await settled(); // filters with "Viene a"
+    await dialog.getByRole("button", { name: /^Mostra/ }).click();
+    await settled(); // chip "Viene a: solo al party" and "2 di N"
+
+    await page.getByRole("button", { name: "Altro", exact: true }).click();
+    await dialog.getByRole("button", { name: "Seleziona" }).click();
+    await page.getByRole("checkbox", { name: "Seleziona Bruno Verdi" }).check();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Assegna…" }).click();
+    await dialog.getByRole("button", { name: "Viene a" }).click();
+    await dialog.last().getByRole("radio", { name: "Tutto" }).click();
+    await settled(); // bulk "Viene a" with the outcome line
+
+    await page.goto("/invitati?vista=sala");
+    await expect(page.getByTestId("room-view")).toBeVisible();
+    await page.locator("button[data-table-id]").first().click();
+    await dialog.getByRole("button", { name: "Aggiungi persone" }).click();
+    await expect(dialog.last().getByText(/solo al party non hann?o tavolo\./)).toBeVisible();
+    await settled(); // Sala: candidates and the "N persone solo al party non hanno tavolo." line
+
+    const guest = await page.context().newPage();
+    await guest.setViewportSize({ width: 320, height: 760 });
+    await guest.goto(link.path);
+    await guest.getByText("Modifica", { exact: true }).click(); // Bruno has answered: the form is behind "Modifica"
+    await expect(guest.getByTestId(`rsvp-invite-${carla}`).filter({ visible: true })).toContainText("Invito: solo al party");
+    const publicFindings = await axeFindings(guest);
+    expect(publicFindings, describeFindings(publicFindings)).toEqual([]); // public card, mixed link
+  });
+});
+
+/**
+ * FEAT-2026-012 T16 (QA-9): axe on the NEW surfaces of the party estimates only, one theme (the default), 320 px,
+ * mobile project; the 12 themes run once in F4. Surfaces: the card and "Costi a confronto" with the party price and
+ * the party rows, "Confronta 2" with "Prezzo party", the sheet with "Prezzo party a persona" (missing notice and the
+ * double-counting notice), "Per quante persone?" with the two fieldsets, "Porta nel Budget" and the changed estimate.
+ */
+test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
+  test("card, comparison, sheet, number dialog, Budget dialog and notice have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+    const guests = await seedGuests(w, 12);
+    const marked = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never);
+    expect(marked.error).toBeNull();
+    await setEstimateNumber(w, { source: "guest_list" });
+    const rosa = await addLocation(w, "Villa Rosa", {
+      comune: "Siena",
+      prices: { adult: 9000, child: 5000 },
+      costItems: [
+        { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+        { name: "Ospiti al party", kind: "per_unit", amountCents: 4000, quantity: 4 },
+      ],
+    });
+    await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000, party_price_infant_cents: 0 }).eq("id", rosa);
+    await addLocation(w, "Castello Alto", { prices: { adult: 12000 } }); // the party price is missing: "Incompleta"
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    const rosaCard = () =>
+      page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+
+    await page.goto("/scelte/location");
+    await expect(page.getByTestId("cost-compare").filter({ visible: true })).toContainText("Prezzo party € 40");
+    await settled(); // "Costi a confronto" with the party price and the "Incompleta" group
+    await rosaCard().getByText("Mostra il calcolo").click();
+    await expect(rosaCard().getByText("Party · 4 adulti × € 40 = € 160", { exact: true })).toBeVisible();
+    await settled(); // the card with the party rows and "N persone a tutto"
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+
+    await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+    await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+    await page.getByRole("button", { name: "Confronta 2" }).click();
+    await expect(page.getByTestId("compare")).toBeVisible();
+    await settled(); // Confronta 2 with "Prezzo party"
+    await page.getByRole("button", { name: "Chiudi il confronto" }).click();
+
+    await rosaCard().getByRole("button", { name: "Modifica", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByTestId("party-double-count")).toBeVisible();
+    await expect(sheet.getByRole("group", { name: "Prezzo party a persona" })).toBeVisible();
+    await settled(); // the sheet: party price, "Conta solo chi viene a tutto." and the double-counting notice
+    await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("");
+    await expect(sheet.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toBeVisible();
+    await settled(); // the missing-price hint
+    // the live total follows after a pause; opening "Per quante persone?" before it lands closes it again
+    await expect(sheet.getByTestId("live-total")).toContainText("Incompleta: manca il prezzo party", { timeout: 10_000 });
+    await expect(sheet.getByTestId("total-view").getByText("Incompleta: manca il prezzo party")).toBeVisible();
+    await sheet.getByRole("button", { name: /^Cambia/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
+    await expect(dialog.getByRole("group", { name: "Solo al party", exact: true })).toBeVisible();
+    await settled(); // the two fieldsets
+    await dialog.getByRole("textbox", { name: "Adulti, solo al party", exact: true }).fill("10000");
+    await dialog.getByRole("button", { name: "Salva" }).click();
+    await expect(dialog.getByText("Scrivi un numero da 0 a 9999")).toBeVisible();
+    await settled(); // the number error
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // the Budget side needs the chosen location and a stale figure
+    await chooseLocationOption(w, rosa);
+    await page.reload();
+    await rosaCard().getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toContainText("solo al party");
+    await settled(); // Porta nel Budget with "per 10 persone + 4 solo al party"
+    await page.keyboard.press("Escape");
+    await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
+    await page.reload();
+    await expect(rosaCard().getByTestId("estimate-changed")).toBeVisible();
+    await settled(); // the changed-estimate notice
   });
 });

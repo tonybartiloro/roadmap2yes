@@ -23,10 +23,12 @@ import {
 } from "@/components/ui/sheet";
 import { plural } from "@/components/format";
 import {
+  isPartyOnly,
   isSpouse,
   liveTableOf,
   matchesQuery,
   planGroupSeating,
+  seatable,
   type GuestTable,
 } from "@/domain/guests";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
@@ -80,9 +82,10 @@ export function TableAddPeople({
   const [emptyGroup, setEmptyGroup] = useState(false);
   const [ask, setAsk] = useState<ReturnType<typeof planGroupSeating> | null>(null);
 
-  // The spouses always sit at their own table: they are never offered here (AC17).
+  // The spouses sit at their own table (AC17) and party-only people never sit (R-10): neither is
+  // offered here. `seatable` is the one rule.
   const candidates = guests
-    .filter((g) => !isSpouse(g))
+    .filter(seatable)
     .filter((g) => liveTableOf(g, tables)?.id !== table.id)
     .filter((g) => !onlyFree || !liveTableOf(g, tables))
     .filter((g) => matchesQuery(g, query))
@@ -91,10 +94,21 @@ export function TableAddPeople({
     .filter((g) => !g.deletedAt)
     .toSorted((a, b) => a.name.localeCompare(b.name, "it"));
 
-  async function seat(ids: readonly string[]) {
+  // Live people without a table who come to the party only: they have no seat (info line).
+  const partyNoTable = guests.filter((g) => isPartyOnly(g) && !liveTableOf(g, tables)).length;
+  const allParty = (id: string) => {
+    const members = guests.filter((g) => g.groupId === id && !isSpouse(g));
+    return members.length > 0 && members.every(isPartyOnly);
+  };
+
+  async function seat(ids: readonly string[], partySkipped = 0) {
     if (ids.length === 0) {
       // Nobody to seat (all already at a table): say so and close, never a silent no-op.
-      toast("Nessuno aggiunto: sono rimasti dove erano.");
+      toast(
+        partySkipped > 0
+          ? `Nessuno aggiunto: sono rimasti dove erano; ${partySkipped} solo al party non ${partySkipped === 1 ? "ha" : "hanno"} posto.`
+          : "Nessuno aggiunto: sono rimasti dove erano.",
+      );
       onDone();
       return;
     }
@@ -102,7 +116,10 @@ export function TableAddPeople({
     const ok = await actions.bulk(
       "assign_table",
       ids,
-      (n) => `${plural(n, "persona", "persone")} al tavolo «${table.name}».`,
+      (n) =>
+        partySkipped > 0
+          ? `Aggiunte ${plural(n, "persona", "persone")}; ${partySkipped} solo al party non ${partySkipped === 1 ? "ha" : "hanno"} posto.`
+          : `${plural(n, "persona", "persone")} al tavolo «${table.name}».`,
       table.id,
     );
     setBusy(false);
@@ -118,7 +135,11 @@ export function TableAddPeople({
     setEmptyGroup(false);
     const plan = planGroupSeating(members, tables, table.id);
     if (plan.alreadyElsewhere.length > 0) setAsk(plan);
-    else void seat(plan.toSeat.map((g) => g.id));
+    else
+      void seat(
+        plan.toSeat.map((g) => g.id),
+        plan.partyOnly,
+      );
   }
 
   return (
@@ -193,6 +214,13 @@ export function TableAddPeople({
                 remaining={candidates.length - shown}
                 onClick={() => setShown((n) => n + PAGE_SIZE)}
               />
+              {partyNoTable > 0 ? (
+                <p className="text-muted-foreground">
+                  {partyNoTable === 1
+                    ? "1 persona solo al party non ha tavolo."
+                    : `${partyNoTable} persone solo al party non hanno tavolo.`}
+                </p>
+              ) : null}
               <SheetFooter>
                 <Button
                   type="button"
@@ -220,8 +248,8 @@ export function TableAddPeople({
                   >
                     <option value="">Scegli un gruppo</option>
                     {liveGroups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
+                      <option key={g.id} value={g.id} disabled={allParty(g.id)}>
+                        {allParty(g.id) ? `${g.name} — Sono tutti solo al party.` : g.name}
                       </option>
                     ))}
                   </NativeSelect>
@@ -262,7 +290,11 @@ export function TableAddPeople({
               onClick={() => {
                 const plan = ask;
                 setAsk(null);
-                if (plan) void seat(plan.toSeat.map((g) => g.id));
+                if (plan)
+                  void seat(
+                    plan.toSeat.map((g) => g.id),
+                    plan.partyOnly,
+                  );
               }}
             >
               Lascia dove sono
@@ -275,6 +307,7 @@ export function TableAddPeople({
                 if (plan)
                   void seat(
                     [...plan.toSeat, ...plan.alreadyElsewhere.map((x) => x.guest)].map((g) => g.id),
+                    plan.partyOnly,
                   );
               }}
             >

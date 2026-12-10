@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Sheet,
   SheetDescription,
@@ -24,6 +26,7 @@ import {
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { createFamilyAction } from "./actions";
+import { PARTY_HINT, PartyField } from "./PartyField";
 import { MAX_FAMILY, validateGroupName } from "./schemas";
 import type { PartnerNames } from "./view";
 
@@ -32,9 +35,16 @@ interface Row {
   /** `null` = untouched: the surname proposed by the group name is shown. */
   lastName: string | null;
   category: GuestCategory;
+  /** "Viene a: Solo al party" of this row (the group may be mixed). */
+  partyOnly: boolean;
 }
 
-const blank = (): Row => ({ firstName: "", lastName: null, category: "adult" });
+const blank = (partyOnly = false): Row => ({
+  firstName: "",
+  lastName: null,
+  category: "adult",
+  partyOnly,
+});
 
 /** "Famiglia Rossi" -> "Rossi"; any other name -> its last word is not guessed (empty). */
 export function suggestedSurname(groupName: string): string {
@@ -50,13 +60,18 @@ export function FamilySheet({
   open,
   onOpenChange,
   partners,
+  partyReady = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   partners: PartnerNames;
+  /** The database has "Viene a" (level m3): the segment and the switches exist only then (AC10). */
+  partyReady?: boolean;
 }) {
   const [name, setName] = useState("");
   const [side, setSide] = useState<GuestSide | "">("");
+  // The segment on top sets every row (like the side); each row's switch can then differ.
+  const [groupParty, setGroupParty] = useState(false);
   const [rows, setRows] = useState<Row[]>([blank(), blank()]);
   const [nameError, setNameError] = useState<string | undefined>();
   const [rowErrors, setRowErrors] = useState<Record<number, GuestErrors>>({});
@@ -101,6 +116,7 @@ export function FamilySheet({
         firstName: row.firstName,
         lastName: lastOf(row),
         category: row.category,
+        ...(partyReady && row.partyOnly ? { partyOnly: true } : {}),
       })),
     });
     setPending(false);
@@ -145,6 +161,21 @@ export function FamilySheet({
               </NativeSelect>
             )}
           </Field>
+          {partyReady ? (
+            <div className="flex flex-col gap-2">
+              <PartyField
+                value={groupParty}
+                hintId="family-party-hint"
+                onChange={(party) => {
+                  setGroupParty(party);
+                  setRows((current) => current.map((row) => ({ ...row, partyOnly: party })));
+                }}
+              />
+              <p id="family-party-hint" className="text-muted-foreground text-sm">
+                {PARTY_HINT}
+              </p>
+            </div>
+          ) : null}
 
           <ul className="flex flex-col gap-4">
             {rows.map((row, index) => (
@@ -202,6 +233,22 @@ export function FamilySheet({
                     </NativeSelect>
                   )}
                 </Field>
+                {partyReady ? (
+                  <div className="flex min-h-11 items-center gap-3">
+                    <Switch
+                      id={`family-party-${index}`}
+                      checked={row.partyOnly}
+                      aria-label={`Solo al party (persona ${index + 1})`}
+                      onCheckedChange={(checked) => patch(index, { partyOnly: checked })}
+                    />
+                    <Label
+                      htmlFor={`family-party-${index}`}
+                      className="flex-1 py-2 text-base font-normal"
+                    >
+                      Solo al party
+                    </Label>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -209,7 +256,7 @@ export function FamilySheet({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRows((current) => [...current, blank()])}
+              onClick={() => setRows((current) => [...current, blank(partyReady && groupParty)])}
             >
               <Plus aria-hidden />
               Aggiungi un&apos;altra riga

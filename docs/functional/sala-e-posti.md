@@ -58,6 +58,7 @@ Un tavolo eliminato sparisce dalla Sala. Se lo ripristini, torna nella stessa po
 - Ogni posto ha un numero, da 1 in su. Ogni persona seduta ha il suo posto, neonati compresi.
 - Chi si siede prende il primo posto libero, cioè il numero più basso.
 - Chi lascia il tavolo libera il suo posto. Gli altri non si spostano.
+- Chi viene solo al party non ha posto: non si siede in Sala, non compare nei posti e non conta tra i Posti a tavola. Se lo segni solo al party mentre è seduto, il suo posto si libera e gli altri non si spostano. Il database rifiuta comunque un posto per lui, anche da un'altra schermata. Vedi [Solo al party](invitati.md#solo-al-party).
 - Nel pannello del tavolo leggi la lista dei posti: "1 · Mario Rossi", "4 · libero". Chi è seduto oltre i posti del tavolo sta in **Senza posto (N)**, con la scritta "Oltre la capienza".
 - Se abbassi la capienza e qualcuno siede nei posti tolti, l'app lo dice prima di salvare, con i nomi. Non blocca: dopo il salvataggio quelle persone sono in **Senza posto**. Se alzi di nuovo la capienza, i posti nuovi sono liberi e nessuno si sposta da solo.
 
@@ -70,6 +71,8 @@ Per cambiare posto a una persona usa **Cambia posto**. Lo trovi nel pannello del
 3. Confermi. Se hai scelto un posto occupato, le due persone si scambiano, e compare "Mario Rossi al posto 4, Anna Bianchi al posto 2" con **Annulla** per almeno 8 secondi.
 
 Nel pannello puoi anche trascinare una persona per la maniglia su un altro posto dello stesso tavolo. Sulla mappa le persone non si trascinano: per cambiare tavolo usa sempre **Cambia posto**.
+
+Chi viene solo al party non si può far sedere: **Cambia posto** lo rifiuta con "Chi viene solo al party non ha posto a tavola.". Se la persona è stata segnata solo al party dopo, l'Annulla di **Cambia posto** dice cosa è successo, senza errore generico.
 
 Se un altro partner ha preso il posto poco prima di te, compare "Il posto 3 è appena stato occupato" e la vista si aggiorna.
 
@@ -100,6 +103,7 @@ Da uno schermo di 768 px in su, **Mostra nomi** scrive il nome di chi è seduto 
 - Prima c'è la sala, con i nomi dei tavoli e i numeri dei posti.
 - Poi c'è l'elenco tavolo per tavolo: "1 · Mario Rossi", e in fondo "Senza posto" se c'è qualcuno.
 - I tavoli in Da posizionare ci sono anche loro, segnati come "non posizionato".
+- Le persone solo al party non compaiono nella stampa: non hanno posto.
 - Barra, pulsanti e aiuto non si stampano.
 
 L'app non fa cartoncini segnaposto: il foglio dice chi siede dove.
@@ -119,4 +123,5 @@ Con il permesso di sola lettura vedi la sala, i posti, i nomi, Da posizionare e 
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-10 | FEAT-2026-012 | Solo al party: non siedono mai (regola del database), Cambia posto li rifiuta, Sala e stampa senza di loro, conferma con i nomi quando qualcuno lascia il tavolo |
 | 2026-12-09 | FEAT-2026-010 | Prima stesura: Sala (vista, mappa, Da posizionare, spostamento, Sposta, tastiera), posti numerati e Cambia posto, Tavolo degli sposi, testimoni, Mostra nomi, stampa |

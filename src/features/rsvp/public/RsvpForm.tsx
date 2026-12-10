@@ -233,6 +233,7 @@ function PeopleForm({
           value={values[person.id] ?? { status: null, diet: [], note: "" }}
           enhanced={enhanced}
           coupleLabel={coupleLabel}
+          linkHasParty={people.some((p) => p.party_only === true)}
           describedBy={errorKind === "none" ? ERROR_ID : undefined}
           onChange={(next) => setValues((current) => ({ ...current, [person.id]: next }))}
         />

@@ -3,8 +3,14 @@ import {
   NO_FILTERS,
   activeFilterCount,
   bandOf,
+  canBePartyOnly,
   countBySide,
   countGuests,
+  countPeople,
+  isPartyOnly,
+  partyCount,
+  planPartyChange,
+  seatable,
   filterGuests,
   findDuplicates,
   hasActiveFilters,
@@ -280,5 +286,105 @@ describe("normalizeText", () => {
   it("strips accents, case and extra spaces", () => {
     expect(normalizeText("  Niccolò   DELLA  Rovère ")).toBe("niccolo della rovere");
     expect(normalizeText(null)).toBe("");
+  });
+});
+
+describe("solo al party (FEAT-2026-012)", () => {
+  const tables = [table("t1"), table("t2", "2026-01-01")];
+  const p = (extra: Partial<Guest> = {}) => guest({ partyOnly: true, ...extra });
+
+  it("seatable excludes party-only, spouses and deleted people; absent reads as Tutto", () => {
+    expect(seatable(guest())).toBe(true);
+    expect(seatable(p())).toBe(false);
+    expect(seatable(guest({ spouse: "A" }))).toBe(false);
+    expect(seatable(guest({ deletedAt: "2026-01-01" }))).toBe(false);
+    expect(isPartyOnly(guest())).toBe(false);
+    expect(canBePartyOnly(guest({ spouse: "B" }))).toBe(false);
+  });
+
+  it("counts party-only among live people; per-type and per-side counts stay on everyone", () => {
+    const guests = [
+      p({ side: "A" }),
+      p({ category: "child", deletedAt: "2026-01-01" }),
+      guest({ side: "A" }),
+      p({ category: "infant" }),
+    ];
+    expect(partyCount(guests)).toBe(2);
+    expect(countPeople(guests)).toEqual({ total: 3, partyOnly: 2 });
+    expect(countPeople([])).toEqual({ total: 0, partyOnly: 0 });
+    expect(countGuests(guests)).toEqual({ total: 3, adult: 2, child: 0, infant: 1 });
+    expect(countBySide(guests).A.total).toBe(2);
+  });
+
+  describe("planPartyChange", () => {
+    it("splits a mixed group into changing, already, spouses skipped", () => {
+      const sel = [
+        guest(),
+        guest(),
+        p(),
+        guest({ spouse: "A" }),
+        guest({ deletedAt: "2026-01-01" }),
+      ];
+      const plan = planPartyChange(sel, true, tables);
+      expect(plan.changing).toHaveLength(2);
+      expect(plan.already).toBe(1);
+      expect(plan.spousesSkipped).toBe(1);
+      expect(plan.leavingTable).toEqual([]);
+    });
+
+    it("lists only people seated at a live table as leaving it", () => {
+      const seated = guest({ tableId: "t1", seat: 3 });
+      const sel = [seated, guest({ tableId: "t2" }), guest()];
+      expect(planPartyChange(sel, true, tables).leavingTable).toEqual([seated]);
+      expect(planPartyChange(sel, true, tables).changing).toHaveLength(3);
+    });
+
+    it("unmarking changes only party-only people and leaves no table", () => {
+      const plan = planPartyChange([p(), guest(), guest({ spouse: "B" })], false, tables);
+      expect(plan.changing).toHaveLength(1);
+      expect(plan.already).toBe(1);
+      expect(plan.spousesSkipped).toBe(1);
+      expect(plan.leavingTable).toEqual([]);
+    });
+
+    it("says nobody changes when everyone already has the value", () => {
+      const plan = planPartyChange([p(), p()], true, tables);
+      expect(plan).toEqual({ changing: [], already: 2, spousesSkipped: 0, leavingTable: [] });
+    });
+  });
+
+  describe("filter Viene a", () => {
+    const ctx = { groups: [], tables: [] };
+    const all = guest({ firstName: "Ada" });
+    const party = p({ firstName: "Bea", side: "A" });
+    const partyB = p({ firstName: "Cleo", side: "B" });
+    const dead = p({ firstName: "Dino", deletedAt: "2026-01-01" });
+    const list = [all, party, partyB, dead];
+
+    it("Tutti keeps everyone, Tutto and Solo al party split the list, never deleted", () => {
+      expect(filterGuests(list, NO_FILTERS, ctx)).toEqual([all, party, partyB]);
+      expect(filterGuests(list, { ...NO_FILTERS, party: "everything" }, ctx)).toEqual([all]);
+      expect(filterGuests(list, { ...NO_FILTERS, party: "party" }, ctx)).toEqual([party, partyB]);
+    });
+
+    it("combines with side and counts as one active filter", () => {
+      const f = { ...NO_FILTERS, party: "party" as const, side: "A" as const };
+      expect(filterGuests(list, f, ctx)).toEqual([party]);
+      expect(activeFilterCount(f)).toBe(2);
+      expect(activeFilterCount({ ...NO_FILTERS, party: "everything" })).toBe(1);
+      expect(hasActiveFilters({ ...NO_FILTERS, party: "party" })).toBe(true);
+    });
+  });
+
+  describe("'Senza tavolo'", () => {
+    it("never lists who is party-only, but a table filter on a table is unaffected", () => {
+      const ctx = { groups: [], tables: [{ id: "t1", deletedAt: null }] } as never;
+      const free = guest({ firstName: "Mario" });
+      const party = guest({ firstName: "Gino", partyOnly: true });
+      const none = filterGuests([free, party], { ...NO_FILTERS, tableId: "none" }, ctx);
+      expect(none.map((g) => g.firstName)).toEqual(["Mario"]);
+      const all = filterGuests([free, party], NO_FILTERS, ctx);
+      expect(all).toHaveLength(2);
+    });
   });
 });

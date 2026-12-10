@@ -12,7 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { linkState, type CostItem, type PerPersonPrices } from "@/domain/location-costs";
+import {
+  linkState,
+  type CostItem,
+  type PartyPrices,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
 import { formatConflictValue, ITEM_FIELD_LABELS } from "@/features/budget/field-labels";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { VersionedResult } from "@/features/budget/types";
@@ -36,6 +41,8 @@ export interface HintOption {
   status: "candidate" | "chosen" | "discarded";
   deletedAt: string | null;
   prices: PerPersonPrices;
+  /** Absent = none (below `partyReady`). */
+  partyPrices?: PartyPrices;
   costItems: readonly CostItem[];
 }
 
@@ -76,7 +83,7 @@ export function EstimateChangedHint({
   });
 
   if (!option) return null;
-  const { estimate } = computeFor(option.prices, option.costItems, context);
+  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
   const state = linkState(item, option, estimate);
 
   if (state === "not_chosen" || state === "deleted") {

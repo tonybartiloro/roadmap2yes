@@ -1,41 +1,76 @@
 import { formatEuroNb, formatEuroBig, groupThousands } from "@/lib/money";
 import type { Estimate, Line, LinePart } from "./estimate";
-import type { CostItem, EstimateSource, People, PerPersonPrices } from "./types";
+import type { CostItem, EstimateSource, Headcount, People, PerPersonPrices } from "./types";
 
 const plural = (n: number, one: string, many: string): string =>
   `${groupThousands(String(n))} ${n === 1 ? one : many}`;
 
-const WHO: Record<Exclude<LinePart["who"], "units">, readonly [string, string]> = {
+const WHO: Record<"adults" | "children" | "infants", readonly [string, string]> = {
   adults: ["adulto", "adulti"],
   children: ["bambino", "bambini"],
   infants: ["neonato", "neonati"],
+};
+
+/** Words of every people part of a row (main and party), one typed record. */
+const PART_WORDS: Record<Exclude<LinePart["who"], "units">, readonly [string, string]> = {
+  ...WHO,
+  party_adults: WHO.adults,
+  party_children: WHO.children,
+  party_infants: WHO.infants,
 };
 
 /** "30 × € 40": the quantity names no unit (a plain number, grouped). */
 export const unitsText = (quantity: number, unitCents: number): string =>
   `${groupThousands(String(quantity))} × ${formatEuroNb(unitCents)}`;
 
-const partText = (p: LinePart): string =>
-  p.who === "units"
-    ? unitsText(p.count, p.unitCents)
-    : `${plural(p.count, ...WHO[p.who])} × ${formatEuroNb(p.unitCents)}`;
+const partText = (p: LinePart): string => {
+  if (p.who === "units") return unitsText(p.count, p.unitCents);
+  // A party infant row exists even with no price: "2 neonati × gratis".
+  const unit =
+    p.who === "party_infants" && p.unitCents === 0 ? "gratis" : formatEuroNb(p.unitCents);
+  return `${plural(p.count, ...PART_WORDS[p.who])} × ${unit}`;
+};
+
+const isHeadcount = (p: People | Headcount): p is Headcount => "main" in p;
+
+/** "Incompleta: manca il prezzo a persona" / "… il prezzo party" / both in one message (AC14). */
+export function incompleteText(missing: "main" | "party" | "both" | null): string {
+  if (missing === "both") return "Incompleta: mancano il prezzo a persona e il prezzo party";
+  if (missing === "party") return "Incompleta: manca il prezzo party";
+  return "Incompleta: manca il prezzo a persona";
+}
 
 /** Shown when the chosen number has 0 people (AC4); costs not tied to the number still count. */
 export const NO_PEOPLE_MESSAGE =
   "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.";
 
-/** "80 adulti, 10 bambini, 2 neonati". */
-export function peopleText(p: People): string {
-  return [
+const countsText = (p: People): string =>
+  [
     plural(p.adults, ...WHO.adults),
     plural(p.children, ...WHO.children),
     plural(p.infants, ...WHO.infants),
   ].join(", ");
+
+const sizeOf = (p: People): number => p.adults + p.children + p.infants;
+
+/**
+ * "80 adulti, 10 bambini, 2 neonati"; with a `Headcount` that has party people:
+ * "80 adulti, 10 bambini, 2 neonati + 30 adulti, 0 bambini, 0 neonati solo al party".
+ */
+export function peopleText(p: People | Headcount): string {
+  if (!isHeadcount(p)) return countsText(p);
+  return sizeOf(p.party) > 0
+    ? `${countsText(p.main)} + ${countsText(p.party)} solo al party`
+    : countsText(p.main);
 }
 
-/** "per 92 persone". */
-export function forPeopleText(p: People): string {
-  return `per ${plural(p.adults + p.children + p.infants, "persona", "persone")}`;
+/** "per 92 persone"; with party people "per 92 persone + 30 solo al party" (AC11). */
+export function forPeopleText(p: People | Headcount): string {
+  if (!isHeadcount(p)) return `per ${plural(sizeOf(p), "persona", "persone")}`;
+  const base = `per ${plural(sizeOf(p.main), "persona", "persone")}`;
+  return sizeOf(p.party) > 0
+    ? `${base} + ${groupThousands(String(sizeOf(p.party)))} solo al party`
+    : base;
 }
 
 export const SOURCE_TEXT: Record<EstimateSource, string> = {
@@ -45,7 +80,7 @@ export const SOURCE_TEXT: Record<EstimateSource, string> = {
 };
 
 /** "80 adulti, 10 bambini, 2 neonati · dalla lista invitati". */
-export const compositionText = (p: People, source: EstimateSource): string =>
+export const compositionText = (p: People | Headcount, source: EstimateSource): string =>
   `${peopleText(p)} · ${SOURCE_TEXT[source]}`;
 
 /**
@@ -58,14 +93,22 @@ export function lineText(line: Line): string {
   const total = formatEuroBig(line.cents);
   const calc = `${line.parts.map(partText).join(" + ")} = ${total}`;
   if (line.kind === "price") return calc;
+  if (line.kind === "party") return `Party · ${calc}`;
   const name = line.name ?? "";
+  // D4: with party people around, a per-person row says it counts only those who come to everything.
+  const scope =
+    line.fullCount === undefined ? "" : `${plural(line.fullCount, "persona", "persone")} a tutto: `;
   if (line.optional) {
     const detail =
-      line.kind === "one_off" ? total : line.parts.length > 0 ? calc : `a persona · ${total}`;
+      line.kind === "one_off"
+        ? total
+        : line.parts.length > 0
+          ? `${scope}${calc}`
+          : `a persona · ${total}`;
     return `${name} · solo se lo vuoi · ${detail}`;
   }
   if (line.kind === "one_off") return `${name} · una volta sola · ${total}`;
-  return line.parts.length > 0 ? `${name} · ${calc}` : `${name} · a persona · ${total}`;
+  return line.parts.length > 0 ? `${name} · ${scope}${calc}` : `${name} · a persona · ${total}`;
 }
 
 /** "Totale stimato € 9.600". */

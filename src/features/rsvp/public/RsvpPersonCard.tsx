@@ -14,6 +14,7 @@ export function RsvpPersonCard({
   value,
   enhanced,
   coupleLabel,
+  linkHasParty = false,
   describedBy,
   onChange,
 }: {
@@ -21,10 +22,13 @@ export function RsvpPersonCard({
   value: PersonValues;
   enhanced: boolean;
   coupleLabel: string;
+  /** At least one person of the link is party-only: only then the invitation is named on cards. */
+  linkHasParty?: boolean;
   describedBy?: string | undefined;
   onChange: (next: PersonValues) => void;
 }) {
   const id = person.id;
+  const partyOnly = person.party_only === true;
   const showDiet = !enhanced || value.status === "yes";
   const kind =
     person.category === "child" ? "Bambino" : person.category === "infant" ? "Neonato" : null;
@@ -74,6 +78,17 @@ export function RsvpPersonCard({
             <span className="text-muted-foreground block text-base font-normal">{kind}</span>
           ) : null}
         </p>
+        {partyOnly ? (
+          <div data-testid={`rsvp-invite-${id}`}>
+            <p className="font-medium">Invito: solo al party</p>
+            <p>Ti aspettano al party.</p>
+            <p className="text-muted-foreground">Ora e luogo te li dicono gli sposi.</p>
+          </div>
+        ) : linkHasParty ? (
+          <p className="font-medium" data-testid={`rsvp-invite-${id}`}>
+            Invito: tutto
+          </p>
+        ) : null}
         <input type="hidden" name="p" value={id} />
         <input type="hidden" name={`seen:${id}`} value={person.answered_at ?? ""} />
         <div className="grid grid-cols-2 gap-2">

@@ -9,11 +9,18 @@ import {
   type EstimateCounts,
   type EstimateSetting,
   type GuestBandValue,
+  type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import type { Database } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import type { BudgetLink, EstimateContext, LinkedLocation, LiveCategory } from "./types";
+import {
+  NO_PARTY_PRICES,
+  type BudgetLink,
+  type EstimateContext,
+  type LinkedLocation,
+  type LiveCategory,
+} from "./types";
 
 /**
  * The reads of the location costs (FEAT-2026-006). They import nothing from the Budget, so the
@@ -48,25 +55,89 @@ function counter(raw: unknown): CountTriple | null {
     : null;
 }
 
-/** `spouses` is there from M2 on; a missing or unreadable one is 0 (old schema, QA-3). */
-function parseCounts(raw: unknown): (EstimateCounts & { spouses: number }) | null {
+/**
+ * `spouses` is there from M2 on; a missing or unreadable one is 0 (old schema, QA-3). The party
+ * counts (`guestListParty`, `yesParty`) are kept only with `withParty` (`partyReady`) and when both
+ * are readable; otherwise nobody is at the party.
+ */
+function parseCounts(
+  raw: unknown,
+  withParty: boolean,
+): (EstimateCounts & { spouses: number }) | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const guestList = counter(r["guestList"]);
   const yes = counter(r["yes"]);
   const spouses = r["spouses"];
-  return guestList && yes
-    ? { guestList, yes, spouses: typeof spouses === "number" ? spouses : 0 }
-    : null;
+  if (!guestList || !yes) return null;
+  const guestListParty = counter(r["guestListParty"]);
+  const yesParty = counter(r["yesParty"]);
+  return {
+    guestList,
+    yes,
+    spouses: typeof spouses === "number" ? spouses : 0,
+    ...(withParty && guestListParty && yesParty ? { guestListParty, yesParty } : {}),
+  };
+}
+
+/** A column or table the old schema lacks: the party columns are not there (second migration). */
+const PARTY_MISSING: ReadonlySet<string> = new Set([COLUMN_MISSING, "PGRST204", ...TABLE_MISSING]);
+
+const PARTY_COLUMNS = "manual_party_adults, manual_party_children, manual_party_infants";
+
+/**
+ * The party probe (FEAT-2026-012), independent of the guests schema level (`m3`): are the party
+ * columns there? ONLY "column or table missing" means no; any other error is returned for the caller.
+ * The same migration adds the prices of `decision_options`, so one probe covers both.
+ */
+export async function probePartyReady(
+  db: Db,
+): Promise<{ ready: boolean; error: { code?: string; message: string } | null }> {
+  const res = await db.from("location_estimates").select(PARTY_COLUMNS).limit(1);
+  if (!res.error) return { ready: true, error: null };
+  if (res.error.code && PARTY_MISSING.has(res.error.code)) return { ready: false, error: null };
+  return { ready: false, error: res.error };
+}
+
+type ManualParty = Pick<
+  EstimateSetting,
+  "manualPartyAdults" | "manualPartyChildren" | "manualPartyInfants"
+>;
+
+/** The manual party numbers of the wedding with the probe: `ready = false` below the migration. */
+async function loadManualParty(
+  db: Db,
+  weddingId: string,
+): Promise<{ ready: boolean; manual: ManualParty | null }> {
+  const res = await db
+    .from("location_estimates")
+    .select(PARTY_COLUMNS)
+    .eq("wedding_id", weddingId)
+    .maybeSingle();
+  if (res.error) {
+    if (res.error.code && PARTY_MISSING.has(res.error.code)) return { ready: false, manual: null };
+    throw new LocationCostsLoadError("Costi: numeri party", res.error);
+  }
+  return {
+    ready: true,
+    manual: res.data
+      ? {
+          manualPartyAdults: res.data.manual_party_adults,
+          manualPartyChildren: res.data.manual_party_children,
+          manualPartyInfants: res.data.manual_party_infants,
+        }
+      : null,
+  };
 }
 
 /**
  * The number of people for the estimates. The read of `location_estimates` is the probe: ONLY "table
  * missing" means the old schema (`writesReady = false`); any other error is a loading error (QA-1).
- * A missing or `null` RPC gives `counts = null` ("Numero non disponibile").
+ * A missing or `null` RPC gives `counts = null` ("Numero non disponibile"). The party numbers have a
+ * probe of their own (`partyReady`): below it they are 0 and the party fields stay hidden.
  */
 export async function loadEstimateContext(db: Db, weddingId: string): Promise<EstimateContext> {
-  const [setting, counts, wedding] = await Promise.all([
+  const [setting, counts, wedding, party] = await Promise.all([
     db
       .from("location_estimates")
       .select("source, manual_adults, manual_children, manual_infants, updated_by")
@@ -74,6 +145,7 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
       .maybeSingle(),
     db.rpc("location_estimate_counts"),
     db.from("weddings").select("guest_band").eq("id", weddingId).maybeSingle(),
+    loadManualParty(db, weddingId),
   ]);
   let writesReady = true;
   let row: EstimateSetting | null = null;
@@ -89,6 +161,7 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
       manualAdults: d.manual_adults,
       manualChildren: d.manual_children,
       manualInfants: d.manual_infants,
+      ...(party.ready && party.manual ? party.manual : {}),
       updatedBy: d.updated_by,
     };
   }
@@ -99,20 +172,25 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
   const band = wedding.data?.guest_band ?? null;
   return {
     setting: row,
-    counts: counts.error ? null : parseCounts(counts.data),
+    counts: counts.error ? null : parseCounts(counts.data, party.ready),
     band: band !== null && BANDS.has(band) ? (band as GuestBandValue) : null,
     writesReady,
+    partyReady: party.ready,
   };
 }
 
-/** The estimate of one location with the current context (render time and the server check). */
+/**
+ * The estimate of one location with the current context (render time and the server check). The
+ * party prices come last and are optional: a caller that has none gets the estimate as it was.
+ */
 export function computeEstimate(
   prices: PerPersonPrices,
   items: readonly CostItem[],
   context: EstimateContext,
+  partyPrices: PartyPrices = NO_PARTY_PRICES,
 ): Estimate {
   const { people } = resolvePeople(context.setting, context.counts, context.band);
-  return estimate(prices, items, people);
+  return estimate(prices, partyPrices, items, people);
 }
 
 /** Live Budget items that come from a location (AC10-AC12). Old schema (no column) = no links. */
@@ -147,6 +225,21 @@ export async function loadBudgetLinks(db: Db, weddingId: string): Promise<Budget
   );
 }
 
+/** The party prices of a row read with or without the party columns (missing = not filled in). */
+function partyPricesOf(row: object): PartyPrices {
+  const r = row as Partial<
+    Record<
+      "party_price_adult_cents" | "party_price_child_cents" | "party_price_infant_cents",
+      number | null
+    >
+  >;
+  return {
+    adultCents: r.party_price_adult_cents ?? null,
+    childCents: r.party_price_child_cents ?? null,
+    infantCents: r.party_price_infant_cents ?? null,
+  };
+}
+
 /** Locations linked from the Budget, with what the notice needs, plus the estimate context. */
 export async function loadLinkedLocations(
   db: Db,
@@ -154,15 +247,22 @@ export async function loadLinkedLocations(
   optionIds: readonly string[],
 ): Promise<{ options: LinkedLocation[]; context: EstimateContext | null }> {
   if (optionIds.length === 0) return { options: [], context: null };
-  const [rows, context] = await Promise.all([
-    db
-      .from("decision_options")
-      .select(
-        "id, title, status, deleted_at, price_adult_cents, price_child_cents, price_infant_cents, cost_items",
-      )
-      .in("id", [...optionIds]),
-    loadEstimateContext(db, weddingId),
-  ]);
+  const context = await loadEstimateContext(db, weddingId);
+  // The party prices are read only when the probe says they are there: one `select` per schema level.
+  const ids = [...optionIds];
+  const rows = context.partyReady
+    ? await db
+        .from("decision_options")
+        .select(
+          "id, title, status, deleted_at, price_adult_cents, price_child_cents, price_infant_cents, party_price_adult_cents, party_price_child_cents, party_price_infant_cents, cost_items",
+        )
+        .in("id", ids)
+    : await db
+        .from("decision_options")
+        .select(
+          "id, title, status, deleted_at, price_adult_cents, price_child_cents, price_infant_cents, cost_items",
+        )
+        .in("id", ids);
   if (rows.error) {
     if (rows.error.code === COLUMN_MISSING) return { options: [], context };
     throw new LocationCostsLoadError("Costi: location collegate", rows.error);
@@ -177,6 +277,7 @@ export async function loadLinkedLocations(
       childCents: o.price_child_cents,
       infantCents: o.price_infant_cents,
     },
+    partyPrices: partyPricesOf(o),
     costItems: costItemsFromJson(o.cost_items),
   }));
   return { options, context };

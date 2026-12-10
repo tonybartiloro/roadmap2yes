@@ -4,10 +4,18 @@ import type {
   EstimateSetting,
   EstimateSource,
   GuestBandValue,
+  PartyPrices,
   PerPersonPrices,
 } from "@/domain/location-costs";
 
 export type { ActionResult, VersionedResult } from "@/features/decisions/types";
+
+/** No party price (below `partyReady`, or an option that has none): the party part prices at nothing. */
+export const NO_PARTY_PRICES: PartyPrices = {
+  adultCents: null,
+  childCents: null,
+  infantCents: null,
+};
 
 /**
  * Everything the estimates need besides the option itself (T5). Plain JSON, no bigint: totals are
@@ -21,6 +29,12 @@ export interface EstimateContext {
   readonly band: GuestBandValue | null;
   /** `false` only when the migration is missing (table absent): costs are read-only. */
   readonly writesReady: boolean;
+  /**
+   * `false` while the party columns are missing (second migration not applied): party numbers and
+   * prices are not read or written, the party fields stay hidden. Independent of the guests `m3`.
+   * Absent = `false` (a context built before the probe existed).
+   */
+  readonly partyReady?: boolean;
 }
 
 export interface SetEstimateInput {
@@ -28,6 +42,8 @@ export interface SetEstimateInput {
   source: EstimateSource;
   /** Optional: the saved manual numbers stay when omitted (BR5). */
   manual?: { adults: number; children: number; infants: number };
+  /** The manual numbers of "solo al party"; written only when `partyReady`, else ignored. */
+  manualParty?: { adults: number; children: number; infants: number };
 }
 
 export interface BringInput {
@@ -57,6 +73,8 @@ export interface LinkedLocation {
   readonly status: "candidate" | "chosen" | "discarded";
   readonly deletedAt: string | null;
   readonly prices: PerPersonPrices;
+  /** All `null` below `partyReady`; absent = all `null`. */
+  readonly partyPrices?: PartyPrices;
   readonly costItems: CostItem[];
 }
 

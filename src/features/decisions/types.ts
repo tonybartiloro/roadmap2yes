@@ -1,4 +1,4 @@
-import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
+import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-costs";
 import type { BudgetLink, EstimateContext, LiveCategory } from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
@@ -41,6 +41,11 @@ export interface OptionView {
   cons: string[];
   /** The three per-person prices (location only; all `null` elsewhere). */
   pricePerPerson: PerPersonPrices;
+  /**
+   * The party price per person (people invited only to the party); all `null` below `partyReady`.
+   * Absent = all `null`.
+   */
+  partyPricePerPerson?: PartyPrices;
   /**
    * The other costs. On the old schema (`writesReady = false`) a stored `cost_cents` shows up here
    * as one virtual one-off "Costo indicativo" with the same total (BR7), read-only.
@@ -169,6 +174,8 @@ export interface OptionInput {
    * `JSON.stringify`): build them as `PerPersonPrices` / `CostItem` declare their keys.
    */
   pricePerPerson: PerPersonPrices;
+  /** Omitted = the party price columns are left alone (dates, other callers); sent only with `partyReady`. */
+  partyPricePerPerson?: PartyPrices;
   costItems: CostItem[];
 }
 

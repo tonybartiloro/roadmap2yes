@@ -7,6 +7,7 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto il riepilogo (con **Per lato**) c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, sotto ancora, il **Riepilogo alimentare**.
 
 - Il totale è adulti + bambini + neonati. Un neonato è un bambino da 0 a 2 anni: conta nel totale e ha un conteggio suo.
+- Se ci sono persone solo al party, la riga aggiunge "di cui 10 solo al party". Con zero non compare niente.
 - Nel totale ci sono anche i due sposi, che pagano come gli altri invitati. Li trovi con il segno **Sposi**: vedi [Gli sposi](invitati.md#gli-sposi).
 - **Per lato** (comprimibile) mostra gli stessi quattro numeri per il partner A, il partner B, "Entrambi" e "Non indicato".
 - Le persone eliminate non si contano mai.
@@ -21,6 +22,7 @@ Per una persona compili:
 - **Nome** (obbligatorio, fino a 80 caratteri) e **cognome**;
 - **Tipo**: **Adulto** (predefinito), **Bambino** o **Neonato (0-2 anni)**;
 - **Lato**: il nome del partner A, il nome del partner B, **Entrambi** o **Non indicato** (predefinito);
+- **Viene a**: **Tutto** (predefinito) o **Solo al party**. Vedi [Solo al party](invitati.md#solo-al-party);
 - **Gruppo**: un gruppo esistente, **Nuovo gruppo…** oppure nessuno. Un invitato sta al massimo in un gruppo;
 - in **Altri dati**: telefono, email e note (fino a 500 caratteri).
 
@@ -59,6 +61,20 @@ I due sposi sono nella lista come invitati, perché pagano anche loro. Li ricono
 - Nelle azioni di massa (**Elimina**, **Assegna…**, **Segna presenza**, **Crea link per tutti**) gli sposi vengono saltati, e l'esito dice quanti: "5 persone aggiornate, 2 sposi saltati". Se la selezione è fatta solo di sposi, l'app dice: "Gli sposi non si possono includere: nessuna modifica."
 - Nel file CSV non ci sono; nell'esportazione completa in JSON sì, marcati con il lato (`A` o `B`). Vedi [Esportazione](esportazione.md).
 
+## Solo al party
+
+**Viene a** è un attributo della persona, come il tipo: non è un gruppo né una categoria a parte. Un gruppo può avere persone "Tutto" e persone "Solo al party".
+
+- Chi viene solo al party **non ha tavolo né posto**. Non compare in nessun posto a tavola e non conta nei posti. Il database lo impedisce anche quando un'altra schermata ci prova.
+- Cambiare "Viene a" non cambia risposta, preferenze, link né gruppo.
+- Gli sposi sono sempre "Tutto".
+- Nel modulo, con **Solo al party** scelto il campo **Tavolo** sparisce, al suo posto c'è "Chi viene solo al party non ha posto a tavola.". Se la persona era seduta, prima del salvataggio l'app chiede conferma con il nome del tavolo: "Marco Rossi lascia il tavolo «Tavolo 3»." con **Segna comunque** e **Annulla**.
+- Dopo il salvataggio, **Annulla** compare solo con "Segnato solo al party." e "Ora viene a tutto.". Un salvataggio normale dice "Modifiche salvate.".
+- Con **Assegna… > Viene a** cambi più persone insieme. Prima del bottone **Segna** leggi l'esito: "12 cambiano, 3 hanno già questo valore, 2 sposi saltati". Se qualcuno era seduto, il foglio elenca chi lascia il tavolo. Dopo, **Annulla** per almeno 8 secondi riporta segno, tavolo e posto.
+- In **Nuovo gruppo**, "Viene a" in cima vale per tutte le righe, e ogni riga ha l'interruttore **Solo al party**.
+- In Presenze e nella lista la persona porta il segno **Solo al party**, scritto in testo. Nel filtro **Viene a** trovi solo loro.
+- Con "Solo al party" le stime contano queste persone a parte: vedi [Scelte](scelte.md#numero-per-le-stime).
+
 ## Presenze e link
 
 Ogni persona mostra la sua risposta: **In attesa**, **Sì** o **No**, in testo e con un'icona. Un gruppo riassume le sue risposte, per esempio "2 sì · 1 in attesa".
@@ -72,7 +88,7 @@ Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta
 La scheda **Presenze** mostra quanti hanno detto **Sì**, **No** e **In attesa**. I numeri valgono per l'intera lista, anche con i filtri attivi. Le persone eliminate non contano mai.
 
 - Toccando **Sì**, **No** o **In attesa** filtri la lista. Toccando di nuovo il filtro attivo lo togli. Lo zero è solo testo, non un pulsante.
-- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". I neonati contano nei Sì e occupano un posto a tavolo, come tutti. Gli sposi sono nei Sì ma non hanno link: vedi [Gli sposi](invitati.md#gli-sposi). Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
+- Sotto il Sì trovi il dettaglio, per esempio "24 adulti · 4 bambini · 2 neonati · 28 posti". Con persone solo al party leggi "Sì 30, di cui 8 solo al party" e una riga "Posti a tavola 22", perché chi è solo al party non ha posto. Con zero non cambia niente. I neonati contano nei Sì e occupano un posto a tavolo, come tutti. Gli sposi sono nei Sì ma non hanno link: vedi [Gli sposi](invitati.md#gli-sposi). Se nessuno ha ancora detto Sì, la scheda dice "Ancora nessun sì".
 - La riga della scadenza dice fino a quando si risponde (per esempio "Risposte aperte fino al 12 giu") o "Nessuna scadenza delle risposte". Chi può modificare la tocca per aprire **Scadenza delle risposte**; in sola lettura è solo testo. Vedi [Conferme di presenza](conferme-di-presenza.md#scadenza-delle-risposte).
 - Con l'avviso data, sotto la scheda c'è **Ho capito**: vale per entrambi i partner. Dettagli in [Conferme di presenza](conferme-di-presenza.md#avviso-data).
 - Se non hai ancora mandato nessun link, la scheda dice "Non hai ancora mandato nessun link" con **Invia i link**, che apre la coda (vedi [Conferme di presenza](conferme-di-presenza.md)). Chi ha solo il permesso di lettura vede i numeri, senza il pulsante.
@@ -138,6 +154,7 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 - Se assegni più persone della capienza compare **Oltre la capienza di 8**, scritto in testo. L'app non blocca: il riepilogo in cima alla pagina aggiunge "1 tavolo oltre la capienza".
 - I **neonati** hanno un posto come tutti: occupano un numero di posto e, se il tavolo è pieno, finiscono in "Senza posto".
 - Ogni invitato siede al massimo a un tavolo, e ha un posto numerato a partire dall'1. Chi cambia posto lo fa da **Cambia posto**.
+- Chi viene solo al party non siede mai: nelle azioni di massa l'esito dice quanti sono stati saltati ("N solo al party saltati"), e i testimoni solo al party non siedono. Vedi [Solo al party](invitati.md#solo-al-party).
 - **Aggiungi persone** nel tavolo: spunti le persone, anche con la ricerca o il filtro **Senza tavolo**. **Rimuovi dal tavolo** toglie una persona dal suo posto.
 - **Aggiungi un gruppo intero** sistema tutti i membri del gruppo. Se qualcuno è già seduto a un altro tavolo, l'app lo chiede: puoi **Sposta** tutti qui, oppure **Lascia dove sono** e fa sedere solo chi non ha un tavolo.
 - Il campo **Tavolo**, il filtro e il comando **Assegna a tavolo** compaiono solo quando esiste almeno un tavolo. Con il Tavolo degli sposi, in pratica compaiono sempre.
@@ -150,10 +167,11 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 
 **Importa** è nel menu **Altro** e nello stato vuoto di Persone. Puoi incollare un elenco o scegliere un file CSV. Il file viene letto nel tuo browser: il server riceve solo le righe che confermi.
 
-1. **Incolla o scegli un file.** Metti una persona per riga. Le colonne, in quest'ordine, sono: nome, cognome, tipo, lato, gruppo, telefono, email, note. Il separatore può essere il punto e virgola o la virgola, e viene riconosciuto da solo. La riga di intestazione è facoltativa: se la usi, deve avere i nomi delle colonne. Con una sola colonna, tutto il testo diventa il nome.
+1. **Incolla o scegli un file.** Metti una persona per riga. Le colonne, in quest'ordine, sono: nome, cognome, tipo, lato, gruppo, telefono, email, note, invito. Il separatore può essere il punto e virgola o la virgola, e viene riconosciuto da solo. La riga di intestazione è facoltativa: se la usi, deve avere i nomi delle colonne. Con una sola colonna, tutto il testo diventa il nome.
    - **Tipo**: adulto (se lasci vuoto), bambino, neonato.
    - **Lato**: il nome del partner A, il nome del partner B, `A`, `B`, `entrambi`, oppure vuoto. Vale anche senza distinzione tra maiuscole e minuscole.
    - **Gruppo**: se esiste già un gruppo con lo stesso nome lo riusa, altrimenti lo crea.
+   - **Invito**: `tutto` (o vuoto) oppure `party`, senza distinzione di maiuscole e spazi attorno. Un altro valore è un errore della riga: "Riga 5: «invito» deve essere «tutto» o «party».". Se l'app non può ancora salvare il segno, la riga dice "Riga 5: il segno «party» non è disponibile ora.".
    - **Presenza** e **preferenze alimentari**: se il file le contiene (per esempio un file esportato da qui), le due colonne vengono ignorate e l'anteprima lo dice. Le risposte si cambiano solo dall'app: reimportare non crea né cambia nessuna risposta.
    - Puoi importare fino a **500 righe** per volta, e il file non può superare circa 900 KB.
    - **File Excel e Windows**: il file può essere in UTF-8 oppure in Windows-1252, che è quello che Excel su Windows salva di solito, quindi "Niccolò" resta corretto. Non si importano i file `.xlsx`: in Excel scegli "CSV" o "CSV UTF-8".
@@ -168,7 +186,7 @@ Subito dopo compare il messaggio "38 invitati importati" con **Annulla importazi
 
 ## Esportare gli invitati
 
-**Esporta CSV** è nel menu **Altro** e in **Opzioni > Esporta**, dove si chiama "Invitati (CSV)". Il file ha le stesse colonne dell'importazione, quindi reimportandolo ottieni gli stessi dati. Quando le risposte sono lette, in fondo ci sono anche **presenza** (sì, no, vuoto = in attesa) e **preferenze alimentari**: l'importazione le ignora.
+**Esporta CSV** è nel menu **Altro** e in **Opzioni > Esporta**, dove si chiama "Invitati (CSV)". Il file ha le stesse colonne dell'importazione, compresa **invito** (`tutto` o `party`), quindi reimportandolo ottieni gli stessi dati. Quando le risposte sono lette, in fondo ci sono anche **presenza** (sì, no, vuoto = in attesa) e **preferenze alimentari**: l'importazione le ignora.
 
 - Esporta sempre **tutti gli invitati vivi**, anche con i filtri attivi. Il menu lo dice: "Esporta tutti i 42 invitati, anche se hai dei filtri attivi." Subito dopo: "Include presenze e preferenze alimentari: custodiscilo con cura." Se le risposte non si leggono, la frase è "Presenze non disponibili ora: il file avrà solo l'anagrafica."
 - Gli eliminati di recente non entrano nel file.
@@ -189,4 +207,5 @@ Il file scaricato resta sul tuo dispositivo anche se poi elimini gli invitati de
 | 2026-11-28 | FEAT-2026-005 | PR1: scheda Presenze, filtri Risposte, riepilogo alimentare, coda Invia i link; CSV con presenza e preferenze alimentari, ignorate all'importazione |
 | 2026-11-28 | FEAT-2026-005 | PR2: Segna presenza e Assegna… nella barra della selezione; riga della scadenza e avviso data nella scheda; risposta a mano dal foglio |
 | 2026-11-29 | FEAT-2026-008 | "Una famiglia" diventa "Un gruppo": una sola parola per i gruppi di invitati (R-13) |
+| 2026-12-10 | FEAT-2026-012 | Solo al party: campo "Viene a" (modulo, Nuovo gruppo, Assegna… > Viene a, filtro), conteggi "di cui N solo al party", colonna CSV `invito` |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi (segno Sposi, senza link né presenza da cambiare, saltati nelle azioni di massa); neonati con un posto; Tavoli con forma, posti numerati, Cambia posto e testimoni; stato vuoto con i soli sposi; CSV senza sposi; rimando a Sala e posti |

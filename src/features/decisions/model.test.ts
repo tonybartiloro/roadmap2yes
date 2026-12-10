@@ -19,6 +19,7 @@ import {
   mapDbError,
   nameBook,
   optionCostItems,
+  optionPartyPrices,
   optionPrices,
   optionToFormValues,
   parseLines,
@@ -55,6 +56,9 @@ function option(
     deleted_by: null,
     link: null,
     notes: null,
+    party_price_adult_cents: null,
+    party_price_child_cents: null,
+    party_price_infant_cents: null,
     price_adult_cents: null,
     price_child_cents: null,
     price_infant_cents: null,
@@ -443,6 +447,56 @@ describe("history and conflict labels (AC13, AC14)", () => {
       }),
     ).toBe("Nessun prezzo a persona");
   });
+
+  it("the party price has its own label in the conflict table and in the history, no amounts (AC16)", () => {
+    expect(OPTION_FIELD_LABELS["partyPricePerPerson"]).toBe("Prezzo party a persona");
+    expect(describeEvent(updated(["party_prices"])).detail).toBe(
+      "Cambiato: Prezzo party a persona",
+    );
+    expect(describeEvent(updated(["party_prices"])).text).toBe("Jolanda ha modificato «Villa X»");
+    expect(
+      formatConflictValue("partyPricePerPerson", {
+        adultCents: 4000,
+        childCents: null,
+        infantCents: null,
+      }),
+    ).toBe("Adulti € 40 · Bambini come gli adulti · Neonati gratis");
+    expect(
+      formatConflictValue("partyPricePerPerson", {
+        adultCents: null,
+        childCents: null,
+        infantCents: null,
+      }),
+    ).toBe("Nessun prezzo party");
+  });
+
+  it("the other partner's party price makes a conflict row only when the two differ", () => {
+    const mine = { partyPricePerPerson: { adultCents: 4000, childCents: null, infantCents: null } };
+    const theirs = {
+      partyPricePerPerson: { adultCents: 5000, childCents: null, infantCents: null },
+    };
+    const rows = diffFields(OPTION_FIELD_LABELS, mine, theirs, formatConflictValue);
+    expect(rows.map((r) => r.label)).toEqual(["Prezzo party a persona"]);
+    expect(rows[0]!.theirs).toBe("Adulti € 50 · Bambini come gli adulti · Neonati gratis");
+    expect(diffFields(OPTION_FIELD_LABELS, mine, mine, formatConflictValue)).toEqual([]);
+  });
+});
+
+describe("party prices of an option row (AC15)", () => {
+  it("reads the three columns; missing columns (old schema) are 'not filled in'", () => {
+    expect(
+      optionPartyPrices({
+        party_price_adult_cents: 4000,
+        party_price_child_cents: 0,
+        party_price_infant_cents: null,
+      }),
+    ).toEqual({ adultCents: 4000, childCents: 0, infantCents: null });
+    expect(optionPartyPrices({})).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
+    });
+  });
 });
 
 describe("parseScenarioForm", () => {
@@ -824,12 +878,14 @@ describe("comparisonRows (AC17)", () => {
       },
       "location",
       null,
+      true,
     );
     expect(rows.map((r) => r.label)).toEqual([
       "Comune",
       "Prezzo adulti",
       "Prezzo bambini",
       "Prezzo neonati",
+      "Prezzo party",
       "Altri costi",
       "Link",
       "Pro",
@@ -845,6 +901,7 @@ describe("comparisonRows (AC17)", () => {
     expect(rows[3]!.cells[0]).toEqual(text("Gratis"));
     expect(rows[2]!.cells[1]).toEqual({ kind: "empty" });
     expect(rows[4]!.cells).toEqual([{ kind: "empty" }, { kind: "empty" }]);
+    expect(rows[5]!.cells).toEqual([{ kind: "empty" }, { kind: "empty" }]);
     // "Altri costi": one line per cost (DES-F7)
     const withCosts = comparisonRows(
       {
@@ -873,8 +930,9 @@ describe("comparisonRows (AC17)", () => {
       base,
       "location",
       null,
+      true,
     );
-    expect(withCosts[4]!.cells[0]).toEqual({
+    expect(withCosts[5]!.cells[0]).toEqual({
       kind: "list",
       tone: "plain",
       items: [
@@ -883,11 +941,28 @@ describe("comparisonRows (AC17)", () => {
         "Ospiti solo al party · 30 × € 40",
       ],
     });
-    expect(rows[6]!.cells).toEqual([
+    expect(rows[7]!.cells).toEqual([
       { kind: "list", tone: "pro", items: ["Giardino"] },
       { kind: "empty" },
     ]);
-    expect(rows[7]!.cells[1]).toEqual({ kind: "list", tone: "con", items: ["Caro"] });
+    expect(rows[8]!.cells[1]).toEqual({ kind: "list", tone: "con", items: ["Caro"] });
+  });
+
+  it("has a 'Prezzo party' row: the rule for the empty ones, '—' when missing, hidden below partyReady (AC15)", () => {
+    const priced: OptionView = {
+      ...base,
+      partyPricePerPerson: { adultCents: 4000, childCents: null, infantCents: null },
+    };
+    const rows = comparisonRows(priced, base, "location", null, true);
+    const party = rows.find((r) => r.label === "Prezzo party")!;
+    expect(party.cells).toEqual([
+      { kind: "text", text: "Adulti € 40 · Bambini come gli adulti · Neonati gratis" },
+      { kind: "empty" },
+    ]);
+    const old = comparisonRows(priced, base, "location", null);
+    expect(old.some((r) => r.label === "Prezzo party")).toBe(false);
+    const dates = comparisonRows(base, base, "date", null);
+    expect(dates.some((r) => r.label === "Prezzo party")).toBe(false);
   });
 
   it("shows the linked location in the date rows (AC60)", () => {

@@ -25,7 +25,24 @@ const lines = (csv: string) => csv.replace(CSV_BOM, "").split("\r\n");
 describe("guestsToCsv", () => {
   it("writes BOM, CRLF, `;` and the import's columns", () => {
     const csv = guestsToCsv([], [], { a: "Marco", b: "Anna" });
-    expect(csv).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note\r\n`);
+    expect(csv).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito\r\n`);
+  });
+
+  it("writes `invito`: tutto, or party for a party-only guest, after note (AC8)", () => {
+    const csv = guestsToCsv(
+      [
+        guest({ id: "1", firstName: "Uno" }),
+        guest({ id: "2", firstName: "Due", partyOnly: true, notes: "ciao" }),
+        guest({ id: "3", firstName: "Tre", partyOnly: false }),
+      ],
+      [],
+      { a: null, b: null },
+    );
+    expect(lines(csv).slice(1, 4)).toEqual([
+      "Uno;;adulto;;;;;;tutto",
+      "Due;;adulto;;;;;ciao;party",
+      "Tre;;adulto;;;;;;tutto",
+    ]);
   });
 
   it("exports ALL live guests and never the deleted ones", () => {
@@ -39,9 +56,9 @@ describe("guestsToCsv", () => {
       { a: "Marco", b: "Anna" },
     );
     expect(lines(csv)).toEqual([
-      "nome;cognome;tipo;lato;gruppo;telefono;email;note",
-      "Mario;Rossi;adulto;;Famiglia Rossi;;;",
-      "Lucia;;neonato;entrambi;;;;",
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito",
+      "Mario;Rossi;adulto;;Famiglia Rossi;;;;tutto",
+      "Lucia;;neonato;entrambi;;;;;tutto",
       "",
     ]);
   });
@@ -57,9 +74,9 @@ describe("guestsToCsv", () => {
       { a: " Marco ", b: "Anna" },
     );
     expect(lines(csv).slice(1, 4)).toEqual([
-      "Uno;;adulto;Marco;;;;",
-      "Due;;adulto;Anna;;;;",
-      "Tre;;adulto;;;;;",
+      "Uno;;adulto;Marco;;;;;tutto",
+      "Due;;adulto;Anna;;;;;tutto",
+      "Tre;;adulto;;;;;;tutto",
     ]);
   });
 
@@ -76,7 +93,7 @@ describe("guestsToCsv", () => {
       [],
       { a: "Sam", b: "sam" },
     );
-    expect(lines(csv).slice(1, 3)).toEqual(["Uno;;adulto;A;;;;", "Due;;adulto;B;;;;"]);
+    expect(lines(csv).slice(1, 3)).toEqual(["Uno;;adulto;A;;;;;tutto", "Due;;adulto;B;;;;;tutto"]);
   });
 
   it("a guest of a deleted group is written without a group", () => {
@@ -84,7 +101,7 @@ describe("guestsToCsv", () => {
       a: null,
       b: null,
     });
-    expect(lines(csv)[1]).toBe("Luca;;adulto;;;;;");
+    expect(lines(csv)[1]).toBe("Luca;;adulto;;;;;;tutto");
   });
 
   it("neutralises formulas and quotes separators, like the full export", () => {
@@ -100,7 +117,9 @@ describe("guestsToCsv", () => {
       [],
       { a: null, b: null },
     );
-    expect(lines(csv)[1]).toBe(`'=Somma;;adulto;;;'+39 000 000 0001;;"Dice ""ciao""; poi\nva"`);
+    expect(lines(csv)[1]).toBe(
+      `'=Somma;;adulto;;;'+39 000 000 0001;;"Dice ""ciao""; poi\nva";tutto`,
+    );
   });
 });
 
@@ -126,12 +145,12 @@ describe("guestsToCsv with RSVP data (AC12)", () => {
       ),
     );
 
-  it("adds the two columns only with `rsvp`; without it the file keeps 8", () => {
+  it("adds the two columns only with `rsvp`, after `invito`; without it the file keeps 9", () => {
     const without = lines(guestsToCsv([guest({ id: "1", firstName: "Uno" })], [], partners));
-    expect(without[0]).toBe("nome;cognome;tipo;lato;gruppo;telefono;email;note");
+    expect(without[0]).toBe("nome;cognome;tipo;lato;gruppo;telefono;email;note;invito");
     const withData = csvOf(new Map());
     expect(withData[0]).toBe(
-      "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza;preferenze alimentari",
     );
   });
 
@@ -144,9 +163,9 @@ describe("guestsToCsv with RSVP data (AC12)", () => {
         ["4", answer("yes", ["vegan"])],
       ]),
     );
-    expect(rows[1]).toBe('Uno;;adulto;;;;;;sì;"Vegano, Senza glutine; niente noci"');
-    expect(rows[2]).toBe("Due;;adulto;;;;;;no;");
-    expect(rows[3]).toBe("Tre;;adulto;;;;;;;");
+    expect(rows[1]).toBe('Uno;;adulto;;;;;;tutto;sì;"Vegano, Senza glutine; niente noci"');
+    expect(rows[2]).toBe("Due;;adulto;;;;;;tutto;no;");
+    expect(rows[3]).toBe("Tre;;adulto;;;;;;tutto;;");
     expect(rows).toHaveLength(5); // header, 3 live, trailing empty: the deleted one is out
     expect(rows.join()).not.toContain("Eliminato");
   });
@@ -166,11 +185,11 @@ describe("guestsToCsv with RSVP data (AC12)", () => {
     ["senza lattosio 🥛", "senza lattosio 🥛"],
   ])("neutralises the note %j", (note, cell) => {
     const rows = csvOf(new Map([["1", answer("yes", [], note)]]));
-    expect(rows[1]).toBe(`Uno;;adulto;;;;;;sì;${cell}`);
+    expect(rows[1]).toBe(`Uno;;adulto;;;;;;tutto;sì;${cell}`);
   });
 
   it("a note after the labels is not at the start of the cell: no prefix", () => {
     const rows = csvOf(new Map([["1", answer("yes", ["vegan"], "=x")]]));
-    expect(rows[1]).toBe('Uno;;adulto;;;;;;sì;"Vegano; =x"');
+    expect(rows[1]).toBe('Uno;;adulto;;;;;;tutto;sì;"Vegano; =x"');
   });
 });

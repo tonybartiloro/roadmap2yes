@@ -30,6 +30,10 @@ const PRESENCE_OPTIONS: readonly { value: RsvpPresenceFilter; label: string }[] 
   { value: "no", label: "No" },
   { value: "pending", label: "In attesa" },
 ];
+const PARTY_OPTIONS: readonly { value: "everything" | "party"; label: string }[] = [
+  { value: "everything", label: "Tutto" },
+  { value: "party", label: "Solo al party" },
+];
 const LINK_OPTIONS: readonly { value: RsvpLinkFilter; label: string }[] = [
   { value: "none", label: "Nessun link" },
   { value: "to_share", label: "Da condividere" },
@@ -132,6 +136,13 @@ export function FilterChips({
       clear: () => onChange({ ...filters, tableId: null }),
     });
   }
+  if (filters.party !== "all") {
+    chips.push({
+      key: "party",
+      label: `Viene a: ${filters.party === "party" ? "solo al party" : "tutto"}`,
+      clear: () => onChange({ ...filters, party: "all" }),
+    });
+  }
   if (filters.witnesses) {
     chips.push({
       key: "witnesses",
@@ -211,7 +222,10 @@ export function FiltersSheet({
   matchCount,
   rsvp = false,
   triggerRef,
+  partyReady = false,
 }: {
+  /** The database has "Viene a" (level m3): the filter exists only then (AC10). */
+  partyReady?: boolean;
   /** Ref of the "Filtri" button, for `FilterChips` `returnFocus`. */
   triggerRef?: RefObject<HTMLButtonElement | null>;
   filters: GuestFilters;
@@ -322,6 +336,14 @@ export function FiltersSheet({
                 ))}
               </NativeSelect>
             </div>
+          ) : null}
+          {partyReady ? (
+            <RadioRow
+              label="Viene a"
+              value={filters.party}
+              onChange={(party) => onChange({ ...filters, party: party ?? "all" })}
+              options={PARTY_OPTIONS}
+            />
           ) : null}
           <div className="flex min-h-11 items-center gap-3">
             <Checkbox

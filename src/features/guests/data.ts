@@ -45,11 +45,18 @@ export type TableView = GuestTable & { version: number };
 
 /**
  * What the database has (FEAT-2026-010, P7): `r03` = guests and tables as of R-03; `m1` = seats,
- * shapes and positions; `m2` = spouses, witnesses and the wedding-party table's switch. The code
- * ships before the migrations run, so it reads at the highest level it finds and sends a new
- * column only when the level has it.
+ * shapes and positions; `m2` = spouses, witnesses and the wedding-party table's switch; `m3` = m2
+ * + `party_only` (FEAT-2026-012). The code ships before the migrations run, so it reads at the
+ * highest level it finds and sends a new column only when the level has it. `m3` is independent of
+ * the location columns of the same feature (their own probe).
  */
-export type SchemaLevel = "r03" | "m1" | "m2";
+export type SchemaLevel = "r03" | "m1" | "m2" | "m3";
+
+/** Spouses, witnesses and the table switch exist (m2 and above). */
+export const hasSpouseColumns = (level: SchemaLevel | null | undefined): boolean =>
+  level === "m2" || level === "m3";
+/** `party_only` exists. Below it the field, the filter and the action are hidden (AC10). */
+export const hasPartyColumn = (level: SchemaLevel | null | undefined): boolean => level === "m3";
 
 /** Everything the module shows, deleted rows included ("Eliminati di recente"). */
 export interface GuestsSnapshot {
@@ -69,20 +76,36 @@ export interface GuestValues {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  /**
+   * "Viene a: Solo al party" of a NEW person (add, family row). Needs level `m3`; only `true` is
+   * ever sent. An edit uses the `partyOnly` of `updateGuest` instead.
+   */
+  partyOnly?: boolean;
 }
 
 export type EntityKind = "guest" | "group" | "table";
-export type BulkOp = "assign_group" | "assign_table" | "delete" | "restore";
+/** What a caller asks `guests_bulk` for; `party_on` / `party_off` need level `m3`. */
+export type BulkOp =
+  | "assign_group"
+  | "assign_table"
+  | "delete"
+  | "restore"
+  | "party_on"
+  | "party_off";
+/** What an entry of `previous` says (`guests_bulk` answers `party` for both party ops). */
+export type PreviousOp = "assign_group" | "assign_table" | "delete" | "restore" | "party";
 
 /** One entry of `previous`, exactly as `guests_bulk` returns it and `guests_bulk_undo` takes it. */
 export interface BulkPrevious {
   id: string;
-  op: BulkOp;
+  op: PreviousOp;
   group_id: string | null;
   table_id: string | null;
   deleted: boolean;
   /** Seat held before (M1); absent on a database without seats. Handed back unchanged. */
   seat?: number | null;
+  /** The value before (`party` entries need it; the database also returns it for the others). */
+  party_only?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -133,7 +156,13 @@ const MESSAGES: Readonly<Record<string, string>> = {
   table_gone: "Questo tavolo non c'è più.",
   not_ready: "Questa funzione non è ancora pronta. Riprova tra qualche minuto.",
   busy: "Il servizio è occupato: riprova tra un attimo.",
+  // Solo al party (FEAT-2026-012); the texts come from design.md
+  party_only_table: "Chi viene solo al party non ha posto a tavola.",
+  party_only_spouse: "Gli sposi vengono sempre a tutto.",
 };
+
+/** Annulla of "Cambia posto" on someone marked "solo al party" in the meantime (PO-1). */
+export const RESTORE_PARTY_ONLY = "Ora viene solo al party: non torna a tavola.";
 
 /** "Il posto 3 è appena stato occupato." (AC26); the generic line when the number is unknown. */
 export const seatTakenMessage = (seat?: number): string =>
@@ -154,6 +183,8 @@ export const STALE_CODES: ReadonlySet<string> = new Set([
   "seat_out_of_range",
   "spot_taken",
   "table_deleted",
+  // someone was marked "solo al party" after the screen was drawn
+  "party_only_table",
 ]);
 
 const INVALID_SQLSTATES: ReadonlySet<string> = new Set(["23514", "22P02", "23502", "22001"]);
@@ -267,6 +298,7 @@ const GUEST_COLUMNS: Readonly<Record<SchemaLevel, string>> = {
   r03: GUEST_COLUMNS_R03,
   m1: `${GUEST_COLUMNS_R03}, seat`,
   m2: `${GUEST_COLUMNS_R03}, seat, witness, spouse`,
+  m3: `${GUEST_COLUMNS_R03}, seat, witness, spouse, party_only`,
 };
 const GROUP_COLUMNS = "id, name, deleted_at, version, rsvp_mode";
 const GROUP_COLUMNS_LEGACY = "id, name, deleted_at, version";
@@ -275,13 +307,15 @@ const TABLE_COLUMNS: Readonly<Record<SchemaLevel, string>> = {
   r03: TABLE_COLUMNS_R03,
   m1: `${TABLE_COLUMNS_R03}, shape, pos_x, pos_y`,
   m2: `${TABLE_COLUMNS_R03}, shape, pos_x, pos_y, spouses, seat_witnesses`,
+  m3: `${TABLE_COLUMNS_R03}, shape, pos_x, pos_y, spouses, seat_witnesses`,
 };
-const LEVELS: readonly SchemaLevel[] = ["m2", "m1", "r03"];
+const LEVELS: readonly SchemaLevel[] = ["m3", "m2", "m1", "r03"];
 
-type GuestRow = Omit<Tables<"guests">, "seat" | "witness" | "spouse"> & {
+type GuestRow = Omit<Tables<"guests">, "seat" | "witness" | "spouse" | "party_only"> & {
   seat?: number | null;
   witness?: boolean;
   spouse?: string | null;
+  party_only?: boolean;
 };
 type TableRow = Omit<
   Tables<"guest_tables">,
@@ -363,7 +397,8 @@ async function readLevel(db: Db, level: SchemaLevel): Promise<GuestsSnapshot> {
     return rows.filter((row) => !seen.has(row.id) && !!seen.add(row.id));
   };
   const hasSeats = level !== "r03";
-  const hasSpouses = level === "m2";
+  const hasSpouses = hasSpouseColumns(level);
+  const hasParty = hasPartyColumn(level);
   return {
     schemaLevel: level,
     guests: unique(guests).map((g) => ({
@@ -386,6 +421,8 @@ async function readLevel(db: Db, level: SchemaLevel): Promise<GuestsSnapshot> {
             spouse: g.spouse === "A" || g.spouse === "B" ? (g.spouse as SpouseSlot) : null,
           }
         : {}),
+      // Below m3 the key is absent (reads as "a tutto"): the UI hides the field, filter and action
+      ...(hasParty ? { partyOnly: g.party_only === true } : {}),
     })),
     groups: unique(groups).map((g) => ({
       id: g.id,
@@ -421,6 +458,7 @@ async function readLevel(db: Db, level: SchemaLevel): Promise<GuestsSnapshot> {
 export async function detectSchemaLevel(db: Db): Promise<SchemaLevel | null> {
   const loose = db as unknown as LooseDb;
   for (const [level, columns] of [
+    ["m3", "seat, witness, spouse, party_only"],
     ["m2", "seat, witness, spouse"],
     ["m1", "seat"],
   ] as const) {
@@ -471,11 +509,31 @@ function guestRow(values: GuestValues) {
   };
 }
 
-/** A person, optionally already in a group and/or at a table. */
+/**
+ * A write that sends `party_only` needs level `m3` (P7). `null` = the probe itself failed (an
+ * outage): the generic text, not "not ready" (REV-25).
+ */
+function partyGate(level: SchemaLevel | null | undefined): ActionResult<never> | null {
+  if (level === null) return failure(null);
+  return hasPartyColumn(level) ? null : failure({ code: "PGRST204" });
+}
+
+/**
+ * A person, optionally already in a group and/or at a table. "Solo al party" (`guest.partyOnly`,
+ * needs `schemaLevel` "m3") never has a table: the table asked for is dropped.
+ */
 export async function addGuest(
   db: Db,
-  input: { guest: GuestValues; groupId?: string | null; tableId?: string | null },
+  input: {
+    guest: GuestValues;
+    groupId?: string | null;
+    tableId?: string | null;
+    schemaLevel?: SchemaLevel | null;
+  },
 ): Promise<ActionResult<{ guestId: string }>> {
+  const party = input.guest.partyOnly === true;
+  const refused = party ? partyGate(input.schemaLevel) : null;
+  if (refused) return refused;
   const weddingId = await weddingIdOrFail(db);
   if (typeof weddingId !== "string") return weddingId;
   const inserted = await db
@@ -484,7 +542,8 @@ export async function addGuest(
       wedding_id: weddingId,
       ...guestRow(input.guest),
       group_id: input.groupId ?? null,
-      table_id: input.tableId ?? null,
+      table_id: party ? null : (input.tableId ?? null),
+      ...(party ? { party_only: true } : {}),
     })
     .select("id")
     .single();
@@ -512,8 +571,20 @@ export async function addGroup(
 /** "Nuovo gruppo" (add menu) / "Aggiungi un gruppo intero": the group and its people in ONE transaction (AC5). */
 export async function createFamily(
   db: Db,
-  input: { name: string; side: GuestSide | null; guests: readonly GuestValues[] },
+  input: {
+    name: string;
+    side: GuestSide | null;
+    guests: readonly GuestValues[];
+    /** Needed (and checked) only when a row is "solo al party". */
+    schemaLevel?: SchemaLevel | null;
+  },
 ): Promise<ActionResult<{ groupId: string; guestIds: string[] }>> {
+  // The key travels only for a party row: an old database would ignore it and store "a tutto"
+  // silently, so on a level below m3 such a row is refused instead (AC10).
+  const refused = input.guests.some((g) => g.partyOnly === true)
+    ? partyGate(input.schemaLevel)
+    : null;
+  if (refused) return refused;
   const rows = input.guests.map((g) => ({
     first_name: g.firstName,
     last_name: g.lastName,
@@ -521,6 +592,7 @@ export async function createFamily(
     phone: g.phone,
     email: g.email,
     notes: g.notes,
+    ...(g.partyOnly === true ? { party_only: true } : {}),
   }));
   const result = await db.rpc("create_guest_family", {
     p_name: input.name,
@@ -548,6 +620,8 @@ function guestFields(row: Tables<"guests">): Record<string, unknown> {
     tableId: row.table_id,
     // Absent on a database before M2. The seat is NOT here: it never conflicts (BR9, AC26).
     ...(row.witness === undefined ? {} : { witness: row.witness }),
+    // Absent before m3. Shown in the conflict dialog like the other fields.
+    ...(row.party_only === undefined ? {} : { partyOnly: row.party_only }),
     version: row.version,
   };
 }
@@ -638,6 +712,12 @@ export async function updateGuest(
     tableId?: string | null;
     /** Only when the user changed it. Needs `schemaLevel` "m2": on an older database it is refused. */
     witness?: boolean;
+    /**
+     * "Viene a", only when the user changed it. Needs `schemaLevel` "m3". `true` ALWAYS sends
+     * `table_id: null` and `seat: null` (PO-1: also for a pointer to a deleted table, which the
+     * database check would refuse), whatever `tableId` says.
+     */
+    partyOnly?: boolean;
     schemaLevel?: SchemaLevel | null;
   },
 ): Promise<VersionedResult> {
@@ -646,36 +726,52 @@ export async function updateGuest(
     ...(input.groupId !== undefined ? { group_id: input.groupId } : {}),
     ...(input.tableId !== undefined ? { table_id: input.tableId } : {}),
   };
+  if (input.partyOnly !== undefined) {
+    const refused = partyGate(input.schemaLevel);
+    if (refused) return refused as VersionedResult;
+  }
   if (input.witness !== undefined) {
     // A new column goes out only when the database has it (P7).
     // `null` = the probe itself failed (outage): the generic text, not "not ready" (REV-25)
     if (input.schemaLevel === null) return failure(null);
-    if (input.schemaLevel !== "m2") return failure({ code: "PGRST204" });
+    if (!hasSpouseColumns(input.schemaLevel)) return failure({ code: "PGRST204" });
     patch.witness = input.witness;
     // The switch "Fai sedere i testimoni qui" is read now, on the server: the table may have
     // changed since the screen was drawn (QA-13). A witness made now sits there, in this same
     // versioned write; someone no longer a witness stays where they are (AC19). Only a
     // false -> true change moves them: a plain edit of someone already a witness, left elsewhere
     // on purpose, never pulls them to the table (REV-20).
-    if (input.witness && input.tableId === undefined) {
+    if (input.witness && input.tableId === undefined && input.partyOnly !== true) {
+      // A person who comes only to the party is never seated (BR4): at m3 the flag is read too.
       const current = await db
         .from("guests")
-        .select("witness")
+        .select(hasPartyColumn(input.schemaLevel) ? "witness, party_only" : "witness")
         .eq("id", input.guestId)
         .maybeSingle();
       if (current.error) return failure(current.error);
-      if (current.data?.witness === true)
-        return versioned(db, userId, "guests", input.guestId, input.version, patch, guestFields);
-      const party = await db
-        .from("guest_tables")
-        .select("id")
-        .eq("spouses", true)
-        .eq("seat_witnesses", true)
-        .is("deleted_at", null)
-        .limit(1)
-        .maybeSingle();
-      if (party.error) return failure(party.error);
-      if (party.data) patch.table_id = party.data.id;
+      const row = current.data as { witness?: boolean; party_only?: boolean } | null;
+      // already a witness, or at the party only AFTER this save: not pulled to the table. The value
+      // being saved wins over the stored one (a witness made with "Tutto" at the same time sits).
+      const partyAfter = input.partyOnly ?? row?.party_only === true;
+      if (row?.witness !== true && !partyAfter) {
+        const party = await db
+          .from("guest_tables")
+          .select("id")
+          .eq("spouses", true)
+          .eq("seat_witnesses", true)
+          .is("deleted_at", null)
+          .limit(1)
+          .maybeSingle();
+        if (party.error) return failure(party.error);
+        if (party.data) patch.table_id = party.data.id;
+      }
+    }
+  }
+  if (input.partyOnly !== undefined) {
+    patch.party_only = input.partyOnly;
+    if (input.partyOnly) {
+      patch.table_id = null;
+      patch.seat = null;
     }
   }
   return versioned(db, userId, "guests", input.guestId, input.version, patch, guestFields);
@@ -850,6 +946,8 @@ function skippedOf(body: { skipped_spouses?: unknown; skipped?: unknown }): numb
 interface UndoTally {
   restored: number;
   skipped: number;
+  /** People put back at a table whose seat was taken meanwhile (`seat_moved`; 0 before m3). */
+  seatMoved: number;
 }
 
 async function undoBatch(
@@ -860,9 +958,20 @@ async function undoBatch(
     db.rpc("guests_bulk_undo", { p_previous: previous.map((entry) => ({ ...entry })) }),
   );
   if (result.error) return failure(result.error, BULK_ERROR);
-  const body = result.data as { restored?: unknown; skipped?: unknown } | null;
+  const body = result.data as {
+    restored?: unknown;
+    skipped?: unknown;
+    seat_moved?: unknown;
+  } | null;
   if (!body || typeof body.restored !== "number") return failure(null, BULK_ERROR);
-  return { ok: true, data: { restored: body.restored, skipped: skippedOf(body) } };
+  return {
+    ok: true,
+    data: {
+      restored: body.restored,
+      skipped: skippedOf(body),
+      seatMoved: typeof body.seat_moved === "number" ? body.seat_moved : 0,
+    },
+  };
 }
 
 const PARTIAL_BULK: ActionResult<never> = {
@@ -890,10 +999,11 @@ const PARTIAL_UNDO: ActionResult<never> = {
 export async function bulkGuests(
   db: Db,
   input: { ids: readonly string[]; op: BulkOp; target?: string | null },
-): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number; skipped: number }>> {
+): Promise<ActionResult<BulkOutcome>> {
   const previous: BulkPrevious[] = [];
   let changed = 0;
   let skipped = 0;
+  let skippedParty = 0;
   for (const ids of chunk([...new Set(input.ids)], BULK_BATCH)) {
     const result = await retryDeadlock(() =>
       db.rpc("guests_bulk", {
@@ -907,6 +1017,7 @@ export async function bulkGuests(
       changed?: unknown;
       skipped?: unknown;
       skipped_spouses?: unknown;
+      skipped_party?: unknown;
     } | null;
     if (
       result.error ||
@@ -923,17 +1034,43 @@ export async function bulkGuests(
     previous.push(...(body.previous as BulkPrevious[]));
     changed += body.changed;
     skipped += skippedOf(body);
+    // only `assign_table` reports it (people at the party only, left without a table)
+    skippedParty += typeof body.skipped_party === "number" ? body.skipped_party : 0;
   }
-  return { ok: true, data: { previous, changed, skipped } };
+  return { ok: true, data: { previous, changed, skipped, skippedParty } };
+}
+
+/** `skipped` = spouses left out; `skippedParty` = "solo al party" left out of "Assegna a tavolo". */
+export interface BulkOutcome {
+  previous: BulkPrevious[];
+  changed: number;
+  skipped: number;
+  skippedParty: number;
+}
+
+/**
+ * "Viene a" for many people (AC3): `party_on` / `party_off` of `guests_bulk`, needs level `m3`. Only
+ * live people whose value differs change (the rest is `previous`-less, not counted); the spouses
+ * are skipped as everywhere. `previous` goes back, unchanged, to `undoParty`. Marking takes the
+ * people off their table (also one at a deleted table) in the same statement.
+ */
+export async function setPartyOnly(
+  db: Db,
+  input: { ids: readonly string[]; value: boolean; schemaLevel?: SchemaLevel | null },
+): Promise<ActionResult<BulkOutcome>> {
+  const refused = partyGate(input.schemaLevel);
+  if (refused) return refused;
+  return bulkGuests(db, { ids: input.ids, op: input.value ? "party_on" : "party_off" });
 }
 
 async function undo(db: Db, previous: readonly BulkPrevious[]): Promise<ActionResult<UndoTally>> {
-  const tally: UndoTally = { restored: 0, skipped: 0 };
+  const tally: UndoTally = { restored: 0, skipped: 0, seatMoved: 0 };
   for (const batch of chunk([...previous], BULK_BATCH)) {
     const result = await undoBatch(db, batch);
     if (!result.ok) return tally.restored > 0 ? PARTIAL_UNDO : result;
     tally.restored += result.data.restored;
     tally.skipped += result.data.skipped;
+    tally.seatMoved += result.data.seatMoved;
   }
   return { ok: true, data: tally };
 }
@@ -943,5 +1080,40 @@ export async function undoBulk(
   db: Db,
   input: { previous: readonly BulkPrevious[] },
 ): Promise<ActionResult<{ restored: number; skipped: number }>> {
-  return undo(db, input.previous);
+  const result = await undo(db, input.previous);
+  // the old contract: `seatMoved` is only for `undoParty`
+  return result.ok
+    ? { ok: true, data: { restored: result.data.restored, skipped: result.data.skipped } }
+    : result;
+}
+
+/** "Ho rimesso 3 persone; 1 posto era già occupato." (design, DES-5); else the plain line. */
+export function partyUndoMessage(restored: number, seatMoved: number): string {
+  if (restored <= 0) return "Non ho rimesso nessuno: nel frattempo è cambiato qualcosa.";
+  if (seatMoved <= 0) return "Rimesse a posto.";
+  const people = `${restored} ${restored === 1 ? "persona" : "persone"}`;
+  const seats = seatMoved === 1 ? "1 posto era già occupato" : `${seatMoved} posti erano già occupati`;
+  return `Ho rimesso ${people}; ${seats}.`;
+}
+
+/**
+ * "Annulla" of `setPartyOnly` or of the form's mark (one `party` entry built from the loaded view):
+ * `guests_bulk_undo` puts the sign back and, for a person who was seated at a table still live,
+ * the table and the seat; a seat taken meanwhile goes to the first free one and is counted in
+ * `seatMoved`, with a readable `message` (never a generic error). A person whose state changed
+ * meanwhile is left alone and is simply not counted in `restored`; `skipped` counts only spouses.
+ */
+export async function undoParty(
+  db: Db,
+  input: { previous: readonly BulkPrevious[] },
+): Promise<
+  ActionResult<{ restored: number; skipped: number; seatMoved: number; message: string }>
+> {
+  const result = await undo(db, input.previous);
+  if (!result.ok) return result;
+  const { restored, skipped, seatMoved } = result.data;
+  return {
+    ok: true,
+    data: { restored, skipped, seatMoved, message: partyUndoMessage(restored, seatMoved) },
+  };
 }

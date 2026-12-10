@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(256);
+select plan(287);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -516,17 +516,20 @@ insert into public.rsvp_responses (id, wedding_id, status) values
   ('a1000000-0000-4000-8000-000000000007', :'w1_wedding'::uuid, 'yes'),
   ('a1000000-0000-4000-8000-000000000008', :'w1_wedding'::uuid, 'yes');
 -- M2: a new wedding also has its spouses (adults, answer yes) and the key `spouses` says how many.
+-- FEAT-2026-012 T10: nobody is "solo al party" yet, so the two new keys are all zeros; the old three are as before.
 select is(pg_temp.c('select public.location_estimate_counts()', 'f'),
   jsonb_build_object('guestList', jsonb_build_object('adult', 3 + tests.spouses(), 'child', 2, 'infant', 1),
-    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 1, 'infant', 1), 'spouses', tests.spouses()),
-  'counts: live people per category (spouses included), and only the live "yes" ones');
+    'yes', jsonb_build_object('adult', 1 + tests.spouses(), 'child', 1, 'infant', 1), 'spouses', tests.spouses(),
+    'guestListParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0),
+    'yesParty', jsonb_build_object('adult', 0, 'child', 0, 'infant', 0)),
+  'counts: live people per category (spouses included), and only the live "yes" ones; party keys at zero');
 select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::jsonb, 'family (no guests/read) gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'pl'), null::jsonb, 'planner without guests/read gets null');
 select is(pg_temp.c('select public.location_estimate_counts()', 'st'), null::jsonb, 'a user without any wedding gets null');
 select throws_ok($t$select pg_temp.run($q$select public.location_estimate_counts()$q$, 'anon')$t$, '42501', null, 'anon cannot call it');
 select is(jsonb_typeof(pg_temp.c('select public.location_estimate_counts()', 'f')), 'object', 'the result is aggregates only (one object)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.c('select public.location_estimate_counts()', 'f')) k),
-  array['guestList', 'spouses', 'yes'], 'with exactly the three keys');
+  array['guestList', 'guestListParty', 'spouses', 'yes', 'yesParty'], 'with exactly the three old keys and the two party keys');
 -- W2: 1200 live people (700 adults, 300 children, 200 infants), 600 "yes" (350/150/100), some "no", 50 deleted
 -- adults with a yes: more than 1000 rows, nothing truncated, no leak between weddings.
 insert into public.guests (id, wedding_id, first_name, category)
@@ -732,6 +735,94 @@ begin
 end $$;
 select is(pg_temp.old_validator_probe(), '23514', 'the R-08 validator refuses a list with a per_unit (23514): the old code cannot save it');
 select is(private.cost_items_ok(pg_temp.cx('lpq')), true, 'the probe was rolled back: the new validator is back');
+
+-- 12. FEAT-2026-012 T10: party prices, party numbers, party keys of the counts ---------------------------
+select ok(has_column_privilege('authenticated', 'public.decision_options', 'party_price_adult_cents', 'INSERT')
+  and has_column_privilege('authenticated', 'public.decision_options', 'party_price_child_cents', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.decision_options', 'party_price_infant_cents', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.location_estimates', 'manual_party_adults', 'INSERT')
+  and has_column_privilege('authenticated', 'public.location_estimates', 'manual_party_children', 'UPDATE')
+  and has_column_privilege('authenticated', 'public.location_estimates', 'manual_party_infants', 'UPDATE')
+  and not has_column_privilege('anon', 'public.decision_options', 'party_price_adult_cents', 'SELECT')
+  and not has_column_privilege('anon', 'public.location_estimates', 'manual_party_adults', 'SELECT'),
+  'party columns: authenticated insert/update, nothing for anon');
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, price_adult_cents, party_price_adult_cents, party_price_child_cents)
+  values ('{ll}', '{w1}', 'Villa Serale', 10000, 3000, 1500)
+$q$)$t$, 'a partner inserts a location with party prices');
+select id as op from public.decision_options where wedding_id = :'w1_wedding'::uuid and title = 'Villa Serale' \gset
+insert into ctx values ('op', :'op');
+select is((select party_price_adult_cents || '/' || party_price_child_cents || '/' || coalesce(party_price_infant_cents::text, 'null')
+  from public.decision_options where id = :'op'), '3000/1500/null', 'party prices stored, infant empty = null');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, party_price_adult_cents) values ('{dd}', '{w1}', 'Data con party', 100)
+$q$)$t$, 'P0001', 'costs_location_only', 'a party price on a non-location decision is refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set party_price_infant_cents = 5 where title = 'Data pulita'
+$q$)$t$, 'P0001', 'costs_location_only', 'an update that adds a party price to a non-location option is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set party_price_adult_cents = 100000000001 where id = '{op}'$q$)$t$,
+  '23514', null, 'party price above 1e11 refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set party_price_child_cents = -1 where id = '{op}'$q$)$t$,
+  '23514', null, 'negative party price refused');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set party_price_infant_cents = 100000000000 where id = '{op}'$q$)$t$,
+  'a party price at the cap 1e11 is fine');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  order by id desc limit 1), '["party_prices"]'::jsonb, 'the event names party_prices');
+select is((select count(*)::int from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  and payload::text ~ '(3000|1500|100000000000)'), 0, 'and carries no amount');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set price_adult_cents = 1, party_price_adult_cents = 2 where id = '{op}'$q$)$t$,
+  'prices and party prices change together');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  order by id desc limit 1), '["per_person_prices", "party_prices"]'::jsonb, 'both field names, in order');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set party_price_adult_cents = 2 where id = '{op}'$q$)$t$,
+  'an update that changes nothing');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  order by id desc limit 1), '["per_person_prices", "party_prices"]'::jsonb, 'writes no new event');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where id = '{op}'$q$)$t$,
+  'delete the option');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set party_price_adult_cents = 9 where id = '{op}'$q$)$t$,
+  'P0001', 'option_deleted', 'a deleted option cannot change its party prices');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null, party_price_adult_cents = 9 where id = '{op}'$q$)$t$,
+  'restore together with a party price change is allowed');
+
+select lives_ok($t$select pg_temp.run($q$
+  update public.location_estimates set manual_party_adults = 30, manual_party_children = 4, manual_party_infants = 0 where wedding_id = '{w1}'$q$)$t$,
+  'manual party numbers');
+select is((select manual_party_adults || '/' || manual_party_children || '/' || manual_party_infants || '/' || manual_adults
+  from public.location_estimates where wedding_id = :'w1_wedding'::uuid), '30/4/0/80', 'stored, the other manual numbers untouched');
+select throws_ok($t$select pg_temp.run($q$update public.location_estimates set manual_party_adults = 10000 where wedding_id = '{w1}'$q$)$t$,
+  '23514', null, 'more than 9999 party people refused');
+select throws_ok($t$select pg_temp.run($q$update public.location_estimates set manual_party_infants = -1 where wedding_id = '{w1}'$q$)$t$,
+  '23514', null, 'negative party people refused');
+select lives_ok($t$select pg_temp.run($q$update public.location_estimates set manual_party_children = 1 where wedding_id = '{w1}'$q$, 'fam')$t$,
+  'the family update matches no row (RLS)');
+select is((select manual_party_children from public.location_estimates where wedding_id = :'w1_wedding'::uuid), 4,
+  'and the party number is unchanged: family cannot write it');
+
+-- Counts: party people stay inside the old keys (BR6) and are also counted in the party keys.
+select pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList' as gl0 \gset
+select pg_temp.c('select public.location_estimate_counts()', 'f') -> 'yes' as y0 \gset
+-- Cleo (adult, no answer), Dino (child, yes), Fede (infant, yes) come only to the party; Gina and Hugo are deleted
+update public.guests set party_only = true
+where id in ('a1000000-0000-4000-8000-000000000003', 'a1000000-0000-4000-8000-000000000004',
+             'a1000000-0000-4000-8000-000000000006', 'a1000000-0000-4000-8000-000000000007',
+             'a1000000-0000-4000-8000-000000000008');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestListParty',
+  jsonb_build_object('adult', 1, 'child', 1, 'infant', 1), 'party list: the live people marked, deleted ones excluded');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'yesParty',
+  jsonb_build_object('adult', 0, 'child', 1, 'infant', 1), 'party yes: only the live ones that said yes');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'guestList', :'gl0'::jsonb,
+  'guestList is unchanged by the marks (old code sees the same values)');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'yes', :'y0'::jsonb,
+  'yes is unchanged by the marks');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f') -> 'spouses', to_jsonb(tests.spouses()),
+  'spouses is unchanged');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f2') -> 'guestListParty',
+  jsonb_build_object('adult', 0, 'child', 0, 'infant', 0), 'another wedding: no party people, no leak');
+select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::jsonb, 'family still gets null');
+select throws_ok($t$update public.guests set party_only = true
+  where wedding_id = '$t$ || :'w1_wedding' || $t$' and spouse is not null$t$, 'P0001', 'party_only_spouse',
+  'a spouse is never party, so the party keys never count one');
 
 select * from finish();
 rollback;

@@ -720,6 +720,373 @@ describe("Mounts in the Scelte components", () => {
   });
 });
 
+// FEAT-2026-012: the party part. Main and party prices and numbers always differ, so an argument
+// swapped between them changes a total (REV-1): 90 × € 95 + 30 × € 40 = € 9.750, swapped € 6.450.
+const partyCtx = (over: Partial<EstimateContext> = {}): EstimateContext =>
+  ctx({
+    partyReady: true,
+    counts: {
+      guestList: { adult: 100, child: 20, infant: 2 },
+      yes: { adult: 50, child: 0, infant: 0 },
+      guestListParty: { adult: 30, child: 0, infant: 0 },
+      yesParty: { adult: 10, child: 0, infant: 0 },
+    },
+    ...over,
+  });
+
+describe("party part of the estimate (AC11, AC13, AC14)", () => {
+  const partyPrice = (euro: number): PerPersonPrices => adults(euro);
+  const partySummary = (
+    prices: PerPersonPrices,
+    partyPrices: PerPersonPrices,
+    items: CostItem[] = [],
+    context = partyCtx(),
+  ) =>
+    render(
+      <EstimateSummary
+        prices={prices}
+        partyPrices={partyPrices}
+        items={items}
+        context={context}
+        {...NAMES}
+      />,
+    );
+  const plain = (text: string | null | undefined) => (text ?? "").replaceAll(NBSP, " ");
+
+  it("total, people and breakdown rows: each price on its own people", () => {
+    partySummary(adults(95), partyPrice(40), [OPEN_BAR, HALL]);
+    expect(plain(headline())).toBe("Totale stimato € 12.550");
+    expect(
+      screen.getByText(/per 92 persone \+ 30 solo al party · dalla lista invitati/),
+    ).toBeTruthy();
+    const details = screen.getByTestId("cost-breakdown");
+    const row = (text: string) =>
+      within(details).getByText((_, el) => el?.tagName === "LI" && plain(el.textContent) === text);
+    expect(row("70 adulti × € 95 = € 6.650")).toBeTruthy();
+    expect(row("20 bambini × € 95 = € 1.900")).toBeTruthy();
+    expect(row("Party · 30 adulti × € 40 = € 1.200")).toBeTruthy();
+    // D4: the per-person cost counts only who comes to everything
+    expect(
+      row("Open bar · 92 persone a tutto: 70 adulti × € 10 + 20 bambini × € 5 = € 800"),
+    ).toBeTruthy();
+    expect(row("Affitto sala · una volta sola · € 2.000")).toBeTruthy();
+    // 6.650 + 1.900 + 1.200 + 800 + 2.000: the rows add up to the total
+    expect(within(details).getByText("Totale stimato € 12.550")).toBeTruthy();
+    expect(within(details).queryByText(/neonati × gratis/)).toBeNull(); // no party infants
+  });
+
+  it("swapping the two prices gives another total, so a swapped caller would fail", () => {
+    partySummary(partyPrice(40), partyPrice(95));
+    expect(plain(headline())).toBe("Totale stimato € 6.450");
+  });
+
+  it("the three states of AC14 read as one message each", () => {
+    const states: [PerPersonPrices, PerPersonPrices, string][] = [
+      [NO_PRICES, partyPrice(40), "Incompleta: manca il prezzo a persona"],
+      [adults(95), NO_PRICES, "Incompleta: manca il prezzo party"],
+      [NO_PRICES, NO_PRICES, "Incompleta: mancano il prezzo a persona e il prezzo party"],
+    ];
+    for (const [prices, party, text] of states) {
+      const { unmount } = partySummary(prices, party, [HALL]);
+      expect(screen.getAllByText(text)).toHaveLength(1);
+      expect(screen.queryByText(/^Totale stimato/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it("'Nessuna persona' only when both parts are 0", () => {
+    const onlyParty = partyCtx({
+      setting: {
+        source: "manual",
+        manualAdults: 0,
+        manualChildren: 0,
+        manualInfants: 0,
+        manualPartyAdults: 30,
+        manualPartyChildren: 0,
+        manualPartyInfants: 0,
+        updatedBy: null,
+      },
+    });
+    partySummary(adults(95), partyPrice(40), [], onlyParty);
+    expect(plain(headline())).toBe("Totale stimato € 1.200");
+    expect(screen.getByText(/per 0 persone \+ 30 solo al party/)).toBeTruthy();
+    cleanup();
+    partySummary(
+      adults(95),
+      partyPrice(40),
+      [],
+      partyCtx({ counts: { guestList: ZERO, yes: ZERO } }),
+    );
+    expect(screen.getByTestId("estimate-summary").getAttribute("data-state")).toBe("no_people");
+  });
+
+  it("with 0 party people everything reads as before (BR6), even with a party price", () => {
+    const zeroParty = partyCtx({
+      counts: {
+        guestList: { adult: 80, child: 10, infant: 2 },
+        yes: { adult: 40, child: 0, infant: 0 },
+        guestListParty: ZERO,
+        yesParty: ZERO,
+      },
+    });
+    const before = summary(adults(95), [OPEN_BAR, HALL]);
+    const old = before.container.textContent;
+    before.unmount();
+    partySummary(adults(95), partyPrice(40), [OPEN_BAR, HALL], zeroParty);
+    expect(screen.getByTestId("estimate-summary").textContent).toBe(old);
+    expect(screen.queryByText(/solo al party/)).toBeNull();
+    expect(screen.queryByText(/a tutto/)).toBeNull();
+  });
+
+  it("below partyReady a party price is ignored: the estimate is today's", () => {
+    partySummary(adults(95), partyPrice(40), [], ctx());
+    expect(plain(headline())).toBe("Totale stimato € 8.550");
+    expect(screen.queryByText(/Party ·/)).toBeNull();
+    expect(screen.queryByText(/solo al party/)).toBeNull();
+  });
+});
+
+describe("GuestCountDialog with the party part (AC11)", () => {
+  async function open(context: EstimateContext) {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        items={[]}
+        context={context}
+        {...NAMES}
+        writerName={null}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Cambia/ }));
+    return screen.findByRole("dialog", { name: "Per quante persone?" });
+  }
+
+  it("each source shows both parts: 'per 92 persone + 30 solo al party'", async () => {
+    const dialog = await open(partyCtx());
+    expect(
+      within(dialog).getByText(/La lista invitati \(per 92 persone \+ 30 solo al party\)/),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText("Chi ha detto sì (per 40 persone + 10 solo al party)"),
+    ).toBeTruthy();
+  });
+
+  it("with 0 party people the details read as today", async () => {
+    const dialog = await open(
+      partyCtx({
+        counts: {
+          guestList: { adult: 80, child: 10, infant: 2 },
+          yes: { adult: 40, child: 0, infant: 0 },
+          guestListParty: ZERO,
+          yesParty: ZERO,
+        },
+      }),
+    );
+    expect(
+      within(dialog).getByText(/La lista invitati \(80 adulti, 10 bambini, 2 neonati\)/),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText("Chi ha detto sì (40 adulti, 0 bambini, 0 neonati)"),
+    ).toBeTruthy();
+  });
+
+  it("manual: two fieldsets 'Tutto' and 'Solo al party' with full accessible names; empty party is 0", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const dialog = await open(partyCtx());
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Scrivo io i numeri/ }));
+    const all = within(dialog).getByRole("group", { name: "Tutto" });
+    const party = within(dialog).getByRole("group", { name: "Solo al party" });
+    expect(within(all).getByRole("textbox", { name: "Adulti, tutto" })).toBeTruthy();
+    expect(within(party).getByRole("textbox", { name: "Adulti, solo al party" })).toBeTruthy();
+    expect(within(party).getByRole("textbox", { name: "Bambini, solo al party" })).toBeTruthy();
+    expect(within(party).getByRole("textbox", { name: "Neonati, solo al party" })).toBeTruthy();
+    const help = within(party).getByText("Lascia vuoto se non ci sono.");
+    expect(
+      within(party)
+        .getByRole("textbox", { name: "Adulti, solo al party" })
+        .getAttribute("aria-describedby"),
+    ).toContain(help.id);
+    for (const field of within(party).getAllByRole("textbox")) {
+      expect(field.getAttribute("inputmode")).toBe("numeric");
+    }
+    await userEvent.type(within(all).getByRole("textbox", { name: "Adulti, tutto" }), "70");
+    await userEvent.type(
+      within(party).getByRole("textbox", { name: "Adulti, solo al party" }),
+      "30",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(mocks.setEstimateAction).toHaveBeenCalledWith({
+      source: "manual",
+      manual: { adults: 70, children: 0, infants: 0 },
+      manualParty: { adults: 30, children: 0, infants: 0 },
+    });
+    expect(mocks.toast).toHaveBeenCalledWith("Ora le stime usano 70 persone + 30 solo al party.");
+  });
+
+  it("an empty party part is saved as 0 and a bad party number is refused", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const dialog = await open(partyCtx({ counts: null }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Adulti, tutto" }), "60");
+    const partyAdults = within(dialog).getByRole("textbox", { name: "Adulti, solo al party" });
+    await userEvent.type(partyAdults, "3x");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Scrivi un numero da 0 a 9999",
+    );
+    expect(mocks.setEstimateAction).not.toHaveBeenCalled();
+    await userEvent.clear(partyAdults);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(mocks.setEstimateAction).toHaveBeenCalledWith({
+      source: "manual",
+      manual: { adults: 60, children: 0, infants: 0 },
+      manualParty: { adults: 0, children: 0, infants: 0 },
+    });
+    expect(mocks.toast).toHaveBeenCalledWith("Ora le stime usano 60 persone.");
+  });
+
+  it("saving a list source announces both parts and sends no numbers (BR5)", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const dialog = await open(partyCtx());
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(mocks.setEstimateAction).toHaveBeenCalledWith({ source: "guest_list" });
+    expect(mocks.toast).toHaveBeenCalledWith("Ora le stime usano 92 persone + 30 solo al party.");
+  });
+
+  it("starts from the saved manual numbers of both parts", async () => {
+    const dialog = await open(
+      partyCtx({
+        setting: {
+          source: "manual",
+          manualAdults: 70,
+          manualChildren: 20,
+          manualInfants: 2,
+          manualPartyAdults: 30,
+          manualPartyChildren: 5,
+          manualPartyInfants: 1,
+          updatedBy: "u",
+        },
+      }),
+    );
+    const value = (name: string) =>
+      (within(dialog).getByRole("textbox", { name }) as HTMLInputElement).value;
+    expect(value("Adulti, tutto")).toBe("70");
+    expect(value("Bambini, tutto")).toBe("20");
+    expect(value("Adulti, solo al party")).toBe("30");
+    expect(value("Bambini, solo al party")).toBe("5");
+    expect(value("Neonati, solo al party")).toBe("1");
+  });
+
+  it("below partyReady: no fieldsets, the three plain fields, nothing party is sent", async () => {
+    mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
+    const dialog = await open(ctx({ counts: null }));
+    expect(within(dialog).queryByRole("group", { name: "Solo al party" })).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText("Adulti"), "60");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(mocks.setEstimateAction).toHaveBeenCalledWith({
+      source: "manual",
+      manual: { adults: 60, children: 0, infants: 0 },
+    });
+  });
+});
+
+describe("party price in 'Costi a confronto' and 'Confronta 2' (AC15)", () => {
+  const party = (euro: number | null): PerPersonPrices => ({
+    adultCents: euro === null ? null : euro * 100,
+    childCents: null,
+    infantCents: null,
+  });
+  const a = option("a", "Villa Alta", {
+    pricePerPerson: adults(95),
+    partyPricePerPerson: party(40),
+  });
+  const b = option("b", "Villa Bassa", {
+    pricePerPerson: adults(40),
+    partyPricePerPerson: party(95),
+  });
+  const plain = (text: string | null | undefined) => (text ?? "").replaceAll(NBSP, " ");
+
+  it("shows 'Prezzo adulti € 95 · Prezzo party € 40' and orders by the true totals", () => {
+    render(<CostCompare options={[a, b]} context={partyCtx()} {...NAMES} />);
+    const box = screen.getByTestId("cost-compare");
+    // a: 90 × 95 + 30 × 40 = 9.750; b: 90 × 40 + 30 × 95 = 6.450 (cheapest first)
+    expect(
+      within(box)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Villa Bassa", "Villa Alta"]);
+    expect(within(box).getByText("€ 6.450")).toBeTruthy();
+    expect(within(box).getByText("€ 9.750")).toBeTruthy();
+    expect(plain(within(box).getByText(/Prezzo adulti € 95/).textContent)).toBe(
+      "Prezzo adulti € 95 · Prezzo party € 40",
+    );
+    expect(screen.getByText(/per 92 persone \+ 30 solo al party/)).toBeTruthy();
+  });
+
+  it("an incomplete option says which price is missing", () => {
+    const noParty = option("c", "Casale", { pricePerPerson: adults(60) });
+    const noMain = option("d", "Cascina", { partyPricePerPerson: party(30) });
+    const none = option("e", "Mulino", { costItems: [HALL] });
+    render(<CostCompare options={[noParty, noMain, none]} context={partyCtx()} {...NAMES} />);
+    expect(screen.getByText("Manca il prezzo party")).toBeTruthy();
+    expect(screen.getByText("Manca il prezzo a persona")).toBeTruthy();
+    expect(screen.getByText("Mancano il prezzo a persona e il prezzo party")).toBeTruthy();
+  });
+
+  it("with 0 party people the list reads as before and the party price is not shown below partyReady", () => {
+    render(<CostCompare options={[a, b]} context={ctx()} {...NAMES} />);
+    expect(screen.queryByText(/Prezzo party/)).toBeNull();
+    expect(screen.getByText("Prezzo adulti € 95")).toBeTruthy();
+  });
+
+  it("'Confronta 2': a 'Prezzo party' row with the rule for the empty ones, '—' when missing", () => {
+    const bare = option("c", "Casale", { pricePerPerson: adults(60) });
+    render(
+      <CompareOptions
+        a={a}
+        b={bare}
+        type="location"
+        reference={null}
+        context={partyCtx()}
+        onClose={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole("rowheader", { name: "Prezzo party" }).closest("tr")!;
+    const cells = within(row).getAllByRole("cell");
+    expect(plain(cells[0]!.textContent)).toBe(
+      "Adulti € 40 · Bambini come gli adulti · Neonati gratis",
+    );
+    expect(cells[1]!.textContent).toBe("—");
+    const total = screen.getByRole("rowheader", { name: "Totale stimato" }).closest("tr")!;
+    expect(within(total).getByText("€ 9.750")).toBeTruthy();
+    expect(within(total).getByText("Incompleta: manca il prezzo party")).toBeTruthy();
+  });
+
+  it("'Confronta 2' has no party row below partyReady", () => {
+    render(
+      <CompareOptions
+        a={a}
+        b={b}
+        type="location"
+        reference={null}
+        context={ctx()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("rowheader", { name: "Prezzo party" })).toBeNull();
+  });
+
+  it("the card of an option shows the total with its party part", () => {
+    render(
+      <ul>
+        <OptionCard option={a} costs={{ ...NAMES, context: partyCtx() }} />
+      </ul>,
+    );
+    expect(plain(screen.getByTestId("estimate-summary").firstElementChild?.textContent)).toBe(
+      "€ 9.750",
+    );
+  });
+});
+
 describe("DecisionDetail wired with location costs", () => {
   const setting = {
     source: "rsvp_yes" as const,
@@ -776,5 +1143,24 @@ describe("DecisionDetail wired with location costs", () => {
     await userEvent.click(within(empty).getByRole("button", { name: "Aggiungi i costi" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getAllByText("Costi").length).toBeGreaterThan(0);
+  });
+
+  it("with the party part: the card and 'Costi a confronto' read the party price and people (AC15)", () => {
+    const v = view();
+    v.options = [
+      option("a", "Villa Piccola", {
+        pricePerPerson: adults(95),
+        partyPricePerPerson: adults(40),
+      }),
+      option("b", "Villa Vuota"),
+    ];
+    v.locationCosts = { ...v.locationCosts!, context: partyCtx() };
+    render(<DecisionDetail view={v} />);
+    const card = screen.getByTestId("option-a");
+    expect(within(card).getByText("€ 9.750")).toBeTruthy(); // 90 × 95 + 30 × 40
+    expect((screen.getByTestId("cost-compare").textContent ?? "").replaceAll(NBSP, " ")).toContain(
+      "Prezzo adulti € 95 · Prezzo party € 40",
+    );
+    expect(within(card).getByText(/per 92 persone \+ 30 solo al party/)).toBeTruthy();
   });
 });

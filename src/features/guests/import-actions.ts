@@ -14,7 +14,7 @@ import { LIMITS, validateGuest } from "@/domain/guests/validation";
 import type { ActionResult } from "@/features/decisions/types";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
-import { mapDbError, type Db } from "./data";
+import { detectSchemaLevel, hasPartyColumn, mapDbError, type Db } from "./data";
 
 /**
  * Server actions of the import (AC17-AC20, plan P3). The text is parsed in the browser (the file
@@ -42,6 +42,8 @@ const rowSchema = z.object({
   phone: optionalText,
   email: optionalText,
   notes: optionalText,
+  // Only `true` is ever sent (a "tutto" row has no key); anything else is refused, never coerced.
+  party_only: z.literal(true).optional(),
 });
 
 const importSchema = z.object({
@@ -105,6 +107,19 @@ export async function importGuestsAction(input: unknown): Promise<ActionResult<I
   }
   if (payloadSize(rows) > MAX_IMPORT_BYTES) {
     return { ok: false, code: "payload_too_large", message: IMPORT_TOO_LARGE };
+  }
+  // An old database ignores `party_only` and would store "a tutto" silently (ARC-6): refuse instead.
+  // The probe runs only when a party row is present.
+  if (rows.some((row) => row.party_only === true)) {
+    const level = await detectSchemaLevel(ctx.db);
+    if (!hasPartyColumn(level)) {
+      return {
+        ok: false,
+        ...(level === null
+          ? mapDbError(null, IMPORT_FAILED)
+          : mapDbError({ code: "PGRST204" }, IMPORT_FAILED)),
+      };
+    }
   }
 
   const result = await ctx.db.rpc("import_guests", { p_rows: rows as unknown as Json });

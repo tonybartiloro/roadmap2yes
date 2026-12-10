@@ -16,6 +16,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
+  canBePartyOnly,
   CATEGORY_LABELS,
   findDuplicates,
   GUEST_CATEGORIES,
@@ -62,7 +63,11 @@ import {
   type RsvpResponse,
 } from "@/features/rsvp/view";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
-import { fullName, liveGroupId, type PartnerNames } from "./view";
+import { PARTY_HINT, PartyField } from "./PartyField";
+import { ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
+import { useGuestActions } from "./use-guest-actions";
+import { fullName, liveGroupId, partyUndoEntry, type PartnerNames } from "./view";
+import type { BulkPrevious } from "./data";
 
 /** "Presenza" of the person sheet (design §1.2, §3): read only unless `canWrite` and `writesReady`. */
 export interface GuestSheetRsvp {
@@ -146,6 +151,8 @@ interface Form {
   tableId: string;
   /** "Testimone" (AC18): only a saved person, never a spouse. */
   witness: boolean;
+  /** "Viene a: Solo al party" (FEAT-2026-012): never a spouse. */
+  partyOnly: boolean;
 }
 
 /** A locked field looks locked: muted, no pointer cursor (DESV-12). */
@@ -190,6 +197,7 @@ function initialForm(
     group: group ? { kind: "existing", id: group } : NO_GROUP,
     tableId: guest ? (liveTableOf(guest, tables)?.id ?? "") : "",
     witness: guest?.witness === true,
+    partyOnly: guest?.partyOnly === true,
   };
 }
 
@@ -211,9 +219,12 @@ export function GuestSheet({
   onStale,
   rsvp,
   canWrite,
+  partyReady = false,
 }: {
   /** The person has `guests/write`: without it the controls of R-06 (Testimone, Cambia posto) are off. */
   canWrite: boolean;
+  /** The database has "Viene a" (level m3): the field exists only then; below it all is as before (AC10). */
+  partyReady?: boolean;
   /** Presence and invite, read only; absent while the RSVP data is not there. */
   rsvp?: GuestSheetRsvp | undefined;
   open: boolean;
@@ -270,6 +281,14 @@ export function GuestSheet({
   const spouse = guest ? isSpouse(guest) : false;
   const canEdit = canWrite;
   const [seatOpen, setSeatOpen] = useState(false);
+  // "Viene a" (a spouse has none). "Solo al party" takes the person off the table, so the table
+  // field and "Cambia posto" give way to the help text (DES-19).
+  const partyField = partyReady && (guest ? canBePartyOnly(guest) : true);
+  const partyOn = partyField && form.partyOnly;
+  const { partyUndo, partyUndoNow } = useGuestActions();
+  const [leaving, setLeaving] = useState<ConfirmRequest | null>(null);
+  // Built from the person as loaded, BEFORE the save; the toast's Annulla replays it.
+  const partyUndoRef = useRef<BulkPrevious | null>(null);
   // The answer of a spouse is always "Sì": the draft starts there, so only preferences can differ.
   const baseDraft = () => (spouse ? { ...draftOf(saved), status: "yes" as const } : draftOf(saved));
   const [draft, setDraft] = useState(baseDraft);
@@ -305,9 +324,18 @@ export function GuestSheet({
     guest?.id,
   );
 
+  /** "Modifiche salvate."; with Annulla when the sign changed (>= 8 s). */
+  function savedToast() {
+    const entry = partyUndoRef.current;
+    // Annulla only sits on a message that says what it undoes (the sign, the table and the seat).
+    if (entry)
+      partyUndo([entry], entry.party_only ? "Ora viene a tutto." : "Segnato solo al party.");
+    else toast("Modifiche salvate.");
+  }
+
   function finish(result: { ok: boolean; message?: string }) {
     if (result.ok) {
-      toast("Modifiche salvate.");
+      savedToast();
       onOpenChange(false);
     } else if (result.message) {
       setFormError(result.message);
@@ -338,7 +366,7 @@ export function GuestSheet({
     );
   }
 
-  async function submit(another: boolean) {
+  async function submit(another: boolean, confirmed = false) {
     setFormError(null);
     // A spouse is written back exactly as stored: the database refuses any change of the name, and
     // "" against null would count as one.
@@ -361,6 +389,21 @@ export function GuestSheet({
       return;
     }
 
+    // Marking a seated person leaves the table: say who and from where, then save (AC2, BR3).
+    const partyChanged =
+      guest !== null && partyField && form.partyOnly !== (guest.partyOnly === true);
+    const seatedAt =
+      guest && partyChanged && form.partyOnly ? liveTableOf(fresh ?? guest, tables) : null;
+    if (guest && seatedAt && !confirmed) {
+      setLeaving({
+        title: "Segni solo al party?",
+        description: `${fullName(guest)} lascia il tavolo «${seatedAt.name}».`,
+        confirmLabel: "Segna comunque",
+        onConfirm: () => void submit(another, true),
+      });
+      return;
+    }
+
     setPending(true);
     const resolved = await resolveGroup(form.group);
     if (!resolved.ok) {
@@ -374,9 +417,9 @@ export function GuestSheet({
 
     if (!guest) {
       const added = await addGuestAction({
-        guest: values,
+        guest: { ...values, ...(partyField && form.partyOnly ? { partyOnly: true } : {}) },
         groupId: resolved.groupId,
-        ...(tables.length > 0 ? { tableId: form.tableId || null } : {}),
+        ...(tables.length > 0 ? { tableId: partyOn ? null : form.tableId || null } : {}),
       });
       setPending(false);
       if (!added.ok) return setFormError(added.message);
@@ -407,6 +450,7 @@ export function GuestSheet({
       groupTouched.current ? resolved.groupId : undefined,
       tableTouched.current ? form.tableId : undefined,
       witnessChanged ? form.witness : undefined,
+      partyChanged ? form.partyOnly : undefined,
     ]);
     // Anagrafica already saved by a Salva whose answer failed: write only the answer again.
     if (guestDone.current === signature) {
@@ -417,6 +461,7 @@ export function GuestSheet({
     const base = initialForm(fresh ?? guest, groups, groupId, tables);
     const personChanged =
       witnessChanged ||
+      partyChanged ||
       JSON.stringify([values, form.group, form.tableId]) !==
         JSON.stringify([
           spouse
@@ -438,6 +483,8 @@ export function GuestSheet({
       }
       return;
     }
+    // The Annulla entry is built from the person as loaded, before the save (value, table, seat).
+    const undoEntry = partyChanged ? partyUndoEntry(fresh ?? guest) : null;
     const send = async (version: number) => {
       const written = await updateGuestAction({
         guestId: guest.id,
@@ -446,10 +493,12 @@ export function GuestSheet({
         ...(groupTouched.current ? { groupId: resolved.groupId } : {}),
         ...(tableTouched.current ? { tableId: form.tableId || null } : {}),
         ...(witnessChanged ? { witness: form.witness } : {}),
+        ...(partyChanged ? { partyOnly: form.partyOnly } : {}),
       });
       if (written.ok) {
         guestVersion.current = written.data.version;
         guestDone.current = signature;
+        partyUndoRef.current = undoEntry;
       }
       return written;
     };
@@ -457,6 +506,7 @@ export function GuestSheet({
       ...values,
       groupId: groupTouched.current ? resolved.groupId : guest.groupId,
       tableId: tableTouched.current ? form.tableId || null : guest.tableId,
+      ...(partyField ? { partyOnly: form.partyOnly } : {}),
     };
     const result = await send(guestVersion.current);
     setPending(false);
@@ -512,12 +562,24 @@ export function GuestSheet({
       const items = restoreItemsOf([
         { id: guest.id, previous, token: response?.updated_at ?? null },
       ]);
-      toast(`Modifiche salvate. Le preferenze di ${name} sono state cancellate.`, {
-        duration: UNDO_TOAST_MS,
-        action: { label: "Annulla", onClick: () => void undoResponse(items, name) },
-      });
+      const entry = partyUndoRef.current;
+      toast(
+        `Modifiche salvate. Le preferenze di ${name} sono state cancellate.${entry ? " Annulla rimette anche «Viene a»." : ""}`,
+        {
+          duration: UNDO_TOAST_MS,
+          action: {
+            label: "Annulla",
+            // One toast, one Annulla: the answer first, then the sign with its own outcome message.
+            onClick: () =>
+              void (async () => {
+                await undoResponse(items, name);
+                if (entry) await partyUndoNow([entry]);
+              })(),
+          },
+        },
+      );
     } else {
-      toast("Modifiche salvate.");
+      savedToast();
     }
     onOpenChange(false);
   }
@@ -639,6 +701,23 @@ export function GuestSheet({
               )}
             </Field>
 
+            {partyField && canEdit ? (
+              <div className="flex flex-col gap-2">
+                <PartyField
+                  value={form.partyOnly}
+                  hintId="party-hint"
+                  onChange={(party) => set("partyOnly", party)}
+                />
+                {partyOn && tables.length > 0 ? null : (
+                  <p id="party-hint" className="text-muted-foreground text-sm">
+                    {PARTY_HINT}
+                  </p>
+                )}
+              </div>
+            ) : partyField ? (
+              <p className="text-base">Viene a: {form.partyOnly ? "solo al party" : "tutto"}</p>
+            ) : null}
+
             {spouse ? (
               <p className="text-muted-foreground text-base">{SPOUSE_GROUP}</p>
             ) : (
@@ -656,7 +735,12 @@ export function GuestSheet({
             {spouse && tables.length > 0 ? (
               <p className="text-muted-foreground text-base">{SPOUSE_TABLE}</p>
             ) : null}
-            {!spouse && tables.length > 0 ? (
+            {partyOn && tables.length > 0 ? (
+              <p id="party-hint" className="text-muted-foreground text-base">
+                {PARTY_HINT}
+              </p>
+            ) : null}
+            {!spouse && tables.length > 0 && !partyOn ? (
               <Field label="Tavolo">
                 {(control) => (
                   <NativeSelect
@@ -678,7 +762,7 @@ export function GuestSheet({
               </Field>
             ) : null}
 
-            {guest && canEdit && tables.length > 0 ? (
+            {guest && canEdit && tables.length > 0 && !partyOn ? (
               <div>
                 <Button
                   type="button"
@@ -851,6 +935,7 @@ export function GuestSheet({
         </PanelContent>
       </Sheet>
       {conflict.dialog}
+      <ConfirmDialog request={leaving} onClose={() => setLeaving(null)} />
       {seatOpen && guest ? (
         <ChangeSeatDialog
           key={guest.id}

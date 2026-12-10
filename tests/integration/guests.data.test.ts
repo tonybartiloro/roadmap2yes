@@ -6,19 +6,25 @@ import {
   bulkGuests,
   canReadGuests,
   createFamily,
+  detectSchemaLevel,
   emptyDeleted,
   GuestsLoadError,
   loadGuests,
   mapDbError,
+  partyUndoMessage,
   purgeEntity,
   removeEntity,
   restoreEntity,
+  setPartyOnly,
   undoBulk,
+  undoParty,
   updateGroup,
   updateGuest,
   type Db,
   type GuestValues,
 } from "@/features/guests/data";
+import { restoreSeats, setSeat } from "@/features/guests/seats-data";
+import { addTable } from "@/features/guests/tables-data";
 import {
   addPartnerB,
   createUser,
@@ -85,7 +91,7 @@ describe("guests data", () => {
       guests: [],
       groups: [],
       tables: [],
-      schemaLevel: "m2",
+      schemaLevel: "m3",
     });
   });
 
@@ -539,6 +545,222 @@ describe("guests data", () => {
         }),
       } as unknown as Db;
       expect((await loadGuests(stub)).guests).toHaveLength(1);
+    });
+  });
+
+  describe("solo al party (FEAT-2026-012: AC1-AC3, AC6, AC10)", () => {
+    const seatAt = async (guestId: string, tableId: string, seat: number) => {
+      ok(await assignGuest(db(), { guestId, tableId }));
+      ok(await setSeat(db(), { guestId, tableId, seat }));
+    };
+    const newTable = async (name: string) =>
+      ok(await addTable(db(), { name, capacity: 8 })).tableId;
+    const newGuest = async (firstName: string, tableId?: string) => {
+      const { guestId } = ok(await addGuest(db(), { guest: values({ firstName, email: null }) }));
+      if (tableId) await seatAt(guestId, tableId, 1);
+      return guestId;
+    };
+    const view = async (id: string) => (await loadGuests(db())).guests.find((g) => g.id === id)!;
+
+    it("reads at level m3 with partyOnly false by default", async () => {
+      const snapshot = await loadGuests(db());
+      expect(snapshot.schemaLevel).toBe("m3");
+      expect(await detectSchemaLevel(db())).toBe("m3");
+      expect(snapshot.guests.every((g) => g.partyOnly === false)).toBe(true);
+    });
+
+    it("the form's save marks a seated person: table and seat go, the version moves (AC1, AC6)", async () => {
+      const table = await newTable("Tavolo Party 1");
+      const id = await newGuest("Giulia", table);
+      const before = await view(id);
+      expect(before).toMatchObject({ tableId: table, seat: 1 });
+      const saved = await updateGuest(db(), me(), {
+        guestId: id,
+        version: before.version,
+        guest: values({ firstName: "Giulia", email: null }),
+        partyOnly: true,
+        schemaLevel: "m3",
+      });
+      expect(saved).toEqual({ ok: true, data: { version: before.version + 1 } });
+      expect(await view(id)).toMatchObject({ partyOnly: true, tableId: null, seat: null });
+      // and back: the sign off, still no table
+      const after = await view(id);
+      ok(
+        await updateGuest(db(), me(), {
+          guestId: id,
+          version: after.version,
+          guest: values({ firstName: "Giulia", email: null }),
+          partyOnly: false,
+          schemaLevel: "m3",
+        }),
+      );
+      expect(await view(id)).toMatchObject({ partyOnly: false, tableId: null });
+    });
+
+    it("PO-1: a person at a DELETED table is marked too, and restoring the table does not seat them", async () => {
+      const table = await newTable("Tavolo Party 2");
+      const id = await newGuest("Luca", table);
+      const t = (await loadGuests(db())).tables.find((x) => x.id === table)!;
+      ok(await removeEntity(db(), me(), { kind: "table", id: table, version: t.version }));
+      expect(await view(id)).toMatchObject({ tableId: table }); // the pointer stays (P2)
+      const g = await view(id);
+      ok(
+        await updateGuest(db(), me(), {
+          guestId: id,
+          version: g.version,
+          guest: values({ firstName: "Luca", email: null }),
+          partyOnly: true,
+          schemaLevel: "m3",
+        }),
+      );
+      expect(await view(id)).toMatchObject({ partyOnly: true, tableId: null });
+      const deleted = (await loadGuests(db())).tables.find((x) => x.id === table)!;
+      ok(await restoreEntity(db(), me(), { kind: "table", id: table, version: deleted.version }));
+      expect(await view(id)).toMatchObject({ partyOnly: true, tableId: null });
+    });
+
+    it("the database refuses a table or a seat for a party person, with the fixed texts (BR4)", async () => {
+      const table = await newTable("Tavolo Party 3");
+      const id = await newGuest("Sara");
+      ok(await setPartyOnly(db(), { ids: [id], value: true, schemaLevel: "m3" }));
+      expect(await assignGuest(db(), { guestId: id, tableId: table })).toMatchObject({
+        ok: false,
+        code: "party_only_table",
+        message: "Chi viene solo al party non ha posto a tavola.",
+      });
+      expect(await setSeat(db(), { guestId: id, tableId: table, seat: 2 })).toMatchObject({
+        ok: false,
+        code: "party_only_table",
+      });
+      // the Annulla of "Cambia posto" on someone marked meanwhile: the readable line
+      expect(
+        await restoreSeats(db(), { previous: [{ id, table_id: table, seat: 2 }] }),
+      ).toMatchObject({
+        ok: false,
+        code: "party_only_table",
+        message: "Ora viene solo al party: non torna a tavola.",
+      });
+    });
+
+    it("the Annulla of a swap rolls back whole when one of the two was marked meanwhile, and says why", async () => {
+      const table = await newTable("Tavolo Party 7");
+      const a = await newGuest("Marta", table); // seat 1
+      const b = await newGuest("Nico");
+      await seatAt(b, table, 2);
+      const swapped = ok(await setSeat(db(), { guestId: a, tableId: table, seat: 2, expected: b }));
+      expect(swapped.swapped).toBe(true);
+      ok(await setPartyOnly(db(), { ids: [b], value: true, schemaLevel: "m3" }));
+      expect(await restoreSeats(db(), { previous: swapped.previous })).toMatchObject({
+        ok: false,
+        code: "party_only_table",
+        message: "Ora viene solo al party: non torna a tavola.",
+      });
+      expect(await view(a)).toMatchObject({ tableId: table, seat: 2 }); // untouched: atomic
+    });
+
+    it("bulk mark and Annulla: people leave the table, spouses are skipped, seats come back (AC3, AC6)", async () => {
+      const table = await newTable("Tavolo Party 4");
+      const a = await newGuest("Anna", table);
+      const b = await newGuest("Bruno");
+      await seatAt(b, table, 2);
+      const spouse = (await loadGuests(db())).guests.find((g) => g.spouse !== null)!;
+      const marked = ok(
+        await setPartyOnly(db(), { ids: [a, b, spouse.id], value: true, schemaLevel: "m3" }),
+      );
+      expect(marked).toMatchObject({ changed: 2, skipped: 1 });
+      expect(marked.previous).toHaveLength(2);
+      expect(marked.previous[0]).toMatchObject({ op: "party", party_only: false });
+      expect(await view(a)).toMatchObject({ partyOnly: true, tableId: null, seat: null });
+      // already marked: nothing changes the second time
+      expect(
+        ok(await setPartyOnly(db(), { ids: [a, b], value: true, schemaLevel: "m3" })).changed,
+      ).toBe(0);
+
+      // someone takes Anna's seat 1 meanwhile: the Annulla puts her at the first free seat, and says so
+      const c = await newGuest("Carla");
+      await seatAt(c, table, 1);
+      const undone = ok(await undoParty(db(), { previous: marked.previous }));
+      // which of the two lands on the free seat depends on the order the database restores them in
+      expect(undone.restored).toBe(2);
+      expect(undone.seatMoved).toBeGreaterThanOrEqual(1);
+      expect(undone.message).toBe(partyUndoMessage(2, undone.seatMoved));
+      expect(undone.message).toMatch(/^Ho rimesso 2 persone; \d+ pos(to era|ti erano) già occupat/);
+      expect(await view(a)).toMatchObject({ partyOnly: false, tableId: table });
+      expect(await view(b)).toMatchObject({ partyOnly: false, tableId: table });
+      expect((await view(a)).seat).not.toBe(1); // Carla keeps seat 1
+      expect((await view(a)).seat).not.toBe((await view(b)).seat);
+    });
+
+    it("unmarking in bulk, and the Annulla of it, only moves the sign", async () => {
+      const id = await newGuest("Dario");
+      ok(await setPartyOnly(db(), { ids: [id], value: true, schemaLevel: "m3" }));
+      const off = ok(await setPartyOnly(db(), { ids: [id], value: false, schemaLevel: "m3" }));
+      expect(off).toMatchObject({ changed: 1 });
+      expect(await view(id)).toMatchObject({ partyOnly: false });
+      expect(ok(await undoParty(db(), { previous: off.previous })).restored).toBe(1);
+      expect(await view(id)).toMatchObject({ partyOnly: true, tableId: null });
+    });
+
+    it("'Assegna a tavolo' skips the party people and counts them (skippedParty)", async () => {
+      const table = await newTable("Tavolo Party 5");
+      const party = await newGuest("Elisa");
+      const normal = await newGuest("Fabio");
+      ok(await setPartyOnly(db(), { ids: [party], value: true, schemaLevel: "m3" }));
+      const result = ok(
+        await bulkGuests(db(), { ids: [party, normal], op: "assign_table", target: table }),
+      );
+      expect(result).toMatchObject({ changed: 1, skippedParty: 1 });
+      expect(await view(party)).toMatchObject({ tableId: null });
+      expect(await view(normal)).toMatchObject({ tableId: table });
+    });
+
+    it("a person and a family are created party-only; a new party person gets no table", async () => {
+      const table = await newTable("Tavolo Party 6");
+      const added = ok(
+        await addGuest(db(), {
+          guest: values({ firstName: "Gina", email: null, partyOnly: true }),
+          tableId: table,
+          schemaLevel: "m3",
+        }),
+      );
+      expect(await view(added.guestId)).toMatchObject({ partyOnly: true, tableId: null });
+      const family = ok(
+        await createFamily(db(), {
+          name: "Famiglia Verdi",
+          side: null,
+          guests: [
+            values({ firstName: "Hugo", email: null }),
+            values({ firstName: "Irene", email: null, partyOnly: true }),
+          ],
+          schemaLevel: "m3",
+        }),
+      );
+      const people = (await loadGuests(db())).guests.filter((g) => family.guestIds.includes(g.id));
+      expect(people.map((g) => [g.firstName, g.partyOnly]).sort()).toEqual([
+        ["Hugo", false],
+        ["Irene", true],
+      ]);
+    });
+
+    it("a party mark on a spouse is refused by the database", async () => {
+      const spouse = (await loadGuests(db())).guests.find((g) => g.spouse !== null)!;
+      const result = await updateGuest(db(), me(), {
+        guestId: spouse.id,
+        version: spouse.version,
+        guest: values({ firstName: spouse.firstName, email: null }),
+        partyOnly: true,
+        schemaLevel: "m3",
+      });
+      expect(result).toMatchObject({ ok: false });
+      expect(await view(spouse.id)).toMatchObject({ partyOnly: false });
+    });
+
+    it("another role changes nothing (RLS)", async () => {
+      const id = await newGuest("Ludo");
+      expect(
+        ok(await setPartyOnly(family as Db, { ids: [id], value: true, schemaLevel: "m3" })).changed,
+      ).toBe(0);
+      expect(await view(id)).toMatchObject({ partyOnly: false });
     });
   });
 

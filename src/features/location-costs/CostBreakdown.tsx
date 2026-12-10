@@ -4,6 +4,7 @@ import {
   totalText,
   type Estimate,
   type EstimateSource,
+  type Headcount,
   type People,
 } from "@/domain/location-costs";
 
@@ -19,7 +20,7 @@ export function CostBreakdown({
 }: {
   estimate: Estimate;
   /** `null` = old schema: the rows are shown without the composition. */
-  people: People | null;
+  people: Headcount | People | null;
   source: EstimateSource;
 }) {
   if (estimate.lines.length === 0 && estimate.excluded.length === 0) return null;

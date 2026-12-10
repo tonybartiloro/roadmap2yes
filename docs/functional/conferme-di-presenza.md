@@ -9,6 +9,7 @@ Chi apre il link vede:
 - **"{A} e {B} si sposano"**, con la data e il luogo se sono già scelti. Altrimenti trova "Data da confermare" e "Luogo da confermare", e può rispondere lo stesso.
 - Una scheda per ogni persona del suo gruppo, con **Sì, ci sono** e **No, non posso**.
 - Con più persone, **Vengono tutti** dice Sì a tutte in un colpo; poi si corregge una persona alla volta.
+- Per chi è solo al party la scheda dice **"Invito: solo al party"** e "Ti aspettano al party.", con la riga fissa "Ora e luogo te li dicono gli sposi.". Le altre persone del link dicono "Invito: tutto". Data e luogo in testa restano come sempre, anche se tutti sono solo al party. Senza persone solo al party la pagina è identica a prima. Le risposte, le preferenze, la scadenza e "Vengono tutti" non cambiano.
 - Le preferenze alimentari (vegetariano, vegano, senza glutine, senza lattosio, o "Allergie o altro", fino a 200 caratteri). Si indicano solo per chi dice Sì; con No vengono cancellate.
 - **Invia le risposte**. Si può inviare anche a metà: chi non ha scelto resta "In attesa". Senza nessuna scelta la pagina chiede di sceglierne almeno una.
 - Dopo l'invio, il riepilogo per persona e **Modifica**. Riaprendo il link ritrova le risposte.
@@ -149,4 +150,5 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-11-28 | FEAT-2026-005 | PR1: coda "Invia i link", scheda Presenze e riepilogo alimentare in Invitati, CSV con presenza e preferenze; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte scritte dalla coppia con Annulla, Segna presenza, scadenza delle risposte (23:59), avviso data; pagina chiusa in sola lettura; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-29 | FEAT-2026-008 | "Gruppo" al posto di "famiglia o gruppo" (R-13) |
+| 2026-12-10 | FEAT-2026-012 | Pagina pubblica: "Invito: solo al party" con "Ti aspettano al party." e "Ora e luogo te li dicono gli sposi." per chi è solo al party; le altre persone del link dicono "Invito: tutto" |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |

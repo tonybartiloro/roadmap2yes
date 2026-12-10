@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult, VersionedResult } from "@/features/decisions/types";
 import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
-import type { BulkPrevious, Db, EmptyCounts } from "./data";
+import type { BulkOutcome, Db, EmptyCounts } from "./data";
 import { GENERIC_ERROR, BULK_ERROR, detectSchemaLevel } from "./data";
 import { invalidMessage, schemas } from "./schemas";
 import { restoreTable, type TableRestoreResult } from "./tables-data";
@@ -44,7 +44,10 @@ export async function addGuestAction(input: unknown): Promise<ActionResult<{ gue
   if (!parsed.success) return invalid(invalidMessage(parsed.error, GENERIC_ERROR));
   const ctx = await session();
   if (!ctx) return expired;
-  return refreshed(await data.addGuest(ctx.db, parsed.data));
+  // "Solo al party" is a column of m3: the server finds out what the database has (P7)
+  const schemaLevel =
+    parsed.data.guest.partyOnly === true ? await detectSchemaLevel(ctx.db) : undefined;
+  return refreshed(await data.addGuest(ctx.db, { ...parsed.data, schemaLevel }));
 }
 
 export async function updateGuestAction(input: unknown): Promise<VersionedResult> {
@@ -54,8 +57,11 @@ export async function updateGuestAction(input: unknown): Promise<VersionedResult
   if (!ctx) return expired;
   // "Testimone" is a column of M2: the server finds out what the database has, it does not trust
   // the screen, and sends the column only when it exists (P7).
+  // "Viene a" is a column of m3, same rule.
   const schemaLevel =
-    parsed.data.witness === undefined ? undefined : await detectSchemaLevel(ctx.db);
+    parsed.data.witness === undefined && parsed.data.partyOnly === undefined
+      ? undefined
+      : await detectSchemaLevel(ctx.db);
   return refreshed(await data.updateGuest(ctx.db, ctx.userId, { ...parsed.data, schemaLevel }));
 }
 
@@ -92,7 +98,10 @@ export async function createFamilyAction(
   if (!parsed.success) return invalid(invalidMessage(parsed.error, GENERIC_ERROR));
   const ctx = await session();
   if (!ctx) return expired;
-  return refreshed(await data.createFamily(ctx.db, parsed.data));
+  const schemaLevel = parsed.data.guests.some((g) => g.partyOnly === true)
+    ? await detectSchemaLevel(ctx.db)
+    : undefined;
+  return refreshed(await data.createFamily(ctx.db, { ...parsed.data, schemaLevel }));
 }
 
 /** Soft delete of a person, group or table. */
@@ -142,7 +151,7 @@ export async function emptyDeletedAction(input: unknown): Promise<ActionResult<E
 /** Bulk assign / delete / restore. The result's `previous` goes back, unchanged, to the undo. */
 export async function bulkGuestsAction(
   input: unknown,
-): Promise<ActionResult<{ previous: BulkPrevious[]; changed: number; skipped: number }>> {
+): Promise<ActionResult<BulkOutcome>> {
   const parsed = schemas.bulk.safeParse(input);
   if (!parsed.success) return invalid(invalidMessage(parsed.error, BULK_ERROR));
   const ctx = await session();
@@ -158,4 +167,31 @@ export async function undoBulkAction(
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await data.undoBulk(ctx.db, parsed.data));
+}
+
+/**
+ * "Viene a" for many people (AC3): `value` true = "Solo al party". The result's `previous` goes
+ * back, unchanged, to `undoPartyAction`; `changed` / `skipped` (spouses) feed the outcome line.
+ */
+export async function setPartyOnlyAction(input: unknown): Promise<ActionResult<BulkOutcome>> {
+  const parsed = schemas.setParty.safeParse(input);
+  if (!parsed.success) return invalid(invalidMessage(parsed.error, BULK_ERROR));
+  const ctx = await session();
+  if (!ctx) return expired;
+  // a column of m3: the server finds out what the database has, it does not trust the screen (P7)
+  const schemaLevel = await detectSchemaLevel(ctx.db);
+  return refreshed(await data.setPartyOnly(ctx.db, { ...parsed.data, schemaLevel }));
+}
+
+/** Annulla of "Viene a" (bulk or the form's mark); `message` is the readable outcome. */
+export async function undoPartyAction(
+  input: unknown,
+): Promise<
+  ActionResult<{ restored: number; skipped: number; seatMoved: number; message: string }>
+> {
+  const parsed = schemas.undoParty.safeParse(input);
+  if (!parsed.success) return invalid(invalidMessage(parsed.error, BULK_ERROR));
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.undoParty(ctx.db, parsed.data));
 }

@@ -1,4 +1,4 @@
-import { isSpouse, type RsvpLookup, type SpouseAware } from "@/domain/guests";
+import { isPartyOnly, isSpouse, type RsvpLookup, type SpouseAware } from "@/domain/guests";
 import type { GuestView } from "@/features/guests/data";
 import { DIET_OPTIONS } from "./constants";
 import {
@@ -100,7 +100,9 @@ export interface PresenceCounts {
   yesAdults: number;
   yesChildren: number;
   yesInfants: number;
-  /** Seats: the "yes", infants included (BR10). */
+  /** Of the "yes", how many come only to the party (0 on an old schema). */
+  yesParty: number;
+  /** Seats: the "yes" of full guests, infants included (BR10); party-only people have none (BR4). */
   seats: number;
 }
 
@@ -113,6 +115,7 @@ export function presenceCounts(live: readonly GuestView[], index: RsvpIndex): Pr
     yesAdults: 0,
     yesChildren: 0,
     yesInfants: 0,
+    yesParty: 0,
     seats: 0,
   };
   for (const g of live) {
@@ -124,11 +127,12 @@ export function presenceCounts(live: readonly GuestView[], index: RsvpIndex): Pr
       if (g.category === "adult") c.yesAdults += 1;
       else if (g.category === "child") c.yesChildren += 1;
       else c.yesInfants += 1;
+      if (isPartyOnly(g)) c.yesParty += 1;
     } else if (presence === "no") c.no += 1;
     else c.pending += 1;
   }
-  // Infants take a seat like everyone (BR10): the seats are the "yes".
-  c.seats = c.yes;
+  // Infants take a seat like everyone (BR10); party-only people take none (BR4).
+  c.seats = c.yes - c.yesParty;
   return c;
 }
 
@@ -138,9 +142,17 @@ export interface DietSummary {
   /** Of those, how many have at least one preference. */
   withPrefs: number;
   /** One row per diet value, in `DIET_OPTIONS` order (0 stays as a row); a person is in each of theirs. */
-  byDiet: { value: string; label: string; names: string[] }[];
+  byDiet: {
+    value: string;
+    label: string;
+    names: string[];
+    /** Parallel to `names`: that person comes only to the party. */
+    party: boolean[];
+    /** How many of `names` are party-only. */
+    partyCount: number;
+  }[];
   /** "Allergie o altro": name and text, in list order. */
-  notes: { name: string; text: string }[];
+  notes: { name: string; text: string; party?: boolean }[];
 }
 
 /** Dietary summary of the "yes" among `live` (the R-03 notes are not read: they stay apart). */
@@ -149,6 +161,8 @@ export function dietSummary(live: readonly GuestView[], index: RsvpIndex): DietS
     value: o.value,
     label: o.label,
     names: [] as string[],
+    party: [] as boolean[],
+    partyCount: 0,
   }));
   const rows = new Map(byDiet.map((row) => [row.value as string, row]));
   const out: DietSummary = { yesCount: 0, withPrefs: 0, byDiet, notes: [] };
@@ -159,8 +173,15 @@ export function dietSummary(live: readonly GuestView[], index: RsvpIndex): DietS
     if (!hasPreferences(e)) continue;
     out.withPrefs += 1;
     const name = fullName(g);
-    for (const value of new Set(e.diet)) rows.get(value)?.names.push(name);
-    if (e.dietNote !== null) out.notes.push({ name, text: e.dietNote });
+    const party = isPartyOnly(g);
+    for (const value of new Set(e.diet)) {
+      const row = rows.get(value);
+      if (!row) continue;
+      row.names.push(name);
+      row.party.push(party);
+      if (party) row.partyCount += 1;
+    }
+    if (e.dietNote !== null) out.notes.push({ name, text: e.dietNote, party });
   }
   return out;
 }

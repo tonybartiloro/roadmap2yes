@@ -13,11 +13,12 @@ import {
   costItemsFromJson,
   itemText,
   type CostItem,
+  type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import { formatEuro } from "@/lib/money";
 import type { Tables } from "@/lib/supabase/database.types";
-import { EVENT_FIELD_LABELS } from "./field-labels";
+import { EVENT_FIELD_LABELS, partyPricesText } from "./field-labels";
 import type {
   DecisionDetailView,
   DecisionEventKind,
@@ -227,6 +228,22 @@ export function optionPrices(
     adultCents: row.price_adult_cents ?? null,
     childCents: row.price_child_cents ?? null,
     infantCents: row.price_infant_cents ?? null,
+  };
+}
+
+/** Party prices of an option row; the columns are missing below `partyReady` (all `null`). */
+export function optionPartyPrices(
+  row: Partial<
+    Pick<
+      Tables<"decision_options">,
+      "party_price_adult_cents" | "party_price_child_cents" | "party_price_infant_cents"
+    >
+  >,
+): PartyPrices {
+  return {
+    adultCents: row.party_price_adult_cents ?? null,
+    childCents: row.party_price_child_cents ?? null,
+    infantCents: row.party_price_infant_cents ?? null,
   };
 }
 
@@ -553,6 +570,7 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
         pros: row.pros,
         cons: row.cons,
         pricePerPerson: optionPrices(row),
+        partyPricePerPerson: optionPartyPrices(row),
         costItems: optionCostItems(row, writesReady),
         status: optionStatus(row.status),
         version: row.version,
@@ -826,6 +844,7 @@ export function comparisonRows(
   b: OptionView,
   type: string,
   reference: ReferenceView | null,
+  partyReady = false,
 ): CompareRow[] {
   const pair = <T>(fn: (option: OptionView) => T): [T, T] => [fn(a), fn(b)];
   const rows: CompareRow[] = [];
@@ -865,6 +884,12 @@ export function comparisonRows(
     add("Prezzo adulti", (o) => euro(o.pricePerPerson.adultCents, null, o));
     add("Prezzo bambini", (o) => euro(o.pricePerPerson.childCents, "Come gli adulti", o));
     add("Prezzo neonati", (o) => euro(o.pricePerPerson.infantCents, "Gratis", o));
+    // Hidden below `partyReady`; "—" when no party price is filled in (AC15).
+    if (partyReady) {
+      add("Prezzo party", (o) =>
+        textCell(o.partyPricePerPerson ? partyPricesText(o.partyPricePerPerson) : null),
+      );
+    }
     // One cost per line (DES-F7): the narrow column cannot hold a run-on sentence.
     add("Altri costi", (o) =>
       o.costItems.length > 0

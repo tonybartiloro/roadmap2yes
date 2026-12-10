@@ -16,13 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
+  forPeopleText,
   headCount,
   manualPeople,
   MAX_MANUAL_PEOPLE,
   peopleText,
   resolvePeople,
-  type CountTriple,
+  type EstimateCounts,
   type EstimateSource,
+  type Headcount,
   type People,
 } from "@/domain/location-costs";
 import { setEstimateAction } from "./actions";
@@ -37,11 +39,31 @@ const FIELDS = [
 
 type Draft = Record<(typeof FIELDS)[number][0], string>;
 
-const asPeople = (t: CountTriple): People => ({
-  adults: t.adult,
-  children: t.child,
-  infants: t.infant,
-});
+const NOBODY: People = { adults: 0, children: 0, infants: 0 };
+
+/** The two parts of a list/yes source, split by the domain (party is 0 without party keys). */
+const sourceHeadcount = (
+  source: "guest_list" | "rsvp_yes",
+  counts: EstimateCounts,
+): Headcount | null =>
+  resolvePeople(
+    {
+      source,
+      manualAdults: null,
+      manualChildren: null,
+      manualInfants: null,
+      updatedBy: null,
+    },
+    counts,
+    null,
+  ).people;
+
+/** "92 persone + 30 solo al party" (no "per"): the confirmation after saving. */
+const usedText = (h: Headcount): string => forPeopleText(h).replace(/^per /, "");
+
+/** Today's composition with no party people, "per 92 persone + 30 solo al party" with some (AC11). */
+const detailText = (h: Headcount): string =>
+  headCount(h.party) > 0 ? forPeopleText(h) : peopleText(h.main);
 
 const toDraft = (p: People): Draft =>
   headCount(p) === 0
@@ -57,6 +79,65 @@ function parseDraft(draft: Draft): People | null {
     out[key] = raw === "" ? 0 : Number(raw);
   }
   return out as unknown as People;
+}
+
+/**
+ * Adults, children and infants of one part. With a `legend` it is a fieldset ("Tutto" / "Solo al
+ * party") and every field has a full accessible name ("Adulti, solo al party"); without, the three
+ * plain fields of today.
+ */
+function NumberFields({
+  idPrefix,
+  legend,
+  suffix,
+  help,
+  draft,
+  onChange,
+  error,
+}: {
+  idPrefix: string;
+  legend?: string;
+  suffix?: string;
+  help?: string;
+  draft: Draft;
+  onChange: (next: Draft) => void;
+  /** Id of the error message, when there is one. */
+  error: string | null;
+}) {
+  const helpId = `${idPrefix}-help`;
+  const describedBy = [error, help ? helpId : null].filter(Boolean).join(" ") || undefined;
+  const fields = (
+    <div className="grid grid-cols-3 gap-2">
+      {FIELDS.map(([key, label]) => (
+        <div key={key} className="flex flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-${key}`}>{label}</Label>
+          <Input
+            id={`${idPrefix}-${key}`}
+            inputMode="numeric"
+            autoComplete="off"
+            value={draft[key]}
+            {...(suffix ? { "aria-label": `${label}, ${suffix}` } : {})}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            className="tabular-nums"
+            onChange={(e) => onChange({ ...draft, [key]: e.target.value })}
+          />
+        </div>
+      ))}
+    </div>
+  );
+  if (!legend) return fields;
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="text-base leading-6 font-semibold">{legend}</legend>
+      {fields}
+      {help ? (
+        <p id={helpId} className="text-muted-foreground text-sm">
+          {help}
+        </p>
+      ) : null}
+    </fieldset>
+  );
 }
 
 interface FormProps {
@@ -77,29 +158,31 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
   const [source, setSource] = useState<EstimateSource>(
     !setting && counts === null ? "manual" : resolved.source,
   );
-  const [draft, setDraft] = useState<Draft>(
-    toDraft(
-      setting
-        ? manualPeople(setting)
-        : resolved.source === "manual" && resolved.people
-          ? resolved.people
-          : { adults: 0, children: 0, infants: 0 },
-    ),
-  );
+  // The party part exists only with the party columns (`partyReady`); below it the dialog is as before.
+  const partyReady = context.partyReady === true;
+  const start: Headcount = setting
+    ? manualPeople(setting)
+    : resolved.source === "manual" && resolved.people
+      ? resolved.people
+      : { main: NOBODY, party: NOBODY };
+  const [draft, setDraft] = useState<Draft>(toDraft(start.main));
+  const [partyDraft, setPartyDraft] = useState<Draft>(toDraft(start.party));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const listPeople = counts ? sourceHeadcount("guest_list", counts) : null;
+  const yesPeople = counts ? sourceHeadcount("rsvp_yes", counts) : null;
   const options: { value: EstimateSource; label: string; detail: string | null; off: boolean }[] = [
     {
       value: "guest_list",
       label: "La lista invitati",
-      detail: counts ? peopleText(asPeople(counts.guestList)) : "numero non disponibile",
+      detail: listPeople ? detailText(listPeople) : "numero non disponibile",
       off: counts === null,
     },
     {
       value: "rsvp_yes",
       label: "Chi ha detto sì",
-      detail: counts ? peopleText(asPeople(counts.yes)) : "numero non disponibile",
+      detail: yesPeople ? detailText(yesPeople) : "numero non disponibile",
       off: counts === null,
     },
     { value: "manual", label: "Scrivo io i numeri", detail: null, off: false },
@@ -107,32 +190,44 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
 
   async function save() {
     let manual: People | undefined;
+    let manualParty: People | undefined;
     if (source === "manual") {
       const parsed = parseDraft(draft);
-      if (!parsed) {
+      const parsedParty = partyReady ? parseDraft(partyDraft) : NOBODY;
+      if (!parsed || !parsedParty) {
         setError(NUMBER_ERROR);
         return;
       }
       manual = parsed;
+      if (partyReady) manualParty = parsedParty;
     }
     setError(null);
     setPending(true);
-    const result = await setEstimateAction({ source, ...(manual ? { manual } : {}) });
+    const result = await setEstimateAction({
+      source,
+      ...(manual ? { manual } : {}),
+      ...(manualParty ? { manualParty } : {}),
+    });
     setPending(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    const people =
-      manual ?? (counts ? asPeople(source === "guest_list" ? counts.guestList : counts.yes) : null);
-    toast(
-      people ? `Ora le stime usano ${headCount(people)} persone.` : "Numero per le stime cambiato.",
-    );
+    const people: Headcount | null = manual
+      ? { main: manual, party: manualParty ?? NOBODY }
+      : source === "guest_list"
+        ? listPeople
+        : yesPeople;
+    toast(people ? `Ora le stime usano ${usedText(people)}.` : "Numero per le stime cambiato.");
     router.refresh();
     onDone();
   }
 
-  const emptyManual = source === "manual" && FIELDS.every(([key]) => draft[key].trim() === "");
+  const emptyManual =
+    source === "manual" &&
+    FIELDS.every(
+      ([key]) => draft[key].trim() === "" && (!partyReady || partyDraft[key].trim() === ""),
+    );
   const errorId = `${uid}-error`;
   return (
     <>
@@ -162,22 +257,25 @@ function Form({ context, partnerName, writerName, onDone, onCancel }: FormProps)
       </RadioGroup>
       {source === "manual" ? (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2">
-            {FIELDS.map(([key, label]) => (
-              <div key={key} className="flex flex-col gap-1.5">
-                <Label htmlFor={`${uid}-${key}`}>{label}</Label>
-                <Input
-                  id={`${uid}-${key}`}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={draft[key]}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? errorId : undefined}
-                  className="tabular-nums"
-                  onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                />
-              </div>
-            ))}
+          <div className={partyReady ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : undefined}>
+            <NumberFields
+              idPrefix={`${uid}-main`}
+              {...(partyReady ? { legend: "Tutto", suffix: "tutto" } : {})}
+              draft={draft}
+              onChange={setDraft}
+              error={error ? errorId : null}
+            />
+            {partyReady ? (
+              <NumberFields
+                idPrefix={`${uid}-party`}
+                legend="Solo al party"
+                suffix="solo al party"
+                help="Lascia vuoto se non ci sono."
+                draft={partyDraft}
+                onChange={setPartyDraft}
+                error={error ? errorId : null}
+              />
+            ) : null}
           </div>
           {!setting && resolved.needsReview ? (
             <p className="text-muted-foreground text-sm">

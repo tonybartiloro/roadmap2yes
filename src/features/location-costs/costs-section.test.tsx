@@ -442,6 +442,7 @@ describe("CostsSection", () => {
 
 describe("liveTotalText (same content as the visible summary)", () => {
   const people = { adults: 80, children: 10, infants: 2 };
+  const noParty = { adults: 0, children: 0, infants: 0 };
   const none: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
   const hall = {
     id: ID_2,
@@ -452,7 +453,10 @@ describe("liveTotalText (same content as the visible summary)", () => {
     included: true,
   };
   const text = (prices: typeof none, items: (typeof hall)[], p: typeof people | null) =>
-    liveTotalText(estimate(prices, items, p), p).replaceAll(NBSP, " ");
+    liveTotalText(estimate(prices, none, items, p && { main: p, party: noParty }), p).replaceAll(
+      NBSP,
+      " ",
+    );
 
   it("complete: total, people and extras", () => {
     const prices = { ...none, adultCents: 9500 };
@@ -488,7 +492,10 @@ describe("liveTotalText (same content as the visible summary)", () => {
     };
     const prices = { ...none, adultCents: 9500 };
     const live = (p: typeof people | null) =>
-      liveTotalText(estimate(prices, [party], p), p).replaceAll(NBSP, " ");
+      liveTotalText(
+        estimate(prices, none, [party], p && { main: p, party: noParty }),
+        p,
+      ).replaceAll(NBSP, " ");
     expect(live(people)).toBe("Totale stimato € 9.750 per 92 persone");
     const zero = { adults: 0, children: 0, infants: 0 };
     expect(live(zero)).toBe(
@@ -876,5 +883,330 @@ describe("OptionFormSheet costs", () => {
         "3 costi: Open bar € 10 a persona (bambini € 5), Affitto sala € 2.000 una volta sola, Fuochi € 1.500 una volta sola (solo se lo vuoi)",
       ),
     );
+  });
+});
+
+// FEAT-2026-012 (AC11-AC17): the party price in the location sheet. Main and party prices and
+// numbers are all different, so a swapped argument changes a total (REV-1).
+const PARTY_CONTEXT: EstimateContext = {
+  setting: {
+    source: "manual",
+    manualAdults: 70,
+    manualChildren: 20,
+    manualInfants: 2,
+    manualPartyAdults: 30,
+    manualPartyChildren: 0,
+    manualPartyInfants: 0,
+    updatedBy: null,
+  },
+  counts: null,
+  band: null,
+  writesReady: true,
+  partyReady: true,
+};
+
+function PartyHarness({
+  initial,
+  partyReady = true,
+  partyPeople = 30,
+}: {
+  initial: CostsFormState;
+  partyReady?: boolean;
+  partyPeople?: number;
+}) {
+  const [state, setState] = useState(initial);
+  return (
+    <CostsSection
+      state={state}
+      onChange={setState}
+      errors={{ prices: {}, rows: {} }}
+      partyReady={partyReady}
+      partyPeople={partyPeople}
+      renderTotal={() => <p>totale</p>}
+      liveText={() => "totale"}
+    />
+  );
+}
+
+const withUnitCost = (n: number): CostsFormState => ({
+  ...EMPTY_COSTS,
+  rows: Array.from({ length: n }, (_, i) => ({
+    ...newCostRow(),
+    name: `Navetta ${i + 1}`,
+    kind: "per_unit" as const,
+    amount: "40",
+    quantity: "30",
+  })),
+});
+
+describe("CostsSection party price (AC12, AC17)", () => {
+  it("shows 'Prezzo party a persona' right after 'Prezzo a persona' with its accessible names and help", () => {
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    const legends = screen.getAllByRole("group").map((g) => g.querySelector("legend")?.textContent);
+    expect(legends.slice(0, 2)).toEqual(["Prezzo a persona", "Prezzo party a persona"]);
+    expect(screen.getByRole("textbox", { name: "Prezzo party, adulti" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Prezzo party, bambini" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Prezzo party, neonati" })).toBeTruthy();
+    // The main fields keep their own names: the two sets are never confused.
+    expect(screen.getByRole("textbox", { name: "Adulti" })).toBeTruthy();
+    const party = screen.getByRole("group", { name: "Prezzo party a persona" });
+    expect(party.getAttribute("aria-describedby")).toBe(
+      screen.getByText("0 se il party non costa; vuoto se non lo so.").id,
+    );
+  });
+
+  it("hides everything party below partyReady: the sheet is as before", () => {
+    render(<PartyHarness initial={withUnitCost(1)} partyReady={false} />);
+    expect(screen.queryByText("Prezzo party a persona")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Prezzo party/ })).toBeNull();
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+    expect(screen.queryByText(/Conta solo chi viene a tutto/)).toBeNull();
+  });
+
+  it("with party people and no adult price the field says the total is incomplete; filling it removes the message", async () => {
+    const user = userEvent.setup();
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    const message = "Manca il prezzo party: senza, il totale è incompleto.";
+    const adult = screen.getByRole("textbox", { name: "Prezzo party, adulti" });
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(adult.getAttribute("aria-describedby")).toContain(
+      screen.getByText(message).getAttribute("id"),
+    );
+    await user.type(adult, "0");
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it("every party field is described by its hint (DES-V2)", () => {
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    const description = (name: string) => {
+      const field = screen.getByRole("textbox", { name });
+      return (field.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+    };
+    expect(description("Prezzo party, adulti")).toBe(
+      "Manca il prezzo party: senza, il totale è incompleto.",
+    );
+    expect(description("Prezzo party, bambini")).toBe("Vuoto: come gli adulti");
+    expect(description("Prezzo party, neonati")).toBe("Vuoto: gratis");
+  });
+
+  it("no message with 0 party people", () => {
+    render(<PartyHarness initial={EMPTY_COSTS} partyPeople={0} />);
+    expect(screen.queryByText(/Manca il prezzo party/)).toBeNull();
+  });
+
+  it("the 'A persona' help says it counts only who comes to everything", async () => {
+    const user = userEvent.setup();
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    await user.click(screen.getByRole("radio", { name: "A persona" }));
+    expect(
+      screen.getByText("Conta adulti e bambini, non i neonati. Conta solo chi viene a tutto."),
+    ).toBeTruthy();
+  });
+
+  it("the double-counting alert uses the singular for 1 person", () => {
+    render(<PartyHarness initial={withUnitCost(1)} partyPeople={1} />);
+    expect(
+      screen.getByText(
+        "Hai 1 persona solo al party. Se un costo a quantità la conta già, non contarla due volte.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("the double-counting alert is one per sheet, only with party people and a per-unit cost (AC17)", async () => {
+    const user = userEvent.setup();
+    const alert =
+      "Hai 30 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.";
+    // two per-unit rows: still one alert
+    const { unmount } = render(<PartyHarness initial={withUnitCost(2)} />);
+    expect(screen.getAllByText(alert)).toHaveLength(1);
+    expect(screen.getByTestId("party-double-count").getAttribute("role")).toBe("status");
+    unmount();
+    // no per-unit cost: none
+    const second = render(<PartyHarness initial={rowsOf(2)} />);
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+    second.unmount();
+    // 0 party people: none
+    const third = render(<PartyHarness initial={withUnitCost(1)} partyPeople={0} />);
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+    third.unmount();
+    // it follows the list live: add a per-unit cost, then remove it
+    render(<PartyHarness initial={EMPTY_COSTS} />);
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+    await user.click(screen.getByRole("radio", { name: "A quantità" }));
+    expect(screen.getByText(alert)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Elimina/ }));
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+  });
+});
+
+describe("liveTotalText with party people (AC13, AC14)", () => {
+  const main = { adults: 70, children: 20, infants: 2 };
+  const party = { adults: 30, children: 0, infants: 0 };
+  const price = (euro: number | null): PerPersonPrices => ({
+    adultCents: euro === null ? null : euro * 100,
+    childCents: null,
+    infantCents: null,
+  });
+  const live = (prices: PerPersonPrices, partyPrices: PerPersonPrices) =>
+    liveTotalText(estimate(prices, partyPrices, [], { main, party }), { main, party }).replaceAll(
+      NBSP,
+      " ",
+    );
+
+  it("complete: 'per 92 persone + 30 solo al party', each price on its own people", () => {
+    // 90 x 95 + 30 x 40 = 9.750 (swapped: 90 x 40 + 30 x 95 = 6.450)
+    expect(live(price(95), price(40))).toBe(
+      "Totale stimato € 9.750 per 92 persone + 30 solo al party",
+    );
+  });
+
+  it("a single incomplete message for each missing price", () => {
+    expect(live(price(95), price(null))).toBe(
+      "Incompleta: manca il prezzo party, per 92 persone + 30 solo al party",
+    );
+    expect(live(price(null), price(40))).toBe(
+      "Incompleta: manca il prezzo a persona, per 92 persone + 30 solo al party",
+    );
+    const hall = {
+      id: ID_2,
+      name: "Sala",
+      kind: "one_off" as const,
+      amountCents: 200000,
+      childAmountCents: null,
+      included: true,
+    };
+    const both = liveTotalText(estimate(price(null), price(null), [hall], { main, party }), {
+      main,
+      party,
+    });
+    expect(both).toBe(
+      "Incompleta: mancano il prezzo a persona e il prezzo party, per 92 persone + 30 solo al party",
+    );
+  });
+});
+
+describe("OptionFormSheet with the party price", () => {
+  const withParty = (over: Partial<OptionView> = {}) =>
+    option({
+      partyPricePerPerson: { adultCents: 4000, childCents: null, infantCents: null },
+      ...over,
+    });
+
+  it("starts from the saved party price and sends it with the main price, never swapped (REV-1)", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withParty(), costContext: PARTY_CONTEXT });
+    const value = (name: string) =>
+      (screen.getByRole("textbox", { name }) as HTMLInputElement).value;
+    expect(value("Prezzo party, adulti")).toBe("40,00");
+    expect(value("Adulti")).toBe("95,00");
+    await user.clear(screen.getByRole("textbox", { name: "Prezzo party, adulti" }));
+    await user.type(screen.getByRole("textbox", { name: "Prezzo party, adulti" }), "55");
+    await user.type(screen.getByRole("textbox", { name: "Prezzo party, neonati" }), "0");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.updateOption).mock.calls[0]![0].option;
+    expect(sent.pricePerPerson).toEqual({ adultCents: 9500, childCents: null, infantCents: 0 });
+    expect(sent.partyPricePerPerson).toEqual({
+      adultCents: 5500,
+      childCents: null,
+      infantCents: 0,
+    });
+  });
+
+  it("an untouched party price writes nothing", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withParty(), costContext: PARTY_CONTEXT });
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+  });
+
+  it("a new location sends the party price it was given", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: null, costContext: PARTY_CONTEXT });
+    await user.type(screen.getByLabelText("Nome"), "Villa Z");
+    await user.type(screen.getByRole("textbox", { name: "Adulti" }), "100");
+    await user.type(screen.getByRole("textbox", { name: "Prezzo party, adulti" }), "30");
+    await user.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(props.api.addOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.addOption).mock.calls[0]![0].option;
+    expect(sent.pricePerPerson.adultCents).toBe(10000);
+    expect(sent.partyPricePerPerson).toEqual({
+      adultCents: 3000,
+      childCents: null,
+      infantCents: null,
+    });
+  });
+
+  it("below partyReady the key is not sent and the fields are absent", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withParty(), costContext: CONTEXT });
+    expect(screen.queryByRole("textbox", { name: /Prezzo party/ })).toBeNull();
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].option).not.toHaveProperty(
+      "partyPricePerPerson",
+    );
+  });
+
+  it("a bad party amount blocks the save next to its field", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withParty(), costContext: PARTY_CONTEXT });
+    await user.clear(screen.getByRole("textbox", { name: "Prezzo party, adulti" }));
+    await user.type(screen.getByRole("textbox", { name: "Prezzo party, adulti" }), "abc");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("textbox", { name: "Prezzo party, adulti" }).getAttribute("aria-invalid"),
+    ).toBe("true");
+  });
+
+  it("the total reads 'per 92 persone + 30 solo al party' with the party line (AC13)", () => {
+    renderSheet({ option: withParty(), costContext: PARTY_CONTEXT });
+    const view = (screen.getByTestId("total-view").textContent ?? "").replaceAll(NBSP, " ");
+    expect(view).toContain("per 92 persone + 30 solo al party");
+    expect(view).toContain("Party · 30 adulti × € 40 = € 1.200");
+    // 90 x 95 + 30 x 40 + Open bar (70 x 10 + 20 x 5, only who comes to everything) + 2.000
+    expect(view).toContain(
+      "Open bar · 92 persone a tutto: 70 adulti × € 10 + 20 bambini × € 5 = € 800",
+    );
+    expect(view).toContain("Totale stimato € 12.550");
+  });
+
+  it("DES-20: the conflict dialog shows 'Prezzo party a persona' as text, only when it differs", async () => {
+    const user = userEvent.setup();
+    const updateOption = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "conflict",
+      message: "conflitto",
+      conflict: {
+        current: {
+          title: "Villa X",
+          pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+          partyPricePerPerson: { adultCents: 4500, childCents: 2000, infantCents: null },
+          costItems: option().costItems,
+          version: 7,
+        },
+        changedByName: "Jolanda",
+        changedAt: new Date().toISOString(),
+      },
+    });
+    renderSheet({ option: withParty(), costContext: PARTY_CONTEXT, api: api({ updateOption }) });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByText("Vedi cosa è cambiato"));
+    const text = dialog.textContent ?? "";
+    const nb = (expected: string) => expected.replaceAll("€ ", `€${NBSP}`);
+    expect(text).toContain("Prezzo party a persona");
+    expect(text).toContain(nb("Adulti € 40 · Bambini come gli adulti · Neonati gratis"));
+    expect(text).toContain(nb("Adulti € 45 · Bambini € 20 · Neonati gratis"));
+    expect(text).not.toContain("Prezzi a persona");
   });
 });

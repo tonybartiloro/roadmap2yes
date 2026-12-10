@@ -110,6 +110,8 @@ export async function gatherGuests(
         seat: g.seat ?? null,
         witness: g.witness ?? false,
         spouse: g.spouse ?? null,
+        // Absent below schema level m3 (`loadGuests` falls back): the key stays, as `false`.
+        partyOnly: g.partyOnly ?? false,
         deleted: g.deletedAt !== null,
         deletedAt: g.deletedAt,
       };
@@ -143,6 +145,7 @@ type NewGuestFields = {
   seat?: number | null;
   witness?: boolean;
   spouse?: "A" | "B" | null;
+  partyOnly?: boolean;
 };
 type NewTableFields = {
   shape?: "round" | "rect" | "rect_v";
@@ -310,8 +313,10 @@ const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
   "PGRST204",
 ]);
 
+type CostFields = Pick<ExportOption, "pricePerPerson" | "partyPricePerPerson" | "costItems">;
+
 type LocationCosts = {
-  readonly options: ReadonlyMap<string, Pick<ExportOption, "pricePerPerson" | "costItems">>;
+  readonly options: ReadonlyMap<string, CostFields>;
   readonly budgetLinks: ReadonlyMap<string, string | null>;
   readonly estimate: ExportLocationEstimate | null;
 };
@@ -324,10 +329,26 @@ type LocationCosts = {
  */
 export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
   const missing = (e: { code?: string }): boolean => !!e.code && COSTS_NOT_MIGRATED.has(e.code);
-  const options = new Map<string, Pick<ExportOption, "pricePerPerson" | "costItems">>();
+  const options = new Map<string, CostFields>();
   const budgetLinks = new Map<string, string | null>();
   let estimate: ExportLocationEstimate | null = null;
   try {
+    // The party prices and headcount come from a migration of their own (FEAT-2026-012): each has
+    // its own select and fallback, so the older reads above keep their data on an older schema.
+    const [partyOpts, partyEst] = await Promise.all([
+      allRows("prezzi party delle location", (from, to) =>
+        db
+          .from("decision_options")
+          .select("id, party_price_adult_cents, party_price_child_cents, party_price_infant_cents")
+          .order("id")
+          .range(from, to),
+      ).catch(swallow(missing, [])),
+      db
+        .from("location_estimates")
+        .select("manual_party_adults, manual_party_children, manual_party_infants")
+        .limit(1)
+        .maybeSingle(),
+    ]);
     const [opts, items, est] = await Promise.all([
       allRows("costi delle location", (from, to) =>
         db
@@ -356,7 +377,20 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
         costItems: Array.isArray(o.cost_items) ? o.cost_items : [],
       });
     }
+    for (const p of partyOpts) {
+      const o = options.get(p.id);
+      if (!o) continue;
+      options.set(p.id, {
+        ...o,
+        partyPricePerPerson: {
+          adultCents: p.party_price_adult_cents,
+          childCents: p.party_price_child_cents,
+          infantCents: p.party_price_infant_cents,
+        },
+      });
+    }
     for (const i of items) budgetLinks.set(i.id, i.location_option_id);
+    if (partyEst.error && !missing(partyEst.error)) throw partyEst.error;
     if (est.error) {
       if (!missing(est.error)) throw est.error;
     } else if (est.data) {
@@ -365,6 +399,9 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
         manualAdults: est.data.manual_adults,
         manualChildren: est.data.manual_children,
         manualInfants: est.data.manual_infants,
+        manualPartyAdults: partyEst.data?.manual_party_adults ?? null,
+        manualPartyChildren: partyEst.data?.manual_party_children ?? null,
+        manualPartyInfants: partyEst.data?.manual_party_infants ?? null,
       };
     }
   } catch (error) {

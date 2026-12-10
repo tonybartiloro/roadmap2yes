@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"decision_options": {
                   Row: {
-                    "comune": string | null,"cons": (string)[],"cost_cents": number | null,"cost_items": NonNullable<Json>,"cost_items_writer": number,"created_at": string,"created_by": string | null,"decision_id": string,"deleted_at": string | null,"deleted_by": string | null,"id": string,"link": string | null,"notes": string | null,"price_adult_cents": number | null,"price_child_cents": number | null,"price_infant_cents": number | null,"pros": (string)[],"status": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "comune": string | null,"cons": (string)[],"cost_cents": number | null,"cost_items": NonNullable<Json>,"cost_items_writer": number,"created_at": string,"created_by": string | null,"decision_id": string,"deleted_at": string | null,"deleted_by": string | null,"id": string,"link": string | null,"notes": string | null,"party_price_adult_cents": number | null,"party_price_child_cents": number | null,"party_price_infant_cents": number | null,"price_adult_cents": number | null,"price_child_cents": number | null,"price_infant_cents": number | null,"pros": (string)[],"status": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -315,14 +315,14 @@ isOneToOne: false
                   ]
                 },"guests": {
                   Row: {
-                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"import_batch_id": string | null,"last_name": string | null,"notes": string | null,"phone": string | null,"seat": number | null,"side": string | null,"spouse": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"witness": boolean
+                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"import_batch_id": string | null,"last_name": string | null,"notes": string | null,"party_only": boolean,"phone": string | null,"seat": number | null,"side": string | null,"spouse": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"witness": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"witness"?: boolean
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"witness"?: boolean
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"witness"?: boolean
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"witness"?: boolean
                   }
                   Relationships: [
                     {
@@ -381,14 +381,14 @@ isOneToOne: false
                   ]
                 },"location_estimates": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"manual_adults": number | null,"manual_children": number | null,"manual_infants": number | null,"source": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"manual_adults": number | null,"manual_children": number | null,"manual_infants": number | null,"manual_party_adults": number | null,"manual_party_children": number | null,"manual_party_infants": number | null,"source": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"manual_adults"?: number | null,"manual_children"?: number | null,"manual_infants"?: number | null,"source": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"manual_adults"?: number | null,"manual_children"?: number | null,"manual_infants"?: number | null,"manual_party_adults"?: number | null,"manual_party_children"?: number | null,"manual_party_infants"?: number | null,"source": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"manual_adults"?: number | null,"manual_children"?: number | null,"manual_infants"?: number | null,"source"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"manual_adults"?: number | null,"manual_children"?: number | null,"manual_infants"?: number | null,"manual_party_adults"?: number | null,"manual_party_children"?: number | null,"manual_party_infants"?: number | null,"source"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {

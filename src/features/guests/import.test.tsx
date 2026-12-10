@@ -47,6 +47,7 @@ import { toast } from "sonner";
 import type { GroupView, GuestView, GuestsSnapshot } from "./data";
 import { exportMenuAction } from "./ExportButton";
 import { GuestsScreen } from "./GuestsScreen";
+import { ImportSheet } from "./ImportSheet";
 
 const PARTNERS = { a: "Tito", b: "Jolanda" };
 const ok = <T,>(data: T) => ({ ok: true as const, data });
@@ -131,6 +132,26 @@ describe("import (AC17-AC20)", () => {
     expect(cards[0]?.getAttribute("data-testid")).toBe("import-row-error");
     expect(mocks.importGuestsAction).not.toHaveBeenCalled();
     expect(screen.getByText(/1 riga da correggere viene saltata/)).toBeTruthy();
+  });
+
+  it.each([
+    [false, /Riga 2: il segno «party» non è disponibile ora/, "Pronte 1 · Da correggere 1"],
+    [true, /Mario Rossi/, "Pronte 2 · Da correggere 0"],
+  ])("party availability %s in the preview (ARC-6)", async (partyReady, rowText, counts) => {
+    render(
+      <ImportSheet
+        onClose={() => {}}
+        names={PARTNERS}
+        groups={[]}
+        guests={[]}
+        onStale={() => {}}
+        partyReady={partyReady}
+      />,
+    );
+    await paste("nome;cognome;invito\nMario;Rossi;party\nLuca;Verdi;tutto\n");
+    await preview();
+    expect(screen.getByText(rowText)).toBeTruthy();
+    expect(screen.getByText(new RegExp(counts))).toBeTruthy();
   });
 
   it("lays the preview cards out in two columns from 768 px (design 7)", async () => {
@@ -403,7 +424,9 @@ describe("Esporta CSV (AC21)", () => {
     const [name, content, mime] = mocks.downloadText.mock.calls[0] as [string, string, string];
     expect(name).toMatch(/^roadmap2yes-invitati-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(mime).toBe("text/csv;charset=utf-8");
-    expect(content.startsWith("﻿nome;cognome;tipo;lato;gruppo;telefono;email;note\r\n")).toBe(true);
+    expect(content.startsWith("﻿nome;cognome;tipo;lato;gruppo;telefono;email;note;invito\r\n")).toBe(
+      true,
+    );
     expect(content).toContain("Mario;Rossi;adulto;Tito;Famiglia Rossi");
     expect(content).toContain("Luca;Rossi;bambino;entrambi");
     expect(content).not.toContain("Gone");

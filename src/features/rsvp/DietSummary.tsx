@@ -80,10 +80,18 @@ export function DietSummary({
                   {row.label} · 0
                 </p>
               ) : (
-                <Disclosure key={row.value} label={`${row.label} · ${row.names.length}`}>
+                <Disclosure
+                  key={row.value}
+                  label={`${row.label} · ${row.names.length}${
+                    row.partyCount > 0 ? ` (${row.partyCount} al party)` : ""
+                  }`}
+                >
                   <ul className="flex flex-col gap-1 pl-4 text-base">
                     {row.names.map((name, i) => (
-                      <li key={`${name}-${i}`}>{name}</li>
+                      <li key={`${name}-${i}`}>
+                        {name}
+                        {row.party[i] ? " · solo al party" : ""}
+                      </li>
                     ))}
                   </ul>
                 </Disclosure>
@@ -95,7 +103,8 @@ export function DietSummary({
                 <ul className="flex flex-col gap-1 pl-4 text-base">
                   {notes.map((note, i) => (
                     <li key={`${note.name}-${i}`} className="break-words">
-                      {note.name}: {note.text}
+                      {note.name}
+                      {note.party ? " · solo al party" : ""}: {note.text}
                     </li>
                   ))}
                 </ul>

@@ -1,3 +1,4 @@
+import { partyCount } from "./party";
 import type { Guest, GuestCounts, SideKey } from "./types";
 
 export const SIDE_KEYS: readonly SideKey[] = ["A", "B", "both", "none"];
@@ -16,6 +17,15 @@ export function countGuests(guests: readonly Guest[]): GuestCounts {
   const counts = emptyCounts();
   for (const g of guests) if (!g.deletedAt) add(counts, g);
   return counts;
+}
+
+/**
+ * Live people and, among them, those "Solo al party" (AC4: "42 persone, di cui 10 solo al party").
+ * Category and side counts stay on all live people.
+ */
+export function countPeople(guests: readonly Guest[]): { total: number; partyOnly: number } {
+  const live = guests.filter((g) => !g.deletedAt);
+  return { total: live.length, partyOnly: partyCount(live) };
 }
 
 /** The same four numbers for A, B, both and "Senza lato". */

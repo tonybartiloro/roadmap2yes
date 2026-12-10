@@ -10,11 +10,16 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { plural } from "@/components/format";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { PartyPlan } from "@/domain/guests";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { spousesSkippedText } from "@/features/rsvp/use-presence-actions";
 import type { GroupView, TableView } from "./data";
 import { MAX_SELECTION, SELECTION_TOO_LARGE } from "./schemas";
+import { fullName } from "./view";
+import { partySkippedText } from "./use-guest-actions";
 import {
   groupChoiceError,
   GroupPicker,
@@ -22,6 +27,29 @@ import {
   resolveGroup,
   type GroupChoice,
 } from "./GroupPicker";
+
+const MAX_NAMES = 5;
+
+/** "12 cambiano, 3 hanno già questo valore, 2 sposi saltati." computed before confirming (AC3). */
+function outcomeText(plan: PartyPlan): string {
+  const parts = [
+    ...(plan.changing.length > 0 ? [plural(plan.changing.length, "cambia", "cambiano")] : []),
+    ...(plan.already > 0
+      ? [`${plan.already} ${plan.already === 1 ? "ha" : "hanno"} già questo valore`]
+      : []),
+    ...(plan.spousesSkipped > 0 ? [spousesSkippedText(plan.spousesSkipped)] : []),
+  ];
+  const detail = parts.length > 0 ? `${parts.join(", ")}.` : "";
+  return plan.changing.length === 0 ? `Nessuno cambia. ${detail}`.trim() : detail;
+}
+
+/** "Lasciano il tavolo: A, B, C, D, E e altri 12." (at most five names). */
+function leavingText(people: readonly Parameters<typeof fullName>[0][]): string {
+  const names = people.slice(0, MAX_NAMES).map(fullName);
+  const rest = people.length - names.length;
+  const lead = people.length === 1 ? "Lascia il tavolo" : "Lasciano il tavolo";
+  return `${lead}: ${names.join(", ")}${rest > 0 ? ` e altri ${rest}` : ""}.`;
+}
 
 /**
  * Multiple selection (AC7): "{n} selezionati", "Seleziona tutti i {m} filtrati", then Assegna a
@@ -46,7 +74,16 @@ export function SelectionBar({
   extraActions,
   onlySpouses = false,
   skippedSpouses = 0,
+  skippedParty = 0,
+  partyPlan,
+  onSetParty,
 }: {
+  /** "Solo al party" among the selected: "Assegna a tavolo" says it leaves them out (AC6). */
+  skippedParty?: number;
+  /** The outcome of "Viene a" before it is done; given with `onSetParty`. */
+  partyPlan?: (value: boolean) => PartyPlan;
+  /** "Assegna… > Viene a" (`value` true = "Solo al party"); absent below m3 and without write. */
+  onSetParty?: (value: boolean) => Promise<boolean>;
   /** Spouses among the selected: the assign sheets say they are left out (AC17), like Presenze. */
   skippedSpouses?: number;
   /** Every selected person is a spouse: the actions that skip them are disabled. */
@@ -83,10 +120,15 @@ export function SelectionBar({
   const [choice, setChoice] = useState<GroupChoice>(NO_GROUP);
   const [error, setError] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [partyValue, setPartyValue] = useState(true);
+  const plan = onSetParty && partyPlan && partyOpen ? partyPlan(partyValue) : null;
   const tooMany = selectedCount > MAX_SELECTION;
   const none = selectedCount === 0 || tooMany;
   // Only spouses selected: delete and assign would change nobody (they are skipped, AC17).
   const noChange = none || onlySpouses;
+  // Only party-only people (and spouses) selected: nobody can sit, the sheet says why.
+  const nobodySeats = skippedParty > 0 && selectedCount - skippedSpouses - skippedParty <= 0;
   const allSelected = selectedCount >= filteredCount && filteredCount > 0;
 
   async function assign() {
@@ -112,6 +154,12 @@ export function SelectionBar({
       className="border-border bg-card fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1 border-t p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem] md:rounded-lg md:border"
       data-testid="selection-bar"
     >
+      {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {plan
+          ? `${outcomeText(plan)}${plan.leavingTable.length > 0 ? ` ${leavingText(plan.leavingTable)}` : ""}`
+          : ""}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-base font-semibold">
           {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
@@ -168,6 +216,16 @@ export function SelectionBar({
                 Assegna a tavolo
               </Button>
             ) : null}
+            {onSetParty ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={noChange || busy}
+                onClick={() => setPartyOpen(true)}
+              >
+                Viene a
+              </Button>
+            ) : null}
           </>
         )}
         {extraActions}
@@ -216,7 +274,74 @@ export function SelectionBar({
                 Assegna a tavolo
               </Button>
             ) : null}
+            {onSetParty ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-start"
+                onClick={() => {
+                  setMenu(false);
+                  setPartyOpen(true);
+                }}
+              >
+                Viene a
+              </Button>
+            ) : null}
           </div>
+        </PanelContent>
+      </Sheet>
+
+      <Sheet open={partyOpen} onOpenChange={setPartyOpen}>
+        <PanelContent aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>Viene a</SheetTitle>
+            <SheetDescription className="sr-only">
+              Scegli se le persone scelte vengono a tutto o solo al party.
+            </SheetDescription>
+          </SheetHeader>
+          <RadioGroup
+            aria-label="Viene a"
+            value={partyValue ? "party" : "all"}
+            onValueChange={(next) => setPartyValue(next === "party")}
+            className="gap-0"
+          >
+            {[
+              { value: "all", label: "Tutto" },
+              { value: "party", label: "Solo al party" },
+            ].map((option) => (
+              <div key={option.value} className="flex min-h-11 items-center gap-3">
+                <RadioGroupItem id={`party-bulk-${option.value}`} value={option.value} />
+                <Label
+                  htmlFor={`party-bulk-${option.value}`}
+                  className="flex-1 py-2 text-base font-normal"
+                >
+                  {option.label}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+          {plan ? (
+            <div className="flex flex-col gap-2 text-base">
+              <p>{outcomeText(plan)}</p>
+              {plan.leavingTable.length > 0 ? <p>{leavingText(plan.leavingTable)}</p> : null}
+            </div>
+          ) : null}
+          <SheetFooter>
+            <Button
+              type="button"
+              disabled={busy || plan === null || plan.changing.length === 0}
+              onClick={() =>
+                void onSetParty?.(partyValue).then((ok) => {
+                  if (ok) setPartyOpen(false);
+                })
+              }
+            >
+              {busy ? "Un attimo…" : "Segna"}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setPartyOpen(false)}>
+              Annulla
+            </Button>
+          </SheetFooter>
         </PanelContent>
       </Sheet>
 
@@ -258,9 +383,17 @@ export function SelectionBar({
           <SheetHeader>
             <SheetTitle>Assegna a tavolo</SheetTitle>
             <SheetDescription id="seat-bar-hint">
-              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno al tavolo
-              scelto. Se è pieno puoi andare oltre la capienza: lo vedrai scritto.
-              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
+              {nobodySeats ? (
+                "Chi viene solo al party non ha posto a tavola: nessuno da far sedere."
+              ) : (
+                <>
+                  {plural(selectedCount - skippedSpouses - skippedParty, "persona", "persone")}{" "}
+                  andranno al tavolo scelto. Se è pieno puoi andare oltre la capienza: lo vedrai
+                  scritto.
+                  {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
+                  {skippedParty > 0 ? ` ${partySkippedText(skippedParty)}.` : ""}
+                </>
+              )}
             </SheetDescription>
           </SheetHeader>
           <Field label="Tavolo" error={tableError}>
@@ -284,7 +417,7 @@ export function SelectionBar({
           <SheetFooter>
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || nobodySeats}
               onClick={() => {
                 if (tableId === "") return setTableError("Scegli un tavolo.");
                 setTableError(undefined);

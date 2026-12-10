@@ -21,6 +21,7 @@ export const GUEST_FIELD_LABELS: FieldLabels = {
   groupId: "Gruppo",
   tableId: "Tavolo",
   witness: "Testimone",
+  partyOnly: "Viene a",
 };
 
 export const GROUP_FIELD_LABELS: FieldLabels = { name: "Nome" };
@@ -49,6 +50,8 @@ export function formatConflictValue(
   value: unknown,
   context?: ConflictContext,
 ): string {
+  // "Viene a": the two words of the form; an absent value reads as "Tutto" (FEAT-2026-012).
+  if (field === "partyOnly") return value === true ? "Solo al party" : "Tutto";
   if (value === null || value === undefined || value === "") {
     if (field === "side") return "Non indicato";
     if (field === "groupId") return "Senza gruppo";

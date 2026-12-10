@@ -13,8 +13,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import type { CostItem, PerPersonPrices } from "@/domain/location-costs";
-import { forPeopleText } from "@/domain/location-costs";
+import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-costs";
+import { forPeopleText, incompleteText } from "@/domain/location-costs";
 import { NativeSelect } from "@/features/decisions/form-bits";
 import { formatEuroBig } from "@/lib/money";
 import { bringToBudgetAction } from "./actions";
@@ -41,6 +41,7 @@ export function BudgetLinkDialog({
   optionId,
   title,
   prices,
+  partyPrices,
   items,
   context,
   categories,
@@ -54,6 +55,8 @@ export function BudgetLinkDialog({
   optionId: string;
   title: string;
   prices: PerPersonPrices;
+  /** The party price of the location; absent = none. */
+  partyPrices?: PartyPrices;
   items: readonly CostItem[];
   context: EstimateContext;
   categories: readonly LiveCategory[];
@@ -65,7 +68,7 @@ export function BudgetLinkDialog({
 }) {
   const router = useRouter();
   const uid = useId();
-  const { estimate, resolved } = computeFor(prices, items, context);
+  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
   // BR8: the live "Location" category, else the first one (same rule as `defaultCategoryId`).
   const [categoryId, setCategoryId] = useState(
     (categories.find((c) => c.defaultKey === "location") ?? categories[0])?.id ?? "",
@@ -162,7 +165,7 @@ export function BudgetLinkDialog({
               Gli extra a scelta ({formatEuroBig(extras)}) non sono contati
             </p>
           ) : null}
-          {incomplete ? <p role="status">Incompleta: manca il prezzo a persona</p> : null}
+          {incomplete ? <p role="status">{incompleteText(estimate.missing)}</p> : null}
         </div>
         {otherItemDescription ? (
           <p className="break-words">

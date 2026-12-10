@@ -39,15 +39,19 @@ Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio
 - Neonati vuoto vuol dire gratis, e sotto il campo leggete "Vuoto: gratis".
 - Lo zero è un prezzo vero, diverso dal campo vuoto.
 
+**Prezzo party a persona.** Sotto il prezzo a persona ci sono tre campi facoltativi, **Adulti**, **Bambini** e **Neonati**, per chi viene solo al party. Valgono le stesse regole: bambini vuoto come gli adulti, neonati vuoto gratis, zero è un prezzo vero. Con "0 se il party non costa; vuoto se non lo so." leggete il suggerimento. Se ci sono persone solo al party e il prezzo adulti è vuoto, il campo mostra "Manca il prezzo party: senza, il totale è incompleto.".
+
 **Altri costi.** Ogni costo ha un nome (obbligatorio, fino a 80 caratteri), **Come si paga** e un importo.
 
-- **A persona**: si moltiplica per gli adulti e per i bambini. I neonati non contano. Per i bambini potete scrivere un **Importo bambini**: vuoto vuol dire come gli adulti.
+- **A persona**: si moltiplica per gli adulti e per i bambini "Tutto". I neonati non contano. Per i bambini potete scrivere un **Importo bambini**: vuoto vuol dire come gli adulti. Chi viene solo al party non conta qui: ciò che vale anche per loro va nel prezzo party.
 - **Una volta sola**: una cifra unica, per esempio l'affitto della sala.
 - **A quantità**: un prezzo unitario moltiplicato per una quantità che scrivete voi. Per esempio, gli ospiti che arrivano solo al party: **Prezzo unitario** € 40 e **Quantità** 30 danno "Ospiti solo al party · 30 × € 40 = € 1.200". La quantità è un numero intero da 0 a 9999 e non dipende dal numero di persone: cambiando il numero per le stime, l'importo non cambia. Non c'è un Importo bambini.
 
+**Da un costo a quantità al prezzo party.** Se avevate scritto un costo "A quantità" per gli ospiti solo al party, scrivete il prezzo party nella sezione Prezzo party e poi togliete il costo o spegnete "Contalo nel totale". L'app non cambia nulla da sola: nel foglio della location compare un avviso, che conta le persone solo al party, per non farle contare due volte.
+
 Non c'è un tipo preselezionato: dovete scegliere. Con **Contalo nel totale** acceso (il predefinito) il costo entra nel totale. Spento, diventa "Solo se lo vuoi" e resta fuori dal totale.
 
-Con "A quantità" compaiono sotto i campi la riga del calcolo, appena prezzo e quantità sono scritti, e la nota "Non cambia con il numero di persone.". Se la quantità è vuota o non è un intero da 0 a 9999, il messaggio è accanto al campo: "Scrivi la quantità, ad esempio 30." oppure "La quantità è un numero intero da 0 a 9999.". Cambiando tipo restano solo i campi del tipo scelto: il prezzo scritto resta, l'importo bambini e la quantità no.
+Con "A quantità" compaiono sotto i campi la riga del calcolo, appena prezzo e quantità sono scritti, e la nota "Non cambia con il numero di persone.". Se ci sono persone solo al party e almeno un costo "A quantità", il foglio mostra un solo avviso informativo: "Hai N persone solo al party. Se un costo a quantità le conta già, non contarle due volte.". Non blocca il salvataggio. Se la quantità è vuota o non è un intero da 0 a 9999, il messaggio è accanto al campo: "Scrivi la quantità, ad esempio 30." oppure "La quantità è un numero intero da 0 a 9999.". Cambiando tipo restano solo i campi del tipo scelto: il prezzo scritto resta, l'importo bambini e la quantità no.
 
 Potete inserire fino a 30 costi per location: il contatore ("3 di 30 costi") vi dice a che punto siete. Eliminare un costo non chiede conferma, ma niente è salvato finché non premete **Salva**. Se una riga ha un errore, il messaggio è accanto a quella riga, per esempio "Scrivi il nome del costo" o "Scegli come si paga".
 
@@ -61,6 +65,8 @@ Il numero di persone per il calcolo è uno solo per tutto il matrimonio: vale pe
 - **Chi ha detto sì**: solo le risposte "sì" alla presenza (vedi [Conferme di presenza](conferme-di-presenza.md)). Gli sposi risultano sempre "sì", quindi entrano anche qui.
 - **Scrivo io i numeri**: tre numeri interi, da 0 a 9999.
 
+Il numero ha due parti: **Tutto** e **Solo al party**, ognuna con adulti, bambini e neonati. Le fonti "La lista invitati" e "Chi ha detto sì" dicono per esempio "per 92 persone + 30 solo al party"; con zero persone solo al party si legge "per 92 persone", come prima. In "Scrivo io i numeri" i campi solo al party sono facoltativi: vuoti vuol dire 0.
+
 Finché non scegliete, la fonte è quella predefinita, segnata "(predefinita)": la lista invitati, se ha almeno una persona. Altrimenti è "Scrivo io i numeri", precompilato con la fascia di invitati indicata all'inizio: "Fino a 50" dà 50 adulti, "Da 50 a 80" dà 80, "Da 80 a 120" dà 120. "Oltre 120" dà 120 e vi chiede di correggerli. Con "Non lo so ancora" i campi restano vuoti. I numeri precompilati non si salvano finché non scegliete una fonte.
 
 Gli sposi contano nella stima. Ma se sulla lista non c'è nessun altro invitato oltre a loro, la lista è vuota: la fonte predefinita resta "Scrivo io i numeri", precompilato con la fascia, come prima di aggiungere invitati. Con altri invitati, la lista conta anche gli sposi.
@@ -72,17 +78,19 @@ Se il vostro account non può leggere gli invitati, il numero è "Numero non dis
 
 Su ogni card di location c'è il **Totale stimato**, con il numero di persone e la fonte, per esempio "Totale stimato € 9.600 · per 92 persone". È la somma di:
 
-- i prezzi a persona: adulti per il prezzo adulti, bambini per il prezzo bambini (o come gli adulti), neonati per il prezzo neonati (o gratis);
-- i costi "A persona" contati, per adulti e bambini;
+- i prezzi a persona, per le sole persone "Tutto": adulti per il prezzo adulti, bambini per il prezzo bambini (o come gli adulti), neonati per il prezzo neonati (o gratis);
+- i prezzi party, per le persone solo al party: adulti per il prezzo party adulti, bambini per il prezzo party bambini (o come gli adulti), neonati per il prezzo party neonati (o gratis);
+- i costi "A persona" contati, per le sole persone "Tutto";
 - i costi "Una volta sola" contati;
 - i costi "A quantità" contati, come prezzo unitario × quantità: non dipendono dal numero di persone.
 
-Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" o "Ospiti solo al party · 30 × € 40 = € 1.200". La somma delle righe è il totale.
+Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" o "Ospiti solo al party · 30 × € 40 = € 1.200". Le righe party ci sono solo se il numero è più di zero: "Party · 30 adulti × € 40 = € 1.200", con bambini e neonati solo se sono più di zero. La somma delle righe è il totale.
 
 Il totale può essere in uno di questi stati:
 
 - **Costi da inserire**: non c'è ancora né un prezzo né un costo. Chi può scrivere trova **Aggiungi i costi**.
 - **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti. Con persone, questo vale anche se i costi sono solo "A quantità" o "Una volta sola".
+- **Incompleta: manca il prezzo party**: ci sono persone solo al party, ma non il prezzo party adulti. Se mancano sia il prezzo a persona sia il prezzo party, l'app scrive un solo messaggio: "Incompleta: mancano il prezzo a persona e il prezzo party".
 - **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola" e "A quantità" contati. Se il totale è più di € 0 lo vedete, con il messaggio "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.". Se la location ha solo costi a persona, al posto di "€ 0" compare solo il messaggio. Con **Cambia** cambiate il numero.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
@@ -90,7 +98,7 @@ Il totale può essere in uno di questi stati:
 
 Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
 
-Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento.
+Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento. Ogni location ha anche la riga **Prezzo party**: "Adulti € 40 · Bambini come gli adulti · Neonati gratis", oppure "—" se manca.
 
 ## Location scartate, eliminate e costo indicativo
 
@@ -124,4 +132,5 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Location: Costi (prezzo a persona, altri costi), numero per le stime, totale stimato, Costi a confronto, Confronta 2 con i costi; "Costo indicativo" sostituito |
 | 2026-11-29 | FEAT-2026-007 | Location: "A quantità" come terzo tipo di costo (prezzo unitario × quantità, da 0 a 9999); "Costi fissi" sostituisce "Una volta sola" in Costi a confronto; messaggio di 0 persone; avviso di pagina non aggiornata |
+| 2026-12-10 | FEAT-2026-012 | Prezzo party a persona per location; numero per le stime diviso in Tutto e Solo al party; totale con righe party; avviso sui costi "A quantità" con persone solo al party; riga Prezzo party nel Confronta 2 |
 | 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |

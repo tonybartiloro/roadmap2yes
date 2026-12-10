@@ -195,3 +195,285 @@ describe("the R-09 client on the new schema (QA-4)", () => {
     expect(await sit(w, (await makePeople(w, 1, "Ultimo"))[0]!, party)).toBeUndefined();
   });
 });
+
+/**
+ * QA T15 (FEAT-2026-012, BR8, QA-2): the code of R-09 / R-10-before on the schema WITH `party_only` (both
+ * migrations applied). It only ever writes named columns and old RPC payloads: none of them may lose
+ * the flag, none may seat a person who comes only to the party, and no old bulk op may fail on one.
+ */
+const partyState = async (ids: string[]) =>
+  (
+    await w.db.from("guests").select("id,party_only,table_id,seat,deleted_at,group_id").in("id", ids).order("id")
+  ).data;
+
+describe("the pre-R-10 client on the schema with party_only (BR8)", () => {
+  it("an old insert (named columns, no `party_only`) is `Tutto`; an old insert with a table works", async () => {
+    const table = await makeTable(w, "VecchioParty", 4);
+    const r = await w.a
+      .from("guests")
+      .insert({ wedding_id: w.wedding.weddingId, first_name: "Antica", last_name: "Prova", category: "adult", table_id: table })
+      .select("id,party_only,seat")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data).toMatchObject({ party_only: false, seat: 1 });
+  });
+
+  it("an old update with the old field list (name, category, side, notes, group) keeps the flag and the missing table", async () => {
+    const [id] = await makePeople(w, 1, "Segno", { party_only: true });
+    const group = (
+      await w.a.from("guest_groups").insert({ wedding_id: w.wedding.weddingId, name: "Gruppo vecchio" }).select("id").single()
+    ).data!.id;
+    const r = await w.a
+      .from("guests")
+      .update({
+        first_name: "Rinominata",
+        last_name: "Prova",
+        category: "child",
+        side: "A",
+        phone: null,
+        email: null,
+        notes: "Nota finta",
+        group_id: group,
+      })
+      .eq("id", id!)
+      .select("party_only,table_id,seat,category")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data).toEqual({ party_only: true, table_id: null, seat: null, category: "child" });
+    // the old "no table" write is harmless too
+    const off = await w.a.from("guests").update({ table_id: null }).eq("id", id!).select("party_only").single();
+    expect(off.error).toBeNull();
+    expect(off.data!.party_only).toBe(true);
+  });
+
+  it("an old direct `table_id` update on a party person is refused with `party_only_table` and writes nothing", async () => {
+    const table = await makeTable(w, "Rifiuto", 4);
+    const ids = await makePeople(w, 2, "Rifiuto", { party_only: true });
+    const before = await partyState(ids);
+    const one = await w.a.from("guests").update({ table_id: table }).eq("id", ids[0]!);
+    expect(one.error?.message).toBe("party_only_table");
+    const both = await w.a.from("guests").update({ table_id: table }).in("id", ids);
+    expect(both.error?.message).toBe("party_only_table");
+    expect(await partyState(ids)).toEqual(before);
+  });
+
+  it("old guests_set_seat and guests_restore_seats on a party person: stable code, nothing seated", async () => {
+    const table = await makeTable(w, "Posti", 6);
+    const [id] = await makePeople(w, 1, "Posto", { party_only: true });
+    const before = await partyState([id!]);
+    const set = await rpc("guests_set_seat", { p_guest: id, p_table: table, p_seat: 2 });
+    expect(set.error?.message).toBe("party_only_table");
+    const restore = await rpc("guests_restore_seats", { p_previous: [{ id, table_id: table, seat: 2 }] });
+    expect(restore.error?.message).toBe("party_only_table");
+    expect(await partyState([id!])).toEqual(before);
+  });
+
+  it("old guests_bulk assign_table with party people in the selection: skipped, flag and table untouched, the rest moves", async () => {
+    const table = await makeTable(w, "MassaParty", 30);
+    const party = await makePeople(w, 3, "MassaSolo", { party_only: true });
+    const full = await makePeople(w, 4, "MassaTutto");
+    const before = await partyState(party);
+    const r = await rpc("guests_bulk", { p_ids: [...party, ...full], p_op: "assign_table", p_target: table });
+    expect(r.error).toBeNull();
+    expect(r.data).toMatchObject({ changed: 4, skipped: 0 }); // the keys the old reader uses
+    expect(Array.isArray(r.data!["previous"])).toBe(true);
+    expect(r.data!["skipped_party"]).toBe(3); // an added key the old code ignores
+    expect(await partyState(party)).toEqual(before);
+    const placed = await w.db.from("guests").select("table_id").in("id", full);
+    expect(placed.data!.every((g) => g.table_id === table)).toBe(true);
+  });
+
+  it("old undo payload (assign_table, no `party_only`) for someone who is at the party now: skipped, never fails, never seats", async () => {
+    const table = await makeTable(w, "UndoParty", 30);
+    const people = await makePeople(w, 3, "UndoSolo");
+    const moved = await rpc("guests_bulk", { p_ids: people, p_op: "assign_table", p_target: table });
+    expect(moved.error).toBeNull();
+    // the R-09 shape of `previous`: the old code reads and sends back only these keys
+    const oldShape = (moved.data!["previous"] as Row[]).map(({ id, op, group_id, table_id, deleted, seat }) => ({
+      id, op, group_id, table_id, deleted, seat,
+    }));
+    // someone is marked meanwhile (as the new client would, or a partner on the new deploy)
+    const marked = await rpc("guests_bulk", { p_ids: [people[0]!], p_op: "party_on" });
+    expect(marked.error).toBeNull();
+    // the old Annulla of a move into `table` that goes back to "no table" for everyone
+    const back = oldShape; // `previous`: everyone had no table
+    const undone = await rpc("guests_bulk_undo", { p_previous: back });
+    expect(undone.error).toBeNull();
+    const rows = await partyState(people);
+    expect(rows!.find((g) => g.id === people[0])).toMatchObject({ party_only: true, table_id: null, seat: null });
+    // and the Annulla that would put a party person BACK on the table skips them, the others return
+    const reseat = oldShape.map((e) => ({ ...e, table_id: table, seat: null }));
+    const again = await rpc("guests_bulk_undo", { p_previous: reseat });
+    expect(again.error).toBeNull();
+    const after = await partyState(people);
+    expect(after!.find((g) => g.id === people[0])).toMatchObject({ party_only: true, table_id: null });
+    expect(after!.filter((g) => g.id !== people[0]).every((g) => g.table_id === table)).toBe(true);
+  });
+
+  it("old bulk assign_group, delete and restore on party people do not fail and keep the flag (BR5)", async () => {
+    const people = await makePeople(w, 3, "AltreOp", { party_only: true });
+    const group = (
+      await w.a.from("guest_groups").insert({ wedding_id: w.wedding.weddingId, name: "Gruppo massa" }).select("id").single()
+    ).data!.id;
+    const grouped = await rpc("guests_bulk", { p_ids: people, p_op: "assign_group", p_target: group });
+    expect(grouped.error).toBeNull();
+    expect(grouped.data).toMatchObject({ changed: 3 });
+    const del = await rpc("guests_bulk", { p_ids: people, p_op: "delete" });
+    expect(del.error).toBeNull();
+    expect(del.data).toMatchObject({ changed: 3 });
+    const res = await rpc("guests_bulk", { p_ids: people, p_op: "restore" });
+    expect(res.error).toBeNull();
+    expect(res.data).toMatchObject({ changed: 3 });
+    const rows = await partyState(people);
+    expect(rows!.every((g) => g.party_only && g.table_id === null && g.deleted_at === null && g.group_id === group)).toBe(true);
+    // the old undo of a delete (no `party_only` key) is accepted too
+    const undo = await rpc("guests_bulk_undo", {
+      p_previous: (del.data!["previous"] as Row[]).map(({ id, op, group_id, table_id, deleted }) => ({ id, op, group_id, table_id, deleted })),
+    });
+    expect(undo.error).toBeNull();
+  });
+
+  it("old create_guest_family and import_guests rows (no `party_only`) are `Tutto`", async () => {
+    const fam = await rpc("create_guest_family", {
+      p_name: "Famiglia Antica",
+      p_side: "A",
+      p_rows: [{ first_name: "Nonna", last_name: "Prova", category: "adult" }, { first_name: "Nipote", category: "child" }],
+    });
+    expect(fam.error).toBeNull();
+    const imported = await rpc("import_guests", { p_rows: [{ first_name: "Importata", last_name: "Prova", side: "B" }] });
+    expect(imported.error).toBeNull();
+    const ids = [...(fam.data!["guest_ids"] as string[])];
+    const rows = await w.db.from("guests").select("party_only").in("id", ids);
+    expect(rows.data!.every((g) => g.party_only === false)).toBe(true);
+    const imp = await w.db.from("guests").select("party_only").eq("import_batch_id", imported.data!["batch_id"] as string);
+    expect(imp.data).toEqual([{ party_only: false }]);
+  });
+
+  it("the old restore of a deleted party person comes back at the party with no table", async () => {
+    const table = await makeTable(w, "Eliminato", 4);
+    const [id] = await makePeople(w, 1, "Elim", { party_only: true });
+    expect((await w.a.from("guests").update({ deleted_at: new Date().toISOString() }).eq("id", id!)).error).toBeNull();
+    expect((await w.a.from("guests").update({ deleted_at: null }).eq("id", id!)).error).toBeNull();
+    expect(await partyState([id!])).toEqual([expect.objectContaining({ party_only: true, table_id: null, deleted_at: null })]);
+    expect((await w.a.from("guests").update({ table_id: table }).eq("id", id!)).error?.message).toBe("party_only_table");
+  });
+});
+
+/**
+ * QA T16 (FEAT-2026-012 BR8, AC18, QA-2): the code of before R-10 part 2 on the schema WITH the party prices
+ * and the manual party numbers (both migrations applied). It writes named columns only, with the field
+ * lists it always had: none of them may lose a party price or a manual party number.
+ */
+describe("the pre-party-prices client on the schema with party prices (BR8)", () => {
+  let c: World;
+  let decisionId: string;
+  const optionRow = async (id: string) =>
+    (await c.db.from("decision_options").select("*").eq("id", id).single()).data!;
+  const PARTY = { party_price_adult_cents: 4000, party_price_child_cents: 2000, party_price_infant_cents: 0 };
+
+  beforeAll(async () => {
+    c = await world();
+    const done = await c.a.rpc("complete_onboarding", { p_scenarios: [], p_tasks: [] });
+    if (done.error) throw new Error(`onboarding: ${done.error.message}`);
+    decisionId = (await c.db.from("decisions").select("id").eq("wedding_id", c.wedding.weddingId).eq("type", "location").single()).data!.id;
+  }, 60_000);
+
+  const newOption = async (title: string) => {
+    const r = await c.a
+      .from("decision_options")
+      .insert({ wedding_id: c.wedding.weddingId, decision_id: decisionId, title, price_adult_cents: 9000, ...PARTY })
+      .select("id")
+      .single();
+    expect(r.error).toBeNull();
+    return r.data!.id;
+  };
+
+  it("an old option insert (no party fields) has no party price; the new columns are all null", async () => {
+    const r = await c.a
+      .from("decision_options")
+      .insert({ wedding_id: c.wedding.weddingId, decision_id: decisionId, title: "Vecchia", price_adult_cents: 9500 })
+      .select("id,party_price_adult_cents,party_price_child_cents,party_price_infant_cents")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data).toMatchObject({ party_price_adult_cents: null, party_price_child_cents: null, party_price_infant_cents: null });
+  });
+
+  it("an old option save (title, notes, per-person prices, costs: no party field) keeps all three party prices", async () => {
+    const id = await newOption("Prezzi tenuti");
+    const r = await c.a
+      .from("decision_options")
+      .update({
+        title: "Prezzi tenuti 2",
+        comune: "Prova",
+        link: null,
+        notes: "Nota finta",
+        pros: ["Bello"],
+        cons: ["Caro"],
+        price_adult_cents: 9100,
+        price_child_cents: 5000,
+        price_infant_cents: null,
+        cost_items: [{ id: randomUUID(), name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500, included: true }],
+      })
+      .eq("id", id)
+      .select("price_adult_cents")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data!.price_adult_cents).toBe(9100);
+    expect(await optionRow(id)).toMatchObject({ title: "Prezzi tenuti 2", ...PARTY });
+  });
+
+  it("an old save of the prices only, and an old delete and restore, keep the party prices", async () => {
+    const id = await newOption("Cestino");
+    expect((await c.a.from("decision_options").update({ price_adult_cents: null, price_child_cents: null, price_infant_cents: null }).eq("id", id)).error).toBeNull();
+    expect(await optionRow(id)).toMatchObject(PARTY);
+    expect((await c.a.from("decision_options").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error).toBeNull();
+    expect((await c.a.from("decision_options").update({ deleted_at: null }).eq("id", id)).error).toBeNull();
+    expect(await optionRow(id)).toMatchObject({ deleted_at: null, ...PARTY });
+  });
+
+  it("the old reader of a party-price edit in the history: the event carries the field NAME, no amount", async () => {
+    const id = await newOption("Storico");
+    const r = await c.a.from("decision_options").update({ party_price_adult_cents: 4500 }).eq("id", id);
+    expect(r.error).toBeNull();
+    const events = (await c.db.from("decision_events").select("kind,payload").eq("option_id", id).eq("kind", "option_updated")).data ?? [];
+    const last = events.at(-1)!.payload as { fields: string[] };
+    expect(last.fields).toContain("party_prices");
+    expect(JSON.stringify(events)).not.toMatch(/4500/);
+  });
+
+  it("an old estimate save (source and the three manual numbers, no party field) keeps the manual party numbers", async () => {
+    const ins = await c.a.from("location_estimates").insert({
+      wedding_id: c.wedding.weddingId, source: "manual", manual_adults: 10, manual_children: 1, manual_infants: 0,
+      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+    });
+    expect(ins.error).toBeNull();
+    // the R-08 write: update with `source` + the three numbers
+    const a = await c.a.from("location_estimates").update({ source: "manual", manual_adults: 12, manual_children: 2, manual_infants: 1 }).eq("wedding_id", c.wedding.weddingId);
+    expect(a.error).toBeNull();
+    // and with just the source
+    const b = await c.a.from("location_estimates").update({ source: "guest_list" }).eq("wedding_id", c.wedding.weddingId);
+    expect(b.error).toBeNull();
+    const row = await c.db.from("location_estimates").select("source,manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants").eq("wedding_id", c.wedding.weddingId).single();
+    expect(row.data).toEqual({
+      source: "guest_list", manual_adults: 12, manual_children: 2, manual_infants: 1,
+      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+    });
+  });
+
+  it("an old estimate insert (no party fields) leaves the manual party numbers empty (= 0)", async () => {
+    const other = await world();
+    const r = await other.a.from("location_estimates").insert({ wedding_id: other.wedding.weddingId, source: "rsvp_yes" }).select("manual_party_adults,manual_party_children,manual_party_infants").single();
+    expect(r.error).toBeNull();
+    expect(r.data).toEqual({ manual_party_adults: null, manual_party_children: null, manual_party_infants: null });
+  });
+
+  it("the old counts reader still gets `guestList` and `yes` as everybody, party included (BR6)", async () => {
+    const [id] = await makePeople(c, 2, "Conta", { party_only: true });
+    expect(id).toBeTruthy();
+    const counts = await c.a.rpc("location_estimate_counts");
+    const d = counts.data as Row;
+    const sum = (t: unknown) => Object.values(t as Record<string, number>).reduce((s, n) => s + n, 0);
+    expect(sum(d["guestList"])).toBe(sum(d["guestListParty"]) + 2); // 2 spouses + 2 at the party; the party ones are in the old key
+    expect(sum(d["guestListParty"])).toBe(2);
+  });
+});

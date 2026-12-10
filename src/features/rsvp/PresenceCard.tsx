@@ -77,7 +77,8 @@ export function PresenceCard({
     plural(counts.yesAdults, "adulto", "adulti"),
     plural(counts.yesChildren, "bambino", "bambini"),
     plural(counts.yesInfants, "neonato", "neonati"),
-    plural(counts.seats, "posto", "posti"),
+    // With party-only people the seats are not the yes: say so (design §5); with none, as today.
+    counts.yesParty > 0 ? `Posti a tavola ${counts.seats}` : plural(counts.seats, "posto", "posti"),
   ];
   return (
     <section
@@ -132,6 +133,11 @@ export function PresenceCard({
           );
         })}
       </div>
+      {counts.yesParty > 0 ? (
+        <p className="text-base" data-testid="presence-party">
+          Sì {counts.yes}, di cui {counts.yesParty} solo al party
+        </p>
+      ) : null}
       {counts.yes === 0 ? (
         <p className="text-muted-foreground text-base">Ancora nessun sì</p>
       ) : (

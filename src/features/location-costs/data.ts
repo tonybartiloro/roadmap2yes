@@ -1,4 +1,9 @@
-import { BRING_BLOCK_TEXT, canBring, costItemsFromJson } from "@/domain/location-costs";
+import {
+  BRING_BLOCK_TEXT,
+  canBring,
+  costItemsFromJson,
+  type PartyPrices,
+} from "@/domain/location-costs";
 import { seedDefaultCategories, updateItemPlanned } from "@/features/budget/data";
 import { mapDbError as mapBudgetError } from "@/features/budget/model";
 import { classifyDbError } from "@/lib/supabase/errors";
@@ -9,6 +14,7 @@ import {
   loadEstimateContext,
   loadLiveCategories,
   LocationCostsLoadError,
+  probePartyReady,
   type Db,
 } from "./reads";
 import type { ActionResult, BringInput, SetEstimateInput, VersionedResult } from "./types";
@@ -27,6 +33,7 @@ export {
   loadLinkedLocations,
   loadLiveCategories,
   LocationCostsLoadError,
+  probePartyReady,
   type Db,
 } from "./reads";
 
@@ -90,24 +97,34 @@ export async function setEstimate(
   db: Db,
   input: SetEstimateInput,
 ): Promise<ActionResult<{ updatedBy: string | null }>> {
-  const patch = {
-    source: input.source,
-    ...(input.manual
-      ? {
-          manual_adults: input.manual.adults,
-          manual_children: input.manual.children,
-          manual_infants: input.manual.infants,
-        }
-      : {}),
-  };
-  const update = () =>
-    db
-      .from("location_estimates")
-      .update(patch)
-      .eq("wedding_id", input.weddingId)
-      .select("updated_by")
-      .maybeSingle();
   try {
+    // The party numbers go out only when the party columns exist: below that nothing new is sent (BR8).
+    const probe = input.manualParty ? await probePartyReady(db) : null;
+    if (probe?.error) return estimateFailure(probe.error);
+    const patch = {
+      source: input.source,
+      ...(input.manual
+        ? {
+            manual_adults: input.manual.adults,
+            manual_children: input.manual.children,
+            manual_infants: input.manual.infants,
+          }
+        : {}),
+      ...(input.manualParty && probe?.ready
+        ? {
+            manual_party_adults: input.manualParty.adults,
+            manual_party_children: input.manualParty.children,
+            manual_party_infants: input.manualParty.infants,
+          }
+        : {}),
+    };
+    const update = () =>
+      db
+        .from("location_estimates")
+        .update(patch)
+        .eq("wedding_id", input.weddingId)
+        .select("updated_by")
+        .maybeSingle();
     let res = await update();
     if (!res.error && !res.data) {
       const ins = await db
@@ -171,6 +188,23 @@ export async function bringToBudget(
     if (!option.data) return bringFailure({ message: "location_not_chosen" });
     const weddingId = option.data.wedding_id;
     const context = await loadEstimateContext(db, weddingId);
+    // The party prices in a read of their own, only with `partyReady` (the old schema has no column).
+    let partyPrices: PartyPrices | undefined;
+    if (context.partyReady) {
+      const party = await db
+        .from("decision_options")
+        .select("party_price_adult_cents, party_price_child_cents, party_price_infant_cents")
+        .eq("id", input.optionId)
+        .maybeSingle();
+      if (party.error) return bringFailure(party.error);
+      if (party.data) {
+        partyPrices = {
+          adultCents: party.data.party_price_adult_cents,
+          childCents: party.data.party_price_child_cents,
+          infantCents: party.data.party_price_infant_cents,
+        };
+      }
+    }
     const est = computeEstimate(
       {
         adultCents: option.data.price_adult_cents,
@@ -179,6 +213,7 @@ export async function bringToBudget(
       },
       costItemsFromJson(option.data.cost_items),
       context,
+      partyPrices,
     );
     const allowed = canBring(est, context.writesReady);
     if (!allowed.ok) return fail(allowed.reason, BRING_BLOCK_TEXT[allowed.reason]);

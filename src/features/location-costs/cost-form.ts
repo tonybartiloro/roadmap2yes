@@ -6,6 +6,7 @@ import {
   costNameLength,
   forPeopleText,
   hasTotal,
+  incompleteText,
   isQuantity,
   normalizeCostName,
   totalText,
@@ -15,9 +16,12 @@ import {
   type CostItem,
   type CostKind,
   type Estimate,
+  type Headcount,
+  type PartyPrices,
   type People,
   type PerPersonPrices,
 } from "@/domain/location-costs";
+import { NO_PARTY_PRICES } from "./types";
 import { MONEY_ERROR_MESSAGE, formatCents, formatEuroBig, parseEuroToCents } from "@/lib/money";
 
 /** What the "Costi" section holds while the partner types: text as typed, one row per cost. */
@@ -37,11 +41,15 @@ export interface CostsFormState {
   adult: string;
   child: string;
   infant: string;
+  /** The party price per person ("solo al party"), same text rules as the main prices; absent = "". */
+  partyAdult?: string;
+  partyChild?: string;
+  partyInfant?: string;
   rows: CostRowForm[];
 }
 
 export type RowField = "name" | "kind" | "amount" | "childAmount" | "quantity";
-export type PriceField = "adult" | "child" | "infant";
+export type PriceField = "adult" | "child" | "infant" | "partyAdult" | "partyChild" | "partyInfant";
 
 export interface CostsErrors {
   prices: Partial<Record<PriceField, string>>;
@@ -50,18 +58,30 @@ export interface CostsErrors {
   general?: string;
 }
 
-export const EMPTY_COSTS: CostsFormState = { adult: "", child: "", infant: "", rows: [] };
+export const EMPTY_COSTS: CostsFormState = {
+  adult: "",
+  child: "",
+  infant: "",
+  partyAdult: "",
+  partyChild: "",
+  partyInfant: "",
+  rows: [],
+};
 
 const centsText = (cents: number | null): string => (cents === null ? "" : formatCents(cents));
 
 export function costsToFormState(
   prices: PerPersonPrices,
   items: readonly CostItem[],
+  partyPrices: PartyPrices = NO_PARTY_PRICES,
 ): CostsFormState {
   return {
     adult: centsText(prices.adultCents),
     child: centsText(prices.childCents),
     infant: centsText(prices.infantCents),
+    partyAdult: centsText(partyPrices.adultCents),
+    partyChild: centsText(partyPrices.childCents),
+    partyInfant: centsText(partyPrices.infantCents),
     rows: items.map((item) => ({
       id: item.id,
       name: item.name,
@@ -140,13 +160,14 @@ function cents(text: string): number | null | undefined {
 }
 
 export type CostsParse =
-  { ok: true; prices: PerPersonPrices; items: CostItem[] } | { ok: false; errors: CostsErrors };
+  | { ok: true; prices: PerPersonPrices; partyPrices: PartyPrices; items: CostItem[] }
+  | { ok: false; errors: CostsErrors };
 
 /** Mirrors the DB checks (`validateCostItems`) so each problem shows next to its field. */
 export function parseCosts(state: CostsFormState): CostsParse {
   const errors: CostsErrors = { prices: {}, rows: {} };
   const price = (field: PriceField): number | null => {
-    const value = cents(state[field]);
+    const value = cents(state[field] ?? "");
     if (value === undefined) {
       errors.prices[field] = MONEY_ERROR_MESSAGE;
       return null;
@@ -157,6 +178,11 @@ export function parseCosts(state: CostsFormState): CostsParse {
     adultCents: price("adult"),
     childCents: price("child"),
     infantCents: price("infant"),
+  };
+  const partyPrices: PartyPrices = {
+    adultCents: price("partyAdult"),
+    childCents: price("partyChild"),
+    infantCents: price("partyInfant"),
   };
 
   const items: CostItem[] = [];
@@ -203,7 +229,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
   if (!checked.ok) {
     return { ok: false, errors: { ...errors, general: "Controlla i costi: uno non è valido." } };
   }
-  return { ok: true, prices, items: checked.items };
+  return { ok: true, prices, partyPrices, items: checked.items };
 }
 
 /**
@@ -212,6 +238,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
  */
 export function lenientCosts(state: CostsFormState): {
   prices: PerPersonPrices;
+  partyPrices: PartyPrices;
   items: CostItem[];
 } {
   const value = (text: string): number | null => cents(text) ?? null;
@@ -238,6 +265,11 @@ export function lenientCosts(state: CostsFormState): {
       childCents: value(state.child),
       infantCents: value(state.infant),
     },
+    partyPrices: {
+      adultCents: value(state.partyAdult ?? ""),
+      childCents: value(state.partyChild ?? ""),
+      infantCents: value(state.partyInfant ?? ""),
+    },
     items,
   };
 }
@@ -246,7 +278,7 @@ export function lenientCosts(state: CostsFormState): {
  * The live announcement, same content as the visible summary: the total with the people it is for
  * and the extras, or the state text when there is no total (no_people, unavailable, incomplete).
  */
-export function liveTotalText(est: Estimate, people: People | null): string {
+export function liveTotalText(est: Estimate, people: Headcount | People | null): string {
   const forPeople = people ? forPeopleText(people) : null;
   const extras = withExtrasText(est);
   switch (est.state) {
@@ -255,9 +287,7 @@ export function liveTotalText(est: Estimate, people: People | null): string {
     case "unavailable":
       return "Numero non disponibile";
     case "incomplete":
-      return ["Incompleta: manca il prezzo a persona", forPeople ?? "Numero non disponibile"].join(
-        ", ",
-      );
+      return [incompleteText(est.missing), forPeople ?? "Numero non disponibile"].join(", ");
     default: {
       const total = hasTotal(est) ? totalText(est) : null;
       const first =

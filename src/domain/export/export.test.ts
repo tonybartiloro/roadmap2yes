@@ -117,6 +117,7 @@ const input: ExportInput = {
       seat: 3,
       witness: true,
       spouse: null,
+      partyOnly: false,
       deleted: false,
       deletedAt: null,
     },
@@ -134,6 +135,7 @@ const input: ExportInput = {
       seat: null,
       witness: false,
       spouse: null,
+      partyOnly: true,
       deleted: false,
       deletedAt: null,
     },
@@ -151,6 +153,7 @@ const input: ExportInput = {
       seat: null,
       witness: false,
       spouse: null,
+      partyOnly: false,
       deleted: true,
       deletedAt: "2026-11-20T10:00:00Z",
     },
@@ -168,6 +171,7 @@ const input: ExportInput = {
       seat: 1,
       witness: false,
       spouse: "A",
+      partyOnly: false,
       deleted: false,
       deletedAt: null,
     },
@@ -317,9 +321,56 @@ describe("export (AC42, AC60, plan §10)", () => {
       manualAdults: 80,
       manualChildren: 5,
       manualInfants: null,
+      manualPartyAdults: null,
+      manualPartyChildren: null,
+      manualPartyInfants: null,
+    });
+    // party numbers absent on the old schema: the keys are there, null (AC18)
+    expect(full.decisionOptions[0].partyPricePerPerson).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
     });
     // never a computed total
     expect(JSON.stringify([full.decisionOptions, full.locationEstimate])).not.toMatch(/total/i);
+  });
+
+  it("carries the party price and the manual party headcount, schemaVersion 1 (AC18)", () => {
+    const doc = JSON.parse(
+      buildExport(
+        {
+          ...input,
+          decisionOptions: [
+            {
+              id: "o3",
+              title: "Villa Rosa",
+              partyPricePerPerson: { adultCents: 4000, childCents: 2000, infantCents: null },
+            },
+          ],
+          locationEstimate: {
+            source: "manual",
+            manualAdults: 80,
+            manualChildren: null,
+            manualInfants: null,
+            manualPartyAdults: 30,
+            manualPartyChildren: 2,
+            manualPartyInfants: 1,
+          },
+        },
+        now,
+      ).json,
+    );
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.decisionOptions[0].partyPricePerPerson).toEqual({
+      adultCents: 4000,
+      childCents: 2000,
+      infantCents: null,
+    });
+    expect(doc.locationEstimate).toMatchObject({
+      manualPartyAdults: 30,
+      manualPartyChildren: 2,
+      manualPartyInfants: 1,
+    });
   });
 
   it("exports `quantity` on every cost item, per_unit included, schemaVersion 1 (AC9)", () => {
@@ -394,7 +445,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     // AC12: with the answers read, the guests CSV gets the two columns; without, it stays at 8.
     const rows = withRsvp.guestsCsv.replace("﻿", "").split("\r\n");
     expect(rows[0]).toBe(
-      "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+      "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza;preferenze alimentari",
     );
     expect(rows[1]).toMatch(/^Anna;.*;sì;"Vegano; niente noci"$/);
     expect(bundle.guestsCsv.split("\r\n")[0]).not.toContain("presenza");
@@ -535,6 +586,15 @@ describe("guests in the export (AC21, AC22)", () => {
     expect(json.schemaVersion).toBe(1);
     expect(json.guests[0]).toMatchObject({ id: "g1", seat: 3, witness: true, spouse: null });
     expect(json.guests[1]).toMatchObject({ seat: null, witness: false, spouse: null });
+    // AC9: every guest has the boolean `partyOnly`, spouses false; schemaVersion stays 1
+    expect(json.guests.map((g: { partyOnly: boolean }) => g.partyOnly)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(json.guests[3]).toMatchObject({ spouse: "A", partyOnly: false });
+    expect(json.schemaVersion).toBe(1);
     expect(json.guests[3]).toMatchObject({ id: "g4", seat: 1, spouse: "A", tableId: "t3" });
     expect(json.guestTables[0]).toMatchObject({
       id: "t1",
@@ -563,13 +623,13 @@ describe("guests in the export (AC21, AC22)", () => {
 
   it("the CSV has the live guests only, with the partner's name as side and no formula injection", () => {
     const lines = bundle.guestsCsv.split("\r\n");
-    expect(lines[0]).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note`);
+    expect(lines[0]).toBe(`${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito`);
     // Bruno is in a deleted group: written without group; Eliminato is not there at all
     // the leading + of the phone is neutralised like any formula start (the import removes it)
     expect(lines[1]).toBe(
-      "Anna;Prova;adulto;Tito;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd",
+      "Anna;Prova;adulto;Tito;Famiglia Prova;'+39 333 1234567;anna@example.test;'=cmd;tutto",
     );
-    expect(lines[2]).toBe("Bruno;;bambino;entrambi;;;;");
+    expect(lines[2]).toBe("Bruno;;bambino;entrambi;;;;;party");
     expect(lines).toHaveLength(4);
     expect(bundle.guestsCsv).not.toContain("Eliminato");
   });
@@ -578,7 +638,7 @@ describe("guests in the export (AC21, AC22)", () => {
     const empty = buildExport({ ...input, guests: [], guestGroups: [], guestTables: [] }, now);
     expect(JSON.parse(empty.json).guests).toEqual([]);
     expect(empty.guestsCsv.split("\r\n")).toEqual([
-      `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note`,
+      `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito`,
       "",
     ]);
   });

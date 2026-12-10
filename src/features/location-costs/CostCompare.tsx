@@ -5,6 +5,7 @@ import { formatEuroBig, formatEuroNb } from "@/lib/money";
 import {
   fixedCents,
   hasTotal,
+  incompleteText,
   sortByEstimate,
   withExtrasText,
   type Estimate,
@@ -18,10 +19,29 @@ interface Entry {
   estimate: Estimate;
 }
 
-function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
+/** "Manca il prezzo a persona" / "Manca il prezzo party" / "Mancano il prezzo a persona e il prezzo party". */
+const missingText = (missing: Estimate["missing"]): string => {
+  const text = incompleteText(missing).replace(/^Incompleta: /, "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+function EntryRow({
+  entry,
+  discarded,
+  partyReady,
+}: {
+  entry: Entry;
+  discarded: boolean;
+  partyReady: boolean;
+}) {
   const { option, estimate: est } = entry;
   const { state } = est;
   const adult = option.pricePerPerson.adultCents;
+  const partyAdult = partyReady ? (option.partyPricePerPerson?.adultCents ?? null) : null;
+  const prices = [
+    adult !== null ? `Prezzo adulti ${formatEuroNb(adult)}` : null,
+    partyAdult !== null ? `Prezzo party ${formatEuroNb(partyAdult)}` : null,
+  ].filter(Boolean);
   const fixed = fixedCents(est);
   const extras = withExtrasText(est);
   return (
@@ -49,12 +69,12 @@ function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
       {state === "complete" || state === "no_people" ? (
         <div className="text-muted-foreground flex flex-col text-sm tabular-nums">
           {extras ? <span>{extras}</span> : null}
-          {adult !== null ? <span>Prezzo adulti {formatEuroNb(adult)}</span> : null}
+          {prices.length > 0 ? <span>{prices.join(" · ")}</span> : null}
           {fixed > 0n ? <span>Costi fissi {formatEuroBig(fixed)}</span> : null}
           {state === "no_people" ? <span>Nessuna persona nel numero scelto</span> : null}
         </div>
       ) : state === "incomplete" ? (
-        <span className="text-muted-foreground text-sm">Manca il prezzo a persona</span>
+        <span className="text-muted-foreground text-sm">{missingText(est.missing)}</span>
       ) : null}
     </li>
   );
@@ -63,10 +83,12 @@ function EntryRow({ entry, discarded }: { entry: Entry; discarded: boolean }) {
 function Group({
   title,
   entries,
+  partyReady,
   discarded = false,
 }: {
   title: string;
   entries: Entry[];
+  partyReady: boolean;
   discarded?: boolean;
 }) {
   if (entries.length === 0) return null;
@@ -75,7 +97,7 @@ function Group({
       <h2 className="text-muted-foreground text-base font-semibold">{title}</h2>
       <ul>
         {entries.map((e) => (
-          <EntryRow key={e.option.id} entry={e} discarded={discarded} />
+          <EntryRow key={e.option.id} entry={e} discarded={discarded} partyReady={partyReady} />
         ))}
       </ul>
     </section>
@@ -95,8 +117,14 @@ export function CostCompare({
 }: PeopleNames & { options: readonly OptionView[]; context: EstimateContext }) {
   const entries: Entry[] = options.map((option) => ({
     option,
-    estimate: computeFor(option.pricePerPerson, option.costItems, context).estimate,
+    estimate: computeFor(
+      option.pricePerPerson,
+      option.costItems,
+      context,
+      option.partyPricePerPerson,
+    ).estimate,
   }));
+  const partyReady = context.partyReady === true;
   const live = entries.filter((e) => e.option.status !== "discarded");
   const dropped = entries.filter((e) => e.option.status === "discarded");
   const withCosts = entries.filter((e) => e.estimate.state !== "empty").length;
@@ -122,11 +150,15 @@ export function CostCompare({
       </summary>
       <div className="flex flex-col gap-3 pt-2">
         <PeopleChange context={context} resolved={resolved} showSource {...names} />
-        <Group title="Dal più economico" entries={best} />
-        <Group title="Incompleta" entries={incomplete} />
-        <Group title="Nessuna persona nel numero scelto" entries={noPeople} />
-        <Group title="Numero non disponibile" entries={noNumber} />
-        <Group title="Costi da inserire" entries={empty} />
+        <Group title="Dal più economico" entries={best} partyReady={partyReady} />
+        <Group title="Incompleta" entries={incomplete} partyReady={partyReady} />
+        <Group
+          title="Nessuna persona nel numero scelto"
+          entries={noPeople}
+          partyReady={partyReady}
+        />
+        <Group title="Numero non disponibile" entries={noNumber} partyReady={partyReady} />
+        <Group title="Costi da inserire" entries={empty} partyReady={partyReady} />
         {dropped.length > 0 ? (
           <details data-testid="cost-compare-discarded">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">
@@ -134,7 +166,7 @@ export function CostCompare({
             </summary>
             <ul>
               {sortByEstimate(dropped).map((e) => (
-                <EntryRow key={e.option.id} entry={e} discarded />
+                <EntryRow key={e.option.id} entry={e} discarded partyReady={partyReady} />
               ))}
             </ul>
           </details>

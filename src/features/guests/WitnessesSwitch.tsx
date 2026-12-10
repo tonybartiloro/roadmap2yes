@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { plural } from "@/components/format";
+import { seatable } from "@/domain/guests";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -73,7 +74,8 @@ export function WitnessesSwitch({
 
   const fromTable = table.seatWitnesses === true;
   const on = seen && seen.base === fromTable ? seen.value : fromTable;
-  const witnesses = guests.filter((g) => !g.deletedAt && g.witness === true && !g.spouse);
+  // Party-only witnesses never sit (the server skips them too): not counted here.
+  const witnesses = guests.filter((g) => g.witness === true && seatable(g));
   const here = witnesses.filter((g) => g.tableId === table.id);
   const elsewhere = witnesses.filter((g) => g.tableId !== null && g.tableId !== table.id);
   const free = witnesses.filter((g) => g.tableId === null);

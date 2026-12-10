@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   countBySide,
   countGuests,
+  countPeople,
   filterGuests,
   hasActiveFilters,
   isEmptyList,
@@ -33,6 +34,8 @@ import {
   NO_FILTERS,
   occupancyByTable,
   overSummary,
+  partyCount,
+  planPartyChange,
   type GuestFilters,
 } from "@/domain/guests";
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
@@ -58,6 +61,7 @@ import {
   type RsvpSnapshot,
 } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { FamilySheet } from "./FamilySheet";
 import { FilterChips, FiltersSheet } from "./FiltersSheet";
@@ -233,9 +237,26 @@ export function GuestsScreen({
     [live, rsvpIndex],
   );
   const diet = useMemo(() => (rsvpIndex ? dietSummary(live, rsvpIndex) : null), [live, rsvpIndex]);
+  const context = useMemo(
+    () => ({ groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
+    [groups, tables, lookup],
+  );
   const filtered = useMemo(
-    () => filterGuests(live, effective, { groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
-    [live, effective, groups, tables, lookup],
+    () => filterGuests(live, effective, context),
+    [live, effective, context],
+  );
+  // "Senza tavolo" does not list who comes only to the party (the filter leaves them out, AC6): the
+  // line says how many they are, among the people the other filters let through.
+  const partyNoTable = useMemo(
+    () =>
+      effective.tableId === "none"
+        ? filterGuests(
+            live.filter((g) => g.partyOnly === true),
+            { ...effective, tableId: null },
+            context,
+          ).length
+        : 0,
+    [live, effective, context],
   );
   // The queue's order and first names: built once while the queue is open, never per render.
   const queueOpen = sheet?.kind === "queue";
@@ -302,6 +323,10 @@ export function GuestsScreen({
   const spouseIds = useMemo(() => new Set(live.filter(isSpouse).map((g) => g.id)), [live]);
   const liveIds = useMemo(() => new Set(live.map((g) => g.id)), [live]);
   const selectedIds = [...selected].filter((id) => liveIds.has(id));
+  // "Viene a" exists only on a database that has the column (m3); below it nothing of it shows (AC10).
+  const partyReady = hasPartyColumn(snapshot.schemaLevel ?? "m2");
+  const selectedGuests = live.filter((g) => selected.has(g.id));
+  const shownParty = useMemo(() => countPeople(filtered).partyOnly, [filtered]);
 
   // A selection never outlives its filter: "Elimina" must only act on people that are in view.
   function setFilters(next: GuestFilters) {
@@ -648,6 +673,7 @@ export function GuestsScreen({
                 shown={shownCounts}
                 bySide={bySide}
                 partners={partners}
+                partyOnly={shownParty}
                 extra={
                   overLine ? (
                     <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
@@ -710,6 +736,7 @@ export function GuestsScreen({
                   matchCount={filtered.length}
                   rsvp={rsvp !== undefined}
                   triggerRef={filtersButton}
+                  partyReady={partyReady}
                 />
                 <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
               </div>
@@ -722,7 +749,27 @@ export function GuestsScreen({
                 returnFocus={filtersButton}
               />
 
-              {filtered.length === 0 ? (
+              {partyNoTable > 0 ? (
+                <p className="text-muted-foreground text-base" data-testid="party-no-table">
+                  {partyNoTable === 1
+                    ? "1 persona solo al party non ha tavolo."
+                    : `${partyNoTable} persone solo al party non hanno tavolo.`}
+                </p>
+              ) : null}
+              {filtered.length === 0 && visible.party === "party" && partyCount(live) === 0 ? (
+                <EmptyState
+                  title="Nessuno viene solo al party."
+                  action={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setFilters({ ...filters, party: "all" })}
+                    >
+                      Togli il filtro
+                    </Button>
+                  }
+                />
+              ) : filtered.length === 0 ? (
                 <EmptyState
                   title="Nessun invitato con questi filtri"
                   action={
@@ -759,7 +806,7 @@ export function GuestsScreen({
                 tables={tables}
                 guests={live}
                 canWrite={canWriteTables}
-                ready={(snapshot.schemaLevel ?? "m2") === "m2"}
+                ready={hasSpouseColumns(snapshot.schemaLevel ?? "m2")}
                 onOpen={(table) => setSheet({ kind: "table", table })}
                 onCreate={() => setSheet({ kind: "table", table: null, fromRoom: true })}
                 focusRequest={focusRequest}
@@ -805,6 +852,18 @@ export function GuestsScreen({
           }
           selectedCount={selectedIds.length}
           skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
+          skippedParty={partyCount(selectedGuests)}
+          {...(canWrite && partyReady
+            ? {
+                partyPlan: (value: boolean) => planPartyChange(selectedGuests, value, tables),
+                onSetParty: (value: boolean) =>
+                  run(async () => {
+                    const ok = await actions.setParty(selectedIds, value);
+                    if (ok) stopSelecting();
+                    return ok;
+                  }),
+              }
+            : {})}
           onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
           filteredCount={filtered.length}
           filtering={filtering}
@@ -890,6 +949,7 @@ export function GuestsScreen({
           partners={partners}
           rsvp={guestSheetRsvp(sheet.guest)}
           canWrite={canWrite}
+          partyReady={partyReady}
           onStale={stale}
           onDelete={(guest) => {
             setSheet(null);
@@ -901,7 +961,12 @@ export function GuestsScreen({
         />
       ) : null}
       {sheet?.kind === "family" ? (
-        <FamilySheet open onOpenChange={closeSheet} partners={partners} />
+        <FamilySheet
+          open
+          onOpenChange={closeSheet}
+          partners={partners}
+          partyReady={partyReady && canWrite}
+        />
       ) : null}
       {sheet?.kind === "rename" ? (
         <RenameGroupSheet
@@ -949,7 +1014,7 @@ export function GuestsScreen({
               />
             ) : undefined
           }
-          {...(canWriteTables && (snapshot.schemaLevel ?? "m2") === "m2"
+          {...(canWriteTables && hasSpouseColumns(snapshot.schemaLevel ?? "m2")
             ? { onMove: (table: TableView) => startMove(table.id) }
             : {})}
           onTableSaved={(id) => {
@@ -963,6 +1028,7 @@ export function GuestsScreen({
           names={names}
           groups={groups}
           guests={live}
+          partyReady={partyReady}
           onStale={stale}
         />
       ) : null}

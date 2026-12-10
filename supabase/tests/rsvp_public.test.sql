@@ -4,7 +4,7 @@
 -- tested with the real roles.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(182);
+select plan(194);
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('pub-' || p, 'sha256') $$;
 create function pg_temp.ik(p text) returns bytea language sql as $$ select extensions.digest('ip-' || p, 'sha256') $$;
@@ -95,7 +95,7 @@ select public.rsvp_page(pg_temp.h('gt'), null) as pg \gset a_
 select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: EXACTLY these keys (the old six + deadline, AC10)');
 select is(pg_temp.keys(:'a_pg'::jsonb - 'deadline'), array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'P12: without deadline it is the identical old key set (old code ignores the new key)');
 select is(:'a_pg'::jsonb -> 'deadline', 'null'::jsonb, 'no deadline set: the key is there, null');
-select is(pg_temp.keys(:'a_pg'::jsonb -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'status']::text[], 'each person: EXACTLY these keys (opaque id, names, category, answer)');
+select is(pg_temp.keys(:'a_pg'::jsonb -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'party_only', 'status']::text[], 'each person: EXACTLY these keys (opaque id, names, category, answer, party_only)');
 select is((:'a_pg'::jsonb ->> 'ok'), 'true', 'a working link');
 select is(:'a_pg'::jsonb -> 'couple', '["Anna", "Bruno"]'::jsonb, 'the couple: first names only, in slot order');
 select is(:'a_pg'::jsonb ->> 'theme_id', 'giardino', 'the theme of the wedding');
@@ -385,6 +385,34 @@ select public.rsvp_submit(pg_temp.h('sara'), null, jsonb_build_array(pg_temp.ans
 select is(:'fl_ok'::text, 'true', 'fixture: the submit went through');
 select is((select source || ':' || (answered_at = now())::text from public.rsvp_responses where id = 'c6000000-0000-4000-8000-000000000004'), 'guest:true', 'rsvp_submit with the flag preset on: source guest and the date of now(), never the old one (D7)');
 select is(current_setting('r2y.rsvp_restore'), 'off', 'and the flag is off afterwards');
+
+-- ===== party_only (FEAT-2026-012, AC7, AC10): one boolean per person, only for the people of the link ======
+-- GP mixed (Pia at the party, Ugo not), GQ all at the party (Quinto), GH untouched (Estraneo): fresh links, so the limiter is clean.
+insert into public.guest_groups (id, wedding_id, name, rsvp_mode) values
+  ('a6000000-0000-4000-8000-000000000011', :'w1_wedding'::uuid, 'GP', 'together'),
+  ('a6000000-0000-4000-8000-000000000012', :'w1_wedding'::uuid, 'GQ', 'together');
+insert into public.guests (id, wedding_id, first_name, last_name, category, group_id, party_only) values
+  ('c6000000-0000-4000-8000-000000000011', :'w1_wedding'::uuid, 'Pia', 'Gialli', 'adult', 'a6000000-0000-4000-8000-000000000011', true),
+  ('c6000000-0000-4000-8000-000000000012', :'w1_wedding'::uuid, 'Ugo', 'Gialli', 'adult', 'a6000000-0000-4000-8000-000000000011', false),
+  ('c6000000-0000-4000-8000-000000000013', :'w1_wedding'::uuid, 'Quinto', 'Blu', 'adult', 'a6000000-0000-4000-8000-000000000012', true);
+insert into public.rsvp_links (id, wedding_id, group_id, guest_id, revoked_at, token_hash) values
+  ('d6000000-0000-4000-8000-000000000011', :'w1_wedding'::uuid, 'a6000000-0000-4000-8000-000000000011', null, null, pg_temp.h('gp')),
+  ('d6000000-0000-4000-8000-000000000012', :'w1_wedding'::uuid, 'a6000000-0000-4000-8000-000000000012', null, null, pg_temp.h('gq'));
+create function pg_temp.flags(p jsonb) returns text language sql as $$
+  select string_agg((e ->> 'first_name') || ':' || (e ->> 'party_only'), ',' order by e ->> 'first_name') from jsonb_array_elements(p -> 'people') e $$;
+select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gp'), null)), 'Pia:true,Ugo:false', 'rsvp_page, mixed link: party_only true only for Pia');
+select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gq'), null)), 'Quinto:true', 'rsvp_page, all-party link: the flag is true for the one person');
+select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gt'), null)), 'Gigi:false,Mario:false,Neo:false', 'rsvp_page, another group with nobody at the party: all false');
+select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gh'), null)), 'Estraneo:false', 'rsvp_page, another group''s link: its own flag only (false)');
+select is(public.rsvp_page(pg_temp.h('gh'), null)::text ~* 'Pia|Ugo|Quinto|Gialli|Blu|c6000000-0000-4000-8000-00000000001[123]', false, 'another group''s link: nothing of the party people leaks');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('gp'), null) -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'party_only', 'status']::text[], 'rsvp_page, party person: the same exact keys');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('gp'), null)), array['couple', 'date', 'deadline', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: top-level keys unchanged by party_only');
+select public.rsvp_submit(pg_temp.h('gp'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000011', 'yes'), pg_temp.ans('c6000000-0000-4000-8000-000000000012', 'no'))) as r \gset pa_
+select is(pg_temp.keys(:'pa_r'::jsonb), array['changed_meanwhile', 'ok', 'people']::text[], 'rsvp_submit, mixed link: top-level keys unchanged');
+select is(pg_temp.flags(:'pa_r'::jsonb), 'Pia:true,Ugo:false', 'rsvp_submit, mixed link: party_only in the saved state, true only for Pia');
+select is(pg_temp.keys(:'pa_r'::jsonb -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'party_only', 'status']::text[], 'rsvp_submit: each person has EXACTLY the page keys');
+select is(pg_temp.flags(public.rsvp_submit(pg_temp.h('gq'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000013', 'yes')))), 'Quinto:true', 'rsvp_submit, all-party link: the flag is true');
+select is(pg_temp.flags(public.rsvp_submit(pg_temp.h('gh'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000005', 'no')))), 'Estraneo:false', 'rsvp_submit, another group''s link: its own flag only');
 
 -- ===== Audit: no answer or preference value anywhere (AC14) ===============================================
 select is((select count(*)::int from public.audit_log a where a.table_name in ('rsvp_responses', 'rsvp_links')

@@ -5,8 +5,9 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RsvpForm, type RsvpAction } from "./RsvpForm";
 import { LinkUnavailable } from "./LinkUnavailable";
+import { RsvpPersonCard } from "./RsvpPersonCard";
 import { coupleTitle, dateText, locationText } from "./format";
-import type { Person, RsvpFormState } from "./state";
+import type { Person, PersonValues, RsvpFormState } from "./state";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 afterEach(() => cleanup());
@@ -241,6 +242,56 @@ describe("RsvpForm (server render, no JavaScript)", () => {
     );
     expect(html).toMatch(/<details[^>]*>\s*<summary[^>]*>Modifica<svg[^>]*aria-hidden="true"/);
     expect(html).toMatch(/Mario Rossi(<!-- -->)?: /);
+  });
+});
+
+describe("RsvpPersonCard: party-only wording (FEAT-2026-012 D3)", () => {
+  const VALUE: PersonValues = { status: null, diet: [], note: "" };
+  const card = (p: Person, linkHasParty: boolean) => (
+    <RsvpPersonCard
+      person={p}
+      value={VALUE}
+      enhanced={false}
+      coupleLabel="Giulia e Marco"
+      linkHasParty={linkHasParty}
+      onChange={() => undefined}
+    />
+  );
+  const PARTY = person("00000000-0000-4000-8000-000000000009", "Sara", { party_only: true });
+
+  it("a mixed link: party people get the three lines, the others 'Invito: tutto'", () => {
+    const html = renderToString(
+      <>
+        {card(PARTY, true)}
+        {card(MARIO, true)}
+      </>,
+    );
+    expect(html).toContain("Invito: solo al party");
+    expect(html).toContain("Ti aspettano al party.");
+    expect(html).toContain("Ora e luogo te li dicono gli sposi.");
+    expect(html.match(/Invito: tutto/g)).toHaveLength(1);
+  });
+
+  it("RsvpForm wires it: a mixed link shows the copy, a link without party shows none", () => {
+    setup(never, [PARTY, MARIO]);
+    expect(screen.getByText("Invito: solo al party")).toBeTruthy();
+    expect(screen.getByText("Invito: tutto")).toBeTruthy();
+    cleanup();
+    setup(never);
+    expect(screen.queryByText(/Invito/)).toBeNull();
+  });
+
+  it("an all-party link says nothing about lunch, dinner or ceremony", () => {
+    const html = renderToString(card(PARTY, true));
+    expect(html).not.toContain("Invito: tutto");
+    expect(html).not.toMatch(/pranzo|cena|cerimonia|ricevimento/i);
+  });
+
+  it("a link without party people renders exactly as before", () => {
+    expect(renderToString(card(MARIO, false))).toBe(
+      renderToString(card({ ...MARIO, party_only: false }, false)),
+    );
+    expect(renderToString(card(MARIO, false))).not.toMatch(/Invito|party/);
   });
 });
 

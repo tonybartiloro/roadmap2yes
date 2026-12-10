@@ -1,3 +1,4 @@
+import { isPartyOnly } from "./party";
 import type { Guest, GuestTable } from "./types";
 
 export const TABLE_NAME_MAX = 60;
@@ -57,7 +58,7 @@ export function occupancy(table: GuestTable, guests: readonly Guest[]): Occupanc
   let seated = 0;
   let infants = 0;
   for (const g of guests) {
-    if (g.deletedAt || g.tableId !== table.id) continue;
+    if (g.deletedAt || isPartyOnly(g) || g.tableId !== table.id) continue;
     seated += 1;
     if (g.category === "infant") infants += 1;
   }
@@ -73,7 +74,7 @@ export function occupancyByTable(
   const live = tables.filter((t) => !t.deletedAt);
   const seats = new Map(live.map((t) => [t.id, { seated: 0, infants: 0 }]));
   for (const g of guests) {
-    const entry = g.deletedAt || !g.tableId ? undefined : seats.get(g.tableId);
+    const entry = g.deletedAt || isPartyOnly(g) || !g.tableId ? undefined : seats.get(g.tableId);
     if (!entry) continue;
     entry.seated += 1;
     if (g.category === "infant") entry.infants += 1;
@@ -119,19 +120,29 @@ export function overSummary(occupancies: Iterable<Occupancy>): string | null {
 /**
  * "Aggiungi un gruppo intero": splits the live members of a group into those who can simply sit
  * at the target table and those already seated at ANOTHER live table (the screen asks first).
+ * Party-only people never sit: they are counted in `partyOnly`, never in the other lists.
  */
 export function planGroupSeating(
   members: readonly Guest[],
   tables: readonly GuestTable[],
   targetTableId: string,
-): { toSeat: Guest[]; alreadyElsewhere: { guest: Guest; table: GuestTable }[] } {
+): {
+  toSeat: Guest[];
+  alreadyElsewhere: { guest: Guest; table: GuestTable }[];
+  partyOnly: number;
+} {
   const toSeat: Guest[] = [];
   const alreadyElsewhere: { guest: Guest; table: GuestTable }[] = [];
+  let partyOnly = 0;
   for (const guest of members) {
     if (guest.deletedAt) continue;
+    if (isPartyOnly(guest)) {
+      partyOnly += 1;
+      continue;
+    }
     const table = liveTableOf(guest, tables);
     if (!table) toSeat.push(guest);
     else if (table.id !== targetTableId) alreadyElsewhere.push({ guest, table });
   }
-  return { toSeat, alreadyElsewhere };
+  return { toSeat, alreadyElsewhere, partyOnly };
 }

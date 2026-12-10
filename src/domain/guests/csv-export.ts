@@ -18,10 +18,15 @@ export const GUEST_CSV_COLUMNS = [
   "telefono",
   "email",
   "note",
+  "invito",
 ] as const;
 
+/** Words of the `invito` column (AC8): `tutto` (also empty on import) or `party` (party only). */
+export const INVITO_ALL_WORD = "tutto";
+export const INVITO_PARTY_WORD = "party";
+
 /**
- * Optional columns after the eight (AC12): present only when RSVP data is given (P10). The import
+ * Optional columns after the nine (AC12): present only when RSVP data is given (P10). The import
  * reads and IGNORES them (the answers are changed from the app, not from a file).
  */
 export const RSVP_CSV_COLUMNS = ["presenza", "preferenze alimentari"] as const;
@@ -96,7 +101,7 @@ export function usableSideNames(partners: PartnerNames): { a: string | null; b: 
 /**
  * All LIVE guests except the spouses, whatever filters the screen has, never the deleted ones. A guest in a deleted
  * group is written without a group ("Senza gruppo"). Order is the order given.
- * With `rsvp` (guest id to answer) two columns follow; without it the file stays at 8 columns.
+ * With `rsvp` (guest id to answer) two columns follow; without it the file stays at 9 columns.
  */
 export function guestsToCsv(
   guests: readonly Guest[],
@@ -122,6 +127,7 @@ export function guestsToCsv(
     guest.phone,
     guest.email,
     guest.notes,
+    guest.partyOnly === true ? INVITO_PARTY_WORD : INVITO_ALL_WORD,
     ...(rsvp ? [presenceCell(rsvp.get(guest.id)), dietCell(rsvp.get(guest.id))] : []),
   ]);
   return toCsv(rsvp ? [...GUEST_CSV_COLUMNS, ...RSVP_CSV_COLUMNS] : GUEST_CSV_COLUMNS, rows);

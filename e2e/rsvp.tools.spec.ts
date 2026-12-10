@@ -204,7 +204,9 @@ test("a new wedding: the card starts with the 2 spouses as Sì, 'No' is a zero i
     card(page).getByRole("button", { name: `Sì ${SPOUSES}, mostra solo loro` }),
   ).toBeVisible();
   await expect(card(page).getByTestId("presence-no")).toHaveText(/No\s*0/);
-  await expect(card(page).getByRole("button", { name: "In attesa 1, mostra solo loro" })).toBeVisible();
+  await expect(
+    card(page).getByRole("button", { name: "In attesa 1, mostra solo loro" }),
+  ).toBeVisible();
   await expect(card(page)).toContainText(/2 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*2 posti/);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toBeVisible();
   // the spouses are no recipient: the queue holds only Mario
@@ -229,7 +231,8 @@ test("a Sì with no preference says so; once a link exists the 'no link yet' lin
   await diet(page).click();
   await expect(
     page
-      .getByTestId("diet-summary").filter({ visible: true })
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
       .filter({ visible: true })
       .getByText("Nessuna preferenza indicata"),
   ).toBeVisible();
@@ -347,7 +350,9 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
     page.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
   ).toBeVisible();
   await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(card(page).getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` })).toBeVisible();
+  await expect(
+    card(page).getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }),
+  ).toBeVisible();
 
   // health data of other people: closed again after a reload
   await page.reload();
@@ -355,7 +360,7 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
 });
 
-test("CSV: the menu says what it holds, the file has 10 columns, no request carries a note; the reimport ignores them and changes no answer (AC12)", async ({
+test("CSV: the menu says what it holds, the file has 11 columns, no request carries a note; the reimport ignores them and changes no answer (AC12)", async ({
   page,
 }) => {
   const w = await start();
@@ -383,7 +388,7 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   const lines = csv.slice(1).split("\r\n").filter(Boolean);
   expect(lines).toHaveLength(43);
   expect(lines[0]).toBe(
-    "nome;cognome;tipo;lato;gruppo;telefono;email;note;presenza;preferenze alimentari",
+    "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza;preferenze alimentari",
   );
   const of = (name: string) => lines.find((l) => l.startsWith(`${name};`))!;
   expect(of("Prova1;Esempio1")).toMatch(/;sì;Vegetariano$/);
@@ -435,7 +440,7 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   // without a header (ten columns) the same sentence, and the new person has no answer
   await page.keyboard.press("Escape");
   await openMenu(page, "Importa");
-  await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;sì;Vegano");
+  await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;;sì;Vegano");
   await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
   await expect(
     dialog(page).getByRole("note").filter({ hasText: "vengono ignorate" }),
@@ -447,7 +452,7 @@ test("CSV: the menu says what it holds, the file has 10 columns, no request carr
   expect(await answersOf(w)).toEqual(before);
 });
 
-test("CSV with nobody answered: still 10 columns, both cells empty (AC12)", async ({ page }) => {
+test("CSV with nobody answered: still 11 columns, both cells empty (AC12)", async ({ page }) => {
   // (The 8-column file and the "Presenze non disponibili ora" wording need a schema without RSVP:
   // unit and component tests.)
   const w = await start();
@@ -462,7 +467,7 @@ test("CSV with nobody answered: still 10 columns, both cells empty (AC12)", asyn
   for await (const chunk of await (await waiting).createReadStream()) chunks.push(chunk as Buffer);
   const lines = Buffer.concat(chunks).toString("utf8").slice(1).split("\r\n").filter(Boolean);
   expect(lines[0]).toMatch(/;presenza;preferenze alimentari$/);
-  expect(lines[1]).toMatch(/^Mario;Verdi;adulto;.*;;;$/);
+  expect(lines[1]).toMatch(/^Mario;Verdi;adulto;.*;tutto;;$/);
 });
 
 // ------------------------------------------------------------------------------------- the queue
@@ -679,7 +684,8 @@ test.describe("320 px", () => {
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
     for (const key of ["yes", "no", "pending"]) {
       const box = (await page
-        .getByTestId(`presence-${key}`).filter({ visible: true })
+        .getByTestId(`presence-${key}`)
+        .filter({ visible: true })
         .filter({ visible: true })
         .boundingBox())!;
       expect(box.height, key).toBeGreaterThanOrEqual(44);
@@ -700,7 +706,8 @@ test.describe("320 px", () => {
 
     await diet(page).click();
     await page
-      .getByTestId("diet-summary").filter({ visible: true })
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
       .filter({ visible: true })
       .getByRole("button", { name: "Vegano · 1" })
       .click();
