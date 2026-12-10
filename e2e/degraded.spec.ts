@@ -538,6 +538,127 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
   });
 });
 
+// FEAT-2026-013 (QA T7, step A): the new code on the schema before the estimated costs (`otherCosts`: no table,
+// no `budget_items.other_cost_id`) and with only migration A (`costLink`). A missing table is "not yet": no card,
+// no link from Scelte, `/budget/costi` says so, Budget and the export keep working. Another failure is a loading
+// error, never "non ancora disponibili" (P6).
+test.describe("new code on the schema before the estimated costs (FEAT-2026-013)", () => {
+  async function stack() {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    return { backend: stackEnv().url, loginAs, uniqueIp, seed };
+  }
+
+  test("AC1, AC15: no card, no link from Scelte, /budget/costi says 'non ancora disponibili', Budget and Scelte open, no write names the new column", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, otherCosts: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      const rosa = await seed.addLocation(w, "Villa Rosa", { prices: { adult: 9500, child: 4500 } });
+      await seed.chooseLocationOption(w, rosa);
+      await loginAs(page, w.wedding.founder, uniqueIp());
+
+      await page.goto("/budget");
+      await expect(page.getByTestId("budget-total")).toBeVisible();
+      await expect(page.getByTestId("costs-link")).toHaveCount(0);
+
+      await page.goto("/scelte/location");
+      await expect(page.getByText("Villa Rosa").first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Altri costi della coppia" })).toHaveCount(0);
+
+      const response = await page.goto("/budget/costi");
+      expect(response?.status(), "no 500 on /budget/costi").toBeLessThan(500);
+      await expect(page.getByTestId("other-costs-unavailable")).toContainText(
+        "I costi stimati non sono ancora disponibili",
+      );
+      await expect(page.getByRole("button", { name: "Aggiungi un costo" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "← Budget" })).toBeVisible();
+      expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      expect(proxy.newColumnWrites()).toBe(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("AC15: the export on the old schema has otherCosts as an empty array, schemaVersion 1, no error", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, otherCosts: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/altro/esporta");
+      const waiting = page.waitForEvent("download");
+      await page.getByTestId("export-json").click();
+      const file = await waiting;
+      const chunks: Buffer[] = [];
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      expect(doc["schemaVersion"]).toBe(1);
+      expect(doc["otherCosts"]).toEqual([]);
+      expect(proxy.refused()).toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("a read of the costs that fails for another reason is a loading error, never 'non ancora disponibili'", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, {
+      rsvp: false,
+      otherCosts: { probeError: { status: 403, code: "42501", message: "permission denied for table other_costs" } },
+    });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/budget/costi");
+      await expect(page.getByText("Non riesco a mostrarti i costi stimati")).toBeVisible();
+      await expect(page.getByText("non sono ancora disponibili")).toHaveCount(0);
+      await page.goto("/budget"); // the Budget stays open (the card loader is isolated)
+      await expect(page.getByTestId("budget-total")).toBeVisible();
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("only migration A (no other_cost_id): the costs page and the card work, a cost is added, no write names the missing column", async ({
+    page,
+  }) => {
+    const { backend, loginAs, uniqueIp, seed } = await stack();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, costLink: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      const foto = await seed.budgetCategoryId(w, "foto-video");
+      await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/budget");
+      await expect(page.getByTestId("costs-link")).toContainText("€ 2.500");
+      await page.goto("/budget/costi");
+      await expect(page.getByTestId("other-costs-page")).toContainText("Fotografo");
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "Aggiungi un costo" }).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByLabel("Nome", { exact: true }).fill("Musica");
+      await sheet.getByLabel("Categoria").selectOption({ label: "Musica" });
+      await sheet.getByRole("radio", { name: /^Una volta sola/ }).click();
+      await sheet.getByLabel("Importo", { exact: true }).fill("1000");
+      await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.getByTestId("other-costs-page")).toContainText("Musica");
+      expect(proxy.newColumnWrites()).toBe(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
 // FEAT-2026-010 QA-3, P7: the new code on the schema before M1 (`r03`, proxy mode `sala`) and before M2
 // (`m1`, mode `sposi`, the window in which M2 failed). Invitati, the Elenco of the tables, Presenze, Esporta
 // and Scelte keep working, the Sala says it is not ready, no new column or RPC is ever sent.
