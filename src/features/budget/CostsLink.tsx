@@ -37,14 +37,15 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
     <Link
       href="/budget/costi"
       data-testid="costs-link"
-      className="border-border bg-card focus-visible:ring-ring hover:border-primary flex min-h-11 items-center justify-between gap-3 rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none"
+      className="border-border bg-card focus-visible:ring-ring hover:border-primary flex min-h-11 flex-col gap-1 rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none"
     >
-      <span className="flex min-w-0 flex-col">
+      <span className="flex items-center justify-between gap-2">
         <span className="font-semibold">Costi stimati</span>
-        <span className="text-muted-foreground text-sm">Fotografo, musica, fiori e il resto</span>
+        <ChevronRight aria-hidden className="text-muted-foreground size-5 shrink-0" />
       </span>
-      <span className="flex shrink-0 items-center gap-2">
-        <span className="flex flex-col items-end tabular-nums">
+      <span className="text-muted-foreground text-sm">Fotografo, musica, fiori e il resto</span>
+      {figure === null && !stale ? null : (
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular-nums">
           {figure === null ? null : (
             <span className="font-semibold">
               {total === null ? null : <span className="sr-only">Totale </span>}
@@ -54,8 +55,7 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
           {noLocation ? <span className="text-sm">{noLocation}</span> : null}
           {stale ? <span className="text-sm">{stale}</span> : null}
         </span>
-        <ChevronRight aria-hidden className="text-muted-foreground size-5" />
-      </span>
+      )}
     </Link>
   );
 }
