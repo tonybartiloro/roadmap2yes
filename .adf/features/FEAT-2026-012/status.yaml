@@ -3,7 +3,7 @@ id: FEAT-2026-012
 title: "Invitati solo al party: categoria, conteggi, RSVP e prezzo party"
 type: feature
 size: L
-phase: F3
+phase: F4
 branch: feature/FEAT-2026-012-solo-party
 ticket: ""
 roadmap: R-10
@@ -20,5 +20,5 @@ links:
   pr: ""
   brief: ""
   plan: ""
-  docs_functional: ""
-  docs_technical: ""
+  docs_functional: docs/functional/invitati.md
+  docs_technical: docs/adr/0006-solo-al-party-colonne-additive-e-regola-posti.md

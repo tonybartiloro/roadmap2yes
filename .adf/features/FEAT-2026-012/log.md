@@ -153,3 +153,21 @@ Coverage: every AC1-AC18 and BR1-BR10 has a task and a test; nothing out of scop
   - QA-A (pre-existing, not party-specific): "Per quante persone?" closes if "Cambia" is clicked before the live total settles. It is a follow-up, out of scope.
   - QA-B: same as the S4 REV-2 decision.
   - Format check is not a CI gate. Prettier warnings on 2 files are left as they are.
+- **F3 integration, 2026-12-10.** `adf verify` passes on ec10008: lint, typecheck, unit 2581, build.
+  - QA-1 PASS:
+    - pgTAP 3470.
+    - integration and acceptance 1300.
+    - e2e 580/584. The 4 failures were stale tests on the new `invito` CSV column (rsvp.tools.spec), fixed in a734ea2 with no assertion weakened.
+    - 500-guests run alone: PASS.
+    - Flakes: 0.
+  - design-1 approved:
+    - DES-V1: public page checked after restarting the dev server with the fake RSVP secret.
+    - DES-V2: withdrawn (the hint is linked when shown; test d3daab3).
+    - DES-V4: closed by BR4.
+    - V3, V5, V6: notes with no action.
+  - design.md is aligned with the approved decisions.
+- **F4, 2026-12-10.** Docs: T17 (a4be416) updated six functional pages; the Guida reads them, and the AC17 line is in scelte.md. ADR-0006 is accepted. Both migrations carry header comments.
+  - Follow-ups, out of scope:
+    - QA-A: the "Per quante persone?" dialog closes if "Cambia" is clicked before the live total settles (pre-existing).
+    - DES-V3: at 320 px toasts cover the content (pre-existing).
+    - Hydration warning on `<details open>` on the public page.
