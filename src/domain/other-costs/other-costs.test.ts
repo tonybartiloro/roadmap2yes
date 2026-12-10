@@ -1,0 +1,309 @@
+import { describe, expect, it } from "vitest";
+import { estimate, type Estimate } from "../location-costs/estimate";
+import type { Headcount, People } from "../location-costs/types";
+import {
+  costLine,
+  costRowText,
+  grandBreakdownText,
+  grandReasonText,
+  grandTotal,
+  grandWithExtrasText,
+  fixedPartText,
+  otherCostsTotal,
+  perCandidate,
+  type Candidate,
+  type OtherCost,
+} from "./index";
+
+const people = (adults: number, children = 0, infants = 0): People => ({
+  adults,
+  children,
+  infants,
+});
+const NOBODY = people(0);
+const hc = (main: People, party: People = NOBODY): Headcount => ({ main, party });
+let seq = 0;
+const cost = (over: Partial<OtherCost> = {}): OtherCost => ({
+  id: `c${++seq}`,
+  name: "Fiori",
+  categoryId: "cat1",
+  kind: "one_off",
+  amountCents: 250_000,
+  childAmountCents: null,
+  quantity: null,
+  included: true,
+  ...over,
+});
+const perPerson = (amount: number, child: number | null = null, over: Partial<OtherCost> = {}) =>
+  cost({ kind: "per_person", amountCents: amount, childAmountCents: child, ...over });
+const perUnit = (quantity: number, amount: number, over: Partial<OtherCost> = {}) =>
+  cost({ kind: "per_unit", quantity, amountCents: amount, ...over });
+const NBSP = String.fromCharCode(0xa0);
+const plain = (s: string) => s.split(NBSP).join(" ");
+
+const NO_PRICES = { adultCents: null, childCents: null, infantCents: null };
+const est = (adultCents: number | null, head: Headcount | null = hc(people(10))): Estimate =>
+  estimate({ ...NO_PRICES, adultCents }, NO_PRICES, [], head);
+const chosen = (e: Estimate) => ({ kind: "chosen", name: "Villa", estimate: e }) as const;
+const total = (costs: OtherCost[], head: Headcount | null = hc(people(10))) =>
+  otherCostsTotal(costs, ["cat1", "cat2"], head);
+
+describe("costLine (AC4, AC5)", () => {
+  it("per person: adults, children (empty = adults, 0 is a price), no infants", () => {
+    const r = costLine(perPerson(600, 400), hc(people(80, 10, 5)));
+    expect(r.state).toBe("complete");
+    expect(r.line?.cents).toBe(80n * 600n + 10n * 400n);
+    expect(costLine(perPerson(600), hc(people(80, 10))).line?.cents).toBe(90n * 600n);
+    expect(costLine(perPerson(600, 0), hc(people(80, 10))).line?.cents).toBe(80n * 600n);
+  });
+
+  it("party-only people are not counted but the row says how many come to everything", () => {
+    const r = costLine(perPerson(100), hc(people(10, 2, 1), people(30)));
+    expect(r.line?.cents).toBe(1200n);
+    expect(r.line?.fullCount).toBe(13);
+  });
+
+  it("one-off and per-unit are complete even without the number", () => {
+    expect(costLine(cost(), null)).toMatchObject({ state: "complete" });
+    expect(costLine(cost(), null).line?.cents).toBe(250_000n);
+    expect(costLine(perUnit(12, 4000), null).line?.cents).toBe(48_000n);
+  });
+
+  it("per person without the number is unavailable, with nobody is no_people (0 cents)", () => {
+    expect(costLine(perPerson(100), null)).toEqual({ state: "unavailable", line: null });
+    const r = costLine(perPerson(100), hc(people(0, 0, 4)));
+    expect(r.state).toBe("no_people");
+    expect(r.line?.cents).toBe(0n);
+  });
+
+  it("text of the calculation row", () => {
+    const row = (c: OtherCost, head: Headcount | null = hc(people(80, 10))) => {
+      const [g] = otherCostsTotal([c], ["cat1"], head).groups;
+      return plain(costRowText(g!.rows[0]!));
+    };
+    expect(row(cost({ name: "Fotografo" }))).toBe("Fotografo · una volta sola · € 2.500");
+    expect(row(perPerson(600, 400, { name: "Bomboniere" }))).toBe(
+      "Bomboniere · 80 adulti × € 6 + 10 bambini × € 4 = € 520",
+    );
+    expect(row(perUnit(12, 4000, { name: "Fiori ai tavoli" }))).toBe(
+      "Fiori ai tavoli · 12 × € 40 = € 480",
+    );
+    expect(row(cost({ name: "Fuochi", included: false }))).toBe(
+      "Fuochi · solo se lo vuoi · € 2.500",
+    );
+    expect(row(perPerson(600, null, { name: "Torta" }), null)).toBe(
+      "Torta · a persona · Numero non disponibile",
+    );
+  });
+});
+
+describe("otherCostsTotal (AC4, BR2, BR5)", () => {
+  it("counts only included costs; optional ones apart", () => {
+    const t = total([cost(), cost({ amountCents: 100, included: false }), perUnit(2, 50)]);
+    expect(t.counted).toBe(250_100n);
+    expect(t.optional).toBe(100n);
+    expect(t.fixedCounted).toBe(250_100n);
+    expect(t.hasOptional).toBe(true);
+    expect(total([cost()]).hasOptional).toBe(false);
+  });
+
+  it("groups in Budget order, insertion order inside, with subtotals", () => {
+    const a = cost({ categoryId: "cat2", amountCents: 5 });
+    const b = cost({ categoryId: "cat1", amountCents: 7 });
+    const c = cost({ categoryId: "cat2", amountCents: 11, included: false });
+    const t = total([a, b, c]);
+    expect(t.groups.map((g) => g.categoryId)).toEqual(["cat1", "cat2"]);
+    expect(t.groups[1]!.rows.map((r) => r.cost.id)).toEqual([a.id, c.id]);
+    expect(t.groups.map((g) => g.subtotal)).toEqual([7n, 5n]);
+  });
+
+  it("'Senza categoria' goes last and still counts", () => {
+    const t = total([cost({ categoryId: "gone", amountCents: 9 }), cost({ amountCents: 1 })]);
+    expect(t.groups.map((g) => g.categoryId)).toEqual(["cat1", null]);
+    expect(t.groups[1]!.subtotal).toBe(9n);
+    expect(t.counted).toBe(10n);
+  });
+
+  it("no number: per-person unavailable, one-off and per-unit complete", () => {
+    const t = total([cost({ amountCents: 100 }), perUnit(3, 10), perPerson(500)], null);
+    expect(t.perPersonUnavailable).toBe(true);
+    expect(t.counted).toBe(130n);
+    expect(t.fixedCounted).toBe(130n);
+    expect(t.groups[0]!.unavailable).toBe(true);
+    const optionalOnly = total([perPerson(500, null, { included: false })], null);
+    expect(optionalOnly.perPersonUnavailable).toBe(false);
+    expect(optionalOnly.optionalUnavailable).toBe(true);
+  });
+
+  it("0 people: per-person costs add 0", () => {
+    const t = total([perPerson(500), cost({ amountCents: 10 })], hc(NOBODY));
+    expect(t.counted).toBe(10n);
+    expect(t.perPersonUnavailable).toBe(false);
+  });
+
+  it("is exact beyond 2^53 (100 costs at 1e11, quantity 9999 x 1e11)", () => {
+    const max = 100_000_000_000;
+    const hundred = Array.from({ length: 100 }, () => cost({ amountCents: max }));
+    expect(total(hundred).counted).toBe(100n * 100_000_000_000n);
+    const big = total(Array.from({ length: 100 }, () => perUnit(9999, max)));
+    expect(big.counted).toBe(100n * 9999n * 100_000_000_000n);
+    expect(big.counted > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    const pp = total([perPerson(max, max)], hc(people(9999, 9999)));
+    expect(pp.counted).toBe(2n * 9999n * 100_000_000_000n);
+  });
+});
+
+describe("grandTotal (AC7, AC9, AC10, D8)", () => {
+  const others = total([cost({ amountCents: 100 }), cost({ amountCents: 40, included: false })]);
+
+  it("chosen location: estimate without its optional extras + counted costs", () => {
+    const e = estimate(
+      { ...NO_PRICES, adultCents: 1000 },
+      NO_PRICES,
+      [
+        {
+          id: "x",
+          name: "Fuochi",
+          kind: "one_off",
+          amountCents: 500,
+          childAmountCents: null,
+          included: false,
+        },
+      ],
+      hc(people(10)),
+    );
+    const g = grandTotal(chosen(e), others);
+    expect(g).toMatchObject({ state: "complete", total: 10_100n, locationCents: 10_000n });
+    expect(g.othersCents).toBe(100n);
+    expect(g.withExtras).toBe(10_100n + 500n + 40n);
+    expect(grandWithExtrasText(g)).toContain("Con gli extra a scelta:");
+    expect(plain(grandBreakdownText(g, "Villa")!)).toBe("Location Villa € 100 · Altri costi € 1");
+  });
+
+  it("no optionals anywhere: no withExtras", () => {
+    const g = grandTotal(chosen(est(1000)), total([cost({ amountCents: 100 })]));
+    expect(g.withExtras).toBeNull();
+    expect(grandWithExtrasText(g)).toBeNull();
+  });
+
+  it("incomplete and empty location: no figure, known parts apart", () => {
+    const incomplete = estimate(NO_PRICES, NO_PRICES, [], hc(people(10)));
+    const g = grandTotal(chosen(incomplete), others);
+    expect(g).toMatchObject({ state: "incomplete", total: null, othersCents: null });
+    expect(g.knownParts).toEqual({ locationCents: null, othersCents: 100n, fixedCents: 100n });
+    expect(plain(fixedPartText(g))).toBe("Una volta sola e a quantità € 1");
+    expect(grandReasonText(g, incomplete)).toBe(
+      "Incompleta: manca il prezzo a persona della location",
+    );
+    const empty = estimate(NO_PRICES, NO_PRICES, [], hc(people(10)));
+    expect(grandTotal(chosen(empty), others).state).toBe("incomplete");
+  });
+
+  it("no number: per-person costs or location without the headcount", () => {
+    const pp = total([perPerson(100), cost({ amountCents: 7 })], null);
+    const g = grandTotal(chosen(est(1000, hc(people(1)))), pp);
+    expect(g).toMatchObject({ state: "no_number", total: null });
+    expect(g.knownParts.fixedCents).toBe(7n);
+    expect(grandReasonText(g, null)).toBe("Numero non disponibile");
+    const locUnavailable = grandTotal(chosen(est(1000, null)), others);
+    expect(locUnavailable.state).toBe("no_number");
+  });
+
+  it("denied: no figure, 'Location non disponibile'", () => {
+    const g = grandTotal({ kind: "denied" }, others);
+    expect(g).toMatchObject({ state: "no_location_access", total: null });
+    expect(grandReasonText(g, null)).toBe("Location non disponibile");
+    expect(g.knownParts.othersCents).toBe(100n);
+  });
+
+  it("no location: costs alone; with no costs it is 0 only as the state says so", () => {
+    expect(grandTotal({ kind: "none" }, others)).toMatchObject({
+      state: "no_location",
+      total: 100n,
+      withExtras: 140n,
+    });
+    const pp = total([perPerson(1)], null);
+    expect(grandTotal({ kind: "none" }, pp)).toMatchObject({ state: "no_number", total: null });
+  });
+
+  it("0 people with a location that has only per-person prices: no figure", () => {
+    const g = grandTotal(chosen(est(1000, hc(NOBODY))), others);
+    expect(g.state).toBe("incomplete");
+    expect(g.total).toBeNull();
+  });
+
+  it("maximums together stay exact", () => {
+    const max = 100_000_000_000;
+    const bigEst = estimate(
+      { ...NO_PRICES, adultCents: max },
+      NO_PRICES,
+      [],
+      hc(people(9999)),
+    );
+    const costs = total([perUnit(9999, max)], hc(people(9999)));
+    const g = grandTotal(chosen(bigEst), costs);
+    expect(g.total).toBe(9999n * 100_000_000_000n * 2n);
+  });
+});
+
+describe("perCandidate (AC8, BR6)", () => {
+  const others = total([cost({ amountCents: 100 }), cost({ amountCents: 20, included: false })]);
+  const cand = (id: string, e: Estimate, over: Partial<Candidate> = {}): Candidate => ({
+    id,
+    name: id,
+    estimate: e,
+    discarded: false,
+    deleted: false,
+    ...over,
+  });
+  const none = estimate(NO_PRICES, NO_PRICES, [], hc(people(10)));
+  const incomplete = estimate({ ...NO_PRICES, childCents: 5 }, NO_PRICES, [], hc(people(10)));
+
+  it("complete cheapest first, then incomplete, then costs only; ties keep order", () => {
+    const rows = perCandidate(
+      [
+        cand("empty", none),
+        cand("inc", incomplete),
+        cand("dear", est(2000)),
+        cand("cheap", est(1000)),
+        cand("tie", est(1000)),
+      ],
+      others,
+    );
+    expect(rows.map((r) => r.id)).toEqual(["cheap", "tie", "dear", "inc", "empty"]);
+    expect(rows.map((r) => r.group)).toEqual([
+      "complete",
+      "complete",
+      "complete",
+      "incomplete",
+      "costs_only",
+    ]);
+    expect(rows[0]).toMatchObject({ total: 10_100n, locationCents: 10_000n, othersCents: 100n });
+    expect(rows[0]!.withExtras).toBe(10_120n);
+    expect(rows[3]).toMatchObject({ total: null });
+    expect(rows[4]).toMatchObject({ total: 100n, locationCents: null, withExtras: 120n });
+  });
+
+  it("discarded and deleted candidates are left out; none at all gives an empty list", () => {
+    const rows = perCandidate(
+      [cand("a", est(1), { discarded: true }), cand("b", est(1), { deleted: true })],
+      others,
+    );
+    expect(rows).toEqual([]);
+    expect(perCandidate([], others)).toEqual([]);
+  });
+
+  it("no number: every candidate without a figure", () => {
+    const pp = total([perPerson(1)], null);
+    const rows = perCandidate([cand("a", est(1, null))], pp);
+    expect(rows[0]).toMatchObject({ group: "no_number", total: null });
+  });
+
+  it("is exact with maximum values", () => {
+    const max = 100_000_000_000;
+    const costs = total([perUnit(9999, max)], hc(people(1)));
+    const e = estimate({ ...NO_PRICES, adultCents: max }, NO_PRICES, [], hc(people(9999)));
+    const [row] = perCandidate([cand("a", e)], costs);
+    expect(row!.total).toBe(9999n * 100_000_000_000n * 2n);
+  });
+});

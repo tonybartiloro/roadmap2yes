@@ -123,7 +123,7 @@ function priceLines(prices: PerPersonPrices, people: People): Line[] {
   }));
 }
 
-function itemLine(item: CostItem, people: People, partyPresent: boolean): Line {
+export function itemLine(item: CostItem, people: People, partyPresent: boolean): Line {
   const base = { id: item.id, name: item.name, optional: !item.included };
   if (item.kind === "one_off") {
     return { ...base, kind: "one_off", parts: [], cents: big(item.amountCents) };
