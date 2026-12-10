@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed | 2026-12-10 | architect (proposta); sviluppatore (Gate B) | FEAT-2026-012 (`.adf/features/FEAT-2026-012/plan.md`) | — (estende ADR-0002, ADR-0005) |
+| accepted | 2026-12-10 | architect (proposta); sviluppatore (Gate B) | FEAT-2026-012 (`.adf/features/FEAT-2026-012/plan.md`) | — (estende ADR-0002, ADR-0005) |
 
 ## Context
 - R-10 porta un secondo modo di essere invitati: **solo al party**. Un ospite solo al party:

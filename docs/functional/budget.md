@@ -40,7 +40,7 @@ Una location scelta si può portare nel Budget come voce. Dalla sua card in Scel
 
 - **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
 - **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone". Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
+- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party e i costi "A quantità" contati. Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
 
 Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi nel Budget**, che apre la voce. Il Budget non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
 
@@ -53,7 +53,7 @@ Alcune regole:
 
 ## Stima cambiata
 
-Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, costi o numero di persone), sia la voce del Budget sia la card della location mostrano:
+Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, costi o numero di persone, anche solo al party), sia la voce del Budget sia la card della location mostrano:
 
 "La stima della location è cambiata: € 10.200 (nel Budget € 9.600)", con il pulsante **Aggiorna il previsto**.
 
@@ -77,4 +77,5 @@ Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo d
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Voce collegata a una location: Porta nel Budget, Vedi nel Budget, avviso di stima cambiata con Aggiorna il previsto, stati di location non più scelta o eliminata |
+| 2026-12-10 | FEAT-2026-012 | Previsto con la parte solo al party ("per N persone + M solo al party"); "La stima della location è cambiata" anche per prezzo party e persone solo al party |
 | 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata" |
