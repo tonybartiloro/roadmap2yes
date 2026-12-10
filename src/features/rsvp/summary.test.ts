@@ -74,6 +74,7 @@ describe("presenceCounts", () => {
       yesAdults: 1,
       yesChildren: 1,
       yesInfants: 1,
+      yesParty: 0,
       seats: 3, // the infant takes a seat
     });
     // unchanged: the per-category counts and the totals of Sì
@@ -81,6 +82,35 @@ describe("presenceCounts", () => {
     expect(counts.seats).toBe(counts.yes);
     const live = guests.filter((g) => !g.deletedAt).length;
     expect(counts.yes + counts.no + counts.pending).toBe(live);
+  });
+
+  it("party-only Sì are counted apart and take no seat; detail stays on all Sì (AC5, BR4)", () => {
+    const list = [
+      guest("a"),
+      guest("p1", { partyOnly: true }),
+      guest("p2", { partyOnly: true, category: "infant" }),
+      guest("p3", { partyOnly: true }), // answered No
+      guest("p4", { partyOnly: true }), // not answered
+      guest("pgone", { partyOnly: true, deletedAt: "2027-01-01T00:00:00Z" }),
+    ];
+    const responses = [
+      response("a"),
+      response("p1"),
+      response("p2"),
+      response("p3", { status: "no" }),
+      response("pgone"),
+    ];
+    const counts = presenceCounts(list, indexOf(list, snap({ responses })));
+    expect(counts).toEqual({
+      yes: 3,
+      no: 1,
+      pending: 1,
+      yesAdults: 2,
+      yesChildren: 0,
+      yesInfants: 1,
+      yesParty: 2,
+      seats: 1,
+    });
   });
 
   it("the spouses are always Sì (AC17), with or without them in the index", () => {
@@ -179,6 +209,37 @@ describe("dietSummary", () => {
     );
     expect(s).toMatchObject({ yesCount: 0, withPrefs: 0, notes: [] });
     expect(s.byDiet.every((r) => r.names.length === 0)).toBe(true);
+  });
+
+  it("counts the party-only people per diet, skipping No and deleted ones", () => {
+    const list = [
+      guest("a"),
+      guest("p1", { partyOnly: true }),
+      guest("p2", { partyOnly: true, category: "infant" }),
+      guest("p3", { partyOnly: true }),
+      guest("pgone", { partyOnly: true, deletedAt: "2027-01-01T00:00:00Z" }),
+    ];
+    const s = dietSummary(
+      list,
+      indexOf(
+        list,
+        snap({
+          responses: [
+            response("a", { diet: ["vegetarian"] }),
+            response("p1", { diet: ["vegetarian", "vegan"] }),
+            response("p2", { diet: ["vegetarian"] }),
+            response("p3", { status: "no", diet: ["vegetarian"] }),
+            response("pgone", { diet: ["vegetarian"] }),
+          ],
+        }),
+      ),
+    );
+    const veg = s.byDiet.find((r) => r.value === "vegetarian")!;
+    expect(veg.names).toEqual(["A Rossi", "P1 Rossi", "P2 Rossi"]);
+    expect(veg.party).toEqual([false, true, true]);
+    expect(veg.partyCount).toBe(2);
+    expect(s.byDiet.find((r) => r.value === "vegan")!.partyCount).toBe(1);
+    expect(s.byDiet.find((r) => r.value === "gluten_free")!.partyCount).toBe(0);
   });
 
   it("handles a Sì without preferences", () => {

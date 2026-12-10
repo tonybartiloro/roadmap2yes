@@ -18,6 +18,7 @@ const counts = (over: Partial<PresenceCounts> = {}): PresenceCounts => ({
   yesAdults: 24,
   yesChildren: 1,
   yesInfants: 5,
+  yesParty: 0,
   seats: 25,
   ...over,
 });
@@ -39,6 +40,31 @@ describe("PresenceCard", () => {
     expect(screen.getByText(/1 bambino ·/)).toBeTruthy();
     expect(screen.getByText(/25 posti/)).toBeTruthy();
     expect(screen.queryByText("Non hai ancora mandato nessun link")).toBeNull();
+  });
+
+  it("with party-only people says 'di cui N solo al party' and 'Posti a tavola' (AC5)", () => {
+    render(
+      <PresenceCard
+        counts={counts({ yesParty: 8, seats: 22 })}
+        hasLinks
+        presence={null}
+        onPresenceChange={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("presence-party").textContent).toBe("Sì 30, di cui 8 solo al party");
+    expect(screen.getByText(/Posti a tavola 22/)).toBeTruthy();
+    expect(screen.queryByText(/posti$/)).toBeNull();
+    // the toggle keeps its visible text, the detail stays on all the Sì
+    expect(screen.getByRole("button", { name: /^Sì 30/ }).textContent).toBe("Sì 30");
+    expect(screen.getByText(/24 adulti/)).toBeTruthy();
+  });
+
+  it("with 0 party-only people the card is as before (AC5)", () => {
+    render(<PresenceCard counts={counts()} hasLinks presence={null} onPresenceChange={() => {}} />);
+    expect(screen.queryByTestId("presence-party")).toBeNull();
+    expect(screen.queryByText(/party/)).toBeNull();
+    expect(screen.queryByText(/Posti a tavola/)).toBeNull();
+    expect(screen.getByText(/25 posti/)).toBeTruthy();
   });
 
   it("is a single-choice filter: replaces, and toggles off the active one", async () => {
@@ -110,10 +136,22 @@ const diet = (over: Partial<DietData> = {}): DietData => ({
   yesCount: 30,
   withPrefs: 3,
   byDiet: [
-    { value: "vegetarian", label: "Vegetariano", names: ["Anna Rossi", "Luca Rossi"] },
-    { value: "vegan", label: "Vegano", names: [] },
-    { value: "gluten_free", label: "Senza glutine", names: ["Anna Rossi"] },
-    { value: "lactose_free", label: "Senza lattosio", names: [] },
+    {
+      value: "vegetarian",
+      label: "Vegetariano",
+      names: ["Anna Rossi", "Luca Rossi"],
+      party: [false, false],
+      partyCount: 0,
+    },
+    { value: "vegan", label: "Vegano", names: [], party: [], partyCount: 0 },
+    {
+      value: "gluten_free",
+      label: "Senza glutine",
+      names: ["Anna Rossi"],
+      party: [false],
+      partyCount: 0,
+    },
+    { value: "lactose_free", label: "Senza lattosio", names: [], party: [], partyCount: 0 },
   ],
   notes: [{ name: "Marta Bianchi", text: "Allergia alle noci" }],
   ...over,
@@ -137,6 +175,32 @@ describe("DietSummary", () => {
     await userEvent.click(veg);
     const list = screen.getAllByRole("list")[0]!;
     expect(within(list).getByText("Luca Rossi")).toBeTruthy();
+  });
+
+  it("shows '(2 al party)' and the badge next to party names; 0 party stays as before (DES-23)", async () => {
+    const withParty = diet({
+      byDiet: [
+        {
+          value: "vegetarian",
+          label: "Vegetariano",
+          names: ["Anna Rossi", "Luca Rossi", "Gina Rossi"],
+          party: [false, true, true],
+          partyCount: 2,
+        },
+        { value: "vegan", label: "Vegano", names: [], party: [], partyCount: 0 },
+      ],
+    });
+    const { unmount } = render(<DietSummary summary={withParty} onShowInList={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    const row = screen.getByRole("button", { name: "Vegetariano · 3 (2 al party)" });
+    await userEvent.click(row);
+    expect(screen.getByText("Luca Rossi · solo al party")).toBeTruthy();
+    expect(screen.getByText("Anna Rossi")).toBeTruthy();
+    expect(screen.getByText("Vegano · 0")).toBeTruthy();
+    unmount();
+    render(<DietSummary summary={diet()} onShowInList={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+    expect(screen.queryByText(/al party/)).toBeNull();
   });
 
   it("'Mostra nell'elenco' calls back and keeps the summary open", async () => {
