@@ -67,7 +67,10 @@ export function ImportSheet({
   groups,
   guests,
   onStale,
+  partyReady = true,
 }: {
+  /** `hasPartyColumn(level)`: below m3 an `invito` = party row is a preview error (ARC-6). */
+  partyReady?: boolean;
   onClose: () => void;
   /** Real first names of the partners (`null` = not set), for the `lato` column. */
   names: PartnerNames;
@@ -117,7 +120,7 @@ export function ImportSheet({
   function showPreview() {
     setError(null);
     const live = { groups: groups.filter((g) => !g.deletedAt), guests };
-    const parsed = parseGuestsCsv(text, { partners: names, ...live });
+    const parsed = parseGuestsCsv(text, { partners: names, partyAvailable: partyReady, ...live });
     if (!parsed.ok) return setError(parsed.message);
     setPreview(parsed);
     setStep("preview");
