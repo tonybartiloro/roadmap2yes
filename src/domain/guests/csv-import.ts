@@ -1,6 +1,8 @@
 import {
   CATEGORY_WORDS,
   GUEST_CSV_COLUMNS,
+  INVITO_ALL_WORD,
+  INVITO_PARTY_WORD,
   RSVP_CSV_COLUMNS,
   SIDE_BOTH_WORD,
   usableSideNames,
@@ -208,6 +210,11 @@ export interface ImportContext {
   groups: readonly { name: string }[];
   /** Live guests, only to warn about duplicates (never an error: BR4). */
   guests: readonly Pick<Guest, "firstName" | "lastName" | "deletedAt">[];
+  /**
+   * The database can store "solo al party" (`hasPartyColumn`). Default true; `false` makes an
+   * `invito` = party row an error, never a silent "tutto" (ARC-6).
+   */
+  partyAvailable?: boolean;
 }
 
 /** A person ready to import, with empty text already turned into `null`. */
@@ -219,6 +226,8 @@ export interface ImportGuest {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  /** `invito` = party (AC8). */
+  partyOnly: boolean;
 }
 
 export interface ImportRow {
@@ -273,6 +282,8 @@ export interface ImportRowPayload {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  /** Sent only as `true`: a "tutto" row has no key, like before (AC8). */
+  party_only?: true;
 }
 
 /** Case and spaces ignored, accents kept (AC18 for `gruppo`). */
@@ -324,6 +335,9 @@ function headerMap(record: RawRecord): string[] | null {
   if (new Set(known).size !== known.length) return null;
   return names;
 }
+
+const INVITO_INVALID = `«invito» deve essere «${INVITO_ALL_WORD}» o «${INVITO_PARTY_WORD}»`;
+const INVITO_UNAVAILABLE = `il segno «${INVITO_PARTY_WORD}» non è disponibile ora`;
 
 const CATEGORY_BY_WORD: ReadonlyMap<string, GuestCategory> = new Map(
   (Object.entries(CATEGORY_WORDS) as [GuestCategory, string][]).map(([category, word]) => [
@@ -378,6 +392,7 @@ function payloadOf(rows: readonly ImportRow[]): ImportRowPayload[] {
             phone: row.guest.phone,
             email: row.guest.email,
             notes: row.guest.notes,
+            ...(row.guest.partyOnly ? { party_only: true as const } : {}),
           },
         ]
       : [],
@@ -398,7 +413,8 @@ export function payloadSize(rows: readonly ImportRowPayload[]): number {
  * Pasted text (or the text of a file) to a preview (AC17-AC19).
  * - separator `;` or `,` detected; RFC 4180 quotes, also with line breaks inside a field;
  * - the first line is a header only if EVERY cell is a known column name (and `nome` is there);
- *   without header the order is nome, cognome, tipo, lato, gruppo, telefono, email, note;
+ *   without header the order is nome, cognome, tipo, lato, gruppo, telefono, email, note, invito (an old file may stop
+ *   at note: `invito` is then absent = tutto);
  * - a single column (no header) = the whole text is the name;
  * - at most 500 data rows and a payload under 900 KB, else a failure with a fixed message.
  */
@@ -456,6 +472,13 @@ export function parseGuestsCsv(
     const category =
       categoryRaw === null ? "adult" : CATEGORY_BY_WORD.get(normalizeText(categoryRaw));
     if (category === undefined) errors.push(FIELD_MESSAGES.category);
+    const invitoRaw = cell("invito");
+    const invito = invitoRaw === null ? INVITO_ALL_WORD : normalizeText(invitoRaw);
+    if (invito !== INVITO_ALL_WORD && invito !== INVITO_PARTY_WORD) {
+      errors.push(INVITO_INVALID);
+    } else if (invito === INVITO_PARTY_WORD && context.partyAvailable === false) {
+      errors.push(INVITO_UNAVAILABLE);
+    }
     const side = sideOf(cell("lato"), context.partners);
     if ("error" in side) errors.push(side.error);
 
@@ -467,6 +490,7 @@ export function parseGuestsCsv(
       phone: cell("telefono"),
       email: cell("email"),
       notes: cell("note"),
+      partyOnly: invito === INVITO_PARTY_WORD,
     };
     // Validity of the person's own fields comes from the single source (validation.ts).
     const found = validateGuest(guest);
@@ -537,7 +561,7 @@ export function parseGuestsCsv(
     hasHeader: header !== null,
     ignoredColumns: header
       ? header.some((name) => IGNORED_SET.has(name))
-      : dataRecords.some(({ record }) => [8, 9].some((i) => (record.cells[i] ?? "").trim() !== "")),
+      : dataRecords.some(({ record }) => [9, 10].some((i) => (record.cells[i] ?? "").trim() !== "")),
     payloadBytes,
   };
 }

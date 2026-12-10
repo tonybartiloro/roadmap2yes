@@ -45,6 +45,7 @@ function Card({ row }: { row: ImportRow }) {
           <p className="text-muted-foreground text-sm">
             {[
               guest ? CATEGORY_LABELS[guest.category] : "",
+              guest?.partyOnly ? "solo al party" : "",
               row.group
                 ? row.group.isNew
                   ? `gruppo nuovo «${row.group.name}»`
@@ -70,7 +71,7 @@ function Card({ row }: { row: ImportRow }) {
 
 /**
  * The preview as cards (AC17-AC19): the counts "Pronte · Da correggere · Avvisi", the groups that
- * will be created, then the cards, 100 at a time ("Mostra altre"). Errors and warnings are text
+ * will be created, then the cards (an `invito` error, e.g. "party" on an old database, is a row error), 100 at a time ("Mostra altre"). Errors and warnings are text
  * with an icon, never colour alone. Rows with an error are skipped by the import; a warning is not.
  */
 export function ImportPreview({ preview }: { preview: ParsedPreview }) {
