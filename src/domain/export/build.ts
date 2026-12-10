@@ -249,6 +249,8 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     // Deleted ones are in, marked `deleted: true` (AC13); `[]` on the old schema.
     giftItems: input.giftItems ?? [],
     giftsReceived: input.giftsReceived ?? [],
+    // Every estimated vendor cost, deleted ones marked; `[]` on the old schema. Never totals.
+    otherCosts: input.otherCosts ?? [],
   };
   return JSON.stringify(sanitize(doc), null, 2);
 }

@@ -306,6 +306,51 @@ export async function gatherGifts(
   }
 }
 
+/**
+ * The estimated vendor costs (`other_costs`), deleted ones included and marked, read on their OWN
+ * (P5) so an old schema without the table gives `[]` and never breaks the rest (P6). Paged, ordered
+ * by a unique key; any other failure is an `ExportLoadError` without cause.
+ */
+export async function gatherOtherCosts(
+  db: Db,
+): Promise<Required<Pick<ExportInput, "otherCosts">>> {
+  const missing = (e: { code?: string }): boolean => !!e.code && GIFTS_UNAVAILABLE.has(e.code);
+  try {
+    const rows = await allRows("costi", (from, to) =>
+      db
+        .from("other_costs")
+        .select(
+          "id, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, deleted_at",
+        )
+        .order("id")
+        .range(from, to),
+    ).catch(swallow(missing, []));
+    return {
+      otherCosts: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        categoryId: r.category_id,
+        kind: (r.kind === "per_person" || r.kind === "per_unit" ? r.kind : "one_off") as
+          | "per_person"
+          | "one_off"
+          | "per_unit",
+        amountCents: r.amount_cents,
+        childAmountCents: r.child_amount_cents,
+        quantity: r.quantity,
+        included: r.included,
+        deleted: r.deleted_at !== null,
+        deletedAt: r.deleted_at,
+      })),
+    };
+  } catch (error) {
+    throw new ExportLoadError(
+      "costi",
+      undefined,
+      error instanceof ExportLoadError ? error.infra : classifyDbError(error),
+    );
+  }
+}
+
 /** Missing table or column: code deployed before the location-costs migration. */
 const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
   ...NOT_MIGRATED_CODES,
@@ -652,11 +697,13 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
   const guestData = await gatherGuests(db);
   const rsvpData = await gatherRsvp(db);
   const giftsData = await gatherGifts(db);
+  const otherCostsData = await gatherOtherCosts(db);
 
   return {
     ...guestData,
     ...rsvpData,
     ...giftsData,
+    ...otherCostsData,
     locationEstimate: costs.estimate,
     wedding,
     partners: exportPartners,
