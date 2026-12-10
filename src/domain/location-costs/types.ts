@@ -47,6 +47,18 @@ export interface People {
   readonly infants: number;
 }
 
+/**
+ * The numbers behind an estimate (FEAT-2026-012): `main` = people who come to everything,
+ * `party` = people who come only to the party. Spouses are always `main`.
+ */
+export interface Headcount {
+  readonly main: People;
+  readonly party: People;
+}
+
+/** The three optional per-person prices of the party; same rules as `PerPersonPrices`. */
+export type PartyPrices = PerPersonPrices;
+
 export type EstimateSource = "guest_list" | "rsvp_yes" | "manual";
 
 /** Row of `location_estimates` (one per wedding). */
@@ -55,6 +67,10 @@ export interface EstimateSetting {
   readonly manualAdults: number | null;
   readonly manualChildren: number | null;
   readonly manualInfants: number | null;
+  /** Party-only numbers written by hand; absent (old schema) or `null` = 0. */
+  readonly manualPartyAdults?: number | null;
+  readonly manualPartyChildren?: number | null;
+  readonly manualPartyInfants?: number | null;
   /** Who wrote it last ("Cambiato da {nome}"). */
   readonly updatedBy: string | null;
 }
@@ -63,6 +79,9 @@ export interface EstimateSetting {
 export interface EstimateCounts {
   readonly guestList: CountTriple;
   readonly yes: CountTriple;
+  /** Party-only subsets of `guestList` and `yes` (the triples above stay "everyone"); absent = 0. */
+  readonly guestListParty?: CountTriple;
+  readonly yesParty?: CountTriple;
   /** Live spouses, already inside both triples (M2); absent below M2 = 0. */
   readonly spouses?: number;
 }

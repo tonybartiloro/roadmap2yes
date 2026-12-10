@@ -4,6 +4,7 @@ import type {
   EstimateSetting,
   EstimateSource,
   GuestBandValue,
+  Headcount,
   People,
 } from "./types";
 
@@ -27,7 +28,7 @@ export function bandPrefill(band: GuestBandValue | null | undefined): BandPrefil
 
 export interface ResolvedPeople {
   /** `null` = numbers not readable (no `guests/read`): "Numero non disponibile". */
-  readonly people: People | null;
+  readonly people: Headcount | null;
   readonly source: EstimateSource;
   /** No explicit choice yet: the default of D2 applies and is marked "(predefinita)". */
   readonly isDefault: boolean;
@@ -37,18 +38,44 @@ export interface ResolvedPeople {
   readonly needsReview: boolean;
 }
 
+const NOBODY: People = { adults: 0, children: 0, infants: 0 };
+
 const fromTriple = (t: CountTriple): People => ({
   adults: t.adult,
   children: t.child,
   infants: t.infant,
 });
 
-/** The three numbers written by hand; missing ones are 0. */
-export function manualPeople(setting: EstimateSetting): People {
+/**
+ * The counts of a source: `all` is everyone alive, `party` the party-only subset (absent = 0).
+ * `main` is the difference, never below 0 (a defensive clamp: party is a subset by construction).
+ */
+function split(all: CountTriple, party: CountTriple | undefined): Headcount {
+  const a = fromTriple(all);
+  const p = party ? fromTriple(party) : NOBODY;
   return {
-    adults: setting.manualAdults ?? 0,
-    children: setting.manualChildren ?? 0,
-    infants: setting.manualInfants ?? 0,
+    main: {
+      adults: Math.max(0, a.adults - p.adults),
+      children: Math.max(0, a.children - p.children),
+      infants: Math.max(0, a.infants - p.infants),
+    },
+    party: p,
+  };
+}
+
+/** The numbers written by hand (6 of them); missing ones are 0. */
+export function manualPeople(setting: EstimateSetting): Headcount {
+  return {
+    main: {
+      adults: setting.manualAdults ?? 0,
+      children: setting.manualChildren ?? 0,
+      infants: setting.manualInfants ?? 0,
+    },
+    party: {
+      adults: setting.manualPartyAdults ?? 0,
+      children: setting.manualPartyChildren ?? 0,
+      infants: setting.manualPartyInfants ?? 0,
+    },
   };
 }
 
@@ -69,7 +96,9 @@ export function resolvePeople(
       setting.source === "manual"
         ? manualPeople(setting)
         : counts
-          ? fromTriple(setting.source === "guest_list" ? counts.guestList : counts.yes)
+          ? setting.source === "guest_list"
+            ? split(counts.guestList, counts.guestListParty)
+            : split(counts.yes, counts.yesParty)
           : null;
     return {
       people,
@@ -93,7 +122,7 @@ export function resolvePeople(
   // "empty": the band prefill applies as before. Absent `spouses` (old schema) is 0.
   if (list.adult + list.child + list.infant - (counts.spouses ?? 0) > 0) {
     return {
-      people: fromTriple(list),
+      people: split(list, counts.guestListParty),
       source: "guest_list",
       isDefault: true,
       writerId: null,
@@ -102,7 +131,7 @@ export function resolvePeople(
   }
   const prefill = bandPrefill(band);
   return {
-    people: prefill?.people ?? { adults: 0, children: 0, infants: 0 },
+    people: { main: prefill?.people ?? NOBODY, party: NOBODY },
     source: "manual",
     isDefault: true,
     writerId: null,
@@ -111,3 +140,6 @@ export function resolvePeople(
 }
 
 export const headCount = (p: People): number => p.adults + p.children + p.infants;
+
+/** Everyone counted: main + party. */
+export const totalHeadCount = (h: Headcount): number => headCount(h.main) + headCount(h.party);

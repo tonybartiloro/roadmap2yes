@@ -1,10 +1,17 @@
-import type { CostItem, People, PerPersonPrices } from "./types";
+import type { CostItem, Headcount, PartyPrices, People, PerPersonPrices } from "./types";
 
 export type EstimateState = "empty" | "incomplete" | "complete" | "no_people" | "unavailable";
 
 /** One factor of a calculation row: `count` people (or units) at `unitCents` each. */
 export interface LinePart {
-  readonly who: "adults" | "children" | "infants" | "units";
+  readonly who:
+    | "adults"
+    | "children"
+    | "infants"
+    | "units"
+    | "party_adults"
+    | "party_children"
+    | "party_infants";
   readonly count: number;
   readonly unitCents: number;
 }
@@ -17,15 +24,25 @@ export interface LinePart {
 export interface Line {
   readonly id: string;
   readonly name: string | null;
-  readonly kind: "price" | "per_person" | "one_off" | "per_unit";
+  readonly kind: "price" | "party" | "per_person" | "one_off" | "per_unit";
   readonly parts: readonly LinePart[];
   readonly cents: bigint;
+  /**
+   * Only on `per_person` rows, and only when someone is at the party only: the people counted
+   * ("a tutto"), so the row can say "92 persone a tutto" (D4). Absent otherwise.
+   */
+  readonly fullCount?: number;
   /** `true` for extras left out of the total ("Solo se lo vuoi"). */
   readonly optional: boolean;
 }
 
 export interface Estimate {
   readonly state: EstimateState;
+  /**
+   * Which price is missing when `state` is `incomplete` (AC14): the per-person price ("main"),
+   * the party price ("party") or both; `null` otherwise.
+   */
+  readonly missing: "main" | "party" | "both" | null;
   /** Sum of `lines` (counted rows only). 0n for `empty` and `unavailable`. */
   readonly total: bigint;
   /** Total plus the optional extras; `null` when there are none. */
@@ -49,6 +66,38 @@ const part = (who: LinePart["who"], count: number, unitCents: number): LinePart 
 });
 
 const partCents = (p: LinePart): bigint => big(p.count) * big(p.unitCents);
+
+/**
+ * Party rows ("Party · 30 adulti × € 40"): same rules as the per-person prices (empty child =
+ * adults, 0 ≠ empty). A party infant with no price is free: the row is shown (count > 0) at 0 cents.
+ */
+function partyLines(prices: PartyPrices, people: People): Line[] {
+  const rows: { id: string; part: LinePart }[] = [];
+  if (prices.adultCents !== null && people.adults > 0) {
+    rows.push({
+      id: "party-adults",
+      part: part("party_adults", people.adults, prices.adultCents),
+    });
+  }
+  const childUnit = prices.childCents ?? prices.adultCents;
+  if (childUnit !== null && people.children > 0) {
+    rows.push({ id: "party-children", part: part("party_children", people.children, childUnit) });
+  }
+  if (people.infants > 0) {
+    rows.push({
+      id: "party-infants",
+      part: part("party_infants", people.infants, prices.infantCents ?? 0),
+    });
+  }
+  return rows.map(({ id, part: p }) => ({
+    id,
+    name: null,
+    kind: "party",
+    parts: [p],
+    cents: partCents(p),
+    optional: false,
+  }));
+}
 
 function priceLines(prices: PerPersonPrices, people: People): Line[] {
   const rows: { id: string; part: LinePart }[] = [];
@@ -74,7 +123,7 @@ function priceLines(prices: PerPersonPrices, people: People): Line[] {
   }));
 }
 
-function itemLine(item: CostItem, people: People): Line {
+function itemLine(item: CostItem, people: People, partyPresent: boolean): Line {
   const base = { id: item.id, name: item.name, optional: !item.included };
   if (item.kind === "one_off") {
     return { ...base, kind: "one_off", parts: [], cents: big(item.amountCents) };
@@ -95,10 +144,12 @@ function itemLine(item: CostItem, people: People): Line {
     kind: "per_person",
     parts,
     cents: parts.reduce((a, p) => a + partCents(p), 0n),
+    // D4: only "a tutto" people count; with party people around the row says how many (AC13).
+    ...(partyPresent ? { fullCount: people.adults + people.children + people.infants } : {}),
   };
 }
 
-const NONE: Pick<Estimate, "total" | "withExtras" | "lines" | "excluded"> = {
+const NONE: Omit<Estimate, "state" | "missing"> = {
   total: 0n,
   withExtras: null,
   lines: [],
@@ -111,26 +162,37 @@ const NONE: Pick<Estimate, "total" | "withExtras" | "lines" | "excluded"> = {
  */
 export function estimate(
   prices: PerPersonPrices,
+  partyPrices: PartyPrices,
   items: readonly CostItem[],
-  people: People | null,
+  headcount: Headcount | null,
 ): Estimate {
-  const noPrices =
-    prices.adultCents === null && prices.childCents === null && prices.infantCents === null;
-  if (noPrices && items.length === 0) return { ...NONE, state: "empty" };
-  if (people === null) return { ...NONE, state: "unavailable" };
+  const noPrices = (p: PerPersonPrices) =>
+    p.adultCents === null && p.childCents === null && p.infantCents === null;
+  if (noPrices(prices) && noPrices(partyPrices) && items.length === 0) {
+    return { ...NONE, state: "empty", missing: null };
+  }
+  if (headcount === null) return { ...NONE, state: "unavailable", missing: null };
+  const { main, party } = headcount;
+  const mainCount = main.adults + main.children + main.infants;
+  const partyCount = party.adults + party.children + party.infants;
 
-  const itemLines = items.map((item) => ({ item, line: itemLine(item, people) }));
+  const itemLines = items.map((item) => ({ item, line: itemLine(item, main, partyCount > 0) }));
   const lines = [
-    ...priceLines(prices, people),
+    ...priceLines(prices, main),
+    ...partyLines(partyPrices, party),
     ...itemLines.filter((x) => x.item.included).map((x) => x.line),
   ];
   const excluded = itemLines.filter((x) => !x.item.included).map((x) => x.line);
   const total = sum(lines);
-  const headCount = people.adults + people.children + people.infants;
+  const lacksMain = mainCount > 0 && prices.adultCents === null;
+  const lacksParty = partyCount > 0 && partyPrices.adultCents === null;
+  const missing: Estimate["missing"] =
+    lacksMain && lacksParty ? "both" : lacksMain ? "main" : lacksParty ? "party" : null;
   const state: EstimateState =
-    headCount === 0 ? "no_people" : prices.adultCents === null ? "incomplete" : "complete";
+    mainCount + partyCount === 0 ? "no_people" : missing !== null ? "incomplete" : "complete";
   return {
     state,
+    missing,
     total,
     withExtras: excluded.length > 0 ? total + sum(excluded) : null,
     lines,
