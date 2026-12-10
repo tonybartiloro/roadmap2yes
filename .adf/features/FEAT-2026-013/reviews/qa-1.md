@@ -55,3 +55,7 @@ E2E `other-costs.spec.ts` mobile + desktop 54/54 (new case: the number changes u
 | QA-4 | low | T1 pgTAP `other_costs.test.sql:242` `select created_by from other_costs where name = 'Fotografo'` is not scoped to the test wedding: with `Fotografo` costs left in the local DB by the acceptance and e2e suites it returns more than one row ("more than one row returned by a subquery"), the script dies and 6 assertions do not run. Not a product defect. Fix: filter by `wedding_id` (or id). It passes on a freshly reset DB, which I did not do (designer is on the same DB); pgTAP of the other 37 files and `other_costs_budget_link.test.sql` pass | open, needs developer, then rerun after a `db:reset` |
 
 No flaky test in this run.
+
+## Rerun dopo design-1, 2026-12-10 (after 6ef80a4, 0e7ae02, bd3c43e, 5c8ba08; fresh build; DB reset by T1)
+
+E2E mobile + desktop of `other-costs.spec.ts`, `budget.spec.ts`, `a11y.spec.ts` (step A and B cases included) and `themes.spec.ts` (12-theme axe): 143 passed, 7 skipped (mobile-only passes on desktop), 0 failed, 0 flaky. Degraded other-costs cases (step A + B): 6/6. No assertion needed changing.
