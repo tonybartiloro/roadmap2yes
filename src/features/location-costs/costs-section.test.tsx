@@ -995,7 +995,7 @@ describe("CostsSection party price (AC12, AC17)", () => {
     render(<PartyHarness initial={withUnitCost(1)} partyPeople={1} />);
     expect(
       screen.getByText(
-        "Hai 1 persona solo al party. Se un costo a quantità le conta già, non contarle due volte.",
+        "Hai 1 persona solo al party. Se un costo a quantità la conta già, non contarla due volte.",
       ),
     ).toBeTruthy();
   });

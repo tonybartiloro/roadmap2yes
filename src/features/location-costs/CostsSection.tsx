@@ -277,7 +277,9 @@ export function CostsSection({
             <Info aria-hidden className="size-5" />
             <AlertDescription>
               Hai {groupThousands(String(partyPeople))} {partyPeople === 1 ? "persona" : "persone"}{" "}
-              solo al party. Se un costo a quantità le conta già, non contarle due volte.
+              solo al party. Se un costo a quantità{" "}
+              {partyPeople === 1 ? "la conta già, non contarla" : "le conta già, non contarle"} due
+              volte.
             </AlertDescription>
           </Alert>
         ) : null}
