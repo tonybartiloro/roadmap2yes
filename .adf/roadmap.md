@@ -26,8 +26,8 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-05 | Lista nozze | M | R-01 | done | FEAT-2026-009 |
 | R-06 | Sala: disposizione visuale dei tavoli, posti al tavolo, tavolo degli sposi | L | R-03 | done | FEAT-2026-010 |
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
-| R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | in-progress | FEAT-2026-012 |
-| R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | todo | |
+| R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | done | FEAT-2026-012 |
+| R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | in-progress | FEAT-2026-013 |
 | R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | S | R-01 | todo | |
 | R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | todo | |
 | R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | todo | |
