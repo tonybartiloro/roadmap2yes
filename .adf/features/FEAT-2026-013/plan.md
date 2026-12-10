@@ -71,7 +71,7 @@
    - indice unico `(other_cost_id) where other_cost_id is not null and deleted_at is null`;
    - check `num_nonnulls(location_option_id, other_cost_id) <= 1`; solo grant di insert;
    - `budget_items_guard` ricreato con `guard_row('location_option_id', 'other_cost_id')`;
-   - guardia di insert `budget_item_guard_cost` (INVOKER): costo dello stesso matrimonio, vivo e `included`, letto `for share`; altrimenti `cost_not_countable`. Un costo in categoria eliminata si può portare: la voce usa la categoria viva scelta nella conferma.
+   - guardia di insert `budget_item_guard_cost` (DEFINER con `search_path` fisso, permesso controllato per primo): costo dello stesso matrimonio, vivo e `included`, letto `for share`; altrimenti `cost_not_countable`. Un costo in categoria eliminata si può portare: la voce usa la categoria viva scelta nella conferma.
    - Il ripristino di una voce non passa dalla guardia; un'altra voce viva sullo stesso costo dà 23505.
 8. **Dominio:**
    - `budget-link.ts` aggiunge `estimateChangedCents` e `canBringCents`; `estimateChanged` e `canBring` diventano involucri identici, e `BRING_BLOCK_TEXT` della location non cambia.

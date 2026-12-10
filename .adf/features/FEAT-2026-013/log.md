@@ -90,3 +90,4 @@ Verdetto: il piano copre AC1-AC15, BR1-BR7 e D1-D11, nulla fuori dal brief. 0 bl
 - QA step A: difetti QA-1 (sonda su schema vecchio → T3) e QA-2 (aria-label della card → T5) corretti.
 - Step A chiuso — 2026-12-10: QA-1 (65e5f55) e QA-2 (41052f2) chiusi; e2e other-costs 36/36, degraded 27/27, a11y step A 2/2, acceptance 18/18, rls+grants 516/516, old-client 29/29; `adf verify` pass.
 - Prossimo: step B (T8 ∥ T9 → T10 → T11 → T12; T13 dopo T8; T14 QA).
+- Step B review code-2: 0 blocking, REV-12 should. Decisioni del coordinatore: REV-12 e REV-17 → `expectedCents` confermato dal client, il server ricalcola e rifiuta con `amount_changed` se diverso (BR4), sia per "Porta" sia per "Aggiorna il previsto"; REV-14 piano corretto (guardia DEFINER). REV-19: fuori lista file, accettati: T11 su OtherCostsPage.tsx e types.ts (cablaggio), T10 importa budget/data.ts (updateItemPlanned, nessun ciclo).

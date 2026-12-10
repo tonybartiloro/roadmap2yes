@@ -20,5 +20,5 @@ links:
   pr: ""
   brief: ""
   plan: ""
-  docs_functional: ""
-  docs_technical: ""
+  docs_functional: docs/functional/budget.md
+  docs_technical: docs/technical/modello-dati.md
