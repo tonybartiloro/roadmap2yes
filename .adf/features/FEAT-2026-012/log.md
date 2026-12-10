@@ -141,3 +141,15 @@ Coverage: every AC1-AC18 and BR1-BR10 has a task and a test; nothing out of scop
 - **S3 code built — 2026-12-10.** T7 (350cdbc, 74e4f92), T8 (0821e09, 5ed7d75, 6b6bab5, 7a59219), T9 (fe1b5e5, 20f89d2). code-3 (with a security focus): 1 blocking (old CSV header in export tests) + 1 should + 2 notes, all closed. No security finding. T15 (QA part 1) in progress.
 - **T15 QA part 1 — 2026-12-10** (d35322e). Results: acceptance 34/34; e2e party spec 9 passed (320 px + desktop); degraded 2/2 (m2 and r03); axe 1/1 with 0 findings. No app bug found. Coordinator decisions on the QA notes: QA-1 row errors keep the existing convention of no trailing period, as the other import errors do. QA-3: the "non hanno tavolo" line shows with the "Senza tavolo" filter, as the plan requires.
 - **S2 + S3 done — 2026-12-10.** verify pass (unit 2530). Part 1 (AC1-AC10) is complete. S4 started (T10).
+- **S4 done — 2026-12-10.** T18 (c93e29f), T11 (a70f4b2, 4937e44, c839211) and T10 (7d39447, fda016e). Reviews:
+  - code-4 approved with 5 notes. security-2 approved with 2 nits.
+  - Golden data unchanged since c93e29f. pgTAP 36 files / 3470 tests.
+  - Coordinator decision on REV-2: the party infant row keeps "× gratis = € 0", consistent with today's frozen infant row. design.md item 13 is aligned at the design check.
+  - REV-1 (swapped prices) and REV-4 (`incompleteText` callers, party counts in reads) are checked in S5.
+- **S5 done — 2026-12-10.** T12 (cc6af4a, bbd73df, e3992b7), T13 (c66eb98), T14 (4668017), T16 (6ce8b19), T17 (a4be416).
+  - Review code-5: 1 should and 4 notes; the should is closed.
+  - Coordinator decision: the double-counting alert is singular for 1.
+  - T16: acceptance 51/51; location-costs e2e 58/58 on mobile and desktop, no flakes; degraded passes; axe finds 0.
+  - QA-A (pre-existing, not party-specific): "Per quante persone?" closes if "Cambia" is clicked before the live total settles. It is a follow-up, out of scope.
+  - QA-B: same as the S4 REV-2 decision.
+  - Format check is not a CI gate. Prettier warnings on 2 files are left as they are.
