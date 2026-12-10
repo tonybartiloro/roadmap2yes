@@ -32,7 +32,7 @@ import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
-import { addGuestAction, updateGuestAction } from "./actions";
+import { addGuestAction, undoPartyAction, updateGuestAction } from "./actions";
 import { ChangeSeatDialog } from "./ChangeSeatDialog";
 import type { GroupView, GuestValues, GuestView, TableView } from "./data";
 import { formatConflictValue, GUEST_FIELD_LABELS } from "./field-labels";
@@ -560,7 +560,15 @@ export function GuestSheet({
       ]);
       toast(`Modifiche salvate. Le preferenze di ${name} sono state cancellate.`, {
         duration: UNDO_TOAST_MS,
-        action: { label: "Annulla", onClick: () => void undoResponse(items, name) },
+        action: {
+          label: "Annulla",
+          // One toast, one Annulla: it puts back the answer and, if the sign changed, the sign too.
+          onClick: () => {
+            void undoResponse(items, name);
+            const entry = partyUndoRef.current;
+            if (entry) void undoPartyAction({ previous: [entry] });
+          },
+        },
       });
     } else {
       savedToast();

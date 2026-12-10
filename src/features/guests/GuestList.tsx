@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
-import { countGuests } from "@/domain/guests";
+import { countGuests, partyCount } from "@/domain/guests";
 import { groupAccessibleName, type Recipient } from "@/features/rsvp/view";
 import type { GroupView, GuestView } from "./data";
 import { GroupHeader } from "./GroupHeader";
@@ -165,6 +165,7 @@ function SectionBlock({
   const summary = [categorySummary(countGuests(section.members)), rsvp?.summary]
     .filter(Boolean)
     .join(" · ");
+  const party = partyCount(section.members);
   const sendable = handlers.rsvp?.canWrite && rsvp?.recipient;
   const actions = group
     ? [
@@ -200,6 +201,7 @@ function SectionBlock({
       <GroupHeader
         name={section.name}
         summary={summary}
+        partyOnly={party}
         open={open}
         onToggle={() => handlers.onToggle(key, !open)}
         controlsId={`list-${key}`}
@@ -207,7 +209,7 @@ function SectionBlock({
         {...(rsvp?.line
           ? {
               rsvp: {
-                accessibleName: groupAccessibleName(section.name, summary, rsvp.state),
+                accessibleName: groupAccessibleName(section.name, summary, rsvp.state, party),
                 line: rsvp.line,
                 onSend: sendable && handlers.rsvp ? () => handlers.rsvp?.onSend(sendable) : null,
               },

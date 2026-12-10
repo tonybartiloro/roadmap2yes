@@ -74,7 +74,7 @@ vi.stubGlobal("matchMedia", (query: string) => ({
 
 import { toast, Toaster } from "sonner";
 import { LoadError } from "@/app/(app)/invitati/LoadError";
-import type { RsvpLink, RsvpSnapshot } from "@/features/rsvp/view";
+import { groupAccessibleName, type RsvpLink, type RsvpSnapshot } from "@/features/rsvp/view";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { GroupHeader } from "./GroupHeader";
 import { GuestsScreen, type RsvpProps } from "./GuestsScreen";
@@ -1671,6 +1671,28 @@ describe('"Viene a" (FEAT-2026-012, AC1-AC4, AC6)', () => {
         { firstName: "Luca", lastName: "Rossi", category: "adult" },
       ],
     });
+  });
+
+  it("'Senza tavolo' leaves out who is 'solo al party' and says how many", async () => {
+    screen3({
+      guests: [guest({ firstName: "Mario" }), guest({ firstName: "Gino", partyOnly: true })],
+      tables: [table3],
+    });
+    await userEvent.click(screen.getByTestId("filters-button"));
+    await userEvent.selectOptions(screen.getByLabelText("Tavolo"), "none");
+    await userEvent.click(screen.getByRole("button", { name: /Mostra 1 persona/ }));
+    expect(screen.getByText("1 persona solo al party non ha tavolo.")).toBeTruthy();
+    expect(screen.queryByText(/Gino Rossi/)).toBeNull();
+    expect(screen.getByText(/Mario Rossi/)).toBeTruthy();
+  });
+
+  it("the accessible name of a group carries the party count only when above 0", () => {
+    expect(groupAccessibleName("Famiglia Rossi", "5 persone", null)).toBe(
+      "Famiglia Rossi, 5 persone",
+    );
+    expect(groupAccessibleName("Famiglia Rossi", "5 persone", null, 3)).toBe(
+      "Famiglia Rossi, 5 persone, 3 solo al party",
+    );
   });
 
   it("the group title says how many members are 'solo al party'", () => {

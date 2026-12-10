@@ -236,10 +236,18 @@ export function GuestsScreen({
     [live, rsvpIndex],
   );
   const diet = useMemo(() => (rsvpIndex ? dietSummary(live, rsvpIndex) : null), [live, rsvpIndex]);
-  const filtered = useMemo(
+  const matching = useMemo(
     () => filterGuests(live, effective, { groups, tables, ...(lookup ? { rsvp: lookup } : {}) }),
     [live, effective, groups, tables, lookup],
   );
+  // "Senza tavolo" never lists who comes only to the party (they have no table by rule): a line
+  // says how many are left out (AC6).
+  const noTable = effective.tableId === "none";
+  const filtered = useMemo(
+    () => (noTable ? matching.filter((g) => g.partyOnly !== true) : matching),
+    [matching, noTable],
+  );
+  const partyNoTable = noTable ? matching.length - filtered.length : 0;
   // The queue's order and first names: built once while the queue is open, never per render.
   const queueOpen = sheet?.kind === "queue";
   const queue = useMemo(() => {
@@ -731,6 +739,13 @@ export function GuestsScreen({
                 returnFocus={filtersButton}
               />
 
+              {partyNoTable > 0 ? (
+                <p className="text-muted-foreground text-base" data-testid="party-no-table">
+                  {partyNoTable === 1
+                    ? "1 persona solo al party non ha tavolo."
+                    : `${partyNoTable} persone solo al party non hanno tavolo.`}
+                </p>
+              ) : null}
               {filtered.length === 0 && visible.party === "party" && partyCount(live) === 0 ? (
                 <EmptyState
                   title="Nessuno viene solo al party."
@@ -1003,6 +1018,7 @@ export function GuestsScreen({
           names={names}
           groups={groups}
           guests={live}
+          partyReady={partyReady}
           onStale={stale}
         />
       ) : null}
