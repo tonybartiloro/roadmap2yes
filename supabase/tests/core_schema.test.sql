@@ -111,7 +111,7 @@ select is(
     'guest_tables.capacity', 'guest_tables.deleted_at', 'guest_tables.name', 'guest_tables.pos_x',
     'guest_tables.pos_y', 'guest_tables.seat_witnesses', 'guest_tables.shape',
     'guests.category', 'guests.deleted_at', 'guests.email', 'guests.first_name', 'guests.group_id',
-    'guests.last_name', 'guests.notes', 'guests.phone', 'guests.seat', 'guests.side', 'guests.table_id',
+    'guests.last_name', 'guests.notes', 'guests.party_only', 'guests.phone', 'guests.seat', 'guests.side', 'guests.table_id',
     'guests.witness',  -- FEAT-2026-010 M2; `guests.spouse` and `guest_tables.spouses` are NOT granted
     'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
     'location_estimates.source',
@@ -150,7 +150,7 @@ select is(
     'guest_tables.capacity', 'guest_tables.name', 'guest_tables.pos_x', 'guest_tables.pos_y',
     'guest_tables.shape', 'guest_tables.wedding_id',
     'guests.category', 'guests.email', 'guests.first_name', 'guests.group_id', 'guests.last_name',
-    'guests.notes', 'guests.phone', 'guests.side', 'guests.table_id', 'guests.wedding_id',
+    'guests.notes', 'guests.party_only', 'guests.phone', 'guests.side', 'guests.table_id', 'guests.wedding_id',
     'guests.witness',  -- FEAT-2026-010 M2; `guests.spouse` is NOT insertable
     'location_estimates.manual_adults', 'location_estimates.manual_children', 'location_estimates.manual_infants',
     'location_estimates.source', 'location_estimates.wedding_id',

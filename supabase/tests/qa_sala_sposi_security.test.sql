@@ -329,7 +329,7 @@ select ok(exists (select 1 from public.audit_log where table_name = 'guests' and
 select ok(exists (select 1 from public.audit_log where table_name = 'guest_tables' and row_id = :'ta' and new_data ->> 'pos_x' = '10' and new_data ->> 'shape' = 'rect_v'), 'AC27: position and shape are audited');
 select ok(exists (select 1 from public.audit_log where table_name = 'guest_tables' and row_id = :'p1' and new_data ->> 'seat_witnesses' = 'true'), 'AC27: seat_witnesses is audited');
 select is((select array_agg(k order by k) from (select distinct jsonb_object_keys(new_data) k from public.audit_log where table_name = 'guests') s),
-  array['category', 'created_at', 'created_by', 'deleted_at', 'deleted_by', 'group_id', 'id', 'import_batch_id', 'seat', 'side', 'spouse',
+  array['category', 'created_at', 'created_by', 'deleted_at', 'deleted_by', 'group_id', 'id', 'import_batch_id', 'party_only', 'seat', 'side', 'spouse',
         'table_id', 'updated_at', 'updated_by', 'version', 'wedding_id', 'witness']::text[],
   'AC27: the keys of the guests audit rows are exactly the structural allowlist (no name, note, phone, email)');
 select is((select array_agg(k order by k) from (select distinct jsonb_object_keys(new_data) k from public.audit_log where table_name = 'guest_tables') s),
