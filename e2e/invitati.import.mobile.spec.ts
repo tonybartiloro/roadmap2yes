@@ -65,7 +65,7 @@ async function axeSettled(page: Page) {
   return axeFindings(page);
 }
 
-const HEADER = "nome;cognome;tipo;lato;gruppo;telefono;email;note";
+const HEADER = "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito";
 const MIXED = [
   HEADER,
   "Anna;Nuova;adulto;Tito;Famiglia Esempio;+39 000 000201;anna.nuova@example.test;Vegetariana",

@@ -184,7 +184,7 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       )
       .toBe(0);
   const mixed = [
-    "nome;cognome;tipo;lato;gruppo;telefono;email;note",
+    "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito",
     "Dora;Nuova;adulto;Tito;Gruppo Nuovo;;;",
     "anna;esempio;;;;;;",
     ";Senzanome;;;;;;",
