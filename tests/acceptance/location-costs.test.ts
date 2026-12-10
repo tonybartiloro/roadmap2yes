@@ -13,6 +13,11 @@ import {
 } from "../support/supabase";
 import { catalogFromOpenApi, fetchOpenApi } from "./support/matrix";
 import { sql } from "./support/sql";
+import { costItemsFromJson } from "@/domain/location-costs";
+import { countPeople } from "@/domain/guests";
+import { loadGuests, type Db as GuestsDb } from "@/features/guests/data";
+import { computeEstimate, loadEstimateContext, setEstimate, type Db as CostsDb } from "@/features/location-costs/data";
+import { presenceCounts, type RsvpIndex, type RsvpIndexEntry } from "@/features/rsvp/summary";
 
 /**
  * QA T11 (FEAT-2026-006, QA-5 and QA-7): the location costs and the Budget link over PostgREST, with
@@ -703,5 +708,137 @@ describe("R-08 payloads on the per_unit schema (FEAT-2026-007 T6, BR2)", () => {
         ["amountCents", "childAmountCents", "id", "included", "kind", "name"],
       );
     }
+  });
+});
+
+/**
+ * QA T16 (FEAT-2026-012 BR10, AC11, AC13, AC14, AC18): the counts of the estimate (main + party) agree
+ * with Invitati and Presenze, and the estimate with distinct main and party prices is what the brief says,
+ * from the real database, the real RPC and the app's own reads. One wedding: 2 spouses + 7 people, among
+ * them a party person who answers No, a deleted party person and an infant at the party.
+ */
+describe("party counts and the estimate with two prices (BR10, AC11, AC13, AC14)", () => {
+  let x: World;
+  let guestsOf: (name: string) => string;
+  beforeAll(async () => {
+    x = await world();
+    const svc = serviceClient();
+    const mk = (first: string, category: string, extra: { party_only?: boolean; deleted_at?: string } = {}) => ({
+      wedding_id: x.w.weddingId, first_name: first, last_name: "Prova", category, party_only: false, deleted_at: null as string | null, ...extra,
+    });
+    const inserted = await svc
+      .from("guests")
+      .insert([
+        mk("Tutta", "adult"),
+        mk("Festa", "adult", { party_only: true }),
+        mk("Piccolo", "child"),
+        mk("Neonata", "infant", { party_only: true }),
+        mk("Rifiuta", "adult", { party_only: true }),
+        mk("Attesa", "adult"),
+        mk("Cancellata", "adult", { party_only: true, deleted_at: new Date().toISOString() }),
+      ])
+      .select("id,first_name");
+    if (inserted.error) throw new Error(`guests: ${inserted.error.message}`);
+    guestsOf = (name) => inserted.data.find((g) => g.first_name === name)!.id;
+    for (const [status, names] of [["yes", ["Tutta", "Festa", "Piccolo", "Neonata"]], ["no", ["Rifiuta"]]] as const) {
+      const r = await x.w.founderClient.rpc("rsvp_mark_presence", { p_ids: names.map(guestsOf), p_status: status });
+      if (r.error) throw new Error(`mark ${status}: ${r.error.message}`);
+    }
+  }, 60_000);
+
+  const costsDb = () => x.w.founderClient as unknown as CostsDb;
+
+  it("the RPC (main + party), Invitati and Presenze say the same, with a No, a deleted party person and an infant", async () => {
+    const counts = await x.w.founderClient.rpc("location_estimate_counts");
+    expect(counts.error).toBeNull();
+    const c = counts.data as Record<string, { adult: number; child: number; infant: number }>;
+    // the old keys still count everybody (spouses included); the party keys are subsets
+    expect(c["guestList"]).toEqual({ adult: 6, child: 1, infant: 1 });
+    expect(c["yes"]).toEqual({ adult: 4, child: 1, infant: 1 });
+    expect(c["guestListParty"]).toEqual({ adult: 2, child: 0, infant: 1 }); // Festa, Rifiuta (No still on the list), Neonata
+    expect(c["yesParty"]).toEqual({ adult: 1, child: 0, infant: 1 }); // the No and the deleted one are out
+
+    const snapshot = await loadGuests(x.w.founderClient as unknown as GuestsDb);
+    const live = snapshot.guests.filter((g) => !g.deletedAt);
+    const responses = (await serviceClient().from("rsvp_responses").select("id,status").eq("wedding_id", x.w.weddingId)).data ?? [];
+    const index: RsvpIndex = new Map(
+      live.map((g) => [
+        g.id,
+        { presence: (responses.find((r) => r.id === g.id)?.status ?? "pending") as RsvpIndexEntry["presence"], diet: [], dietNote: null, link: "none" as const },
+      ]),
+    );
+    const invitati = countPeople(snapshot.guests);
+    const presenze = presenceCounts(live, index);
+    const sum = (t: { adult: number; child: number; infant: number }) => t.adult + t.child + t.infant;
+    expect(sum(c["guestList"]!)).toBe(invitati.total);
+    expect(sum(c["guestListParty"]!)).toBe(invitati.partyOnly);
+    expect(sum(c["yes"]!)).toBe(presenze.yes);
+    expect(sum(c["yesParty"]!)).toBe(presenze.yesParty);
+    expect(presenze.yes - presenze.yesParty).toBe(presenze.seats);
+    expect(presenze).toMatchObject({ yesAdults: c["yes"]!.adult, yesChildren: c["yes"]!.child, yesInfants: c["yes"]!.infant });
+  });
+
+  it("the estimate with distinct main and party prices, for the list and for the Sì, exact to the cent", async () => {
+    const option = await addOption(x, "Due prezzi", {
+      price_adult_cents: 9000,
+      price_child_cents: 5000,
+      party_price_adult_cents: 4000,
+      party_price_child_cents: null,
+      party_price_infant_cents: null,
+    });
+    const row = (await serviceClient().from("decision_options").select("price_adult_cents,price_child_cents,price_infant_cents,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,cost_items").eq("id", option).single()).data!;
+    const prices = { adultCents: row.price_adult_cents, childCents: row.price_child_cents, infantCents: row.price_infant_cents };
+    const party = { adultCents: row.party_price_adult_cents, childCents: row.party_price_child_cents, infantCents: row.party_price_infant_cents };
+    expect(party).toEqual({ adultCents: 4000, childCents: null, infantCents: null });
+    const items = costItemsFromJson(row.cost_items); // Open bar 10 adult, 5 child, per person: counted on "Tutto" only (D4)
+    const run = async () => computeEstimate(prices, items, await loadEstimateContext(costsDb(), x.w.weddingId), party);
+
+    expect((await setEstimate(costsDb(), { weddingId: x.w.weddingId, source: "guest_list" })).ok).toBe(true);
+    const list = await run();
+    // main: 4 adults (2 spouses, Tutta, Attesa) and 1 child; party: 2 adults, 1 infant (free)
+    expect(list.state).toBe("complete");
+    expect(list.total).toBe(4n * 9000n + 5000n + 2n * 4000n + (4n * 1000n + 500n));
+    expect(list.total).toBe(53_500n);
+    expect(list.lines.reduce((s, l) => s + l.cents, 0n)).toBe(list.total);
+    expect(list.lines.some((l) => l.kind === "party")).toBe(true);
+
+    expect((await setEstimate(costsDb(), { weddingId: x.w.weddingId, source: "rsvp_yes" })).ok).toBe(true);
+    const yes = await run();
+    // main: 3 adults and 1 child; party: 1 adult (the No and the deleted are out), 1 infant
+    expect(yes.total).toBe(3n * 9000n + 5000n + 4000n + (3n * 1000n + 500n));
+    expect(yes.total).toBe(39_500n);
+  });
+
+  it("manual numbers with party numbers: saved in their own columns, never touched by another source", async () => {
+    expect(
+      (await setEstimate(costsDb(), {
+        weddingId: x.w.weddingId,
+        source: "manual",
+        manual: { adults: 10, children: 0, infants: 0 },
+        manualParty: { adults: 5, children: 2, infants: 1 },
+      })).ok,
+    ).toBe(true);
+    const ctx = await loadEstimateContext(costsDb(), x.w.weddingId);
+    expect(ctx.partyReady).toBe(true);
+    expect(ctx.setting).toMatchObject({ source: "manual", manualAdults: 10, manualPartyAdults: 5, manualPartyChildren: 2, manualPartyInfants: 1 });
+    const stored = (await serviceClient().from("decision_options").select("id").eq("wedding_id", x.w.weddingId).eq("title", "Due prezzi").single()).data!;
+    const o = (await serviceClient().from("decision_options").select("*").eq("id", stored.id).single()).data!;
+    const prices = { adultCents: o.price_adult_cents, childCents: o.price_child_cents, infantCents: o.price_infant_cents };
+    // party child empty = like the adults (4000); party infant empty = free
+    const est = computeEstimate(prices, costItemsFromJson(o.cost_items), ctx, { adultCents: 4000, childCents: null, infantCents: null });
+    expect(est.total).toBe(10n * 9000n + 7n * 4000n + 10n * 1000n);
+    // another source keeps both sets of manual numbers (BR5)
+    expect((await setEstimate(costsDb(), { weddingId: x.w.weddingId, source: "guest_list" })).ok).toBe(true);
+    const again = (await serviceClient().from("location_estimates").select("manual_adults,manual_party_adults,manual_party_children,manual_party_infants").eq("wedding_id", x.w.weddingId).single()).data;
+    expect(again).toEqual({ manual_adults: 10, manual_party_adults: 5, manual_party_children: 2, manual_party_infants: 1 });
+  });
+
+  it("people at the party and no party price: Incompleta (party); both missing: one message; nobody: no_people", async () => {
+    const noParty = { adultCents: null, childCents: null, infantCents: null };
+    const ctx = await loadEstimateContext(costsDb(), x.w.weddingId); // source guest_list again
+    const main = { adultCents: 9000, childCents: null, infantCents: null };
+    expect(computeEstimate(main, [], ctx, noParty)).toMatchObject({ state: "incomplete", missing: "party" });
+    expect(computeEstimate(noParty, [], ctx, { adultCents: 4000, childCents: null, infantCents: null })).toMatchObject({ state: "incomplete", missing: "main" });
+    expect(computeEstimate(noParty, costItemsFromJson(COST_ITEMS), ctx, noParty)).toMatchObject({ state: "incomplete", missing: "both" });
   });
 });

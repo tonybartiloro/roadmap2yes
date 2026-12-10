@@ -95,11 +95,12 @@ test.describe("insert prices and costs (AC1, AC2, AC4-AC6)", () => {
     await expect(sheet.getByLabel(/Costo indicativo/)).toHaveCount(0); // the old field is gone
 
     // AC1: three optional prices, hints under the empty ones
-    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(1);
-    await expect(sheet.getByText("Vuoto: gratis")).toHaveCount(1);
+    // (FEAT-2026-012: "Prezzo party a persona" follows with its own two hints, so each shows twice)
+    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(2);
+    await expect(sheet.getByText("Vuoto: gratis")).toHaveCount(2);
     await sheet.getByLabel("Adulti", { exact: true }).fill("95");
     await sheet.getByLabel("Bambini", { exact: true }).fill("45");
-    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(0);
+    await expect(sheet.getByText("Vuoto: come gli adulti")).toHaveCount(1); // only the party price's is left
     await expect(
       sheet.getByText("Nessun altro costo. Aggiungi affitto sala, open bar…"),
     ).toBeVisible();
@@ -320,13 +321,14 @@ test.describe("Per quante persone? (AC3, AC8)", () => {
     );
     await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
     await expect(dialog.getByText("Quante persone pensi di invitare?")).toBeVisible();
-    const adults = dialog.getByRole("textbox", { name: "Adulti" });
+    // with the party columns the fields have full names ("Adulti, tutto"): exact names, FEAT-2026-012 T13
+    const adults = dialog.getByRole("textbox", { name: "Adulti, tutto", exact: true });
     await adults.fill("100000"); // refused: 0-9999
     await dialog.getByRole("button", { name: "Salva" }).click();
     await expect(dialog.getByText("Scrivi un numero da 0 a 9999")).toBeVisible();
     await adults.fill("100");
-    await dialog.getByRole("textbox", { name: "Bambini" }).fill("0");
-    await dialog.getByRole("textbox", { name: "Neonati" }).fill("0");
+    await dialog.getByRole("textbox", { name: "Bambini, tutto", exact: true }).fill("0");
+    await dialog.getByRole("textbox", { name: "Neonati, tutto", exact: true }).fill("0");
     await dialog.getByRole("button", { name: "Salva" }).click();
     await expect(dialog).toHaveCount(0);
 
@@ -1245,5 +1247,370 @@ test.describe("big totals (BR2, AC10)", () => {
       await row.scrollIntoViewIfNeeded();
       expect(await noOverflow(page), "a per_unit row").toBeLessThanOrEqual(0);
     }
+  });
+});
+
+/**
+ * QA T16 (FEAT-2026-012, AC11-AC17, BR6): the people who come only to the party, in the estimates. People are
+ * marked with the same RPC as the bulk action "Viene a" (the UI for marking is T15's e2e). Numbers: 12 seeded
+ * guests + 2 spouses = 13 adults and 1 child; 4 adults at the party leave 9 adults + 1 child "a tutto".
+ */
+const PARTY_ROSA = "€ 1.115"; // 9 × 90 + 1 × 50 + 4 × 40 + Open bar (9 × 10 + 1 × 5)
+const PEOPLE_PARTY = "per 10 persone + 4 solo al party";
+
+async function markParty(w: SeededWedding, ids: string[]) {
+  const done = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: ids, p_op: "party_on" } as never);
+  if (done.error) throw new Error(`seed: party: ${done.error.message}`);
+}
+
+async function setPartyPrices(
+  w: SeededWedding,
+  optionId: string,
+  prices: { adult: number | null; child?: number | null; infant?: number | null },
+) {
+  const r = await w.wedding.founderClient
+    .from("decision_options")
+    .update({
+      party_price_adult_cents: prices.adult,
+      party_price_child_cents: prices.child ?? null,
+      party_price_infant_cents: prices.infant ?? null,
+    })
+    .eq("id", optionId);
+  if (r.error) throw new Error(`seed: party prices: ${r.error.message}`);
+}
+
+/** Villa Rosa for a wedding with 4 of 12 guests at the party: prices 90 / 50, Open bar 10 / 5. */
+async function seedPartyRosa(w: SeededWedding, partyPrice: number | null = 4000, extra: SeedCostItem[] = []) {
+  const guests = await seedGuests(w, 12);
+  await markParty(w, guests.ids.slice(0, 4));
+  await setEstimateNumber(w, { source: "guest_list" });
+  const id = await addLocation(w, "Villa Rosa", {
+    prices: { adult: 9000, child: 5000 },
+    costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 }, ...extra],
+  });
+  if (partyPrice !== null) await setPartyPrices(w, id, { adult: partyPrice });
+  return { id, guests };
+}
+
+test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () => {
+  test("Per quante persone?: the sources say '+ N solo al party', manual has two fieldsets with full names and 0-9999", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const { guests } = await seedPartyRosa(w);
+    await page.goto("/scelte/location");
+    await expect(card(page, "Villa Rosa")).toContainText(PEOPLE_PARTY);
+    await card(page, "Villa Rosa").getByRole("button", { name: /^Cambia/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
+    await expect(dialog.getByTestId("source-guest_list")).toContainText(
+      "La lista invitati (per 10 persone + 4 solo al party)",
+    );
+    // the Sì are the 2 spouses only: with nobody at the party the detail reads as it always did
+    await expect(dialog.getByTestId("source-rsvp_yes")).toContainText(
+      `Chi ha detto sì (${SPOUSES} adulti, 0 bambini, 0 neonati)`,
+    );
+    await expect(dialog.getByTestId("source-rsvp_yes")).not.toContainText("solo al party");
+
+    await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
+    const main = dialog.getByRole("group", { name: "Tutto", exact: true });
+    const party = dialog.getByRole("group", { name: "Solo al party", exact: true });
+    await expect(party.getByText("Lascia vuoto se non ci sono.")).toBeVisible();
+    for (const name of ["Adulti", "Bambini", "Neonati"]) {
+      await expect(main.getByRole("textbox", { name: `${name}, tutto`, exact: true })).toHaveAttribute("inputmode", "numeric");
+      await expect(party.getByRole("textbox", { name: `${name}, solo al party`, exact: true })).toHaveAttribute("inputmode", "numeric");
+    }
+    await main.getByRole("textbox", { name: "Adulti, tutto", exact: true }).fill("10");
+    await party.getByRole("textbox", { name: "Adulti, solo al party", exact: true }).fill("10000"); // refused: 0-9999
+    await dialog.getByRole("button", { name: "Salva" }).click();
+    await expect(dialog.getByText("Scrivi un numero da 0 a 9999")).toBeVisible();
+    await party.getByRole("textbox", { name: "Adulti, solo al party", exact: true }).fill("30");
+    await party.getByRole("textbox", { name: "Bambini, solo al party", exact: true }).fill("5");
+    await party.getByRole("textbox", { name: "Neonati, solo al party", exact: true }).fill("2");
+    await dialog.getByRole("button", { name: "Salva" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("Ora le stime usano 10 persone + 37 solo al party.")).toBeVisible();
+    await expect(card(page, "Villa Rosa")).toContainText("per 10 persone + 37 solo al party", { timeout: 10_000 });
+
+    const row = await serviceClient()
+      .from("location_estimates")
+      .select("source,manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants")
+      .eq("wedding_id", w.weddingId)
+      .single();
+    expect(row.data).toEqual({
+      source: "manual", manual_adults: 10, manual_children: 0, manual_infants: 0,
+      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+    });
+    // another source keeps both sets of manual numbers (BR5) and the guests are untouched
+    await card(page, "Villa Rosa").getByRole("button", { name: /^Cambia/ }).click();
+    const again = page.getByRole("dialog", { name: "Per quante persone?" });
+    await again.getByRole("radio", { name: /La lista invitati/ }).click();
+    await again.getByRole("button", { name: "Salva" }).click();
+    await expect(card(page, "Villa Rosa")).toContainText(PEOPLE_PARTY, { timeout: 10_000 });
+    const kept = await serviceClient().from("location_estimates").select("manual_party_adults,manual_adults").eq("wedding_id", w.weddingId).single();
+    expect(kept.data).toEqual({ manual_party_adults: 30, manual_adults: 10 });
+    expect(guests.ids).toHaveLength(12);
+  });
+
+  test("the party price in the sheet: missing notice, hints, live total, the lines, one Salva, then the card", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const { id } = await seedPartyRosa(w, null);
+    await page.goto("/scelte/location");
+    await expect(card(page, "Villa Rosa")).toContainText("Incompleta: manca il prezzo party");
+    const sheet = await openEdit(page, "Villa Rosa");
+    const group = sheet.getByRole("group", { name: "Prezzo party a persona" });
+    await expect(group.getByText("0 se il party non costa; vuoto se non lo so.")).toBeVisible();
+    // the three labels are distinct from the main prices (exact names: "Adulti" is a substring of both)
+    for (const name of ["Prezzo party, adulti", "Prezzo party, bambini", "Prezzo party, neonati"]) {
+      await expect(sheet.getByLabel(name, { exact: true })).toBeVisible();
+    }
+    await expect(group.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toBeVisible();
+    await expect(group.getByText("Vuoto: come gli adulti")).toBeVisible();
+    await expect(group.getByText("Vuoto: gratis")).toBeVisible();
+    await expect(sheet.getByTestId("live-total")).toContainText("Incompleta: manca il prezzo party", { timeout: 10_000 });
+
+    // the type "A persona" says who it counts
+    await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
+    const added = costRows(sheet).last();
+    await added.getByRole("radio", { name: "A persona" }).click();
+    await expect(added.getByText(/Conta solo chi viene a tutto\./)).toBeVisible();
+    await added.getByRole("button", { name: /Elimina/ }).click();
+
+    await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("40");
+    await expect(group.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toHaveCount(0);
+    const live = sheet.getByTestId("live-total");
+    await expect(live).toContainText(`Totale stimato ${PARTY_ROSA}`, { timeout: 10_000 });
+    await expect(live).toContainText(PEOPLE_PARTY);
+    const view = sheet.getByTestId("total-view");
+    await view.getByText("Mostra il calcolo").click();
+    for (const line of [
+      "9 adulti × € 90 = € 810",
+      "1 bambino × € 50 = € 50",
+      "Party · 4 adulti × € 40 = € 160",
+      "Open bar · 10 persone a tutto: 9 adulti × € 10 + 1 bambino × € 5 = € 95",
+    ]) {
+      await expect(view.getByText(line, { exact: true })).toBeVisible();
+    }
+    // 0 is not empty: a free party is a price (and the empty one stays "non lo so")
+    await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("0");
+    await expect(live).toContainText("Totale stimato € 955", { timeout: 10_000 });
+    await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("40");
+    await expect(live).toContainText(`Totale stimato ${PARTY_ROSA}`, { timeout: 10_000 });
+
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const rosa = card(page, "Villa Rosa");
+    await expect(rosa).toContainText(PARTY_ROSA);
+    await expect(rosa).toContainText(PEOPLE_PARTY);
+    await rosa.getByText("Mostra il calcolo").click();
+    await expect(rosa.getByText("Party · 4 adulti × € 40 = € 160", { exact: true })).toBeVisible();
+    const saved = await serviceClient()
+      .from("decision_options")
+      .select("party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents")
+      .eq("id", id)
+      .single();
+    expect(saved.data).toEqual({
+      party_price_adult_cents: 4000, party_price_child_cents: null, party_price_infant_cents: null, price_adult_cents: 9000,
+    });
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("manual numbers with party children and infants: every row, 'gratis', and the three Incompleta messages", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const id = await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9000 },
+      costItems: [{ name: "Affitto sala", kind: "one_off", amountCents: 200_000 }],
+    });
+    const db = w.wedding.founderClient;
+    const set = await db.from("location_estimates").insert({
+      wedding_id: w.weddingId, source: "manual", manual_adults: 10, manual_children: 0, manual_infants: 0,
+      manual_party_adults: 5, manual_party_children: 2, manual_party_infants: 3,
+    });
+    expect(set.error).toBeNull();
+    await page.goto("/scelte/location");
+    const rosa = card(page, "Villa Rosa");
+    // only the main price: the party is missing
+    await expect(rosa).toContainText("Incompleta: manca il prezzo party");
+    await setPartyPrices(w, id, { adult: 4000, child: 2000 }); // infant empty = free
+    await page.reload();
+    await rosa.getByText("Mostra il calcolo").click();
+    for (const line of [
+      "10 adulti × € 90 = € 900",
+      "Party · 5 adulti × € 40 = € 200",
+      "Party · 2 bambini × € 20 = € 40",
+      "Affitto sala · una volta sola · € 2.000",
+    ]) {
+      await expect(rosa.getByText(line, { exact: true })).toBeVisible();
+    }
+    // the free infants keep their row (count > 0); the app writes it as every row, with its total
+    await expect(rosa.getByText("Party · 3 neonati × gratis = € 0", { exact: true })).toBeVisible();
+    await expect(rosa).toContainText("€ 3.140"); // the rows add up: 900 + 200 + 40 + 0 + 2.000
+    await expect(rosa).toContainText("per 10 persone + 10 solo al party");
+
+    // the three states of the total
+    await setPartyPrices(w, id, { adult: null });
+    await page.reload();
+    await expect(card(page, "Villa Rosa")).toContainText("Incompleta: manca il prezzo party");
+    await db.from("decision_options").update({ price_adult_cents: null }).eq("id", id);
+    await page.reload();
+    await expect(card(page, "Villa Rosa")).toContainText("Incompleta: mancano il prezzo a persona e il prezzo party");
+    await setPartyPrices(w, id, { adult: 4000 });
+    await page.reload();
+    await expect(card(page, "Villa Rosa")).toContainText("Incompleta: manca il prezzo a persona");
+    // nobody in either part: the costs that do not depend on the number still count
+    await db.from("location_estimates").update({
+      manual_adults: 0, manual_party_adults: 0, manual_party_children: 0, manual_party_infants: 0,
+    }).eq("wedding_id", w.weddingId);
+    await page.reload();
+    await expect(card(page, "Villa Rosa")).toContainText("Nessuna persona nel numero scelto");
+  });
+
+  test("the double-counting notice: one per sheet, only with party people and an 'A quantità' cost, never blocking", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedPartyRosa(w);
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    const notice = sheet.getByTestId("party-double-count");
+    await expect(notice).toHaveCount(0); // no "A quantità" cost yet
+    for (const n of [1, 2]) {
+      await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
+      const row = costRows(sheet).last();
+      await row.getByLabel("Nome").fill(`Ospiti al party ${n}`);
+      await row.getByRole("radio", { name: "A quantità" }).click();
+      await row.getByLabel("Quantità", { exact: true }).fill("4");
+      await row.getByLabel("Prezzo unitario").fill("40");
+    }
+    await expect(notice).toHaveCount(1); // two such costs, one notice
+    await expect(notice).toHaveText("Hai 4 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.");
+    // informational: Salva is not blocked and no cost changes by itself
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const saved = await serviceClient().from("decision_options").select("cost_items").eq("wedding_id", w.weddingId).single();
+    expect(saved.data!.cost_items).toHaveLength(3);
+  });
+
+  test("with nobody at the party everything reads as today: no party words, no notice, no false 'stima cambiata' (BR6)", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedGuests(w, 12);
+    await setEstimateNumber(w, { source: "guest_list" });
+    const id = await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9000, child: 5000 },
+      costItems: [
+        { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+        { name: "Ospiti al party", kind: "per_unit", amountCents: 4000, quantity: 4 },
+      ],
+    });
+    await page.goto("/scelte/location");
+    const rosa = card(page, "Villa Rosa");
+    // 13 adults, 1 child: 13 × 90 + 50 + (130 + 5) + 160 = 1.515
+    await expect(rosa).toContainText("€ 1.515");
+    await expect(rosa).toContainText("per 14 persone");
+    await expect(rosa).not.toContainText("solo al party");
+    await rosa.getByText("Mostra il calcolo").click();
+    await expect(rosa.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true })).toBeVisible();
+    await expect(rosa).not.toContainText("a tutto");
+    const sheet = await openEdit(page, "Villa Rosa");
+    await expect(sheet.getByTestId("party-double-count")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // Porta nel Budget, then a party price appears: still the same figure, no notice
+    await chooseInUi(page, "Villa Rosa");
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-amount")).toHaveText("Previsto € 1.515 · per 14 persone");
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(rosa.getByTestId("budget-link")).toContainText("È nel Budget: € 1.515 previsti");
+    await setPartyPrices(w, id, { adult: 4000 });
+    await page.reload();
+    await expect(rosa.getByTestId("budget-link")).toContainText("È nel Budget: € 1.515 previsti");
+    await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
+  });
+});
+
+test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
+  test("Costi a confronto and Confronta 2 show the party price, the totals and the groups follow the states", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    await seedPartyRosa(w);
+    await addLocation(w, "Castello Alto", { prices: { adult: 12000 } }); // main price, no party price
+    await addLocation(w, "Casale Verde", { costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }] });
+    await page.goto("/scelte/location");
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await expect(compare).toContainText(PEOPLE_PARTY);
+    const order = await compare.locator("h2, h3, li > div > a").allInnerTexts();
+    // the complete one first, then the group "Incompleta" (the order inside it is not part of the rule)
+    expect(order.slice(0, 3)).toEqual(["Dal più economico", "Villa Rosa", "Incompleta"]);
+    expect([...order.slice(3)].sort()).toEqual(["Casale Verde", "Castello Alto"]);
+    const rosa = compare.locator("li").filter({ hasText: "Villa Rosa" });
+    await expect(rosa).toContainText(PARTY_ROSA);
+    await expect(rosa).toContainText("Prezzo adulti € 90 · Prezzo party € 40");
+    await expect(compare.locator("li").filter({ hasText: "Castello Alto" })).toContainText("Manca il prezzo party");
+    await expect(compare.locator("li").filter({ hasText: "Casale Verde" })).toContainText(/Mancano il prezzo a persona e il prezzo party/);
+
+    await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+    await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+    await page.getByRole("button", { name: "Confronta 2" }).click();
+    const table = page.getByTestId("compare");
+    const line = (label: string) =>
+      table.locator("tr").filter({ has: page.locator("th[scope=row]", { hasText: new RegExp(`^${label}$`) }) });
+    await expect(line("Prezzo party")).toContainText("Adulti € 40 · Bambini come gli adulti · Neonati gratis");
+    await expect(line("Prezzo party")).toContainText("—"); // Castello Alto: no party price
+    await expect(line("Prezzo adulti")).toContainText("€ 90");
+    await expect(line("Totale stimato")).toContainText(PARTY_ROSA);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("Porta nel Budget proposes the party total; a new sign, a party price and the party numbers each say 'stima cambiata'", async ({
+    page,
+  }) => {
+    const w = await fresh(page);
+    const { id, guests } = await seedPartyRosa(w);
+    await page.goto("/scelte/location");
+    await chooseInUi(page, "Villa Rosa");
+    const rosa = card(page, "Villa Rosa");
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(`Previsto ${PARTY_ROSA} · ${PEOPLE_PARTY}`);
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(rosa.getByTestId("budget-link")).toContainText(`È nel Budget: ${PARTY_ROSA} previsti`);
+    expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(111_500);
+    await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
+
+    // 1. one more person is marked "solo al party": 8 adults + 1 child "a tutto", 5 at the party
+    await markParty(w, [guests.ids[4]!]);
+    await page.reload();
+    await expect(rosa.getByTestId("estimate-changed")).toContainText(
+      `La stima della location è cambiata: € 1.055 (nel Budget ${PARTY_ROSA})`,
+    );
+    // 2. the party price changes (5 at the party × € 50)
+    await setPartyPrices(w, id, { adult: 5000 });
+    await page.reload();
+    await expect(rosa.getByTestId("estimate-changed")).toContainText(
+      `La stima della location è cambiata: € 1.105 (nel Budget ${PARTY_ROSA})`,
+    );
+    // 3. the number is written by hand, with party numbers
+    const manual = await w.wedding.founderClient
+      .from("location_estimates")
+      .update({ source: "manual", manual_adults: 9, manual_children: 1, manual_infants: 0, manual_party_adults: 4, manual_party_children: 0, manual_party_infants: 0 })
+      .eq("wedding_id", w.weddingId);
+    expect(manual.error).toBeNull();
+    await page.reload();
+    // 9 × 90 + 50 + 4 × 50 + (90 + 5) = 1.155 only if the party numbers count: 810 + 50 + 200 + 95
+    await expect(rosa.getByTestId("estimate-changed")).toContainText(
+      `La stima della location è cambiata: € 1.155 (nel Budget ${PARTY_ROSA})`,
+    );
+    // nothing was written by itself, and Aggiorna il previsto asks first
+    expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(111_500);
+    await rosa.getByTestId("estimate-changed").getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toContainText(
+      `Il previsto passa da ${PARTY_ROSA} a € 1.155?`,
+    );
   });
 });

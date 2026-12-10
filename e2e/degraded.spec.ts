@@ -870,3 +870,186 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-012 T16 (QA-2, AC18): the NEW code with the party migration applied (`guests.party_only` is there) but NOT the
+ * party-prices one (`decision_options.party_price_*`, `location_estimates.manual_party_*`, the party keys of
+ * `location_estimate_counts`). A small proxy refuses every read and write that names those columns (42703 / PGRST204)
+ * and strips them from answers. Expected: the party price controls, the party fieldset, the notice and the party rows
+ * are hidden and the totals are today's (the people at the party are counted as everybody, as before the feature); a
+ * plain save writes no new column; the prices already in the database are untouched.
+ */
+const PRICE_COLUMN = /\b(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants))\b/;
+const PRICE_KEYS = /^(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants)|guestListParty|yesParty)$/;
+
+function stripPriceKeys(value: unknown): number {
+  let removed = 0;
+  if (Array.isArray(value)) for (const v of value) removed += stripPriceKeys(v);
+  else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    for (const key of Object.keys(o)) {
+      if (PRICE_KEYS.test(key)) {
+        delete o[key];
+        removed += 1;
+      }
+    }
+    for (const v of Object.values(o)) removed += stripPriceKeys(v);
+  }
+  return removed;
+}
+
+async function startPriceLessProxy(backend: string) {
+  const port = Number(new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port);
+  let refused = 0;
+  let priceWrites = 0;
+  const reply = (response: import("node:http").ServerResponse, status: number, code: string, message: string) => {
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ code, details: null, hint: null, message }));
+  };
+  const server: Server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (c: Buffer) => chunks.push(c));
+    request.on("end", () => {
+      void (async () => {
+        try {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(request.headers)) {
+            if (v === undefined || ["host", "connection", "content-length", "accept-encoding"].includes(k)) continue;
+            headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+          }
+          const method = request.method ?? "GET";
+          const body = chunks.length > 0 && method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+          const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
+          const path = parsed.pathname;
+          if (method === "GET" || method === "HEAD") {
+            const text = `${parsed.searchParams.get("select") ?? ""} ${[...parsed.searchParams.keys()].join(" ")}`;
+            if (PRICE_COLUMN.test(text)) {
+              refused += 1;
+              return reply(response, 400, "42703", "column does not exist");
+            }
+          } else if (body && PRICE_COLUMN.test(body.toString("utf8"))) {
+            priceWrites += 1;
+            return reply(response, 400, "PGRST204", "Could not find the column in the schema cache");
+          }
+          const upstream = await fetch(`${backend}${request.url}`, {
+            method,
+            headers,
+            ...(body ? { body } : {}),
+            redirect: "manual",
+          });
+          let payload = Buffer.from(await upstream.arrayBuffer());
+          if (upstream.ok && path.startsWith("/rest/v1/") && payload.length > 0) {
+            try {
+              const json = JSON.parse(payload.toString("utf8")) as unknown;
+              if (stripPriceKeys(json) > 0) {
+                refused += 1;
+                payload = Buffer.from(JSON.stringify(json));
+              }
+            } catch {
+              /* not JSON: forward as is */
+            }
+          }
+          const out: Record<string, string> = {};
+          upstream.headers.forEach((v, k) => {
+            if (!["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)) out[k] = v;
+          });
+          response.writeHead(upstream.status, out);
+          response.end(payload);
+        } catch {
+          response.writeHead(502);
+          response.end();
+        }
+      })();
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return {
+    refused: () => refused,
+    priceWrites: () => priceWrites,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", () => {
+  test("only the first party migration ran: no party price, no party numbers, no notice; totals as today; a plain save writes no new column and keeps the stored party price", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp, serviceClient } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const proxy = await startPriceLessProxy(stackEnv().url);
+    try {
+      const w = await seed.seedWedding({ templateTasks: false });
+      const guests = await seed.seedGuests(w, 12);
+      // 4 people at the party (the first migration is there) and a party price stored by the new code before
+      expect((await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never)).error).toBeNull();
+      await seed.setEstimateNumber(w, { source: "guest_list" });
+      const rosa = await seed.addLocation(w, "Villa Rosa", {
+        prices: { adult: 9000, child: 5000 },
+        costItems: [
+          { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+          { name: "Ospiti al party", kind: "per_unit", amountCents: 4000, quantity: 4 },
+        ],
+      });
+      await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000 }).eq("id", rosa);
+      await seed.addLocation(w, "Castello Alto", { prices: { adult: 12000 } });
+
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/scelte/location");
+      await expect(page.getByRole("heading", { level: 1, name: "Dove ci sposiamo?" })).toBeVisible();
+      expect(proxy.refused(), "the proxy answered as the schema without party prices").toBeGreaterThan(0);
+      const card = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+
+      // today's total: everybody counted "a tutto" (13 × 90 + 50 + Open bar 135 + Ospiti 160), no party word anywhere
+      await expect(card).toContainText("€ 1.515");
+      await expect(card).toContainText("per 14 persone");
+      await expect(page.locator("main")).not.toContainText("solo al party");
+      await expect(page.locator("main")).not.toContainText("Incompleta: manca il prezzo party");
+      await card.getByText("Mostra il calcolo").click();
+      await expect(card.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true })).toBeVisible();
+      await expect(card).not.toContainText("Party ·");
+      await expect(card).not.toContainText("a tutto");
+      const compare = page.getByTestId("cost-compare").filter({ visible: true });
+      await expect(compare).toContainText("Prezzo adulti € 90");
+      await expect(compare).not.toContainText("Prezzo party");
+
+      // the sheet: no party price, no notice (there is an "A quantità" cost and 4 people at the party)
+      await card.getByRole("button", { name: "Modifica", exact: true }).click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByLabel("Adulti", { exact: true })).toBeVisible();
+      await expect(sheet.getByRole("group", { name: "Prezzo party a persona" })).toHaveCount(0);
+      await expect(sheet.getByLabel(/Prezzo party/)).toHaveCount(0);
+      await expect(sheet.getByTestId("party-double-count")).toHaveCount(0);
+      await expect(sheet.getByText("Conta solo chi viene a tutto.")).toHaveCount(0);
+      await sheet.getByLabel("Comune").fill("Siena");
+      await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const saved = await serviceClient().from("decision_options").select("comune,party_price_adult_cents,price_adult_cents").eq("id", rosa).single();
+      expect(saved.data).toEqual({ comune: "Siena", party_price_adult_cents: 4000, price_adult_cents: 9000 });
+
+      // "Per quante persone?": only the three plain fields, saving writes no party number
+      await card.getByRole("button", { name: /^Cambia/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
+      await expect(dialog.getByTestId("source-guest_list")).toContainText("La lista invitati (13 adulti, 1 bambino, 0 neonati)");
+      await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
+      await expect(dialog.getByRole("group", { name: "Solo al party" })).toHaveCount(0);
+      await expect(dialog.getByRole("group", { name: "Tutto", exact: true })).toHaveCount(0);
+      await dialog.getByRole("textbox", { name: "Adulti", exact: true }).fill("20");
+      await dialog.getByRole("textbox", { name: "Bambini", exact: true }).fill("0");
+      await dialog.getByRole("textbox", { name: "Neonati", exact: true }).fill("0");
+      await dialog.getByRole("button", { name: "Salva" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(card).toContainText("per 20 persone", { timeout: 10_000 });
+      expect(proxy.priceWrites(), "nothing the new code sends names a party-price column").toBe(0);
+      expect(problems).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

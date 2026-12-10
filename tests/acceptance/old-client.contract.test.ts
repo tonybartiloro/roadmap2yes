@@ -358,3 +358,122 @@ describe("the pre-R-10 client on the schema with party_only (BR8)", () => {
     expect((await w.a.from("guests").update({ table_id: table }).eq("id", id!)).error?.message).toBe("party_only_table");
   });
 });
+
+/**
+ * QA T16 (FEAT-2026-012 BR8, AC18, QA-2): the code of before R-10 part 2 on the schema WITH the party prices
+ * and the manual party numbers (both migrations applied). It writes named columns only, with the field
+ * lists it always had: none of them may lose a party price or a manual party number.
+ */
+describe("the pre-party-prices client on the schema with party prices (BR8)", () => {
+  let c: World;
+  let decisionId: string;
+  const optionRow = async (id: string) =>
+    (await c.db.from("decision_options").select("*").eq("id", id).single()).data!;
+  const PARTY = { party_price_adult_cents: 4000, party_price_child_cents: 2000, party_price_infant_cents: 0 };
+
+  beforeAll(async () => {
+    c = await world();
+    const done = await c.a.rpc("complete_onboarding", { p_scenarios: [], p_tasks: [] });
+    if (done.error) throw new Error(`onboarding: ${done.error.message}`);
+    decisionId = (await c.db.from("decisions").select("id").eq("wedding_id", c.wedding.weddingId).eq("type", "location").single()).data!.id;
+  }, 60_000);
+
+  const newOption = async (title: string) => {
+    const r = await c.a
+      .from("decision_options")
+      .insert({ wedding_id: c.wedding.weddingId, decision_id: decisionId, title, price_adult_cents: 9000, ...PARTY })
+      .select("id")
+      .single();
+    expect(r.error).toBeNull();
+    return r.data!.id;
+  };
+
+  it("an old option insert (no party fields) has no party price; the new columns are all null", async () => {
+    const r = await c.a
+      .from("decision_options")
+      .insert({ wedding_id: c.wedding.weddingId, decision_id: decisionId, title: "Vecchia", price_adult_cents: 9500 })
+      .select("id,party_price_adult_cents,party_price_child_cents,party_price_infant_cents")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data).toMatchObject({ party_price_adult_cents: null, party_price_child_cents: null, party_price_infant_cents: null });
+  });
+
+  it("an old option save (title, notes, per-person prices, costs: no party field) keeps all three party prices", async () => {
+    const id = await newOption("Prezzi tenuti");
+    const r = await c.a
+      .from("decision_options")
+      .update({
+        title: "Prezzi tenuti 2",
+        comune: "Prova",
+        link: null,
+        notes: "Nota finta",
+        pros: ["Bello"],
+        cons: ["Caro"],
+        price_adult_cents: 9100,
+        price_child_cents: 5000,
+        price_infant_cents: null,
+        cost_items: [{ id: randomUUID(), name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500, included: true }],
+      })
+      .eq("id", id)
+      .select("price_adult_cents")
+      .single();
+    expect(r.error).toBeNull();
+    expect(r.data!.price_adult_cents).toBe(9100);
+    expect(await optionRow(id)).toMatchObject({ title: "Prezzi tenuti 2", ...PARTY });
+  });
+
+  it("an old save of the prices only, and an old delete and restore, keep the party prices", async () => {
+    const id = await newOption("Cestino");
+    expect((await c.a.from("decision_options").update({ price_adult_cents: null, price_child_cents: null, price_infant_cents: null }).eq("id", id)).error).toBeNull();
+    expect(await optionRow(id)).toMatchObject(PARTY);
+    expect((await c.a.from("decision_options").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error).toBeNull();
+    expect((await c.a.from("decision_options").update({ deleted_at: null }).eq("id", id)).error).toBeNull();
+    expect(await optionRow(id)).toMatchObject({ deleted_at: null, ...PARTY });
+  });
+
+  it("the old reader of a party-price edit in the history: the event carries the field NAME, no amount", async () => {
+    const id = await newOption("Storico");
+    const r = await c.a.from("decision_options").update({ party_price_adult_cents: 4500 }).eq("id", id);
+    expect(r.error).toBeNull();
+    const events = (await c.db.from("decision_events").select("kind,payload").eq("option_id", id).eq("kind", "option_updated")).data ?? [];
+    const last = events.at(-1)!.payload as { fields: string[] };
+    expect(last.fields).toContain("party_prices");
+    expect(JSON.stringify(events)).not.toMatch(/4500/);
+  });
+
+  it("an old estimate save (source and the three manual numbers, no party field) keeps the manual party numbers", async () => {
+    const ins = await c.a.from("location_estimates").insert({
+      wedding_id: c.wedding.weddingId, source: "manual", manual_adults: 10, manual_children: 1, manual_infants: 0,
+      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+    });
+    expect(ins.error).toBeNull();
+    // the R-08 write: update with `source` + the three numbers
+    const a = await c.a.from("location_estimates").update({ source: "manual", manual_adults: 12, manual_children: 2, manual_infants: 1 }).eq("wedding_id", c.wedding.weddingId);
+    expect(a.error).toBeNull();
+    // and with just the source
+    const b = await c.a.from("location_estimates").update({ source: "guest_list" }).eq("wedding_id", c.wedding.weddingId);
+    expect(b.error).toBeNull();
+    const row = await c.db.from("location_estimates").select("source,manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants").eq("wedding_id", c.wedding.weddingId).single();
+    expect(row.data).toEqual({
+      source: "guest_list", manual_adults: 12, manual_children: 2, manual_infants: 1,
+      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+    });
+  });
+
+  it("an old estimate insert (no party fields) leaves the manual party numbers empty (= 0)", async () => {
+    const other = await world();
+    const r = await other.a.from("location_estimates").insert({ wedding_id: other.wedding.weddingId, source: "rsvp_yes" }).select("manual_party_adults,manual_party_children,manual_party_infants").single();
+    expect(r.error).toBeNull();
+    expect(r.data).toEqual({ manual_party_adults: null, manual_party_children: null, manual_party_infants: null });
+  });
+
+  it("the old counts reader still gets `guestList` and `yes` as everybody, party included (BR6)", async () => {
+    const [id] = await makePeople(c, 2, "Conta", { party_only: true });
+    expect(id).toBeTruthy();
+    const counts = await c.a.rpc("location_estimate_counts");
+    const d = counts.data as Row;
+    const sum = (t: unknown) => Object.values(t as Record<string, number>).reduce((s, n) => s + n, 0);
+    expect(sum(d["guestList"])).toBe(sum(d["guestListParty"]) + 2); // 2 spouses + 2 at the party; the party ones are in the old key
+    expect(sum(d["guestListParty"])).toBe(2);
+  });
+});
