@@ -37,3 +37,7 @@ Open observations (no action required): the conflict dialog lists only the chang
 | QA-3 | medium | T11: after 'Porta' is refused with `cost_not_countable` (cost made optional by the partner meanwhile) the dialog shows the reason but the page is not refreshed: the row keeps a working "Porta nel Budget" even after the dialog is closed (still there 3 s later). Test: "'Porta' on a cost that stopped counting meanwhile" (2 failures) | open |
 
 Observation: the bring dialog says "per 92 persone" (infants included in the text) while the amount counts adults and children only (80 × € 6 + 10 × € 4 = € 520); same wording as the location.
+
+## Step B re-run, 2026-12-10 (after aff5b51, 63603be, 5c15e63, a9e052a)
+
+E2E `other-costs.spec.ts` mobile + desktop 54/54 (new case: the number changes under an open "Porta" → `amount_changed` "L'importo è cambiato: ora è € 640…", no item, confirming again brings € 640; the "per 92 persone" assertion is now "per 90 persone"); degraded (step A + step B) 6/6; a11y (step A + B) 3/3; acceptance `other-costs.test.ts` 32/32. QA-3 closed (the refused "Porta" now refreshes the row to only "Prima contalo nel totale"); the "92 persone" observation is closed.

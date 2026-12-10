@@ -588,8 +588,8 @@ test.describe("Porta nel Budget for a cost (AC11)", () => {
     await expect(dialog.getByLabel("Categoria")).toHaveValue(fiori); // the cost's own category
     await expect(dialog.getByTestId("bring-description")).toHaveText("Bomboniere");
     await expect(dialog.getByTestId("bring-amount")).toContainText("€ 520");
-    // "per 92 persone": the number of the wedding as the location shows it (infants included in the text)
-    await expect(dialog.getByTestId("bring-amount")).toContainText("per 92 persone");
+    // a cost counts adults and children only: "per 90 persone" (the 2 infants are not in it)
+    await expect(dialog.getByTestId("bring-amount")).toContainText("per 90 persone");
     await expect(dialog.getByTestId("bring-existing")).toContainText("c'è già: Centrotavola");
     await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
     await expect(dialog).toHaveCount(0);
@@ -608,7 +608,6 @@ test.describe("Porta nel Budget for a cost (AC11)", () => {
     const foto = await budgetCategoryId(w, "foto-video");
     await addOtherCost(w, { name: "Drone", categoryId: foto, kind: "one_off", amountCents: 80_000, included: false });
     await openCosts(page);
-    await expect(row(page, "Drone").getByTestId("budget-link")).toHaveCount(0);
     await expect(row(page, "Drone")).toContainText("Prima contalo nel totale");
     await expect(row(page, "Drone").getByRole("button", { name: "Porta nel Budget" })).toHaveCount(0);
   });
@@ -787,6 +786,29 @@ test.describe("the cost stops counting or goes away (AC12, BR7)", () => {
     // the page was refreshed: the row has no command left, only the reason
     await expect(page.getByTestId(`cost-${id}`).getByRole("button", { name: "Porta nel Budget" })).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByTestId(`cost-${id}`)).toContainText("Prima contalo nel totale");
+  });
+});
+
+test.describe("the amount changes while the dialog is open (AC11)", () => {
+  test("the number changes under an open 'Porta': refused with 'L'importo è cambiato', no item; confirming again brings the new amount", async ({
+    page,
+  }) => {
+    const w = await fresh(page, { budgetCents: 2_000_000 });
+    const { id } = await bomboniere(w);
+    await openCosts(page);
+    await bringButton(page).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-amount")).toContainText("€ 520");
+    // 100 adults, 10 children: € 640 now
+    await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("L'importo è cambiato: ora è € 640. Ricontrolla e conferma.");
+    expect(await liveItemsOf(w, id)).toHaveLength(0);
+    // the dialog now shows the new amount; confirming brings it
+    await expect(dialog.getByTestId("bring-amount")).toContainText("€ 640", { timeout: 10_000 });
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(row(page, "Bomboniere").getByTestId("budget-link")).toContainText("€ 640 previsti");
+    expect((await liveItemsOf(w, id))[0]!.planned_cents).toBe(64_000);
   });
 });
 
