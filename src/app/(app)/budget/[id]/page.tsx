@@ -12,7 +12,11 @@ export default async function BudgetCategoryRoute({ params }: { params: Promise<
   // A malformed id is just "not found": it never reaches the database.
   if (!z.string().uuid().safeParse(id).success) notFound();
   const { db, userId, today } = await pageContext();
-  const snapshot = await loadBudget(db, { userId, withLinkedLocations: true });
+  const snapshot = await loadBudget(db, {
+    userId,
+    withLinkedLocations: true,
+    withCostCounts: true,
+  });
   if (!snapshot.categories.some((c) => c.id === id)) notFound();
   return <CategoryDetail snapshot={snapshot} categoryId={id} today={today} />;
 }
