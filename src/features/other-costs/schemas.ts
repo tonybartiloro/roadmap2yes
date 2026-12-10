@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { MAX_COST_NAME_LENGTH, MAX_QUANTITY, normalizeCostName } from "@/domain/location-costs";
+import { MAX_CENTS } from "@/lib/money";
+
+/** Shape of what the client sends (texts as in `location-costs/cost-form.ts`); the database checks stay the real guard. */
+const uuid = z.string().uuid();
+const cents = z.number().int().min(0).max(MAX_CENTS);
+
+const name = z
+  .string()
+  .transform(normalizeCostName)
+  .pipe(
+    z
+      .string()
+      .min(1, "Scrivi il nome del costo")
+      .refine((n) => [...n].length <= MAX_COST_NAME_LENGTH, {
+        message: `Il nome è troppo lungo (massimo ${MAX_COST_NAME_LENGTH} caratteri).`,
+      })
+      .refine((n) => !n.includes("\u0000"), { message: "Il nome contiene caratteri non validi." }),
+  );
+
+const cost = z
+  .object({
+    name,
+    categoryId: uuid,
+    kind: z.enum(["per_person", "one_off", "per_unit"]),
+    amountCents: cents,
+    childAmountCents: cents.nullable(),
+    quantity: z.number().int().min(0).max(MAX_QUANTITY).nullable(),
+    included: z.boolean(),
+  })
+  .superRefine((c, ctx) => {
+    if (c.kind !== "per_person" && c.childAmountCents !== null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["childAmountCents"],
+        message: "Solo per «A persona».",
+      });
+    }
+    if ((c.kind === "per_unit") !== (c.quantity !== null)) {
+      ctx.addIssue({ code: "custom", path: ["quantity"], message: "Scrivi la quantità." });
+    }
+  });
+
+const idVersion = { id: uuid, version: z.number().int().min(1) };
+
+export const schemas = {
+  create: cost,
+  update: cost.and(z.object(idVersion)),
+  remove: z.object(idVersion),
+  restore: z.object(idVersion),
+};
