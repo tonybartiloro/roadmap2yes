@@ -69,6 +69,7 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
       link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
       // Optional costs only say why there is no button (AC11).
       buttonless={!link && !cost.included}
+      keepOpen
       allowed={
         allowed.ok ? { ok: true } : { ok: false, text: COST_BRING_BLOCK_TEXT[allowed.reason] }
       }

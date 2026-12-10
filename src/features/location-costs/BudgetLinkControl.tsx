@@ -37,9 +37,12 @@ export function BringControl({
   link,
   allowed,
   buttonless = false,
+  keepOpen = false,
   dialog,
   children,
 }: {
+  /** Keep an open dialog when `allowed` turns false (opt-in; the location does not). */
+  keepOpen?: boolean;
   /** Only the reason, no command (an optional cost); an open dialog stays up. */
   buttonless?: boolean;
   /** The live Budget item of the source, if any. */
@@ -102,8 +105,8 @@ export function BringControl({
           {allowed.text}
         </p>
       )}
-      {/* Stays up when the source stops being allowed meanwhile: the refusal is read in it. */}
-      {open ? (
+      {/* A cost's dialog stays up when it stops being allowed meanwhile (the refusal is read in it); the location's goes away. */}
+      {open && (keepOpen || allowed.ok) ? (
         <Slot
           render={dialog}
           slot={{

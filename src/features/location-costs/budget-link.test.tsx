@@ -141,6 +141,26 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
   });
 
+  it("an open dialog goes away when the estimate becomes empty meanwhile, never 'Previsto € 0'", async () => {
+    const user = userEvent.setup();
+    const { rerender } = control();
+    await user.click(bring());
+    expect(dialog()).toBeTruthy();
+    rerender(
+      <BudgetLinkControl
+        option={{ id: OPTION_ID, title: "Villa Bella", prices: NO_PRICES, costItems: [] }}
+        link={null}
+        context={ctx()}
+        categories={CATEGORIES}
+        otherItemDescription={null}
+        partnerName="Jolanda"
+      />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.body.textContent).not.toContain("Previsto € 0");
+    expect(bring().getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("exactly 1e11 cents is still allowed", () => {
     control({
       prices: NO_PRICES,
