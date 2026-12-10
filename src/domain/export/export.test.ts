@@ -321,9 +321,56 @@ describe("export (AC42, AC60, plan §10)", () => {
       manualAdults: 80,
       manualChildren: 5,
       manualInfants: null,
+      manualPartyAdults: null,
+      manualPartyChildren: null,
+      manualPartyInfants: null,
+    });
+    // party numbers absent on the old schema: the keys are there, null (AC18)
+    expect(full.decisionOptions[0].partyPricePerPerson).toEqual({
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
     });
     // never a computed total
     expect(JSON.stringify([full.decisionOptions, full.locationEstimate])).not.toMatch(/total/i);
+  });
+
+  it("carries the party price and the manual party headcount, schemaVersion 1 (AC18)", () => {
+    const doc = JSON.parse(
+      buildExport(
+        {
+          ...input,
+          decisionOptions: [
+            {
+              id: "o3",
+              title: "Villa Rosa",
+              partyPricePerPerson: { adultCents: 4000, childCents: 2000, infantCents: null },
+            },
+          ],
+          locationEstimate: {
+            source: "manual",
+            manualAdults: 80,
+            manualChildren: null,
+            manualInfants: null,
+            manualPartyAdults: 30,
+            manualPartyChildren: 2,
+            manualPartyInfants: 1,
+          },
+        },
+        now,
+      ).json,
+    );
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.decisionOptions[0].partyPricePerPerson).toEqual({
+      adultCents: 4000,
+      childCents: 2000,
+      infantCents: null,
+    });
+    expect(doc.locationEstimate).toMatchObject({
+      manualPartyAdults: 30,
+      manualPartyChildren: 2,
+      manualPartyInfants: 1,
+    });
   });
 
   it("exports `quantity` on every cost item, per_unit included, schemaVersion 1 (AC9)", () => {

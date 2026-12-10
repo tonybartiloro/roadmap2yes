@@ -203,8 +203,21 @@ export function buildExportJson(input: ExportInput, now: Date): string {
   const decisionOptions = input.decisionOptions.map((o) => ({
     ...o,
     pricePerPerson: o.pricePerPerson ?? { adultCents: null, childCents: null, infantCents: null },
+    partyPricePerPerson: o.partyPricePerPerson ?? {
+      adultCents: null,
+      childCents: null,
+      infantCents: null,
+    },
     costItems: (o.costItems ?? []).map(withQuantity),
   }));
+  const locationEstimate = input.locationEstimate
+    ? {
+        ...input.locationEstimate,
+        manualPartyAdults: input.locationEstimate.manualPartyAdults ?? null,
+        manualPartyChildren: input.locationEstimate.manualPartyChildren ?? null,
+        manualPartyInfants: input.locationEstimate.manualPartyInfants ?? null,
+      }
+    : null;
   const budgetItems = input.budgetItems.map((i) => ({
     ...i,
     locationOptionId: i.locationOptionId ?? null,
@@ -216,7 +229,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     partners: input.partners,
     decisions: input.decisions,
     decisionOptions,
-    locationEstimate: input.locationEstimate ?? null,
+    locationEstimate,
     decisionEvents: input.decisionEvents,
     dateScenarios,
     tasks: input.tasks,

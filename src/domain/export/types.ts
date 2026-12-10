@@ -43,6 +43,8 @@ export interface ExportOption {
   readonly pricePerPerson?: ExportPricePerPerson;
   /** Cost items as stored (never computed totals); `[]` on the old schema. build.ts adds `quantity` (integer or null) to each. */
   readonly costItems?: readonly unknown[];
+  /** Price per person for guests who come to the party only; all-null below the party migration. */
+  readonly partyPricePerPerson?: ExportPricePerPerson;
 }
 
 /** The saved people estimate of the wedding (source and manual counts), never a computed total. */
@@ -51,6 +53,10 @@ export interface ExportLocationEstimate {
   readonly manualAdults: number | null;
   readonly manualChildren: number | null;
   readonly manualInfants: number | null;
+  /** Manual party headcount (guests at the party only); `null` = not set or below the migration. */
+  readonly manualPartyAdults?: number | null;
+  readonly manualPartyChildren?: number | null;
+  readonly manualPartyInfants?: number | null;
 }
 
 /** A budget item, with the location it was created from when there is one. */

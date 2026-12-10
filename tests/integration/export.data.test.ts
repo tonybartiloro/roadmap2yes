@@ -425,6 +425,8 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       .update({
         price_adult_cents: 9000,
         price_child_cents: 4500,
+        party_price_adult_cents: 4000,
+        party_price_child_cents: 2000,
         cost_items: costItems,
         cost_items_writer: 2, // the BR2 guard: this sheet carries a per_unit
         cost_cents: 123400,
@@ -466,7 +468,14 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
     expect(JSON.parse(before.bundle.json).locationEstimate).toBeNull();
     const saved = await serviceClient()
       .from("location_estimates")
-      .insert({ wedding_id: w.weddingId, source: "manual", manual_adults: 80, manual_children: 5 });
+      .insert({
+        wedding_id: w.weddingId,
+        source: "manual",
+        manual_adults: 80,
+        manual_children: 5,
+        manual_party_adults: 30,
+        manual_party_infants: 1,
+      });
     if (saved.error) throw new Error(`estimate: ${saved.error.message}`);
     const after = await prepareExport(w.founderClient, NOW);
     if (!after.ok) throw new Error(after.message);
@@ -475,6 +484,9 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       manualAdults: 80,
       manualChildren: 5,
       manualInfants: null,
+      manualPartyAdults: 30,
+      manualPartyChildren: null,
+      manualPartyInfants: 1,
     });
   });
 
@@ -492,6 +504,11 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
           childCents: number | null;
           infantCents: number | null;
         };
+        partyPricePerPerson: {
+          adultCents: number | null;
+          childCents: number | null;
+          infantCents: number | null;
+        };
         costItems: unknown[];
       }[];
       budget: { items: { id: string; locationOptionId: string | null }[] };
@@ -504,6 +521,11 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       const o = doc.decisionOptions.find((x) => x.id === id)!;
       expect(o.deleted).toBe(deleted);
       expect(o.pricePerPerson).toEqual({ adultCents: 9000, childCents: 4500, infantCents: null });
+      expect(o.partyPricePerPerson).toEqual({
+        adultCents: 4000,
+        childCents: 2000,
+        infantCents: null,
+      });
       expect(o.costItems).toEqual(exported);
       expect(o.costCents).toBe(123400); // historical value, untouched
     }
@@ -572,6 +594,47 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       infantCents: null,
     });
     expect(doc.budget.items[0]?.locationOptionId).toBeNull();
+  });
+
+  it("AC18: without the party columns the party values are null and the rest is exported", async () => {
+    const real = w.founderClient;
+    const db = new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== "from") return Reflect.get(target, prop, receiver);
+        return (table: string) => {
+          const builder = target.from(table as "decision_options");
+          return new Proxy(builder, {
+            get(b, p, r) {
+              if (p !== "select") return Reflect.get(b, p, r);
+              return (cols: string) => {
+                if (!cols.includes("party_")) return b.select(cols);
+                const fail = { data: null, error: { message: "gone", code: "42703" } };
+                const chain: Record<string, unknown> = {};
+                chain.order = () => chain;
+                chain.range = () => Promise.resolve(fail);
+                chain.limit = () => chain;
+                chain.maybeSingle = () => Promise.resolve(fail);
+                return chain;
+              };
+            },
+          });
+        };
+      },
+    });
+    const doc = await exportDoc(db);
+    const o = doc.decisionOptions.find((x) => x.id === kept) as unknown as {
+      pricePerPerson: unknown;
+      partyPricePerPerson: unknown;
+    };
+    expect(o.partyPricePerPerson).toEqual({ adultCents: null, childCents: null, infantCents: null });
+    expect(o.pricePerPerson).toEqual({ adultCents: 9000, childCents: 4500, infantCents: null });
+    expect(doc.locationEstimate).toMatchObject({
+      source: "manual",
+      manualAdults: 80,
+      manualPartyAdults: null,
+      manualPartyChildren: null,
+      manualPartyInfants: null,
+    });
   });
 
   it("each new read falls back on its own, the others keep their data", async () => {
