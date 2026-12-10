@@ -544,7 +544,8 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
     });
     mocks.bring.mockResolvedValue({
       ok: true,
-      data: { itemId: "item-1", categoryId: "cat-musica", version: 1 },
+      // The server stored another figure than the one on screen: that one is published (REV-12).
+      data: { itemId: "item-1", categoryId: "cat-musica", version: 1, plannedCents: 260_000 },
     });
     render(page(snapshot({ costs: one() })));
     await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
@@ -560,20 +561,146 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
       /^In Musica c'è già: Musicista €\s800$/,
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Porta nel Budget" }));
-    expect(mocks.bring).toHaveBeenCalledWith({ costId: "a", categoryId: "cat-musica" });
+    expect(mocks.bring).toHaveBeenCalledWith({
+      costId: "a",
+      categoryId: "cat-musica",
+      expectedCents: 250_000,
+    });
     expect(mocks.toast).toHaveBeenCalledWith("Portata nel Budget");
     const see = await screen.findByRole("link", { name: "Vedi nel Budget" });
     expect(see.getAttribute("href")).toBe("/budget/cat-musica");
     expect(document.activeElement).toBe(see);
     expect(screen.getByTestId("budget-link").textContent).toMatch(
-      /È nel Budget: €\s2\.500 previsti/,
+      /È nel Budget: €\s2\.600 previsti/,
     );
   });
 
-  it("writes 'per N persone' for a per-person cost", async () => {
+  it("writes 'per N persone' with the people a cost counts: adults and children, no infants", async () => {
+    const { main } = snapshot().headcount!;
+    expect(main.infants).toBeGreaterThan(0); // the case only means something with infants
     render(page(snapshot({ costs: one({ kind: "per_person", amountCents: 5_000 }) })));
     await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
-    expect(screen.getByTestId("bring-amount").textContent).toMatch(/· per \d+ person/);
+    expect(screen.getByTestId("bring-amount").textContent).toContain(
+      `· per ${main.adults + main.children} persone`,
+    );
+  });
+
+  it("a per-person cost with nobody to count is blocked with 'Persone da indicare', never € 0", () => {
+    const nobody = {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 0, children: 0, infants: 0 },
+    };
+    render(
+      page(snapshot({ costs: one({ kind: "per_person", amountCents: 5_000 }), headcount: nobody })),
+    );
+    const button = screen.getByRole("button", { name: "Porta nel Budget" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Persone da indicare",
+    );
+    expect(screen.getByTestId("cost-a").textContent).not.toContain("€ 0");
+  });
+
+  it("a cost that stops counting meanwhile: the refusal is read in the open dialog, the page refreshes, the row keeps only the reason", async () => {
+    mocks.bring.mockResolvedValue({
+      ok: false,
+      code: "not_counted",
+      message: "Prima contalo nel totale",
+    });
+    const { rerender } = render(page(snapshot({ costs: one() })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Porta nel Budget" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe("Prima contalo nel totale");
+    expect(mocks.refresh).toHaveBeenCalled();
+    // the refreshed page arrives with the cost no longer counted
+    rerender(page(snapshot({ costs: one({ included: false }) })));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("alert").textContent).toBe("Prima contalo nel totale");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    expect(screen.queryByRole("button", { name: "Porta nel Budget" })).toBeNull();
+    expect(screen.getByTestId("cost-a").textContent).toContain("Prima contalo nel totale");
+  });
+
+  it("amount_changed refreshes, and the dialog then shows and sends the new figure", async () => {
+    mocks.bring.mockResolvedValueOnce({
+      ok: false,
+      code: "amount_changed",
+      message: "L'importo è cambiato: ora è € 3.000. Ricontrolla e conferma.",
+    });
+    const { rerender } = render(page(snapshot({ costs: one() })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Porta nel Budget" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain("L'importo è cambiato");
+    expect(mocks.refresh).toHaveBeenCalled();
+    rerender(page(snapshot({ costs: one({ amountCents: 300_000 }) })));
+    expect(screen.getByTestId("bring-amount").textContent).toMatch(/^Previsto €\s3\.000$/);
+    mocks.bring.mockResolvedValueOnce({
+      ok: true,
+      data: { itemId: "i", categoryId: "cat-foto", version: 1, plannedCents: 300_000 },
+    });
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Porta nel Budget" }),
+    );
+    expect(mocks.bring).toHaveBeenLastCalledWith({
+      costId: "a",
+      categoryId: "cat-foto",
+      expectedCents: 300_000,
+    });
+  });
+
+  it("after category_deleted the deleted category is not resent: the select goes back to 'Scegli una categoria'", async () => {
+    mocks.bring.mockResolvedValueOnce({
+      ok: false,
+      code: "category_deleted",
+      message: "Scegli una nuova categoria",
+    });
+    // the cost sits in Musica; the user picked Foto e video, which then gets deleted
+    const costs = one({ categoryId: "cat-musica" });
+    const { rerender } = render(page(snapshot({ costs })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
+    await userEvent.selectOptions(screen.getByLabelText("Categoria"), "cat-foto");
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Porta nel Budget" }),
+    );
+    await screen.findByRole("alert");
+    rerender(page(snapshot({ costs, categories: [CATEGORIES[1]!] })));
+    const dialog = screen.getByRole("dialog");
+    expect((within(dialog).getByLabelText("Categoria") as HTMLSelectElement).value).toBe("");
+    expect(
+      within(dialog).getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled"),
+    ).toBe(true);
+  });
+
+  it("with no live category the dialog does not promise to create any, and Porta stays off", async () => {
+    render(page(snapshot({ costs: one(), categories: [] })));
+    await userEvent.click(screen.getByRole("button", { name: "Porta nel Budget" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).not.toContain("creo quelle predefinite");
+    expect(dialog.textContent).toContain("Nel Budget non c'è nessuna categoria");
+    expect(
+      within(dialog).getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled"),
+    ).toBe(true);
+  });
+
+  it("CostChangedHint: amount_changed from the server refreshes the page and says why", async () => {
+    mocks.updatePlanned.mockResolvedValue({
+      ok: false,
+      code: "amount_changed",
+      message: "L'importo è cambiato: ora è € 2.700. Ricontrolla e conferma.",
+    });
+    render(page(snapshot({ costs: one(), links: [link({ plannedCents: 200_000 })] })));
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Sì, aggiorna" }),
+    );
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "L'importo è cambiato: ora è € 2.700. Ricontrolla e conferma.",
+    );
+    expect(mocks.refresh).toHaveBeenCalled();
   });
 
   it("does not preselect a deleted category and keeps Porta off until one is chosen", async () => {

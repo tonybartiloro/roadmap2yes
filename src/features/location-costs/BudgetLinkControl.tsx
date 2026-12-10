@@ -36,9 +36,12 @@ function Slot({ render, slot }: { render: (slot: DialogSlot) => ReactNode; slot:
 export function BringControl({
   link,
   allowed,
+  buttonless = false,
   dialog,
   children,
 }: {
+  /** Only the reason, no command (an optional cost); an open dialog stays up. */
+  buttonless?: boolean;
   /** The live Budget item of the source, if any. */
   link: BroughtItem | null;
   allowed: { ok: true } | { ok: false; text: string };
@@ -79,25 +82,28 @@ export function BringControl({
 
   return (
     <div className="flex flex-col items-start gap-1" data-testid="budget-link">
-      <Button
-        ref={button}
-        type="button"
-        variant="outline"
-        aria-disabled={allowed.ok ? undefined : true}
-        aria-describedby={allowed.ok ? undefined : reasonId}
-        className={allowed.ok ? undefined : "opacity-60"}
-        onClick={() => {
-          if (allowed.ok) setOpen(true);
-        }}
-      >
-        Porta nel Budget
-      </Button>
+      {buttonless ? null : (
+        <Button
+          ref={button}
+          type="button"
+          variant="outline"
+          aria-disabled={allowed.ok ? undefined : true}
+          aria-describedby={allowed.ok ? undefined : reasonId}
+          className={allowed.ok ? undefined : "opacity-60"}
+          onClick={() => {
+            if (allowed.ok) setOpen(true);
+          }}
+        >
+          Porta nel Budget
+        </Button>
+      )}
       {allowed.ok ? null : (
         <p id={reasonId} className="text-muted-foreground text-sm">
           {allowed.text}
         </p>
       )}
-      {allowed.ok && open ? (
+      {/* Stays up when the source stops being allowed meanwhile: the refusal is read in it. */}
+      {open ? (
         <Slot
           render={dialog}
           slot={{

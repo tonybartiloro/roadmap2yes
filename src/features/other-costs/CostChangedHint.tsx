@@ -31,6 +31,15 @@ export function CostChangedHint({
       update={(version) => updatePlannedFromCostAction({ itemId: item.id, version, plannedCents })}
       toastText={costUpdatedText(cents)}
       partnerName={partnerName}
+      // The server recomputes: a different amount or a cost no longer countable (BR4) shows the truth.
+      refreshCodes={[
+        "amount_changed",
+        "cost_not_countable",
+        "not_counted",
+        "no_people",
+        "unavailable",
+        "too_large",
+      ]}
     />
   );
 }

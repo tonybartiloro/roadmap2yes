@@ -32,3 +32,10 @@ REV-17: should "Aggiorna il previsto" for a cost recompute the amount on the ser
 - REV-17: fixed (decision BR4). `updatePlannedFromCost` recomputes from the linked cost and refuses with `amount_changed` on mismatch; otherwise writes via `updateItemPlanned` (Budget conflict unchanged). A cost no longer countable gives its block reason / `cost_not_countable`. Case added.
 - REV-15: fixed. The `?? 0n` is gone: a missing line returns `unavailable` before the insert; the amount comes from one shared helper (`currentAmount`).
 - REV-18 (a, b server side): family test now asserts `cost_not_countable` and no link; per-person with nobody asserts `no_people` and no item, even when "0" is sent as expected. (b) row-level UI case in components.test.tsx belongs to T11.
+
+## Risposte T11
+- REV-12 (client): fixed. "Porta" sends `expectedCents` (the figure in the dialog) and publishes the server's `plannedCents` in "È nel Budget"; `amount_changed` and every block reason refresh the page, and the open dialog then shows and sends the new figure. `CostChangedHint` refreshes on `amount_changed` and on the block reasons and toasts the server message.
+- REV-13: fixed. A `categoryId` no longer in the live list is reset to "" (select "Scegli una categoria", "Porta" off). For a cost with no live category the dialog says "Nel Budget non c'è nessuna categoria: creane una dal Budget." and "Porta" stays off; the location keeps "creo quelle predefinite".
+- QA-3: fixed. Cause: the server answers with code `not_counted` (not `cost_not_countable`), which was not in the refresh list, so no refresh happened. Now all block codes refresh; the dialog also stays open (and keeps the last figure) when the row stops being allowed, so the refusal is readable, and after closing the row shows only the reason.
+- QA "per N persone": fixed for costs (adults + children of the main party, no infants). The location keeps its wording: its estimate prices infants, so counting them there is correct.
+- REV-18 (b): row-level test added (per-person with nobody: disabled, "Persone da indicare", no € 0).

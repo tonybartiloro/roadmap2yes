@@ -212,7 +212,10 @@ export function OtherCostsPage({
                       link: linkOf(row.cost.id),
                       ready: snapshot.costLinkReady,
                       categories,
-                      peopleText: headcount ? forPeopleText(headcount) : null,
+                      // What a cost counts: adults and children of the main party, no infants.
+                      peopleText: headcount
+                        ? forPeopleText({ ...headcount.main, infants: 0 })
+                        : null,
                       partnerName,
                     }}
                   />

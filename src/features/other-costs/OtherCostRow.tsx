@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   canBringCost,
   costLinkNote,
@@ -25,7 +25,7 @@ export interface CostLinkEnv {
   /** `costLinkReady`: the Budget has the link column. */
   ready: boolean;
   categories: readonly LiveCategory[];
-  /** "per 92 persone", `null` without people. */
+  /** "per 90 persone": adults and children counted by a cost, `null` without people. */
   peopleText: string | null;
   partnerName: string;
 }
@@ -39,43 +39,65 @@ function calcText(row: CostRow): string {
   return row.cost.included || /solo se lo vuoi/i.test(calc) ? calc : `${OPTIONAL_TEXT} · ${calc}`;
 }
 
+/** Refusals after which the cost or the Budget moved: the page is refreshed to show the truth. */
+const REFRESH_CODES = [
+  "amount_changed",
+  "category_deleted",
+  "cost_not_countable",
+  "not_counted",
+  "no_people",
+  "unavailable",
+  "too_large",
+  "no_schema",
+];
+
 /** The link to the Budget under a cost (AC11, AC12): bring, see, or follow the amount. */
 function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const { cost } = row;
   const { link } = env;
   const cents = row.state === "complete" && row.line ? row.line.cents : null;
   const state = costLinkState(link, { included: cost.included, deletedAt: null }, cents);
-
-  if (!link && !cost.included) {
-    // Optional costs only say why there is no button (AC11).
-    return <p className="text-muted-foreground text-sm">{COST_BRING_BLOCK_TEXT.not_counted}</p>;
-  }
+  // The dialog keeps the last figure it showed when the cost stops counting meanwhile, so the
+  // refusal is read in it (QA-3); a new figure replaces it (REV-12).
+  const [last, setLast] = useState(cents);
+  if (cents !== null && cents !== last) setLast(cents);
+  const shown = cents ?? last;
   const allowed = canBringCost(cost, { state: row.state, line: row.line }, env.ready);
   const note = costLinkNote(state);
   return (
     <BringControl
       link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
+      // Optional costs only say why there is no button (AC11).
+      buttonless={!link && !cost.included}
       allowed={
         allowed.ok ? { ok: true } : { ok: false, text: COST_BRING_BLOCK_TEXT[allowed.reason] }
       }
       dialog={(slot) =>
-        cents === null ? null : (
+        shown === null ? null : (
           <BringDialog
             open
             onOpenChange={slot.onOpenChange}
             returnFocus={slot.returnFocus}
             description={cost.name}
-            amountText={`Previsto ${formatEuroBig(cents)}${
+            amountText={`Previsto ${formatEuroBig(shown)}${
               cost.kind === "per_person" && env.peopleText ? ` · ${env.peopleText}` : ""
             }`}
-            plannedCents={Number(cents)}
+            plannedCents={Number(shown)}
             categories={env.categories}
+            seedsCategories={false}
             // A deleted category is not preselected (P8): the user picks a live one.
             initialCategoryId={
               env.categories.some((c) => c.id === cost.categoryId) ? cost.categoryId : ""
             }
-            bring={(categoryId) => bringCostToBudgetAction({ costId: cost.id, categoryId })}
-            refreshCodes={["category_deleted", "cost_not_countable"]}
+            // The amount on screen goes along: the server refuses if it changed (BR4).
+            bring={(categoryId) =>
+              bringCostToBudgetAction({
+                costId: cost.id,
+                categoryId,
+                expectedCents: Number(shown),
+              })
+            }
+            refreshCodes={REFRESH_CODES}
             loadItems={async (categoryId) => {
               const result = await categoryItemsAction({ categoryId });
               return result.ok ? result.data.items : null;

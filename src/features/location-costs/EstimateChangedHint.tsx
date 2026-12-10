@@ -65,7 +65,10 @@ export function ChangedNotice({
   update,
   toastText,
   partnerName,
+  refreshCodes = [],
 }: {
+  /** More refusals after which the page is refreshed (the figure on screen is out of date). */
+  refreshCodes?: readonly string[];
   item: HintItem;
   /** The amount the item should have (within the Budget cap, so it fits a number). */
   freshCents: number;
@@ -99,7 +102,7 @@ export function ChangedNotice({
       return;
     }
     toast.error(result.code === "forbidden" ? denied : result.message);
-    if (result.code === "not_planned" || result.code === "not_found") router.refresh();
+    if (["not_planned", "not_found", ...refreshCodes].includes(result.code)) router.refresh();
   }
 
   async function confirm() {

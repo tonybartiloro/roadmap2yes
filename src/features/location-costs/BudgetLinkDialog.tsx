@@ -57,6 +57,7 @@ export function BringDialog({
   initialCategoryId,
   bring,
   refreshCodes = [],
+  seedsCategories = true,
   loadItems,
   partnerName,
   onBrought,
@@ -74,7 +75,12 @@ export function BringDialog({
   plannedCents: number;
   categories: readonly LiveCategory[];
   initialCategoryId: string;
-  bring: (categoryId: string) => Promise<ActionResult<{ categoryId: string }>>;
+  /** `plannedCents`: the amount the server stored, shown instead of the client's figure (BR4). */
+  bring: (
+    categoryId: string,
+  ) => Promise<ActionResult<{ categoryId: string; plannedCents?: number }>>;
+  /** `false` for a cost: the server seeds no categories, so with none there is nothing to choose. */
+  seedsCategories?: boolean;
   /** Failure codes after which the page is refreshed too. */
   refreshCodes?: readonly string[];
   loadItems?: (categoryId: string) => Promise<readonly ListedItem[] | null>;
@@ -104,6 +110,9 @@ export function BringDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId]);
 
+  // A category deleted meanwhile (the refreshed list no longer has it) is not resent (REV-13).
+  if (categoryId !== "" && !categories.some((c) => c.id === categoryId)) setCategoryId("");
+  const needsCategory = categories.length > 0 || !seedsCategories;
   const categoryName = categories.find((c) => c.id === categoryId)?.name;
   const alreadyThere = listed.filter((i) => i.status !== "cancelled");
 
@@ -114,7 +123,10 @@ export function BringDialog({
     setPending(false);
     if (result.ok) {
       toast("Portata nel Budget");
-      onBrought({ categoryId: result.data.categoryId, plannedCents });
+      onBrought({
+        categoryId: result.data.categoryId,
+        plannedCents: result.data.plannedCents ?? plannedCents,
+      });
       onOpenChange(false);
       router.refresh();
       return;
@@ -167,7 +179,9 @@ export function BringDialog({
           </div>
         ) : (
           <p className="text-muted-foreground">
-            Il Budget non ha ancora categorie: creo quelle predefinite.
+            {seedsCategories
+              ? "Il Budget non ha ancora categorie: creo quelle predefinite."
+              : "Nel Budget non c'è nessuna categoria: creane una dal Budget."}
           </p>
         )}
         <div className="flex flex-col gap-1.5">
@@ -207,7 +221,7 @@ export function BringDialog({
           </Button>
           <Button
             type="button"
-            disabled={pending || (categories.length > 0 && categoryId === "")}
+            disabled={pending || (needsCategory && categoryId === "")}
             onClick={() => void confirm()}
           >
             {pending ? "Un attimo…" : "Porta nel Budget"}
