@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Info } from "lucide-react";
 import { MoneyInput } from "@/components/MoneyInput";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
+import { groupThousands } from "@/lib/money";
 import {
   MAX_COST_ITEMS,
   MAX_QUANTITY,
@@ -14,6 +17,7 @@ import {
   pricesSummary,
   type CostItem,
   type CostKind,
+  type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import {
@@ -31,7 +35,10 @@ import {
 /** The debounce of the live total: it is announced on pause, never at every key (QA-12). */
 export const LIVE_TOTAL_MS = 800;
 
-type LiveCosts = { prices: PerPersonPrices; items: CostItem[] };
+type LiveCosts = { prices: PerPersonPrices; partyPrices: PartyPrices; items: CostItem[] };
+
+/** What `readOnly` shows: the stored values (old schema). No party price exists there. */
+type StoredCosts = { prices: PerPersonPrices; items: CostItem[] };
 
 /**
  * "Costi" of the location sheet: per-person prices and up to 30 other costs (AC1, AC2). The parent
@@ -45,6 +52,8 @@ export function CostsSection({
   renderTotal,
   liveText,
   readOnly,
+  partyReady = false,
+  partyPeople = 0,
 }: {
   state: CostsFormState;
   onChange: (next: CostsFormState) => void;
@@ -53,7 +62,11 @@ export function CostsSection({
   /** What a screen reader hears when the total changes: only the total and its state. */
   liveText: (live: LiveCosts) => string;
   /** Old schema: show what is stored, no fields (the migration is missing). */
-  readOnly?: LiveCosts;
+  readOnly?: StoredCosts;
+  /** The party columns exist: "Prezzo party a persona" is shown. Below it nothing party appears. */
+  partyReady?: boolean;
+  /** People who come only to the party in the number the estimates use (AC12, AC17). */
+  partyPeople?: number;
 }) {
   const uid = useId();
   const addRef = useRef<HTMLButtonElement>(null);
@@ -168,6 +181,41 @@ export function CostsSection({
         />
       </fieldset>
 
+      {partyReady ? (
+        <fieldset className="flex flex-col gap-3" aria-describedby={`${uid}-party-help`}>
+          <legend className="text-base leading-6 font-semibold">Prezzo party a persona</legend>
+          <p id={`${uid}-party-help`} className="text-muted-foreground text-sm">
+            0 se il party non costa; vuoto se non lo so.
+          </p>
+          <MoneyInput
+            label="Adulti"
+            aria-label="Prezzo party, adulti"
+            value={state.partyAdult ?? ""}
+            onValueChange={(text) => setPrice("partyAdult", text)}
+            {...(partyPeople > 0 && (state.partyAdult ?? "").trim() === ""
+              ? { hint: "Manca il prezzo party: senza, il totale è incompleto." }
+              : {})}
+            {...(errors.prices.partyAdult ? { error: errors.prices.partyAdult } : {})}
+          />
+          <MoneyInput
+            label="Bambini"
+            aria-label="Prezzo party, bambini"
+            value={state.partyChild ?? ""}
+            onValueChange={(text) => setPrice("partyChild", text)}
+            {...((state.partyChild ?? "").trim() === "" ? { hint: "Vuoto: come gli adulti" } : {})}
+            {...(errors.prices.partyChild ? { error: errors.prices.partyChild } : {})}
+          />
+          <MoneyInput
+            label="Neonati"
+            aria-label="Prezzo party, neonati"
+            value={state.partyInfant ?? ""}
+            onValueChange={(text) => setPrice("partyInfant", text)}
+            {...((state.partyInfant ?? "").trim() === "" ? { hint: "Vuoto: gratis" } : {})}
+            {...(errors.prices.partyInfant ? { error: errors.prices.partyInfant } : {})}
+          />
+        </fieldset>
+      ) : null}
+
       <div className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-2">
           <h4 className="text-base font-semibold">Altri costi</h4>
@@ -188,6 +236,7 @@ export function CostsSection({
                 uid={uid}
                 row={row}
                 index={index}
+                partyReady={partyReady}
                 errors={droppedIds.includes(row.id) ? {} : (errors.rows[row.id] ?? {})}
                 onChange={(patch) => {
                   if (patch.kind !== undefined && !droppedIds.includes(row.id)) {
@@ -222,6 +271,16 @@ export function CostsSection({
             Hai raggiunto il massimo di {MAX_COST_ITEMS} costi
           </p>
         ) : null}
+        {/* One notice per sheet, never per row (AC17, D5): only with party people and a per-unit cost. */}
+        {partyReady && partyPeople > 0 && state.rows.some((row) => row.kind === "per_unit") ? (
+          <Alert role="status" data-testid="party-double-count">
+            <Info aria-hidden className="size-5" />
+            <AlertDescription>
+              Hai {groupThousands(String(partyPeople))} persone solo al party. Se un costo a
+              quantità le conta già, non contarle due volte.
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </div>
 
       <div data-testid="total-view">{renderTotal(shown)}</div>
@@ -240,6 +299,7 @@ function CostCard({
   uid,
   row,
   index,
+  partyReady,
   errors,
   onChange,
   onRemove,
@@ -247,6 +307,7 @@ function CostCard({
   uid: string;
   row: CostRowForm;
   index: number;
+  partyReady: boolean;
   errors: Partial<Record<RowField, string>>;
   onChange: (patch: Partial<CostRowForm>) => void;
   onRemove: () => void;
@@ -372,7 +433,10 @@ function CostCard({
         </p>
       ) : null}
       {row.kind === "per_person" ? (
-        <p className="text-muted-foreground text-sm">Conta adulti e bambini, non i neonati.</p>
+        <p className="text-muted-foreground text-sm">
+          Conta adulti e bambini, non i neonati.
+          {partyReady ? " Conta solo chi viene a tutto." : ""}
+        </p>
       ) : null}
       {row.kind === "per_unit" ? (
         <p className="text-muted-foreground text-sm">Non cambia con il numero di persone.</p>

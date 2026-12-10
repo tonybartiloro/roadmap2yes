@@ -7,6 +7,7 @@ import {
   BRING_BLOCK_TEXT,
   canBring,
   type CostItem,
+  type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import { formatEuroNb } from "@/lib/money";
@@ -30,6 +31,8 @@ export function BudgetLinkControl({
     id: string;
     title: string;
     prices: PerPersonPrices;
+    /** Absent = none (below `partyReady`). */
+    partyPrices?: PartyPrices;
     costItems: readonly CostItem[];
   };
   /** The live Budget item of this location, if any. */
@@ -73,7 +76,7 @@ export function BudgetLinkControl({
     );
   }
 
-  const { estimate } = computeFor(option.prices, option.costItems, context);
+  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
   const allowed = canBring(estimate, context.writesReady);
   return (
     <div className="flex flex-col items-start gap-1" data-testid="budget-link">
@@ -103,6 +106,7 @@ export function BudgetLinkControl({
           optionId={option.id}
           title={option.title}
           prices={option.prices}
+          {...(option.partyPrices ? { partyPrices: option.partyPrices } : {})}
           items={option.costItems}
           context={context}
           categories={categories}

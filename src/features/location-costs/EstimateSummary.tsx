@@ -6,12 +6,14 @@ import {
   estimate as estimateOf,
   forPeopleText,
   hasTotal,
+  incompleteText,
   NO_PEOPLE_MESSAGE,
   resolvePeople,
   SOURCE_TEXT,
   withExtrasText,
   type CostItem,
   type Estimate,
+  type PartyPrices,
   type PerPersonPrices,
   type ResolvedPeople,
 } from "@/domain/location-costs";
@@ -20,8 +22,12 @@ import { CostBreakdown } from "./CostBreakdown";
 import { GuestCountDialog } from "./GuestCountDialog";
 import type { EstimateContext } from "./types";
 
-/** No party prices yet in the callers (T12/T13 add them): the estimate stays as it was. */
-const NO_PARTY_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+/** No party price (below `partyReady`, or an option that has none): the party part prices at nothing. */
+export const NO_PARTY_PRICES: PartyPrices = {
+  adultCents: null,
+  childCents: null,
+  infantCents: null,
+};
 
 /** Who the dialogs speak about; the same three values everywhere the number can be changed. */
 export interface PeopleNames {
@@ -46,11 +52,15 @@ export function computeFor(
   prices: PerPersonPrices,
   items: readonly CostItem[],
   context: EstimateContext,
+  /** Last on purpose: it cannot be swapped with `prices` by mistake (REV-1). Absent = none. */
+  partyPrices: PartyPrices = NO_PARTY_PRICES,
 ): Computed {
   const resolved = resolvePeople(context.setting, context.counts, context.band);
   const none = { adults: 0, children: 0, infants: 0 };
   const people = context.writesReady ? resolved.people : { main: none, party: none };
-  return { estimate: estimateOf(prices, NO_PARTY_PRICES, items, people), resolved };
+  // Below `partyReady` there is no party price and no party person: the estimate is today's.
+  const party = context.partyReady === true ? partyPrices : NO_PARTY_PRICES;
+  return { estimate: estimateOf(prices, party, items, people), resolved };
 }
 
 /** "per 92 persone · dalla lista invitati · Cambia" (or "Numero non disponibile · Cambia"). */
@@ -112,6 +122,7 @@ export function PeopleChange({
  */
 export function EstimateSummary({
   prices,
+  partyPrices,
   items,
   context,
   bare = false,
@@ -119,13 +130,15 @@ export function EstimateSummary({
   ...names
 }: PeopleNames & {
   prices: PerPersonPrices;
+  /** The party price of the location; absent = none. */
+  partyPrices?: PartyPrices;
   items: readonly CostItem[];
   context: EstimateContext;
   bare?: boolean;
   /** Empty state: "Aggiungi i costi" (the card opens the sheet; the sheet itself passes nothing). */
   onAddCosts?: () => void;
 }) {
-  const { estimate, resolved } = computeFor(prices, items, context);
+  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
   const { state } = estimate;
   const legacy = !context.writesReady;
   const total = formatEuroBig(estimate.total);
@@ -148,7 +161,7 @@ export function EstimateSummary({
   } else if (state === "incomplete" && !legacy) {
     body = (
       <>
-        <p className="font-semibold">Incompleta: manca il prezzo a persona</p>
+        <p className="font-semibold">{incompleteText(estimate.missing)}</p>
         <PeopleChange context={context} resolved={resolved} {...names} />
       </>
     );
@@ -168,7 +181,7 @@ export function EstimateSummary({
         {extras ? <p className="tabular-nums">{extras}</p> : null}
         <CostBreakdown
           estimate={estimate}
-          people={legacy ? null : (resolved.people?.main ?? null)}
+          people={legacy ? null : resolved.people}
           source={resolved.source}
         />
       </>

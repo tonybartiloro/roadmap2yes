@@ -6,6 +6,7 @@ import {
   costNameLength,
   forPeopleText,
   hasTotal,
+  incompleteText,
   isQuantity,
   normalizeCostName,
   totalText,
@@ -15,6 +16,7 @@ import {
   type CostItem,
   type CostKind,
   type Estimate,
+  type Headcount,
   type PartyPrices,
   type People,
   type PerPersonPrices,
@@ -277,7 +279,7 @@ export function lenientCosts(state: CostsFormState): {
  * The live announcement, same content as the visible summary: the total with the people it is for
  * and the extras, or the state text when there is no total (no_people, unavailable, incomplete).
  */
-export function liveTotalText(est: Estimate, people: People | null): string {
+export function liveTotalText(est: Estimate, people: Headcount | People | null): string {
   const forPeople = people ? forPeopleText(people) : null;
   const extras = withExtrasText(est);
   switch (est.state) {
@@ -286,9 +288,7 @@ export function liveTotalText(est: Estimate, people: People | null): string {
     case "unavailable":
       return "Numero non disponibile";
     case "incomplete":
-      return ["Incompleta: manca il prezzo a persona", forPeople ?? "Numero non disponibile"].join(
-        ", ",
-      );
+      return [incompleteText(est.missing), forPeople ?? "Numero non disponibile"].join(", ");
     default: {
       const total = hasTotal(est) ? totalText(est) : null;
       const first =

@@ -17,7 +17,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { PerPersonPrices } from "@/domain/location-costs";
+import {
+  headCount,
+  resolvePeople,
+  type PartyPrices,
+  type People,
+  type PerPersonPrices,
+} from "@/domain/location-costs";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import {
   costsToFormState,
@@ -124,6 +130,10 @@ function sameOption(option: OptionView, input: OptionInput): boolean {
     option.notes === input.notes &&
     // Key order is fixed by the types, so JSON.stringify is a faithful comparison.
     JSON.stringify(option.pricePerPerson) === JSON.stringify(input.pricePerPerson) &&
+    // Omitted = the party columns are left alone (dates, old schema): nothing to compare.
+    (input.partyPricePerPerson === undefined ||
+      JSON.stringify(option.partyPricePerPerson ?? NO_PRICES) ===
+        JSON.stringify(input.partyPricePerPerson)) &&
     JSON.stringify(option.costItems) === JSON.stringify(input.costItems) &&
     sameList(option.pros, input.pros) &&
     sameList(option.cons, input.cons)
@@ -134,6 +144,7 @@ function sameOption(option: OptionView, input: OptionInput): boolean {
 const NO_CONTEXT: EstimateContext = { setting: null, counts: null, band: null, writesReady: true };
 
 const NO_PRICES: PerPersonPrices = { adultCents: null, childCents: null, infantCents: null };
+const NO_PEOPLE: People = { adults: 0, children: 0, infants: 0 };
 const NO_COST_ERRORS: CostsErrors = { prices: {}, rows: {} };
 
 const hasUnitCost = (items: unknown): boolean =>
@@ -200,8 +211,18 @@ export function OptionFormSheet({
     option?.scenario ? scenarioToFormValues(option.scenario) : EMPTY_SCENARIO,
   );
   const writesReady = costContext?.writesReady ?? true;
+  // The party price exists only with the party columns; below it the sheet is as it was.
+  const partyReady = writesReady && costContext?.partyReady === true;
+  const partyPeople = partyReady
+    ? headCount(
+        resolvePeople(costContext?.setting ?? null, costContext?.counts ?? null, costContext?.band)
+          .people?.party ?? NO_PEOPLE,
+      )
+    : 0;
   const [costs, setCosts] = useState<CostsFormState>(
-    option ? costsToFormState(option.pricePerPerson, option.costItems) : EMPTY_COSTS,
+    option
+      ? costsToFormState(option.pricePerPerson, option.costItems, option.partyPricePerPerson)
+      : EMPTY_COSTS,
   );
   const [costErrors, setCostErrors] = useState<CostsErrors>(NO_COST_ERRORS);
   const formRef = useRef<HTMLFormElement>(null);
@@ -292,6 +313,9 @@ export function OptionFormSheet({
     // Dates carry no costs; on the old schema the stored values go back untouched (no write).
     const prices = costsForm?.ok ? costsForm.prices : (option?.pricePerPerson ?? NO_PRICES);
     const costItems = costsForm?.ok ? costsForm.items : (option?.costItems ?? []);
+    // Sent only with the party columns, and only for a location whose costs were read (T12).
+    const partyField: { partyPricePerPerson?: PartyPrices } =
+      partyReady && costsForm?.ok ? { partyPricePerPerson: costsForm.partyPrices } : {};
 
     const locationOptionId = scenario.locationId === "" ? null : scenario.locationId;
     let scenarioInput: ScenarioInput | null = null;
@@ -315,7 +339,7 @@ export function OptionFormSheet({
           : optionForm.input.title;
       const result = await api.addOption({
         decisionId: decision.id,
-        option: { ...optionForm.input, title, pricePerPerson: prices, costItems },
+        option: { ...optionForm.input, title, pricePerPerson: prices, ...partyField, costItems },
         scenario: scenarioInput,
       });
       setPending(false);
@@ -344,7 +368,7 @@ export function OptionFormSheet({
           pricePerPerson: option.pricePerPerson,
           costItems: option.costItems,
         }
-      : { ...optionForm.input, pricePerPerson: prices, costItems };
+      : { ...optionForm.input, pricePerPerson: prices, ...partyField, costItems };
     if (!sameOption(option, nextOption)) {
       steps.push({
         entity: "option",
@@ -608,17 +632,21 @@ export function OptionFormSheet({
                         ? { ...costErrors, general: outdated }
                         : costErrors
                     }
+                    partyReady={partyReady}
+                    partyPeople={partyPeople}
                     liveText={(live) => {
                       const { estimate, resolved } = computeFor(
                         live.prices,
                         live.items,
                         costContext ?? NO_CONTEXT,
+                        live.partyPrices,
                       );
-                      return liveTotalText(estimate, resolved.people?.main ?? null);
+                      return liveTotalText(estimate, resolved.people);
                     }}
                     renderTotal={(live) => (
                       <EstimateSummary
                         prices={live.prices}
+                        partyPrices={live.partyPrices}
                         items={live.items}
                         context={costContext ?? NO_CONTEXT}
                         partnerName={partnerName}

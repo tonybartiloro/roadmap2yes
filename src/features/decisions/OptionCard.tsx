@@ -120,6 +120,7 @@ export function OptionCard({
               <EstimateSummary
                 bare
                 prices={option.pricePerPerson}
+                {...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {})}
                 items={option.costItems}
                 context={costs.context}
                 partnerName={costs.partnerName}

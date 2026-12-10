@@ -73,6 +73,7 @@ const CATEGORIES: LiveCategory[] = [
 function control(
   over: {
     prices?: PerPersonPrices;
+    partyPrices?: PerPersonPrices;
     costItems?: CostItem[];
     link?: BudgetLink | null;
     context?: EstimateContext;
@@ -86,6 +87,7 @@ function control(
         id: OPTION_ID,
         title: "Villa Bella",
         prices: over.prices ?? PRICES,
+        ...(over.partyPrices ? { partyPrices: over.partyPrices } : {}),
         costItems: over.costItems ?? [],
       }}
       link={over.link ?? null}
@@ -507,6 +509,154 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
   it("on the card the state texts do not show (the card of a chosen location only)", () => {
     hint({ place: "card", option: { status: "candidate" } });
     expect(screen.queryByText(/La location collegata/)).toBeNull();
+  });
+});
+
+// FEAT-2026-012 (AC15, BR6): main € 100 × 90 people + party € 40 × 30 people = € 10.200;
+// swapped it would be € 6.600, so a swapped caller fails these.
+const PARTY_PRICES: PerPersonPrices = { adultCents: 4_000, childCents: null, infantCents: null };
+const partyCtx = (over: Partial<EstimateContext> = {}): EstimateContext =>
+  ctx({
+    partyReady: true,
+    counts: {
+      guestList: { adult: 100, child: 20, infant: 2 },
+      yes: { adult: 40, child: 0, infant: 0 },
+      guestListParty: { adult: 30, child: 0, infant: 0 },
+      yesParty: { adult: 0, child: 0, infant: 0 },
+    },
+    ...over,
+  });
+
+describe("Porta nel Budget with the party part (AC15)", () => {
+  it("proposes the total with the party part and 'per 92 persone + 30 solo al party'", async () => {
+    const user = userEvent.setup();
+    control({ partyPrices: PARTY_PRICES, context: partyCtx() });
+    await user.click(bring());
+    expect(within(dialog()).getByTestId("bring-amount").textContent).toBe(
+      "Previsto € 10.200 · per 92 persone + 30 solo al party",
+    );
+    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
+    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_020_000 });
+  });
+
+  it.each([
+    [
+      "the party price",
+      { partyPrices: undefined, prices: PRICES },
+      "Incompleta: manca il prezzo party",
+    ],
+    [
+      "the main price",
+      { partyPrices: PARTY_PRICES, prices: NO_PRICES },
+      "Incompleta: manca il prezzo a persona",
+    ],
+    [
+      "both",
+      { partyPrices: undefined, prices: NO_PRICES },
+      "Incompleta: mancano il prezzo a persona e il prezzo party",
+    ],
+  ])("incomplete, missing %s: one message, the button stays active", async (_n, over, text) => {
+    const user = userEvent.setup();
+    control({
+      ...(over.partyPrices ? { partyPrices: over.partyPrices } : {}),
+      prices: over.prices,
+      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
+      context: partyCtx(),
+    });
+    await user.click(bring());
+    const d = within(dialog());
+    expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
+    expect(d.getByText(text)).toBeTruthy();
+    expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+  });
+
+  it("with 0 party people the dialog is as before even with a party price", async () => {
+    const user = userEvent.setup();
+    control({
+      partyPrices: PARTY_PRICES,
+      context: partyCtx({
+        counts: {
+          guestList: { adult: 80, child: 10, infant: 2 },
+          yes: { adult: 40, child: 0, infant: 0 },
+          guestListParty: { adult: 0, child: 0, infant: 0 },
+          yesParty: { adult: 0, child: 0, infant: 0 },
+        },
+      }),
+    });
+    await user.click(bring());
+    expect(within(dialog()).getByTestId("bring-amount").textContent).toBe(
+      "Previsto € 9.000 · per 92 persone",
+    );
+  });
+});
+
+describe("EstimateChangedHint with the party part (AC15, BR6)", () => {
+  // The Budget holds € 9.000: the estimate before the party price existed.
+  const before = { plannedCents: 900_000 };
+
+  it("fires for a party price: the notice shows the new total with its party part", () => {
+    hint({
+      item: before,
+      option: { partyPrices: PARTY_PRICES },
+      context: partyCtx(),
+    });
+    expect(
+      screen.getByText("La stima della location è cambiata: € 10.200 (nel Budget € 9.000)"),
+    ).toBeTruthy();
+  });
+
+  it("fires for party people (signs or numbers): a new total with the same prices", () => {
+    // the same € 9.000 item, a party price already there, and 30 people now coming only to the party
+    hint({
+      item: before,
+      option: { partyPrices: PARTY_PRICES },
+      context: partyCtx({
+        setting: {
+          source: "manual",
+          manualAdults: 90,
+          manualChildren: 0,
+          manualInfants: 0,
+          manualPartyAdults: 30,
+          manualPartyChildren: 0,
+          manualPartyInfants: 0,
+          updatedBy: null,
+        },
+      }),
+    });
+    expect(screen.getByText(/La stima della location è cambiata: € 10\.200/)).toBeTruthy();
+  });
+
+  it("never fires with 0 party people, whatever the party price is (BR6)", () => {
+    hint({
+      item: before,
+      option: { partyPrices: PARTY_PRICES },
+      context: partyCtx({
+        counts: {
+          guestList: { adult: 80, child: 10, infant: 2 },
+          yes: { adult: 40, child: 0, infant: 0 },
+          guestListParty: { adult: 0, child: 0, infant: 0 },
+          yesParty: { adult: 0, child: 0, infant: 0 },
+        },
+      }),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+
+  it("stays quiet when the Budget already holds the total with the party part", () => {
+    hint({
+      item: { plannedCents: 1_020_000 },
+      option: { partyPrices: PARTY_PRICES },
+      context: partyCtx(),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+
+  it("below partyReady a party price changes nothing", () => {
+    hint({ item: before, option: { partyPrices: PARTY_PRICES }, context: ctx() });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
   });
 });
 

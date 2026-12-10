@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { MoveRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { withExtrasText } from "@/domain/location-costs";
+import { incompleteText, withExtrasText } from "@/domain/location-costs";
 import { computeFor } from "@/features/location-costs/EstimateSummary";
 import type { EstimateContext } from "@/features/location-costs/types";
 import { formatEuroBig } from "@/lib/money";
@@ -17,14 +17,19 @@ const STICKY =
 
 /** The total as plain text: amount and "con gli extra" on two lines, or the reason there is none. */
 function totalCell(option: OptionView, context: EstimateContext): CompareCell {
-  const { estimate } = computeFor(option.pricePerPerson, option.costItems, context);
+  const { estimate } = computeFor(
+    option.pricePerPerson,
+    option.costItems,
+    context,
+    option.partyPricePerPerson,
+  );
   switch (estimate.state) {
     case "empty":
       return { kind: "empty" };
     case "unavailable":
       return { kind: "text", text: "Numero non disponibile" };
     case "incomplete":
-      return { kind: "text", text: "Incompleta: manca il prezzo a persona" };
+      return { kind: "text", text: incompleteText(estimate.missing) };
     default:
       return {
         kind: "text",
@@ -76,7 +81,8 @@ export function CompareOptions({
   onClose: () => void;
 }) {
   const headingId = useId();
-  const rows = comparisonRows(a, b, type, reference);
+  // The "Prezzo party" row exists only with the party columns (the default of the model is "on").
+  const rows = comparisonRows(a, b, type, reference, context?.partyReady === true);
   if (context) {
     const at = rows.findIndex((r) => r.label === "Altri costi");
     const cell = (o: OptionView): CompareCell => totalCell(o, context);
