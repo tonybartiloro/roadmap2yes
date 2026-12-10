@@ -311,7 +311,10 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
 
   it("is a link to /budget/costi with the total, even without a Budget total", () => {
     overview(ready());
-    const link = screen.getByRole("link", { name: "Costi stimati, totale € 9.500" });
+    const link = screen.getByRole("link", {
+      name: /^Costi stimati\s*Fotografo, musica, fiori e il resto\s*Totale\s*€\s*9\.500$/,
+    });
+    expect(link.hasAttribute("aria-label")).toBe(false);
     expect(link.getAttribute("href")).toBe("/budget/costi");
     expect(screen.getByText("Fotografo, musica, fiori e il resto")).toBeTruthy();
     expect(screen.getByText("Budget da definire")).toBeTruthy();
@@ -332,13 +335,15 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
     overview(ready({ state: "no_location" }));
     expect(screen.getByText("senza la location")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Costi stimati, totale € 9.500, senza la location" }),
+      screen.getByRole("link", {
+        name: /^Costi stimati\s*Fotografo, musica, fiori e il resto\s*Totale\s*€\s*9\.500\s*senza la location$/,
+      }),
     ).toBeTruthy();
   });
 
   it("with costs but a withheld total it gives the short reason, never 'Da inserire' or € 0", () => {
     overview(ready({ totalCents: null, state: "incomplete" }));
-    const link = screen.getByRole("link", { name: "Costi stimati, Incompleta" });
+    const link = screen.getByRole("link", { name: /^Costi stimati.*resto\s*Incompleta$/ });
     expect(link.textContent).not.toMatch(/Da inserire|€/);
     cleanup();
     overview(ready({ totalCents: null, state: "no_number" }));
@@ -350,7 +355,7 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
 
   it("on a read error the card has no figure, and on the old schema it is absent", () => {
     overview({ status: "error" } as never);
-    const link = screen.getByRole("link", { name: "Costi stimati" });
+    const link = screen.getByRole("link", { name: /^Costi stimati\s*Fotografo.*resto$/ });
     expect(link.textContent).not.toMatch(/€|Da inserire/);
     cleanup();
     overview({ status: "off" } as never);

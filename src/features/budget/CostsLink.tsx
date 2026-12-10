@@ -32,13 +32,10 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
       : null;
   // Costs only: the figure says it leaves the location out (same words as the page).
   const noLocation = total !== null && ready?.state === "no_location" ? "senza la location" : null;
-  const name = ["Costi stimati", total === null ? figure : `totale ${total}`, noLocation, stale]
-    .filter((part) => part !== null)
-    .join(", ");
+  // No aria-label: the visible text forms the accessible name, in order (WCAG 2.5.3).
   return (
     <Link
       href="/budget/costi"
-      aria-label={name}
       data-testid="costs-link"
       className="border-border bg-card focus-visible:ring-ring hover:border-primary flex min-h-11 items-center justify-between gap-3 rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none"
     >
@@ -48,7 +45,12 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <span className="flex flex-col items-end tabular-nums">
-          {figure === null ? null : <span className="font-semibold">{figure}</span>}
+          {figure === null ? null : (
+            <span className="font-semibold">
+              {total === null ? null : <span className="sr-only">Totale </span>}
+              {figure}
+            </span>
+          )}
           {noLocation ? <span className="text-sm">{noLocation}</span> : null}
           {stale ? <span className="text-sm">{stale}</span> : null}
         </span>
