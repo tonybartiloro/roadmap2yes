@@ -103,7 +103,12 @@ async function loadPartners(db: Db): Promise<PartnerRow[]> {
  */
 export async function loadBudget(
   db: Db,
-  context: { userId: string; seedMissing?: boolean; withLinkedLocations?: boolean },
+  context: {
+    userId: string;
+    seedMissing?: boolean;
+    withLinkedLocations?: boolean;
+    withCostCounts?: boolean;
+  },
 ): Promise<BudgetSnapshot> {
   const weddingId = await currentWeddingId(db);
   if (context.seedMissing) await seedFor(db, weddingId);
@@ -124,7 +129,7 @@ export async function loadBudget(
     context.withLinkedLocations && optionIds.length > 0
       ? await loadLinkedLocations(db, weddingId, optionIds)
       : undefined;
-  return buildSnapshot({
+  const snapshot = buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),
     categories: must(categories, "categorie"),
@@ -134,6 +139,32 @@ export async function loadBudget(
     meUserId: context.userId,
     ...(linked ? { linked } : {}),
   });
+  if (!context.withCostCounts) return snapshot;
+  const costCounts = await loadCostCounts(db, weddingId);
+  return costCounts ? { ...snapshot, costCounts } : snapshot;
+}
+
+/**
+ * Live estimated costs per category, for the delete confirmation (BR5). Isolated like the card:
+ * a failed read or the old schema (no table) gives `undefined`, never an error: the delete then
+ * has no notice, which is today's behaviour (the database moves the costs anyway).
+ */
+async function loadCostCounts(
+  db: Db,
+  weddingId: string,
+): Promise<Record<string, number> | undefined> {
+  const rows = await db
+    .from("other_costs")
+    .select("category_id")
+    .eq("wedding_id", weddingId)
+    .is("deleted_at", null)
+    .not("category_id", "is", null);
+  if (rows.error) return undefined;
+  const counts: Record<string, number> = {};
+  for (const row of rows.data) {
+    if (row.category_id) counts[row.category_id] = (counts[row.category_id] ?? 0) + 1;
+  }
+  return counts;
 }
 
 // ---------------------------------------------------------------------------------------------

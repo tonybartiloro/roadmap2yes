@@ -296,6 +296,105 @@ describe("BudgetOverview (AC33, AC37)", () => {
   });
 });
 
+describe("CostsLink (FEAT-2026-013 AC1)", () => {
+  const ready = (over: Record<string, unknown> = {}) =>
+    ({
+      status: "ready",
+      count: 2,
+      state: "complete",
+      totalCents: "950000",
+      staleCount: 0,
+      ...over,
+    }) as never;
+  const overview = (costs: never, s = snapshot()) =>
+    render(<BudgetOverview snapshot={s} today={TODAY} costs={costs} />);
+
+  it("is a link to /budget/costi with the total, even without a Budget total", () => {
+    overview(ready());
+    const link = screen.getByRole("link", { name: "Costi stimati, totale € 9.500" });
+    expect(link.getAttribute("href")).toBe("/budget/costi");
+    expect(screen.getByText("Fotografo, musica, fiori e il resto")).toBeTruthy();
+    expect(screen.getByText("Budget da definire")).toBeTruthy();
+    expect(screen.queryByText(/stim[ae] cambiat/)).toBeNull();
+  });
+
+  it("says 'Da inserire' without a figure, and 'N stime cambiate' only above 0", () => {
+    overview(ready({ totalCents: null, staleCount: 2 }), snapshot(withTotal(2_500_000)));
+    expect(screen.getByText("Da inserire")).toBeTruthy();
+    expect(screen.getByText("2 stime cambiate")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /2 stime cambiate/ })).toBeTruthy();
+  });
+
+  it("on a read error the card has no figure, and on the old schema it is absent", () => {
+    overview({ status: "error" } as never);
+    const link = screen.getByRole("link", { name: "Costi stimati" });
+    expect(link.textContent).not.toMatch(/€|Da inserire/);
+    cleanup();
+    overview({ status: "off" } as never);
+    expect(screen.queryByTestId("costs-link")).toBeNull();
+  });
+});
+
+describe("Category delete with estimated costs (BR5)", () => {
+  it("an empty category with costs asks first, then deletes", async () => {
+    mocks.actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ costCounts: { cat: 2 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(mocks.actions.removeCategoryAction).not.toHaveBeenCalled();
+    expect(await screen.findByText("2 costi stimati andranno in Senza categoria.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    await waitFor(() =>
+      expect(mocks.actions.removeCategoryAction).toHaveBeenCalledWith({
+        categoryId: "cat",
+        version: 3,
+      }),
+    );
+  });
+
+  it("'Annulla' keeps the category; one cost reads in the singular", async () => {
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ costCounts: { cat: 1 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(await screen.findByText("1 costo stimato andrà in Senza categoria.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(mocks.actions.removeCategoryAction).not.toHaveBeenCalled();
+  });
+
+  it("'Sposta in…' says the costs go to Senza categoria, not to the chosen category", async () => {
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ items: [menu], costCounts: { cat: 3 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(
+      screen.getByText(
+        "Le voci vanno nella categoria scelta. 3 costi stimati andranno in Senza categoria.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("without costs nothing changes: no confirmation, no note", async () => {
+    mocks.actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(<CategoryDetail snapshot={snapshot()} categoryId="cat" today={TODAY} />);
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(mocks.actions.removeCategoryAction).toHaveBeenCalled();
+  });
+});
+
 describe("TotalSheet (AC33, AC38)", () => {
   it("the amount field has a numeric keypad and the exact error text", async () => {
     render(<TotalSheet open onOpenChange={() => {}} currentTotal={null} agreed={0} />);

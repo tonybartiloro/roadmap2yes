@@ -58,6 +58,11 @@ export interface BudgetSnapshot {
    */
   readonly linkedLocations?: readonly LinkedLocation[];
   readonly estimateContext?: EstimateContext | null;
+  /**
+   * Live estimated costs per live category id (FEAT-2026-013, BR5): only categories with costs
+   * appear. Opt-in (`withCostCounts`); absent = not loaded or old schema.
+   */
+  readonly costCounts?: Readonly<Record<string, number>>;
 }
 
 export type { ItemStatus, PaymentKind, PlainDate };

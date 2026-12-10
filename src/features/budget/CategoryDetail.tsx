@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
+import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
@@ -22,7 +23,7 @@ import {
 import { CategorySheet } from "./CategorySheet";
 import { ItemSheet } from "./ItemSheet";
 import { KIND_LABELS, budgetInput, STATUS_LABELS, UNDO_MS } from "./model";
-import { MoveSheet } from "./MoveSheet";
+import { costsGoText, MoveSheet } from "./MoveSheet";
 import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
 import { PaymentSheet } from "./PaymentSheet";
 import type { BudgetSnapshot, ItemView, PaymentView } from "./types";
@@ -50,6 +51,7 @@ export function CategoryDetail({
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const close = (next: boolean) => {
     if (!next) setSheet(null);
   };
@@ -63,6 +65,7 @@ export function CategoryDetail({
   const all = budgetTotals(input);
   const totals = categoryTotals(category, snapshot.items, snapshot.payments);
   const items = snapshot.items.filter((i) => i.categoryId === category.id);
+  const costCount = snapshot.costCounts?.[category.id] ?? 0;
   const itemIds = new Set(items.map((i) => i.id));
   const warnings = budgetWarnings(input, all).filter(
     (w) =>
@@ -100,12 +103,14 @@ export function CategoryDetail({
     else toast(`«${name}» è tornata.`);
   }
 
-  async function deleteCategory() {
+  function deleteCategory() {
+    if (items.length > 0) setSheet({ kind: "move" });
+    else if (costCount > 0) setConfirming(true);
+    else void removeEmptyCategory();
+  }
+
+  async function removeEmptyCategory() {
     if (!category) return;
-    if (items.length > 0) {
-      setSheet({ kind: "move" });
-      return;
-    }
     const result = await removeCategoryAction({
       categoryId: category.id,
       version: category.version,
@@ -191,7 +196,7 @@ export function CategoryDetail({
               type="button"
               variant="outline"
               data-testid="category-delete"
-              onClick={() => void deleteCategory()}
+              onClick={deleteCategory}
             >
               <Trash2 aria-hidden className="size-4" />
               Elimina
@@ -442,10 +447,25 @@ export function CategoryDetail({
           onOpenChange={close}
           category={category}
           itemCount={items.length}
+          costCount={costCount}
           destinations={snapshot.categories.filter((c) => c.id !== category.id)}
           onConfirm={moveAndDelete}
         />
       ) : null}
+      <ConfirmDialog
+        request={
+          confirming
+            ? {
+                title: `Eliminare ${category.name}?`,
+                description: costsGoText(costCount),
+                confirmLabel: "Elimina",
+                returnFocusTo: ["Elimina"],
+                onConfirm: () => void removeEmptyCategory(),
+              }
+            : null
+        }
+        onClose={() => setConfirming(false)}
+      />
       {payments.dialog}
     </div>
   );
