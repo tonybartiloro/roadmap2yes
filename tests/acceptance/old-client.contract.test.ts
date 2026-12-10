@@ -477,3 +477,116 @@ describe("the pre-party-prices client on the schema with party prices (BR8)", ()
     expect(sum(d["guestListParty"])).toBe(2);
   });
 });
+
+/**
+ * QA T7 (FEAT-2026-013 AC15, BR5, step A): the Budget code of before R-11 knows nothing of `other_costs`. It deletes a
+ * category with one `deleted_at` update, as it always did; that must still work with live costs in it (the costs
+ * then show in "Senza categoria", they are not lost and not counted twice).
+ */
+describe("the pre-R-11 client on the schema with other_costs (step A)", () => {
+  it("an old category delete with live costs in it succeeds and the costs stay alive in the deleted category", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Foto e video" }).select("id").single();
+    expect(cat.error).toBeNull();
+    const costs = await c.db
+      .from("other_costs")
+      .insert([
+        { wedding_id: w, category_id: cat.data!.id, name: "Fotografo finto", kind: "one_off", amount_cents: 250_000 },
+        { wedding_id: w, category_id: cat.data!.id, name: "Album finto", kind: "one_off", amount_cents: 40_000 },
+      ])
+      .select("id");
+    expect(costs.error).toBeNull();
+    const del = await c.a
+      .from("budget_categories")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", cat.data!.id)
+      .select("id");
+    expect(del.error).toBeNull();
+    expect(del.data).toHaveLength(1);
+    const left = await c.db.from("other_costs").select("deleted_at,category_id").eq("wedding_id", w);
+    expect(left.data).toHaveLength(2);
+    for (const row of left.data!) {
+      expect(row.deleted_at).toBeNull();
+      expect(row.category_id).toBe(cat.data!.id);
+    }
+  });
+
+  it("an old budget item insert, update and delete keep working next to costs (no other_cost_id column is sent)", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Fiori" }).select("id").single();
+    const item = await c.a
+      .from("budget_items")
+      .insert({ wedding_id: w, category_id: cat.data!.id, description: "Bouquet finto", planned_cents: 10_000 })
+      .select("id,version")
+      .single();
+    expect(item.error).toBeNull();
+    const upd = await c.a.from("budget_items").update({ planned_cents: 12_000 }).eq("id", item.data!.id).select("id");
+    expect(upd.error).toBeNull();
+    const gone = await c.a
+      .from("budget_items")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", item.data!.id)
+      .select("id");
+    expect(gone.error).toBeNull();
+  });
+});
+
+/**
+ * QA T14 (FEAT-2026-013 AC12, step B): the Budget of before R-11 edits an item that is linked to a cost with the
+ * field list it always had (the recreated `budget_items_guard` must let it), and keeps the link untouched.
+ */
+describe("the pre-R-11 Budget client on the schema with the cost link (step B)", () => {
+  it("an old update, delete and restore of a cost-linked item work and keep other_cost_id; the link itself cannot be changed", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Foto e video" }).select("id").single();
+    const cost = await c.a
+      .from("other_costs")
+      .insert({ wedding_id: w, category_id: cat.data!.id, name: "Fotografo finto", kind: "one_off", amount_cents: 250_000 })
+      .select("id")
+      .single();
+    expect(cost.error).toBeNull();
+    const made = await c.a
+      .from("budget_items")
+      .insert({ wedding_id: w, category_id: cat.data!.id, description: "Fotografo finto", planned_cents: 250_000, other_cost_id: cost.data!.id })
+      .select("id")
+      .single();
+    expect(made.error).toBeNull();
+    const id = made.data!.id;
+    const edit = await c.a
+      .from("budget_items")
+      .update({ description: "Fotografo (rinominato)", planned_cents: 260_000, status: "agreed" })
+      .eq("id", id)
+      .select("other_cost_id,status,planned_cents");
+    expect(edit.error).toBeNull();
+    expect(edit.data?.[0]).toMatchObject({ other_cost_id: cost.data!.id, status: "agreed", planned_cents: 260_000 });
+    const gone = await c.a.from("budget_items").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+    expect(gone.error).toBeNull();
+    const back = await c.a.from("budget_items").update({ deleted_at: null }).eq("id", id);
+    expect(back.error).toBeNull();
+    const swap = await c.a.from("budget_items").update({ other_cost_id: null } as never).eq("id", id);
+    expect(swap.error).not.toBeNull();
+    const row = await c.db.from("budget_items").select("other_cost_id").eq("id", id).single();
+    expect(row.data?.other_cost_id).toBe(cost.data!.id);
+  });
+
+  it("an old insert with no link and an old item move between categories still work next to linked items", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const a = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Foto" }).select("id").single();
+    const b = await c.db.from("budget_categories").insert({ wedding_id: w, name: "Fiori" }).select("id").single();
+    const made = await c.a
+      .from("budget_items")
+      .insert({ wedding_id: w, category_id: a.data!.id, description: "Album finto", planned_cents: 1000 })
+      .select("id,other_cost_id")
+      .single();
+    expect(made.error).toBeNull();
+    expect(made.data?.other_cost_id).toBeNull();
+    // the old move goes through the RPC, not a direct category update
+    const moved = await c.a.rpc("move_budget_items", { p_from: a.data!.id, p_to: b.data!.id });
+    expect(moved.error).toBeNull();
+    expect(moved.data).toBe(1);
+  });
+});

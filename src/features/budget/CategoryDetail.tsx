@@ -9,6 +9,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
+import { costLinkNote, costLinkState } from "@/domain/other-costs";
+import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
+import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
@@ -22,10 +25,10 @@ import {
 import { CategorySheet } from "./CategorySheet";
 import { ItemSheet } from "./ItemSheet";
 import { KIND_LABELS, budgetInput, STATUS_LABELS, UNDO_MS } from "./model";
-import { MoveSheet } from "./MoveSheet";
+import { costsGoText, MoveSheet } from "./MoveSheet";
 import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
 import { PaymentSheet } from "./PaymentSheet";
-import type { BudgetSnapshot, ItemView, PaymentView } from "./types";
+import type { BudgetSnapshot, ItemView, LinkedCostView, PaymentView } from "./types";
 import { usePaymentActions } from "./use-payment-actions";
 
 type Sheet =
@@ -50,6 +53,7 @@ export function CategoryDetail({
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const close = (next: boolean) => {
     if (!next) setSheet(null);
   };
@@ -63,6 +67,7 @@ export function CategoryDetail({
   const all = budgetTotals(input);
   const totals = categoryTotals(category, snapshot.items, snapshot.payments);
   const items = snapshot.items.filter((i) => i.categoryId === category.id);
+  const costCount = snapshot.costCounts?.[category.id] ?? 0;
   const itemIds = new Set(items.map((i) => i.id));
   const warnings = budgetWarnings(input, all).filter(
     (w) =>
@@ -100,12 +105,14 @@ export function CategoryDetail({
     else toast(`«${name}» è tornata.`);
   }
 
-  async function deleteCategory() {
+  function deleteCategory() {
+    if (items.length > 0) setSheet({ kind: "move" });
+    else if (costCount > 0) setConfirming(true);
+    else void removeEmptyCategory();
+  }
+
+  async function removeEmptyCategory() {
     if (!category) return;
-    if (items.length > 0) {
-      setSheet({ kind: "move" });
-      return;
-    }
     const result = await removeCategoryAction({
       categoryId: category.id,
       version: category.version,
@@ -153,8 +160,45 @@ export function CategoryDetail({
     return result;
   }
 
+  /**
+   * The linked cost's notice (FEAT-2026-013, AC12): the changed estimate with "Aggiorna il
+   * previsto" while the item is "Previsto"; a deleted or uncounted cost only says so (no update).
+   */
+  const costHint = (item: ItemView, cost: LinkedCostView): ReactNode => {
+    const cents = cost.cents === null ? null : BigInt(cost.cents);
+    const state = costLinkState(
+      item,
+      { included: cost.included, deletedAt: cost.deletedAt },
+      cents,
+    );
+    const note = costLinkNote(state);
+    return (
+      <>
+        {state === "stale" && cents !== null ? (
+          <CostChangedHint item={item} cents={cents} partnerName={snapshot.partnerName} />
+        ) : null}
+        {note ? (
+          // Same as the location's state text: a polite status, read with the item.
+          <p role="status" className="text-muted-foreground text-sm" data-testid="cost-link-note">
+            {note}
+          </p>
+        ) : null}
+        {state === "deleted" ? null : (
+          <Link
+            href={`/budget/costi#cost-${cost.id}`}
+            className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Vedi il costo
+          </Link>
+        )}
+      </>
+    );
+  };
+
   /** The linked location's notice (FEAT-2026-006): the same component as on the Scelte card. */
   const hintFor = (item: ItemView): ReactNode => {
+    const cost = snapshot.linkedCosts?.find((c) => c.id === item.otherCostId);
+    if (item.otherCostId && cost) return costHint(item, cost);
     const location = snapshot.linkedLocations?.find((l) => l.id === item.locationOptionId);
     if (!item.locationOptionId || !location || !snapshot.estimateContext) return null;
     return (
@@ -191,7 +235,7 @@ export function CategoryDetail({
               type="button"
               variant="outline"
               data-testid="category-delete"
-              onClick={() => void deleteCategory()}
+              onClick={deleteCategory}
             >
               <Trash2 aria-hidden className="size-4" />
               Elimina
@@ -442,10 +486,25 @@ export function CategoryDetail({
           onOpenChange={close}
           category={category}
           itemCount={items.length}
+          costCount={costCount}
           destinations={snapshot.categories.filter((c) => c.id !== category.id)}
           onConfirm={moveAndDelete}
         />
       ) : null}
+      <ConfirmDialog
+        request={
+          confirming
+            ? {
+                title: `Eliminare ${category.name}?`,
+                description: costsGoText(costCount),
+                confirmLabel: "Elimina",
+                returnFocusTo: ["Elimina"],
+                onConfirm: () => void removeEmptyCategory(),
+              }
+            : null
+        }
+        onClose={() => setConfirming(false)}
+      />
       {payments.dialog}
     </div>
   );

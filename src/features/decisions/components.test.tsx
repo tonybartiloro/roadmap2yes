@@ -705,6 +705,31 @@ describe("DecisionDetail: location decision", () => {
     expect(screen.queryByText(/Riferimento/)).toBeNull();
   });
 
+  it("'Altri costi della coppia' links to /budget/costi only with costsReady on a chosen location", () => {
+    const view = {
+      ...locView(),
+      status: "taken" as const,
+      state: "taken" as const,
+      chosenOptionId: "loc-a",
+      chosenAt: "2026-11-24T10:00:00Z",
+      chosenByName: "Tito",
+      options: [
+        locationOption({ status: "chosen" }),
+        locationOption({ id: "loc-b", title: "Villa Rosa", status: "discarded" }),
+      ],
+    };
+    render(<DecisionDetail view={view} costsReady />);
+    expect(
+      screen.getByRole("link", { name: "Altri costi della coppia" }).getAttribute("href"),
+    ).toBe("/budget/costi");
+    cleanup();
+    render(<DecisionDetail view={view} />);
+    expect(screen.queryByRole("link", { name: "Altri costi della coppia" })).toBeNull();
+    cleanup();
+    render(<DecisionDetail view={locView()} costsReady />);
+    expect(screen.queryByRole("link", { name: "Altri costi della coppia" })).toBeNull();
+  });
+
   it("reopens a taken choice with the reason", async () => {
     mocks.actions.reopenDecisionAction.mockResolvedValue({ ok: true, data: undefined });
     const view = {

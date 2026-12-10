@@ -15,6 +15,8 @@ Il modello è in undici migrazioni additive in `supabase/migrations/`:
 | `20261205100000_location_costs.sql` | Prezzi a persona, altri costi su `decision_options`, numero per le stime, collegamento al Budget (FEAT-2026-006, R-08) |
 | `20261206100000_location_costs_per_unit.sql` | Tipo "A quantità" (`per_unit`) con `quantity`, `cost_items_writer` e guardia BR2 (FEAT-2026-007, R-09) |
 | `20261207100000_gifts.sql` | Lista nozze: tabelle `gift_items` e `gifts_received`, area `gifts`, guardie e audit senza dati di terzi (FEAT-2026-009, R-05) |
+| `20261210300000_other_costs.sql` | Costi stimati: tabella `other_costs`, guardia (limite 100, categoria eliminata, `budget/write`), RLS e audit (FEAT-2026-013, R-11) |
+| `20261210400000_other_costs_budget_link.sql` | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -358,6 +360,55 @@ Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.
 | `spouse_slot_taken`, `already_spouse`, `guest_not_found`, `guest_deleted`, `invalid_slot` | DB (admin) | Solo per l'operazione una tantum |
 | `spot_taken` | solo app | Il punto è occupato da un altro tavolo; controllo sul server, non nel database |
 
+## Costi stimati (FEAT-2026-013)
+
+Due migrazioni **additive**, in quest'ordine: `20261210300000_other_costs.sql` (tabella, guardia, RLS) e `20261210400000_other_costs_budget_link.sql` (collegamento a una voce del Budget). La seconda richiede la prima; la prima funziona da sola, perché il codice verifica la tabella. Nessuna tabella esistente cambia: in `budget_items` si aggiunge solo la colonna e la sua guardia. `migrate.yml` le applica al push su `main`, nell'ordine, in parallelo al deploy. Tipi e calcolo stanno in `src/domain/other-costs/`, le letture in `src/features/other-costs/`.
+
+### `other_costs` (M1)
+
+| Colonna | Regola |
+|---|---|
+| `wedding_id`, `category_id` | Chiave composta `(category_id, wedding_id)` verso `budget_categories`: la categoria è dello stesso matrimonio |
+| `name` | 1-80 caratteri dopo il trim |
+| `kind` | `per_person`, `one_off` o `per_unit`. `check` |
+| `amount_cents` | `bigint` 0-1e11 (BR1, un miliardo di euro) |
+| `child_amount_cents` | Solo con `per_person`; `null` vuol dire come gli adulti |
+| `quantity` | Solo con `per_unit`, da 0 a 9999. `check` sul tipo e sul valore |
+| `included` | Default `true`. `false` = "Solo se lo vuoi" |
+| `deleted_at`, `version`, colonne di audit | Eliminazione logica; `version` cresce a ogni update |
+
+Vincoli: `unique (id, wedding_id)` e indice parziale sulle righe vive per `(wedding_id, created_at, id)`.
+
+- **`other_costs_guard`** (`BEFORE INSERT OR UPDATE`, `SECURITY DEFINER`, solo rifiuti). In quest'ordine: (a) senza `budget/write` dà `42501` prima di leggere la riga (il `service_role`, senza `auth.uid()`, è fidato); (b) al massimo **100 costi vivi** per matrimonio, sotto un lucchetto consultivo per matrimonio, anche al ripristino: `too_many_costs`; (c) un costo non può essere scritto in una categoria eliminata (`category_deleted`), né in inserimento né cambiando un campo, `included` compreso. Passa solo il cambio di `deleted_at`, così eliminare e ripristinare restano possibili. La categoria è letta `FOR SHARE`, per attendere l'eliminazione concorrente.
+- **Trigger**: `other_costs_set_audit_cols` (insert), `other_costs_bump_version` e `other_costs_row_guard` (update, con `private.guard_row()`), `other_costs_guard`, e `other_costs_audit` su insert, update e delete. L'audit scrive il nome del costo, come `budget_items.description` (P7); gli importi non sono dati personali.
+- **Eliminare una categoria non tocca i costi**: restano, e l'app li mostra in "Senza categoria".
+- **Nessun trigger scrive in `budget_items`** (BR6): il Budget non cambia da solo.
+
+**RLS e grant** (area `budget`): `select` con `budget/read`, `insert` e `update` con `budget/write`. Nessuna policy e nessun grant di `delete`. Nessun accesso per `anon`. `insert` dà solo le colonne di business; `update` le stesse più `deleted_at`.
+
+### `budget_items.other_cost_id` (M2)
+
+- Colonna `uuid` con chiave composta `(other_cost_id, wedding_id)` verso `other_costs(id, wedding_id)`.
+- Check `budget_items_one_link`: `num_nonnulls(location_option_id, other_cost_id) <= 1`. Una voce collegata a una location o a un costo, mai a tutti e due. Le voci esistenti passano, perché la colonna nuova è `null`.
+- Indice unico parziale `budget_items_one_per_cost` sulle voci vive: al massimo una voce viva per costo. Due "Porta nel Budget" quasi simultanei ne danno una sola, e il secondo riceve `23505`, che l'app mostra come "È già nel Budget". Una voce eliminata libera il costo.
+- Grant solo di `insert`. `budget_items_guard` (sostituita con `create or replace`, stesso nome) usa `guard_row('other_cost_id')`: il collegamento non cambia più.
+- **`budget_item_guard_cost`** (`BEFORE INSERT`, `SECURITY DEFINER`, solo con collegamento): il costo deve essere vivo e contato (`included`), letto `FOR SHARE`, così un'eliminazione o un "Solo se lo vuoi" concorrente aspetta. Ogni rifiuto dà lo **stesso** errore `cost_not_countable`: costo inesistente, altro matrimonio, senza `budget/read`, eliminato, non contato.
+- La categoria del costo non conta: un costo in una categoria eliminata può essere portato in una categoria viva. La categoria della voce segue le regole già esistenti del Budget.
+
+### Codici di errore
+
+| Codice | Quando | Dove |
+|---|---|---|
+| `42501` | Scrittura senza `budget/write` | `other_costs_guard` |
+| `too_many_costs` | Il 101° costo vivo, anche in concorrenza o al ripristino | `other_costs_guard` |
+| `category_deleted` | Costo scritto in una categoria eliminata | `other_costs_guard` |
+| `cost_not_countable` | Collegamento a un costo non possibile, sempre uguale | `budget_item_guard_cost` |
+| `23505` su `budget_items_one_per_cost` | Seconda voce viva per lo stesso costo | Indice unico parziale |
+
+### Test
+
+pgTAP in `supabase/tests/other_costs.test.sql` e `supabase/tests/other_costs_budget_link.test.sql`. Anche `qa_catalog_matrix.test.sql` e `qa_cross_wedding.test.sql` toccano la tabella.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -403,3 +454,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |
 | 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12) |
 | 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005 |
+| 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE` |

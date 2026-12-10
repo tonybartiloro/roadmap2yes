@@ -60,7 +60,10 @@ export interface ExportLocationEstimate {
 }
 
 /** A budget item, with the location it was created from when there is one. */
-export type ExportBudgetItem = BudgetItem & { readonly locationOptionId?: string | null };
+export type ExportBudgetItem = BudgetItem & {
+  readonly locationOptionId?: string | null;
+  readonly otherCostId?: string | null;
+};
 
 /** A guest as the export carries it (deleted ones included, marked). Side is the stored letter. */
 export interface ExportGuest {
@@ -144,6 +147,21 @@ export interface ExportGiftItem {
   readonly deletedAt: string | null;
 }
 
+/** An estimated vendor cost as the export carries it (deleted ones included, marked). No totals. */
+export interface ExportOtherCost {
+  readonly id: string;
+  readonly name: string;
+  readonly categoryId: string;
+  readonly kind: "per_person" | "one_off" | "per_unit";
+  readonly amountCents: number;
+  readonly childAmountCents: number | null;
+  readonly quantity: number | null;
+  /** Counted in the total (true) or "Solo se lo vuoi" (false). */
+  readonly included: boolean;
+  readonly deleted: boolean;
+  readonly deletedAt: string | null;
+}
+
 /** A received gift as the export carries it (deleted ones included, marked). */
 export interface ExportGiftReceived {
   readonly id: string;
@@ -186,6 +204,8 @@ export interface ExportInput {
   /** Empty or absent when the gifts tables do not exist yet (or `gifts/read` is denied). */
   readonly giftItems?: readonly ExportGiftItem[];
   readonly giftsReceived?: readonly ExportGiftReceived[];
+  /** Empty or absent when the `other_costs` table does not exist yet. */
+  readonly otherCosts?: readonly ExportOtherCost[];
   /** `null`/absent when no estimate was saved or the table does not exist yet. */
   readonly locationEstimate?: ExportLocationEstimate | null;
 }

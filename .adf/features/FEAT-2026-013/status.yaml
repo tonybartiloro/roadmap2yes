@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-013
+title: "Costi oltre la location: fornitori inclusi o facoltativi"
+type: feature
+size: M
+phase: F5
+branch: feature/FEAT-2026-013-costi-fornitori
+ticket: ""
+roadmap: R-11
+created: 2026-12-10
+updated: 2026-12-10
+gates:
+  a_requirements: "approved 2026-12-10 via roadmap R-11"
+  b_plan: "approved 2026-12-10 by tonybartiloro"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/19"
+  brief: ""
+  plan: ""
+  docs_functional: docs/functional/budget.md
+  docs_technical: docs/technical/modello-dati.md

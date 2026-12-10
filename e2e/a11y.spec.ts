@@ -18,12 +18,15 @@ import {
   addGuest,
   addGuestGroup,
   addLocation,
+  addOtherCost,
   addPlacedTable,
   addRsvpLink,
   coupleAnswer,
   addTask,
   blockRsvpIp,
   bringLocation,
+  budgetCategoryId,
+  seedOtherCosts,
   chooseDate,
   chooseLocation,
   chooseLocationOption,
@@ -915,5 +918,161 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     await page.reload();
     await expect(rosaCard().getByTestId("estimate-changed")).toBeVisible();
     await settled(); // the changed-estimate notice
+  });
+});
+
+test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () => {
+  test("the Budget card (empty, with a total) has no WCAG 2.2 AA findings", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    await page.goto("/budget");
+    await expect(page.getByTestId("costs-link").filter({ visible: true })).toBeVisible();
+    await settled(); // "Da inserire"
+    await addOtherCost(w, {
+      name: "Fotografo",
+      categoryId: await budgetCategoryId(w, "foto-video"),
+      kind: "one_off",
+      amountCents: 250_000,
+    });
+    await page.reload();
+    await expect(page.getByTestId("costs-link").filter({ visible: true })).toContainText("€ 2.500");
+    await settled(); // with a figure
+  });
+
+  test("empty and full page, empty and full page, sheet with errors, delete and BR5 confirms, conflict and the 100th cost have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const empty = await seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+    await setEstimateNumber(empty, { source: "manual", adults: 80, children: 10, infants: 2 });
+    await loginAs(page, empty.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+
+    await page.goto("/budget/costi");
+    await expect(page.getByRole("heading", { level: 1, name: "Costi stimati" })).toBeVisible();
+    await settled(); // the empty page with the examples
+
+    // a full page: three kinds, one optional, in two categories, with a candidate location
+    const foto = await budgetCategoryId(empty, "foto-video");
+    const fiori = await budgetCategoryId(empty, "fiori-allestimento");
+    await addLocation(empty, "Villa Rosa", { prices: { adult: 9500, child: 4500 } });
+    const fotografo = await addOtherCost(empty, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+    await addOtherCost(empty, { name: "Bomboniere", categoryId: fiori, kind: "per_person", amountCents: 600, childAmountCents: 400 });
+    await addOtherCost(empty, { name: "Fiori ai tavoli", categoryId: fiori, kind: "per_unit", amountCents: 4000, quantity: 12 });
+    await addOtherCost(empty, { name: "Drone", categoryId: foto, kind: "one_off", amountCents: 80_000, included: false });
+    await page.reload();
+    await expect(page.getByTestId(`cost-${fotografo}`)).toBeVisible();
+    await settled(); // the full page with candidates, groups and the optional text
+
+    // the sheet: opened empty, saved empty (errors tied to their fields), then edit
+    await page.getByRole("button", { name: "Aggiungi un costo" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByLabel("Nome", { exact: true })).toBeVisible();
+    await settled(); // the new sheet
+    await sheet.getByRole("radio", { name: /^A persona/ }).click();
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(sheet.getByRole("alert").first()).toBeVisible();
+    await settled(); // the sheet with errors
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // the delete confirmation
+    await page.getByTestId(`cost-${fotografo}`).getByRole("button", { name: "Fotografo" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Elimina", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Eliminare «Fotografo»?");
+    await settled(); // the confirmation
+    await page.keyboard.press("Escape");
+
+    // the conflict dialog (the other partner saved first)
+    const theirs = await empty.partnerB!.client.from("other_costs").update({ amount_cents: 300_000 }).eq("id", fotografo);
+    expect(theirs.error).toBeNull();
+    await page.getByRole("dialog").getByLabel("Importo", { exact: true }).fill("2800");
+    await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Jolanda ha modificato questo elemento");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Vedi cosa è cambiato" }).click();
+    await settled(); // the conflict dialog with the table
+    await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
+    await page.keyboard.press("Escape");
+
+    // BR5: deleting a Budget category with costs asks first
+    await page.goto(`/budget/${fiori}`);
+    await page.getByTestId("category-delete").click();
+    await expect(page.getByRole("alertdialog")).toContainText("2 costi stimati andranno in Senza categoria.");
+    await settled(); // the BR5 confirmation
+    await page.keyboard.press("Escape");
+
+    // the 100th cost: "Aggiungi" disabled with its reason
+    const full = await seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+    await seedOtherCosts(full, 100, await budgetCategoryId(full, "musica"));
+    await page.context().clearCookies();
+    await loginAs(page, full.wedding.founder, uniqueIp());
+    await page.goto("/budget/costi");
+    await expect(page.getByText("Hai raggiunto i 100 costi.")).toBeVisible();
+    await settled(); // 100 rows and the limit text
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", () => {
+  test("the 'Porta nel Budget' dialog, the linked row, the changed-estimate notice and its confirmation have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, budgetCents: 2_000_000 });
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    const fiori = await budgetCategoryId(w, "fiori-allestimento");
+    const cost = await addOtherCost(w, { name: "Bomboniere", categoryId: fiori, kind: "per_person", amountCents: 600, childAmountCents: 400 });
+    await w.wedding.founderClient.from("budget_items").insert({
+      wedding_id: w.weddingId,
+      category_id: fiori,
+      description: "Centrotavola",
+      planned_cents: 30_000,
+    });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    await page.goto("/budget/costi");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Porta nel Budget" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-existing")).toBeVisible();
+    await settled(); // the dialog with the category's items
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(page.getByTestId(`cost-${cost}`).getByTestId("budget-link")).toContainText("È nel Budget");
+    await settled(); // the linked row
+
+    await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
+    await page.reload();
+    await expect(page.getByTestId("cost-changed")).toBeVisible();
+    await settled(); // "La stima è cambiata"
+    await page.getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toBeVisible();
+    await settled(); // the confirmation
+    await page.keyboard.press("Escape");
+
+    await page.goto(`/budget/${fiori}`);
+    await expect(page.getByText("La stima è cambiata").first()).toBeVisible();
+    await settled(); // the Budget side of the notice
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
   });
 });

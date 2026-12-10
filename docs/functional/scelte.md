@@ -94,6 +94,8 @@ Il totale può essere in uno di questi stati:
 - **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola" e "A quantità" contati. Se il totale è più di € 0 lo vedete, con il messaggio "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.". Se la location ha solo costi a persona, al posto di "€ 0" compare solo il messaggio. Con **Cambia** cambiate il numero.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
+**Altri costi della coppia.** Nel riepilogo della location scelta c'è il link **Altri costi della coppia**. Apre la pagina **Costi stimati** nel Budget, dove trovate il totale complessivo, cioè la location più fotografo, musica, fiori e gli altri costi. Vedi [Budget](budget.md#costi-stimati). Se il link non c'è, la pagina dei costi non è ancora disponibile: riprovate più tardi.
+
 ## Costi a confronto
 
 Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
@@ -134,3 +136,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-11-29 | FEAT-2026-007 | Location: "A quantità" come terzo tipo di costo (prezzo unitario × quantità, da 0 a 9999); "Costi fissi" sostituisce "Una volta sola" in Costi a confronto; messaggio di 0 persone; avviso di pagina non aggiornata |
 | 2026-12-10 | FEAT-2026-012 | Prezzo party a persona per location; numero per le stime diviso in Tutto e Solo al party; totale con righe party; avviso sui costi "A quantità" con persone solo al party; riga Prezzo party nel Confronta 2 |
 | 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |
+| 2026-12-10 | FEAT-2026-013 | Link "Altri costi della coppia" dal riepilogo della location scelta alla pagina Costi stimati del Budget |

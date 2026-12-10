@@ -57,7 +57,14 @@ type FormState = { mode: "add" } | { mode: "edit"; option: OptionView };
  * choose / reopen, the collapsed discarded ones and the read-only history. For the date decision
  * the cards also carry the reference actions.
  */
-export function DecisionDetail({ view }: { view: DecisionDetailView }) {
+export function DecisionDetail({
+  view,
+  costsReady = false,
+}: {
+  view: DecisionDetailView;
+  /** The estimated-costs table exists (FEAT-2026-013): without it there is no "Altri costi" link. */
+  costsReady?: boolean;
+}) {
   const router = useRouter();
   const [form, setForm] = useState<FormState | null>(null);
   const [chooseFor, setChooseFor] = useState<OptionView | null>(null);
@@ -389,6 +396,14 @@ export function DecisionDetail({ view }: { view: DecisionDetailView }) {
               {view.chosenAt ? formatEventTime(view.chosenAt) : ""}
             </p>
             {isDate ? <p>La data è scelta: per cambiare le scadenze riapri la scelta.</p> : null}
+            {costsReady && view.type === "location" ? (
+              <Link
+                href="/budget/costi"
+                className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                Altri costi della coppia
+              </Link>
+            ) : null}
             <Button
               type="button"
               variant="outline"

@@ -273,6 +273,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     });
     expect(json.decisionOptions[0].costItems).toEqual([]);
     expect(json.budget.items[0].locationOptionId).toBeNull();
+    expect(json.budget.items[0].otherCostId).toBeNull();
 
     const costItems: CostItem[] = [
       {
@@ -298,7 +299,7 @@ describe("export (AC42, AC60, plan §10)", () => {
               pricePerPerson: { adultCents: 9000, childCents: 4500, infantCents: null },
             },
           ],
-          budgetItems: [{ ...input.budgetItems[0]!, locationOptionId: "o2" }],
+          budgetItems: [{ ...input.budgetItems[0]!, locationOptionId: "o2", otherCostId: "k1" }],
           locationEstimate: {
             source: "manual",
             manualAdults: 80,
@@ -316,6 +317,7 @@ describe("export (AC42, AC60, plan §10)", () => {
     );
     expect(full.decisionOptions[0].pricePerPerson.adultCents).toBe(9000);
     expect(full.budget.items[0].locationOptionId).toBe("o2");
+    expect(full.budget.items[0].otherCostId).toBe("k1");
     expect(full.locationEstimate).toEqual({
       source: "manual",
       manualAdults: 80,
@@ -641,6 +643,64 @@ describe("guests in the export (AC21, AC22)", () => {
       `${CSV_BOM}nome;cognome;tipo;lato;gruppo;telefono;email;note;invito`,
       "",
     ]);
+  });
+});
+
+describe("AC15 other costs in the export", () => {
+  const otherCosts = [
+    {
+      id: "c1",
+      name: "Torta",
+      categoryId: "cat1",
+      kind: "per_person" as const,
+      amountCents: 500,
+      childAmountCents: 300,
+      quantity: null,
+      included: true,
+      deleted: false,
+      deletedAt: null,
+    },
+    {
+      id: "c2",
+      name: "Fiori",
+      categoryId: "cat1",
+      kind: "per_unit" as const,
+      amountCents: 2000,
+      childAmountCents: null,
+      quantity: 4,
+      included: false,
+      deleted: true,
+      deletedAt: "2026-11-20T10:00:00Z",
+    },
+  ];
+
+  it("AC15: JSON has otherCosts with exact keys, deleted ones marked, no totals", () => {
+    const doc = JSON.parse(buildExport({ ...input, otherCosts }, now).json);
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.otherCosts).toHaveLength(2);
+    expect(Object.keys(doc.otherCosts[0]).sort()).toEqual(
+      [
+        "amountCents",
+        "categoryId",
+        "childAmountCents",
+        "deleted",
+        "deletedAt",
+        "id",
+        "included",
+        "kind",
+        "name",
+        "quantity",
+      ].sort(),
+    );
+    expect(doc.otherCosts[1]).toMatchObject({
+      included: false,
+      deleted: true,
+      deletedAt: "2026-11-20T10:00:00Z",
+    });
+  });
+
+  it("AC15: without other costs data the key is an empty array", () => {
+    expect(JSON.parse(buildExport(input, now).json).otherCosts).toEqual([]);
   });
 });
 

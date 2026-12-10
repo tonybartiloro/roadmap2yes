@@ -8,7 +8,7 @@ In **Opzioni > Esporta** trovate cinque pulsanti. Ognuno scarica un file separat
 
 | File | Contenuto |
 |---|---|
-| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, Percorso, budget, scenari di data, con la location collegata a ogni data, gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte, e la lista nozze con i regali ricevuti. |
+| Tutto in un file (JSON) | Tutto: profili, impostazioni, scelte e storico, location con prezzi e altri costi, costi stimati oltre la location, Percorso, budget, scenari di data, con la location collegata a ogni data, gli invitati con i loro gruppi, tavoli, risposte alla presenza, stato dei link (mai il link stesso) e la scadenza delle risposte, e la lista nozze con i regali ricevuti. |
 | Compiti (CSV) | I compiti del Percorso, uno per riga. |
 | Budget (CSV) | Categorie, voci e pagamenti. |
 | Invitati (CSV) | Tutti gli invitati vivi, tranne i due sposi, con le colonne dell'importazione (compresa `invito`: `tutto` o `party`) più presenza e preferenze alimentari. Da Opzioni le due colonne ci sono sempre; dal menu Altro di Invitati solo se le risposte sono state lette (altrimenti il menu lo dice). |
@@ -58,6 +58,22 @@ Il file non contiene totali. I totali si ricalcolano dai prezzi, dai costi e dal
 
 Ogni voce del Budget (`budget.items`) ha `locationOptionId`: l'id della location da cui è stata portata, o `null`.
 
+## Costi stimati nel file JSON
+
+Nel JSON completo la pagina [Costi stimati](budget.md#costi-stimati) sta nella voce `otherCosts`: tutti i costi oltre la location, anche quelli eliminati. Per ogni costo ci sono:
+
+- `id`, `name` (il nome) e `categoryId` (l'id della categoria del Budget);
+- `kind`: `per_person` è "a persona", `one_off` è "una volta sola", `per_unit` è "a quantità";
+- `amountCents`, in centesimi: per "a quantità" è il prezzo unitario;
+- `childAmountCents`: l'importo bambini, o `null` (come gli adulti, o non si applica);
+- `quantity`: il numero per "a quantità", da 0 a 9999, o `null`;
+- `included`: `true` vuol dire che conta nel totale, `false` vuol dire "Solo se lo vuoi";
+- `deleted` e `deletedAt`: i costi eliminati ci sono, marcati con `deleted: true`.
+
+Ogni voce del Budget ha anche `otherCostId`: l'id del costo da cui è stata portata, o `null`. Una voce è collegata a una location o a un costo, mai a tutti e due.
+
+Il file non contiene i totali, né della location né del complesso: si ricalcolano dai costi e dal numero di persone. Se il database non ha ancora la tabella dei costi, `otherCosts` è vuoto (`[]`) e `otherCostId` è `null`.
+
 ## Versione del file
 
 `schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce. Il tipo "a quantità" (`per_unit`) e la chiave `quantity` sono aggiunte: la versione resta 1.
@@ -85,3 +101,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-12-08 | FEAT-2026-009 | JSON completo con `giftItems` e `giftsReceived` (eliminati marcati); quinto file "Regali (CSV)"; "Dati di terzi" con nomi e importi dei regali; `schemaVersion` resta 1 |
 | 2026-12-10 | FEAT-2026-012 | JSON completo con `partyOnly` in `guests`, `partyPricePerPerson` e i numeri solo al party in `locationEstimate`; CSV degli invitati con la colonna `invito`; `schemaVersion` resta 1 |
 | 2026-12-09 | FEAT-2026-010 | JSON completo con `seat`, `witness`, `spouse` in `guests` e `shape`, `posX`, `posY`, `spouses`, `seatWitnesses` in `guestTables`; CSV senza i due sposi; `schemaVersion` resta 1 |
+| 2026-12-10 | FEAT-2026-013 | JSON completo con `otherCosts` (costi eliminati marcati con `deletedAt`) e `otherCostId` in `budget.items`; `schemaVersion` resta 1 |

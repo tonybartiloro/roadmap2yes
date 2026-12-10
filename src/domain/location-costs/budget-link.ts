@@ -17,12 +17,20 @@ export interface LinkedOption {
 
 export type LinkState = "none" | "linked" | "stale" | "not_chosen" | "deleted";
 
+/**
+ * Whether a known amount differs from the planned amount of a "Previsto" item (AC11/AC12).
+ * Shared by locations and other costs; an amount above the Budget cap never counts as a change.
+ */
+export function estimateChangedCents(item: LinkedItem | null, totalCents: bigint): boolean {
+  if (!item || item.status !== "planned") return false;
+  if (totalCents > BUDGET_CAP) return false;
+  return totalCents !== BigInt(item.plannedCents);
+}
+
 /** Whether the current estimate differs from the planned amount of a "Previsto" item (AC11). */
 export function estimateChanged(item: LinkedItem | null, est: Estimate): boolean {
-  if (!item || item.status !== "planned") return false;
   if (est.state !== "complete" && est.state !== "incomplete") return false;
-  if (est.total > BUDGET_CAP) return false;
-  return est.total !== BigInt(item.plannedCents);
+  return estimateChangedCents(item, est.total);
 }
 
 /**
@@ -52,6 +60,11 @@ export const BRING_BLOCK_TEXT: Record<BringBlock, string> = {
   too_large: "Il totale supera il limite del Budget (€ 1 miliardo).",
 };
 
+/** An amount fits in the Budget when it is at most the cap (BR2). Shared with other costs. */
+export function canBringCents(totalCents: bigint): { ok: true } | { ok: false; reason: "too_large" } {
+  return totalCents > BUDGET_CAP ? { ok: false, reason: "too_large" } : { ok: true };
+}
+
 /**
  * "Porta nel Budget" is possible with complete, incomplete and no_people estimates, a total
  * within the Budget cap and a database that accepts writes (PO-1, DES-17).
@@ -60,6 +73,5 @@ export function canBring(est: Estimate, writesReady: boolean): CanBring {
   if (!writesReady) return { ok: false, reason: "no_schema" };
   if (est.state === "empty") return { ok: false, reason: "empty" };
   if (est.state === "unavailable") return { ok: false, reason: "unavailable" };
-  if (est.total > BUDGET_CAP) return { ok: false, reason: "too_large" };
-  return { ok: true };
+  return canBringCents(est.total);
 }

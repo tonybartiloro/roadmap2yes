@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
   updatePlanned: vi.fn(),
+  updateFromCost: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   actions: {
     addCategoryAction: vi.fn(),
@@ -35,6 +36,11 @@ vi.mock("@/features/location-costs/actions", () => ({
   setEstimateAction: vi.fn(),
   bringToBudgetAction: vi.fn(),
   updatePlannedFromEstimateAction: mocks.updatePlanned,
+}));
+vi.mock("@/features/other-costs/actions", () => ({
+  updatePlannedFromCostAction: mocks.updateFromCost,
+  bringCostToBudgetAction: vi.fn(),
+  categoryItemsAction: vi.fn(),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 // Radix radio items measure themselves; jsdom has no ResizeObserver.
@@ -293,6 +299,133 @@ describe("BudgetOverview (AC33, AC37)", () => {
     expect(within(history).getAllByRole("listitem")).toHaveLength(2);
     expect(within(history).getByText("Regalo dei nonni")).toBeTruthy();
     expect(history.textContent).toContain("Jolanda");
+  });
+});
+
+describe("CostsLink (FEAT-2026-013 AC1)", () => {
+  const ready = (over: Record<string, unknown> = {}) =>
+    ({
+      status: "ready",
+      count: 2,
+      state: "complete",
+      totalCents: "950000",
+      staleCount: 0,
+      ...over,
+    }) as never;
+  const overview = (costs: never, s = snapshot()) =>
+    render(<BudgetOverview snapshot={s} today={TODAY} costs={costs} />);
+
+  it("is a link to /budget/costi with the total, even without a Budget total", () => {
+    overview(ready());
+    const link = screen.getByRole("link", {
+      name: /^Costi stimati\s*Fotografo, musica, fiori e il resto\s*Totale\s*€\s*9\.500$/,
+    });
+    expect(link.hasAttribute("aria-label")).toBe(false);
+    expect(link.getAttribute("href")).toBe("/budget/costi");
+    expect(screen.getByText("Fotografo, musica, fiori e il resto")).toBeTruthy();
+    expect(screen.getByText("Budget da definire")).toBeTruthy();
+    expect(screen.queryByText(/stim[ae] cambiat/)).toBeNull();
+  });
+
+  it("says 'Da inserire' without a figure, and 'N stime cambiate' only above 0", () => {
+    overview(
+      ready({ totalCents: null, state: "to_enter", staleCount: 2 }),
+      snapshot(withTotal(2_500_000)),
+    );
+    expect(screen.getByText("Da inserire")).toBeTruthy();
+    expect(screen.getByText("2 stime cambiate")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /2 stime cambiate/ })).toBeTruthy();
+  });
+
+  it("a costs-only total (no location chosen) says 'senza la location', also in the name", () => {
+    overview(ready({ state: "no_location" }));
+    expect(screen.getByText("senza la location")).toBeTruthy();
+    expect(
+      screen.getByRole("link", {
+        name: /^Costi stimati\s*Fotografo, musica, fiori e il resto\s*Totale\s*€\s*9\.500\s*senza la location$/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("with costs but a withheld total it gives the short reason, never 'Da inserire' or € 0", () => {
+    overview(ready({ totalCents: null, state: "incomplete" }));
+    const link = screen.getByRole("link", { name: /^Costi stimati.*resto\s*Incompleta$/ });
+    expect(link.textContent).not.toMatch(/Da inserire|€/);
+    cleanup();
+    overview(ready({ totalCents: null, state: "no_number" }));
+    expect(screen.getByText("Numero non disponibile")).toBeTruthy();
+    cleanup();
+    overview(ready({ totalCents: null, state: "no_location_access" }));
+    expect(screen.getByText("Location non disponibile")).toBeTruthy();
+  });
+
+  it("on a read error the card has no figure, and on the old schema it is absent", () => {
+    overview({ status: "error" } as never);
+    const link = screen.getByRole("link", { name: /^Costi stimati\s*Fotografo.*resto$/ });
+    expect(link.textContent).not.toMatch(/€|Da inserire/);
+    cleanup();
+    overview({ status: "off" } as never);
+    expect(screen.queryByTestId("costs-link")).toBeNull();
+  });
+});
+
+describe("Category delete with estimated costs (BR5)", () => {
+  it("an empty category with costs asks first, then deletes", async () => {
+    mocks.actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ costCounts: { cat: 2 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(mocks.actions.removeCategoryAction).not.toHaveBeenCalled();
+    expect(await screen.findByText("2 costi stimati andranno in Senza categoria.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    await waitFor(() =>
+      expect(mocks.actions.removeCategoryAction).toHaveBeenCalledWith({
+        categoryId: "cat",
+        version: 3,
+      }),
+    );
+  });
+
+  it("'Annulla' keeps the category; one cost reads in the singular", async () => {
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ costCounts: { cat: 1 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(await screen.findByText("1 costo stimato andrà in Senza categoria.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(mocks.actions.removeCategoryAction).not.toHaveBeenCalled();
+  });
+
+  it("'Sposta in…' says the costs go to Senza categoria, not to the chosen category", async () => {
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ items: [menu], costCounts: { cat: 3 } })}
+        categoryId="cat"
+        today={TODAY}
+      />,
+    );
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(
+      screen.getByText(
+        "Le voci vanno nella categoria scelta. 3 costi stimati andranno in Senza categoria.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("without costs nothing changes: no confirmation, no note", async () => {
+    mocks.actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 4 } });
+    render(<CategoryDetail snapshot={snapshot()} categoryId="cat" today={TODAY} />);
+    await userEvent.click(screen.getByTestId("category-delete"));
+    expect(mocks.actions.removeCategoryAction).toHaveBeenCalled();
   });
 });
 
@@ -838,5 +971,78 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     render(page(linked({ linkedLocations: [] })));
     expect(screen.queryByTestId("estimate-changed")).toBeNull();
     expect(screen.queryByText(/La location collegata/)).toBeNull();
+  });
+});
+
+describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
+  const COST_ID = "c0570000-0000-4000-8000-000000000001";
+  const costItem: ItemView = {
+    id: "item-cost",
+    categoryId: "loc",
+    description: "Fotografo",
+    status: "planned",
+    plannedCents: 200_000,
+    agreedCents: null,
+    version: 5,
+    otherCostId: COST_ID,
+  };
+  const cost = { id: COST_ID, name: "Fotografo", included: true, deletedAt: null, cents: "250000" };
+  const page = (over: Partial<BudgetSnapshot> = {}, item: ItemView = costItem) => (
+    <CategoryDetail
+      snapshot={snapshot({ items: [item], linkedCosts: [cost], ...over })}
+      categoryId="loc"
+      today={TODAY}
+    />
+  );
+
+  it("changed amount: the notice, a link to the cost, and the update with the confirmation", async () => {
+    mocks.updateFromCost.mockResolvedValue({ ok: true, data: { version: 6 } });
+    render(page());
+    expect(screen.getByText("La stima è cambiata: € 2.500 (nel Budget € 2.000)")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi il costo" }).getAttribute("href")).toBe(
+      `/budget/costi#cost-${COST_ID}`,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
+    await waitFor(() =>
+      expect(mocks.updateFromCost).toHaveBeenCalledWith({
+        itemId: "item-cost",
+        version: 5,
+        plannedCents: 250_000,
+      }),
+    );
+  });
+
+  it("same amount, agreed or cancelled item, no amount: no 'La stima è cambiata'", () => {
+    const { rerender } = render(page({ linkedCosts: [{ ...cost, cents: "200000" }] }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({}, { ...costItem, status: "agreed", agreedCents: 1 }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({}, { ...costItem, status: "cancelled" }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    rerender(page({ linkedCosts: [{ ...cost, cents: null }] }));
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+  });
+
+  it("cost deleted: the text, no link and no 'Aggiorna il previsto'", () => {
+    render(page({ linkedCosts: [{ ...cost, deletedAt: "2026-12-01T10:00:00Z" }] }));
+    expect(screen.getByText("Il costo collegato è stato eliminato")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
+  });
+
+  it("cost no longer counted: the text, the link, no 'Aggiorna il previsto'", () => {
+    render(page({ linkedCosts: [{ ...cost, included: false }] }));
+    expect(screen.getByText("Il costo collegato non è più contato")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi il costo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aggiorna il previsto" })).toBeNull();
+  });
+
+  it("old schema or unreadable costs (no linkedCosts): the item shows as today", () => {
+    render(
+      <CategoryDetail snapshot={snapshot({ items: [costItem] })} categoryId="loc" today={TODAY} />,
+    );
+    expect(screen.queryByTestId("cost-changed")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();
   });
 });

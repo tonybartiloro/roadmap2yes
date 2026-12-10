@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
 import { loadLinkedLocations } from "@/features/location-costs/reads";
+import { costAmountCents, costFromRow, loadHeadcount } from "@/features/other-costs/reads";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -14,6 +15,7 @@ import type {
   ActionResult,
   BudgetSnapshot,
   ItemInput,
+  LinkedCostView,
   PaymentInput,
   VersionedResult,
 } from "./types";
@@ -33,6 +35,9 @@ export class BudgetLoadError extends Error {
     this.infra = classifyDbError(cause);
   }
 }
+
+/** PostgREST / Postgres codes for "table does not exist": the migration is not applied. */
+const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
 
 type Loaded<D> = { data: D; error: { message: string; code?: string } | null };
 
@@ -103,7 +108,12 @@ async function loadPartners(db: Db): Promise<PartnerRow[]> {
  */
 export async function loadBudget(
   db: Db,
-  context: { userId: string; seedMissing?: boolean; withLinkedLocations?: boolean },
+  context: {
+    userId: string;
+    seedMissing?: boolean;
+    withLinkedLocations?: boolean;
+    withCostCounts?: boolean;
+  },
 ): Promise<BudgetSnapshot> {
   const weddingId = await currentWeddingId(db);
   if (context.seedMissing) await seedFor(db, weddingId);
@@ -124,7 +134,12 @@ export async function loadBudget(
     context.withLinkedLocations && optionIds.length > 0
       ? await loadLinkedLocations(db, weddingId, optionIds)
       : undefined;
-  return buildSnapshot({
+  const costIds = [...new Set(itemRows.flatMap((i) => (i.other_cost_id ? [i.other_cost_id] : [])))];
+  const linkedCosts =
+    context.withLinkedLocations && costIds.length > 0
+      ? await loadLinkedCosts(db, weddingId, costIds)
+      : undefined;
+  const snapshot = buildSnapshot({
     weddingId,
     versions: must(versions, "totale"),
     categories: must(categories, "categorie"),
@@ -133,7 +148,83 @@ export async function loadBudget(
     partners,
     meUserId: context.userId,
     ...(linked ? { linked } : {}),
+    ...(linkedCosts ? { linkedCosts } : {}),
   });
+  if (!context.withCostCounts) return snapshot;
+  const costCounts = await loadCostCounts(db, weddingId);
+  return costCounts ? { ...snapshot, costCounts } : snapshot;
+}
+
+/** `deletedAt` of a cost that is not found at all (hard-deleted or unreadable): treated as deleted. */
+const GONE = new Date(0).toISOString();
+
+/**
+ * The costs behind linked items, with the amount each has now (FEAT-2026-013, AC12). Deleted
+ * costs are read too (the notice says so); one not found counts as deleted. Isolated like the
+ * card: a failed read gives `undefined` (the items show without a notice), never an error.
+ */
+async function loadLinkedCosts(
+  db: Db,
+  weddingId: string,
+  costIds: string[],
+): Promise<LinkedCostView[] | undefined> {
+  try {
+    const rows = await db
+      .from("other_costs")
+      .select(
+        "id, version, name, category_id, kind, amount_cents, child_amount_cents, quantity, included, deleted_at",
+      )
+      .eq("wedding_id", weddingId)
+      .in("id", costIds);
+    if (rows.error) throw rows.error;
+    const headcount = await loadHeadcount(db, weddingId);
+    const byId = new Map(rows.data.map((r) => [r.id, r]));
+    return costIds.map((id) => {
+      const row = byId.get(id);
+      if (!row) return { id, name: "", included: false, deletedAt: GONE, cents: null };
+      const cents = costAmountCents(costFromRow(row), headcount);
+      return {
+        id,
+        name: row.name,
+        included: row.included,
+        deletedAt: row.deleted_at,
+        cents: cents === null ? null : cents.toString(),
+      };
+    });
+  } catch (error) {
+    console.error("Budget: costi collegati", error);
+    return undefined;
+  }
+}
+
+/**
+ * Live estimated costs per category, for the delete confirmation (BR5). Isolated like the card:
+ * a failed read or the old schema (no table) gives `undefined`, never an error: the delete then
+ * has no notice, which is today's behaviour (the database moves the costs anyway).
+ */
+async function loadCostCounts(
+  db: Db,
+  weddingId: string,
+): Promise<Record<string, number> | undefined> {
+  const rows = await db
+    .from("other_costs")
+    .select("category_id")
+    .eq("wedding_id", weddingId)
+    .is("deleted_at", null)
+    .not("category_id", "is", null);
+  if (rows.error) {
+    // Only "table missing" is the old schema; any other error is isolated from the page (the
+    // delete then has no notice, as before) but never silent.
+    if (!rows.error.code || !TABLE_MISSING.has(rows.error.code)) {
+      console.error("Budget: conteggio dei costi stimati", rows.error);
+    }
+    return undefined;
+  }
+  const counts: Record<string, number> = {};
+  for (const row of rows.data) {
+    if (row.category_id) counts[row.category_id] = (counts[row.category_id] ?? 0) + 1;
+  }
+  return counts;
 }
 
 // ---------------------------------------------------------------------------------------------

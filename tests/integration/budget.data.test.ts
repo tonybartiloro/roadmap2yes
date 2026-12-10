@@ -31,6 +31,7 @@ import {
   reopenDecision,
 } from "@/features/decisions/data";
 import { bringToBudget } from "@/features/location-costs/data";
+import { bringCostToBudget, createCost, deleteCost, updateCost } from "@/features/other-costs/data";
 import {
   addPartnerB,
   createWedding,
@@ -452,6 +453,12 @@ describe("budget data: linked location items", () => {
   const db = () => wedding.founderClient;
   const me = () => ({ userId: wedding.founder.id });
 
+  async function category(key: string) {
+    const found = (await loadBudget(db(), me())).categories.find((c) => c.defaultKey === key);
+    if (!found) throw new Error(`missing category ${key}`);
+    return found;
+  }
+
   async function locationView() {
     const view = await loadDecisionDetail(db(), "location", {
       userId: wedding.founder.id,
@@ -606,6 +613,92 @@ describe("budget data: linked location items", () => {
       ok: false,
       code: "already_linked",
       message: "Questa location è già nel Budget con un'altra voce.",
+    });
+  }, 60_000);
+
+  it("linked costs are opt-in, follow the cost, and 'Annulla' of a removed linked item says the cost is already there (FEAT-2026-013)", async () => {
+    const cat = await category("foto-video");
+    const made = await createCost(db(), {
+      name: "Fotografo",
+      categoryId: cat.id,
+      kind: "one_off",
+      amountCents: 200_000,
+      childAmountCents: null,
+      quantity: null,
+      included: true,
+    });
+    if (!made.ok) throw new Error(`createCost failed: ${made.message}`);
+    const costId = made.data.id;
+    const bring = () =>
+      bringCostToBudget(db(), { costId, categoryId: cat.id, expectedCents: 200_000 });
+    const first = await bring();
+    if (!first.ok) throw new Error(`bring failed: ${first.message}`);
+
+    const plain = await loadBudget(db(), { ...me(), withCostCounts: true });
+    expect(plain.items.find((i) => i.id === first.data.itemId)?.otherCostId).toBe(costId);
+    expect(plain.linkedCosts).toBeUndefined();
+    const withCosts = await loadBudget(db(), { ...me(), withLinkedLocations: true });
+    expect(withCosts.linkedCosts).toEqual([
+      { id: costId, name: "Fotografo", included: true, deletedAt: null, cents: "200000" },
+    ]);
+
+    // the cost changes: the page carries the new amount; deleted: it says so
+    const upd = await updateCost(db(), wedding.founder.id, {
+      id: costId,
+      version: made.data.version,
+      name: "Fotografo",
+      categoryId: cat.id,
+      kind: "one_off",
+      amountCents: 250_000,
+      childAmountCents: null,
+      quantity: null,
+      included: false,
+    });
+    if (!upd.ok) throw new Error("updateCost failed");
+    expect(
+      (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedCosts?.[0],
+    ).toMatchObject({ included: false, deletedAt: null, cents: "250000" });
+    const gone = await deleteCost(db(), wedding.founder.id, {
+      id: costId,
+      version: upd.data.version,
+    });
+    expect(gone.ok).toBe(true);
+    expect(
+      (await loadBudget(db(), { ...me(), withLinkedLocations: true })).linkedCosts?.[0],
+    ).toMatchObject({ id: costId, deletedAt: expect.any(String) });
+  }, 60_000);
+
+  it("restoring a removed item whose cost already has another live item is 'already linked'", async () => {
+    const cat = await category("musica");
+    const made = await createCost(db(), {
+      name: "Band",
+      categoryId: cat.id,
+      kind: "one_off",
+      amountCents: 90_000,
+      childAmountCents: null,
+      quantity: null,
+      included: true,
+    });
+    if (!made.ok) throw new Error("createCost failed");
+    const bring = () =>
+      bringCostToBudget(db(), { costId: made.data.id, categoryId: cat.id, expectedCents: 90_000 });
+    const first = await bring();
+    if (!first.ok) throw new Error("bring failed");
+    const removed = await removeItem(db(), wedding.founder.id, {
+      itemId: first.data.itemId,
+      version: first.data.version,
+    });
+    if (!removed.ok) throw new Error("removeItem failed");
+    expect((await bring()).ok).toBe(true);
+    expect(
+      await restoreItem(db(), wedding.founder.id, {
+        itemId: first.data.itemId,
+        version: removed.data.version,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "already_linked",
+      message: "Questo costo è già nel Budget con un'altra voce.",
     });
   }, 60_000);
 

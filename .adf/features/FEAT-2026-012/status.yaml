@@ -3,7 +3,7 @@ id: FEAT-2026-012
 title: "Invitati solo al party: categoria, conteggi, RSVP e prezzo party"
 type: feature
 size: L
-phase: F5
+phase: done
 branch: feature/FEAT-2026-012-solo-party
 ticket: ""
 roadmap: R-10
@@ -12,10 +12,10 @@ updated: 2026-12-10
 gates:
   a_requirements: "approved 2026-12-10 via roadmap R-10"
   b_plan: "approved 2026-12-10 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-10 by tonybartiloro"
 environments:
   staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  production: "deployed 2026-12-10 (dpl_7Ci7f8Gmy9QL2jXgCrCAukhPX1cm, squash 066c957)"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/17"
   brief: ""

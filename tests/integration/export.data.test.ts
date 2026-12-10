@@ -815,6 +815,183 @@ describe("Esportazione dei regali (FEAT-2026-009 T6) on the local stack", () => 
   });
 });
 
+describe("Esportazione dei costi stimati (FEAT-2026-013 T6) on the local stack", () => {
+  it("AC15: every cost, deleted ones marked; old schema gives []", async () => {
+    const w = await createWedding();
+    const admin = serviceClient();
+    const cat = await admin
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: "Catering" })
+      .select("id")
+      .single();
+    if (cat.error) throw new Error(`budget_categories: ${cat.error.message}`);
+    const ins = await admin
+      .from("other_costs")
+      .insert([
+        {
+          wedding_id: w.weddingId,
+          category_id: cat.data.id,
+          name: "Torta",
+          kind: "per_person",
+          amount_cents: 500,
+          child_amount_cents: 300,
+          included: true,
+        },
+        {
+          wedding_id: w.weddingId,
+          category_id: cat.data.id,
+          name: "Fiori",
+          kind: "per_unit",
+          amount_cents: 2000,
+          quantity: 4,
+          included: false,
+          deleted_at: NOW.toISOString(),
+        },
+      ])
+      .select("id");
+    if (ins.error) throw new Error(`other_costs: ${ins.error.message}`);
+
+    const result = await prepareExport(w.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as {
+      schemaVersion: number;
+      otherCosts: {
+        name: string;
+        categoryId: string;
+        kind: string;
+        amountCents: number;
+        childAmountCents: number | null;
+        quantity: number | null;
+        included: boolean;
+        deleted: boolean;
+        deletedAt: string | null;
+      }[];
+    };
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.otherCosts).toHaveLength(2);
+    const torta = doc.otherCosts.find((c) => c.name === "Torta");
+    expect(torta).toMatchObject({
+      categoryId: cat.data.id,
+      kind: "per_person",
+      amountCents: 500,
+      childAmountCents: 300,
+      quantity: null,
+      included: true,
+      deleted: false,
+      deletedAt: null,
+    });
+    const fiori = doc.otherCosts.find((c) => c.name === "Fiori");
+    expect(fiori).toMatchObject({ quantity: 4, included: false, deleted: true });
+    expect(fiori?.deletedAt).not.toBeNull();
+
+    const missing = { code: "42P01", message: "relation does not exist" };
+    const real = w.founderClient;
+    const db = {
+      from: (table: string) =>
+        table === "other_costs"
+          ? {
+              select: () => ({
+                order: () => ({ range: () => Promise.resolve({ data: null, error: missing }) }),
+              }),
+            }
+          : real.from(table as never),
+      rpc: real.rpc.bind(real),
+    } as unknown as typeof real;
+    const old = await prepareExport(db, NOW);
+    if (!old.ok) throw new Error(old.message);
+    expect((JSON.parse(old.bundle.json) as { otherCosts: unknown[] }).otherCosts).toEqual([]);
+
+    // Any other error (including 42501) fails the export: costs are never dropped silently.
+    for (const code of ["42501", "XX000"]) {
+      const broken = { code, message: "boom" };
+      const failing = {
+        from: (table: string) =>
+          table === "other_costs"
+            ? {
+                select: () => ({
+                  order: () => ({ range: () => Promise.resolve({ data: null, error: broken }) }),
+                }),
+              }
+            : real.from(table as never),
+        rpc: real.rpc.bind(real),
+      } as unknown as typeof real;
+      expect((await prepareExport(failing, NOW)).ok).toBe(false);
+    }
+  });
+
+  it("AC15: budget.items[].otherCostId carries the link; null on a schema without the column", async () => {
+    const w = await createWedding();
+    const admin = serviceClient();
+    const cat = await admin
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: "Catering" })
+      .select("id")
+      .single();
+    if (cat.error) throw new Error(`budget_categories: ${cat.error.message}`);
+    const cost = await admin
+      .from("other_costs")
+      .insert({
+        wedding_id: w.weddingId,
+        category_id: cat.data.id,
+        name: "Torta",
+        kind: "per_unit",
+        amount_cents: 500,
+        quantity: 1,
+        included: true,
+      })
+      .select("id")
+      .single();
+    if (cost.error) throw new Error(`other_costs: ${cost.error.message}`);
+    // the guard checks the budget permission of the caller: insert as the founder
+    const item = await w.founderClient
+      .from("budget_items")
+      .insert({
+        wedding_id: w.weddingId,
+        category_id: cat.data.id,
+        description: "Torta nuziale",
+        planned_cents: 500,
+        other_cost_id: cost.data.id,
+      })
+      .select("id")
+      .single();
+    if (item.error) throw new Error(`budget_items: ${item.error.message}`);
+
+    type Doc = { budget: { items: { id: string; otherCostId: string | null }[] } };
+    const result = await prepareExport(w.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as Doc;
+    expect(doc.budget.items.find((i) => i.id === item.data.id)?.otherCostId).toBe(cost.data.id);
+
+    // Column missing: only that read fails; the export works and the item has otherCostId null.
+    const real = w.founderClient;
+    const old = new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== "from") return Reflect.get(target, prop, receiver);
+        return (table: string) => {
+          const builder = target.from(table as "budget_items");
+          return new Proxy(builder, {
+            get(b, p, r) {
+              if (p !== "select") return Reflect.get(b, p, r);
+              return (cols: string) => {
+                if (!cols.includes("other_cost_id")) return b.select(cols);
+                const fail = { data: null, error: { message: "gone", code: "42703" } };
+                const chain: Record<string, unknown> = {};
+                chain.order = () => chain;
+                chain.range = () => Promise.resolve(fail);
+                return chain;
+              };
+            },
+          });
+        };
+      },
+    });
+    const oldResult = await prepareExport(old, NOW);
+    if (!oldResult.ok) throw new Error(oldResult.message);
+    const oldDoc = JSON.parse(oldResult.bundle.json) as Doc;
+    expect(oldDoc.budget.items.find((i) => i.id === item.data.id)?.otherCostId).toBeNull();
+  });
+});
+
 describe("gatherGifts keeps odd rows (REV-6)", () => {
   it("REV-6: a received row with a date that is not a plain date stays, raw", async () => {
     const odd = {

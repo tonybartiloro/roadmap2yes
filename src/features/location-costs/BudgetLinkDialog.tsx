@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type RefObject } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,8 @@ import { Label } from "@/components/ui/label";
 import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-costs";
 import { forPeopleText, incompleteText } from "@/domain/location-costs";
 import { NativeSelect } from "@/features/decisions/form-bits";
-import { formatEuroBig } from "@/lib/money";
+import type { ActionResult } from "@/features/decisions/types";
+import { formatEuroBig, formatEuroNb } from "@/lib/money";
 import { bringToBudgetAction } from "./actions";
 import { computeFor } from "./EstimateSummary";
 import type { EstimateContext, LiveCategory } from "./types";
@@ -29,72 +30,103 @@ export interface BroughtItem {
   plannedCents: number;
 }
 
+/** A live item already in the chosen category (anti-duplicates list, PO-2). */
+export interface ListedItem {
+  id: string;
+  description: string;
+  status: "planned" | "agreed" | "cancelled";
+  plannedCents: number;
+  agreedCents: number | null;
+}
+
 /**
- * "Porta nel Budget" confirmation (design §D2, PO-4): category (BR8), read-only description, the
- * amount that will be written ("per N persone", without the optional extras) and the reminder that
- * the Budget never changes by itself. An incomplete estimate warns but does not block.
+ * The confirmation, for any source (a location or a cost): category (changeable; `""` = none
+ * preselected), read-only description, the amount that will be written and the reminder that the
+ * Budget never changes by itself. `bring` does the write; `loadItems` (optional) lists what the
+ * chosen category already holds, live on each change.
  */
-export function BudgetLinkDialog({
+export function BringDialog({
   open,
   onOpenChange,
   returnFocus,
-  optionId,
-  title,
-  prices,
-  partyPrices,
-  items,
-  context,
+  description,
+  amountText,
+  notes,
+  plannedCents,
   categories,
-  otherItemDescription,
+  initialCategoryId,
+  bring,
+  refreshCodes = [],
+  seedsCategories = true,
+  loadItems,
   partnerName,
   onBrought,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  returnFocus?: RefObject<HTMLElement | null>;
-  optionId: string;
-  title: string;
-  prices: PerPersonPrices;
-  /** The party price of the location; absent = none. */
-  partyPrices?: PartyPrices;
-  items: readonly CostItem[];
-  context: EstimateContext;
+  returnFocus?: () => void;
+  description: string;
+  /** "Previsto € X · per N persone". */
+  amountText: string;
+  /** Under the amount (extras, incomplete estimate). */
+  notes?: ReactNode;
+  /** The amount shown on screen, for the control that appears at once. */
+  plannedCents: number;
   categories: readonly LiveCategory[];
-  /** Description of another live item from a location, for the reminder. */
-  otherItemDescription: string | null;
+  initialCategoryId: string;
+  /** `plannedCents`: the amount the server stored, shown instead of the client's figure (BR4). */
+  bring: (
+    categoryId: string,
+  ) => Promise<ActionResult<{ categoryId: string; plannedCents?: number }>>;
+  /** `false` for a cost: the server seeds no categories, so with none there is nothing to choose. */
+  seedsCategories?: boolean;
+  /** Failure codes after which the page is refreshed too. */
+  refreshCodes?: readonly string[];
+  loadItems?: (categoryId: string) => Promise<readonly ListedItem[] | null>;
   partnerName: string;
   /** The item exists now (also when someone else created it first). */
   onBrought: (item: BroughtItem | null) => void;
+  /** After the amount, before the error (the location's reminder). */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const uid = useId();
-  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
-  // BR8: the live "Location" category, else the first one (same rule as `defaultCategoryId`).
-  const [categoryId, setCategoryId] = useState(
-    (categories.find((c) => c.defaultKey === "location") ?? categories[0])?.id ?? "",
-  );
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listed, setListed] = useState<readonly ListedItem[]>([]);
 
-  const description = `Location: ${title}`.slice(0, DESCRIPTION_MAX);
-  const amount = formatEuroBig(estimate.total);
-  const extras = estimate.withExtras === null ? null : estimate.withExtras - estimate.total;
-  const incomplete = estimate.state === "incomplete";
+  useEffect(() => {
+    if (!loadItems || !categoryId) return;
+    let current = true;
+    void loadItems(categoryId).then((items) => {
+      if (current) setListed(items ?? []);
+    });
+    return () => {
+      current = false;
+    };
+    // `loadItems` is a fresh closure on each render: the category is the only trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryId]);
+
+  // A category deleted meanwhile (the refreshed list no longer has it) is not resent (REV-13).
+  if (categoryId !== "" && !categories.some((c) => c.id === categoryId)) setCategoryId("");
+  const needsCategory = categories.length > 0 || !seedsCategories;
+  const categoryName = categories.find((c) => c.id === categoryId)?.name;
+  const alreadyThere = listed.filter((i) => i.status !== "cancelled");
 
   async function confirm() {
     setPending(true);
     setError(null);
-    const result = await bringToBudgetAction({
-      optionId,
-      categoryId: categoryId || null,
-      description,
-      // Confirmed on screen (BR6); `bring` accepts only a total within the cap, which `canBring` ensured.
-      plannedCents: Number(estimate.total),
-    });
+    const result = await bring(categoryId);
     setPending(false);
     if (result.ok) {
       toast("Portata nel Budget");
-      onBrought({ categoryId: result.data.categoryId, plannedCents: Number(estimate.total) });
+      onBrought({
+        categoryId: result.data.categoryId,
+        plannedCents: result.data.plannedCents ?? plannedCents,
+      });
       onOpenChange(false);
       router.refresh();
       return;
@@ -111,7 +143,7 @@ export function BudgetLinkDialog({
         ? `Non puoi modificare il Budget: chiedi a ${partnerName}.`
         : result.message,
     );
-    if (result.code === "location_not_chosen") router.refresh();
+    if (refreshCodes.includes(result.code)) router.refresh();
   }
 
   return (
@@ -119,7 +151,7 @@ export function BudgetLinkDialog({
       <DialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          returnFocus?.current?.focus();
+          returnFocus?.();
         }}
       >
         <DialogHeader>
@@ -137,6 +169,7 @@ export function BudgetLinkDialog({
               disabled={pending}
               onChange={(e) => setCategoryId(e.target.value)}
             >
+              {categoryId === "" ? <option value="">Scegli una categoria</option> : null}
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -146,7 +179,9 @@ export function BudgetLinkDialog({
           </div>
         ) : (
           <p className="text-muted-foreground">
-            Il Budget non ha ancora categorie: creo quelle predefinite.
+            {seedsCategories
+              ? "Il Budget non ha ancora categorie: creo quelle predefinite."
+              : "Nel Budget non c'è nessuna categoria: creane una dal Budget."}
           </p>
         )}
         <div className="flex flex-col gap-1.5">
@@ -157,21 +192,19 @@ export function BudgetLinkDialog({
         </div>
         <div className="flex flex-col gap-1">
           <p className="font-semibold tabular-nums" data-testid="bring-amount">
-            Previsto {amount}
-            {resolved.people ? ` · ${forPeopleText(resolved.people)}` : ""}
+            {amountText}
           </p>
-          {extras !== null && extras > 0n ? (
-            <p className="text-muted-foreground tabular-nums">
-              Gli extra a scelta ({formatEuroBig(extras)}) non sono contati
-            </p>
-          ) : null}
-          {incomplete ? <p role="status">{incompleteText(estimate.missing)}</p> : null}
+          {notes}
         </div>
-        {otherItemDescription ? (
-          <p className="break-words">
-            Hai già «{otherItemDescription}» nel Budget: annullala dal Budget se non serve più.
+        {alreadyThere.length > 0 ? (
+          <p className="break-words tabular-nums" data-testid="bring-existing">
+            In {categoryName} c&apos;è già:{" "}
+            {alreadyThere
+              .map((i) => `${i.description} ${formatEuroNb(i.agreedCents ?? i.plannedCents)}`)
+              .join(", ")}
           </p>
         ) : null}
+        {children}
         {error ? (
           <p role="alert" className="text-destructive text-base">
             {error}
@@ -186,11 +219,99 @@ export function BudgetLinkDialog({
           >
             Annulla
           </Button>
-          <Button type="button" disabled={pending} onClick={() => void confirm()}>
+          <Button
+            type="button"
+            disabled={pending || (needsCategory && categoryId === "")}
+            onClick={() => void confirm()}
+          >
             {pending ? "Un attimo…" : "Porta nel Budget"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The location's confirmation (design §D2, PO-4); an incomplete estimate warns but does not block. */
+export function BudgetLinkDialog({
+  open,
+  onOpenChange,
+  returnFocus,
+  optionId,
+  title,
+  prices,
+  partyPrices,
+  items,
+  context,
+  categories,
+  otherItemDescription,
+  partnerName,
+  onBrought,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocus?: () => void;
+  optionId: string;
+  title: string;
+  prices: PerPersonPrices;
+  /** The party price of the location; absent = none. */
+  partyPrices?: PartyPrices;
+  items: readonly CostItem[];
+  context: EstimateContext;
+  categories: readonly LiveCategory[];
+  /** Description of another live item from a location, for the reminder. */
+  otherItemDescription: string | null;
+  partnerName: string;
+  onBrought: (item: BroughtItem | null) => void;
+}) {
+  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
+  const description = `Location: ${title}`.slice(0, DESCRIPTION_MAX);
+  const extras = estimate.withExtras === null ? null : estimate.withExtras - estimate.total;
+  return (
+    <BringDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      {...(returnFocus ? { returnFocus } : {})}
+      description={description}
+      amountText={`Previsto ${formatEuroBig(estimate.total)}${
+        resolved.people ? ` · ${forPeopleText(resolved.people)}` : ""
+      }`}
+      notes={
+        <>
+          {extras !== null && extras > 0n ? (
+            <p className="text-muted-foreground tabular-nums">
+              Gli extra a scelta ({formatEuroBig(extras)}) non sono contati
+            </p>
+          ) : null}
+          {estimate.state === "incomplete" ? (
+            <p role="status">{incompleteText(estimate.missing)}</p>
+          ) : null}
+        </>
+      }
+      // Confirmed on screen (BR6); `bring` accepts only a total within the cap, which `canBring` ensured.
+      plannedCents={Number(estimate.total)}
+      categories={categories}
+      // BR8: the live "Location" category, else the first one (same rule as `defaultCategoryId`).
+      initialCategoryId={
+        (categories.find((c) => c.defaultKey === "location") ?? categories[0])?.id ?? ""
+      }
+      bring={(categoryId) =>
+        bringToBudgetAction({
+          optionId,
+          categoryId: categoryId || null,
+          description,
+          plannedCents: Number(estimate.total),
+        })
+      }
+      refreshCodes={["location_not_chosen"]}
+      partnerName={partnerName}
+      onBrought={onBrought}
+    >
+      {otherItemDescription ? (
+        <p className="break-words">
+          Hai già «{otherItemDescription}» nel Budget: annullala dal Budget se non serve più.
+        </p>
+      ) : null}
+    </BringDialog>
   );
 }

@@ -14,6 +14,13 @@ import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import { plural } from "@/components/format";
 import type { ActionResult, CategoryView } from "./types";
 
+/** BR5: estimated costs never move with the items; they go to "Senza categoria". */
+export function costsGoText(count: number): string {
+  return count === 1
+    ? "1 costo stimato andrà in Senza categoria."
+    : `${count} costi stimati andranno in Senza categoria.`;
+}
+
 /**
  * "Sposta in…" (AC34, D37, P5): a category with items cannot be deleted until they live somewhere
  * else. Confirming moves the items and deletes the category; its Assegnato goes back to "non
@@ -24,6 +31,7 @@ export function MoveSheet({
   onOpenChange,
   category,
   itemCount,
+  costCount = 0,
   destinations,
   onConfirm,
 }: {
@@ -31,6 +39,8 @@ export function MoveSheet({
   onOpenChange: (open: boolean) => void;
   category: CategoryView;
   itemCount: number;
+  /** Live estimated costs of the category (BR5); they go to "Senza categoria", not to the chosen one. */
+  costCount?: number;
   /** Live categories other than the one being deleted. */
   destinations: readonly CategoryView[];
   onConfirm: (toId: string) => Promise<ActionResult<unknown>>;
@@ -89,6 +99,12 @@ export function MoveSheet({
             )}
           </Field>
         )}
+
+        {costCount > 0 ? (
+          <p data-testid="move-costs-note">
+            Le voci vanno nella categoria scelta. {costsGoText(costCount)}
+          </p>
+        ) : null}
 
         {formError ? (
           <p role="alert" className="text-destructive text-base">

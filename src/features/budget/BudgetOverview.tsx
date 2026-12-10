@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
+import type { CostsSummary } from "@/features/other-costs/types";
 import { CategorySheet } from "./CategorySheet";
+import { CostsLink } from "./CostsLink";
 import { HistorySheet } from "./HistorySheet";
 import { budgetInput, dueText } from "./model";
 import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
@@ -30,9 +32,12 @@ type Sheet = "total" | "history" | "category" | null;
 export function BudgetOverview({
   snapshot,
   today,
+  costs,
 }: {
   snapshot: BudgetSnapshot;
   today: PlainDate;
+  /** The "Costi stimati" card (FEAT-2026-013); absent = no card. */
+  costs?: CostsSummary;
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -58,6 +63,8 @@ export function BudgetOverview({
           Quanto spendere, dove e quando pagare: tutto in un posto, con lo storico delle modifiche.
         </p>
       </div>
+
+      {costs ? <CostsLink summary={costs} /> : null}
 
       {hasTotal ? (
         <section

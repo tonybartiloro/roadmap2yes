@@ -9,6 +9,7 @@ import type {
   CategoryView,
   ItemInput,
   ItemView,
+  LinkedCostView,
   PaymentInput,
   PaymentView,
   VersionView,
@@ -97,6 +98,13 @@ export function mapDbError(error: { code?: string; message?: string } | null | u
         message: "Questa location è già nel Budget con un'altra voce.",
       };
     }
+    // Same for a linked cost (FEAT-2026-013): its cost already has another live item.
+    if ((error.message ?? "").includes("budget_items_one_per_cost")) {
+      return {
+        code: "already_linked",
+        message: "Questo costo è già nel Budget con un'altra voce.",
+      };
+    }
     return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
   }
   const code = (error.message ?? "").trim();
@@ -146,6 +154,8 @@ export function buildSnapshot(input: {
   meUserId: string;
   /** Locations behind linked items (only loaded when an item is linked). */
   linked?: { options: LinkedLocation[]; context: EstimateContext | null };
+  /** Costs behind linked items (only loaded when an item is linked to a cost). */
+  linkedCosts?: LinkedCostView[];
 }): BudgetSnapshot {
   const names = nameBook(input.partners, input.meUserId);
 
@@ -189,6 +199,7 @@ export function buildSnapshot(input: {
       version: i.version,
       // `select *` on a schema without the column leaves it undefined.
       locationOptionId: i.location_option_id ?? null,
+      otherCostId: i.other_cost_id ?? null,
     }));
   const liveItems = new Set(items.map((i) => i.id));
 
@@ -216,6 +227,7 @@ export function buildSnapshot(input: {
     ...(input.linked
       ? { linkedLocations: input.linked.options, estimateContext: input.linked.context }
       : {}),
+    ...(input.linkedCosts ? { linkedCosts: input.linkedCosts } : {}),
   };
 }
 
