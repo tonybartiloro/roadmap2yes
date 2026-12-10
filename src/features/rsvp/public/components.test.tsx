@@ -272,6 +272,15 @@ describe("RsvpPersonCard: party-only wording (FEAT-2026-012 D3)", () => {
     expect(html.match(/Invito: tutto/g)).toHaveLength(1);
   });
 
+  it("RsvpForm wires it: a mixed link shows the copy, a link without party shows none", () => {
+    setup(never, [PARTY, MARIO]);
+    expect(screen.getByText("Invito: solo al party")).toBeTruthy();
+    expect(screen.getByText("Invito: tutto")).toBeTruthy();
+    cleanup();
+    setup(never);
+    expect(screen.queryByText(/Invito/)).toBeNull();
+  });
+
   it("an all-party link says nothing about lunch, dinner or ceremony", () => {
     const html = renderToString(card(PARTY, true));
     expect(html).not.toContain("Invito: tutto");
