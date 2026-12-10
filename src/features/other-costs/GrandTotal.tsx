@@ -14,22 +14,13 @@ import {
  * are in the polite status; without a figure (incomplete, no number, no `decisions/read`) there is
  * never a big number and never "€ 0" (D8): the reason and the known parts, labelled.
  */
-export function GrandTotal({
-  gt,
-  location,
-  hasCosts,
-}: {
-  gt: GrandTotalValue;
-  location: LocationInput;
-  /** Nothing typed yet and no location: "Da inserire". */
-  hasCosts: boolean;
-}) {
+export function GrandTotal({ gt, location }: { gt: GrandTotalValue; location: LocationInput }) {
   const estimate = location.kind === "chosen" ? location.estimate : null;
   const total = grandTotalText(gt);
   const reason = grandReasonText(gt, estimate);
   const breakdown = location.kind === "chosen" ? grandBreakdownText(gt, location.name) : null;
   const extras = grandWithExtrasText(gt);
-  const empty = total !== null && location.kind === "none" && !hasCosts;
+  const empty = gt.state === "to_enter";
   const heading =
     gt.state === "no_location_access"
       ? "Totale senza la location"

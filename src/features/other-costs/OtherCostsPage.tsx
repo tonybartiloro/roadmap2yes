@@ -138,7 +138,7 @@ export function OtherCostsPage({
         </p>
       </div>
 
-      <GrandTotal gt={gt} location={location} hasCosts={costs.length > 0} />
+      <GrandTotal gt={gt} location={location} />
 
       {context && resolved ? (
         <PeopleChange

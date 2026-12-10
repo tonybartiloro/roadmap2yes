@@ -96,6 +96,8 @@ function quantityOf(text: string): number | null | undefined {
 
 export function parseCostForm(
   v: CostFormValues,
+  /** The cost's category was deleted: the missing category asks for a new one. */
+  deletedCategory = false,
 ): { ok: true; input: CostInput } | { ok: false; errors: CostFormErrors } {
   const errors: CostFormErrors = {};
   const name = normalizeCostName(v.name);
@@ -103,7 +105,9 @@ export function parseCostForm(
   else if (costNameLength(name) > MAX_COST_NAME_LENGTH) {
     errors.name = `Il nome è troppo lungo (massimo ${MAX_COST_NAME_LENGTH} caratteri).`;
   } else if (name.includes("\u0000")) errors.name = "Il nome contiene caratteri non validi.";
-  if (v.categoryId === "") errors.categoryId = "Scegli una categoria";
+  if (v.categoryId === "") {
+    errors.categoryId = deletedCategory ? "Scegli una nuova categoria" : "Scegli una categoria";
+  }
   if (v.kind === "") errors.kind = "Scegli come si paga";
   const amount = cents(v.amount);
   if (amount === null) errors.amount = "Scrivi un importo";

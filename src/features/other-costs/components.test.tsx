@@ -32,7 +32,7 @@ vi.stubGlobal(
 );
 Element.prototype.scrollIntoView = vi.fn();
 
-import { estimate, resolvePeople } from "@/domain/location-costs";
+import { NO_PEOPLE_MESSAGE, estimate, resolvePeople } from "@/domain/location-costs";
 import { grandTotal, otherCostsTotal, perCandidate, type Candidate } from "@/domain/other-costs";
 import type { EstimateContext } from "@/features/location-costs/types";
 import { CandidateTotals } from "./CandidateTotals";
@@ -111,7 +111,7 @@ describe("GrandTotal", () => {
       ["cat-foto"],
       null,
     );
-    render(<GrandTotal gt={grandTotal(location, others)} location={location} hasCosts />);
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
     const status = screen.getByRole("status");
     expect(status.textContent).toContain("Totale stimato");
     expect(screen.getByText(/Location Villa Rosa/).textContent).toContain("Altri costi");
@@ -124,7 +124,7 @@ describe("GrandTotal", () => {
   it("never shows a big figure or € 0 without decisions/read, only the labelled fixed part", () => {
     const others = otherCostsTotal([cost({ id: "a" })], ["cat-foto"], null);
     const location = { kind: "denied" as const };
-    render(<GrandTotal gt={grandTotal(location, others)} location={location} hasCosts />);
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
     expect(screen.getByText("Totale senza la location")).toBeTruthy();
     expect(screen.getByText("Location non disponibile")).toBeTruthy();
     expect(screen.getByText(/Una volta sola e a quantità/)).toBeTruthy();
@@ -135,15 +135,48 @@ describe("GrandTotal", () => {
   it("says Da inserire with nothing typed and no location, never € 0", () => {
     const others = otherCostsTotal([], [], null);
     const location = { kind: "none" as const };
-    render(<GrandTotal gt={grandTotal(location, others)} location={location} hasCosts={false} />);
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
     expect(screen.getByText("Da inserire")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("€ 0");
+  });
+
+  it("says Da inserire with only optional costs and no location", () => {
+    const others = otherCostsTotal([cost({ id: "a", included: false })], ["cat-foto"], null);
+    const location = { kind: "none" as const };
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
+    expect(screen.getByText("Da inserire")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("€ 0");
+  });
+
+  it("labels the costs alone when no location is chosen", () => {
+    const others = otherCostsTotal([cost({ id: "a" })], ["cat-foto"], null);
+    const location = { kind: "none" as const };
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
+    expect(screen.getByText(/Altri costi .* \(senza la location\)/)).toBeTruthy();
+  });
+
+  it("withholds the figure when nobody is counted for a per-person cost", () => {
+    const nobody = {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 0, children: 0, infants: 0 },
+    };
+    const others = otherCostsTotal(
+      [cost({ id: "a", kind: "per_person" }), cost({ id: "b", name: "Fiori" })],
+      ["cat-foto"],
+      nobody,
+    );
+    const location = { kind: "none" as const };
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
+    expect(screen.getByText(NO_PEOPLE_MESSAGE)).toBeTruthy();
+    expect(screen.getByText(/Una volta sola e a quantità/)).toBeTruthy();
+    expect(screen.queryByText(/Totale stimato €/)).toBeNull();
     expect(document.body.textContent).not.toContain("€ 0");
   });
 
   it("withholds the figure when the number of people is not readable", () => {
     const others = otherCostsTotal([cost({ id: "a", kind: "per_person" })], ["cat-foto"], null);
     const location = { kind: "none" as const };
-    render(<GrandTotal gt={grandTotal(location, others)} location={location} hasCosts />);
+    render(<GrandTotal gt={grandTotal(location, others)} location={location} />);
     expect(screen.getByText("Numero non disponibile")).toBeTruthy();
     expect(screen.queryByText(/Totale stimato €/)).toBeNull();
   });
@@ -366,6 +399,12 @@ describe("OtherCostSheet", () => {
     expect(screen.getByText("Scegli una nuova categoria")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
     expect(mocks.update).not.toHaveBeenCalled();
+    // The hint and the field error both say it; never "Scegli una categoria" as a paragraph.
+    expect(screen.getAllByText("Scegli una nuova categoria")).toHaveLength(2);
+    expect(screen.queryByText("Scegli una categoria", { selector: "p" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Categoria"), "cat-musica");
+    // After picking one, the hint and the error are gone.
+    expect(screen.queryByText("Scegli una nuova categoria")).toBeNull();
   });
 
   it("shows the server error (limit) inside the sheet", async () => {

@@ -139,7 +139,7 @@ export function OtherCostSheet({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const parsed = parseCostForm(values);
+    const parsed = parseCostForm(values, deletedCategory);
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
@@ -228,13 +228,24 @@ export function OtherCostSheet({
             <Field
               label="Categoria"
               error={errors.categoryId}
-              hint={deletedCategory ? "Scegli una nuova categoria" : undefined}
+              hint={
+                deletedCategory && values.categoryId === ""
+                  ? "Scegli una nuova categoria"
+                  : undefined
+              }
             >
               {(control) => (
                 <NativeSelect
                   {...control}
                   value={values.categoryId}
-                  onChange={(event) => set({ categoryId: event.target.value })}
+                  onChange={(event) => {
+                    set({ categoryId: event.target.value });
+                    setErrors((current) => {
+                      const next = { ...current };
+                      delete next.categoryId;
+                      return next;
+                    });
+                  }}
                 >
                   <option value="">Scegli una categoria</option>
                   {categories.map((c) => (
