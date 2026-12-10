@@ -30,6 +30,7 @@ function refreshed<T extends { ok: boolean }>(result: T): T {
   if (result.ok) {
     revalidatePath("/budget");
     revalidatePath("/budget/costi");
+    revalidatePath("/budget/[id]", "page");
     revalidatePath("/");
   }
   return result;
