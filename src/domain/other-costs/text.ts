@@ -25,6 +25,8 @@ export function grandReasonText(gt: GrandTotal, estimate: Estimate | null): stri
   switch (gt.state) {
     case "no_number":
       return NUMBER_UNAVAILABLE_TEXT;
+    case "no_people":
+      return NO_PEOPLE_MESSAGE;
     case "no_location_access":
       return LOCATION_UNAVAILABLE_TEXT;
     case "incomplete":
@@ -40,9 +42,16 @@ export function grandReasonText(gt: GrandTotal, estimate: Estimate | null): stri
   }
 }
 
-/** "Totale stimato € 31.500", or `null` when the figure is withheld. */
-export const grandTotalText = (gt: GrandTotal): string | null =>
-  gt.total === null ? null : `Totale stimato ${formatEuroBig(gt.total)}`;
+/**
+ * "Totale stimato € 31.500", or `null` when the figure is withheld. With no location chosen it is
+ * the other costs only, so it says so: "Altri costi € 9.500 (senza la location)" (REV-5).
+ */
+export const grandTotalText = (gt: GrandTotal): string | null => {
+  if (gt.total === null) return null;
+  return gt.state === "no_location"
+    ? `Altri costi ${formatEuroBig(gt.total)} (senza la location)`
+    : `Totale stimato ${formatEuroBig(gt.total)}`;
+};
 
 /** "Location Villa € 22.000 · Altri costi € 9.500", or `null` without both parts. */
 export const grandBreakdownText = (gt: GrandTotal, locationName: string): string | null =>
@@ -57,6 +66,3 @@ export const grandWithExtrasText = (gt: GrandTotal): string | null =>
 /** Known parts when the total is withheld: "Una volta sola e a quantità € C". */
 export const fixedPartText = (gt: GrandTotal): string =>
   `Una volta sola e a quantità ${formatEuroBig(gt.knownParts.fixedCents)}`;
-
-/** Conflict summary of a cost: "Fotografo · una volta sola · € 2.500" (counted or optional). */
-export const costConflictText = (row: CostRow): string => costRowText(row);

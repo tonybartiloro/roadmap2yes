@@ -11,8 +11,13 @@ export type GrandState =
   | "complete"
   | "incomplete"
   | "no_number"
+  /** A counted per-person cost has nobody to count: no figure, like the location's no_people. */
+  | "no_people"
   | "no_location_access"
-  | "no_location";
+  /** No location chosen: `total` is the counted costs alone (label it as such). */
+  | "no_location"
+  /** No location and nothing counted yet: the first-use state ("Da inserire"), `total` null. */
+  | "to_enter";
 
 /** What is known when the total is withheld (D8): shown separately and labelled, never added. */
 export interface KnownParts {
@@ -63,6 +68,8 @@ export function grandTotal(location: LocationInput, others: OtherCostsTotal): Gr
   if (est !== null && (est.state === "incomplete" || est.state === "empty" || !hasTotal(est))) {
     return withheld("incomplete", known(null, others));
   }
+  if (others.perPersonNoPeople) return withheld("no_people", known(null, others));
+  if (est === null && !others.hasCounted) return withheld("to_enter", known(null, others));
   const locationCents = est === null ? null : est.total;
   const total = (locationCents ?? 0n) + others.counted;
   const extras = (est === null ? 0n : sumLocationExtras(est)) + others.optional;
@@ -117,11 +124,12 @@ export function perCandidate(
           ? "complete"
           : gt.state === "no_number"
             ? "no_number"
-            : c.estimate.state === "empty"
+            : c.estimate.state === "empty" && !others.perPersonNoPeople
               ? "costs_only"
               : "incomplete";
       const costsOnly = group === "costs_only";
-      const total = group === "complete" ? gt.total : costsOnly ? others.counted : null;
+      const total =
+        group === "complete" ? gt.total : costsOnly && others.hasCounted ? others.counted : null;
       const optionalOk = costsOnly && others.hasOptional && !others.optionalUnavailable;
       const row: CandidateTotal = {
         id: c.id,

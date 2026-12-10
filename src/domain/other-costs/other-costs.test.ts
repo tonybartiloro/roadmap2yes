@@ -7,6 +7,7 @@ import {
   grandBreakdownText,
   grandReasonText,
   grandTotal,
+  grandTotalText,
   grandWithExtrasText,
   fixedPartText,
   otherCostsTotal,
@@ -135,10 +136,15 @@ describe("otherCostsTotal (AC4, BR2, BR5)", () => {
     expect(optionalOnly.optionalUnavailable).toBe(true);
   });
 
-  it("0 people: per-person costs add 0", () => {
+  it("0 people: a counted per-person cost is flagged (its 0 is not a figure)", () => {
     const t = total([perPerson(500), cost({ amountCents: 10 })], hc(NOBODY));
     expect(t.counted).toBe(10n);
     expect(t.perPersonUnavailable).toBe(false);
+    expect(t.perPersonNoPeople).toBe(true);
+    expect(total([perPerson(500, null, { included: false })], hc(NOBODY)).perPersonNoPeople).toBe(
+      false,
+    );
+    expect(total([], hc(NOBODY)).hasCounted).toBe(false);
   });
 
   it("is exact beyond 2^53 (100 costs at 1e11, quantity 9999 x 1e11)", () => {
@@ -216,12 +222,34 @@ describe("grandTotal (AC7, AC9, AC10, D8)", () => {
     expect(g.knownParts.othersCents).toBe(100n);
   });
 
-  it("no location: costs alone; with no costs it is 0 only as the state says so", () => {
-    expect(grandTotal({ kind: "none" }, others)).toMatchObject({
-      state: "no_location",
-      total: 100n,
-      withExtras: 140n,
-    });
+  it("counted per-person cost with nobody: no figure, reason and known parts (REV-3)", () => {
+    const nobody = total([perPerson(500), cost({ amountCents: 10 })], hc(NOBODY));
+    for (const loc of [{ kind: "none" }, chosen(est(1000, hc(NOBODY)))] as const) {
+      const g = grandTotal(loc, nobody);
+      expect(g.total).toBeNull();
+      expect(g.state).not.toBe("complete");
+      expect(g.knownParts.fixedCents).toBe(10n);
+    }
+    const g = grandTotal({ kind: "none" }, nobody);
+    expect(g.state).toBe("no_people");
+    expect(grandReasonText(g, null)).toContain("Nessuna persona");
+  });
+
+  it("first use (no costs, no location): to_enter, never a 0 figure (REV-1)", () => {
+    const g = grandTotal({ kind: "none" }, total([]));
+    expect(g).toMatchObject({ state: "to_enter", total: null });
+    const optionalOnly = grandTotal({ kind: "none" }, total([cost({ included: false })]));
+    expect(optionalOnly).toMatchObject({ state: "to_enter", total: null });
+    expect(grandTotalText(g)).toBeNull();
+  });
+
+  it("no location: costs alone, labelled as such (REV-5)", () => {
+    const g = grandTotal({ kind: "none" }, others);
+    expect(g).toMatchObject({ state: "no_location", total: 100n, withExtras: 140n });
+    expect(plain(grandTotalText(g)!)).toBe("Altri costi € 1 (senza la location)");
+    expect(plain(grandTotalText(grandTotal(chosen(est(1000)), others))!)).toBe(
+      "Totale stimato € 101",
+    );
     const pp = total([perPerson(1)], null);
     expect(grandTotal({ kind: "none" }, pp)).toMatchObject({ state: "no_number", total: null });
   });

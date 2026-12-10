@@ -75,6 +75,10 @@ export interface OtherCostsTotal {
   /** An optional per-person cost cannot be calculated: `optional` is partial. */
   readonly optionalUnavailable: boolean;
   readonly hasOptional: boolean;
+  /** At least one counted cost with a known amount (a counted per-person cost with nobody counts as 0). */
+  readonly hasCounted: boolean;
+  /** A counted per-person cost has nobody to count: its 0 is not a figure (REV-3, D8). */
+  readonly perPersonNoPeople: boolean;
   readonly groups: readonly CostGroup[];
 }
 
@@ -129,6 +133,8 @@ export function otherCostsTotal(
     perPersonUnavailable: rows.some((r) => r.cost.included && r.state === "unavailable"),
     optionalUnavailable: rows.some((r) => !r.cost.included && r.state === "unavailable"),
     hasOptional: rows.some((r) => !r.cost.included),
+    hasCounted: rows.some((r) => r.counted),
+    perPersonNoPeople: rows.some((r) => r.cost.included && r.state === "no_people"),
     groups,
   };
 }
