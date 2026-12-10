@@ -52,22 +52,29 @@ const STATE_TEXT = {
 } as const;
 
 /**
- * One notice, two places (DES-20): the card of the chosen location (`card`: only the changed
- * estimate shows) and the item in the Budget (`budget`: also "non più scelta" / "eliminata").
- * "Aggiorna il previsto" asks first, with both amounts; nothing is written without the "Sì"
- * (BR6). A conflict opens the Budget's own dialog (DES-19).
+ * The stale notice, for any source: the message, "Aggiorna il previsto" that asks first with both
+ * amounts (nothing is written without the "Sì", BR6), and the Budget's own conflict dialog
+ * (DES-19). `update` writes the new amount for a given version.
  */
-export function EstimateChangedHint({
-  place,
+export function ChangedNotice({
   item,
-  option,
-  context,
+  freshCents,
+  fresh,
+  message,
+  testId,
+  update,
+  toastText,
   partnerName,
 }: {
-  place: "card" | "budget";
   item: HintItem;
-  option: HintOption | null;
-  context: EstimateContext;
+  /** The amount the item should have (within the Budget cap, so it fits a number). */
+  freshCents: number;
+  /** The same amount as text. */
+  fresh: string;
+  message: string;
+  testId: string;
+  update: (version: number) => Promise<VersionedResult>;
+  toastText: string;
   partnerName: string;
 }) {
   const router = useRouter();
@@ -82,28 +89,12 @@ export function EstimateChangedHint({
     onCancel: () => router.refresh(),
   });
 
-  if (!option) return null;
-  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
-  const state = linkState(item, option, estimate);
-
-  if (state === "not_chosen" || state === "deleted") {
-    return place === "budget" ? (
-      <p role="status" className="text-muted-foreground text-sm">
-        {STATE_TEXT[state]}
-      </p>
-    ) : null;
-  }
-  if (state !== "stale") return null;
-
-  // `stale` implies a total within the Budget cap, so it fits a number exactly.
-  const plannedCents = Number(estimate.total);
-  const fresh = formatEuroBig(estimate.total);
   const old = formatEuroNb(item.plannedCents);
 
   const denied = `Non puoi modificare il Budget: chiedi a ${partnerName}.`;
   function done(result: VersionedResult) {
     if (result.ok) {
-      toast(`Previsto aggiornato a ${fresh}`);
+      toast(toastText);
       router.refresh();
       return;
     }
@@ -111,21 +102,18 @@ export function EstimateChangedHint({
     if (result.code === "not_planned" || result.code === "not_found") router.refresh();
   }
 
-  const send = (version: number) =>
-    updatePlannedFromEstimateAction({ itemId: item.id, version, plannedCents });
-
   async function confirm() {
     setPending(true);
-    const result = await send(item.version);
+    const result = await update(item.version);
     setPending(false);
     setAsking(false);
     const mine = {
       description: item.description,
       status: item.status,
-      plannedCents,
+      plannedCents: freshCents,
       agreedCents: item.agreedCents ?? null,
     };
-    if (conflict.handle(result, mine, send)) return;
+    if (conflict.handle(result, mine, update)) return;
     done(result);
   }
 
@@ -133,12 +121,10 @@ export function EstimateChangedHint({
     <>
       <div
         role="status"
-        data-testid="estimate-changed"
+        data-testid={testId}
         className="border-border border-l-warning flex flex-col items-start gap-2 rounded-md border border-l-4 p-3"
       >
-        <p className="break-words tabular-nums">
-          La stima della location è cambiata: {fresh} (nel Budget {old})
-        </p>
+        <p className="break-words tabular-nums">{message}</p>
         <Button type="button" variant="outline" onClick={() => setAsking(true)}>
           Aggiorna il previsto
         </Button>
@@ -168,5 +154,54 @@ export function EstimateChangedHint({
       </Dialog>
       {conflict.dialog}
     </>
+  );
+}
+
+/**
+ * One notice, two places (DES-20): the card of the chosen location (`card`: only the changed
+ * estimate shows) and the item in the Budget (`budget`: also "non più scelta" / "eliminata").
+ */
+export function EstimateChangedHint({
+  place,
+  item,
+  option,
+  context,
+  partnerName,
+}: {
+  place: "card" | "budget";
+  item: HintItem;
+  option: HintOption | null;
+  context: EstimateContext;
+  partnerName: string;
+}) {
+  if (!option) return null;
+  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
+  const state = linkState(item, option, estimate);
+
+  if (state === "not_chosen" || state === "deleted") {
+    return place === "budget" ? (
+      <p role="status" className="text-muted-foreground text-sm">
+        {STATE_TEXT[state]}
+      </p>
+    ) : null;
+  }
+  if (state !== "stale") return null;
+
+  // `stale` implies a total within the Budget cap, so it fits a number exactly.
+  const plannedCents = Number(estimate.total);
+  const fresh = formatEuroBig(estimate.total);
+  return (
+    <ChangedNotice
+      item={item}
+      freshCents={plannedCents}
+      fresh={fresh}
+      message={`La stima della location è cambiata: ${fresh} (nel Budget ${formatEuroNb(item.plannedCents)})`}
+      testId="estimate-changed"
+      update={(version) =>
+        updatePlannedFromEstimateAction({ itemId: item.id, version, plannedCents })
+      }
+      toastText={`Previsto aggiornato a ${fresh}`}
+      partnerName={partnerName}
+    />
   );
 }

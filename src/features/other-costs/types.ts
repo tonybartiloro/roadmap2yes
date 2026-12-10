@@ -72,10 +72,10 @@ export interface CostsSnapshot {
   headcount: Headcount | null;
   /** Live options of the `location` decision (candidates, chosen, discarded); `[]` without permission. */
   locations: LinkedLocation[];
-  /** `costLinkReady`: the Budget has the link column (absent = false, "Porta nel Budget" disabled). */
-  costLinkReady?: boolean;
-  /** Live Budget items linked to a cost (absent = none). Empty without the column or `budget/read`. */
-  links?: CostBudgetLink[];
+  /** `costLinkReady`: the Budget has the link column (false = "Porta nel Budget" disabled). */
+  costLinkReady: boolean;
+  /** Live Budget items linked to a cost. Empty without the column or `budget/read`. */
+  links: CostBudgetLink[];
 }
 
 /** `ready = false`: the table is not there (old schema), the page says "non ancora disponibili". */

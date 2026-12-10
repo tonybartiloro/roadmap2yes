@@ -71,11 +71,14 @@ export function OtherCostSheet({
   categories,
   headcount,
   partnerName,
+  linked = false,
   onStale,
   onDeleted,
   onCloseFocus,
 }: {
   open: boolean;
+  /** A live Budget item comes from this cost: deleting the cost leaves it there (DES-13). */
+  linked?: boolean;
   onOpenChange: (open: boolean) => void;
   /** `null` to add a new one. */
   cost: CostWithVersion | null;
@@ -399,6 +402,7 @@ export function OtherCostSheet({
             <AlertDialogTitle>Eliminare «{cost?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
               Esce dal totale. Subito dopo puoi annullare.
+              {linked ? " La voce nel Budget resta: la togli da lì." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

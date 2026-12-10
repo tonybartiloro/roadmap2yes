@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { HelpLink } from "@/components/HelpLink";
 import { Button } from "@/components/ui/button";
-import { NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
+import { forPeopleText, NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
 import {
   grandTotal,
   otherCostsTotal,
@@ -115,6 +115,7 @@ export function OtherCostsPage({
       n: (s?.n ?? 0) + 1,
     }));
   };
+  const linkOf = (costId: string) => snapshot.links.find((l) => l.otherCostId === costId) ?? null;
   const nameOf = (key: string | null) =>
     key === null
       ? "Senza categoria"
@@ -207,6 +208,13 @@ export function OtherCostsPage({
                     key={row.cost.id}
                     row={row}
                     onOpen={(cost, from) => openSheet(cost, from)}
+                    linkEnv={{
+                      link: linkOf(row.cost.id),
+                      ready: snapshot.costLinkReady,
+                      categories,
+                      peopleText: headcount ? forPeopleText(headcount) : null,
+                      partnerName,
+                    }}
                   />
                 ))}
               </ul>
@@ -224,6 +232,7 @@ export function OtherCostsPage({
           categories={categories}
           headcount={headcount}
           partnerName={partnerName}
+          linked={sheet.cost !== null && linkOf(sheet.cost.id) !== null}
           onStale={() => router.refresh()}
           onDeleted={(cost) => {
             const own = others.groups.find((g) => g.rows.some((r) => r.cost.id === cost.id));
