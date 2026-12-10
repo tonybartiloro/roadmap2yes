@@ -540,10 +540,79 @@ describe("Elenco (AC10)", () => {
     expect(screen.queryByText(/Ti servono altri tavoli/)).toBeNull();
   });
 
+  it("occupancy leaves party-only people out", () => {
+    const t = table("t1", "Rossi", { capacity: 2 });
+    const guests = [guest({ tableId: "t1" }), guest({ tableId: "t1", partyOnly: true })];
+    expect(occupancyByTable([t], guests).get("t1")!.seated).toBe(1);
+  });
+
   it("TableCard says nothing about infants not taking a seat", () => {
     const t = table("t1", "Rossi");
     const o = occupancyByTable([t], [guest({ tableId: "t1", category: "infant" })]).get("t1")!;
     render(<TableCard table={t} occupancy={o} onOpen={vi.fn()} />);
     expect(screen.getByTestId("table-card").textContent).not.toContain("neonat");
+  });
+});
+
+describe("Sala without party-only people (R-10, AC6)", () => {
+  const bulk = vi.fn();
+  const party = (extra: Partial<GuestView> = {}) => guest({ partyOnly: true, ...extra });
+  const open = async (name: string, guests: GuestView[], groups = [] as never[]) => {
+    bulk.mockImplementation(async (_op, _ids, message: (n: number) => string) => {
+      message(0);
+      return true;
+    });
+    renderSheet(table("t1", "Rossi"), guests, {
+      groups,
+      actions: { bulk } as unknown as typeof actionsStub,
+    });
+    await userEvent.click(screen.getByRole("button", { name: name }));
+  };
+  const group = { id: "gp", name: "Colleghi", deletedAt: null, version: 1 };
+
+  it("'Aggiungi persone' never lists them and says how many have no table", async () => {
+    await open("Aggiungi persone", [
+      guest({ firstName: "Libero" }),
+      party({ firstName: "Festa" }),
+      party({ firstName: "Festa2" }),
+    ]);
+    expect(screen.getByRole("checkbox", { name: "Aggiungi Libero Rossi" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Festa/ })).toBeNull();
+    expect(screen.getByText("2 persone solo al party non hanno tavolo.")).toBeTruthy();
+  });
+
+  it("a group made only of party people is disabled with the reason", async () => {
+    await open("Aggiungi un gruppo intero", [party({ groupId: "gp" }), party({ groupId: "gp" })], [
+      group,
+    ] as never[]);
+    const option = screen.getByRole("option", { name: /Colleghi/ }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+    expect(option.textContent).toContain("Sono tutti solo al party.");
+  });
+
+  it("a mixed group seats only the others, with the outcome text", async () => {
+    const a = guest({ groupId: "gp" });
+    await open(
+      "Aggiungi un gruppo intero",
+      [a, party({ groupId: "gp" }), party({ groupId: "gp" })],
+      [group] as never[],
+    );
+    await userEvent.selectOptions(screen.getByRole("combobox"), "gp");
+    await userEvent.click(screen.getByRole("button", { name: "Aggiungi il gruppo" }));
+    expect(bulk).toHaveBeenCalledWith("assign_table", [a.id], expect.any(Function), "t1");
+    const message = bulk.mock.calls[0]![2] as (n: number) => string;
+    expect(message(3)).toBe("Aggiunte 3 persone; 2 solo al party non hanno posto.");
+  });
+
+  it("the witnesses switch does not count party-only witnesses", async () => {
+    const { WitnessesSwitch } = await import("./WitnessesSwitch");
+    render(
+      <WitnessesSwitch
+        table={{ id: "ts", spouses: true, seatWitnesses: false }}
+        guests={[guest({ witness: true }), party({ witness: true })]}
+        canEdit
+      />,
+    );
+    expect(screen.getByText("1 testimone, senza tavolo")).toBeTruthy();
   });
 });

@@ -188,5 +188,24 @@ describe("planGroupSeating (AC15)", () => {
     expect(plan.toSeat).toEqual([free, atDeleted]);
     expect(plan.alreadyElsewhere.map((x) => x.guest)).toEqual([elsewhere]);
     expect(plan.alreadyElsewhere[0]!.table.id).toBe("t2");
+    expect(plan.partyOnly).toBe(0);
+  });
+
+  it("never seats party-only people: counted apart, even if a stale seat is set", () => {
+    const tables = [table("t1", 8), table("t2", 8)];
+    const free = guest();
+    const party = guest({ partyOnly: true });
+    const staleParty = guest({ partyOnly: true, tableId: "t2" });
+    const plan = planGroupSeating([free, party, staleParty], tables, "t1");
+    expect(plan.toSeat).toEqual([free]);
+    expect(plan.alreadyElsewhere).toEqual([]);
+    expect(plan.partyOnly).toBe(2);
+  });
+
+  it("occupancy ignores party-only people", () => {
+    const t = table("t1", 2);
+    const guests = [guest({ tableId: "t1" }), guest({ tableId: "t1", partyOnly: true })];
+    expect(occupancy(t, guests).seated).toBe(1);
+    expect(occupancyByTable([t], guests).get("t1")!.seated).toBe(1);
   });
 });
