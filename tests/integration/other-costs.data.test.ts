@@ -57,7 +57,7 @@ function fake(
           if (t !== "other_costs") return target.from(t as "weddings");
           const chain: Record<string, unknown> = {};
           const fail = { data: null, error: mode.table };
-          for (const m of ["select", "eq", "is", "order"]) chain[m] = () => chain;
+          for (const m of ["select", "eq", "is", "order", "limit"]) chain[m] = () => chain;
           chain["then"] = (ok: (v: unknown) => unknown) => Promise.resolve(fail).then(ok);
           return chain;
         };
@@ -327,6 +327,21 @@ describe("other costs: reads and writes", () => {
     await expect(
       probeCostsReady(fake(db(), { table: { code: "XX000", message: "m" } })),
     ).rejects.toBeInstanceOf(OtherCostsLoadError);
+  });
+
+  it("the probe sees a REAL missing table (404 from PostgREST) as not ready (QA-1)", async () => {
+    // Same server, a table that does not exist: the error has to come over the wire, not from a fake.
+    const missing = new Proxy(db(), {
+      get(target, prop) {
+        if (prop === "from")
+          return (t: string) =>
+            target.from(t === "other_costs" ? ("no_such_costs" as "weddings") : (t as "weddings"));
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as Db;
+    expect(await probeCostsReady(missing)).toBe(false);
+    expect(await loadCostsSummary(missing)).toEqual({ status: "off" });
   });
 
   it("without decisions/read: no context, no headcount, no location, never a fallback number (D5)", async () => {

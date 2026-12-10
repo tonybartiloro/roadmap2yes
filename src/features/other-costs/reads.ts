@@ -207,11 +207,12 @@ export function totalOf(page: CostsSnapshot): GrandTotal {
 }
 
 /**
- * `costsReady` alone (one head select): only "table missing" means the old schema; any other error
+ * `costsReady` alone (one small GET select):only "table missing" means the old schema; any other error
  * is a loading error, never a silent `false`.
  */
 export async function probeCostsReady(db: Db): Promise<boolean> {
-  const res = await db.from("other_costs").select("id", { count: "exact", head: true });
+  // A GET, not a HEAD: postgrest-js turns the empty-body 404 of a missing table into success.
+  const res = await db.from("other_costs").select("id").limit(1);
   if (!res.error) return true;
   if (res.error.code && TABLE_MISSING.has(res.error.code)) return false;
   throw new OtherCostsLoadError("Costi: sonda", res.error);
