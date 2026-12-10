@@ -18,7 +18,9 @@ import {
   addGuest,
   addGuestGroup,
   addLocation,
+  addPlacedTable,
   addRsvpLink,
+  coupleAnswer,
   addTask,
   blockRsvpIp,
   bringLocation,
@@ -740,5 +742,85 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Ricevuti" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toBeVisible();
+  });
+});
+
+/**
+ * FEAT-2026-012 T15 (QA-9): axe on the NEW surfaces of "Invitati solo al party" only, one theme (the default),
+ * 320 px, mobile project. The 12 themes run once in F4. Surfaces: the list with the sign and the summary, the
+ * person sheet and its segments, "Nuovo gruppo" with the switches, the bulk "Viene a" sheet, the filters, Presenze,
+ * the Sala table sheet with its candidates, and the public card of a party person.
+ */
+test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
+  test("list, sheets, filters, Presenze, Sala and the public card have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+    const rosa = await addPlacedTable(w, "Rosa", { capacity: 6, x: 4, y: 4 });
+    const group = await addGuestGroup(w, "Famiglia Verdi");
+    const anna = await addGuest(w, { firstName: "Anna", lastName: "Rossi", tableId: rosa });
+    const bruno = await addGuest(w, { firstName: "Bruno", lastName: "Verdi", groupId: group });
+    const carla = await addGuest(w, { firstName: "Carla", lastName: "Verdi", groupId: group });
+    await serviceClient().from("guests").update({ party_only: true }).in("id", [bruno, carla]);
+    await coupleAnswer(w, anna, "yes");
+    await coupleAnswer(w, bruno, "yes");
+    const link = await addRsvpLink(w, { groupId: group }, { shared: true });
+    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
+    const settled = async () => {
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+    const dialog = page.getByRole("dialog");
+
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/invitati");
+    await expect(page.getByTestId("party-badge").first()).toBeVisible();
+    await settled(); // list, rows with the sign, summary "di cui 2 solo al party", Presenze with "Posti a tavola"
+    await expect(page.getByTestId("presence-party")).toBeVisible();
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+
+    await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+    await dialog.getByRole("group", { name: "Viene a" }).getByText("Solo al party", { exact: true }).click();
+    await settled(); // person sheet with the segment on "Solo al party" and the hint in place of "Tavolo"
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await dialog.getByRole("button", { name: "Un gruppo" }).click();
+    await dialog.getByRole("switch", { name: "Solo al party (persona 1)" }).click();
+    await settled(); // "Nuovo gruppo": group segment + one switch per row
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("filters-button").click();
+    await dialog.getByRole("radiogroup", { name: "Viene a" }).getByRole("radio", { name: "Solo al party" }).click();
+    await settled(); // filters with "Viene a"
+    await dialog.getByRole("button", { name: /^Mostra/ }).click();
+    await settled(); // chip "Viene a: solo al party" and "2 di N"
+
+    await page.getByRole("button", { name: "Altro", exact: true }).click();
+    await dialog.getByRole("button", { name: "Seleziona" }).click();
+    await page.getByRole("checkbox", { name: "Seleziona Bruno Verdi" }).check();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Assegna…" }).click();
+    await dialog.getByRole("button", { name: "Viene a" }).click();
+    await dialog.last().getByRole("radio", { name: "Tutto" }).click();
+    await settled(); // bulk "Viene a" with the outcome line
+
+    await page.goto("/invitati?vista=sala");
+    await expect(page.getByTestId("room-view")).toBeVisible();
+    await page.locator("button[data-table-id]").first().click();
+    await dialog.getByRole("button", { name: "Aggiungi persone" }).click();
+    await expect(dialog.last().getByText(/solo al party non hann?o tavolo\./)).toBeVisible();
+    await settled(); // Sala: candidates and the "N persone solo al party non hanno tavolo." line
+
+    const guest = await page.context().newPage();
+    await guest.setViewportSize({ width: 320, height: 760 });
+    await guest.goto(link.path);
+    await guest.getByText("Modifica", { exact: true }).click(); // Bruno has answered: the form is behind "Modifica"
+    await expect(guest.getByTestId(`rsvp-invite-${carla}`).filter({ visible: true })).toContainText("Invito: solo al party");
+    const publicFindings = await axeFindings(guest);
+    expect(publicFindings, describeFindings(publicFindings)).toEqual([]); // public card, mixed link
   });
 });

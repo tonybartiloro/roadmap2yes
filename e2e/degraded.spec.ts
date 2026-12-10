@@ -13,6 +13,8 @@
  * A signed-in browser is simulated with an EXPIRED session cookie: the proxy must try to refresh it,
  * that call fails, and the guard must read the failure as an outage, not as "logged out".
  */
+import { createServer, type Server } from "node:http";
+import type { Page } from "@playwright/test";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, test } from "./support/fixtures";
 import { startOldSchemaProxy, startStubSupabase, type StubSupabase } from "./support/stub-supabase";
@@ -652,4 +654,219 @@ test("NFR: a failing probe of the new columns (not 42703) is a loading error, ne
   } finally {
     await proxy.close();
   }
+});
+
+/**
+ * FEAT-2026-012 T15 (QA-2, AC10): the NEW code on a schema WITHOUT `guests.party_only`, in the two states a deploy can
+ * leave. (a) the Sala migration ran, the party one did not (level `m2`): a small proxy of this file refuses every
+ * read and write that names `party_only` and strips it from answers. (b) neither ran (level `r03`): the proxy of
+ * `stub-supabase` in mode `sala`. In both the field, the filter, the bulk action, the sign and the switch are
+ * hidden, the rest works, nothing the code writes names the column, and a `party` row of a CSV is an error of the
+ * preview ("non disponibile ora"), never saved as "tutto".
+ */
+type PartyLessProxy = { close: () => Promise<void>; refused: () => number; partyWrites: () => number };
+
+function stripPartyKey(value: unknown): number {
+  let removed = 0;
+  if (Array.isArray(value)) for (const v of value) removed += stripPartyKey(v);
+  else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if ("party_only" in o) {
+      delete o["party_only"];
+      removed += 1;
+    }
+    for (const v of Object.values(o)) removed += stripPartyKey(v);
+  }
+  return removed;
+}
+
+async function startPartyLessProxy(backend: string): Promise<PartyLessProxy> {
+  const port = Number(new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port);
+  let refused = 0;
+  let partyWrites = 0;
+  const reply = (response: import("node:http").ServerResponse, status: number, code: string, message: string) => {
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ code, details: null, hint: null, message }));
+  };
+  const server: Server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (c: Buffer) => chunks.push(c));
+    request.on("end", () => {
+      void (async () => {
+        try {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(request.headers)) {
+            if (v === undefined || ["host", "connection", "content-length", "accept-encoding"].includes(k)) continue;
+            headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+          }
+          const method = request.method ?? "GET";
+          const body = chunks.length > 0 && method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+          const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
+          const path = parsed.pathname;
+          if (path === "/rest/v1/guests" && (method === "GET" || method === "HEAD")) {
+            const text = `${parsed.searchParams.get("select") ?? ""} ${[...parsed.searchParams.keys()].join(" ")}`;
+            if (/\bparty_only\b/.test(text)) {
+              refused += 1;
+              return reply(response, 400, "42703", "column guests.party_only does not exist");
+            }
+          } else if (body) {
+            const text = body.toString("utf8");
+            if (/"party_only"\s*:/.test(text) || /"p_op"\s*:\s*"party_(on|off)"/.test(text)) {
+              partyWrites += 1;
+              return reply(response, 400, "PGRST204", "Could not find the 'party_only' column of 'guests' in the schema cache");
+            }
+          }
+          const upstream = await fetch(`${backend}${request.url}`, {
+            method,
+            headers,
+            ...(body ? { body } : {}),
+            redirect: "manual",
+          });
+          let payload = Buffer.from(await upstream.arrayBuffer());
+          if (upstream.ok && path.startsWith("/rest/v1/") && payload.length > 0) {
+            try {
+              const json = JSON.parse(payload.toString("utf8")) as unknown;
+              if (stripPartyKey(json) > 0) payload = Buffer.from(JSON.stringify(json));
+            } catch {
+              /* not JSON: forward as is */
+            }
+          }
+          const out: Record<string, string> = {};
+          upstream.headers.forEach((v, k) => {
+            if (!["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)) out[k] = v;
+          });
+          response.writeHead(upstream.status, out);
+          response.end(payload);
+        } catch {
+          response.writeHead(502);
+          response.end();
+        }
+      })();
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return {
+    refused: () => refused,
+    partyWrites: () => partyWrites,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+/** What stays hidden without `party_only`, and what still works. Every locator is a count of 0. */
+async function expectPartyHidden(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByTestId("party-badge")).toHaveCount(0);
+  await expect(page.getByTestId("guests-count")).not.toContainText("solo al party");
+  await page.getByTestId("filters-button").click();
+  await expect(dialog.getByRole("radiogroup", { name: "Viene a" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  await dialog.getByRole("button", { name: "Un gruppo" }).click();
+  await expect(dialog.getByRole("heading", { name: "Nuovo gruppo" })).toBeVisible();
+  await expect(dialog.getByText("Solo al party")).toHaveCount(0);
+  await expect(dialog.getByRole("group", { name: /Viene a/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+  await expect(dialog.getByLabel("Nome", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Viene a" })).toHaveCount(0);
+  await expect(dialog.getByText("Chi viene solo al party non ha posto a tavola.")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await dialog.getByRole("button", { name: "Seleziona" }).click();
+  await page.getByRole("checkbox", { name: "Seleziona Anna Rossi" }).check();
+  await page.getByTestId("selection-bar").getByRole("button", { name: /^Assegna/ }).click();
+  await expect(dialog.getByRole("button", { name: "Viene a" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
+}
+
+/** A `party` row of a CSV is a row error of the preview; the plain row is still imported, as "tutto". */
+async function expectPartyImportRefused(page: Page, firstNames: [string, string], read: () => Promise<boolean | undefined>) {
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await dialog.getByRole("button", { name: "Importa" }).click();
+  await dialog
+    .getByLabel("Una persona per riga")
+    .fill(["nome;cognome;tipo;lato;gruppo;telefono;email;note;invito", `${firstNames[0]};Prova;adulto;;;;;;party`, `${firstNames[1]};Prova;adulto;;;;;;`].join("\n"));
+  await dialog.getByRole("button", { name: "Vedi l'anteprima" }).click();
+  await expect(dialog.getByText("Pronte 1 · Da correggere 1 · Avvisi 0")).toBeVisible();
+  await expect(dialog.getByText("Riga 2: il segno «party» non è disponibile ora")).toBeVisible();
+  await dialog.getByRole("button", { name: "Importa 1 invitato" }).click();
+  await expect(page.getByText(/1 invitato importato/)).toBeVisible();
+  expect(await read()).toBe(false); // the plain row went in as "tutto"; the party one was never saved
+}
+
+test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
+  async function setup() {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp, serviceClient } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+    const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi" });
+    const bruno = await seed.addGuest(w, { firstName: "Bruno", lastName: "Rossi" });
+    await serviceClient().from("guests").update({ party_only: true }).eq("id", bruno);
+    const login = async (page: Page) => {
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/invitati");
+      await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+      await expect(page.getByText("Non riesco a raggiungere il servizio")).toHaveCount(0);
+    };
+    const partyOf = async (first: string) =>
+      (await serviceClient().from("guests").select("party_only").eq("wedding_id", w.weddingId).eq("first_name", first).single()).data?.party_only;
+    return { backend: stackEnv().url, w, anna, bruno, login, partyOf, seed };
+  }
+
+  test("only the Sala migration ran (level m2): no field, filter, bulk action or sign; a plain save writes no new column; a `party` CSV row is refused", async ({
+    page,
+  }) => {
+    const { backend, w, login, partyOf, seed, bruno } = await setup();
+    const proxy = await startPartyLessProxy(backend);
+    try {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+      await login(page);
+      expect(proxy.refused(), "the proxy answered as the schema without party_only").toBeGreaterThan(0);
+      await expectPartyHidden(page);
+
+      // the rest works: a plain edit saves and names no new column
+      await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+      await page.getByRole("dialog").getByLabel("Cognome").fill("Rossi-Neri");
+      await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(page.getByTestId("guest-row").filter({ hasText: "Anna Rossi-Neri" })).toBeVisible();
+
+      await expectPartyImportRefused(page, ["Zeta", "Omega"], () => partyOf("Omega"));
+      expect(await partyOf("Zeta"), "the party row was never saved").toBeUndefined();
+      expect(proxy.partyWrites(), "nothing the new code sends names party_only").toBe(0);
+      expect(await partyOf("Bruno"), "an old-schema save never touches the sign").toBe(true);
+
+      // the public page of a link: no "Invito" line without the column
+      const link = await seed.addRsvpLink(w, { guestId: bruno }, { shared: true });
+      const guest = await page.context().newPage();
+      await guest.goto(link.path);
+      await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(guest.getByText(/Invito:/)).toHaveCount(0);
+      expect(problems).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test("neither migration ran (level r03): the same hidden controls and the same refused `party` row", async ({ page }) => {
+    const { backend, login, partyOf } = await setup();
+    const proxy = await startOldSchemaProxy(backend, { rsvp: false, sala: true });
+    try {
+      await login(page);
+      expect(proxy.refused() + proxy.stripped(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      await expectPartyHidden(page);
+      await expectPartyImportRefused(page, ["Zeta", "Omega"], () => partyOf("Omega"));
+      expect(await partyOf("Zeta")).toBeUndefined();
+      expect(proxy.newColumnWrites()).toBe(0);
+    } finally {
+      await proxy.close();
+    }
+  });
 });

@@ -13,6 +13,9 @@ import {
   type TestWedding,
 } from "../support/supabase";
 import { loose, rows } from "./support/matrix";
+import { countGuests, countPeople } from "@/domain/guests";
+import { loadGuests, type Db } from "@/features/guests/data";
+import { presenceCounts, type RsvpIndex, type RsvpIndexEntry } from "@/features/rsvp/summary";
 
 /**
  * QA T8 (FEAT-2026-003 AC13, AC11, AC7): the guests module through the API a client really has
@@ -338,5 +341,74 @@ describe("guests through the API (AC13, AC11, AC7)", () => {
       expect(undone.restored).toBe(1);
       expect(ok(await db.from("guests").select("deleted_at").eq("id", solo).single(), "d2").deleted_at).toBeNull();
     });
+  });
+});
+
+/**
+ * QA T15 (FEAT-2026-012 BR10, AC4, AC5, QA-10): the numbers on Invitati ("42 persone, di cui N solo al party"),
+ * on Presenze ("Sì N, di cui M solo al party", "Posti a tavola") and in the database say the same, with a
+ * party person who answers No, a deleted party person and an infant at the party. The two screens use the
+ * same code paths as the app: `loadGuests` + `countPeople` / `countGuests` and `presenceCounts`.
+ */
+describe("count parity: Invitati, Presenze and the database (BR10)", () => {
+  it("one wedding, three views, one set of numbers", async () => {
+    const w = await createWedding("sposo");
+    const db = w.founderClient;
+    const svc = serviceClient();
+    // every key on every row: PostgREST sends `null` for a key a sibling row has and this one lacks
+    const mk = (first: string, category: string, extra: { party_only?: boolean; deleted_at?: string } = {}) => ({
+      wedding_id: w.weddingId, first_name: first, last_name: "Prova", category, party_only: false, deleted_at: null as string | null, ...extra,
+    });
+    const inserted = ok(
+      await svc
+        .from("guests")
+        .insert([
+          mk("Tutta", "adult"),
+          mk("Festa", "adult", { party_only: true }),
+          mk("Piccolo", "child"),
+          mk("Neonata", "infant", { party_only: true }),
+          mk("Rifiuta", "adult", { party_only: true }),
+          mk("Attesa", "adult"),
+          mk("Cancellata", "adult", { party_only: true, deleted_at: new Date().toISOString() }),
+        ])
+        .select("id,first_name"),
+      "seed",
+    );
+    const id = (name: string) => inserted.find((g) => g.first_name === name)!.id;
+    for (const [status, names] of [["yes", ["Tutta", "Festa", "Piccolo", "Neonata"]], ["no", ["Rifiuta"]]] as const) {
+      ok(await db.rpc("rsvp_mark_presence", { p_ids: names.map(id), p_status: status }), `mark ${status}`);
+    }
+
+    // The app's view
+    const snapshot = await loadGuests(db as unknown as Db);
+    expect(snapshot.schemaLevel).toBe("m3");
+    const live = snapshot.guests.filter((g) => !g.deletedAt);
+    const responses = ok(await svc.from("rsvp_responses").select("id,status").eq("wedding_id", w.weddingId), "responses");
+    const index: RsvpIndex = new Map(
+      live.map((g) => [
+        g.id,
+        { presence: (responses.find((r) => r.id === g.id)?.status ?? "pending") as RsvpIndexEntry["presence"], diet: [], dietNote: null, link: "none" as const },
+      ]),
+    );
+    const invitati = countPeople(snapshot.guests);
+    const presenze = presenceCounts(live, index);
+
+    // The database's view
+    const rowsLive = ok(await svc.from("guests").select("id,category,party_only").eq("wedding_id", w.weddingId).is("deleted_at", null), "live");
+    const dbParty = rowsLive.filter((g) => g.party_only).length;
+    const dbYes = responses.filter((r) => r.status === "yes" && rowsLive.some((g) => g.id === r.id));
+
+    // 2 spouses + 6 live people; the deleted party person is in no number
+    expect(invitati).toEqual({ total: rowsLive.length, partyOnly: dbParty });
+    expect(invitati).toEqual({ total: 8, partyOnly: 3 });
+    expect(countGuests(snapshot.guests).total).toBe(8);
+    expect(presenze.yes + presenze.no + presenze.pending).toBe(invitati.total);
+    expect(presenze).toMatchObject({ yes: 6, no: 1, pending: 1, yesInfants: 1, yesChildren: 1, yesAdults: 4, yesParty: 2 });
+    expect(presenze.yes).toBe(dbYes.length);
+    // "Posti a tavola": only the Sì "Tutto" (the infant at the party takes no seat); the No at the party is out
+    expect(presenze.seats).toBe(presenze.yes - presenze.yesParty);
+    expect(presenze.seats).toBe(4);
+    const dbSeatYes = dbYes.filter((r) => !rowsLive.find((g) => g.id === r.id)!.party_only).length;
+    expect(presenze.seats).toBe(dbSeatYes);
   });
 });
