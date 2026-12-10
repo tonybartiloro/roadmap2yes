@@ -319,10 +319,25 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
   });
 
   it("says 'Da inserire' without a figure, and 'N stime cambiate' only above 0", () => {
-    overview(ready({ totalCents: null, staleCount: 2 }), snapshot(withTotal(2_500_000)));
+    overview(
+      ready({ totalCents: null, state: "to_enter", staleCount: 2 }),
+      snapshot(withTotal(2_500_000)),
+    );
     expect(screen.getByText("Da inserire")).toBeTruthy();
     expect(screen.getByText("2 stime cambiate")).toBeTruthy();
     expect(screen.getByRole("link", { name: /2 stime cambiate/ })).toBeTruthy();
+  });
+
+  it("with costs but a withheld total it gives the short reason, never 'Da inserire' or € 0", () => {
+    overview(ready({ totalCents: null, state: "incomplete" }));
+    const link = screen.getByRole("link", { name: "Costi stimati, Incompleta" });
+    expect(link.textContent).not.toMatch(/Da inserire|€/);
+    cleanup();
+    overview(ready({ totalCents: null, state: "no_number" }));
+    expect(screen.getByText("Numero non disponibile")).toBeTruthy();
+    cleanup();
+    overview(ready({ totalCents: null, state: "no_location_access" }));
+    expect(screen.getByText("Location non disponibile")).toBeTruthy();
   });
 
   it("on a read error the card has no figure, and on the old schema it is absent", () => {

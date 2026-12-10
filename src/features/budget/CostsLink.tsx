@@ -1,28 +1,36 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { plural } from "@/components/format";
+import type { GrandState } from "@/domain/other-costs";
+import { LOCATION_UNAVAILABLE_TEXT, NUMBER_UNAVAILABLE_TEXT } from "@/domain/other-costs/text";
 import type { CostsSummary } from "@/features/other-costs/types";
 import { formatEuroBig } from "@/lib/money";
 
+/** Short card text when the total is withheld (D8); "Da inserire" only when nothing is entered. */
+const SHORT_REASON: Partial<Record<GrandState, string>> = {
+  to_enter: "Da inserire",
+  incomplete: "Incompleta",
+  no_number: NUMBER_UNAVAILABLE_TEXT,
+  no_people: "Persone da indicare",
+  no_location_access: LOCATION_UNAVAILABLE_TEXT,
+};
+
 /**
  * The "Costi stimati" row under the Budget header (design §1): one link, outside the total's
- * branch. Without a figure it says "Da inserire"; on a failed read it has no figure at all (the
- * Budget stays open); on the old schema (`off`) it is not there.
+ * branch. It shows the figure when there is one, else the short reason (never a false "Da
+ * inserire"); on a failed read it has no figure at all (the Budget stays open); on the old schema
+ * (`off`) it is not there.
  */
 export function CostsLink({ summary }: { summary: CostsSummary }) {
   if (summary.status === "off") return null;
   const ready = summary.status === "ready" ? summary : null;
-  const figure = ready
-    ? ready.totalCents === null
-      ? "Da inserire"
-      : formatEuroBig(BigInt(ready.totalCents))
-    : null;
+  const total = ready?.totalCents == null ? null : formatEuroBig(BigInt(ready.totalCents));
+  const figure = total ?? (ready ? (SHORT_REASON[ready.state] ?? null) : null);
   const stale =
     ready && ready.staleCount > 0
       ? plural(ready.staleCount, "stima cambiata", "stime cambiate")
       : null;
-  const hasTotal = ready !== null && ready.totalCents !== null;
-  const name = ["Costi stimati", hasTotal ? `totale ${figure}` : figure, stale]
+  const name = ["Costi stimati", total === null ? figure : `totale ${total}`, stale]
     .filter((part) => part !== null)
     .join(", ");
   return (

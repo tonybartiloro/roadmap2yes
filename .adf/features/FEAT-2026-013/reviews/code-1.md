@@ -42,3 +42,9 @@ Routing: `/budget/costi` is a static segment next to `[id]`, `AppNav` marks Budg
 
 ## Risposte T6
 - REV-11: fixed. `gatherOtherCosts` now falls back to `[]` only on `NOT_MIGRATED_CODES`; 42501 and any other error fail the export (RLS gives an empty set, so 42501 would be a real fault). `kind` is passed as is. Test added for 42501 and XX000 failing. The gifts path keeps 42501 (FEAT-009, not in scope; it is a deliberate "read denied" case there via `gifts/read`), so the two differ on purpose.
+
+## Risposte T5
+- REV-1 (card): fixed. `CostsLink` prints a figure only when `totalCents` is set; `to_enter` gives "Da inserire". Test with `state: "to_enter"`.
+- REV-2: fixed. A withheld total shows a short reason from `state` ("Incompleta", "Numero non disponibile", "Location non disponibile", "Persone da indicare"), never "Da inserire" or "€ 0"; accessible name follows. Test added.
+- REV-4: fixed. `scelte/[key]/page.tsx` uses `probeCostsReady(db)` (T3) only for location decisions, with `.catch(() => false)`: any error hides the link, the page never breaks.
+- REV-6: fixed. `loadCostCounts` stays isolated from the page, but only "table missing" (PGRST205/42P01) is silent; any other error is logged with `console.error` and gives no counts (the DB moves the costs anyway).

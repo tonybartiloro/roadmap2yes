@@ -34,6 +34,9 @@ export class BudgetLoadError extends Error {
   }
 }
 
+/** PostgREST / Postgres codes for "table does not exist": the migration is not applied. */
+const TABLE_MISSING: ReadonlySet<string> = new Set(["PGRST205", "42P01"]);
+
 type Loaded<D> = { data: D; error: { message: string; code?: string } | null };
 
 function must<D>(result: Loaded<D>, what: string): NonNullable<D> {
@@ -159,7 +162,14 @@ async function loadCostCounts(
     .eq("wedding_id", weddingId)
     .is("deleted_at", null)
     .not("category_id", "is", null);
-  if (rows.error) return undefined;
+  if (rows.error) {
+    // Only "table missing" is the old schema; any other error is isolated from the page (the
+    // delete then has no notice, as before) but never silent.
+    if (!rows.error.code || !TABLE_MISSING.has(rows.error.code)) {
+      console.error("Budget: conteggio dei costi stimati", rows.error);
+    }
+    return undefined;
+  }
   const counts: Record<string, number> = {};
   for (const row of rows.data) {
     if (row.category_id) counts[row.category_id] = (counts[row.category_id] ?? 0) + 1;
