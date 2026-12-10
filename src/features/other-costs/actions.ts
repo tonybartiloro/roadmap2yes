@@ -25,13 +25,12 @@ async function session(): Promise<{ db: Db; userId: string } | null> {
 const expired = { ok: false, code: "session", message: SESSION_EXPIRED } as const;
 const invalid = { ok: false, code: "invalid", message: GENERIC } as const;
 
-/** Only on success: the costs show in the Budget card, in their page and in the Home. */
+/** Only on success: the costs show in the Budget card, in their page and in the category detail (BR5 counts). */
 function refreshed<T extends { ok: boolean }>(result: T): T {
   if (result.ok) {
     revalidatePath("/budget");
     revalidatePath("/budget/costi");
     revalidatePath("/budget/[id]", "page");
-    revalidatePath("/");
   }
   return result;
 }

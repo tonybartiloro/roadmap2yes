@@ -32,7 +32,7 @@ import {
 } from "@/features/other-costs/actions";
 
 const UUID = "00000000-0000-4000-8000-000000000000";
-const PATHS = [["/budget"], ["/budget/costi"], ["/budget/[id]", "page"], ["/"]];
+const PATHS = [["/budget"], ["/budget/costi"], ["/budget/[id]", "page"]];
 
 describe("other-costs server actions", () => {
   let wedding: TestWedding;
@@ -118,7 +118,7 @@ describe("other-costs server actions", () => {
     expect(state.revalidate).toEqual([]);
   });
 
-  it("create, update, delete and restore: each success revalidates /budget, /budget/costi and /", async () => {
+  it("create, update, delete and restore: each success revalidates /budget, /budget/costi and /budget/[id]", async () => {
     const made = await createCostAction(cost());
     expect(made.ok).toBe(true);
     if (!made.ok) return;

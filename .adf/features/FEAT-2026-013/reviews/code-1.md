@@ -19,6 +19,12 @@ Security summary: the migration is sound. `other_costs_guard` is DEFINER with `s
 | REV-10 | note | `OtherCostSheet.tsx:99,228-232`, `sheet-form.ts:106` | For a cost in a deleted category the hint "Scegli una nuova categoria" stays after a category is picked, and the save error says "Scegli una categoria" instead of the BR5/design text. | Copy consistency with design.md. | Show the hint only while the field is empty; use "Scegli una nuova categoria" as the error in that case. | | ❌ |
 | REV-11 | note | `src/features/export/data.ts:307-352,241` | `42501` is treated as "table missing" for costs (copied from gifts), and an unknown `kind` is coerced to `one_off`. Paging and "other error → ExportLoadError" have no test. | The export is the only backup: a grant problem would drop the costs silently. RLS gives an empty set, not 42501, so this branch should never be needed here. | Use `NOT_MIGRATED_CODES` only; do not coerce `kind` (pass it as is). Add the "other error fails" case. | | ❌ |
 
+## Risposte T2
+- REV-1 (dominio): fixed in 0e1dcbe. `grandTotal` gives state `to_enter`, `total: null` with no location and nothing counted (no costs, or only optional). T3/T5 must map it to `totalCents: null` and "Da inserire".
+- REV-3: fixed in 0e1dcbe. `OtherCostsTotal.perPersonNoPeople` and `hasCounted`; `grandTotal` gives state `no_people`, `total: null`, reason `NO_PEOPLE_MESSAGE`, known parts kept (also in `perCandidate`: group `incomplete`).
+- REV-5: fixed in 0e1dcbe. `grandTotalText` with `no_location` reads "Altri costi € X (senza la location)".
+- REV-9 (dead code): fixed in 0e1dcbe, `costConflictText` removed. The per-field conflict text is for QA/T4.
+
 ## AC coverage (step A)
 AC1 ❌ (card "€ 0" / "Da inserire", REV-1/2; link from Scelte ok) · AC2 ✅ (components.test sheet cases) · AC3 ✅ (100th, restore at limit; pgTAP + integration) · AC4 ✅ · AC5 ✅ (bigint, beyond 2^53) · AC6 ✅ (PeopleChange reused; decisions/write left to existing dialog) · AC7 ✅ · AC8 ✅ · AC9 ✅ · AC10 ❌ ("€ 0" cases REV-1/3; reasons and denied ok) · AC13 ✅ (integration; dialog text REV-9) · AC14 ✅ (pgTAP, catalog and cross-wedding oracle) · AC15 ✅ step A (`otherCosts`, `[]` on old schema; `otherCostId` is step B) · BR1 ✅ · BR2 ✅ · BR5 ✅ (REV-6 note) · BR6 ✅.
 Routing: `/budget/costi` is a static segment next to `[id]`, `AppNav` marks Budget active by prefix; not run, left to QA-6 e2e.
@@ -26,6 +32,13 @@ Routing: `/budget/costi` is a static segment next to `[id]`, `AppNav` marks Budg
 ## Questions for the developer
 1. REV-3: do you want the "nobody counted" case withheld like the location, or is "€ 0" accepted for per-person costs? I assumed withheld (D8).
 2. REV-5: is the unlabelled top figure without a location intended?
+
+## Risposte T3
+- REV-1 (reads): fixed. `loadCostsSummary` gives `totalCents: null` whenever `grandTotal.total` is null (to_enter, incomplete, no_people, no number, denied), so never "0" at first use; comment says so. Integration case added: no costs and no location, and only an optional cost, both `state: "to_enter"`, `totalCents: null`.
+- REV-4: fixed in my files. New `probeCostsReady(db)` in `reads.ts` (one head select; only PGRST205/42P01 is false, any other error throws `OtherCostsLoadError`), re-exported from `data.ts`, with a test. T5 must switch the Scelte link to it (`scelte/[key]/page.tsx` is not mine).
+- REV-6: not mine (`budget/data.ts`, T5).
+- REV-7: fixed, comment now says the client timestamp is stored as is.
+- REV-8: fixed. `revalidatePath("/")` and its comment removed; the test asserts `/budget`, `/budget/costi`, `/budget/[id]` ("page").
 
 ## Risposte T6
 - REV-11: fixed. `gatherOtherCosts` now falls back to `[]` only on `NOT_MIGRATED_CODES`; 42501 and any other error fail the export (RLS gives an empty set, so 42501 would be a real fault). `kind` is passed as is. Test added for 42501 and XX000 failing. The gifts path keeps 42501 (FEAT-009, not in scope; it is a deliberate "read denied" case there via `gifts/read`), so the two differ on purpose.

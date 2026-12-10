@@ -207,6 +207,17 @@ export function totalOf(page: CostsSnapshot): GrandTotal {
 }
 
 /**
+ * `costsReady` alone (one head select): only "table missing" means the old schema; any other error
+ * is a loading error, never a silent `false`.
+ */
+export async function probeCostsReady(db: Db): Promise<boolean> {
+  const res = await db.from("other_costs").select("id", { count: "exact", head: true });
+  if (!res.error) return true;
+  if (res.error.code && TABLE_MISSING.has(res.error.code)) return false;
+  throw new OtherCostsLoadError("Costi: sonda", res.error);
+}
+
+/**
  * The Budget card, isolated (AC1): a failed read gives `error` (card without a figure), never an
  * exception, so the Budget opens anyway; the old schema gives `off` (no card).
  */
@@ -214,6 +225,7 @@ export async function loadCostsSummary(db: Db): Promise<CostsSummary> {
   try {
     const page = await loadCostsPage(db);
     if (!page.ready) return { status: "off" };
+    // `total` is null for to_enter, incomplete, no_people, no_number and denied: never "0" at first use (D8).
     const gt = totalOf(page);
     return {
       status: "ready",

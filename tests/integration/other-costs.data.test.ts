@@ -14,6 +14,7 @@ import {
   loadCostsPage,
   loadCostsSummary,
   OtherCostsLoadError,
+  probeCostsReady,
   totalOf,
 } from "@/features/other-costs/reads";
 import type { CostInput } from "@/features/other-costs/types";
@@ -298,6 +299,34 @@ describe("other costs: reads and writes", () => {
     expect(old).toEqual({ status: "off" });
     const bad = await loadCostsSummary(fake(db(), { table: { code: "XX000", message: "m" } }));
     expect(bad).toEqual({ status: "error" });
+  });
+
+  it("first use: no costs and no location is 'to_enter' with no figure, never '0' (REV-1, AC1)", async () => {
+    const w = await createWedding();
+    const onboard = await w.founderClient.rpc("complete_onboarding", {
+      p_scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "3 settembre 2027" }],
+    });
+    if (onboard.error) throw new Error(onboard.error.message);
+    const fdb = w.founderClient as Db;
+    await seedDefaultCategories(fdb, w.weddingId);
+    const cat = (
+      await fdb.from("budget_categories").select("id").eq("wedding_id", w.weddingId).limit(1)
+    ).data?.[0]?.id;
+    if (!cat) throw new Error("no category");
+    const empty = { status: "ready", count: 0, state: "to_enter", totalCents: null, staleCount: 0 };
+    expect(await loadCostsSummary(fdb)).toEqual(empty);
+    await createCost(fdb, one(cat, { included: false }));
+    expect(await loadCostsSummary(fdb)).toEqual({ ...empty, count: 1 });
+  }, 60_000);
+
+  it("the cheap probe: table missing is false, any other error throws (REV-4)", async () => {
+    expect(await probeCostsReady(db())).toBe(true);
+    expect(await probeCostsReady(fake(db(), { table: { code: "PGRST205", message: "m" } }))).toBe(
+      false,
+    );
+    await expect(
+      probeCostsReady(fake(db(), { table: { code: "XX000", message: "m" } })),
+    ).rejects.toBeInstanceOf(OtherCostsLoadError);
   });
 
   it("without decisions/read: no context, no headcount, no location, never a fallback number (D5)", async () => {

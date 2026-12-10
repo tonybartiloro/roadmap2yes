@@ -14,7 +14,7 @@ import type { ActionResult, CostInput, Db, VersionedResult } from "./types";
  * Italian texts by SQLSTATE or by the exact business code the guard raises as the message; no
  * database text and no cost name is ever returned.
  */
-export { loadCostsPage, loadCostsSummary } from "./reads";
+export { loadCostsPage, loadCostsSummary, probeCostsReady } from "./reads";
 export type { Db } from "./types";
 
 export const COST_MESSAGES = {
@@ -144,7 +144,7 @@ export function updateCost(
   return versioned(db, userId, input.id, input.version, fieldsOf(input));
 }
 
-/** Soft delete: the value is ignored, the soft-delete trigger stamps now(). Allowed in a deleted category (P8). */
+/** Soft delete: the client timestamp is stored as is (no stamping trigger, like Budget items). Allowed in a deleted category (P8). */
 export function deleteCost(db: Db, userId: string, input: { id: string; version: number }) {
   const patch = { deleted_at: new Date().toISOString() };
   return versioned(db, userId, input.id, input.version, patch, { delete: true });
