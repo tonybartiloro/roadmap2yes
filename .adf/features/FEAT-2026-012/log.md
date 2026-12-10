@@ -135,3 +135,4 @@ Coverage: every AC1-AC18 and BR1-BR10 has a task and a test; nothing out of scop
 - **Gate B approved 2026-12-10** ("Sì, approvo"). Covers the routine git work (commits on the branch, push of the branch — public repo, PR, CI/review fixes). No pauses between steps requested.
 
 ## F3 build
+- **Deviation (coordinator, 2026-12-10):** T11 changed `estimate()` to 4 arguments and `People` → `Headcount`. To keep the branch green between steps, the T11 developer also adapted the 5 callers mechanically (empty party prices, party 0; commit 4937e44). Behaviour unchanged; the real party UI and reads stay in T12/T13. T11 started early (after T18) and is reviewed with S4.
