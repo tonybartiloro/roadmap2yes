@@ -30,7 +30,9 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
     ready && ready.staleCount > 0
       ? plural(ready.staleCount, "stima cambiata", "stime cambiate")
       : null;
-  const name = ["Costi stimati", total === null ? figure : `totale ${total}`, stale]
+  // Costs only: the figure says it leaves the location out (same words as the page).
+  const noLocation = total !== null && ready?.state === "no_location" ? "senza la location" : null;
+  const name = ["Costi stimati", total === null ? figure : `totale ${total}`, noLocation, stale]
     .filter((part) => part !== null)
     .join(", ");
   return (
@@ -47,6 +49,7 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
       <span className="flex shrink-0 items-center gap-2">
         <span className="flex flex-col items-end tabular-nums">
           {figure === null ? null : <span className="font-semibold">{figure}</span>}
+          {noLocation ? <span className="text-sm">{noLocation}</span> : null}
           {stale ? <span className="text-sm">{stale}</span> : null}
         </span>
         <ChevronRight aria-hidden className="text-muted-foreground size-5" />

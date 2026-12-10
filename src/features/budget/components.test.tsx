@@ -328,6 +328,14 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
     expect(screen.getByRole("link", { name: /2 stime cambiate/ })).toBeTruthy();
   });
 
+  it("a costs-only total (no location chosen) says 'senza la location', also in the name", () => {
+    overview(ready({ state: "no_location" }));
+    expect(screen.getByText("senza la location")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Costi stimati, totale € 9.500, senza la location" }),
+    ).toBeTruthy();
+  });
+
   it("with costs but a withheld total it gives the short reason, never 'Da inserire' or € 0", () => {
     overview(ready({ totalCents: null, state: "incomplete" }));
     const link = screen.getByRole("link", { name: "Costi stimati, Incompleta" });
