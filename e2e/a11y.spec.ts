@@ -183,6 +183,57 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
 });
 
 /**
+ * FEAT-2026-014 (AC2, AC3, AC6): the logo on /accesso, on Info and under the logged header, light and
+ * dark, in the default theme and in Velluto. The RSVP page (logo included) is covered by the block below.
+ */
+test.describe("axe with the brand logo (FEAT-2026-014)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`[S1] ${scheme}: /accesso and Altro > Info`, async ({ page, ip, baseURL }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ip });
+      const failures: string[] = [];
+      const check = async (label: string) => {
+        await page.waitForLoadState("networkidle");
+        const findings = await axeFindings(page);
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+      };
+      await page.goto("/accesso");
+      await expect(page.getByRole("img", { name: "roadmap2yes" })).toHaveCount(1);
+      await check("/accesso");
+      await page.context().addCookies([{ name: "r2y-theme", value: "velluto", url: baseURL! }]);
+      await page.goto("/accesso");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
+      await check("/accesso velluto");
+      await page.context().clearCookies();
+
+      for (const theme of ["giardino", "velluto"]) {
+        const w = await seedWedding();
+        await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+        await loginAs(page, w.wedding.founder, uniqueIp());
+        await page.goto("/altro/info");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByTestId("info-app-name")).toBeVisible();
+        await check(`/altro/info ${theme}`);
+        await page.context().clearCookies();
+      }
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+
+    test(`[S2] ${scheme}: a logged page under the header`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const w = await seedWedding();
+      await serviceClient().from("weddings").update({ theme_id: "velluto" }).eq("id", w.weddingId);
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/budget");
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(1);
+      const findings = await axeFindings(page);
+      expect(findings, describeFindings(findings)).toEqual([]);
+    });
+  }
+});
+
+/**
  * FEAT-2026-004 T11, public RSVP page (AC2, AC6, AC10): form, summary, thanks, neutral and 429, each
  * in light and dark; the form and the summary also in the default theme and in a second one
  * ("velluto", the darkest of the catalogue). `themes.spec.ts` does not reach this page, so the
