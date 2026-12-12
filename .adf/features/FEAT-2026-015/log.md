@@ -8,3 +8,10 @@
 - Code: prezzi della location e costi in `decision_options` (price_*, party_price_*, `cost_items` jsonb con per_person/one_off/per_unit, `supabase/migrations/20261205100000_location_costs.sql:91`, `20261206100000_location_costs_per_unit.sql`, `20261210200000_party_prices.sql`); numero condiviso in `location_estimates` (`20261205100000_location_costs.sql:270`); calcolo in `src/domain/location-costs/estimate.ts` (`estimate()` :163, righe party :74, `itemLine` :126); UI `src/features/location-costs/`. I costi di R-11 (`other_costs`, `20261210300000_other_costs.sql:19`) non hanno un numero di persone: "operatori presi dai fornitori" non esiste ancora come dato.
 - Size: S — una voce dedicata nel calcolo esistente (prezzo per location + numero condiviso), probabilmente una migrazione additiva, nessun nuovo servizio; la roadmap la stima S.
 - Team: product-owner, architect, designer (UI), developer, reviewer, qa-engineer, technical-writer. S: nessun challenge in F1, un solo stop requisiti + architettura dopo F2 (voce di roadmap: Gate A via roadmap).
+
+## F1 brief — 2026-12-12
+- PO: brief 12 AC, BR1-BR4, D1-D5 proposte (voce dedicata invece del solo costo R-09; prezzo vuoto = "Incompleta"; numero operatori unico in "Per quante persone?" 0-99; niente collegamento ai fornitori R-11; un solo prezzo, niente prezzo party). S: nessun challenge in F1, stop unico dopo F2.
+
+## F2 piano e challenge — 2026-12-12
+- Architetto: plan.md, 1 step / 7 task, migrazione additiva `20261212100000_operators.sql` (2 colonne nullable), trigger ridefiniti come R-10. Brief aggiornato dal PO (AC11/D6, AC5/BR5, AC12).
+- Challenge: QA-1..10 (qa-plan.md) e DES-P1..P5 (design-plan.md), tutte accettate dall'architetto (Change log). design.md scritto. Stop requisiti + architettura (S).
