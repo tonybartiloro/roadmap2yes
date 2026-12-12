@@ -30,7 +30,7 @@ const STYLE = `
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{padding:24px 24px 0;font-size:22px;color:var(--primary)}
-header svg{display:block;height:32px;width:auto}
+header svg{display:block;height:28px;width:auto}
 main{max-width:36rem;margin:0 auto;padding:40px 24px}
 h1{font-size:24px;line-height:1.3;margin:0 0 12px}
 p{margin:0 0 16px}

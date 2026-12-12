@@ -22,6 +22,10 @@ describe("blockedHtml", () => {
     expect(html.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:\/\//);
   });
 
+  it("shows the logo at 28 px", () => {
+    expect(html).toContain("header svg{display:block;height:28px");
+  });
+
   it("puts the logo above the heading", () => {
     expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("<h1>"));
   });

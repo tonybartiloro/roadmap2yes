@@ -33,6 +33,10 @@ describe.each(Object.entries(PAGES))("%s page", (_name, html) => {
     expect(contrastRatio(primary, cssVar(html, mode, "bg"))).toBeGreaterThanOrEqual(UI_MIN);
   });
 
+  it("shows the logo at 28 px", () => {
+    expect(html).toContain("header svg{display:block;height:28px");
+  });
+
   it("uses the Giardino primary", () => {
     const giardino = getTheme(DEFAULT_THEME_ID);
     expect(cssVar(html, "light", "primary")).toBe(giardino.light.primary.toLowerCase());
