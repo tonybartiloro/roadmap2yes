@@ -46,6 +46,8 @@ export interface QuotaStatus {
 export interface WeddingJobData {
   readonly tasks: readonly PlanTask[];
   readonly payments: readonly PlanPayment[];
+  /** The wedding's theme id (logo colours in the emails); absent when unreadable. */
+  readonly themeId?: string;
   /** The "date" decision is taken: reference dates are definitive, otherwise "data provvisoria". */
   readonly dateDecided: boolean;
   /** Rome date of the last due-date change per task (D38). */

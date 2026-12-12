@@ -185,7 +185,7 @@ async function loadWeddingData(
 ): Promise<WeddingJobData> {
   const since = new Date(now.getTime() - AUDIT_DAYS * DAY_MS).toISOString();
 
-  const [taskRows, paymentRows, decisionRows, partnerRows, auditRows, eventRows] =
+  const [taskRows, paymentRows, decisionRows, partnerRows, auditRows, eventRows, weddingRow] =
     await Promise.all([
       // Every list below is read page by page with a unique ORDER BY (`max_rows` truncates).
       allPages((from, to) =>
@@ -241,6 +241,8 @@ async function loadWeddingData(
           .order("id", { ascending: false })
           .range(from, to),
       ),
+      // Theme of the wedding for the logo colours in the emails (read in parallel with the rest).
+      client.from("weddings").select("theme_id").eq("id", weddingId).maybeSingle(),
     ]);
 
   const tasks = taskRows.map((t): PlanTask => ({
@@ -301,9 +303,13 @@ async function loadWeddingData(
     newData: a.new_data as Record<string, unknown> | null,
   }));
 
+  // A failed theme read must not stop the job: the templates fall back to Giardino.
+  const themeId = weddingRow.error ? undefined : weddingRow.data?.theme_id;
+
   return {
     tasks,
     payments,
+    themeId,
     dateDecided,
     dueChangedOn: dueChanges(audit),
     people,

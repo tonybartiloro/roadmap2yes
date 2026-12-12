@@ -211,6 +211,7 @@ async function sendReminders(
         sevenDays: plan.sevenDays,
         today: plan.today,
         appUrl: `${ctx.siteUrl}/percorso`,
+        themeId: data.themeId,
         unsubscribeUrl: buildUnsubscribeUrl(
           { userId: member.userId, kind: "reminders" },
           { siteUrl: ctx.siteUrl },
@@ -272,6 +273,7 @@ async function sendDigests(
             payments: plan.payments,
             news: plan.news,
             appUrl: ctx.siteUrl,
+            themeId: data.themeId,
             preferencesUrl: `${ctx.siteUrl}/altro/promemoria`,
             unsubscribeUrl: buildUnsubscribeUrl(
               { userId: member.userId, kind: "digest" },

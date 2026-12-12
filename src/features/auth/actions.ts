@@ -8,6 +8,7 @@ import { displayName } from "@/lib/display-name";
 import { emailEnabled, getEmailSender } from "@/lib/email";
 import { renderEmailChangedNotice } from "@/lib/email/templates";
 import { createClient } from "@/lib/supabase/server";
+import { getActiveThemeId } from "@/themes/server";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { changeOwnCode, changeOwnEmail } from "@/features/accounts/admin-ops";
 import { ensureBootstrapUser, isBootstrapEmail } from "./bootstrap";
@@ -306,6 +307,7 @@ export async function changeEmailAction(_prev: FormState, formData: FormData): P
       const rendered = renderEmailChangedNotice({
         recipientName: displayName(person, "a te"),
         loginUrl: `${readSiteUrl()}/accesso`,
+        themeId: await getActiveThemeId(),
       });
       await getEmailSender().send({ to: changed.oldEmail, ...rendered });
     } catch {
