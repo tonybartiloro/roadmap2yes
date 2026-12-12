@@ -141,7 +141,7 @@ Eliminare una categoria del Budget non elimina i suoi costi. Quando la eliminate
 Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del fornitore, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Scelte](scelte.md#operatori-nel-totale)).
 
 - **Solo il ruolo**: scrivete il ruolo, per esempio Fotografo o DJ, obbligatorio e fino a 60 caratteri. Non scrivete il nome di una persona. L'app suggerisce Fotografo, Aiuto fotografo, DJ e Videomaker, ma il testo resta libero.
-- **Aggiungi, modifica, elimina**: **Aggiungi un operatore** apre il campo Ruolo. Ogni riga ha **Modifica** e **Elimina**. Eliminare un operatore mostra **Annulla** per riportarlo.
+- **Aggiungi, modifica, elimina**: **Aggiungi un operatore** apre il campo Ruolo. Ogni riga ha **Modifica** e **Elimina**. Eliminare un operatore mostra, dentro la sezione, "Operatore eliminato: DJ." con **Annulla** per riportarlo; il messaggio resta qualche secondo o fino alla prossima azione.
 - **Su un costo già salvato** gli operatori si salvano subito, senza **Salva**. **Su un costo nuovo** restano nel foglio e si salvano con il costo al primo **Salva**; **Annulla** del foglio li scarta.
 - **Un operatore ha sempre un solo fornitore.** Per portarlo su un altro fornitore, eliminatelo e aggiungetelo lì.
 - **Costo "Solo se lo vuoi"**: la sezione dice che questi operatori non vengono contati nelle location finché il costo è facoltativo.
