@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { APP_NAME } from "@/components/app-name";
+import { Logo } from "@/components/brand/Logo";
 import { getNow } from "@/lib/clock";
 import { createClient } from "@/lib/supabase/server";
 import pkg from "../../../../../package.json";
@@ -32,7 +33,10 @@ export default async function InfoPage() {
       <dl className="border-border bg-card divide-border divide-y rounded-lg border">
         <div className="flex justify-between gap-4 px-4 py-3">
           <dt className="text-muted-foreground">App</dt>
-          <dd data-testid="info-app-name">{APP_NAME}</dd>
+          <dd className="flex items-center gap-2">
+            <Logo size={32} decorative className="text-primary" />
+            <span data-testid="info-app-name">{APP_NAME}</span>
+          </dd>
         </div>
         <div className="flex justify-between gap-4 px-4 py-3">
           <dt className="text-muted-foreground">Versione</dt>
