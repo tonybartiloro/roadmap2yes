@@ -31,3 +31,5 @@
 
 ## F3 step S1 — 2026-12-12
 - T1 78abaa2, T2 3c52679, T3 91e3db1 (+ e953c8e ICO RGBA: la build falliva; loghi email in `public/brand/email/`; 5d16083 SVG standalone, colori dal catalogo, test), T4 37c8323, T5 9a4bd70 (+ bd453dd riga Info a 320 px, logo 24 px). QA T10 61d3dff/25f30d2. Review code-1: 1 blocking (percorso loghi email) + 3 should, corretti; REV-6 accettato: nomi file come implementati (`icon-512-maskable.png` ecc.), il piano va letto con questi nomi.
+- Step S1 chiuso — 2026-12-12: code-1 approvata al round 2; e2e S1 18/18 + spec esistenti con "roadmap2yes" 129/129; adf verify pass. Avvio S2: T6, T7, T8 in parallelo, poi T9a e T9b.
+- T6 158f4e8: AppHeader nel layout loggato (unico banner; PercorsoHeader è dentro main). `viewport-fit=cover` non aggiunto, come da piano: attiverebbe tutti gli `env(safe-area-*)` dell'app; il padding safe-area dell'header resta 0 finché non si decide altrimenti.
