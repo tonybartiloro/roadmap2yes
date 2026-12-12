@@ -9,7 +9,7 @@ Regole d'uso: altezza minima del logo completo 24 px (sotto, solo il segno); seg
 
 ## Colore sui temi
 - In pagina: `currentColor`. Area loggata e pagine pubbliche: `text-primary` (verde Giardino `#43573f`/`#a9c3a5` scuro, ecc.). Pagina RSVP: `text-muted-foreground`, per non competere con i nomi.
-- Fuori pagina (favicon, icone di sistema, email) i temi non si vedono: colore fisso del tema predefinito Giardino.
+- Fuori pagina (favicon, icone di sistema) i temi non si vedono: colore fisso Giardino. Email: un PNG per tema (sotto). In alto contrasto il logo in pagina diventa `CanvasText` (segue `currentColor`).
 
 ## Favicon e icone
 - `icon.svg` con `prefers-color-scheme` interno: segno `#43573f` in chiaro, `#a9c3a5` in scuro, sfondo trasparente. `favicon.ico` 32x32 di riserva, colore fisso.
@@ -19,44 +19,44 @@ Regole d'uso: altezza minima del logo completo 24 px (sotto, solo il segno); seg
 
 ## Area loggata: intestazione piccola (nuova)
 `src/app/(app)/layout.tsx`: un `<header>` sopra `<main>`, uguale su tutte le pagine (Percorso, Invitati, Budget, Scelte, Regali, Altro e sotto-pagine, guida).
-- Contenuto: solo il logo (altezza 24 px), in un link a `/` (Percorso) con nome accessibile "roadmap2yes, vai al Percorso". Non è un titolo (`h1` resta quello della pagina, nessun `h2` aggiunto).
-- Misure: altezza 40 px (24 + 8 sopra e sotto), stessa colonna e stesso margine laterale di `main` (px-4 mobile, md:px-8). Il `pt-6` di `main` scende a `pt-3`: l'`h1` scende solo di ~28 px.
+- Contenuto: solo il logo (altezza 24 px, decorativo), in un link a `/` (Home) con nome accessibile "roadmap2yes, home". Non è un titolo (`h1` resta quello della pagina, nessun `h2` aggiunto).
+- Misure: altezza 44 px (area di tocco del link >= 44 px), stessa colonna e stesso margine laterale di `main` (px-4 mobile, md:px-8, `md:pl-20 lg:pl-56`). Il `pt-6` di `main` scende a `pt-3`: l'`h1` scende di ~32 px.
 - Non sticky: scorre via con la pagina (la barra in basso è già fissa e lo spazio verticale su telefono è poco). Su PWA a schermo intero: `padding-top: env(safe-area-inset-top)` (serve `viewport-fit=cover`; da verificare nel layout radice).
 - Desktop (md/lg, con il rail a sinistra): stessa intestazione nella colonna dei contenuti, allineata a sinistra (il rail non cambia). Proposta alternativa, scartata per rischio: logo in cima al rail.
 - Con `PercorsoHeader` (e altre testate di pagina): non lo sostituisce né si fonde; è sopra, più piccola e senza testo oltre il nome, quindi nessun doppione di titolo. Stampa: `print:hidden`.
 - Stati: statico, nessun caricamento/errore; se l'SVG non c'è resta il testo `APP_NAME`. Larghezza/altezza fisse, senza spostamenti di layout.
 
 ## Pagina di risposta invitati
-`src/features/rsvp/public/RsvpHeader.tsx` (vista aperta e chiusa): il logo completo sopra l'`h1`, 24 px, `text-muted-foreground`, senza link, a sinistra, 16 px di spazio prima dei nomi. Nomi e data restano i protagonisti (30 px, font del tema). Usa il tema del matrimonio (cookie): il logo prende il colore smorzato di quel tema. La vecchia indicazione "nessun segno nella pagina RSVP" cade: il logo c'è come intestazione, `role="img"` con nome "roadmap2yes" (non decorativo, perché è il solo posto in cui l'invitato legge il nome dell'app).
+`src/features/rsvp/public/RsvpHeader.tsx` (vista aperta e chiusa): il logo completo sopra l'`h1`, 24 px, `text-muted-foreground`, senza link, a sinistra, `mb-4` prima dei nomi. Nomi e data restano i protagonisti (30 px, font del tema). Usa il tema del matrimonio (cookie): il logo prende il colore smorzato di quel tema. La vecchia indicazione "nessun segno nella pagina RSVP" cade: il logo c'è come intestazione, `role="img"` con nome "roadmap2yes" (non decorativo, perché è il solo posto in cui l'invitato legge il nome dell'app).
 
 ## Pagine pubbliche e Altro > Info
 - `PublicShell.tsx:18`: logo 28 px al posto di `APP_NAME`, `text-primary`, senza link (come oggi). Nome accessibile "roadmap2yes".
-- Altro > Info: logo 32 px sopra il nome versione/testo esistente, senza link.
+- Altro > Info: logo 32 px decorativo (`aria-hidden`) accanto al nome; il nome in testo resta e dà il nome accessibile. Senza link.
+- Pagine HTML statiche (servizio non raggiungibile ecc.): logo inline (SVG in stringa, 28 px) nell'intestazione esistente, colore `--primary` di Giardino chiaro e scuro dal loro CSS; nessun file esterno; nome accessibile "roadmap2yes".
 
 ## Email
-`src/lib/email/templates/layout.ts` (anche i template Auth): riga in cima alla carta, sopra il titolo, a sinistra.
-- PNG trasparente 280x66 (2x), mostrato a 140x33 (`width`/`height` espliciti), colore fisso `#43573f`, servito dal dominio dell'app con URL assoluto (non allegato).
-- `alt="roadmap2yes"` con stile inline (Georgia grassetto, colore `#43573f`, 15 px): con le immagini bloccate si legge il nome in verde, la riga non collassa.
-- Il nome in fondo resta. Email solo chiare (`color-scheme: light`); nei client che forzano lo scuro il verde su fondo scuro è il rischio noto, da accettare.
+`src/lib/email/templates/layout.ts` (email dell'app): riga in cima alla carta, sopra il titolo, a sinistra. Le email di Supabase Auth sono fuori da questa feature (R-16).
+- Un PNG trasparente per ogni tema (12), 280x66 (2x), mostrato a 140x33 (`width`/`height` espliciti), nel colore primario chiaro del tema del matrimonio; tema assente o non approvato: Giardino. URL assoluto sul dominio dell'app (non allegato).
+- La palette dell'email (sfondo, pulsante, titolo) resta Giardino fino a R-16: solo il logo segue il tema.
+- `alt="roadmap2yes"` con stile inline (Georgia grassetto, 15 px, colore primario del tema): con le immagini bloccate si legge il nome, la riga non collassa.
+- Il nome in fondo resta. Email solo chiare (`color-scheme: light`); nei client che forzano lo scuro il rischio è noto, da accettare.
 
 ## Testo alternativo
-Logo che identifica la pagina (accesso, pubbliche, RSVP, intestazione): "roadmap2yes"; se è un link, nome del link "roadmap2yes, vai al Percorso". SVG con `role="img"` e `<title>`; non ripetere lo stesso nome due volte vicino. Segno da solo nella scheda: nessun testo (lo dà `<title>`).
+Logo che identifica la pagina (accesso, pubbliche, RSVP, HTML statiche): "roadmap2yes"; intestazione loggata: link "roadmap2yes, home" con logo decorativo; Info: logo decorativo, il nome lo dà il testo. SVG con `role="img"` e `<title>`; non ripetere lo stesso nome due volte vicino. Segno da solo nella scheda: nessun testo (lo dà `<title>`).
 
 ## Accessibilità e responsive
-- Link logo: focus visibile (anello del tema), area di tocco >= 44 px (altezza 40 + padding orizzontale/verticale della riga; portarla a 44 se serve).
+- Link logo: focus visibile (anello del tema), area di tocco >= 44 px (il link riempie i 44 px dell'intestazione).
 - Contrasto: tutti i colori vengono da `--primary`/`--muted-foreground`, già verificati per i 12 temi x chiaro/scuro (grafica >= 3:1; il logo con scritta fine usa `--primary`, non il grigio smorzato, tranne in RSVP dove il nome è anche altrove).
 - 320 px: logo completo 24 px = ~100 px di larghezza, mai a capo; schermo largo: stessa misura (non ingrandire).
 
-## Domande per lo sviluppatore (con proposta)
-1. Il logo nell'area loggata porta al Percorso (`/`)? Proposta: sì, come link.
-2. Intestazione non sticky? Proposta: sì, non sticky.
-3. Su desktop nella colonna dei contenuti, non nel rail? Proposta: sì.
-4. Il PNG dell'email vive sul dominio di produzione: in locale/test l'immagine non si vede (resta il testo)? Proposta: accettato, test con `alt`.
+## Decisioni (confermate al gate B)
+Link del logo loggato a `/` (Home); intestazione non fissa, 44 px, nella colonna dei contenuti; email con logo del tema (PNG per tema, in locale/test resta il testo `alt`); email Auth a R-16.
 
 ## Controlli visivi di accettazione (F3)
 - [ ] Logo in accesso e pagine pubbliche, chiaro e scuro, almeno 3 temi, a 320 e 1280 px; senza link.
-- [ ] Intestazione loggata su Percorso, Invitati, Budget, Scelte, Regali, Altro e una sotto-pagina: 40 px, link a `/`, non titolo, `h1` ancora in alto, nulla coperto dalla barra in basso, stampa senza intestazione; desktop con rail.
+- [ ] Intestazione loggata su Percorso, Invitati, Budget, Scelte, Regali, Altro e una sotto-pagina: 44 px, link "roadmap2yes, home" a `/`, non titolo, `h1` ancora in alto, nulla coperto dalla barra in basso, stampa senza intestazione; desktop con rail.
 - [ ] Pagina RSVP (aperta e chiusa) a 320 px: logo piccolo smorzato sopra i nomi, tema del matrimonio, nomi protagonisti.
-- [ ] Email: logo in cima, con immagini bloccate si legge "roadmap2yes", nessuno spostamento.
+- [ ] Altro > Info (logo decorativo accanto al nome) e una pagina HTML statica (logo inline, chiaro e scuro).
+- [ ] Email dell'app: logo del tema del matrimonio (Giardino se assente) in cima, con immagini bloccate si legge "roadmap2yes", nessuno spostamento.
 - [ ] Favicon in scheda a 16 px (chiara/scura) e SVG; apple-touch 180 e maskable 512 senza ritagli; nessun 404 per le icone.
 - [ ] Nome accessibile corretto (una volta sola), nessuna risorsa esterna oltre al PNG dell'email.
