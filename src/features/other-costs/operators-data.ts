@@ -54,7 +54,11 @@ async function limitMessage(db: Db): Promise<string> {
   }
 }
 
-async function mapOperatorError(db: Db, error: DbError): Promise<ActionResult<never>> {
+async function mapOperatorError(
+  db: Db,
+  error: DbError,
+  context: { create?: boolean } = {},
+): Promise<ActionResult<never>> {
   const kind = classifyDbError(error);
   if (kind === "paused") return fail("unreachable", "L'app è in pausa: riprova più tardi.");
   if (kind === "unreachable") {
@@ -77,7 +81,12 @@ async function mapOperatorError(db: Db, error: DbError): Promise<ActionResult<ne
       return fail("too_many_costs", COST_MESSAGES.too_many_costs);
     default:
       // 23503: the cost is gone for good (or foreign): same advice as a deleted cost.
-      if (code === "23503") return fail("supplier_deleted", OPERATOR_MESSAGES.supplier_deleted);
+      // In the create path the same code is the category (the cost is being created): never the cost text.
+      if (code === "23503") {
+        return context.create
+          ? fail("category_deleted", COST_MESSAGES.category_deleted)
+          : fail("supplier_deleted", OPERATOR_MESSAGES.supplier_deleted);
+      }
       return fail("unknown", GENERIC_ERROR);
   }
 }
@@ -180,11 +189,10 @@ export async function createCostWithOperators(
       },
       p_roles: input.roles,
     });
-    if (created.error) return await mapOperatorError(db, created.error);
-    const row = await db.from("other_costs").select("id, version").eq("id", created.data).single();
-    if (row.error) return await mapOperatorError(db, row.error);
-    return { ok: true, data: { id: row.data.id, version: row.data.version } };
+    if (created.error) return await mapOperatorError(db, created.error, { create: true });
+    // Committed: no follow-up read that could fail and invite a duplicate retry. A new cost is version 1.
+    return { ok: true, data: { id: created.data, version: 1 } };
   } catch (e) {
-    return mapOperatorError(db, e as DbError);
+    return mapOperatorError(db, e as DbError, { create: true });
   }
 }

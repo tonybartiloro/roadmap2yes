@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { MAX_COST_NAME_LENGTH, MAX_QUANTITY, normalizeCostName } from "@/domain/location-costs";
-import { MAX_OPERATORS, ROLE_MAX_LENGTH } from "@/domain/other-costs";
+import {
+  MAX_OPERATORS,
+  ROLE_EMPTY_TEXT,
+  ROLE_MAX_LENGTH,
+  ROLE_TOO_LONG_TEXT,
+} from "@/domain/other-costs";
 import { MAX_CENTS } from "@/lib/money";
 
 /** Shape of what the client sends (texts as in `location-costs/cost-form.ts`); the database checks stay the real guard. */
@@ -50,8 +55,8 @@ const role = z
   .pipe(
     z
       .string()
-      .min(1, "Scrivi il ruolo.")
-      .max(ROLE_MAX_LENGTH, `Il ruolo può avere al massimo ${ROLE_MAX_LENGTH} caratteri.`)
+      .min(1, ROLE_EMPTY_TEXT)
+      .max(ROLE_MAX_LENGTH, ROLE_TOO_LONG_TEXT)
       .refine((r) => !r.includes("\u0000"), { message: "Il ruolo contiene caratteri non validi." }),
   );
 

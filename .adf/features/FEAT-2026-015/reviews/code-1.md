@@ -34,6 +34,12 @@ After a successful create the sheet closes with "Costo salvato" (design said it 
 ## Risposte T1
 - REV-1: fixed in `20261212100000_operators.sql` (edited in place, not released): column `seq bigint generated always as identity`, not granted (insert or update of `seq` gives 428C9); the index is on `(wedding_id, other_cost_id, seq)`. The RPC already inserts in array order, so `order by seq` returns the typed order; pgTAP asserts `Cuoco, Aiuto, Sala`. `database.types.ts` regenerated. T4 must order by `seq` in `loadOperators` and drop the `.sort()` in the integration test.
 
+## Risposte T4
+- REV-1: fixed. `loadOperators` orders by `seq`; the integration test asserts `Chitarra, Voce, Batteria` with no `.sort()` (the two-concurrent-adds test still sorts: that order is genuinely undefined).
+- REV-2: fixed. The RPC result is returned directly as `{ id, version: 1 }` (see SEC-3).
+- REV-3: fixed. `mapOperatorError` has a `create` context: `23503` in the create path gives `category_deleted` ("Scegli una nuova categoria"); elsewhere it stays `supplier_deleted`.
+- REV-5: fixed. `schemas.ts` uses `ROLE_EMPTY_TEXT` and `ROLE_TOO_LONG_TEXT` from the domain.
+
 ## Risposte T5
 - REV-4: fixed. The status is cleared and set again in a `setTimeout 0`, so the same text is announced twice; test added.
 - REV-5: fixed. `ROLE_EMPTY_TEXT` and `ROLE_TOO_LONG_TEXT` live in `src/domain/other-costs/text.ts`; `sheet-form.ts` imports them (T4's `schemas.ts` will import the same).

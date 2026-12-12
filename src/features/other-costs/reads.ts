@@ -145,8 +145,7 @@ export async function loadOperators(
     .select("id, version, other_cost_id, role")
     .eq("wedding_id", weddingId)
     .is("deleted_at", null)
-    .order("created_at")
-    .order("id");
+    .order("seq");
   if (res.error) {
     if (res.error.code && TABLE_MISSING.has(res.error.code)) return { ready: false, operators: [] };
     throw new OtherCostsLoadError("Costi: operatori", res.error);

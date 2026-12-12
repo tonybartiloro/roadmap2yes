@@ -48,3 +48,6 @@ Read-only review; no test run.
 - SEC-4: sentence added to the migration header: 99 is a consistency cap, not a storage quota.
 
 No blocking item. Re-review only SEC-1 (document) and SEC-3 (small code change) if the coordinator wants them closed in S1.
+
+## Risposte T4
+- SEC-3: fixed. `createCostWithOperators` returns `{ id: created.data, version: 1 }` right after the RPC succeeds; no follow-up read, so no retry duplicate.

@@ -198,9 +198,9 @@ describe("operators: writes and reads", () => {
       expect(r).toMatchObject({ ok: true, data: { version: 1 } });
       if (!r.ok) return;
       const list = await loadOperators(s.founder, s.wedding.weddingId);
-      // One transaction = one `created_at`: the order inside it is not defined, the set is.
+      // `seq` keeps the typed order even inside one transaction.
       const roles = list.operators.filter((o) => o.otherCostId === r.data.id).map((o) => o.role);
-      expect(roles.sort()).toEqual(["Batteria", "Chitarra", "Voce"]);
+      expect(roles).toEqual(["Chitarra", "Voce", "Batteria"]);
     });
 
     it("a bad role in the middle creates nothing, not even the cost", async () => {
