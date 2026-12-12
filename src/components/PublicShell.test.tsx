@@ -18,6 +18,7 @@ describe("PublicShell", () => {
     expect(screen.getByRole("banner").contains(logo)).toBe(true);
     expect(logo.closest("a")).toBeNull();
     expect(logo.getAttribute("class")).toContain("text-primary");
+    expect(logo.getAttribute("class")).toContain("block");
   });
 
   it("has no visible text name next to the logo and keeps the page content", () => {

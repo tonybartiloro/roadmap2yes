@@ -15,7 +15,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         Vai al contenuto
       </a>
       <header className="px-6 pt-6">
-        <Logo size={28} className="text-primary" />
+        <Logo size={28} className="text-primary block" />
       </header>
       <main id="contenuto" className="mx-auto w-full max-w-xl flex-1 px-6 py-10">
         {children}

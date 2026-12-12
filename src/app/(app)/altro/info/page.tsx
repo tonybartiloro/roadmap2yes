@@ -33,9 +33,11 @@ export default async function InfoPage() {
       <dl className="border-border bg-card divide-border divide-y rounded-lg border">
         <div className="flex justify-between gap-4 px-4 py-3">
           <dt className="text-muted-foreground">App</dt>
-          <dd className="flex items-center gap-2">
-            <Logo size={32} decorative className="text-primary" />
-            <span data-testid="info-app-name">{APP_NAME}</span>
+          <dd className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+            <Logo size={24} decorative className="text-primary shrink-0" />
+            <span data-testid="info-app-name" className="min-w-0 break-words">
+              {APP_NAME}
+            </span>
           </dd>
         </div>
         <div className="flex justify-between gap-4 px-4 py-3">
