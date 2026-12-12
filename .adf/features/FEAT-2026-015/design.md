@@ -4,8 +4,8 @@ Brief: `brief.md` (AC1-AC15, D1-D11). Modello: R-10 (`FEAT-2026-012/design.md`, 
 
 ## Screens and flows
 ### 1. Operatori di un fornitore (`other-costs/OtherCostSheet.tsx`, nuova `OperatorsSection`)
-1. Solo nel foglio di un costo **già salvato** (modifica), sotto i campi e sopra "Elimina", separata da un titolo `h3` "Operatori". Nel foglio di creazione non c'è: al suo posto una riga di aiuto "Salva il costo per aggiungere gli operatori." (D9: sempre legati a un fornitore).
-2. Aiuto: "Fotografo, DJ e altri che il fornitore porta. Non sono invitati." Nota: "Gli operatori si salvano subito, senza «Salva»." (azioni proprie e versionate, non fanno parte del modulo).
+1. Nel foglio di ogni costo, **anche nuovo e non salvato** (D14), sotto i campi e sopra "Elimina", con titolo `h3` "Operatori".
+2. Aiuto: "Fotografo, DJ e altri che il fornitore porta. Non sono invitati." Nota **in modifica**: "Gli operatori si salvano subito, senza «Salva»." (azioni proprie e versionate). **In creazione** gli operatori restano nel foglio e si salvano col costo al primo "Salva"; nota: "Si salvano insieme al costo." Aggiungi, modifica, elimina lavorano sulla bozza, senza toast né Annulla di ripristino (togli la riga); "Annulla" del foglio le scarta. Errore di salvataggio: il foglio resta aperto con le righe intatte. Dopo il "Salva" il foglio passa alla modifica con le stesse righe.
 3. **Vuoto**: "Nessun operatore." + bottone "Aggiungi un operatore".
 4. **Aggiungi**: compare una riga con campo "Ruolo" (obbligatorio, max 60, `datalist`/suggerimenti Fotografo, Aiuto fotografo, DJ, Videomaker, scelta anche da tastiera; testo libero; aiuto "Il ruolo, non il nome della persona.") e bottoni "Aggiungi" / "Annulla". Dopo l'aggiunta il focus va sul bottone "Aggiungi un operatore" e un annuncio `role="status"`: "Aggiunto: Fotografo."
 5. **Elenco**: una riga per operatore: ruolo in testo + "Modifica" e "Elimina" (≥ 44 px; nomi accessibili "Modifica Fotografo", "Elimina Fotografo"). Modifica: la riga diventa il campo con "Salva" / "Annulla". Elimina: subito, toast "Operatore eliminato." con "Annulla" (ripristino, come il costo); focus sulla riga successiva, o sul bottone "Aggiungi" se era l'ultima.
@@ -30,7 +30,7 @@ Seconda riga di testo: "Porta 2 operatori: Fotografo, Aiuto fotografo"; con 1 "P
 ## States
 | Schermata | Caricamento | Vuoto | Errore | Successo | Sola lettura / negato |
 |---|---|---|---|---|---|
-| Sezione Operatori | "Un attimo…" sul bottone | "Nessun operatore." | messaggi del punto 1.7 | annuncio + toast Annulla | senza `budget/write`: elenco in testo, nessun bottone; senza `budget/read` il foglio non si apre |
+| Sezione Operatori | "Un attimo…" sul bottone | "Nessun operatore." | messaggi del punto 1.7 | annuncio + toast Annulla (modifica); in creazione bozza, senza toast, salvata col costo | senza `budget/write`: elenco in testo, nessun bottone; senza `budget/read` il foglio non si apre |
 | Riga del costo | come oggi | nessuna riga | — | "Porta N operatori…" | come oggi |
 | Riepilogo Scelte | come oggi | niente riga con 0 | numero non leggibile: riga assente | "· 5 operatori" | senza `budget/read`: solo il numero |
 | Prezzo, totale, confronto | come oggi | N = 0: come oggi | "Numero non disponibile" (BR4) | totale + riga | testo |
@@ -47,7 +47,7 @@ Seconda riga di testo: "Porta 2 operatori: Fotografo, Aiuto fotografo"; con 1 "P
 
 ## Accessibility
 - Sezione `section` con `aria-labelledby` "Operatori"; elenco `ul`; campo "Ruolo" con etichetta, aiuto ed errore legati (`aria-describedby`); suggerimenti anche da tastiera, testo libero sempre valido.
-- Focus: dopo "Aggiungi" sul bottone di aggiunta, dopo "Elimina" sulla riga successiva o sul bottone, dopo Annulla del toast sulla riga rimessa; mai perso nel foglio. Esc chiude il campo aperto, poi il foglio.
+- Focus (uguale in creazione): dopo "Aggiungi" sul bottone di aggiunta, dopo "Elimina" sulla riga successiva o sul bottone, dopo Annulla del toast sulla riga rimessa; mai perso nel foglio. Esc chiude il campo aperto, poi il foglio.
 - Una regione `aria-live="polite"` per aggiunta, modifica, eliminazione, limite; il toast non ripete il testo.
 - Stati sempre in testo; bersagli ≥ 44 px; token del tema.
 
@@ -70,7 +70,7 @@ Scelte: Per quante persone? 92 persone · 5 operatori
 
 ## Visual acceptance checks
 Su 2 temi (chiaro e scuro) a 320 e 1280 px; axe 12 temi è dell'e2e.
-- [ ] Foglio di creazione: nessuna sezione, aiuto "Salva il costo…"
+- [ ] Foglio di creazione: sezione presente, nota "Si salvano insieme al costo.", righe nella bozza, scartate con "Annulla", salvate col primo "Salva"
 - [ ] Modifica: sezione vuota, aggiungi con suggerimenti e testo libero, modifica, elimina + Annulla, errori di ruolo
 - [ ] Limite 99: bottone disattivato con motivo; focus dopo aggiungi/elimina
 - [ ] Riga del costo "Porta N operatori: …", "e altri", "· non contati" con "Solo se lo vuoi"; fornitore eliminato e ripristinato

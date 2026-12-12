@@ -19,3 +19,6 @@
 ## Cambio di perimetro — 2026-12-12
 - Sviluppatore: D1, D2, D5, D6 ok; operatori come elenco con ruoli (D3), collegati ai fornitori R-11 (D4), inseriti dalla riga del fornitore, sempre legati a un fornitore (D9), fornitore eliminato = non contano (D7), "Solo se lo vuoi" = non contati (D8), ruolo libero (D10). Size S → M.
 - Architetto: tabella `other_cost_operators` (area budget) + funzione DEFINER per il conteggio (decisions/read), prezzo per location; 2 step, 10 task. Round 2: QA-11..19, DES-P6..P11, PO-1..5 tutte accettate; regola del limite D11-D12 allineata in brief, design e piano. Stop requisiti + architettura (M, voce di roadmap).
+
+## Gate A (roadmap) e Gate B — 2026-12-12
+- Sviluppatore: D3, D11-D13, D15 ok; D14 cambiata (sezione Operatori subito anche su un costo nuovo, salvata col primo "Salva" → RPC `create_other_cost_with_operators`, atomica). Due step, un solo rilascio. Brief approvato, plan approvato (Change log D14).
