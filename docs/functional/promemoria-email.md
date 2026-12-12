@@ -40,9 +40,16 @@ Ciascun partner decide per sé:
 
 Le email di accesso e di invito non si possono disattivare, perché servono a entrare.
 
+## Il logo nelle email
+
+Le email dell'app si aprono con il logo **roadmap2yes**, nel colore del tema del matrimonio. Se il tuo client blocca le immagini, al posto del logo leggi il nome "roadmap2yes", e il nome resta anche in fondo alla email.
+
+Le email di recupero del codice le manda il servizio di accesso, e per ora non hanno il logo.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura con email accese e spente (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni"; la nota per chi gestisce l'app esce dalla pagina (resta nelle docs tecniche) |
+| 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes in cima alle email, nel colore del tema; con le immagini bloccate si legge il nome |

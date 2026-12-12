@@ -13,6 +13,7 @@ Come si lancia ciascuna suite, cosa richiede e quali limiti ha in locale. Il set
 | `npm run test:tz` | Come `npm test`, ripetuto con `TZ=UTC` e `TZ=America/Los_Angeles` | Nulla |
 | `npm run build` | Build di produzione di Next.js | Variabili pubbliche di Supabase (in CI, valori segnaposto) |
 | `npm run gen:themes` | Rigenera `src/app/themes.css` dai token dei temi | Nulla |
+| `npm run gen:icons` | Rigenera icone, favicon e PNG delle email dal logo (vedi sotto) | Chromium di Playwright (`npm run e2e:install`) |
 | `npm run check:fonts` | Controlla che ogni tema non superi il budget di font | Build fatta |
 | `npm run test:integration` | Vitest, progetto `integration`: `tests/integration` e `tests/acceptance` | `db:start`, variabili da `db:env`, Mailpit |
 | `npm run db:test` | pgTAP su `supabase/tests` | `db:start` e `db:reset` |
@@ -197,6 +198,19 @@ Ogni matrimonio nuovo ha ora due sposi e un Tavolo degli sposi, quindi i contegg
 - **Proxy dello schema vecchio** (`e2e/support/stub-supabase.ts`): oggi ha i modi `location` e `gifts`. I modi `sala` e `sposi` (Sala "non ancora pronta" sullo schema vecchio, `newColumnWrites = 0`) sono previsti dal piano e saranno nel proxy con i test e2e di QA. To be confirmed: non ancora presenti nel repository.
 - **E2E della Sala** (`e2e/invitati.sala.desktop.spec.ts`, `e2e/invitati.sala.mobile.spec.ts`): previsti dal piano, da confermare alla chiusura di S5.
 
+## Icone e logo (FEAT-2026-014)
+
+- **Fonte unica**: il disegno sta in `src/components/brand/geometry.ts` (`LOGO` 206×48, `MARK` 64×64, solo `currentColor`). `Logo`/`Mark` lo rendono in React; `svgString()` in `src/components/brand/svg.ts` lo rende come stringa per le pagine HTML statiche e per lo script.
+- **Script**: `scripts/gen-icons.ts` (`npm run gen:icons`) usa `svgString()`, i colori di `getTheme(DEFAULT_THEME_ID)` e Chromium. Le funzioni pure stanno in `scripts/icons.ts`, con i test in `scripts/icons.test.ts`.
+- **File generati, da committare**:
+  - `src/app/icon.svg`, `src/app/favicon.ico` (16, 32 e 48 px) e `src/app/apple-icon.png` (180 px): Next.js li usa come icone della scheda e del telefono;
+  - `public/icons/icon-192.png`, `icon-512.png` e `icon-maskable-512.png`, citati da `src/app/manifest.ts`;
+  - `public/brand/logo.svg` e `mark.svg`;
+  - `public/brand/email/logo-{themeId}.png`: 12 file 280×66, uno per ogni tema approvato (circa 94 KB in tutto).
+- **Quando rigenerare**: dopo ogni modifica alla geometria del logo; quando si aggiunge un tema o cambia il colore primario di un tema (c'è un PNG per tema); quando cambiano i colori di Giardino, da cui dipendono le icone. Poi committare i file generati.
+- **Per rigenerare serve Chromium**: installarlo una volta con `npm run e2e:install`. Chi lavora solo sul codice non deve rigenerare nulla.
+- **Test**: `scripts/icons.test.ts` (IHDR di PNG e ICO, `tileLayout` nel cerchio di sicurezza, `icon.svg` uguale a `buildIconSvg()`, un PNG per tema), `src/components/brand/brand.test.tsx`, `src/app/manifest.test.ts`, `src/components/AppHeader.test.tsx`. E2E in `e2e/brand.spec.ts`. To be confirmed: il controllo che i file generati siano aggiornati non è ancora in CI, come per `themes.css`.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -224,4 +238,5 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-11-25 | FEAT-2026-002 | Test dei documenti della Guida; porta e2e locale (`E2E_PORT=3300`) |
 | 2026-11-25 | FEAT-2026-003 | Test del modulo invitati per livello, seed finto e helper e2e |
 | 2026-12-08 | FEAT-2026-009 | Lista nozze: pgTAP di contratto e sicurezza, unit, integration, acceptance ed e2e previsti; modalità gifts del server degradato; `HelpLink` da aggiornare per `/regali` |
+| 2026-12-12 | FEAT-2026-014 | Logo e icone: `npm run gen:icons`, file generati da committare, test di `scripts/icons.test.ts` e `brand` |
 | 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed) |
