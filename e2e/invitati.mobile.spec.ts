@@ -40,6 +40,18 @@ const open = async (page: Page, w: SeededWedding) => {
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
 };
 const sheet = (page: Page) => page.getByRole("dialog");
+/** axe reads colours: let the sheet and toast fades end first (a row behind a sheet was read mid-fade). */
+const animationsDone = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length,
+      ),
+    )
+    .toBe(0);
 const row = (page: Page, name: string) => page.getByTestId("guest-row").filter({ hasText: name });
 /** The "Annulla" of the toast (not the one of a sheet or dialog). */
 const undo = (page: Page) =>
@@ -102,6 +114,7 @@ test("empty state, then a person with every field: rules, keyboards and the stor
   await form.getByLabel("Telefono").fill("+39 000 000111");
   await form.getByLabel("Email").fill("marta.prova@example.test");
   await form.getByLabel("Note").fill("Allergica ai kiwi (dato inventato)");
+  await animationsDone(page);
   const filled = await axeFindings(page);
   expect(filled, describeFindings(filled)).toEqual([]);
   await form.getByRole("button", { name: "Salva", exact: true }).click();
@@ -361,6 +374,7 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   await expect.poll(() => stateOf("Bruno")).toBe("gone");
   await expect(sheet(page).getByText("Niente di eliminato di recente.")).toBeVisible();
   expect(await stateOf("Carla")).toBeNull();
+  await animationsDone(page);
   const sheetOpen = await axeFindings(page);
   expect(sheetOpen, describeFindings(sheetOpen)).toEqual([]);
 });
