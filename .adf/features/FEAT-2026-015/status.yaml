@@ -12,10 +12,10 @@ updated: 2026-12-12
 gates:
   a_requirements: "approved 2026-12-12 via roadmap R-14"
   b_plan: "approved 2026-12-12 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-12 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-12"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/21"
   brief: ""

@@ -33,3 +33,7 @@
 - Design check: design-1 round 2, V1-V7 chiusi (c500013, 0a47111). Riepilogo Scelte dentro "Costi a confronto" (numero sulla riga persone anche nella card).
 - Integrazione: adf verify --with-e2e pass (content 2cbb694fece7), e2e 684 passati, 20 saltati per scelta. Docs T10 f7c9271 + allineamento alla UI finale; ADR-0007 accepted.
 - 2026-12-12 Ready-to-release: lo sviluppatore conferma AC7 riformulata e chiede di procedere ("Sì, procedi"). F5.
+
+## F5 — 2026-12-12
+- PR #21 (fix CI 9e015d9: operatore finto nel seed di rls-api). Gate C esplicito ("Sì, approvo"); merge squash 1ee5576 dal coordinatore.
+- Migrate prod OK (db push 28s). Deploy dpl_FR5auwq5QaVmqUeoh9CHZmpumayh READY; rollback dpl_3tY7eUTHvgsTCuFaKt5NhA1Qyj8e. DB: tabella con RLS e 3 policy, seq, colonna operator_price_cents, funzioni DEFINER/INVOKER, 0 righe. Smoke /accesso 200, /favicon.ico 200, nessun 5xx, nessun errore runtime.
