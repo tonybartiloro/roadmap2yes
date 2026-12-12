@@ -649,6 +649,9 @@ describe("scenario selector and preview (AC32)", () => {
     renderScreen({ tasks: [task("a", { title: "A", dueDate: at(2) })] });
     await userEvent.click(screen.getByRole("checkbox", { name: /Segna come fatto/ }));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
+    // The toast comes before the transition ends: until then the row is the optimistic "done" one,
+    // and a click on its title can land on a node the revert replaces (lost on a slow CI runner).
+    await screen.findByRole("checkbox", { name: /Segna come fatto/ });
     await userEvent.click(screen.getByTestId("task-title"));
     const sheet = await screen.findByTestId("task-sheet");
     expect(within(sheet).queryByRole("alert")).toBeNull();
