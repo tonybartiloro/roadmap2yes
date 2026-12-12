@@ -32,6 +32,8 @@ function refreshed<T extends { ok: boolean }>(result: T): T {
     revalidatePath("/budget");
     revalidatePath("/budget/costi");
     revalidatePath("/budget/[id]", "page");
+    // Costs and operators feed the location estimate: the Scelte count and totals must follow.
+    revalidatePath("/scelte/[key]", "page");
   }
   return result;
 }
