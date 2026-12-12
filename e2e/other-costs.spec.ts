@@ -923,9 +923,14 @@ test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => 
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(card).toContainText("€ 8.100"); // 80 x 95 + 10 x 45 + 2 x 25
     await expect(card).toContainText("2 operatori");
-    await expect(page.getByTestId("operators-summary").filter({ visible: true })).toContainText(
-      "2 operatori contati nei totali",
-    );
+    // with one priced location "Costi a confronto" stays closed: open it, the count sits on the people line
+    // and the roles with the link to the costs beneath it
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await compare.getByText("Costi a confronto", { exact: true }).click();
+    await expect(compare).toContainText("2 operatori");
+    const summary = compare.getByTestId("operators-summary");
+    await expect(summary).toContainText("Banda: Cantante, Chitarrista");
+    await expect(summary.getByRole("link", { name: "Modifica nei Costi stimati" })).toBeVisible();
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
 
     // Porta nel Budget carries the total with the operators

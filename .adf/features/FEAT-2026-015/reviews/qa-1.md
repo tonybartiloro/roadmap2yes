@@ -35,3 +35,9 @@ Results
 Findings
 - QA-20 (low, T8, not blocking): in the location sheet a tap on "Salva" issued immediately after typing the price operatori was lost once (the "Manca il prezzo operatori" hint disappears on input and the layout moves under the tap); it works after a short pause. The test waits for the hint to go away. Worth a look only if testers report a missed first tap.
 - No failures. No product defect against AC1-AC15 found in the checks run. Not run: 12-theme axe (F4), staging.
+
+## Integration
+
+After the design fixes (0a47111 summary under the people line inside "Costi a confronto", bf692b9, c500013) the 3 failures of `adf verify --with-e2e` (`e2e/other-costs.spec.ts` operators path, mobile + desktop, and `e2e/a11y.spec.ts` operators axe) were stale selectors only. Updated, nothing weakened: the card still shows "2 operatori"; the test now opens "Costi a confronto" (closed with one priced location), asserts "2 operatori" on the people line, the roles "Banda: Cantante, Chitarrista" and the link "Modifica nei Costi stimati"; axe runs on the card, then on the open box with the summary, the supplier section and the location sheet.
+
+Run after `npm run build`, port 3312, mobile + desktop, repeat x2: 6 passed, 2 skipped by design (axe is mobile-only), 0 failed, no flake.

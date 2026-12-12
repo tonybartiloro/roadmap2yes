@@ -1193,8 +1193,11 @@ test.describe("axe on the operators surfaces (FEAT-2026-015, 320 px)", () => {
 
     await page.goto("/scelte/location");
     await page.waitForLoadState("networkidle");
-    await expect(page.getByTestId("operators-summary").filter({ visible: true })).toBeVisible();
     await settled(); // the card with the operators line (the supplier is still included in the DB)
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await compare.getByText("Costi a confronto", { exact: true }).click();
+    await expect(compare.getByTestId("operators-summary")).toBeVisible();
+    await settled(); // "Costi a confronto" open: the people line and the operators summary
     await page
       .locator("[data-testid^='option-']")
       .filter({ hasText: "Villa Rosa" })
