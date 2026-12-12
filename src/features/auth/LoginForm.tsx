@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useLayoutEffect, useRef, useState } from "react";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,10 +18,22 @@ export function LoginForm({ emailEnabled }: { emailEnabled: boolean }) {
   const [state, action] = useActionState(signInAction, IDLE);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // What is typed or autofilled before hydration lives only in the DOM: the state still says "",
+  // so the next render (typing in the other field) would wipe it and `required` would block "Entra"
+  // (a password manager on a slow phone). Adopt it in the hydration commit, before any input event.
+  useLayoutEffect(() => {
+    const fields = formRef.current?.elements;
+    const typedEmail = (fields?.namedItem("email") as HTMLInputElement | null)?.value;
+    const typedCode = (fields?.namedItem("code") as HTMLInputElement | null)?.value;
+    if (typedEmail) setEmail(typedEmail);
+    if (typedCode) setCode(typedCode);
+  }, []);
 
   return (
     <div className="flex flex-col gap-8">
-      <form action={action} className="flex flex-col gap-5" data-testid="login-form">
+      <form ref={formRef} action={action} className="flex flex-col gap-5" data-testid="login-form">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="login-email">La tua email</Label>
           <Input
