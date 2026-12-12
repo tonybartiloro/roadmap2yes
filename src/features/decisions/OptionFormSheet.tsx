@@ -134,6 +134,9 @@ function sameOption(option: OptionView, input: OptionInput): boolean {
     (input.partyPricePerPerson === undefined ||
       JSON.stringify(option.partyPricePerPerson ?? NO_PRICES) ===
         JSON.stringify(input.partyPricePerPerson)) &&
+    // Same for the operator price: omitted = left alone; `null` ≠ 0 (cleared vs free).
+    (input.operatorPriceCents === undefined ||
+      (option.operatorPriceCents ?? null) === input.operatorPriceCents) &&
     JSON.stringify(option.costItems) === JSON.stringify(input.costItems) &&
     sameList(option.pros, input.pros) &&
     sameList(option.cons, input.cons)
@@ -219,9 +222,17 @@ export function OptionFormSheet({
           .people?.party ?? NO_PEOPLE,
       )
     : 0;
+  // The operator price exists only with the operators migration (`operatorsReady`, AC12).
+  const operatorsReady = writesReady && costContext?.operatorsReady === true;
+  const operatorCount = operatorsReady ? (costContext?.operators ?? 0) : 0;
   const [costs, setCosts] = useState<CostsFormState>(
     option
-      ? costsToFormState(option.pricePerPerson, option.costItems, option.partyPricePerPerson)
+      ? costsToFormState(
+          option.pricePerPerson,
+          option.costItems,
+          option.partyPricePerPerson,
+          option.operatorPriceCents ?? null,
+        )
       : EMPTY_COSTS,
   );
   const [costErrors, setCostErrors] = useState<CostsErrors>(NO_COST_ERRORS);
@@ -316,6 +327,9 @@ export function OptionFormSheet({
     // Sent only with the party columns, and only for a location whose costs were read (T12).
     const partyField: { partyPricePerPerson?: PartyPrices } =
       partyReady && costsForm?.ok ? { partyPricePerPerson: costsForm.partyPrices } : {};
+    // Same for the operator price: sent only with `operatorsReady` (`null` clears it, 0 stays 0).
+    const operatorField: { operatorPriceCents?: number | null } =
+      operatorsReady && costsForm?.ok ? { operatorPriceCents: costsForm.operatorPriceCents } : {};
 
     const locationOptionId = scenario.locationId === "" ? null : scenario.locationId;
     let scenarioInput: ScenarioInput | null = null;
@@ -339,7 +353,14 @@ export function OptionFormSheet({
           : optionForm.input.title;
       const result = await api.addOption({
         decisionId: decision.id,
-        option: { ...optionForm.input, title, pricePerPerson: prices, ...partyField, costItems },
+        option: {
+          ...optionForm.input,
+          title,
+          pricePerPerson: prices,
+          ...partyField,
+          ...operatorField,
+          costItems,
+        },
         scenario: scenarioInput,
       });
       setPending(false);
@@ -368,7 +389,7 @@ export function OptionFormSheet({
           pricePerPerson: option.pricePerPerson,
           costItems: option.costItems,
         }
-      : { ...optionForm.input, pricePerPerson: prices, ...partyField, costItems };
+      : { ...optionForm.input, pricePerPerson: prices, ...partyField, ...operatorField, costItems };
     if (!sameOption(option, nextOption)) {
       steps.push({
         entity: "option",
@@ -634,19 +655,23 @@ export function OptionFormSheet({
                     }
                     partyReady={partyReady}
                     partyPeople={partyPeople}
+                    operatorsReady={operatorsReady}
+                    operators={operatorCount}
                     liveText={(live) => {
-                      const { estimate, resolved } = computeFor(
+                      const { estimate, resolved, operators } = computeFor(
                         live.prices,
                         live.items,
                         costContext ?? NO_CONTEXT,
                         live.partyPrices,
+                        live.operatorPriceCents,
                       );
-                      return liveTotalText(estimate, resolved.people);
+                      return liveTotalText(estimate, resolved.people, operators);
                     }}
                     renderTotal={(live) => (
                       <EstimateSummary
                         prices={live.prices}
                         partyPrices={live.partyPrices}
+                        operatorPriceCents={live.operatorPriceCents}
                         items={live.items}
                         context={costContext ?? NO_CONTEXT}
                         partnerName={partnerName}

@@ -7,6 +7,7 @@ import type {
   PartyPrices,
   PerPersonPrices,
 } from "@/domain/location-costs";
+import type { SupplierOperators } from "@/domain/other-costs";
 
 export type { ActionResult, VersionedResult } from "@/features/decisions/types";
 
@@ -35,6 +36,25 @@ export interface EstimateContext {
    * Absent = `false` (a context built before the probe existed).
    */
   readonly partyReady?: boolean;
+  /**
+   * `false` only when the operators migration is missing (`location_operator_count` absent, FEAT-2026-015):
+   * operators and their price are hidden and the totals are as before. Absent = `false`.
+   */
+  readonly operatorsReady?: boolean;
+  /**
+   * The counted operators (N), the same for every location: 0 when the RPC says `null` (no
+   * `decisions/read`), below `operatorsReady` or absent.
+   */
+  readonly operators?: number;
+}
+
+/**
+ * The read-only operators summary of Scelte → Location (AC5): `count` is the counted number (from
+ * the RPC, always); `bySupplier` only with `budget/read` (`null` otherwise: just the number).
+ */
+export interface OperatorsSummaryData {
+  readonly count: number;
+  readonly bySupplier: readonly SupplierOperators[] | null;
 }
 
 export interface SetEstimateInput {
@@ -75,6 +95,8 @@ export interface LinkedLocation {
   readonly prices: PerPersonPrices;
   /** All `null` below `partyReady`; absent = all `null`. */
   readonly partyPrices?: PartyPrices;
+  /** The per-operator price; `null` or absent = not filled in (or below `operatorsReady`). */
+  readonly operatorPriceCents?: number | null;
   readonly costItems: CostItem[];
 }
 

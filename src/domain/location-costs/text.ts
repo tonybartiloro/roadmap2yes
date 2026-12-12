@@ -12,7 +12,10 @@ const WHO: Record<"adults" | "children" | "infants", readonly [string, string]> 
 };
 
 /** Words of every people part of a row (main and party), one typed record. */
-const PART_WORDS: Record<Exclude<LinePart["who"], "units">, readonly [string, string]> = {
+const PART_WORDS: Record<
+  Exclude<LinePart["who"], "units" | "operators">,
+  readonly [string, string]
+> = {
   ...WHO,
   party_adults: WHO.adults,
   party_children: WHO.children,
@@ -25,6 +28,10 @@ export const unitsText = (quantity: number, unitCents: number): string =>
 
 const partText = (p: LinePart): string => {
   if (p.who === "units") return unitsText(p.count, p.unitCents);
+  // Operators: "5 × € 35", or "5 × gratis" at € 0.
+  if (p.who === "operators") {
+    return `${groupThousands(String(p.count))} × ${p.unitCents === 0 ? "gratis" : formatEuroNb(p.unitCents)}`;
+  }
   // A party infant row exists even with no price: "2 neonati × gratis".
   const unit =
     p.who === "party_infants" && p.unitCents === 0 ? "gratis" : formatEuroNb(p.unitCents);
@@ -33,11 +40,49 @@ const partText = (p: LinePart): string => {
 
 const isHeadcount = (p: People | Headcount): p is Headcount => "main" in p;
 
-/** "Incompleta: manca il prezzo a persona" / "… il prezzo party" / both in one message (AC14). */
-export function incompleteText(missing: "main" | "party" | "both" | null): string {
-  if (missing === "both") return "Incompleta: mancano il prezzo a persona e il prezzo party";
-  if (missing === "party") return "Incompleta: manca il prezzo party";
-  return "Incompleta: manca il prezzo a persona";
+/**
+ * "Incompleta: manca il prezzo a persona" / "… il prezzo party" / "… il prezzo operatori", and any
+ * combination in one message (AC14, AC7): "mancano il prezzo a persona e il prezzo operatori",
+ * "mancano il prezzo a persona, il prezzo party e il prezzo operatori".
+ */
+export function incompleteText(
+  missing: "main" | "party" | "both" | null,
+  missingOperators = false,
+): string {
+  const parts: string[] = [];
+  if (missing === "main" || missing === "both") parts.push("il prezzo a persona");
+  if (missing === "party" || missing === "both") parts.push("il prezzo party");
+  if (missingOperators) parts.push("il prezzo operatori");
+  // Nothing flagged: keep the historical default message.
+  if (parts.length === 0) return "Incompleta: manca il prezzo a persona";
+  if (parts.length === 1) return `Incompleta: manca ${parts[0]}`;
+  const last = parts[parts.length - 1];
+  return `Incompleta: mancano ${parts.slice(0, -1).join(", ")} e ${last}`;
+}
+
+/**
+ * Alert of the cost form (AC6): shown when operators are counted or people come only to the party,
+ * and the location has a "A quantità" cost that may count them again. `null` with neither.
+ */
+export function doubleCountText(operators: number, partyPeople: number): string | null {
+  const ops = operators > 0;
+  const party = partyPeople > 0;
+  if (!ops && !party) return null;
+  const subject = [
+    party ? `${plural(partyPeople, "persona", "persone")} solo al party` : null,
+    ops ? plural(operators, "operatore", "operatori") : null,
+  ]
+    .filter((s) => s !== null)
+    .join(" e ");
+  const single = ops !== party && (ops ? operators === 1 : partyPeople === 1);
+  const rest = ops
+    ? single
+      ? "lo conta già, non contarlo"
+      : "li conta già, non contarli"
+    : single
+      ? "la conta già, non contarla"
+      : "le conta già, non contarle";
+  return `Hai ${subject}. Se un costo a quantità ${rest} due volte.`;
 }
 
 /** Shown when the chosen number has 0 people (AC4); costs not tied to the number still count. */
@@ -64,13 +109,17 @@ export function peopleText(p: People | Headcount): string {
     : countsText(p.main);
 }
 
-/** "per 92 persone"; with party people "per 92 persone + 30 solo al party" (AC11). */
-export function forPeopleText(p: People | Headcount): string {
-  if (!isHeadcount(p)) return `per ${plural(sizeOf(p), "persona", "persone")}`;
+/**
+ * "per 92 persone"; with party people "per 92 persone + 30 solo al party" (AC11); with counted
+ * operators "… · 5 operatori" (AC6). `operators` 0 = identical to before (BR3).
+ */
+export function forPeopleText(p: People | Headcount, operators = 0): string {
+  const suffix = operators > 0 ? ` · ${plural(operators, "operatore", "operatori")}` : "";
+  if (!isHeadcount(p)) return `per ${plural(sizeOf(p), "persona", "persone")}${suffix}`;
   const base = `per ${plural(sizeOf(p.main), "persona", "persone")}`;
   return sizeOf(p.party) > 0
-    ? `${base} + ${groupThousands(String(sizeOf(p.party)))} solo al party`
-    : base;
+    ? `${base} + ${groupThousands(String(sizeOf(p.party)))} solo al party${suffix}`
+    : `${base}${suffix}`;
 }
 
 export const SOURCE_TEXT: Record<EstimateSource, string> = {
@@ -94,6 +143,7 @@ export function lineText(line: Line): string {
   const calc = `${line.parts.map(partText).join(" + ")} = ${total}`;
   if (line.kind === "price") return calc;
   if (line.kind === "party") return `Party · ${calc}`;
+  if (line.kind === "operators") return `Operatori · ${calc}`;
   const name = line.name ?? "";
   // D4: with party people around, a per-person row says it counts only those who come to everything.
   const scope =

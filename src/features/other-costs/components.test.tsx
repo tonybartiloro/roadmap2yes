@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => ({
   bring: vi.fn(),
   updatePlanned: vi.fn(),
   categoryItems: vi.fn(),
+  addOperator: vi.fn(),
+  updateOperator: vi.fn(),
+  deleteOperator: vi.fn(),
+  restoreOperator: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
@@ -25,6 +29,10 @@ vi.mock("./actions", () => ({
   bringCostToBudgetAction: mocks.bring,
   updatePlannedFromCostAction: mocks.updatePlanned,
   categoryItemsAction: mocks.categoryItems,
+  addOperatorAction: mocks.addOperator,
+  updateOperatorAction: mocks.updateOperator,
+  deleteOperatorAction: mocks.deleteOperator,
+  restoreOperatorAction: mocks.restoreOperator,
 }));
 vi.mock("@/features/location-costs/actions", () => ({ setEstimateAction: vi.fn() }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -46,7 +54,7 @@ import { GrandTotal } from "./GrandTotal";
 import { OtherCostRow } from "./OtherCostRow";
 import { OtherCostsPage } from "./OtherCostsPage";
 import { OtherCostSheet } from "./OtherCostSheet";
-import type { CostBudgetLink, CostRecord, CostsSnapshot } from "./types";
+import type { CostBudgetLink, CostRecord, CostsSnapshot, OperatorItem } from "./types";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -559,6 +567,487 @@ describe("OtherCostSheet", () => {
     expect(screen.getByRole("alertdialog").textContent).toContain(
       "La voce nel Budget resta: la togli da lì.",
     );
+  });
+});
+
+describe("operators of a supplier (R-14: AC2-AC4, AC14)", () => {
+  const op = (id: string, role: string, over: Partial<OperatorItem> = {}): OperatorItem => ({
+    id,
+    otherCostId: "a",
+    role,
+    deleted: false,
+    version: 2,
+    ...over,
+  });
+  const base = {
+    open: true,
+    onOpenChange: vi.fn(),
+    categories: CATEGORIES,
+    headcount: null,
+    partnerName: "Giulia",
+    onStale: vi.fn(),
+    onDeleted: vi.fn(),
+    onCloseFocus: vi.fn(),
+    operatorsReady: true,
+  };
+  const saved = { ...cost({ id: "a" }), version: 4 };
+  const section = () => within(screen.getByRole("region", { name: "Operatori" }));
+  const addButton = () => screen.getByRole("button", { name: "Aggiungi un operatore" });
+  const reason = (n: number) => `Hai già ${n} operatori: il massimo è 99.`;
+
+  async function addRole(role: string) {
+    await userEvent.click(addButton());
+    await userEvent.type(screen.getByLabelText("Ruolo"), role);
+    await userEvent.click(section().getByRole("button", { name: "Aggiungi" }));
+  }
+
+  async function fillNewCost() {
+    await userEvent.type(screen.getByLabelText("Nome"), "DJ");
+    await userEvent.selectOptions(screen.getByLabelText("Categoria"), "cat-musica");
+    await userEvent.click(screen.getByRole("radio", { name: /Una volta sola/ }));
+    await userEvent.type(screen.getByLabelText("Importo"), "10");
+  }
+
+  describe("the row", () => {
+    const row = (c: CostRecord) => otherCostsTotal([c], [c.categoryId], null).groups[0]!.rows[0]!;
+    const show = (c: CostRecord, roles?: string[]) =>
+      render(
+        <ul>
+          <OtherCostRow
+            row={row(c)}
+            onOpen={vi.fn()}
+            {...(roles ? { operatorRoles: roles } : {})}
+          />
+        </ul>,
+      );
+
+    it("says what the supplier brings, and marks an optional cost as not counted", () => {
+      show(cost({ id: "a" }), ["Fotografo", "DJ"]);
+      expect(screen.getByText("Porta 2 operatori: Fotografo, DJ")).toBeTruthy();
+      cleanup();
+      show(cost({ id: "a", included: false }), ["DJ"]);
+      expect(screen.getByText("Porta 1 operatore: DJ · non contati")).toBeTruthy();
+    });
+
+    it("has no operators line with none, or when the schema is not ready", () => {
+      show(cost({ id: "a" }), []);
+      expect(screen.queryByText(/Porta/)).toBeNull();
+      cleanup();
+      show(cost({ id: "a" }));
+      expect(screen.queryByText(/Porta/)).toBeNull();
+    });
+  });
+
+  describe("the page", () => {
+    it("hides everything about operators when the schema is not ready", async () => {
+      render(page(snapshot({ costs: [cost({ id: "a" })], operators: [op("o1", "Fotografo")] })));
+      expect(screen.queryByText(/Porta 1 operatore/)).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Fotografo" }));
+      expect(screen.queryByRole("region", { name: "Operatori" })).toBeNull();
+    });
+
+    it("shows the line in the row and the section in the sheet, also for Senza categoria", async () => {
+      render(
+        page(
+          snapshot({
+            costs: [cost({ id: "a", categoryId: "gone" })],
+            operatorsReady: true,
+            operators: [op("o1", "Fotografo")],
+          }),
+        ),
+      );
+      expect(screen.getByText("Porta 1 operatore: Fotografo")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Fotografo" }));
+      expect(section().getByText("Fotografo")).toBeTruthy();
+    });
+
+    it("counts the operators of every cost in the limit, in the new-cost sheet too", async () => {
+      const others = Array.from({ length: 99 }, (_, i) =>
+        op(`x${i}`, `Ruolo ${i}`, { otherCostId: "b" }),
+      );
+      render(
+        page(
+          snapshot({
+            costs: [cost({ id: "b", name: "Musica" })],
+            operatorsReady: true,
+            operators: others,
+          }),
+        ),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Aggiungi un costo" }));
+      expect(addButton().getAttribute("aria-disabled")).toBe("true");
+      expect(screen.getByText(new RegExp(reason(99)))).toBeTruthy();
+    });
+
+    it("is read-only with only budget/read: the roles as text, no buttons", async () => {
+      render(
+        <OtherCostsPage
+          snapshot={snapshot({
+            costs: [cost({ id: "a" })],
+            operatorsReady: true,
+            operators: [op("o1", "Fotografo")],
+          })}
+          partnerName="Giulia"
+          writerName={null}
+          canWrite={false}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Fotografo" }));
+      expect(section().getByText("Fotografo")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Aggiungi un operatore" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Modifica Fotografo" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Elimina Fotografo" })).toBeNull();
+      expect(screen.queryByText(/senza «Salva»/)).toBeNull();
+    });
+  });
+
+  describe("on a new cost (D14)", () => {
+    it("starts empty, keeps roles in the sheet and saves nothing before Salva", async () => {
+      mocks.create.mockResolvedValue({ ok: true, data: { id: "n", version: 1 } });
+      render(<OtherCostSheet {...base} cost={null} operatorsLimit={3} />);
+      expect(screen.getByText("Si salvano insieme al costo.")).toBeTruthy();
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
+      await addRole("Fotografo");
+      expect(section().getByText("Fotografo")).toBeTruthy();
+      expect(document.body.textContent).toContain("Aggiunto: Fotografo.");
+      expect(document.activeElement).toBe(addButton());
+      expect(mocks.addOperator).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+      await fillNewCost();
+      await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "DJ", roles: ["Fotografo"] }),
+      );
+      expect(mocks.addOperator).not.toHaveBeenCalled();
+    });
+
+    it("announces again when the same role is added twice in a row (REV-4)", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      const live = () => document.querySelector("p.sr-only")?.textContent;
+      await addRole("DJ");
+      await waitFor(() => expect(live()).toBe("Aggiunto: DJ."));
+      const seen: (string | null | undefined)[] = [];
+      const observer = new MutationObserver(() => seen.push(live()));
+      observer.observe(document.querySelector("p.sr-only")!, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      await addRole("DJ");
+      await waitFor(() => expect(live()).toBe("Aggiunto: DJ."));
+      observer.disconnect();
+      expect(seen).toContain("");
+    });
+
+    it("keeps everything when the save fails and tries again with Salva", async () => {
+      mocks.create
+        .mockResolvedValueOnce({ ok: false, code: "too_many_operators", message: reason(99) })
+        .mockResolvedValueOnce({ ok: true, data: { id: "n", version: 1 } });
+      render(<OtherCostSheet {...base} cost={null} />);
+      await addRole("Fotografo");
+      await fillNewCost();
+      await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+      expect((await screen.findByRole("alert")).textContent).toBe(reason(99));
+      expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("DJ");
+      expect(section().getByText("Fotografo")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      expect(mocks.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roles: ["Fotografo"] }),
+      );
+      expect(mocks.toast).toHaveBeenCalledWith("Costo salvato");
+    });
+
+    it("counts the pending roles in the limit and disables Aggiungi with the reason", async () => {
+      render(<OtherCostSheet {...base} cost={null} operatorsLimit={97} />);
+      await addRole("Fotografo");
+      expect(addButton().getAttribute("aria-disabled")).toBeNull();
+      await addRole("DJ");
+      expect(addButton().getAttribute("aria-disabled")).toBe("true");
+      expect(addButton().hasAttribute("disabled")).toBe(false);
+      const why = document.getElementById(addButton().getAttribute("aria-describedby")!);
+      expect(why?.textContent).toBe(`${reason(99)} Elimina un operatore per aggiungerne altri.`);
+      await userEvent.click(addButton());
+      expect(screen.queryByLabelText("Ruolo")).toBeNull();
+    });
+
+    it("edits and removes a pending role without toast or restore", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      await addRole("Fotografo");
+      await addRole("DJ");
+      await userEvent.click(screen.getByRole("button", { name: "Modifica DJ" }));
+      await userEvent.clear(screen.getByLabelText("Ruolo"));
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Videomaker");
+      await userEvent.click(section().getByRole("button", { name: "Salva" }));
+      expect(section().getByText("Videomaker")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Elimina Fotografo" }));
+      expect(section().queryByText("Fotografo")).toBeNull();
+      expect(document.activeElement?.textContent).toContain("Videomaker");
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(mocks.deleteOperator).not.toHaveBeenCalled();
+    });
+
+    it("leaves a new cost's sheet without saving the pending roles when Annulla closes it", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      await addRole("Fotografo");
+      await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+      expect(base.onOpenChange).toHaveBeenCalledWith(false);
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(mocks.addOperator).not.toHaveBeenCalled();
+    });
+
+    it("shows the optional-cost note as soon as the cost is not counted", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      expect(screen.queryByText(/non vengono contati nelle location/)).toBeNull();
+      await userEvent.click(screen.getByRole("switch", { name: /Contalo nel totale/ }));
+      expect(
+        screen.getByText(
+          "Questi operatori non vengono contati nelle location finché il costo è facoltativo.",
+        ),
+      ).toBeTruthy();
+    });
+  });
+
+  describe("the role field", () => {
+    it("offers the suggestions, takes free text and says what is wrong in an alert", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      await userEvent.click(addButton());
+      const options = [...document.querySelectorAll("datalist option")].map((o) =>
+        o.getAttribute("value"),
+      );
+      expect(options).toEqual(["Fotografo", "Aiuto fotografo", "DJ", "Videomaker"]);
+      expect(screen.getByText("Il ruolo, non il nome della persona.")).toBeTruthy();
+      await userEvent.click(section().getByRole("button", { name: "Aggiungi" }));
+      expect(screen.getByRole("alert").textContent).toBe("Scrivi il ruolo.");
+      expect(screen.getByLabelText("Ruolo").getAttribute("aria-invalid")).toBe("true");
+      await userEvent.type(screen.getByLabelText("Ruolo"), "x".repeat(61));
+      await userEvent.click(section().getByRole("button", { name: "Aggiungi" }));
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Il ruolo può avere al massimo 60 caratteri.",
+      );
+      expect(mocks.addOperator).not.toHaveBeenCalled();
+    });
+
+    it("commits with Enter without submitting the cost, and Annulla leaves the list alone", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      await userEvent.click(addButton());
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Barman{Enter}");
+      expect(section().getByText("Barman")).toBeTruthy();
+      expect(mocks.create).not.toHaveBeenCalled();
+      await userEvent.click(addButton());
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect(screen.queryByLabelText("Ruolo")).toBeNull();
+      expect(document.activeElement).toBe(addButton());
+    });
+  });
+
+  describe("on a saved cost", () => {
+    const withOps = (extra: Partial<React.ComponentProps<typeof OtherCostSheet>> = {}) => (
+      <OtherCostSheet
+        {...base}
+        cost={saved}
+        operators={[op("o1", "Fotografo"), op("o2", "DJ", { version: 5 })]}
+        operatorsLimit={2}
+        {...extra}
+      />
+    );
+
+    it("says every action saves at once and lists the roles with named buttons", () => {
+      render(withOps());
+      expect(screen.getByText("Gli operatori si salvano subito, senza «Salva».")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Modifica Fotografo" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Elimina DJ" })).toBeTruthy();
+      expect(screen.queryByText(/non vengono contati nelle location/)).toBeNull();
+    });
+
+    it("explains the empty state and the optional note", () => {
+      render(withOps({ operators: [], cost: { ...saved, included: false } }));
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
+      expect(screen.getByText(/non vengono contati nelle location/)).toBeTruthy();
+    });
+
+    it("adds at once with its own action and announces it", async () => {
+      mocks.addOperator.mockResolvedValue({ ok: true, data: { id: "o3", version: 1 } });
+      render(withOps());
+      await addRole("Videomaker");
+      expect(mocks.addOperator).toHaveBeenCalledWith({ costId: "a", role: "Videomaker" });
+      expect(document.body.textContent).toContain("Aggiunto: Videomaker.");
+      expect(document.activeElement).toBe(addButton());
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("keeps the field open with the database's limit message", async () => {
+      mocks.addOperator.mockResolvedValue({
+        ok: false,
+        code: "too_many_operators",
+        message: reason(99),
+      });
+      render(withOps());
+      await addRole("Videomaker");
+      expect((await screen.findByRole("alert")).textContent).toBe(reason(99));
+      expect((screen.getByLabelText("Ruolo") as HTMLInputElement).value).toBe("Videomaker");
+    });
+
+    it("changes only the role, with the operator's own version", async () => {
+      mocks.updateOperator.mockResolvedValue({ ok: true, data: { version: 3 } });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Modifica Fotografo" }));
+      expect((screen.getByLabelText("Ruolo") as HTMLInputElement).value).toBe("Fotografo");
+      await userEvent.clear(screen.getByLabelText("Ruolo"));
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Aiuto fotografo");
+      await userEvent.click(section().getByRole("button", { name: "Salva" }));
+      expect(mocks.updateOperator).toHaveBeenCalledWith({
+        id: "o1",
+        version: 2,
+        role: "Aiuto fotografo",
+      });
+      expect(screen.queryByLabelText("Ruolo")).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Modifica Fotografo" }),
+      );
+    });
+
+    it("opens the conflict dialog with the role in text and retries with the other version", async () => {
+      mocks.updateOperator
+        .mockResolvedValueOnce({
+          ok: false,
+          code: "conflict",
+          message: "conflitto",
+          conflict: {
+            current: { role: "Fotografo capo", version: 9 },
+            changedByName: "Giulia",
+            changedAt: new Date().toISOString(),
+          },
+        })
+        .mockResolvedValueOnce({ ok: true, data: { version: 10 } });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Modifica Fotografo" }));
+      await userEvent.clear(screen.getByLabelText("Ruolo"));
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Aiuto fotografo");
+      await userEvent.click(section().getByRole("button", { name: "Salva" }));
+      const dialog = await screen.findByRole("alertdialog");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Vedi cosa è cambiato" }));
+      expect(within(dialog).getByText("Fotografo capo")).toBeTruthy();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Salva comunque" }));
+      expect(mocks.updateOperator).toHaveBeenLastCalledWith({
+        id: "o1",
+        version: 9,
+        role: "Aiuto fotografo",
+      });
+    });
+
+    it("deletes at once, toasts with Annulla (restore) and moves the focus to the next row", async () => {
+      mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+      mocks.restoreOperator.mockResolvedValue({ ok: true, data: { version: 7 } });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Elimina Fotografo" }));
+      expect(mocks.deleteOperator).toHaveBeenCalledWith({ id: "o1", version: 2 });
+      // The undo is inside the sheet (a toast would sit under the modal, DES-V1).
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(section().getByText("Operatore eliminato: Fotografo.")).toBeTruthy();
+      expect(document.activeElement?.tagName).toBe("LI");
+      expect(document.activeElement?.textContent).toContain("DJ");
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect(mocks.restoreOperator).toHaveBeenCalledWith({ id: "o1", version: 6 });
+      expect(section().queryByText("Operatore eliminato: Fotografo.")).toBeNull();
+    });
+
+    it("drops the undo after a while and on the next action", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+        render(withOps());
+        await userEvent.click(screen.getByRole("button", { name: "Elimina Fotografo" }));
+        expect(section().getByText(/Operatore eliminato/)).toBeTruthy();
+        await act(async () => {
+          vi.advanceTimersByTime(8100);
+        });
+        expect(section().queryByText(/Operatore eliminato/)).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+        expect(section().getByText("Operatore eliminato: DJ.")).toBeTruthy();
+        await userEvent.click(addButton());
+        expect(section().queryByText(/Operatore eliminato/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows the error when Annulla is refused", async () => {
+      mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+      mocks.restoreOperator.mockResolvedValue({
+        ok: false,
+        code: "supplier_deleted",
+        message: "Questo costo è stato eliminato: gli operatori non si possono cambiare.",
+      });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("è stato eliminato");
+    });
+
+    it("ignores a second Enter while the add is pending and disables the other buttons (DES-V4)", async () => {
+      let resolve: (v: unknown) => void = () => {};
+      mocks.addOperator.mockReturnValue(new Promise((r) => (resolve = r)));
+      render(withOps());
+      await userEvent.click(addButton());
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Barman{Enter}{Enter}");
+      expect(mocks.addOperator).toHaveBeenCalledTimes(1);
+      expect(
+        (screen.getByRole("button", { name: "Modifica Fotografo" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      expect(
+        (screen.getByRole("button", { name: "Elimina DJ" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      await act(async () => resolve({ ok: true, data: { id: "o3", version: 1 } }));
+    });
+
+    it("hides Nessun operatore. while the Ruolo field is open (DES-V5)", async () => {
+      render(withOps({ operators: [] }));
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
+      await userEvent.click(addButton());
+      expect(screen.queryByText("Nessun operatore.")).toBeNull();
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
+    });
+
+    it("moves the focus to Aggiungi un operatore after deleting the last one", async () => {
+      mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+      expect(document.activeElement).toBe(addButton());
+    });
+
+    it("shows the error of a refused delete and the one of a refused Annulla", async () => {
+      mocks.deleteOperator.mockResolvedValueOnce({
+        ok: false,
+        code: "supplier_deleted",
+        message: "Questo costo è stato eliminato: gli operatori non si possono cambiare.",
+      });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Questo costo è stato eliminato",
+      );
+    });
+
+    it("never blocks edit or delete at the limit: only Aggiungi is disabled, with the reason", () => {
+      render(withOps({ operatorsLimit: 99 }));
+      expect(addButton().getAttribute("aria-disabled")).toBe("true");
+      expect(screen.getByText(new RegExp(reason(99)))).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Modifica Fotografo" }).hasAttribute("disabled"),
+      ).toBe(false);
+      expect(
+        screen.getByRole("button", { name: "Elimina Fotografo" }).hasAttribute("disabled"),
+      ).toBe(false);
+    });
+
+    it("shows the list as text without buttons when read-only", () => {
+      render(withOps({ canWrite: false }));
+      expect(section().getByText("Fotografo")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Aggiungi un operatore" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Modifica / })).toBeNull();
+    });
   });
 });
 

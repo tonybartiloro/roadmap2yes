@@ -163,6 +163,18 @@ Compatibilità nei due sensi (ARC-1):
 - **Codice vecchio su schema nuovo.** `cost_cents` resta leggibile e scrivibile, le colonne nuove hanno un default, `budget_items` è letto con `select *` e inserito senza collegamento. Un rollback dell'app mostra i costi che c'erano prima. Lo schema non torna indietro.
 - **Rilascio.** Migrazione e deploy partono insieme al merge. Nei minuti di differenza valgono le regole sopra.
 
+## Operatori nel totale (FEAT-2026-015)
+
+Gli operatori dei fornitori (`other-costs`) entrano nella stima di ogni location (`location-costs`) con il prezzo operatori. Dove vive cosa:
+
+- **Dominio puro**: `src/domain/other-costs/operators.ts` ha `countedOperators`, lo specchio della regola di conteggio. Il conteggio di `src/domain/location-costs/estimate.ts` aggiunge la riga "Operatori" (numero × prezzo, in centesimi) senza salvare nulla.
+- **Lettura**: il numero contato arriva da `location_operator_count()` (area `decisions`, solo con `decisions/read`), quindi un partner che legge le stime vede lo stesso totale anche senza `budget/read`. L'elenco per fornitore si legge sotto la RLS del Budget e compare solo con `budget/read`.
+- **Scrittura**: la sezione "Operatori" del foglio di un costo (`OperatorsSection`) salva subito gli operatori di un costo esistente; su un costo nuovo li salva insieme al costo con l'RPC `create_other_cost_with_operators`, in una sola transazione. Il prezzo operatori segue il percorso di scrittura delle location (area `decisions`).
+- **Nessuna scrittura fra aree**: il conteggio non si salva e non ci sono trigger che aggiornano una area dall'altra. Ogni nuovo numero derivato dall'area `budget` che attraversa le aree richiede un ADR (vedi [ADR-0007](../adr/0007-operatori-conteggio-fra-aree.md)).
+- **Feature probe**: `operatorsReady` nasconde sezione, riga, riepilogo e prezzo se lo schema non è ancora pronto, e lascia i totali come oggi.
+
+Dettagli di tabelle, guardie e codici di errore in [Modello dati](modello-dati.md#operatori-dei-costi-feat-2026-015).
+
 ## Sala, posti e sposi (FEAT-2026-010)
 
 Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md). Niente librerie nuove: il trascinamento usa i pointer events, la stampa è solo CSS.
@@ -206,3 +218,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
 | 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open |
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS |
+| 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007 |

@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { groupThousands } from "@/lib/money";
 import {
   MAX_COST_ITEMS,
   MAX_QUANTITY,
+  doubleCountText,
   itemsSummary,
   pricesSummary,
   type CostItem,
@@ -35,7 +35,12 @@ import {
 /** The debounce of the live total: it is announced on pause, never at every key (QA-12). */
 export const LIVE_TOTAL_MS = 800;
 
-type LiveCosts = { prices: PerPersonPrices; partyPrices: PartyPrices; items: CostItem[] };
+type LiveCosts = {
+  prices: PerPersonPrices;
+  partyPrices: PartyPrices;
+  operatorPriceCents: number | null;
+  items: CostItem[];
+};
 
 /** What `readOnly` shows: the stored values (old schema). No party price exists there. */
 type StoredCosts = { prices: PerPersonPrices; items: CostItem[] };
@@ -54,6 +59,8 @@ export function CostsSection({
   readOnly,
   partyReady = false,
   partyPeople = 0,
+  operatorsReady = false,
+  operators = 0,
 }: {
   state: CostsFormState;
   onChange: (next: CostsFormState) => void;
@@ -67,6 +74,10 @@ export function CostsSection({
   partyReady?: boolean;
   /** People who come only to the party in the number the estimates use (AC12, AC17). */
   partyPeople?: number;
+  /** The operators migration is there: "Prezzo operatori" is shown. Below it nothing about operators. */
+  operatorsReady?: boolean;
+  /** The counted operators (N): the hint and the double-count notice (AC6, AC7). */
+  operators?: number;
 }) {
   const uid = useId();
   const addRef = useRef<HTMLButtonElement>(null);
@@ -131,6 +142,8 @@ export function CostsSection({
       rows: state.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)),
     });
   const atLimit = state.rows.length >= MAX_COST_ITEMS;
+  // One notice per sheet (AC6, D5): operators counted and/or people only at the party.
+  const doubleCount = doubleCountText(operatorsReady ? operators : 0, partyReady ? partyPeople : 0);
 
   function add() {
     if (atLimit) return;
@@ -216,6 +229,39 @@ export function CostsSection({
         </fieldset>
       ) : null}
 
+      {operatorsReady ? (
+        <div
+          role="group"
+          aria-label="Prezzo operatori"
+          aria-describedby={
+            operators > 0 ? `${uid}-operator-help ${uid}-operator-hint` : `${uid}-operator-help`
+          }
+          className="flex flex-col gap-2"
+          data-testid="operator-price"
+        >
+          <p id={`${uid}-operator-help`} className="text-muted-foreground text-sm">
+            Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo
+            so.
+          </p>
+          <MoneyInput
+            label="Prezzo operatori"
+            aria-label="Prezzo operatori, a persona"
+            value={state.operator ?? ""}
+            onValueChange={(text) => setPrice("operator", text)}
+            {...(errors.prices.operator ? { error: errors.prices.operator } : {})}
+          />
+          {/* The slot is always there (two lines at 320 px): the text comes and goes without moving
+              "Salva" under a finger that is about to tap it (QA-20). */}
+          {operators > 0 ? (
+            <p id={`${uid}-operator-hint`} className="text-muted-foreground min-h-10 text-sm">
+              {(state.operator ?? "").trim() === ""
+                ? "Manca il prezzo operatori: senza, il totale è incompleto."
+                : ""}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-2">
           <h4 className="text-base font-semibold">Altri costi</h4>
@@ -272,15 +318,10 @@ export function CostsSection({
           </p>
         ) : null}
         {/* One notice per sheet, never per row (AC17, D5): only with party people and a per-unit cost. */}
-        {partyReady && partyPeople > 0 && state.rows.some((row) => row.kind === "per_unit") ? (
+        {doubleCount && state.rows.some((row) => row.kind === "per_unit") ? (
           <Alert role="status" data-testid="party-double-count">
             <Info aria-hidden className="size-5" />
-            <AlertDescription>
-              Hai {groupThousands(String(partyPeople))} {partyPeople === 1 ? "persona" : "persone"}{" "}
-              solo al party. Se un costo a quantità{" "}
-              {partyPeople === 1 ? "la conta già, non contarla" : "le conta già, non contarle"} due
-              volte.
-            </AlertDescription>
+            <AlertDescription>{doubleCount}</AlertDescription>
           </Alert>
         ) : null}
       </div>

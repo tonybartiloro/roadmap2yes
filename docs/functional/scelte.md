@@ -41,6 +41,8 @@ Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio
 
 **Prezzo party a persona.** Sotto il prezzo a persona ci sono tre campi facoltativi, **Adulti**, **Bambini** e **Neonati**, per chi viene solo al party. Valgono le stesse regole: bambini vuoto come gli adulti, neonati vuoto gratis, zero è un prezzo vero. Con "0 se il party non costa; vuoto se non lo so." leggete il suggerimento. Se ci sono persone solo al party e il prezzo adulti è vuoto, il campo mostra "Manca il prezzo party: senza, il totale è incompleto.".
 
+**Prezzo operatori.** Sotto il prezzo party c'è un campo facoltativo, **Prezzo operatori**, a persona: è il prezzo agevolato per fotografo, DJ e gli altri operatori che il fornitore porta. Lo scrivete una volta sola per tutta la categoria, non per ogni operatore. Gli operatori li inserite nei [Costi stimati](budget.md#operatori) del Budget. Lo zero è un prezzo vero ("0 se non si paga"), il campo vuoto vuol dire "non lo so". Gli operatori non sono invitati: non cambiano il numero delle persone. Se ci sono operatori contati e il campo è vuoto, leggete "Manca il prezzo operatori: senza, il totale è incompleto.".
+
 **Altri costi.** Ogni costo ha un nome (obbligatorio, fino a 80 caratteri), **Come si paga** e un importo.
 
 - **A persona**: si moltiplica per gli adulti e per i bambini "Tutto". I neonati non contano. Per i bambini potete scrivere un **Importo bambini**: vuoto vuol dire come gli adulti. Chi viene solo al party non conta qui: ciò che vale anche per loro va nel prezzo party.
@@ -48,6 +50,8 @@ Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio
 - **A quantità**: un prezzo unitario moltiplicato per una quantità che scrivete voi. Per esempio, gli ospiti che arrivano solo al party: **Prezzo unitario** € 40 e **Quantità** 30 danno "Ospiti solo al party · 30 × € 40 = € 1.200". La quantità è un numero intero da 0 a 9999 e non dipende dal numero di persone: cambiando il numero per le stime, l'importo non cambia. Non c'è un Importo bambini.
 
 **Da un costo a quantità al prezzo party.** Se avevate scritto un costo "A quantità" per gli ospiti solo al party, scrivete il prezzo party nella sezione Prezzo party e poi togliete il costo o spegnete "Contalo nel totale". L'app non cambia nulla da sola: nel foglio della location compare un avviso, che conta le persone solo al party, per non farle contare due volte.
+
+**Da un costo a quantità agli operatori.** Se avevate scritto un costo "A quantità" per fotografo, DJ o altri operatori (per esempio "Pasti operatori"), passate alla voce dedicata: inserite gli operatori nei Costi stimati, scrivete il prezzo operatori nella location, poi togliete il costo a quantità o spegnete "Contalo nel totale". L'app non cambia nulla da sola. Con operatori contati e un costo "A quantità" il foglio mostra un solo avviso informativo, che non blocca il salvataggio: "Hai 5 operatori. Se un costo a quantità li conta già, non contarli due volte." (con un solo operatore: "Hai 1 operatore. Se un costo a quantità lo conta già, non contarlo due volte."). Se ci sono anche persone solo al party, l'avviso le nomina entrambe: "Hai 30 persone solo al party e 5 operatori. Se un costo a quantità li conta già, non contarli due volte.".
 
 Non c'è un tipo preselezionato: dovete scegliere. Con **Contalo nel totale** acceso (il predefinito) il costo entra nel totale. Spento, diventa "Solo se lo vuoi" e resta fuori dal totale.
 
@@ -82,9 +86,10 @@ Su ogni card di location c'è il **Totale stimato**, con il numero di persone e 
 - i prezzi party, per le persone solo al party: adulti per il prezzo party adulti, bambini per il prezzo party bambini (o come gli adulti), neonati per il prezzo party neonati (o gratis);
 - i costi "A persona" contati, per le sole persone "Tutto";
 - i costi "Una volta sola" contati;
-- i costi "A quantità" contati, come prezzo unitario × quantità: non dipendono dal numero di persone.
+- i costi "A quantità" contati, come prezzo unitario × quantità: non dipendono dal numero di persone;
+- gli operatori contati, come prezzo operatori × numero di operatori (vedi la sezione Operatori nel totale più avanti).
 
-Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" o "Ospiti solo al party · 30 × € 40 = € 1.200". Le righe party ci sono solo se il numero è più di zero: "Party · 30 adulti × € 40 = € 1.200", con bambini e neonati solo se sono più di zero. La somma delle righe è il totale.
+Se ci sono costi spenti, la card mostra anche "Con gli extra a scelta: € 13.000". **Mostra il calcolo** apre il dettaglio riga per riga, per esempio "80 adulti × € 95 = € 7.600" o "Open bar · 80 adulti × € 10 + 10 bambini × € 5 = € 850" o "Ospiti solo al party · 30 × € 40 = € 1.200". Le righe party ci sono solo se il numero è più di zero: "Party · 30 adulti × € 40 = € 1.200", con bambini e neonati solo se sono più di zero. La somma delle righe è il totale. Con operatori contati c'è anche la riga **Operatori**, per esempio "Operatori · 5 × € 35 = € 175"; con prezzo zero leggete "5 × gratis = € 0". Senza operatori la riga non c'è.
 
 Il totale può essere in uno di questi stati:
 
@@ -92,15 +97,25 @@ Il totale può essere in uno di questi stati:
 - **Incompleta: manca il prezzo a persona**: ci sono costi, ma non il prezzo adulti. Con persone, questo vale anche se i costi sono solo "A quantità" o "Una volta sola".
 - **Incompleta: manca il prezzo party**: ci sono persone solo al party, ma non il prezzo party adulti. Se mancano sia il prezzo a persona sia il prezzo party, l'app scrive un solo messaggio: "Incompleta: mancano il prezzo a persona e il prezzo party".
 - **Nessuna persona nel numero scelto**: il numero è zero, quindi il totale conta solo i costi "Una volta sola" e "A quantità" contati. Se il totale è più di € 0 lo vedete, con il messaggio "Nessuna persona nel numero scelto: contano solo i costi che non dipendono dal numero.". Se la location ha solo costi a persona, al posto di "€ 0" compare solo il messaggio. Con **Cambia** cambiate il numero.
+- **Incompleta: manca il prezzo operatori**: ci sono operatori contati, ma il prezzo operatori è vuoto. Se manca anche il prezzo a persona o il prezzo party, l'app scrive un solo messaggio, per esempio "Incompleta: mancano il prezzo a persona e il prezzo operatori". Con solo il prezzo operatori vuoto, e nessun operatore contato, la location non ha nessun avviso sugli operatori.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
 **Altri costi della coppia.** Nel riepilogo della location scelta c'è il link **Altri costi della coppia**. Apre la pagina **Costi stimati** nel Budget, dove trovate il totale complessivo, cioè la location più fotografo, musica, fiori e gli altri costi. Vedi [Budget](budget.md#costi-stimati). Se il link non c'è, la pagina dei costi non è ancora disponibile: riprovate più tardi.
+
+## Operatori nel totale
+
+Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi stimati](budget.md#operatori) del Budget) entrano nel totale di ogni location con il prezzo operatori. Non sono invitati: non cambiano né il numero per le stime né le presenze, né la lista invitati, la Sala o il CSV degli invitati.
+
+- **Numero**: sulla riga delle persone trovate, in sola lettura, "per 92 persone · 5 operatori", anche nella card della location. Conta gli operatori dei fornitori vivi e contati: quelli di un costo "Solo se lo vuoi" non contano. Senza operatori contati la riga non c'è.
+- **Elenco**: con il permesso di leggere il Budget, in **Costi a confronto** vedete anche il dettaglio per fornitore, per esempio "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", e il link **Modifica nei Costi stimati**. Per ogni fornitore compaiono i primi 3 ruoli e poi "e altri N"; dopo 5 fornitori leggete "e altri N fornitori". Senza quel permesso vedete solo il numero.
+- **Fornitore eliminato**: i suoi operatori non contano e non compaiono da nessuna parte. Con **Annulla** o il ripristino del costo tornano. Nessun operatore viene cancellato.
+- **Totale per persone**: il riepilogo scrive, per esempio, "Totale stimato per 92 persone + 30 solo al party · 5 operatori". Senza operatori il testo è quello di sempre.
 
 ## Costi a confronto
 
 Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
 
-Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento. Ogni location ha anche la riga **Prezzo party**: "Adulti € 40 · Bambini come gli adulti · Neonati gratis", oppure "—" se manca.
+Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento. Ogni location ha anche la riga **Prezzo party**: "Adulti € 40 · Bambini come gli adulti · Neonati gratis", oppure "—" se manca. Anche il **Prezzo operatori** compare nel confronto, accanto ai prezzi ("Prezzo operatori € 35"), e "Confronta 2" ha la riga **Prezzo operatori**, con "Gratis" se è zero e "—" se è vuoto. I totali e l'ordine seguono la riga Operatori, mentre "Costi fissi" non cambia.
 
 ## Location scartate, eliminate e costo indicativo
 
@@ -137,3 +152,4 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-12-10 | FEAT-2026-012 | Prezzo party a persona per location; numero per le stime diviso in Tutto e Solo al party; totale con righe party; avviso sui costi "A quantità" con persone solo al party; riga Prezzo party nel Confronta 2 |
 | 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |
 | 2026-12-10 | FEAT-2026-013 | Link "Altri costi della coppia" dal riepilogo della location scelta alla pagina Costi stimati del Budget |
+| 2026-12-12 | FEAT-2026-015 | Location: Prezzo operatori (a persona, facoltativo) nel foglio; riga Operatori nel totale; stato "Incompleta: manca il prezzo operatori"; "· 5 operatori" e riepilogo per fornitore; avviso di doppio conteggio con i costi "A quantità" e passaggio da "Pasti operatori"; Prezzo operatori in Costi a confronto |

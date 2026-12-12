@@ -22,6 +22,7 @@ function totalCell(option: OptionView, context: EstimateContext): CompareCell {
     option.costItems,
     context,
     option.partyPricePerPerson,
+    option.operatorPriceCents ?? null,
   );
   switch (estimate.state) {
     case "empty":
@@ -29,7 +30,7 @@ function totalCell(option: OptionView, context: EstimateContext): CompareCell {
     case "unavailable":
       return { kind: "text", text: "Numero non disponibile" };
     case "incomplete":
-      return { kind: "text", text: incompleteText(estimate.missing) };
+      return { kind: "text", text: incompleteText(estimate.missing, estimate.missingOperators) };
     default:
       return {
         kind: "text",
@@ -82,7 +83,14 @@ export function CompareOptions({
 }) {
   const headingId = useId();
   // The "Prezzo party" row exists only with the party columns (the default of the model is "on").
-  const rows = comparisonRows(a, b, type, reference, context?.partyReady === true);
+  const rows = comparisonRows(
+    a,
+    b,
+    type,
+    reference,
+    context?.partyReady === true,
+    context?.operatorsReady === true,
+  );
   if (context) {
     const at = rows.findIndex((r) => r.label === "Altri costi");
     const cell = (o: OptionView): CompareCell => totalCell(o, context);

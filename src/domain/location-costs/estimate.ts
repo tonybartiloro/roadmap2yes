@@ -1,4 +1,12 @@
-import type { CostItem, Headcount, PartyPrices, People, PerPersonPrices } from "./types";
+import {
+  NO_OPERATORS,
+  type CostItem,
+  type Headcount,
+  type OperatorsInput,
+  type PartyPrices,
+  type People,
+  type PerPersonPrices,
+} from "./types";
 
 export type EstimateState = "empty" | "incomplete" | "complete" | "no_people" | "unavailable";
 
@@ -11,7 +19,8 @@ export interface LinePart {
     | "units"
     | "party_adults"
     | "party_children"
-    | "party_infants";
+    | "party_infants"
+    | "operators";
   readonly count: number;
   readonly unitCents: number;
 }
@@ -24,7 +33,7 @@ export interface LinePart {
 export interface Line {
   readonly id: string;
   readonly name: string | null;
-  readonly kind: "price" | "party" | "per_person" | "one_off" | "per_unit";
+  readonly kind: "price" | "party" | "operators" | "per_person" | "one_off" | "per_unit";
   readonly parts: readonly LinePart[];
   readonly cents: bigint;
   /**
@@ -43,6 +52,8 @@ export interface Estimate {
    * the party price ("party") or both; `null` otherwise.
    */
   readonly missing: "main" | "party" | "both" | null;
+  /** `true` when operators are counted (N > 0) but the operator price is empty (AC7). */
+  readonly missingOperators: boolean;
   /** Sum of `lines` (counted rows only). 0n for `empty` and `unavailable`. */
   readonly total: bigint;
   /** Total plus the optional extras; `null` when there are none. */
@@ -149,7 +160,24 @@ export function itemLine(item: CostItem, people: People, partyPresent: boolean):
   };
 }
 
+/** "Operatori · 5 × € 35": N counted operators at the location's price P (0 = free, still shown). */
+function operatorLines(operators: OperatorsInput): Line[] {
+  if (operators.count <= 0 || operators.priceCents === null) return [];
+  const p = part("operators", operators.count, operators.priceCents);
+  return [
+    {
+      id: "operators",
+      name: null,
+      kind: "operators",
+      parts: [p],
+      cents: partCents(p),
+      optional: false,
+    },
+  ];
+}
+
 const NONE: Omit<Estimate, "state" | "missing"> = {
+  missingOperators: false,
   total: 0n,
   withExtras: null,
   lines: [],
@@ -165,10 +193,16 @@ export function estimate(
   partyPrices: PartyPrices,
   items: readonly CostItem[],
   headcount: Headcount | null,
+  operators: OperatorsInput = NO_OPERATORS,
 ): Estimate {
   const noPrices = (p: PerPersonPrices) =>
     p.adultCents === null && p.childCents === null && p.infantCents === null;
-  if (noPrices(prices) && noPrices(partyPrices) && items.length === 0) {
+  if (
+    noPrices(prices) &&
+    noPrices(partyPrices) &&
+    items.length === 0 &&
+    operators.priceCents === null
+  ) {
     return { ...NONE, state: "empty", missing: null };
   }
   if (headcount === null) return { ...NONE, state: "unavailable", missing: null };
@@ -180,6 +214,7 @@ export function estimate(
   const lines = [
     ...priceLines(prices, main),
     ...partyLines(partyPrices, party),
+    ...operatorLines(operators),
     ...itemLines.filter((x) => x.item.included).map((x) => x.line),
   ];
   const excluded = itemLines.filter((x) => !x.item.included).map((x) => x.line);
@@ -188,11 +223,17 @@ export function estimate(
   const lacksParty = partyCount > 0 && partyPrices.adultCents === null;
   const missing: Estimate["missing"] =
     lacksMain && lacksParty ? "both" : lacksMain ? "main" : lacksParty ? "party" : null;
+  const missingOperators = operators.count > 0 && operators.priceCents === null;
   const state: EstimateState =
-    mainCount + partyCount === 0 ? "no_people" : missing !== null ? "incomplete" : "complete";
+    mainCount + partyCount === 0
+      ? "no_people"
+      : missing !== null || missingOperators
+        ? "incomplete"
+        : "complete";
   return {
     state,
     missing,
+    missingOperators,
     total,
     withExtras: excluded.length > 0 ? total + sum(excluded) : null,
     lines,

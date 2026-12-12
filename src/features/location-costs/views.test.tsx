@@ -51,7 +51,7 @@ import type { DecisionDetailView, OptionView } from "@/features/decisions/types"
 import { NBSP } from "@/lib/money";
 import { CostCompare } from "./CostCompare";
 import { EstimateSummary } from "./EstimateSummary";
-import type { EstimateContext } from "./types";
+import type { EstimateContext, OperatorsSummaryData } from "./types";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
@@ -1162,5 +1162,291 @@ describe("DecisionDetail wired with location costs", () => {
       "Prezzo adulti € 95 · Prezzo party € 40",
     );
     expect(within(card).getByText(/per 92 persone \+ 30 solo al party/)).toBeTruthy();
+  });
+});
+
+// FEAT-2026-015: the operators. 80 adults + 10 children at € 95 = € 8.550, 5 operators × € 35 = € 175.
+describe("operators in the location views (AC1, AC6-AC10, AC12)", () => {
+  const opsCtx = (over: Partial<EstimateContext> = {}): EstimateContext =>
+    ctx({ operatorsReady: true, operators: 5, ...over });
+  const plain = (text: string | null | undefined) => (text ?? "").replaceAll(NBSP, " ");
+  const priced = (cents: number | null): Partial<OptionView> => ({
+    pricePerPerson: adults(95),
+    operatorPriceCents: cents,
+  });
+
+  it("the card total and the people line carry the operators: '· 5 operatori'", () => {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        operatorPriceCents={3500}
+        items={[]}
+        context={opsCtx()}
+        {...NAMES}
+      />,
+    );
+    expect(plain(headline())).toBe("Totale stimato € 8.725");
+    expect(screen.getByText(/per 92 persone · 5 operatori/)).toBeTruthy();
+    // "Mostra il calcolo": the operators row adds up to the total
+    expect(plain(screen.getByText(/^Operatori · /).textContent)).toBe(
+      "Operatori · 5 × € 35 = € 175",
+    );
+  });
+
+  it("price 0 is free: the row says 'gratis' and the total is as without operators", () => {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        operatorPriceCents={0}
+        items={[]}
+        context={opsCtx()}
+        {...NAMES}
+      />,
+    );
+    expect(plain(headline())).toBe("Totale stimato € 8.550");
+    expect(plain(screen.getByText(/^Operatori · /).textContent)).toBe(
+      "Operatori · 5 × gratis = € 0",
+    );
+  });
+
+  it("an empty price with counted operators is incomplete, alone and combined (AC7)", () => {
+    const { unmount } = render(
+      <EstimateSummary prices={adults(95)} items={[]} context={opsCtx()} {...NAMES} />,
+    );
+    expect(headline()).toBe("Incompleta: manca il prezzo operatori");
+    expect(screen.getByText(/per 92 persone · 5 operatori/)).toBeTruthy();
+    unmount();
+    render(<EstimateSummary prices={NO_PRICES} items={[HALL]} context={opsCtx()} {...NAMES} />);
+    expect(headline()).toBe("Incompleta: mancano il prezzo a persona e il prezzo operatori");
+  });
+
+  it("0 people: the explanation stays and the operators row is still in the calculation", () => {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        operatorPriceCents={3500}
+        items={[]}
+        context={opsCtx({
+          setting: {
+            source: "manual",
+            manualAdults: 0,
+            manualChildren: 0,
+            manualInfants: 0,
+            updatedBy: "u",
+          },
+        })}
+        {...NAMES}
+      />,
+    );
+    expect(screen.getByText(/Nessuna persona nel numero scelto/)).toBeTruthy();
+    expect(plain(screen.getByText(/^Operatori · /).textContent)).toBe(
+      "Operatori · 5 × € 35 = € 175",
+    );
+  });
+
+  it("without counted operators the card is exactly as today (BR3)", () => {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        operatorPriceCents={3500}
+        items={[]}
+        context={opsCtx({ operators: 0 })}
+        {...NAMES}
+      />,
+    );
+    expect(plain(headline())).toBe("Totale stimato € 8.550");
+    expect(screen.queryByText(/operator/i)).toBeNull();
+  });
+
+  it("below operatorsReady everything about operators is hidden and the total is as before (AC12)", () => {
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        operatorPriceCents={3500}
+        items={[]}
+        context={ctx({ operators: 5 })}
+        {...NAMES}
+      />,
+    );
+    expect(plain(headline())).toBe("Totale stimato € 8.550");
+    expect(screen.queryByText(/operator/i)).toBeNull();
+  });
+
+  it("'Costi a confronto': 'Prezzo operatori € 35' next to the prices, and the incomplete reason", () => {
+    const a = option("a", "Villa Alta", priced(3500));
+    const b = option("b", "Villa Bassa", priced(null));
+    render(<CostCompare options={[a, b]} context={opsCtx()} {...NAMES} />);
+    const box = screen.getByTestId("cost-compare");
+    expect(plain(within(box).getByText(/Prezzo adulti € 95/).textContent)).toBe(
+      "Prezzo adulti € 95 · Prezzo operatori € 35",
+    );
+    expect(within(box).getByText("€ 8.725")).toBeTruthy();
+    expect(within(box).getAllByText("Incompleta")).toHaveLength(2); // the group and the row
+    expect(within(box).getByText("Manca il prezzo operatori")).toBeTruthy();
+    expect(screen.getByText(/per 92 persone · 5 operatori/)).toBeTruthy();
+  });
+
+  it("'Costi a confronto' has no operators below operatorsReady", () => {
+    const a = option("a", "Villa Alta", priced(3500));
+    render(<CostCompare options={[a]} context={ctx({ operators: 5 })} {...NAMES} />);
+    expect(screen.queryByText(/Prezzo operatori/)).toBeNull();
+    expect(screen.getByText("€ 8.550")).toBeTruthy();
+  });
+
+  it("'Confronta 2': a 'Prezzo operatori' row, 'Gratis' for 0 and '—' when empty", () => {
+    const a = option("a", "Villa Alta", priced(0));
+    const b = option("b", "Villa Bassa", priced(null));
+    render(
+      <CompareOptions
+        a={a}
+        b={b}
+        type="location"
+        reference={null}
+        context={opsCtx()}
+        onClose={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole("rowheader", { name: "Prezzo operatori" }).closest("tr")!;
+    const cells = within(row).getAllByRole("cell");
+    expect(plain(cells[0]!.textContent)).toBe("Gratis");
+    expect(cells[1]!.textContent).toBe("—");
+    const total = screen.getByRole("rowheader", { name: "Totale stimato" }).closest("tr")!;
+    expect(within(total).getByText("Incompleta: manca il prezzo operatori")).toBeTruthy();
+  });
+
+  it("'Confronta 2' has no operators row below operatorsReady", () => {
+    const a = option("a", "Villa Alta", priced(3500));
+    const b = option("b", "Villa Bassa", priced(3500));
+    render(
+      <CompareOptions
+        a={a}
+        b={b}
+        type="location"
+        reference={null}
+        context={ctx({ operators: 5 })}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("rowheader", { name: "Prezzo operatori" })).toBeNull();
+  });
+});
+
+describe("OperatorsSummary in Scelte (AC5, DES-P9)", () => {
+  const SUPPLIERS = [
+    { supplierId: "s1", name: "Foto Rossi", roles: ["Fotografo", "Aiuto fotografo"] },
+    { supplierId: "s2", name: "Musica Verdi", roles: ["DJ"] },
+  ];
+  function view(
+    operators: OperatorsSummaryData | undefined,
+    context = ctx({ operatorsReady: true, operators: 3 }),
+  ): DecisionDetailView {
+    return {
+      id: "d-loc",
+      weddingId: "w",
+      key: "location",
+      type: "location",
+      question: "Dove vi sposate?",
+      status: "open",
+      state: "open",
+      version: 1,
+      chosenOptionId: null,
+      chosenAt: null,
+      chosenByName: null,
+      options: [option("a", "Villa Piccola", { pricePerPerson: adults(50) })],
+      events: [],
+      reference: null,
+      manualReferenceId: null,
+      changedCounts: {},
+      locationChoices: [],
+      locationCosts: {
+        context,
+        links: [],
+        categories: [],
+        estimateWriterName: null,
+        ...(operators ? { operators } : {}),
+      },
+      partnerName: "Jolanda",
+      meName: "Tito",
+    };
+  }
+
+  it("with budget/read: the count on the people line, the roles beneath it, the link, read-only", () => {
+    render(<DecisionDetail view={view({ count: 3, bySupplier: SUPPLIERS })} />);
+    const box = screen.getByTestId("operators-summary");
+    // next to the people count, inside "Costi a confronto", not a card of its own (DES-V3)
+    const compare = screen.getByTestId("cost-compare");
+    expect(compare.contains(box)).toBe(true);
+    const people = within(compare).getByText(/per 92 persone · 3 operatori/);
+    expect(people.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(box).getByText("Foto Rossi").parentElement?.textContent).toBe(
+      "Foto Rossi: Fotografo, Aiuto fotografo",
+    );
+    expect(within(box).getByText("Musica Verdi").parentElement?.textContent).toBe(
+      "Musica Verdi: DJ",
+    );
+    const link = within(box).getByRole("link", { name: "Modifica nei Costi stimati" });
+    expect(link.getAttribute("href")).toBe("/budget/costi");
+    expect(within(box).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("textbox")).toBeNull();
+  });
+
+  it("without budget/read: only the number on the people line, no list and no link", () => {
+    render(<DecisionDetail view={view({ count: 3, bySupplier: null })} />);
+    expect(screen.queryByTestId("operators-summary")).toBeNull();
+    expect(
+      within(screen.getByTestId("cost-compare")).getByText(/per 92 persone · 3 operatori/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Modifica nei Costi stimati" })).toBeNull();
+  });
+
+  it("a single operator reads in the singular on the people line", () => {
+    render(
+      <DecisionDetail
+        view={view(
+          { count: 1, bySupplier: SUPPLIERS.slice(1) },
+          ctx({ operatorsReady: true, operators: 1 }),
+        )}
+      />,
+    );
+    expect(screen.getByText(/per 92 persone · 1 operatore$/)).toBeTruthy();
+  });
+
+  it("a long list is short: 3 roles per supplier then 'e altri N', 5 suppliers then 'e altri N fornitori' (DES-V2)", () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({
+      supplierId: `s${i}`,
+      name: `Fornitore ${i + 1}`,
+      roles: i === 0 ? Array.from({ length: 99 }, (_, r) => `Ruolo ${r + 1}`) : ["DJ"],
+    }));
+    render(<DecisionDetail view={view({ count: 105, bySupplier: many })} />);
+    const box = screen.getByTestId("operators-summary");
+    expect(within(box).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(box).getByText("Fornitore 1").parentElement?.textContent).toBe(
+      "Fornitore 1: Ruolo 1, Ruolo 2, Ruolo 3 e altri 96",
+    );
+    expect(within(box).queryByText("Fornitore 6")).toBeNull();
+    expect(within(box).getByText("e altri 2 fornitori")).toBeTruthy();
+    expect(within(box).queryByText(/Ruolo 4,/)).toBeNull();
+  });
+
+  it("0 counted operators or a schema that is not ready: no summary at all", () => {
+    const { unmount } = render(<DecisionDetail view={view(undefined)} />);
+    expect(screen.queryByTestId("operators-summary")).toBeNull();
+    unmount();
+    render(<DecisionDetail view={view(undefined, ctx())} />);
+    expect(screen.queryByTestId("operators-summary")).toBeNull();
+    expect(screen.queryByText(/operator/i)).toBeNull();
+  });
+
+  it("the cards carry the price: the chosen-style total counts the operators", () => {
+    const v = view({ count: 3, bySupplier: null });
+    v.options = [
+      option("a", "Villa Piccola", { pricePerPerson: adults(50), operatorPriceCents: 2000 }),
+    ];
+    render(<DecisionDetail view={v} />);
+    // Guest list: 90 paying people × € 50 + 3 operators × € 20 = € 4.560
+    expect(within(screen.getByTestId("option-a")).getByText("€ 4.560")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("option-a")).getByText(/per 92 persone · 3 operatori/),
+    ).toBeTruthy();
   });
 });

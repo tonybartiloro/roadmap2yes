@@ -9,6 +9,8 @@ import {
   type EstimateCounts,
   type EstimateSetting,
   type GuestBandValue,
+  NO_OPERATORS,
+  type OperatorsInput,
   type PartyPrices,
   type PerPersonPrices,
 } from "@/domain/location-costs";
@@ -80,6 +82,27 @@ function parseCounts(
   };
 }
 
+const isFunctionMissing = (error: { code?: string }): boolean =>
+  error.code !== undefined && FUNCTION_MISSING.has(error.code);
+
+/** The RPC returns one integer, `null` without `decisions/read` (counted as 0). */
+function operatorCountOf(raw: unknown): number {
+  return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : 0;
+}
+
+/**
+ * The operators probe (FEAT-2026-015): is the migration there? ONLY "function missing" means no; any
+ * other error is returned for the caller. The same migration adds `operator_price_cents`.
+ */
+export async function probeOperatorsReady(
+  db: Db,
+): Promise<{ ready: boolean; error: { code?: string; message: string } | null }> {
+  const res = await db.rpc("location_operator_count");
+  if (!res.error) return { ready: true, error: null };
+  if (isFunctionMissing(res.error)) return { ready: false, error: null };
+  return { ready: false, error: res.error };
+}
+
 /** A column or table the old schema lacks: the party columns are not there (second migration). */
 const PARTY_MISSING: ReadonlySet<string> = new Set([COLUMN_MISSING, "PGRST204", ...TABLE_MISSING]);
 
@@ -137,7 +160,7 @@ async function loadManualParty(
  * probe of their own (`partyReady`): below it they are 0 and the party fields stay hidden.
  */
 export async function loadEstimateContext(db: Db, weddingId: string): Promise<EstimateContext> {
-  const [setting, counts, wedding, party] = await Promise.all([
+  const [setting, counts, wedding, party, operatorCount] = await Promise.all([
     db
       .from("location_estimates")
       .select("source, manual_adults, manual_children, manual_infants, updated_by")
@@ -146,6 +169,7 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
     db.rpc("location_estimate_counts"),
     db.from("weddings").select("guest_band").eq("id", weddingId).maybeSingle(),
     loadManualParty(db, weddingId),
+    db.rpc("location_operator_count"),
   ]);
   let writesReady = true;
   let row: EstimateSetting | null = null;
@@ -169,8 +193,15 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
     throw new LocationCostsLoadError("Costi: conteggi", counts.error);
   }
   if (wedding.error) throw new LocationCostsLoadError("Costi: fascia", wedding.error);
+  // Only "function missing" hides the operators (schema not migrated); any other error is a loading error.
+  const operatorsReady = !operatorCount.error;
+  if (operatorCount.error && !isFunctionMissing(operatorCount.error)) {
+    throw new LocationCostsLoadError("Costi: operatori", operatorCount.error);
+  }
   const band = wedding.data?.guest_band ?? null;
   return {
+    operatorsReady,
+    operators: operatorsReady ? operatorCountOf(operatorCount.data) : 0,
     setting: row,
     counts: counts.error ? null : parseCounts(counts.data, party.ready),
     band: band !== null && BANDS.has(band) ? (band as GuestBandValue) : null,
@@ -181,16 +212,21 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
 
 /**
  * The estimate of one location with the current context (render time and the server check). The
- * party prices come last and are optional: a caller that has none gets the estimate as it was.
+ * party prices and the operator price come last and are optional: a caller that has none gets the
+ * estimate as it was. Below `operatorsReady` the operators are left out altogether.
  */
 export function computeEstimate(
   prices: PerPersonPrices,
   items: readonly CostItem[],
   context: EstimateContext,
   partyPrices: PartyPrices = NO_PARTY_PRICES,
+  operatorPriceCents: number | null = null,
 ): Estimate {
   const { people } = resolvePeople(context.setting, context.counts, context.band);
-  return estimate(prices, partyPrices, items, people);
+  const operators: OperatorsInput = context.operatorsReady
+    ? { count: context.operators ?? 0, priceCents: operatorPriceCents }
+    : NO_OPERATORS;
+  return estimate(prices, partyPrices, items, people, operators);
 }
 
 /** Live Budget items that come from a location (AC10-AC12). Old schema (no column) = no links. */
@@ -267,7 +303,18 @@ export async function loadLinkedLocations(
     if (rows.error.code === COLUMN_MISSING) return { options: [], context };
     throw new LocationCostsLoadError("Costi: location collegate", rows.error);
   }
+  // The operator price in a read of its own, only with `operatorsReady` (the old schema has no column).
+  const operatorPrices = new Map<string, number | null>();
+  if (context.operatorsReady) {
+    const prices = await db
+      .from("decision_options")
+      .select("id, operator_price_cents")
+      .in("id", ids);
+    if (prices.error) throw new LocationCostsLoadError("Costi: prezzo operatori", prices.error);
+    for (const p of prices.data) operatorPrices.set(p.id, p.operator_price_cents);
+  }
   const options: LinkedLocation[] = rows.data.map((o) => ({
+    operatorPriceCents: operatorPrices.get(o.id) ?? null,
     id: o.id,
     title: o.title,
     status: o.status === "chosen" || o.status === "discarded" ? o.status : "candidate",

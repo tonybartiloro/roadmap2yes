@@ -28,8 +28,8 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 | R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | done | FEAT-2026-012 |
 | R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | done | FEAT-2026-013 |
-| R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | M | R-01 | in-progress | FEAT-2026-014 |
-| R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | todo | |
+| R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | M | R-01 | done | FEAT-2026-014 |
+| R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | in-progress | FEAT-2026-015 |
 | R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | todo | |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | todo | |
 

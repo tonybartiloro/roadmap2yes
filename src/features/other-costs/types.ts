@@ -1,5 +1,5 @@
 import type { CostKind, Headcount } from "@/domain/location-costs";
-import type { GrandState, OtherCost } from "@/domain/other-costs";
+import type { GrandState, OperatorRecord, OtherCost } from "@/domain/other-costs";
 import type {
   EstimateContext,
   LinkedLocation,
@@ -12,6 +12,16 @@ export type { Db } from "@/features/location-costs/reads";
 /** A cost as the page holds it: the domain cost plus the `version` that update, delete and restore need. */
 export interface CostRecord extends OtherCost {
   readonly version: number;
+}
+
+/** A live operator as the page holds it: the domain record plus the `version` that edit, delete and restore need. */
+export interface OperatorItem extends OperatorRecord {
+  readonly version: number;
+}
+
+/** A cost sheet to create with its operators: `roles` already trimmed; none = today's single insert. */
+export interface CostWithRolesInput extends CostInput {
+  roles?: string[];
 }
 
 /** What the sheet sends for one cost (the shape rules of BR1 are in `schemas.ts` and in the database). */
@@ -80,6 +90,13 @@ export interface CostsSnapshot {
   costLinkReady: boolean;
   /** Live Budget items linked to a cost. Empty without the column or `budget/read`. */
   links: CostBudgetLink[];
+  /**
+   * `operatorsReady`: the operators table exists (false = everything about operators is hidden).
+   * Optional only so older fixtures still type-check; absent = not ready.
+   */
+  operatorsReady?: boolean;
+  /** Live operators of the wedding (all costs, for the limit); `[]` when not ready. */
+  operators?: OperatorItem[];
 }
 
 /** `ready = false`: the table is not there (old schema), the page says "non ancora disponibili". */

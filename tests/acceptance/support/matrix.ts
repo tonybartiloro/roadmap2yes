@@ -142,6 +142,7 @@ export const TABLES: Record<string, TableSpec> = {
       "decision_id",
       "link",
       "notes",
+      "operator_price_cents", // FEAT-2026-015
       "price_adult_cents",
       "price_child_cents",
       "price_infant_cents",
@@ -158,6 +159,7 @@ export const TABLES: Record<string, TableSpec> = {
       "deleted_at",
       "link",
       "notes",
+      "operator_price_cents", // FEAT-2026-015
       "price_adult_cents",
       "price_child_cents",
       "price_infant_cents",
@@ -451,6 +453,16 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     patch: { name: "Hacked" },
   },
+  // FEAT-2026-015 (T1): operators of the estimated costs (area budget; no delete; only the role is editable).
+  other_cost_operators: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: ["other_cost_id", "role", "wedding_id"],
+    update: ["deleted_at", "role"],
+    patch: { role: "Hacked" },
+  },
 };
 
 /**
@@ -502,6 +514,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   rsvp_set_deadline: "user",
   rsvp_dismiss_date_notice: "user",
   location_estimate_counts: "user",
+  location_operator_count: "user", // FEAT-2026-015
+  create_other_cost_with_operators: "user", // FEAT-2026-015
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

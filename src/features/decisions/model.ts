@@ -571,6 +571,7 @@ export function buildDetailView(raw: RawDecisionDetail): DecisionDetailView {
         cons: row.cons,
         pricePerPerson: optionPrices(row),
         partyPricePerPerson: optionPartyPrices(row),
+        operatorPriceCents: row.operator_price_cents ?? null,
         costItems: optionCostItems(row, writesReady),
         status: optionStatus(row.status),
         version: row.version,
@@ -845,6 +846,7 @@ export function comparisonRows(
   type: string,
   reference: ReferenceView | null,
   partyReady = false,
+  operatorsReady = false,
 ): CompareRow[] {
   const pair = <T>(fn: (option: OptionView) => T): [T, T] => [fn(a), fn(b)];
   const rows: CompareRow[] = [];
@@ -889,6 +891,14 @@ export function comparisonRows(
       add("Prezzo party", (o) =>
         textCell(o.partyPricePerPerson ? partyPricesText(o.partyPricePerPerson) : null),
       );
+    }
+    // Hidden below `operatorsReady`; "—" when the price is empty, "Gratis" when it is 0 (0 ≠ empty),
+    // like the infants row and the breakdown ("5 × gratis").
+    if (operatorsReady) {
+      add("Prezzo operatori", (o) => {
+        const cents = o.operatorPriceCents ?? null;
+        return textCell(cents === null ? null : cents === 0 ? "Gratis" : formatEuro(cents));
+      });
     }
     // One cost per line (DES-F7): the narrow column cannot hold a run-on sentence.
     add("Altri costi", (o) =>

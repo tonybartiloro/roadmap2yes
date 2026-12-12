@@ -973,7 +973,9 @@ describe("Esportazione dei costi stimati (FEAT-2026-013 T6) on the local stack",
             get(b, p, r) {
               if (p !== "select") return Reflect.get(b, p, r);
               return (cols: string) => {
-                if (!cols.includes("other_cost_id")) return b.select(cols);
+                if (table !== "budget_items" || !cols.includes("other_cost_id")) {
+                  return b.select(cols);
+                }
                 const fail = { data: null, error: { message: "gone", code: "42703" } };
                 const chain: Record<string, unknown> = {};
                 chain.order = () => chain;
@@ -989,6 +991,129 @@ describe("Esportazione dei costi stimati (FEAT-2026-013 T6) on the local stack",
     if (!oldResult.ok) throw new Error(oldResult.message);
     const oldDoc = JSON.parse(oldResult.bundle.json) as Doc;
     expect(oldDoc.budget.items.find((i) => i.id === item.data.id)?.otherCostId).toBeNull();
+  });
+});
+
+describe("Esportazione degli operatori (FEAT-2026-015 T7) on the local stack", () => {
+  it("AC15: operators in typed order with the deleted one, operator price 0 vs null; old schema is empty", async () => {
+    const w = await createWedding();
+    const admin = serviceClient();
+    const a = w.founderClient;
+    const done = await a.rpc("complete_onboarding", {
+      p_scenarios: [{ kind: "fixed", date_from: "2027-09-03", label: "3 settembre 2027" }],
+    });
+    if (done.error) throw new Error(`complete_onboarding: ${done.error.message}`);
+    const d = await a.from("decisions").select("id").eq("key", "location").single();
+    if (d.error) throw new Error(`decisions: ${d.error.message}`);
+    const options = await a
+      .from("decision_options")
+      .insert([
+        { wedding_id: w.weddingId, decision_id: d.data.id, title: "Villa zero" },
+        { wedding_id: w.weddingId, decision_id: d.data.id, title: "Villa senza" },
+        { wedding_id: w.weddingId, decision_id: d.data.id, title: "Villa con" },
+      ])
+      .select("id, title");
+    if (options.error) throw new Error(`options: ${options.error.message}`);
+    const idOf = (t: string) => options.data.find((o) => o.title === t)!.id;
+    for (const [title, price] of [
+      ["Villa zero", 0],
+      ["Villa con", 15000],
+    ] as const) {
+      const up = await admin
+        .from("decision_options")
+        .update({ operator_price_cents: price })
+        .eq("id", idOf(title));
+      if (up.error) throw new Error(`operator price: ${up.error.message}`);
+    }
+    const cat = await admin
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: "Foto" })
+      .select("id")
+      .single();
+    if (cat.error) throw new Error(`budget_categories: ${cat.error.message}`);
+    const cost = await admin
+      .from("other_costs")
+      .insert({
+        wedding_id: w.weddingId,
+        category_id: cat.data.id,
+        name: "Servizio",
+        kind: "one_off",
+        amount_cents: 100000,
+        included: true,
+      })
+      .select("id")
+      .single();
+    if (cost.error) throw new Error(`other_costs: ${cost.error.message}`);
+    // one insert per row: `seq` follows the typed order, not the (random) ids
+    for (const role of ["Zeta", "Alfa", "Mario"]) {
+      const op = await admin
+        .from("other_cost_operators")
+        .insert({ wedding_id: w.weddingId, other_cost_id: cost.data.id, role });
+      if (op.error) throw new Error(`other_cost_operators: ${op.error.message}`);
+    }
+    const del = await admin
+      .from("other_cost_operators")
+      .update({ deleted_at: NOW.toISOString() })
+      .eq("other_cost_id", cost.data.id)
+      .eq("role", "Alfa");
+    if (del.error) throw new Error(`delete operator: ${del.error.message}`);
+
+    type Doc = {
+      schemaVersion: number;
+      operators: { id: string; role: string; otherCostId: string; deletedAt: string | null }[];
+      decisionOptions: { id: string; operatorPriceCents: number | null }[];
+    };
+    const run = async (db: typeof a): Promise<Doc> => {
+      const r = await prepareExport(db, NOW);
+      if (!r.ok) throw new Error(r.message);
+      expect(r.bundle.json).not.toContain('"seq"');
+      return JSON.parse(r.bundle.json) as Doc;
+    };
+    const doc = await run(a);
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.operators.map((o) => o.role)).toEqual(["Zeta", "Alfa", "Mario"]);
+    expect(Object.keys(doc.operators[0]!).sort()).toEqual([
+      "deletedAt",
+      "id",
+      "otherCostId",
+      "role",
+    ]);
+    expect(doc.operators.map((o) => o.deletedAt !== null)).toEqual([false, true, false]);
+    expect(doc.operators.every((o) => o.otherCostId === cost.data.id)).toBe(true);
+    const price = (t: string) =>
+      doc.decisionOptions.find((o) => o.id === idOf(t))?.operatorPriceCents;
+    expect(price("Villa zero")).toBe(0);
+    expect(price("Villa senza")).toBeNull();
+    expect(price("Villa con")).toBe(15000);
+
+    // Old schema: no table, no column. The export works, operators [] and the price null.
+    const fail = (code: string) => {
+      const chain: Record<string, unknown> = {};
+      chain.order = () => chain;
+      chain.range = () => Promise.resolve({ data: null, error: { message: "gone", code } });
+      return chain;
+    };
+    const old = new Proxy(a, {
+      get(target, prop, receiver) {
+        if (prop !== "from") return Reflect.get(target, prop, receiver);
+        return (table: string) => {
+          const builder = target.from(table as "decision_options");
+          if (table === "other_cost_operators") return { select: () => fail("42P01") };
+          return new Proxy(builder, {
+            get(b, p, r) {
+              if (p !== "select") return Reflect.get(b, p, r);
+              return (cols: string) =>
+                cols.includes("operator_price_cents") ? fail("42703") : b.select(cols);
+            },
+          });
+        };
+      },
+    });
+    const oldDoc = await run(old);
+    expect(oldDoc.operators).toEqual([]);
+    // (the wedding also has the options the onboarding seeds)
+    expect(oldDoc.decisionOptions.length).toBeGreaterThanOrEqual(3);
+    expect(oldDoc.decisionOptions.every((o) => o.operatorPriceCents === null)).toBe(true);
   });
 });
 

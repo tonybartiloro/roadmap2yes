@@ -29,6 +29,7 @@ vi.stubGlobal(
 );
 
 import type { CostItem, PersonCostItem, PerPersonPrices } from "@/domain/location-costs";
+import { NBSP } from "@/lib/money";
 import { BudgetLinkControl } from "./BudgetLinkControl";
 import { EstimateChangedHint, type HintItem, type HintOption } from "./EstimateChangedHint";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
@@ -74,6 +75,7 @@ function control(
   over: {
     prices?: PerPersonPrices;
     partyPrices?: PerPersonPrices;
+    operatorPriceCents?: number | null;
     costItems?: CostItem[];
     link?: BudgetLink | null;
     context?: EstimateContext;
@@ -88,6 +90,9 @@ function control(
         title: "Villa Bella",
         prices: over.prices ?? PRICES,
         ...(over.partyPrices ? { partyPrices: over.partyPrices } : {}),
+        ...(over.operatorPriceCents !== undefined
+          ? { operatorPriceCents: over.operatorPriceCents }
+          : {}),
         costItems: over.costItems ?? [],
       }}
       link={over.link ?? null}
@@ -676,6 +681,116 @@ describe("EstimateChangedHint with the party part (AC15, BR6)", () => {
 
   it("below partyReady a party price changes nothing", () => {
     hint({ item: before, option: { partyPrices: PARTY_PRICES }, context: ctx() });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+});
+
+// FEAT-2026-015: the operators. 90 paying people × € 100 = € 9.000; each counted operator adds the
+// price (€ 35 here), so N = 5 is € 9.175.
+const opsCtx = (operators: number): EstimateContext => ctx({ operatorsReady: true, operators });
+
+const amount = () =>
+  (within(dialog()).getByTestId("bring-amount").textContent ?? "").replaceAll(NBSP, " ");
+
+describe("Porta nel Budget with operators (AC9)", () => {
+  it("proposes the total with the operators and 'per 92 persone · 5 operatori'", async () => {
+    const user = userEvent.setup();
+    control({ operatorPriceCents: 3_500, context: opsCtx(5) });
+    await user.click(bring());
+    expect(amount()).toBe("Previsto € 9.175 · per 92 persone · 5 operatori");
+    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
+    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 917_500 });
+  });
+
+  it("a price of 0 is free: the amount is as without operators but the count is there", async () => {
+    const user = userEvent.setup();
+    control({ operatorPriceCents: 0, context: opsCtx(5) });
+    await user.click(bring());
+    expect(amount()).toBe("Previsto € 9.000 · per 92 persone · 5 operatori");
+  });
+
+  it("an empty price with operators warns once with the operators message, the button stays active", async () => {
+    const user = userEvent.setup();
+    control({
+      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
+      context: opsCtx(5),
+    });
+    await user.click(bring());
+    const d = within(dialog());
+    expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
+    expect(d.getByText("Incompleta: manca il prezzo operatori")).toBeTruthy();
+    expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+  });
+
+  it("combined with the main price: one message for both", async () => {
+    const user = userEvent.setup();
+    control({
+      prices: NO_PRICES,
+      costItems: [cost({ id: "hall", name: "Affitto sala", amountCents: 200_000 })],
+      context: opsCtx(5),
+    });
+    await user.click(bring());
+    expect(
+      within(dialog()).getByText("Incompleta: mancano il prezzo a persona e il prezzo operatori"),
+    ).toBeTruthy();
+  });
+
+  it("below operatorsReady the dialog is as before even with a price", async () => {
+    const user = userEvent.setup();
+    control({ operatorPriceCents: 3_500, context: ctx({ operators: 5 }) });
+    await user.click(bring());
+    expect(amount()).toBe("Previsto € 9.000 · per 92 persone");
+  });
+});
+
+describe("EstimateChangedHint: the six causes of a changed estimate (AC9, QA-17)", () => {
+  const PRICE = 3_500;
+  // [cause, what the Budget holds (€ cents), the operators now, the price now, the text shown]
+  it.each([
+    ["an operator was added", 914_000, 5, PRICE, "€ 9.175"],
+    ["an operator was removed", 917_500, 4, PRICE, "€ 9.140"],
+    ["a supplier was deleted", 917_500, 2, PRICE, "€ 9.070"],
+    ["a supplier was restored", 907_000, 5, PRICE, "€ 9.175"],
+    ["a supplier became optional (not counted)", 917_500, 3, PRICE, "€ 9.105"],
+    ["the operator price changed", 917_500, 5, 4_000, "€ 9.200"],
+  ])("%s: the notice shows the new total", (_cause, planned, operators, price, total) => {
+    hint({
+      item: { plannedCents: planned },
+      option: { operatorPriceCents: price },
+      context: opsCtx(operators),
+    });
+    expect(
+      screen.getByText(new RegExp(`La stima della location è cambiata: ${total} \\(nel Budget`)),
+    ).toBeTruthy();
+  });
+
+  it("stays quiet when the Budget already holds the total with the operators", () => {
+    hint({
+      item: { plannedCents: 917_500 },
+      option: { operatorPriceCents: PRICE },
+      context: opsCtx(5),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+
+  it("never fires without counted operators, whatever the price is", () => {
+    hint({
+      item: { plannedCents: 900_000 },
+      option: { operatorPriceCents: PRICE },
+      context: opsCtx(0),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+
+  it("never fires below operatorsReady, with operators counted and a price", () => {
+    hint({
+      item: { plannedCents: 900_000 },
+      option: { operatorPriceCents: PRICE },
+      context: ctx({ operators: 5 }),
+    });
     expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
   });
 });

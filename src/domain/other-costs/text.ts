@@ -2,7 +2,9 @@ import { formatEuroBig } from "@/lib/money";
 import type { Estimate } from "../location-costs/estimate";
 import { incompleteText, lineText, NO_PEOPLE_MESSAGE } from "../location-costs/text";
 import type { GrandTotal } from "./grand-total";
+import { ROLE_MAX_LENGTH } from "./operators";
 import type { CostRow } from "./total";
+import type { SupplierOperators } from "./types";
 
 export const NUMBER_UNAVAILABLE_TEXT = "Numero non disponibile";
 export const LOCATION_UNAVAILABLE_TEXT = "Location non disponibile";
@@ -34,6 +36,8 @@ export function grandReasonText(gt: GrandTotal, estimate: Estimate | null): stri
         return "Incompleta: manca il prezzo a persona della location";
       }
       if (estimate.state === "no_people") return NO_PEOPLE_MESSAGE;
+      // The operator price is named with the same wording as the location (AC7), alone or combined.
+      if (estimate.missingOperators) return incompleteText(estimate.missing, true);
       return estimate.missing === "main" || estimate.missing === null
         ? "Incompleta: manca il prezzo a persona della location"
         : incompleteText(estimate.missing);
@@ -62,6 +66,45 @@ export const grandBreakdownText = (gt: GrandTotal, locationName: string): string
 /** "Con gli extra a scelta: € Y", or `null`. */
 export const grandWithExtrasText = (gt: GrandTotal): string | null =>
   gt.withExtras === null ? null : `Con gli extra a scelta: ${formatEuroBig(gt.withExtras)}`;
+
+/** The two messages of an invalid role (the one source: the sheet and the action schema import them). */
+export const ROLE_EMPTY_TEXT = "Scrivi il ruolo.";
+export const ROLE_TOO_LONG_TEXT = `Il ruolo può avere al massimo ${ROLE_MAX_LENGTH} caratteri.`;
+
+export const NOT_COUNTED_TEXT = "non contati";
+const ROLES_SHOWN = 3;
+
+/** "1 operatore" / "5 operatori". */
+export const operatorsCountText = (n: number): string =>
+  `${n} ${n === 1 ? "operatore" : "operatori"}`;
+
+/** "Hai già 99 operatori: il massimo è 99." (DES-P10, also the DB limit message). */
+export const limitText = (n: number): string => `Hai già ${n} operatori: il massimo è 99.`;
+
+/**
+ * Row line of a cost: "Porta 2 operatori: Fotografo, Aiuto fotografo", first 3 roles then "e altri N",
+ * " · non contati" for an optional cost. `null` with no live operators (no line).
+ */
+export function operatorsRowText(roles: readonly string[], included: boolean): string | null {
+  if (roles.length === 0) return null;
+  const tail = included ? "" : ` · ${NOT_COUNTED_TEXT}`;
+  return `Porta ${operatorsCountText(roles.length)}: ${rolesShownText(roles)}${tail}`;
+}
+
+/** The first 3 roles, then "e altri N" ("Fotografo, DJ, Videomaker e altri 96"). */
+export function rolesShownText(roles: readonly string[]): string {
+  const shown = roles.slice(0, ROLES_SHOWN).join(", ");
+  return roles.length > ROLES_SHOWN ? `${shown} e altri ${roles.length - ROLES_SHOWN}` : shown;
+}
+
+/** Suppliers listed in the Scelte summary before "e altri N fornitori". */
+export const SUPPLIERS_SHOWN = 5;
+
+/** Scelte summary list: "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", or `null` when empty. */
+export function operatorsSummaryText(groups: readonly SupplierOperators[]): string | null {
+  if (groups.length === 0) return null;
+  return groups.map((g) => `${g.name}: ${rolesShownText(g.roles)}`).join(" · ");
+}
 
 /** Known parts when the total is withheld: "Una volta sola e a quantità € C". */
 export const fixedPartText = (gt: GrandTotal): string =>

@@ -183,14 +183,14 @@ isOneToOne: false
                   ]
                 },"decision_options": {
                   Row: {
-                    "comune": string | null,"cons": (string)[],"cost_cents": number | null,"cost_items": NonNullable<Json>,"cost_items_writer": number,"created_at": string,"created_by": string | null,"decision_id": string,"deleted_at": string | null,"deleted_by": string | null,"id": string,"link": string | null,"notes": string | null,"party_price_adult_cents": number | null,"party_price_child_cents": number | null,"party_price_infant_cents": number | null,"price_adult_cents": number | null,"price_child_cents": number | null,"price_infant_cents": number | null,"pros": (string)[],"status": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "comune": string | null,"cons": (string)[],"cost_cents": number | null,"cost_items": NonNullable<Json>,"cost_items_writer": number,"created_at": string,"created_by": string | null,"decision_id": string,"deleted_at": string | null,"deleted_by": string | null,"id": string,"link": string | null,"notes": string | null,"operator_price_cents": number | null,"party_price_adult_cents": number | null,"party_price_child_cents": number | null,"party_price_infant_cents": number | null,"price_adult_cents": number | null,"price_child_cents": number | null,"price_infant_cents": number | null,"pros": (string)[],"status": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"operator_price_cents"?: number | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "comune"?: string | null,"cons"?: (string)[],"cost_cents"?: number | null,"cost_items"?: NonNullable<Json>,"cost_items_writer"?: number,"created_at"?: string,"created_by"?: string | null,"decision_id"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"link"?: string | null,"notes"?: string | null,"operator_price_cents"?: number | null,"party_price_adult_cents"?: number | null,"party_price_child_cents"?: number | null,"party_price_infant_cents"?: number | null,"price_adult_cents"?: number | null,"price_child_cents"?: number | null,"price_infant_cents"?: number | null,"pros"?: (string)[],"status"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -485,6 +485,32 @@ isOneToOne: false
       referencedColumns: ["id","wedding_id"]
     },{
       foreignKeyName: "option_reactions_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"other_cost_operators": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"other_cost_id": string,"role": string,"seq": number,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id": string,"role": string,"seq"?: never,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id"?: string,"role"?: string,"seq"?: never,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "other_cost_operators_other_cost_id_wedding_id_fkey"
+      columns: ["other_cost_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "other_costs"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "other_cost_operators_wedding_id_fkey"
       columns: ["wedding_id"]
 isOneToOne: false
       referencedRelation: "weddings"
@@ -786,6 +812,9 @@ isOneToOne: false
 "create_invitation":
 { Args: { "p_email": string,"p_invitee_user_id"?: string,"p_method": string,"p_token_hash"?: string }; Returns: Json
                            },
+"create_other_cost_with_operators":
+{ Args: { "p_cost": Json,"p_roles": (string)[] }; Returns: string
+                           },
 "create_wedding":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -844,6 +873,9 @@ isOneToOne: false
                            },
 "location_estimate_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"location_operator_count":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "login_gate":
 { Args: { "p_email_key": string,"p_ip_key"?: string }; Returns: Json

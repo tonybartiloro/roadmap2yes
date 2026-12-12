@@ -835,3 +835,131 @@ test.describe("links between the two pages (AC12)", () => {
     await expect(page.getByTestId(`cost-${id}`).getByRole("button", { name: "Bomboniere" })).toBeFocused();
   });
 });
+
+/**
+ * QA T9 (FEAT-2026-015, QA-7/QA-18): the one operators path, at 320 px. A NEW supplier with two operators typed
+ * before the first Salva (D14), the operator price in the location, the total and the Scelte summary, Porta nel
+ * Budget, then the supplier becomes "Solo se lo vuoi": the operators are not counted and the Budget says the
+ * estimate changed. No horizontal scroll and 44 px targets along the way.
+ */
+test.describe("operators: supplier to location to Budget (AC2-AC7, AC9)", () => {
+  test("two operators on a new supplier, the price in the location, the total, Porta nel Budget, then optional", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const w = await fresh(page);
+    const rosa = await addLocation(w, "Villa Rosa", {
+      comune: "Siena",
+      prices: { adult: 9500, child: 4500 },
+    });
+    await chooseLocationOption(w, rosa);
+    await openCosts(page);
+
+    // a new supplier: the section is there at once, roles wait for the first Salva (D14)
+    await page.getByRole("button", { name: "Aggiungi un costo" }).click();
+    const sheet = sheetOf(page);
+    await fillSheet(sheet, {
+      name: "Banda",
+      category: "Foto e video",
+      kind: "Una volta sola",
+      amount: "1000",
+    });
+    await expect(sheet.getByRole("heading", { name: "Operatori" })).toBeVisible();
+    await expect(sheet.getByText("Si salvano insieme al costo.")).toBeVisible();
+    for (const role of ["Cantante", "Chitarrista"]) {
+      const add = sheet.getByRole("button", { name: "Aggiungi un operatore" });
+      const box = await add.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      await add.click();
+      await sheet.getByLabel("Ruolo", { exact: true }).fill(role);
+      await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+      await expect(sheet.getByText(role, { exact: true })).toBeVisible();
+    }
+    for (const name of ["Modifica Cantante", "Elimina Cantante"]) {
+      const box = await sheet.getByRole("button", { name }).boundingBox();
+      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+    }
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    // nothing is saved before Salva
+    const unsaved = await serviceClient()
+      .from("other_cost_operators")
+      .select("id")
+      .eq("wedding_id", w.weddingId);
+    expect(unsaved.data).toEqual([]);
+    await save(sheet);
+    await expect(row(page, "Banda")).toContainText("Porta 2 operatori: Cantante, Chitarrista");
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    const stored = await serviceClient()
+      .from("other_cost_operators")
+      .select("role")
+      .eq("wedding_id", w.weddingId)
+      .order("created_at");
+    expect(stored.data?.map((r) => r.role)).toEqual(["Cantante", "Chitarrista"]);
+
+    // the operator price in the location sheet
+    await page.goto("/scelte/location");
+    await page.waitForLoadState("networkidle");
+    const card = page
+      .locator("[data-testid^='option-']")
+      .filter({ hasText: "Villa Rosa" })
+      .filter({ visible: true })
+      .first();
+    await card.getByRole("button", { name: "Modifica", exact: true }).click();
+    const edit = sheetOf(page);
+    await expect(edit.getByTestId("operator-price")).toBeVisible();
+    await expect(
+      edit.getByTestId("operator-price").getByText("Manca il prezzo operatori"),
+    ).toBeVisible();
+    await expect(edit.getByTestId("total-view")).toContainText(
+      "Incompleta: manca il prezzo operatori",
+    );
+    await edit.getByLabel("Prezzo operatori, a persona").fill("25");
+    // the hint goes away as the price is typed: wait for the layout to settle before the tap
+    await expect(
+      edit.getByTestId("operator-price").getByText("Manca il prezzo operatori"),
+    ).toHaveCount(0);
+    await expect(edit.getByTestId("total-view")).toContainText("€ 8.100");
+    await edit.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toContainText("€ 8.100"); // 80 x 95 + 10 x 45 + 2 x 25
+    await expect(card).toContainText("2 operatori");
+    // with one priced location "Costi a confronto" stays closed: open it, the count sits on the people line
+    // and the roles with the link to the costs beneath it
+    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    await compare.getByText("Costi a confronto", { exact: true }).click();
+    await expect(compare).toContainText("2 operatori");
+    const summary = compare.getByTestId("operators-summary");
+    await expect(summary).toContainText("Banda: Cantante, Chitarrista");
+    await expect(summary.getByRole("link", { name: "Modifica nei Costi stimati" })).toBeVisible();
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+
+    // Porta nel Budget carries the total with the operators
+    await card.getByRole("button", { name: "Porta nel Budget" }).click();
+    const ask = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(ask.getByTestId("bring-amount")).toContainText("€ 8.100");
+    await ask.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(card.getByTestId("budget-link")).toContainText("€ 8.100");
+    const link = await serviceClient()
+      .from("budget_items")
+      .select("id,category_id,planned_cents")
+      .eq("location_option_id", rosa)
+      .is("deleted_at", null)
+      .single();
+    expect(link.data?.planned_cents).toBe(810_000);
+
+    // the supplier becomes "Solo se lo vuoi": operators not counted, the Budget item says the estimate changed
+    await openCosts(page);
+    await row(page, "Banda").getByRole("button", { name: "Banda" }).click();
+    await sheetOf(page).getByRole("switch").click();
+    await expect(sheetOf(page).getByText("Questi operatori non vengono contati")).toBeVisible();
+    await save(sheetOf(page));
+    await expect(row(page, "Banda")).toContainText(/non contati/);
+    await page.goto(`/budget/${link.data!.category_id}`);
+    await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toContainText(
+      "La stima della location è cambiata: € 8.050 (nel Budget € 8.100)",
+    );
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    await page.goto("/scelte/location");
+    await expect(page.getByTestId("operators-summary")).toHaveCount(0); // 0 counted: no row
+  });
+});

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
 import type { Db } from "./data";
+import * as operators from "./operators-data";
 import { schemas } from "./schemas";
 import type { ActionResult, CategoryItem, VersionedResult } from "./types";
 
@@ -31,6 +32,8 @@ function refreshed<T extends { ok: boolean }>(result: T): T {
     revalidatePath("/budget");
     revalidatePath("/budget/costi");
     revalidatePath("/budget/[id]", "page");
+    // Costs and operators feed the location estimate: the Scelte count and totals must follow.
+    revalidatePath("/scelte/[key]", "page");
   }
   return result;
 }
@@ -42,7 +45,47 @@ export async function createCostAction(
   if (!parsed.success) return invalid;
   const ctx = await session();
   if (!ctx) return expired;
-  return refreshed(await data.createCost(ctx.db, parsed.data));
+  const { roles, ...cost } = parsed.data;
+  // No roles: today's single insert. With roles: one atomic RPC (cost and operators, P5/D14).
+  if (roles && roles.length > 0) {
+    return refreshed(await operators.createCostWithOperators(ctx.db, { ...cost, roles }));
+  }
+  return refreshed(await data.createCost(ctx.db, cost));
+}
+
+export async function addOperatorAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string; version: number }>> {
+  const parsed = schemas.addOperator.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await operators.addOperator(ctx.db, parsed.data));
+}
+
+export async function updateOperatorAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.updateOperator.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await operators.updateOperatorRole(ctx.db, ctx.userId, parsed.data));
+}
+
+export async function deleteOperatorAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.removeOperator.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await operators.deleteOperator(ctx.db, ctx.userId, parsed.data));
+}
+
+/** "Annulla" of a deleted operator. */
+export async function restoreOperatorAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.restoreOperator.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await operators.restoreOperator(ctx.db, ctx.userId, parsed.data));
 }
 
 export async function updateCostAction(input: unknown): Promise<VersionedResult> {

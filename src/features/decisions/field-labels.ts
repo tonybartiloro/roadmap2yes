@@ -8,6 +8,7 @@ import {
 } from "@/domain/location-costs";
 import { formatShortDate } from "@/components/format";
 import { isPlainDate } from "@/lib/dates/plain-date";
+import { formatEuro } from "@/lib/money";
 
 /**
  * Field to Italian label for the edit-conflict dialog (design §4.1, DES-29). Only fields with a
@@ -19,6 +20,7 @@ export const OPTION_FIELD_LABELS: FieldLabels = {
   link: "Link",
   pricePerPerson: "Prezzi a persona",
   partyPricePerPerson: "Prezzo party a persona",
+  operatorPriceCents: "Prezzo operatori",
   costItems: "Altri costi",
   pros: "Pro",
   cons: "Contro",
@@ -52,6 +54,7 @@ export const EVENT_FIELD_LABELS: Readonly<Record<string, string>> = {
   per_person_prices: "Prezzi a persona",
   // No amounts in the history: only the name of the field (AC16).
   party_prices: "Prezzo party a persona",
+  operator_price: "Prezzo operatori",
   cost_items: "Altri costi",
   location_option_id: "location collegata",
   kind: "tipo",
@@ -82,6 +85,7 @@ export function formatConflictValue(field: string, value: unknown): string {
       }) ?? "Nessun prezzo party"
     );
   }
+  if (field === "operatorPriceCents" && typeof value === "number") return formatEuro(value);
   if (field === "pricePerPerson" && typeof value === "object" && !Array.isArray(value)) {
     const p = value as Partial<PerPersonPrices>;
     return pricesSummary({

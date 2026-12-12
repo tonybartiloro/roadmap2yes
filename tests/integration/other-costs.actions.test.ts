@@ -41,7 +41,12 @@ import {
 } from "@/features/other-costs/actions";
 
 const UUID = "00000000-0000-4000-8000-000000000000";
-const PATHS = [["/budget"], ["/budget/costi"], ["/budget/[id]", "page"]];
+const PATHS = [
+  ["/budget"],
+  ["/budget/costi"],
+  ["/budget/[id]", "page"],
+  ["/scelte/[key]", "page"],
+];
 
 describe("other-costs server actions", () => {
   let wedding: TestWedding;

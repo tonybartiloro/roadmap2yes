@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { MAX_COST_NAME_LENGTH, MAX_QUANTITY, normalizeCostName } from "@/domain/location-costs";
+import {
+  MAX_OPERATORS,
+  ROLE_EMPTY_TEXT,
+  ROLE_MAX_LENGTH,
+  ROLE_TOO_LONG_TEXT,
+} from "@/domain/other-costs";
 import { MAX_CENTS } from "@/lib/money";
 
 /** Shape of what the client sends (texts as in `location-costs/cost-form.ts`); the database checks stay the real guard. */
@@ -42,10 +48,27 @@ const cost = z
     }
   });
 
+/** A role: trimmed, 1..60 characters (the domain rule, mirror of the DB check); texts are the sheet's. */
+const role = z
+  .string()
+  .transform((r) => r.trim())
+  .pipe(
+    z
+      .string()
+      .min(1, ROLE_EMPTY_TEXT)
+      .max(ROLE_MAX_LENGTH, ROLE_TOO_LONG_TEXT)
+      .refine((r) => !r.includes("\u0000"), { message: "Il ruolo contiene caratteri non validi." }),
+  );
+
 const idVersion = { id: uuid, version: z.number().int().min(1) };
 
 export const schemas = {
-  create: cost,
+  /** No `roles` (or none) = today's single insert; with roles, cost and operators are created together. */
+  create: cost.and(z.object({ roles: z.array(role).max(MAX_OPERATORS).optional() })),
+  addOperator: z.object({ costId: uuid, role }),
+  updateOperator: z.object({ ...idVersion, role }),
+  removeOperator: z.object(idVersion),
+  restoreOperator: z.object(idVersion),
   update: cost.and(z.object(idVersion)),
   remove: z.object(idVersion),
   restore: z.object(idVersion),

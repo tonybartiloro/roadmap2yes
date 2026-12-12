@@ -282,6 +282,7 @@ export function DecisionDetail({
             title: option.title,
             prices: option.pricePerPerson,
             ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
+            operatorPriceCents: option.operatorPriceCents ?? null,
             costItems: option.costItems,
           }}
           link={link}
@@ -299,6 +300,7 @@ export function DecisionDetail({
               deletedAt: null,
               prices: option.pricePerPerson,
               ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
+              operatorPriceCents: option.operatorPriceCents ?? null,
               costItems: option.costItems,
             }}
             context={costs.context}
@@ -507,7 +509,12 @@ export function DecisionDetail({
       ) : null}
 
       {view.locationCosts && view.options.length > 0 ? (
-        <CostCompare options={view.options} context={view.locationCosts.context} {...names} />
+        <CostCompare
+          options={view.options}
+          context={view.locationCosts.context}
+          operatorsSummary={view.locationCosts.operators}
+          {...names}
+        />
       ) : null}
 
       {active.length > 0 ? renderOptions(active, false) : null}

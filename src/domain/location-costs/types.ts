@@ -59,6 +59,18 @@ export interface Headcount {
 /** The three optional per-person prices of the party; same rules as `PerPersonPrices`. */
 export type PartyPrices = PerPersonPrices;
 
+/**
+ * Operators of the chosen location (FEAT-2026-015): `count` = counted operators (N, the same for
+ * every location), `priceCents` = the location's per-operator price (P); `null` = not filled in.
+ */
+export interface OperatorsInput {
+  readonly count: number;
+  readonly priceCents: number | null;
+}
+
+/** No operators and no price: the estimate behaves exactly as before (BR3). */
+export const NO_OPERATORS: OperatorsInput = { count: 0, priceCents: null };
+
 export type EstimateSource = "guest_list" | "rsvp_yes" | "manual";
 
 /** Row of `location_estimates` (one per wedding). */

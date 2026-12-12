@@ -43,6 +43,8 @@ export interface HintOption {
   prices: PerPersonPrices;
   /** Absent = none (below `partyReady`). */
   partyPrices?: PartyPrices;
+  /** Absent or `null` = not filled in (or below `operatorsReady`). */
+  operatorPriceCents?: number | null;
   costItems: readonly CostItem[];
 }
 
@@ -197,7 +199,13 @@ export function EstimateChangedHint({
   partnerName: string;
 }) {
   if (!option) return null;
-  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
+  const { estimate } = computeFor(
+    option.prices,
+    option.costItems,
+    context,
+    option.partyPrices,
+    option.operatorPriceCents ?? null,
+  );
   const state = linkState(item, option, estimate);
 
   if (state === "not_chosen" || state === "deleted") {

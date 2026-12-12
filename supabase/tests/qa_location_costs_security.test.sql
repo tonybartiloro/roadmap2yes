@@ -6,7 +6,7 @@
 -- Every refusal that is part of the contract is checked on the FULL error (sqlstate, message, detail, hint),
 -- so "the same error for everything" is proven by equality, not assumed. All names are FAKE.
 begin;
-select plan(189);
+select plan(204);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -237,6 +237,20 @@ select is(pg_temp.x(w, $q$update public.location_estimates set manual_party_adul
 from (values ('plD', 'ok:0'), ('fam', 'ok:0'), ('other', 'ok:0'), ('stranger', 'ok:0'), ('anon', 'ERR 42501'), ('partner', 'ok:1')) v (w, e);
 select is((select manual_party_adults from public.location_estimates where wedding_id = :'w1_wedding'::uuid), 12,
   'only the partner wrote the party numbers');
+
+-- E3. FEAT-2026-015 T1: the operator price follows the same rules (decisions/write, location only) ---------
+select is(pg_temp.x(w, $q$update public.decision_options set operator_price_cents = 4242 where id = '{oa2}'$q$), e,
+  w || ': updates the operator price of a W1 candidate')
+from (values ('plD', 'ok:0'), ('plB', 'ok:0'), ('pl0', 'ok:0'), ('fam', 'ok:0'), ('other', 'ok:0'), ('stranger', 'ok:0'), ('anon', 'ERR 42501')) v (w, e);
+select is((select operator_price_cents from public.decision_options where id = :'oa2'::uuid), null,
+  'every refused write left the operator price empty');
+select is(pg_temp.x('plDW', $q$update public.decision_options set operator_price_cents = 4242 where id = '{oa2}'$q$), 'ok:1',
+  'a planner with decisions/write updates it (control)');
+select is(pg_temp.x(w, $q$insert into public.decision_options (decision_id, wedding_id, title, operator_price_cents) values ('{ll}', '{w1}', 'Operatori QA', 1)$q$), e,
+  w || ': inserts a W1 location option with an operator price')
+from (values ('plD', 'ERR 42501'), ('fam', 'ERR 42501'), ('other', 'ERR 42501'), ('anon', 'ERR 42501'), ('partner', 'ok:1')) v (w, e);
+select is(pg_temp.x('partner', $q$insert into public.decision_options (decision_id, wedding_id, title, operator_price_cents) values ('{dd}', '{w1}', 'Operatori Data', 1)$q$),
+  'ERR P0001', 'an operator price on a non-location decision is refused even for the partner');
 
 -- F. location_estimate_counts() ----------------------------------------------------------------------------
 select is(pg_temp.q(w, 'select public.location_estimate_counts()')::jsonb, e::jsonb, w || ': gets the counts of their own wedding only')

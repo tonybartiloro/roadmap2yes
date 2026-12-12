@@ -17,3 +17,29 @@ export interface OtherCost {
   /** `false` = optional ("Solo se lo vuoi"), outside the total. */
   readonly included: boolean;
 }
+
+/** A supplier as the operator rules see it (FEAT-2026-015). `deleted` = soft-deleted cost. */
+export interface OperatorSupplier {
+  readonly id: string;
+  readonly name: string;
+  readonly included: boolean;
+  readonly deleted: boolean;
+}
+
+/** One row of `other_cost_operators`: only the role, no person (D10). */
+export interface OperatorRecord {
+  readonly id: string;
+  readonly otherCostId: string;
+  readonly role: string;
+  readonly deleted: boolean;
+}
+
+/** `hidden` = supplier deleted; `not_counted` = optional supplier; `counted` = in the total. */
+export type OperatorStatus = "counted" | "not_counted" | "hidden";
+
+/** Counted roles of one supplier, for the Scelte summary. */
+export interface SupplierOperators {
+  readonly supplierId: string;
+  readonly name: string;
+  readonly roles: readonly string[];
+}

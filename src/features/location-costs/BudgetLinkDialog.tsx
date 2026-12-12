@@ -241,6 +241,7 @@ export function BudgetLinkDialog({
   title,
   prices,
   partyPrices,
+  operatorPriceCents,
   items,
   context,
   categories,
@@ -256,6 +257,8 @@ export function BudgetLinkDialog({
   prices: PerPersonPrices;
   /** The party price of the location; absent = none. */
   partyPrices?: PartyPrices;
+  /** The per-operator price of the location; absent = not filled in. */
+  operatorPriceCents?: number | null;
   items: readonly CostItem[];
   context: EstimateContext;
   categories: readonly LiveCategory[];
@@ -264,7 +267,13 @@ export function BudgetLinkDialog({
   partnerName: string;
   onBrought: (item: BroughtItem | null) => void;
 }) {
-  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
+  const { estimate, resolved, operators } = computeFor(
+    prices,
+    items,
+    context,
+    partyPrices,
+    operatorPriceCents ?? null,
+  );
   const description = `Location: ${title}`.slice(0, DESCRIPTION_MAX);
   const extras = estimate.withExtras === null ? null : estimate.withExtras - estimate.total;
   return (
@@ -274,7 +283,7 @@ export function BudgetLinkDialog({
       {...(returnFocus ? { returnFocus } : {})}
       description={description}
       amountText={`Previsto ${formatEuroBig(estimate.total)}${
-        resolved.people ? ` · ${forPeopleText(resolved.people)}` : ""
+        resolved.people ? ` · ${forPeopleText(resolved.people, operators)}` : ""
       }`}
       notes={
         <>
@@ -284,7 +293,7 @@ export function BudgetLinkDialog({
             </p>
           ) : null}
           {estimate.state === "incomplete" ? (
-            <p role="status">{incompleteText(estimate.missing)}</p>
+            <p role="status">{incompleteText(estimate.missing, estimate.missingOperators)}</p>
           ) : null}
         </>
       }

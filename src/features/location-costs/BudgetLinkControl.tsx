@@ -140,6 +140,8 @@ export function BudgetLinkControl({
     prices: PerPersonPrices;
     /** Absent = none (below `partyReady`). */
     partyPrices?: PartyPrices;
+    /** Absent or `null` = not filled in (or below `operatorsReady`). */
+    operatorPriceCents?: number | null;
     costItems: readonly CostItem[];
   };
   /** The live Budget item of this location, if any. */
@@ -150,7 +152,13 @@ export function BudgetLinkControl({
   otherItemDescription: string | null;
   partnerName: string;
 }) {
-  const { estimate } = computeFor(option.prices, option.costItems, context, option.partyPrices);
+  const { estimate } = computeFor(
+    option.prices,
+    option.costItems,
+    context,
+    option.partyPrices,
+    option.operatorPriceCents ?? null,
+  );
   const allowed = canBring(estimate, context.writesReady);
   return (
     <BringControl
@@ -165,6 +173,7 @@ export function BudgetLinkControl({
           title={option.title}
           prices={option.prices}
           {...(option.partyPrices ? { partyPrices: option.partyPrices } : {})}
+          operatorPriceCents={option.operatorPriceCents ?? null}
           items={option.costItems}
           context={context}
           categories={categories}

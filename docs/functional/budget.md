@@ -40,7 +40,7 @@ Una location scelta si può portare nel Budget come voce. Dalla sua card in Scel
 
 - **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
 - **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party e i costi "A quantità" contati. Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
+- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
 
 Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi nel Budget**, che apre la voce. Il Budget non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
 
@@ -53,7 +53,7 @@ Alcune regole:
 
 ## Stima cambiata
 
-Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, costi o numero di persone, anche solo al party), sia la voce del Budget sia la card della location mostrano:
+Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, prezzo operatori, costi, numero di persone, anche solo al party, o operatori aggiunti, tolti, eliminati, ripristinati, resi facoltativi o contati), sia la voce del Budget sia la card della location mostrano:
 
 "La stima della location è cambiata: € 10.200 (nel Budget € 9.600)", con il pulsante **Aggiorna il previsto**.
 
@@ -85,19 +85,21 @@ Premete **Aggiungi un costo** e compilate il foglio:
   - **A quantità**: un prezzo unitario moltiplicato per una quantità intera da 0 a 9999. La quantità non cambia con il numero di persone.
 - **Contalo nel totale**: acceso di default. Spento, il costo diventa **Solo se lo vuoi**: resta in elenco, ma fuori dal totale.
 
+Sotto i campi trovate la sezione **Operatori** (vedi sotto), anche su un costo nuovo: gli operatori scritti lì si salvano insieme al costo, al primo **Salva**.
+
 Con **Salva** il costo è salvato. Gli errori compaiono accanto al campo, e al salvataggio un riepilogo dice cosa manca.
 
 Per modificare un costo toccate la sua riga. Per eliminarlo usate **Elimina** in fondo al foglio: l'app chiede conferma, il costo esce dai totali e compare **Annulla** per riportarlo. Se il costo è già nel Budget, la voce resta lì: la togliete da lì.
 
 Potete avere fino a **100 costi**: quelli eliminati non contano. Al limite **Aggiungi un costo** è disattivato con il motivo "Hai raggiunto i 100 costi.", e anche **Annulla** di un costo eliminato viene rifiutato con lo stesso motivo.
 
-Ogni riga mostra il calcolo, per esempio "Fotografo · una volta sola · € 2.500", "Bomboniere · 80 adulti × € 6 + 10 bambini × € 4 = € 520" o "Fiori ai tavoli · 12 × € 40 = € 480". I costi facoltativi dicono "Solo se lo vuoi" in testo.
+Ogni riga mostra il calcolo, per esempio "Fotografo · una volta sola · € 2.500", "Bomboniere · 80 adulti × € 6 + 10 bambini × € 4 = € 520" o "Fiori ai tavoli · 12 × € 40 = € 480". I costi facoltativi dicono "Solo se lo vuoi" in testo. Un costo con operatori mostra anche "Porta 2 operatori: Fotografo, Aiuto fotografo"; se è facoltativo aggiunge "· non contati".
 
 ### Il totale
 
 Il totale somma la location e i costi contati:
 
-- **Con una location scelta**: "Totale stimato € 31.500", con sotto "Location {nome} € 22.000 · Altri costi € 9.500" e il link **Vedi la location**. La location conta senza i suoi extra a scelta, come nel suo totale stimato.
+- **Con una location scelta**: "Totale stimato € 31.500", con sotto "Location {nome} € 22.000 · Altri costi € 9.500" e il link **Vedi la location**. La location conta senza i suoi extra a scelta, come nel suo totale stimato, e include la riga degli operatori contati, se ci sono.
 - **Senza location scelta**: una riga per ogni location candidata non scartata né eliminata, con "{nome} € T" e sotto "location € A + altri costi € B". Prima le complete dalla più economica, poi le **Incompleta**, poi quelle senza cifra. Senza candidate: "Nessuna location ancora: conta solo gli altri costi".
 - **Con costi facoltativi**: sotto il totale compare "Con gli extra a scelta: € Y", che include anche i costi spenti della location. Senza facoltativi la riga non c'è.
 
@@ -134,6 +136,19 @@ Il Budget non cambia mai da solo: né quando modificate un costo, né quando cam
 
 Eliminare una categoria del Budget non elimina i suoi costi. Quando la eliminate, la conferma dice quanti costi stimati andranno in **Senza categoria**: "N costi stimati andranno in Senza categoria." Quei costi restano in un gruppo **Senza categoria**, in fondo alla pagina, e per salvarne una modifica l'app chiede prima **Scegli una nuova categoria**. Anche spostare le voci del Budget con "Sposta in…" non sposta i costi.
 
+### Operatori
+
+Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del fornitore, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Scelte](scelte.md#operatori-nel-totale)).
+
+- **Solo il ruolo**: scrivete il ruolo, per esempio Fotografo o DJ, obbligatorio e fino a 60 caratteri. Non scrivete il nome di una persona. L'app suggerisce Fotografo, Aiuto fotografo, DJ e Videomaker, ma il testo resta libero.
+- **Aggiungi, modifica, elimina**: **Aggiungi un operatore** apre il campo Ruolo. Ogni riga ha **Modifica** e **Elimina**. Eliminare un operatore mostra, dentro la sezione, "Operatore eliminato: DJ." con **Annulla** per riportarlo; il messaggio resta qualche secondo o fino alla prossima azione.
+- **Su un costo già salvato** gli operatori si salvano subito, senza **Salva**. **Su un costo nuovo** restano nel foglio e si salvano con il costo al primo **Salva**; **Annulla** del foglio li scarta.
+- **Un operatore ha sempre un solo fornitore.** Per portarlo su un altro fornitore, eliminatelo e aggiungetelo lì.
+- **Costo "Solo se lo vuoi"**: la sezione dice che questi operatori non vengono contati nelle location finché il costo è facoltativo.
+- **Fornitore eliminato**: i suoi operatori non contano e non compaiono nelle location. Con **Annulla** o il ripristino del costo tornano. Nessun operatore viene cancellato.
+- **Limite di 99**: un matrimonio può avere al massimo 99 operatori. Nel conto entrano gli operatori non eliminati dei costi non eliminati, anche quelli "Solo se lo vuoi". Oltre 99 **Aggiungi un operatore** è disattivato con il motivo "Hai già {n} operatori: il massimo è 99.". Modificare, eliminare e ripristinare restano sempre possibili.
+- **Categoria eliminata**: i costi in "Senza categoria" conservano i loro operatori, che restano modificabili e contano come oggi.
+
 ### Permessi
 
 - Con la sola lettura sul Budget vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
@@ -153,3 +168,4 @@ Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo d
 | 2026-12-10 | FEAT-2026-012 | Previsto con la parte solo al party ("per N persone + M solo al party"); "La stima della location è cambiata" anche per prezzo party e persone solo al party |
 | 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata" |
 | 2026-12-10 | FEAT-2026-013 | Nuova sezione [Costi stimati](#costi-stimati): costi oltre la location, totale, "Porta nel Budget", "La stima è cambiata" e "Aggiorna il previsto", "Senza categoria" |
+| 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori |

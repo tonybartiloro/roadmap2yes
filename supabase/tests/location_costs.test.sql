@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(287);
+select plan(312);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -823,6 +823,62 @@ select is(pg_temp.c('select public.location_estimate_counts()', 'fam'), null::js
 select throws_ok($t$update public.guests set party_only = true
   where wedding_id = '$t$ || :'w1_wedding' || $t$' and spouse is not null$t$, 'P0001', 'party_only_spouse',
   'a spouse is never party, so the party keys never count one');
+
+-- 13. FEAT-2026-015 T1 (R-14, QA-2): the operator price of a location --------------------------------------
+select ok(has_column_privilege('authenticated', 'public.decision_options', 'operator_price_cents', 'INSERT')
+  and has_column_privilege('authenticated', 'public.decision_options', 'operator_price_cents', 'UPDATE')
+  and not has_column_privilege('anon', 'public.decision_options', 'operator_price_cents', 'SELECT')
+  and not has_column_privilege('anon', 'public.decision_options', 'operator_price_cents', 'UPDATE'),
+  'operator_price_cents: authenticated insert/update, nothing for anon');
+select pg_temp.c('select public.location_estimate_counts()', 'f') as cnt0 \gset
+select version as v0 from public.decision_options where id = :'op' \gset
+select is((select operator_price_cents from public.decision_options where id = :'op'), null,
+  'an existing option has no operator price (null: not set)');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 0 where id = '{op}'$q$)$t$,
+  'a price of 0 (free) is accepted');
+select is((select operator_price_cents from public.decision_options where id = :'op'), 0::bigint, '0 is stored as 0, not as null');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 12345 where id = '{op}'$q$)$t$,
+  'a price is accepted');
+select is((select payload -> 'fields' from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  order by id desc limit 1), '["operator_price"]'::jsonb, 'the history names operator_price');
+select is((select count(*)::int from public.decision_events where option_id = :'op' and payload::text ~ '(12345|operator_price_cents)'),
+  0, 'and no event carries the amount');
+select is((select version from public.decision_options where id = :'op') - :'v0'::int, 2, 'each price change bumps the version');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 12345 where id = '{op}'$q$)$t$,
+  'an update that changes nothing');
+select is((select count(*)::int from public.decision_events where option_id = :'op' and kind = 'option_updated'
+  and payload -> 'fields' = '["operator_price"]'::jsonb), 2, 'writes no new event');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 100000000000 where id = '{op}'$q$)$t$,
+  'a price at the cap 1e11 is fine');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 100000000001 where id = '{op}'$q$)$t$,
+  '23514', null, 'a price above 1e11 is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = -1 where id = '{op}'$q$)$t$,
+  '23514', null, 'a negative price is refused');
+select throws_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, operator_price_cents) values ('{dd}', '{w1}', 'Data con operatori', 100)
+$q$)$t$, 'P0001', 'costs_location_only', 'an operator price on a non-location decision is refused');
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set operator_price_cents = 5 where title = 'Data pulita'
+$q$)$t$, 'P0001', 'costs_location_only', 'an update that adds it to a non-location option is refused');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = null where id = '{op}'$q$)$t$,
+  'the price can be cleared (null)');
+select is((select operator_price_cents from public.decision_options where id = :'op'), null, 'and it is null again');
+select is(pg_temp.c('select public.location_estimate_counts()', 'f'), :'cnt0'::jsonb,
+  'the guest counts are identical before and after the price changes (AC11)');
+-- BR2 is intact: a writer that did not see a per_unit cost cannot remove it, even with a price in the same update
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = jsonb_build_array(pg_temp.u()), cost_items_writer = 2 where id = '{op}'$q$)$t$,
+  'a per_unit cost is saved by a writer that knows it');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, operator_price_cents = 5 where id = '{op}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'BR2: an old writer removing the per_unit cost is refused, price or not');
+select is((select operator_price_cents from public.decision_options where id = :'op'), null, 'and the price was not written either');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, cost_items_writer = 2 where id = '{op}'$q$)$t$,
+  'the per_unit cost is removed by a writer that knows it');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = now() where id = '{op}'$q$)$t$,
+  'delete the option');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set operator_price_cents = 9 where id = '{op}'$q$)$t$,
+  'P0001', 'option_deleted', 'a deleted option cannot change its operator price');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null, operator_price_cents = 9 where id = '{op}'$q$)$t$,
+  'restore together with a price change is allowed');
 
 select * from finish();
 rollback;

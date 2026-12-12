@@ -11,6 +11,7 @@ import {
   estimateChangedCents,
   compositionText,
   costItemsFromJson,
+  doubleCountText,
   estimate as estimateFull,
   estimateChanged,
   hasTotal,
@@ -1073,5 +1074,153 @@ describe("party headcount and party prices (FEAT-2026-012: AC11, AC13, AC14)", (
     // Within a rounding error of 2^53 for JS numbers: this is why the sum must stay bigint.
     expect(e.total > 8_000_000_000_000_000n).toBe(true);
     expect(e.state).toBe("complete");
+  });
+});
+
+describe("operators line (FEAT-2026-015: AC6, AC7, AC12, BR3, BR4)", () => {
+  const ops = (count: number, priceCents: number | null) => ({ count, priceCents });
+  const run = (
+    p: PerPersonPrices,
+    party: PerPersonPrices,
+    items: readonly CostItem[],
+    h: Headcount | null,
+    o: { count: number; priceCents: number | null },
+  ) => estimateFull(p, party, items, h, o);
+  const hcParty = (main: People, party: People): Headcount => ({ main, party });
+
+  it("N = 0 is identical to the call without operators (BR3), whatever P is", () => {
+    const items = [cost({ amountCents: 500 }), cost({ amountCents: 70, included: false })];
+    const base = estimateFull(prices(1000), NO_PRICES, items, everyone(people(10)));
+    for (const price of [null, 0, 3500]) {
+      const got = run(prices(1000), NO_PRICES, items, everyone(people(10)), ops(0, price));
+      expect(got).toEqual(base);
+    }
+    expect(base.missingOperators).toBe(false);
+    expect(base.lines.some((l) => l.kind === "operators")).toBe(false);
+  });
+
+  it("adds N x P as a line and to the total", () => {
+    const e = run(prices(1000), NO_PRICES, [], everyone(people(10)), ops(5, 3500));
+    const line = e.lines.find((l) => l.kind === "operators");
+    expect(line?.cents).toBe(17_500n);
+    expect(line?.parts).toEqual([{ who: "operators", count: 5, unitCents: 3500 }]);
+    expect(lineTextPlain(line!)).toBe("Operatori · 5 × € 35 = € 175");
+    expect(e.total).toBe(10_000n + 17_500n);
+    expect(e.state).toBe("complete");
+    expect(e.missingOperators).toBe(false);
+  });
+
+  it("P = 0 still shows the line, free", () => {
+    const e = run(prices(1000), NO_PRICES, [], everyone(people(2)), ops(5, 0));
+    const line = e.lines.find((l) => l.kind === "operators");
+    expect(line?.cents).toBe(0n);
+    expect(lineTextPlain(line!)).toBe("Operatori · 5 × gratis = € 0");
+    expect(e.state).toBe("complete");
+  });
+
+  it.each([
+    ["main", prices(null, 500), NO_PRICES, everyone(people(3)), "main"],
+    ["party", prices(1000), NO_PRICES, hcParty(people(3), people(2)), "party"],
+    ["both", prices(null, 500), NO_PRICES, hcParty(people(3), people(2)), "both"],
+    ["none", prices(1000), NO_PRICES, everyone(people(3)), null],
+  ] as const)("P empty with N > 0 is incomplete, combined with %s", (_n, p, party, h, missing) => {
+    const e = run(p, party, [], h, ops(4, null));
+    expect(e.state).toBe("incomplete");
+    expect(e.missingOperators).toBe(true);
+    expect(e.missing).toBe(missing);
+    expect(e.lines.some((l) => l.kind === "operators")).toBe(false);
+    expect(hasTotal(e)).toBe(true);
+  });
+
+  it("only an empty P is `empty`; a filled P alone is not", () => {
+    expect(run(NO_PRICES, NO_PRICES, [], everyone(people(3)), ops(4, null)).state).toBe("empty");
+    expect(run(NO_PRICES, NO_PRICES, [], everyone(people(3)), ops(0, 0)).state).toBe("incomplete");
+    expect(run(NO_PRICES, NO_PRICES, [], everyone(NOBODY), ops(0, 0)).state).toBe("no_people");
+  });
+
+  it("0 people: the no-people state wins and operators still count (hasTotal)", () => {
+    const withPrice = run(prices(1000), NO_PRICES, [], everyone(NOBODY), ops(5, 3500));
+    expect(withPrice.state).toBe("no_people");
+    expect(withPrice.total).toBe(17_500n);
+    expect(hasTotal(withPrice)).toBe(true);
+    const noPrice = run(prices(null, 500), NO_PRICES, [], everyone(NOBODY), ops(5, null));
+    expect(noPrice.state).toBe("no_people");
+    expect(noPrice.missingOperators).toBe(true);
+    expect(hasTotal(noPrice)).toBe(false);
+    const free = run(prices(1000), NO_PRICES, [], everyone(NOBODY), ops(5, 0));
+    expect(hasTotal(free)).toBe(false);
+  });
+
+  it("unavailable headcount stays unavailable (BR4)", () => {
+    const e = run(prices(1000), NO_PRICES, [], null, ops(5, 3500));
+    expect(e.state).toBe("unavailable");
+    expect(e.total).toBe(0n);
+    expect(e.missingOperators).toBe(false);
+  });
+
+  it("does not change the fixed costs", () => {
+    const e = run(
+      prices(1000),
+      NO_PRICES,
+      [cost({ amountCents: 200 })],
+      everyone(people(1)),
+      ops(5, 3500),
+    );
+    expect(fixedCents(e)).toBe(200n);
+  });
+
+  it("max values sum exactly (QA-9)", () => {
+    const N = 99n;
+    const M = BigInt(MAX_CENTS);
+    const e = run(
+      prices(MAX_CENTS),
+      NO_PRICES,
+      [cost({ amountCents: MAX_CENTS })],
+      everyone(people(9999)),
+      ops(99, MAX_CENTS),
+    );
+    const line = e.lines.find((l) => l.kind === "operators");
+    expect(line?.cents).toBe(N * M);
+    expect(Number.isSafeInteger(Number(line?.cents))).toBe(true);
+    expect(e.total).toBe(9999n * M + M + N * M);
+    expect(sumLines(e)).toBe(e.total);
+  });
+
+  it("texts: incomplete combinations, summary suffix, double count (4 variants)", () => {
+    expect(incompleteText(null, true)).toBe("Incompleta: manca il prezzo operatori");
+    expect(incompleteText("main", true)).toBe(
+      "Incompleta: mancano il prezzo a persona e il prezzo operatori",
+    );
+    expect(incompleteText("party", true)).toBe(
+      "Incompleta: mancano il prezzo party e il prezzo operatori",
+    );
+    expect(incompleteText("both", true)).toBe(
+      "Incompleta: mancano il prezzo a persona, il prezzo party e il prezzo operatori",
+    );
+    expect(incompleteText("both")).toBe(
+      "Incompleta: mancano il prezzo a persona e il prezzo party",
+    );
+    expect(incompleteText("main")).toBe("Incompleta: manca il prezzo a persona");
+    const hc = hcParty(people(92), people(30));
+    expect(forPeopleText(hc, 5)).toBe("per 92 persone + 30 solo al party · 5 operatori");
+    expect(forPeopleText(hc, 1)).toBe("per 92 persone + 30 solo al party · 1 operatore");
+    expect(forPeopleText(hc, 0)).toBe(forPeopleText(hc));
+    expect(forPeopleText(people(92), 5)).toBe("per 92 persone · 5 operatori");
+    expect(doubleCountText(5, 0)).toBe(
+      "Hai 5 operatori. Se un costo a quantità li conta già, non contarli due volte.",
+    );
+    expect(doubleCountText(1, 0)).toBe(
+      "Hai 1 operatore. Se un costo a quantità lo conta già, non contarlo due volte.",
+    );
+    expect(doubleCountText(0, 30)).toBe(
+      "Hai 30 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.",
+    );
+    expect(doubleCountText(0, 1)).toBe(
+      "Hai 1 persona solo al party. Se un costo a quantità la conta già, non contarla due volte.",
+    );
+    expect(doubleCountText(5, 30)).toBe(
+      "Hai 30 persone solo al party e 5 operatori. Se un costo a quantità li conta già, non contarli due volte.",
+    );
+    expect(doubleCountText(0, 0)).toBeNull();
   });
 });

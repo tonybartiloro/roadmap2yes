@@ -33,6 +33,7 @@ export {
   loadLinkedLocations,
   loadLiveCategories,
   LocationCostsLoadError,
+  probeOperatorsReady,
   probePartyReady,
   type Db,
 } from "./reads";
@@ -205,6 +206,17 @@ export async function bringToBudget(
         };
       }
     }
+    // Same for the operator price: its own read, only with `operatorsReady`.
+    let operatorPriceCents: number | null = null;
+    if (context.operatorsReady) {
+      const op = await db
+        .from("decision_options")
+        .select("operator_price_cents")
+        .eq("id", input.optionId)
+        .maybeSingle();
+      if (op.error) return bringFailure(op.error);
+      operatorPriceCents = op.data?.operator_price_cents ?? null;
+    }
     const est = computeEstimate(
       {
         adultCents: option.data.price_adult_cents,
@@ -214,6 +226,7 @@ export async function bringToBudget(
       costItemsFromJson(option.data.cost_items),
       context,
       partyPrices,
+      operatorPriceCents,
     );
     const allowed = canBring(est, context.writesReady);
     if (!allowed.ok) return fail(allowed.reason, BRING_BLOCK_TEXT[allowed.reason]);

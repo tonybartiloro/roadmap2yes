@@ -146,6 +146,7 @@ export function perCandidate(
       const sortable: Estimate = {
         state: rankState,
         missing: null,
+        missingOperators: false,
         total: total ?? 0n,
         withExtras: null,
         lines: [],

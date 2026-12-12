@@ -1,5 +1,10 @@
 import type { CostItem, PartyPrices, PerPersonPrices } from "@/domain/location-costs";
-import type { BudgetLink, EstimateContext, LiveCategory } from "@/features/location-costs/types";
+import type {
+  BudgetLink,
+  EstimateContext,
+  LiveCategory,
+  OperatorsSummaryData,
+} from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
 /**
@@ -46,6 +51,8 @@ export interface OptionView {
    * Absent = all `null`.
    */
   partyPricePerPerson?: PartyPrices;
+  /** The per-operator price (cents); `null`/absent = not filled in (or below `operatorsReady`). */
+  operatorPriceCents?: number | null;
   /**
    * The other costs. On the old schema (`writesReady = false`) a stored `cost_cents` shows up here
    * as one virtual one-off "Costo indicativo" with the same total (BR7), read-only.
@@ -105,6 +112,8 @@ export interface LocationCostsView {
   categories: LiveCategory[];
   /** Who set the number of people last ("Cambiato da {nome}", D3); `null` = nobody or unknown. */
   estimateWriterName?: string | null;
+  /** The counted operators for "· 5 operatori"; absent = none (below `operatorsReady` or 0). Only with N > 0. */
+  operators?: OperatorsSummaryData;
 }
 
 export interface DecisionDetailView {
@@ -176,6 +185,8 @@ export interface OptionInput {
   pricePerPerson: PerPersonPrices;
   /** Omitted = the party price columns are left alone (dates, other callers); sent only with `partyReady`. */
   partyPricePerPerson?: PartyPrices;
+  /** Omitted = the column is left alone (old client, dates); sent only with `operatorsReady`. `null` clears it. */
+  operatorPriceCents?: number | null;
   costItems: CostItem[];
 }
 
