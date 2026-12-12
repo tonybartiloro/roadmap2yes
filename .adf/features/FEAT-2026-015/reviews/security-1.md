@@ -4,7 +4,8 @@ Reviewer: adf:reviewer. Scope: migration `20261212100000_operators.sql`, pgTAP `
 `qa_operators_security.test.sql`, server code `operators-data.ts`, `actions.ts`, `schemas.ts`, `budget/costi/page.tsx`.
 Read-only review; no test run.
 
-**Verdict: approved with 1 should-fix (process) and 4 low/info notes. No blocking finding.**
+**Round 1 verdict: approved with 1 should-fix (process) and 5 low/info notes. No blocking finding.
+Round 2 verdict: approved, all SEC closed (see the end of the file).**
 
 ## What was verified (no finding)
 
@@ -34,20 +35,27 @@ Read-only review; no test run.
 
 ## Findings
 
-| ID | Sev | Where | Finding and fix | Owner |
-|---|---|---|---|---|
-| SEC-1 | Should (Medium, process) | `docs/adr/` (no 0007); migration header l.22-24 | The ADR `0007-operatori-conteggio-fra-aree.md` is planned in F3 (plan.md) but does not exist yet. The decision "a `budget` aggregate is readable with `decisions/read` through a DEFINER integer" must be recorded before release, with the accepted exposure (one integer, own wedding, no names) and the rule "no other budget-derived number crosses areas". Fix: draft and accept the ADR in this feature, before the PR. | architect / coordinator |
-| SEC-2 | Low | `qa_operators_security.test.sql:251-281` | The RPC matrix covers roles, cross-wedding and rollback but not hostile jsonb: extra keys in `p_cost` (`id`, `version`, `deleted_at`, `created_by`) must be ignored; a null element in `p_roles`; `included` not a boolean (22P02). The code is correct today; the test would catch a future `jsonb_populate_record` refactor. Fix: add 3 assertions (cost created with default version 1, `deleted_at` null, `created_by` = caller; null role refused, nothing left). | T1 / QA |
-| SEC-3 | Low | `operators-data.ts:184-186` | After the RPC commits, the follow-up `select id, version` can fail (network, 42501 on read race); the action then returns an error although the cost and its operators exist, and a retry duplicates the cost. Fix: map this failure to success with the id from `created.data` and version 1 (a new cost is always version 1), or have the RPC return `(id, version)`. | T4 |
-| SEC-4 | Info | migration header l.7-10 | The 99 limit counts only LIVE operators of LIVE costs, so a writer can cycle create / delete (or add / soft-delete) and grow deleted rows without bound; each insert also writes an audit row. Same property as `other_costs` and the whole soft-delete model, writer is a member of the wedding, free-tier size only. Accept; add one sentence to the limit rule/ADR that 99 is a consistency cap, not a storage quota. | T1 (comment) |
-| SEC-5 | Info | migration l.19 (audit), role field | The role is free text and goes into the append-only `audit_log`; a user may type a person name ("Marco"), which an erasure request could not remove from the log. D10 already decided "role only"; same trade-off as cost names. Mitigation: the sheet's hint/placeholder should say "ruolo, non il nome". Check in T5 review. | T5 |
-| SEC-6 | Info | `operators-data.ts:34,86`; `page.tsx:41` | `weddings.select id limit 1` has no `order by`, while `current_wedding_id()` orders by `created_at`. With R1 (one wedding per user) they agree; if a second membership ever exists, the actions and the count could point at different weddings. Existing pattern (`data.ts:92`, `reads.ts:203`), not introduced here; no change now, note for the multi-wedding feature. | none |
+| ID | Sev | Where | Finding and fix | Owner | Status |
+|---|---|---|---|---|---|
+| SEC-1 | Should (Medium, process) | `docs/adr/` (no 0007); migration header l.22-24 | The ADR `0007-operatori-conteggio-fra-aree.md` is planned in F3 but did not exist. The decision "a `budget` aggregate is readable with `decisions/read` through a DEFINER integer" must be recorded before release, with the accepted exposure (one integer, own wedding, no names) and the rule "no other budget-derived number crosses areas". Fix: draft and accept the ADR before the PR. | architect / coordinator | closed (R2) |
+| SEC-2 | Low | `qa_operators_security.test.sql:251-281` | The RPC matrix had no hostile jsonb case: extra keys in `p_cost` (`id`, `version`, `deleted_at`, `created_by`) must be ignored; a null element in `p_roles`; `included` not a boolean (22P02). Fix: add the assertions. | T1 / QA | closed (R2) |
+| SEC-3 | Low | `operators-data.ts:184-186` | After the RPC commits, the follow-up `select id, version` could fail and the action would return an error although the cost exists; a retry duplicates it. Fix: return the id from `created.data` with version 1. | T4 | closed (R2) |
+| SEC-4 | Info | migration header l.7-10 | The 99 limit is a consistency cap, not a storage quota (create/delete cycles grow soft-deleted rows; each insert writes an audit row). Same as `other_costs`. Accept and document. | T1 (comment) | closed (R2) |
+| SEC-5 | Info | migration l.19 (audit), role field | Free-text role goes into the append-only `audit_log`; a user may type a person name. D10 "role only", same trade-off as cost names. Mitigation: hint "ruolo, non il nome". | T5 | closed (R2) |
+| SEC-6 | Info | `operators-data.ts:34,86`; `page.tsx:41` | `weddings.select id limit 1` has no `order by`, while `current_wedding_id()` orders by `created_at`. Equal with one wedding per user (R1); existing pattern, note for a multi-wedding feature. | none | accepted, no action |
 
 ## Risposte T1
 - SEC-2: fixed in `operators.test.sql` (not in QA's file): extra keys `id`, `version`, `deleted_at`, `created_by` are ignored (own id, version 1, live, `created_by` = caller), a null role element gives 23502 with nothing left, a non-boolean `included` gives 22P02 with nothing left.
 - SEC-4: sentence added to the migration header: 99 is a consistency cap, not a storage quota.
 
-No blocking item. Re-review only SEC-1 (document) and SEC-3 (small code change) if the coordinator wants them closed in S1.
-
 ## Risposte T4
 - SEC-3: fixed. `createCostWithOperators` returns `{ id: created.data, version: 1 }` right after the RPC succeeds; no follow-up read, so no retry duplicate.
+
+## Round 2 (reviewer)
+
+Read diff 8cb9f89..HEAD (supabase, other-costs, ADR). All SEC closed, no new finding.
+- SEC-1: ADR-0007 states the DEFINER integer, the accepted exposure, the "no other cross-area number without an ADR" rule and the compliance tests. Its status is `proposed`: the developer sets it to accepted at the PR.
+- SEC-2: `operators.test.sql` covers ignored extra keys (own id, version 1, live, created_by the caller), null role (23502), non-boolean `included` (22P02), each with rollback checks.
+- SEC-3: result `{id, version: 1}` returned with no follow-up read; the new `create` context maps 23503 to `category_deleted`, never the foreign-supplier text.
+- SEC-4/SEC-5: recorded in the migration header and ADR points 5-6; the hint "Il ruolo, non il nome della persona." is cited in the ADR (T5 UI not re-read in this round). SEC-6 stays info.
+- New in round 2 and checked: `seq bigint generated always as identity` is outside the insert/update grants and a test asserts 428C9 on write; only the index changed. Info: it is a global counter, so its gaps show total insert volume across weddings (negligible; never expose `seq` in an API response).

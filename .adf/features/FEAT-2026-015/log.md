@@ -22,3 +22,7 @@
 
 ## Gate A (roadmap) e Gate B — 2026-12-12
 - Sviluppatore: D3, D11-D13, D15 ok; D14 cambiata (sezione Operatori subito anche su un costo nuovo, salvata col primo "Salva" → RPC `create_other_cost_with_operators`, atomica). Due step, un solo rilascio. Brief approvato, plan approvato (Change log D14).
+
+## F3 step S1 — 2026-12-12
+- T1 eddaee8 (+oracoli, seq per l'ordine, casi jsonb ostili), T2 77055c9, T3 e402174, T4 76d1cc5 (+ordine per seq, niente doppione dopo la creazione, 23503→category_deleted), T5 d71f4f7 + 8cb9f89 (canWrite) + dc804a6, QA 8d92276 (matrice di sicurezza 167, accettazione 8). ADR-0007 5c4bf53 (proposed).
+- code-1 approvata al round 2 (REV-1..5 chiuse, REV-6 → S2); security-1 approvata al round 2 (SEC-1..5 chiuse, SEC-6 accettata). Coordinatore: dopo la creazione il foglio si chiude con "Costo salvato" (accettato); AC7 riformulata (solo prezzo operatori → chiede il prezzo a persona), da far vedere allo sviluppatore prima del Gate C.
