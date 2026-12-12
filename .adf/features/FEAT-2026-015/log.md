@@ -37,3 +37,4 @@
 ## F5 — 2026-12-12
 - PR #21 (fix CI 9e015d9: operatore finto nel seed di rls-api). Gate C esplicito ("Sì, approvo"); merge squash 1ee5576 dal coordinatore.
 - Migrate prod OK (db push 28s). Deploy dpl_FR5auwq5QaVmqUeoh9CHZmpumayh READY; rollback dpl_3tY7eUTHvgsTCuFaKt5NhA1Qyj8e. DB: tabella con RLS e 3 policy, seq, colonna operator_price_cents, funzioni DEFINER/INVOKER, 0 righe. Smoke /accesso 200, /favicon.ico 200, nessun 5xx, nessun errore runtime.
+- CI main 48982296130 verde (5 job). Follow-up: 3 test e2e passati solo al secondo tentativo, non di R-14 (anteprima.spec.ts:156 desktop; cross-browser.spec.ts:143 e :271 webkit-smoke).
