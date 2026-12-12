@@ -190,6 +190,20 @@ describe("AC8 ringraziato", () => {
     expect(mocks.thank).toHaveBeenCalledWith({ id: "a", version: 3, thankedOn: null });
   });
 
+  it("AC8 Togli ringraziato subito dopo Cambia data usa la versione appena salvata, non quella della pagina", async () => {
+    mocks.thank.mockResolvedValueOnce(ok(4)).mockResolvedValueOnce(ok(5));
+    // the page data is not refreshed in between (the server revalidation is still on its way)
+    render(<Harness received={[gift("a", { thankedOn: "2027-03-02" })]} />);
+    await userEvent.click(screen.getByRole("button", { name: /Altre azioni/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Cambia data" }));
+    fireEvent.change(screen.getByLabelText("Ringraziato il"), { target: { value: "2027-03-05" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: /Altre azioni/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Togli ringraziato" }));
+    expect(mocks.thank).toHaveBeenLastCalledWith({ id: "a", version: 4, thankedOn: null });
+  });
+
   it("AC8 Cambia data: errore sul campo se prima del regalo, il dialogo resta", async () => {
     mocks.thank.mockResolvedValue({
       ok: false,
