@@ -36,8 +36,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('notification_log', 'service', '{}', '{}', '{}', false),
   ('decisions', 'wedding', '{}', '{}', '{question}', false),
   ('decision_options', 'wedding', '{}',
-    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
-    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
+    '{comune,cons,cost_cents,cost_items,decision_id,link,notes,operator_price_cents,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title,wedding_id}',
+    '{comune,cons,cost_cents,cost_items,cost_items_writer,deleted_at,link,notes,operator_price_cents,party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents,price_child_cents,price_infant_cents,pros,title}', false),
   ('date_scenarios', 'wedding', '{}',
     '{date_from,date_to,kind,location_option_id,option_id,wedding_id}',
     '{date_from,date_to,kind,location_option_id}', false),
@@ -88,6 +88,9 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('other_costs', 'wedding', '{}', '{amount_cents,category_id,child_amount_cents,included,kind,name,quantity,wedding_id}',
     '{amount_cents,category_id,child_amount_cents,deleted_at,included,kind,name,quantity}', false);
+-- FEAT-2026-015: operators of the estimated costs (area budget); column grants, NO delete, only the role is editable.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('other_cost_operators', 'wedding', '{}', '{other_cost_id,role,wedding_id}', '{deleted_at,role}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -114,6 +117,7 @@ insert into qa_functions (name, klass) values
   ('rsvp_set_response', 'user'), ('rsvp_mark_presence', 'user'), ('rsvp_restore_responses', 'user'),  -- FEAT-2026-005
   ('rsvp_set_deadline', 'user'), ('rsvp_dismiss_date_notice', 'user'),
   ('location_estimate_counts', 'user'),  -- FEAT-2026-006 (counts only, null without guests/read)
+  ('location_operator_count', 'user'), ('create_other_cost_with_operators', 'user'),  -- FEAT-2026-015
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),
