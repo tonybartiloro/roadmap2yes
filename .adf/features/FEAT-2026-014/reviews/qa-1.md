@@ -25,5 +25,20 @@ Not covered by e2e (by plan): maskable safe zone and tab legibility (T12 visual)
 ### Findings
 None.
 
-### Not run
-S2 cases (logged header, /email/disattiva, RSVP logo, axe under the header): code not landed.
+### Not run in S1
+S2 cases: code had not landed yet (see below).
+
+## Step S2 (T6-T9b), run 2026-12-12, local, port 3312, after `npm run build`
+
+| Run | Result |
+|---|---|
+| `brand` + `a11y` `--grep "\[S2\]"`, mobile + desktop | 13 passed, 3 skipped by design (320 px cases only in mobile, desktop case only in desktop) |
+| `rsvp.public -g "only what AC3 allows"`, mobile + desktop | 2/2 passed |
+| `brand` "email [S2]" (partner invitation in Mailpit, Velluto wedding: 1 img, absolute `/brand/email/logo-velluto.png`, `alt="roadmap2yes"`), mobile + desktop | 2/2 passed |
+| Full e2e, projects mobile + desktop | 625 passed, 19 skipped (existing), 1 failed then passed |
+
+### AC coverage after S2
+AC2 (static HTML /email/disattiva), AC3 (10 logged routes at 320 px, desktop alignment), AC4 (RSVP logo before the h1, `--muted-foreground`), AC5 (invitation email, theme file, alt), AC6 (logged header in Velluto light/dark) are all covered by passing tests. The 429 page is covered by unit tests and `tests/acceptance/rsvp.test.ts:371`.
+
+### Findings
+- QA-8 (low, flaky): `invitati.mobile.spec.ts:299` ("delete a person ...") failed once in the full run (9 workers): axe `color-contrast` on `li[data-index="1"] > div[data-content] > div[data-title]` with the sheet open (line 365). Re-run alone, 5/5 passed. The node is a list row behind the sheet, not the header or the logo; probably a sheet fade-in still running under load. Not caused by this feature as far as seen, but not proven (not run on `main`). A flaky test is a bug: the developer who owns Invitati should wait for animations to end before axe there (`getAnimations().length === 0`, as `a11y.spec.ts` does).

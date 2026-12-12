@@ -19,7 +19,9 @@ import type { Locator, Page } from "@playwright/test";
 import { axeFindings, describeFindings } from "./support/axe";
 import { loginAs } from "./support/auth";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { waitForMessage } from "./support/mailbox";
 import { seedWedding } from "./support/seed";
+import { uniqueEmail } from "../tests/support/supabase";
 
 const NAME = "roadmap2yes";
 const THEME = "velluto"; // not the default (giardino)
@@ -201,6 +203,32 @@ test.describe("static HTML [S2]", () => {
       if (findings.length) failures.push(`${scheme}\n${describeFindings(findings)}`);
     }
     expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+});
+
+test.describe("email [S2]", () => {
+  test("the partner invitation carries one logo img with an absolute URL for the wedding theme and the alt (AC5)", async ({
+    page,
+  }) => {
+    const w = await seedWedding({ withPartnerB: false });
+    const saved = await serviceClient()
+      .from("weddings")
+      .update({ theme_id: THEME })
+      .eq("id", w.weddingId);
+    expect(saved.error).toBeNull();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    const to = uniqueEmail("invitee");
+    await page.goto("/altro/invito");
+    const form = page.getByTestId("invite-by-email-form");
+    await form.locator("#invite-email").fill(to);
+    await form.locator("#invite-first-name").fill("Giulia");
+    await form.getByRole("button", { name: "Manda l'invito" }).click();
+    await expect(page.getByTestId("partner-state-badge")).toHaveText("In attesa");
+    const mail = await waitForMessage(to);
+    const imgs = [...mail.HTML.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toMatch(/src="https?:\/\/[^"]+\/brand\/email\/logo-velluto\.png"/);
+    expect(imgs[0]).toContain('alt="roadmap2yes"');
   });
 });
 
