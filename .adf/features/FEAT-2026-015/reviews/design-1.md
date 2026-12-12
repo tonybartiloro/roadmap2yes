@@ -4,7 +4,18 @@ Contro `design.md` v2. Browser integrato, dev server su 3302, utente finto local
 
 Verdetto: **passa con riserve** (1 bloccante, 4 should, 3 info). Nessuna regressione su totali; i conti tornano (120 x 90 + 3 x 35 = 10.905; con 60 di costo fisso 10.965).
 
-## Findings
+## Round 2 (fix c500013, bf692b9, 0a47111)
+Ricontrollo a 320 px e desktop, chiaro e scuro. **Tutti chiusi**, nessun finding riaperto.
+- V1 chiuso: "Operatore eliminato: DJ. [Annulla]" in linea nella sezione, cliccabile; il DJ torna. Anche a 320 px scuro.
+- V2 chiuso: Scelte mostra "Foto Bianchi: Fotografo, Aiuto fotografo, DJ e altri 6" (card compatta, 444 px a 320 px, nessuno scorrimento orizzontale).
+- V3 chiuso: il riepilogo sta sotto la riga "per 120 persone · 9 operatori" dentro "Costi a confronto". Con UNA sola location con prezzo "Costi a confronto" è chiuso (si apre da 2), ma "per 120 persone · 9 operatori" resta visibile senza aprire nulla nella scheda della location; **elenco per fornitore e link stanno solo dentro il box chiuso**: accettato (info).
+- V4 chiuso: bottoni disattivati durante il salvataggio, doppio clic e Invio ripetuto a 50-60 ms danno un solo operatore. Residuo info: tre attivazioni nello stesso istante (script) hanno creato 3 duplicati; non raggiungibile da una persona, si può chiudere con un guard su ref.
+- V5 chiuso: "Nessun operatore." sparisce quando si apre il campo Ruolo.
+- V6 chiuso: posizione di "Altri costi" identica (471,5 px) con prezzo vuoto, scritto e vuoto di nuovo a 320 px.
+- V7 chiuso solo da codice (`model.ts:900`, "Gratis" con 0): non c'era una seconda opzione per Confronta 2, non visto a schermo.
+Pulizia: costo, opzioni e dati finti eliminati dall'interfaccia (gli operatori restano come righe eliminate); utente finto locale e relativo matrimonio restano; server fermato, viewport ripristinato.
+
+## Findings (round 1)
 | # | Gravità | Owner | Cosa | Proposta |
 |---|---|---|---|---|
 | DES-V1 | **bloccante** | T5 | Nel foglio del fornitore il toast "Operatore eliminato." con "Annulla" **non è cliccabile**: il toast sta sotto il dialogo modale (`body` con `pointer-events: none`, toast `none`). Click reale su "Annulla": nessun effetto, l'operatore non torna (AC2: "elimina con Annulla"). Il toast copre anche "Annulla" e "Elimina" del foglio per qualche secondo. | Rendere il toast cliccabile sopra il dialogo (`pointer-events: auto` sul toaster o toaster nel portale del dialogo) oppure offrire un "Annulla" in linea nella sezione ("Operatore eliminato. [Annulla]"); non coprire i bottoni del foglio. |
@@ -32,3 +43,8 @@ Verdetto: **passa con riserve** (1 bloccante, 4 should, 3 info). Nessuna regress
 - DES-V1: corretto. In un costo salvato l'eliminazione non usa più il toast: nella sezione compare "Operatore eliminato: {ruolo}." con il bottone "Annulla" (44 px, `role="status"`, annunciato). Sparisce dopo 8 secondi (più del toast, perché si raggiunge anche da tastiera) o alla prossima azione; un rifiuto mostra l'errore in `role="alert"`. In bozza (costo nuovo) nessun annullamento, come da design. Test: Annulla in linea, scadenza e azione successiva, rifiuto.
 - DES-V4: corretto. Con un salvataggio in corso Modifica, Elimina, Aggiungi e "Annulla" sono disattivati e Invio non salva due volte (guardia su `busy` in aggiunta, modifica, eliminazione e ripristino). Test: due Invio, una sola chiamata.
 - DES-V5: corretto. "Nessun operatore." sparisce mentre il campo "Ruolo" è aperto. Test.
+
+## Risposte T8
+- DES-V2: corretto. Il riepilogo mostra per fornitore i primi 3 ruoli e "e altri N" (`rolesShownText`, la stessa regola della riga del costo), e i primi 5 fornitori poi "e altri N fornitori". Test con 99 ruoli e 7 fornitori.
+- DES-V3: spostato. Non è più una card: la lista per fornitore e il link "Modifica nei Costi stimati" stanno sotto la riga "per 92 persone · 5 operatori" dentro "Costi a confronto" (solo con `budget/read`; senza, resta il numero sulla riga). Nota: vive nel riquadro comprimibile di "Costi a confronto", che si apre da solo con almeno due location con costi; test sulla posizione.
+- DES-V7: corretto. "Confronta 2" mostra "Gratis" per il prezzo operatori 0 (come "Prezzo neonati"), "—" se vuoto; "€ 0" non compare più.
