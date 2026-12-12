@@ -37,11 +37,22 @@ export default async function OtherCostsRoute() {
     .from("wedding_partners")
     .select("user_id, first_name, last_name, label, slot");
   const book = nameBook((partners.data ?? []) as PartnerRow[], ctx.userId);
+  // Only `budget/read`: the operators show as text, with no buttons.
+  const wedding = await db.from("weddings").select("id").limit(1).maybeSingle();
+  const allowed = wedding.data
+    ? await db.rpc("has_permission", {
+        p_wedding_id: wedding.data.id,
+        p_area: "budget",
+        p_action: "write",
+      })
+    : null;
+  const canWrite = allowed?.data === true;
   const updatedBy = page.context?.setting?.updatedBy ?? null;
   return (
     <OtherCostsPage
       snapshot={page}
       partnerName={book.partner}
+      canWrite={canWrite}
       writerName={updatedBy ? book.nameOf(updatedBy) : null}
     />
   );
