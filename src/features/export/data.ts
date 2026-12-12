@@ -311,7 +311,9 @@ export async function gatherGifts(
  * (P5) so an old schema without the table gives `[]` and never breaks the rest (P6). Paged, ordered
  * by a unique key; any other failure is an `ExportLoadError` without cause.
  */
-export async function gatherOtherCosts(db: Db): Promise<Required<Pick<ExportInput, "otherCosts">>> {
+export async function gatherOtherCosts(
+  db: Db,
+): Promise<Required<Pick<ExportInput, "otherCosts">>> {
   // Only "table missing": RLS gives an empty set, never 42501, so a denial here is a real fault
   // that must not silently drop the costs from the only backup.
   const missing = (e: { code?: string }): boolean => !!e.code && NOT_MIGRATED_CODES.has(e.code);
