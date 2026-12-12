@@ -28,3 +28,6 @@
 
 ## Gate A+B — 2026-12-12
 - Sviluppatore: "Sì, confermo". Gate A via roadmap R-12, Gate B approvato (copre commit, push, PR, correzioni CI; repo pubblico). D11: la palette delle email resta Giardino fino a R-16, solo il logo segue il tema. F3 avviata.
+
+## F3 step S1 — 2026-12-12
+- T1 78abaa2, T2 3c52679, T3 91e3db1 (+ e953c8e ICO RGBA: la build falliva; loghi email in `public/brand/email/`; 5d16083 SVG standalone, colori dal catalogo, test), T4 37c8323, T5 9a4bd70 (+ bd453dd riga Info a 320 px, logo 24 px). QA T10 61d3dff/25f30d2. Review code-1: 1 blocking (percorso loghi email) + 3 should, corretti; REV-6 accettato: nomi file come implementati (`icon-512-maskable.png` ecc.), il piano va letto con questi nomi.
