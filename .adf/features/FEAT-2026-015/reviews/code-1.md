@@ -31,6 +31,9 @@ AC2 ✅ (components.test, schemas.test, integration) · AC3 ✅ text/row (order 
 ## Accepted deviation (not a finding)
 After a successful create the sheet closes with "Costo salvato" (design said it switches to edit): coordinator accepted.
 
+## Risposte T1
+- REV-1: fixed in `20261212100000_operators.sql` (edited in place, not released): column `seq bigint generated always as identity`, not granted (insert or update of `seq` gives 428C9); the index is on `(wedding_id, other_cost_id, seq)`. The RPC already inserts in array order, so `order by seq` returns the typed order; pgTAP asserts `Cuoco, Aiuto, Sala`. `database.types.ts` regenerated. T4 must order by `seq` in `loadOperators` and drop the `.sort()` in the integration test.
+
 ## Risposte T5
 - REV-4: fixed. The status is cleared and set again in a `setTimeout 0`, so the same text is announced twice; test added.
 - REV-5: fixed. `ROLE_EMPTY_TEXT` and `ROLE_TOO_LONG_TEXT` live in `src/domain/other-costs/text.ts`; `sheet-form.ts` imports them (T4's `schemas.ts` will import the same).

@@ -493,14 +493,14 @@ isOneToOne: false
                   ]
                 },"other_cost_operators": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"other_cost_id": string,"role": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"other_cost_id": string,"role": string,"seq": number,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id": string,"role": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id": string,"role": string,"seq"?: never,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id"?: string,"role"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"other_cost_id"?: string,"role"?: string,"seq"?: never,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {

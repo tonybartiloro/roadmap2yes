@@ -7,7 +7,7 @@
 -- The independent security matrix is QA's (qa_operators_security.test.sql). All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(114);
+select plan(124);
 
 select * from tests.make_wedding('op1') \gset w1_
 select * from tests.make_wedding('op2') \gset w2_
@@ -339,6 +339,31 @@ select throws_ok(format($$select public.create_other_cost_with_operators(pg_temp
   array['Buono'])$$, :'w1_wedding'::uuid), 'P0001', 'category_deleted', 'P5: a deleted category fails the whole call');
 select is((select count(*)::int from public.other_costs where name like 'Fallito%' and wedding_id = :'w1_wedding'::uuid), 0, 'P5: no cost was left behind');
 select is((select count(*)::int from public.other_cost_operators where role = 'Buono' and wedding_id = :'w1_wedding'::uuid), 0, 'P5: no operator was left behind');
+:su
+-- REV-1: the typed order is kept (same created_at, ordered by seq); seq is not writable
+select tests.login(:'w1_founder'::uuid);
+select is((select array_agg(o.role order by o.seq) from public.other_cost_operators o join public.other_costs c on c.id = o.other_cost_id
+  where c.name = 'Banqueting' and c.wedding_id = :'w1_wedding'::uuid), array['Cuoco', 'Aiuto', 'Sala']::text[],
+  'REV-1: the roles come back in the order they were typed');
+select throws_ok($$update public.other_cost_operators set seq = 1 where id = 'e1000000-0000-4000-8000-000000000001'$$, '428C9', null,
+  'REV-1: seq cannot be updated (generated always)');
+select throws_ok(format($$insert into public.other_cost_operators (wedding_id, other_cost_id, role, seq)
+  values (%L, 'd1000000-0000-4000-8000-00000000000a', 'X', 1)$$, :'w1_wedding'::uuid), '428C9', null, 'REV-1: seq cannot be inserted (generated always)');
+-- SEC-2: hostile jsonb. Extra keys are ignored, a null role is refused, a non-boolean "included" is refused
+select lives_ok(format($$select public.create_other_cost_with_operators(pg_temp.cj(%L, 'c1000000-0000-4000-8000-000000000001', 'Ostile')
+  || jsonb_build_object('id', 'ffffffff-0000-4000-8000-000000000001', 'version', 9, 'deleted_at', now(), 'created_by', %L), array['Uno'])$$,
+  :'w1_wedding'::uuid, :'w2_founder'::uuid), 'SEC-2: extra keys id, version, deleted_at, created_by do not break the call');
+select is((select id::text || ':' || version || ':' || (deleted_at is null) || ':' || (created_by = :'w1_founder'::uuid)
+  from public.other_costs where name = 'Ostile' and wedding_id = :'w1_wedding'::uuid),
+  (select id::text from public.other_costs where name = 'Ostile' and wedding_id = :'w1_wedding'::uuid) || ':1:true:true',
+  'SEC-2: ... and are ignored (own id, version 1, live, created_by the caller)');
+select is((select count(*)::int from public.other_costs where id = 'ffffffff-0000-4000-8000-000000000001'), 0, 'SEC-2: the id of the payload was not used');
+select throws_ok(format($$select public.create_other_cost_with_operators(pg_temp.cj(%L, 'c1000000-0000-4000-8000-000000000001', 'Ruolo nullo'),
+  array['Buono', null])$$, :'w1_wedding'::uuid), '23502', null, 'SEC-2: a null role element is refused');
+select is((select count(*)::int from public.other_costs where name = 'Ruolo nullo' and wedding_id = :'w1_wedding'::uuid), 0, 'SEC-2: ... and everything rolled back');
+select throws_ok(format($$select public.create_other_cost_with_operators(pg_temp.cj(%L, 'c1000000-0000-4000-8000-000000000001', 'Incluso strano')
+  || '{"included": "forse"}'::jsonb, array['Buono'])$$, :'w1_wedding'::uuid), '22P02', null, 'SEC-2: a non-boolean "included" is refused');
+select is((select count(*)::int from public.other_costs where name = 'Incluso strano' and wedding_id = :'w1_wedding'::uuid), 0, 'SEC-2: ... and nothing was created');
 :su
 -- without budget/write
 delete from private.role_permissions where role = 'partner' and area = 'budget' and action = 'write';

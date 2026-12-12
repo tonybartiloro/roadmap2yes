@@ -7,7 +7,8 @@
 -- Limit rule (D11-D12), one sentence for brief, plan, guard and UI: at most 99 operators per wedding. The limit
 -- counts the LIVE operators of LIVE costs, "Solo se lo vuoi" ones included. The database refuses only the INSERT
 -- of a new operator when there are already 99 or more (`too_many_operators`); it never blocks the edit, the
--- delete or the restore of an operator, nor the restore of a cost, even beyond 99.
+-- delete or the restore of an operator, nor the restore of a cost, even beyond 99. 99 is a consistency cap, not
+-- a storage quota: deleted rows are not counted (same soft-delete model as the rest of the schema).
 --
 -- other_cost_operators_guard (BEFORE INSERT OR UPDATE, DEFINER), in this order:
 --   (a) budget/write, else 42501, before any row is read (service role, no auth.uid(), is trusted);
@@ -27,6 +28,8 @@
 
 create table public.other_cost_operators (
   id uuid primary key default gen_random_uuid(),
+  -- typed order (the RPC creates several roles in one transaction, so created_at is the same): never granted
+  seq bigint generated always as identity,
   wedding_id uuid not null references public.weddings (id),
   other_cost_id uuid not null,
   role text not null check (char_length(btrim(role)) between 1 and 60 and char_length(role) <= 60),
@@ -38,7 +41,7 @@ create table public.other_cost_operators (
   updated_by uuid,
   foreign key (other_cost_id, wedding_id) references public.other_costs (id, wedding_id)
 );
-create index other_cost_operators_cost_idx on public.other_cost_operators (wedding_id, other_cost_id, created_at, id)
+create index other_cost_operators_cost_idx on public.other_cost_operators (wedding_id, other_cost_id, seq)
   where deleted_at is null;
 
 -- ---------------------------------------------------------------------------------------------
