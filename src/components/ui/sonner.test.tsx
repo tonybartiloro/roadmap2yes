@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "./sonner";
@@ -45,7 +45,7 @@ describe("Toaster position (DES-V3, R-10)", () => {
   const position = () =>
     document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
 
-  it("sits at the bottom, and moves to the top while a sheet or dialog is open", async () => {
+  it("moves to the top while a sheet or dialog is open, and back down only once no toast is shown", async () => {
     render(<Toaster />);
     act(() => {
       toast("Gruppo aggiunto");
@@ -61,10 +61,19 @@ describe("Toaster position (DES-V3, R-10)", () => {
     });
     expect(position()).toBe("top");
 
+    // the sheet closes while the toast is still shown: it does not jump
     await act(async () => {
       sheet.setAttribute("data-state", "closed");
     });
-    expect(position()).toBe("bottom");
+    expect(position()).toBe("top");
     sheet.remove();
+
+    act(() => toast.dismiss());
+    await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toBeNull());
+    act(() => {
+      toast("Tavolo eliminato");
+    });
+    await screen.findByText("Tavolo eliminato");
+    expect(position()).toBe("bottom");
   });
 });
