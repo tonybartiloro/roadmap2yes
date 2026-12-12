@@ -12,6 +12,7 @@
  *          the person) and recalculates (AC28)
  *  - AC60  a location linked to the previewed date is shown in the banner and in the picker
  */
+import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { addLocation, decisionId, romeDate, seedWedding, type SeededWedding } from "./support/seed";
@@ -54,6 +55,19 @@ async function appliedReference(w: SeededWedding): Promise<string | null> {
     .eq("id", w.weddingId)
     .single();
   return row.data?.applied_reference_date ?? null;
+}
+
+/**
+ * Opens the scenario picker. A click that lands before hydration, or while the desktop popover
+ * replaces the mobile button right after it (`useMediaQuery` is false until then), is lost: the CI
+ * flake of AC60 on a slow runner. Click again only while it is still closed.
+ */
+async function openScenarioPicker(page: Page): Promise<void> {
+  const trigger = page.getByTestId("scenario-picker-trigger");
+  await expect(async () => {
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
+  }).toPass();
 }
 
 async function dueDates(w: SeededWedding): Promise<string> {
@@ -99,13 +113,13 @@ test.describe("preview (AC32)", () => {
     await expect(page.getByTestId("preview-banner")).toBeVisible();
 
     // free switching between scenarios (picker)
-    await page.getByTestId("scenario-picker-trigger").click();
+    await openScenarioPicker(page);
     await page.getByTestId(`scenario-option-${ids.near}`).click(); // the reference: back to the normal view
     await expect(page.getByTestId("preview-banner")).toHaveCount(0);
-    await page.getByTestId("scenario-picker-trigger").click();
+    await openScenarioPicker(page);
     await page.getByTestId(`scenario-option-${ids.far}`).click();
     await expect(page.getByTestId("preview-banner")).toBeVisible();
-    await page.getByTestId("scenario-picker-trigger").click();
+    await openScenarioPicker(page);
     await page.getByTestId(`scenario-option-${ids.period}`).click();
     await expect(page.getByTestId("preview-banner")).toContainText("Anteprima:");
 
@@ -164,7 +178,7 @@ test.describe("preview (AC32)", () => {
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto(`/percorso?anteprima=${ids.far}`);
     await expect(page.getByTestId("preview-banner")).toContainText("Villa Rosa");
-    await page.getByTestId("scenario-picker-trigger").click();
+    await openScenarioPicker(page);
     await expect(
       page.getByTestId(`scenario-option-${ids.far}`).locator("xpath=ancestor::div[1]"),
     ).toContainText("Villa Rosa");
