@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_THEME_ID, getTheme } from "../src/themes/approved";
 import { THEMES } from "../src/themes/catalog";
 import {
+  brandSvg,
   ICO_SIZES,
   LOGO_PNG,
   PWA_ICONS,
@@ -53,14 +55,34 @@ describe("naming and svg", () => {
   it("icon.svg switches colour with the scheme and has no external reference", () => {
     const svg = iconSvg();
     expect(svg).toContain("prefers-color-scheme:dark");
-    expect(svg).toContain("#43573f");
-    expect(svg).toContain("#a9c3a5");
+    const g = getTheme(DEFAULT_THEME_ID);
+    expect(svg).toContain(`color:${g.light.primary}`);
+    expect(svg).toContain(`color:${g.dark.primary}`);
     expect(svg).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
   });
-  it("maskable tile keeps the mark inside the safe circle", () => {
+  it("maskable mark lies inside the 80% safe circle", () => {
     const m = PWA_ICONS.find((i) => i.file.includes("maskable"));
     expect(m?.scale).toBeLessThanOrEqual(0.6);
-    expect(tileSvg(512, 0.6)).toContain('width="307.2"');
+    const size = 512;
+    const svg = tileSvg(size, m?.scale ?? 1);
+    const [, x, y, w] = /<svg x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/.exec(svg) ?? [];
+    const box = Number(w) / 64;
+    const c = size / 2;
+    // Farthest corner of the drawn mark (rings reach x 6.5..57.5, y 4.75..57.5 of 64).
+    const far = Math.max(
+      ...[6.5, 57.5].flatMap((px) =>
+        [4.75, 57.5].map((py) =>
+          Math.hypot(Number(x) + px * box - c, Number(y) + py * box - c),
+        ),
+      ),
+    );
+    expect(far).toBeLessThanOrEqual(0.4 * size);
+  });
+  it("brand SVGs are named and use the Giardino primary", () => {
+    for (const v of ["logo", "mark"] as const) {
+      expect(brandSvg(v)).toContain('role="img"');
+      expect(brandSvg(v)).toContain(getTheme(DEFAULT_THEME_ID).light.primary);
+    }
   });
 });
 
@@ -76,7 +98,11 @@ describe("committed files", () => {
     expect(ico.readUInt16LE(4)).toBe(ICO_SIZES.length);
     ICO_SIZES.forEach((s, i) => {
       expect(ico[6 + 16 * i]).toBe(s);
-      const png = ico.subarray(ico.readUInt32LE(6 + 16 * i + 12));
+      const len = ico.readUInt32LE(6 + 16 * i + 8);
+      const off = ico.readUInt32LE(6 + 16 * i + 12);
+      const png = ico.subarray(off, off + len);
+      expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+      expect(pngSize(png)).toEqual({ width: s, height: s });
       expect(pngColorType(png)).toBe(6);
       expect(png[24]).toBe(8);
     });
@@ -87,6 +113,10 @@ describe("committed files", () => {
       expect(existsSync(join(root, p))).toBe(true);
       expect(pngSize(read(p))).toEqual(LOGO_PNG);
     }
-    expect(existsSync(join(root, "src/app/icon.svg"))).toBe(true);
+  });
+  it("has generated SVGs equal to their generators", () => {
+    expect(read("src/app/icon.svg").toString()).toBe(iconSvg());
+    expect(read("public/brand/logo.svg").toString()).toBe(brandSvg("logo"));
+    expect(read("public/brand/mark.svg").toString()).toBe(brandSvg("mark"));
   });
 });

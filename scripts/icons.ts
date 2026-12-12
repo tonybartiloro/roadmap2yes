@@ -1,11 +1,13 @@
 import { deflateSync } from "node:zlib";
 import { svgString } from "../src/components/brand/svg";
+import { DEFAULT_THEME_ID, getTheme } from "../src/themes/approved";
 
 /** Giardino fixed colours for everything outside the page (design.md, Favicon e icone). */
-export const TILE_BG = "#43573f";
-export const TILE_FG = "#fbf7f0";
-export const MARK_LIGHT = "#43573f";
-export const MARK_DARK = "#a9c3a5";
+const GIARDINO = getTheme(DEFAULT_THEME_ID);
+export const TILE_BG = GIARDINO.light.primary;
+export const TILE_FG = GIARDINO.light.primaryForeground;
+export const MARK_LIGHT = GIARDINO.light.primary;
+export const MARK_DARK = GIARDINO.dark.primary;
 
 export const LOGO_PNG = { width: 280, height: 66 } as const;
 export const ICO_SIZES = [16, 32, 48] as const;
@@ -41,6 +43,11 @@ export function iconSvg(): string {
   const svg = svgString({ variant: "mark", color: "currentColor", decorative: true });
   const style = `<style>svg{color:${MARK_LIGHT}}@media(prefers-color-scheme:dark){svg{color:${MARK_DARK}}}</style>`;
   return svg.replace(/^(<svg[^>]*>)/, `$1${style}`);
+}
+
+/** Standalone `public/brand/{logo,mark}.svg`: named, Giardino primary, no size. */
+export function brandSvg(variant: "logo" | "mark"): string {
+  return svgString({ variant, color: TILE_BG });
 }
 
 /** Email logo: the theme's light primary on transparent. */

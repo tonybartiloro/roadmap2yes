@@ -9,6 +9,7 @@ import {
   LOGO_PNG,
   PWA_ICONS,
   TILE_SCALE,
+  brandSvg,
   buildIco,
   encodeRgbaPng,
   iconSvg,
@@ -39,6 +40,8 @@ try {
   mkdirSync(out("public/brand/email"), { recursive: true });
 
   writeFileSync(out("src/app/icon.svg"), iconSvg());
+  writeFileSync(out("public/brand/logo.svg"), brandSvg("logo"));
+  writeFileSync(out("public/brand/mark.svg"), brandSvg("mark"));
   const ico = [];
   for (const size of ICO_SIZES) {
     // The ICO decoder (Turbopack) requires 8-bit RGBA, but Chromium saves opaque screenshots as
