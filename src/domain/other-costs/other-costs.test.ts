@@ -20,6 +20,19 @@ import {
   perCandidate,
   type Candidate,
   type OtherCost,
+  type OperatorRecord,
+  type OperatorSupplier,
+  canAddOperator,
+  countedBySupplier,
+  countedOperators,
+  limitCount,
+  limitText,
+  operatorStatus,
+  operatorsByCost,
+  operatorsCountText,
+  operatorsRowText,
+  operatorsSummaryText,
+  validateRole,
 } from "./index";
 
 const people = (adults: number, children = 0, infants = 0): People => ({
@@ -434,5 +447,122 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
     expect(costLinkNote("not_counted")).toBe("Il costo collegato non è più contato");
     expect(costLinkNote("stale")).toBeNull();
     expect(costLinkNote("linked")).toBeNull();
+  });
+});
+
+describe("operators (AC2-AC5, D7, D8, D11, D15)", () => {
+  const sup = (id: string, included: boolean, deleted: boolean, name = id): OperatorSupplier => ({
+    id,
+    name,
+    included,
+    deleted,
+  });
+  const op = (id: string, otherCostId: string, deleted = false, role = id): OperatorRecord => ({
+    id,
+    otherCostId,
+    role,
+    deleted,
+  });
+
+  it("table: supplier alive/deleted x counted/optional x operator alive/deleted", () => {
+    const cases: [boolean, boolean, boolean, string, number, number][] = [
+      // included, supplierDeleted, operatorDeleted, status, counted, limit
+      [true, false, false, "counted", 1, 1],
+      [true, false, true, "counted", 0, 0],
+      [false, false, false, "not_counted", 0, 1],
+      [false, false, true, "not_counted", 0, 0],
+      [true, true, false, "hidden", 0, 0],
+      [true, true, true, "hidden", 0, 0],
+      [false, true, false, "hidden", 0, 0],
+      [false, true, true, "hidden", 0, 0],
+    ];
+    for (const [included, sDel, oDel, status, counted, limit] of cases) {
+      const s = [sup("c", included, sDel)];
+      const o = [op("o", "c", oDel)];
+      expect(operatorStatus(sup("c", included, sDel))).toBe(status);
+      expect(countedOperators(s, o)).toBe(counted);
+      expect(limitCount(s, o)).toBe(limit);
+    }
+  });
+
+  it("ignores operators of unknown suppliers and groups the live ones", () => {
+    const s = [sup("a", true, false), sup("b", false, false)];
+    const o = [op("1", "a"), op("2", "b"), op("3", "zzz"), op("4", "a", true), op("5", "a")];
+    expect(countedOperators(s, o)).toBe(2);
+    expect(limitCount(s, o)).toBe(3);
+    const grouped = operatorsByCost(s, o);
+    expect(grouped.get("a")?.map((x) => x.id)).toEqual(["1", "5"]);
+    expect(grouped.get("b")?.map((x) => x.id)).toEqual(["2"]);
+    expect(grouped.has("zzz")).toBe(false);
+  });
+
+  it("limit: 98 allows, 99 blocks, pending roles count, over 99 only blocks adding", () => {
+    expect(canAddOperator(98)).toBe(true);
+    expect(canAddOperator(99)).toBe(false);
+    expect(canAddOperator(101)).toBe(false);
+    expect(canAddOperator(95, 3)).toBe(true);
+    expect(canAddOperator(96, 3)).toBe(false);
+    // a restored supplier can lift live operators over 99: the count is just 101, nothing throws
+    const s = [sup("a", true, false), sup("b", false, false)];
+    const o = [
+      ...Array.from({ length: 60 }, (_, i) => op(`a${i}`, "a")),
+      ...Array.from({ length: 41 }, (_, i) => op(`b${i}`, "b")),
+    ];
+    expect(limitCount(s, o)).toBe(101);
+    expect(countedOperators(s, o)).toBe(60);
+    expect(canAddOperator(limitCount(s, o))).toBe(false);
+    // deleted operators and deleted suppliers free places
+    expect(limitCount([sup("a", true, true), sup("b", false, false)], o)).toBe(41);
+  });
+
+  it("validates the role: trimmed, 1-60", () => {
+    expect(validateRole("  DJ  ")).toEqual({ ok: true, role: "DJ" });
+    expect(validateRole("   ")).toEqual({ ok: false, reason: "empty" });
+    expect(validateRole("a".repeat(60))).toEqual({ ok: true, role: "a".repeat(60) });
+    expect(validateRole(` ${"a".repeat(61)} `)).toEqual({ ok: false, reason: "too_long" });
+  });
+
+  it("row text: singular, plural, first 3 roles, 'e altri N', not counted", () => {
+    expect(operatorsRowText([], true)).toBeNull();
+    expect(operatorsRowText(["DJ"], true)).toBe("Porta 1 operatore: DJ");
+    expect(operatorsRowText(["Fotografo", "Aiuto fotografo"], true)).toBe(
+      "Porta 2 operatori: Fotografo, Aiuto fotografo",
+    );
+    expect(operatorsRowText(["A", "B", "C"], true)).toBe("Porta 3 operatori: A, B, C");
+    expect(operatorsRowText(["A", "B", "C", "D", "E", "F", "G"], true)).toBe(
+      "Porta 7 operatori: A, B, C e altri 4",
+    );
+    expect(operatorsRowText(["DJ"], false)).toBe("Porta 1 operatore: DJ · non contati");
+    expect(operatorsRowText(["A", "B"], false)).toBe("Porta 2 operatori: A, B · non contati");
+  });
+
+  it("texts: count, limit message", () => {
+    expect(operatorsCountText(1)).toBe("1 operatore");
+    expect(operatorsCountText(5)).toBe("5 operatori");
+    expect(limitText(99)).toBe("Hai già 99 operatori: il massimo è 99.");
+    expect(limitText(101)).toBe("Hai già 101 operatori: il massimo è 99.");
+  });
+
+  it("Scelte summary: counted only, grouped by supplier", () => {
+    const s = [
+      sup("a", true, false, "Fotografo"),
+      sup("b", true, false, "DJ"),
+      sup("c", false, false, "Video"),
+      sup("d", true, true, "Fiori"),
+      sup("e", true, false, "Vuoto"),
+    ];
+    const o = [
+      op("1", "a", false, "Fotografo"),
+      op("2", "a", false, "Aiuto fotografo"),
+      op("3", "b", false, "DJ"),
+      op("4", "c", false, "Videomaker"),
+      op("5", "d", false, "Fioraio"),
+      op("6", "e", true, "Gone"),
+    ];
+    const groups = countedBySupplier(s, o);
+    expect(groups.map((g) => g.supplierId)).toEqual(["a", "b"]);
+    expect(operatorsSummaryText(groups)).toBe("Fotografo: Fotografo, Aiuto fotografo · DJ: DJ");
+    expect(operatorsSummaryText([])).toBeNull();
+    expect(countedOperators(s, o)).toBe(3);
   });
 });
