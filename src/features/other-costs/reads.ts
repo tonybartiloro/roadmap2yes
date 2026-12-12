@@ -8,10 +8,12 @@ import {
 import {
   costLine,
   costLinkState,
+  countedBySupplier,
   grandTotal,
   otherCostsTotal,
   type GrandTotal,
   type LocationInput,
+  type SupplierOperators,
 } from "@/domain/other-costs";
 import {
   computeEstimate,
@@ -162,6 +164,41 @@ export async function loadOperators(
   };
 }
 
+/**
+ * The counted operators by supplier for the Scelte summary (AC5): only with `budget/read`, else `null`
+ * (the number alone is shown, from the RPC). Old schema (operators or costs table missing) is `null` too;
+ * any other error is a loading error. Same rules as the count: live suppliers that are included (D7, D8).
+ */
+export async function loadOperatorsBySupplier(
+  db: Db,
+  weddingId: string,
+): Promise<readonly SupplierOperators[] | null> {
+  const allowed = await db.rpc("has_permission", {
+    p_wedding_id: weddingId,
+    p_area: "budget",
+    p_action: "read",
+  });
+  if (allowed.error) throw new OtherCostsLoadError("Costi: permesso", allowed.error);
+  if (allowed.data !== true) return null;
+  const [costs, operators] = await Promise.all([
+    db
+      .from("other_costs")
+      .select("id, name, included")
+      .eq("wedding_id", weddingId)
+      .is("deleted_at", null),
+    loadOperators(db, weddingId),
+  ]);
+  if (costs.error) {
+    if (costs.error.code && TABLE_MISSING.has(costs.error.code)) return null;
+    throw new OtherCostsLoadError("Costi: fornitori", costs.error);
+  }
+  if (!operators.ready) return null;
+  return countedBySupplier(
+    costs.data.map((c) => ({ id: c.id, name: c.name, included: c.included, deleted: false })),
+    operators.operators,
+  );
+}
+
 /** Live items already in a category, oldest first: the anti-duplicates list of the confirmation (PO-2). */
 export async function loadCategoryItems(db: Db, categoryId: string): Promise<CategoryItem[]> {
   const res = await db
@@ -217,7 +254,11 @@ export async function canReadDecisions(db: Db, weddingId: string): Promise<boole
 }
 
 /** Live options of the `location` decision (candidates, chosen, discarded) with the prices the estimate needs. */
-async function loadLocations(db: Db, partyReady: boolean): Promise<LinkedLocation[]> {
+async function loadLocations(
+  db: Db,
+  partyReady: boolean,
+  operatorsReady: boolean,
+): Promise<LinkedLocation[]> {
   const decision = await db.from("decisions").select("id").eq("key", "location").maybeSingle();
   if (decision.error) throw new OtherCostsLoadError("Costi: scelta location", decision.error);
   if (!decision.data) return [];
@@ -241,6 +282,17 @@ async function loadLocations(db: Db, partyReady: boolean): Promise<LinkedLocatio
         .order("created_at")
         .order("id");
   if (rows.error) throw new OtherCostsLoadError("Costi: location", rows.error);
+  // The operator price in a read of its own, only with `operatorsReady` (the old schema has no column).
+  const operatorPrices = new Map<string, number | null>();
+  if (operatorsReady) {
+    const prices = await db
+      .from("decision_options")
+      .select("id, operator_price_cents")
+      .eq("decision_id", decision.data.id)
+      .is("deleted_at", null);
+    if (prices.error) throw new OtherCostsLoadError("Costi: prezzo operatori", prices.error);
+    for (const p of prices.data) operatorPrices.set(p.id, p.operator_price_cents);
+  }
   return rows.data.map((o) => {
     const party = o as Partial<
       Record<
@@ -264,6 +316,7 @@ async function loadLocations(db: Db, partyReady: boolean): Promise<LinkedLocatio
         infantCents: o.price_infant_cents,
       },
       partyPrices,
+      operatorPriceCents: operatorPrices.get(o.id) ?? null,
       costItems: costItemsFromJson(o.cost_items),
     } satisfies LinkedLocation;
   });
@@ -310,7 +363,11 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
   if (!canRead) return { ready: true, ...snapshot };
   try {
     const context = await loadEstimateContext(db, weddingId);
-    const locations = await loadLocations(db, context.partyReady === true);
+    const locations = await loadLocations(
+      db,
+      context.partyReady === true,
+      context.operatorsReady === true,
+    );
     const { people } = resolvePeople(context.setting, context.counts, context.band);
     return { ready: true, ...snapshot, context, headcount: people, locations };
   } catch (e) {
@@ -337,7 +394,13 @@ export function locationInput(page: CostsSnapshot): LocationInput {
   return {
     kind: "chosen",
     name: chosen.title,
-    estimate: computeEstimate(chosen.prices, chosen.costItems, page.context, chosen.partyPrices),
+    estimate: computeEstimate(
+      chosen.prices,
+      chosen.costItems,
+      page.context,
+      chosen.partyPrices,
+      chosen.operatorPriceCents ?? null,
+    ),
   };
 }
 

@@ -481,6 +481,21 @@ describe("history and conflict labels (AC13, AC14)", () => {
     expect(rows[0]!.theirs).toBe("Adulti € 50 · Bambini come gli adulti · Neonati gratis");
     expect(diffFields(OPTION_FIELD_LABELS, mine, mine, formatConflictValue)).toEqual([]);
   });
+
+  it("the operator price has its own label in the conflict table and in the history, no amounts (AC14)", () => {
+    expect(OPTION_FIELD_LABELS["operatorPriceCents"]).toBe("Prezzo operatori");
+    expect(describeEvent(updated(["operator_price"])).detail).toBe("Cambiato: Prezzo operatori");
+    expect(formatConflictValue("operatorPriceCents", 3500)).toBe("€ 35");
+    expect(formatConflictValue("operatorPriceCents", 0)).toBe("€ 0");
+    expect(formatConflictValue("operatorPriceCents", null)).toBe("—");
+    const rows = diffFields(
+      OPTION_FIELD_LABELS,
+      { operatorPriceCents: 0 },
+      { operatorPriceCents: null },
+      formatConflictValue,
+    );
+    expect(rows.map((r) => [r.label, r.theirs])).toEqual([["Prezzo operatori", "—"]]);
+  });
 });
 
 describe("party prices of an option row (AC15)", () => {
@@ -964,6 +979,27 @@ describe("comparisonRows (AC17)", () => {
     expect(old.some((r) => r.label === "Prezzo party")).toBe(false);
     const dates = comparisonRows(base, base, "date", null);
     expect(dates.some((r) => r.label === "Prezzo party")).toBe(false);
+  });
+
+  it("has a 'Prezzo operatori' row: '€ 0' is a price, '—' when empty, hidden below operatorsReady (AC8, AC15)", () => {
+    const priced: OptionView = { ...base, operatorPriceCents: 3500 };
+    const free: OptionView = { ...base, operatorPriceCents: 0 };
+    const rows = comparisonRows(priced, base, "location", null, false, true);
+    expect(rows.find((r) => r.label === "Prezzo operatori")!.cells).toEqual([
+      { kind: "text", text: "€ 35" },
+      { kind: "empty" },
+    ]);
+    const zero = comparisonRows(free, base, "location", null, false, true);
+    expect(zero.find((r) => r.label === "Prezzo operatori")!.cells[0]).toEqual({
+      kind: "text",
+      text: "€ 0",
+    });
+    expect(comparisonRows(priced, base, "location", null, true).map((r) => r.label)).not.toContain(
+      "Prezzo operatori",
+    );
+    expect(
+      comparisonRows(base, base, "date", null, false, true).map((r) => r.label),
+    ).not.toContain("Prezzo operatori");
   });
 
   it("shows the linked location in the date rows (AC60)", () => {

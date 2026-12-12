@@ -63,6 +63,8 @@ export const optionInputSchema = z.object({
       infantCents: cents.nullable(),
     })
     .optional(),
+  // Optional: an old client sends none and the column stays as it is (AC15).
+  operatorPriceCents: cents.nullable().optional(),
   costItems: costItemsSchema,
 });
 

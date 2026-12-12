@@ -21,8 +21,10 @@ import {
   loadBudgetLinks,
   loadEstimateContext,
   loadLiveCategories,
+  probeOperatorsReady,
   probePartyReady,
 } from "@/features/location-costs/data";
+import { loadOperatorsBySupplier } from "@/features/other-costs/reads";
 import type {
   ActionResult,
   DecisionDetailView,
@@ -124,7 +126,11 @@ async function loadLocationCosts(db: Db, weddingId: string): Promise<LocationCos
       loadBudgetLinks(db, weddingId),
       loadLiveCategories(db, weddingId),
     ]);
-    return { context, links, categories };
+    // The summary of the operators (AC5): the number always, the list only with `budget/read`.
+    const count = context.operatorsReady ? (context.operators ?? 0) : 0;
+    if (count === 0) return { context, links, categories };
+    const bySupplier = await loadOperatorsBySupplier(db, weddingId);
+    return { context, links, categories, operators: { count, bySupplier } };
   } catch (error) {
     throw new DecisionsLoadError(
       "Scelte: costi",
@@ -352,7 +358,12 @@ export async function setReference(
  * there); on the old schema they are left out and the costs stay read-only. `cost_cents` is never
  * written any more: the new code ignores it (BR7), the old column stays as it was.
  */
-function optionColumns(input: OptionInput, writesReady: boolean, partyReady = false) {
+function optionColumns(
+  input: OptionInput,
+  writesReady: boolean,
+  partyReady = false,
+  operatorsReady = false,
+) {
   return {
     title: input.title,
     comune: input.comune,
@@ -377,6 +388,10 @@ function optionColumns(input: OptionInput, writesReady: boolean, partyReady = fa
           party_price_infant_cents: input.partyPricePerPerson.infantCents,
         }
       : {}),
+    // The operator price needs the operators probe and a caller that sends it; `null` clears it (0 stays 0).
+    ...(writesReady && operatorsReady && input.operatorPriceCents !== undefined
+      ? { operator_price_cents: input.operatorPriceCents }
+      : {}),
   };
 }
 
@@ -393,21 +408,23 @@ async function costsWritable(
   db: Db,
   decisionType: string | null | undefined,
 ): Promise<
-  | { ok: true; ready: boolean; partyReady: boolean }
+  | { ok: true; ready: boolean; partyReady: boolean; operatorsReady: boolean }
   | { ok: false; error: { code?: string; message: string } }
 > {
-  if (decisionType !== "location") return { ok: true, ready: false, partyReady: false };
+  const off = { ok: true, ready: false, partyReady: false, operatorsReady: false } as const;
+  if (decisionType !== "location") return off;
   const probe = await db.from("location_estimates").select("wedding_id").limit(1);
   if (probe.error) {
-    if (probe.error.code && TABLE_MISSING.has(probe.error.code)) {
-      return { ok: true, ready: false, partyReady: false };
-    }
+    if (probe.error.code && TABLE_MISSING.has(probe.error.code)) return off;
     return { ok: false, error: probe.error };
   }
   // The party columns have their own probe, independent of the guests `m3`.
   const party = await probePartyReady(db);
   if (party.error) return { ok: false, error: party.error };
-  return { ok: true, ready: true, partyReady: party.ready };
+  // And the operator price (FEAT-2026-015): only "function missing" means the old schema.
+  const operators = await probeOperatorsReady(db);
+  if (operators.error) return { ok: false, error: operators.error };
+  return { ok: true, ready: true, partyReady: party.ready, operatorsReady: operators.ready };
 }
 
 /**
@@ -447,7 +464,12 @@ export async function addOption(
     .insert({
       wedding_id: weddingId,
       decision_id: input.decisionId,
-      ...optionColumns({ ...input.option, title }, writable.ready, writable.partyReady),
+      ...optionColumns(
+        { ...input.option, title },
+        writable.ready,
+        writable.partyReady,
+        writable.operatorsReady,
+      ),
     })
     .select("id")
     .single();
@@ -492,6 +514,7 @@ function optionFields(
   row: Tables<"decision_options">,
   writesReady: boolean,
   partyReady: boolean,
+  operatorsReady: boolean,
 ): Record<string, unknown> {
   return {
     title: row.title,
@@ -503,6 +526,8 @@ function optionFields(
     pricePerPerson: optionPrices(row),
     // Below `partyReady` the key is absent, so the dialog has no party row to compare.
     ...(partyReady ? { partyPricePerPerson: optionPartyPrices(row) } : {}),
+    // Same for the operator price: no key below `operatorsReady`, no row in the dialog.
+    ...(operatorsReady ? { operatorPriceCents: row.operator_price_cents ?? null } : {}),
     costItems: optionCostItems(row, writesReady),
     version: row.version,
   };
@@ -555,7 +580,7 @@ export async function updateOption(
     const writable = await costsWritable(db, owner.data?.decisions?.type);
     if (!writable.ok) return failure(writable.error);
     const result = await versionedUpdate(db, "decision_options", input.optionId, input.version, {
-      ...optionColumns(input.option, writable.ready, writable.partyReady),
+      ...optionColumns(input.option, writable.ready, writable.partyReady, writable.operatorsReady),
       // Handshake: only when the form saw a per_unit cost; the trigger stores 1 again.
       // `unitCostsSeen` is client-supplied: it protects against stale/old clients, it is not an authorisation.
       ...(writable.ready && input.unitCostsSeen ? { cost_items_writer: 2 } : {}),
@@ -563,7 +588,9 @@ export async function updateOption(
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     return conflictResult(
       db,
-      result.current ? optionFields(result.current, writable.ready, writable.partyReady) : null,
+      result.current
+        ? optionFields(result.current, writable.ready, writable.partyReady, writable.operatorsReady)
+        : null,
       result.changedBy,
       result.changedAt,
       userId,

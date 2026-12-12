@@ -45,11 +45,20 @@ export interface CostsFormState {
   partyAdult?: string;
   partyChild?: string;
   partyInfant?: string;
+  /** The per-operator price, same text rules as the other prices (0 ≠ empty); absent = "". */
+  operator?: string;
   rows: CostRowForm[];
 }
 
 export type RowField = "name" | "kind" | "amount" | "childAmount" | "quantity";
-export type PriceField = "adult" | "child" | "infant" | "partyAdult" | "partyChild" | "partyInfant";
+export type PriceField =
+  | "adult"
+  | "child"
+  | "infant"
+  | "partyAdult"
+  | "partyChild"
+  | "partyInfant"
+  | "operator";
 
 export interface CostsErrors {
   prices: Partial<Record<PriceField, string>>;
@@ -65,6 +74,7 @@ export const EMPTY_COSTS: CostsFormState = {
   partyAdult: "",
   partyChild: "",
   partyInfant: "",
+  operator: "",
   rows: [],
 };
 
@@ -74,8 +84,10 @@ export function costsToFormState(
   prices: PerPersonPrices,
   items: readonly CostItem[],
   partyPrices: PartyPrices = NO_PARTY_PRICES,
+  operatorPriceCents: number | null = null,
 ): CostsFormState {
   return {
+    operator: centsText(operatorPriceCents),
     adult: centsText(prices.adultCents),
     child: centsText(prices.childCents),
     infant: centsText(prices.infantCents),
@@ -160,7 +172,13 @@ function cents(text: string): number | null | undefined {
 }
 
 export type CostsParse =
-  | { ok: true; prices: PerPersonPrices; partyPrices: PartyPrices; items: CostItem[] }
+  | {
+      ok: true;
+      prices: PerPersonPrices;
+      partyPrices: PartyPrices;
+      operatorPriceCents: number | null;
+      items: CostItem[];
+    }
   | { ok: false; errors: CostsErrors };
 
 /** Mirrors the DB checks (`validateCostItems`) so each problem shows next to its field. */
@@ -184,6 +202,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
     childCents: price("partyChild"),
     infantCents: price("partyInfant"),
   };
+  const operatorPriceCents = price("operator");
 
   const items: CostItem[] = [];
   for (const row of state.rows) {
@@ -229,7 +248,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
   if (!checked.ok) {
     return { ok: false, errors: { ...errors, general: "Controlla i costi: uno non è valido." } };
   }
-  return { ok: true, prices, partyPrices, items: checked.items };
+  return { ok: true, prices, partyPrices, operatorPriceCents, items: checked.items };
 }
 
 /**
@@ -239,6 +258,7 @@ export function parseCosts(state: CostsFormState): CostsParse {
 export function lenientCosts(state: CostsFormState): {
   prices: PerPersonPrices;
   partyPrices: PartyPrices;
+  operatorPriceCents: number | null;
   items: CostItem[];
 } {
   const value = (text: string): number | null => cents(text) ?? null;
@@ -270,6 +290,7 @@ export function lenientCosts(state: CostsFormState): {
       childCents: value(state.partyChild ?? ""),
       infantCents: value(state.partyInfant ?? ""),
     },
+    operatorPriceCents: value(state.operator ?? ""),
     items,
   };
 }
@@ -278,8 +299,12 @@ export function lenientCosts(state: CostsFormState): {
  * The live announcement, same content as the visible summary: the total with the people it is for
  * and the extras, or the state text when there is no total (no_people, unavailable, incomplete).
  */
-export function liveTotalText(est: Estimate, people: Headcount | People | null): string {
-  const forPeople = people ? forPeopleText(people) : null;
+export function liveTotalText(
+  est: Estimate,
+  people: Headcount | People | null,
+  operators = 0,
+): string {
+  const forPeople = people ? forPeopleText(people, operators) : null;
   const extras = withExtrasText(est);
   switch (est.state) {
     case "empty":
@@ -287,7 +312,7 @@ export function liveTotalText(est: Estimate, people: Headcount | People | null):
     case "unavailable":
       return "Numero non disponibile";
     case "incomplete":
-      return [incompleteText(est.missing), forPeople ?? "Numero non disponibile"].join(", ");
+      return [incompleteText(est.missing, est.missingOperators), forPeople ?? "Numero non disponibile"].join(", ");
     default: {
       const total = hasTotal(est) ? totalText(est) : null;
       const first =
