@@ -56,6 +56,7 @@ function option(
     deleted_by: null,
     link: null,
     notes: null,
+    operator_price_cents: null,
     party_price_adult_cents: null,
     party_price_child_cents: null,
     party_price_infant_cents: null,

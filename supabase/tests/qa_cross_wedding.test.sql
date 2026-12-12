@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(457);  -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(473);  -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -79,6 +79,10 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('other_costs', 'wedding_id', 'wedding_id', true, 'name', false,
     $q$insert into public.other_costs (wedding_id, category_id, name, kind, amount_cents) values (%1$L, %2$L, 'Extra', 'one_off', 100)$q$, 'category');
+-- FEAT-2026-015: operators of the estimated costs (area budget; no delete; hang from the wedding's cost)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('other_cost_operators', 'wedding_id', 'wedding_id', true, 'role', false,
+    $q$insert into public.other_cost_operators (wedding_id, other_cost_id, role) values (%1$L, %2$L, 'Extra')$q$, 'cost');
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -149,6 +153,8 @@ begin
     select p_wedding, id, 'Zio Prova', 5000, current_date from public.gift_items where wedding_id = p_wedding;
   insert into public.other_costs (wedding_id, category_id, name, kind, amount_cents)
     select p_wedding, id, 'Fiori', 'one_off', 50000 from public.budget_categories where wedding_id = p_wedding;
+  insert into public.other_cost_operators (wedding_id, other_cost_id, role)
+    select p_wedding, id, 'Fotografo' from public.other_costs where wedding_id = p_wedding;
   insert into public.notification_log (wedding_id, user_id, kind, batch_key, status, sent_at, claimed_at)
     values (p_wedding, p_founder, 'reminder', 'qx-' || p_wedding, 'sent', now(), now());
   insert into qx_ids
@@ -159,6 +165,7 @@ begin
     union all select p_wedding, 'item', id from public.budget_items where wedding_id = p_wedding
     union all select p_wedding, 'group', id from public.guest_groups where wedding_id = p_wedding
     union all select p_wedding, 'gift_fund', id from public.gift_items where wedding_id = p_wedding
+    union all select p_wedding, 'cost', id from public.other_costs where wedding_id = p_wedding
     union all select p_wedding, 'task', id from public.tasks where wedding_id = p_wedding limit 100;
 end;
 $$;
