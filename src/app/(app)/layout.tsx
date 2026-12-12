@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AppHeader } from "@/components/AppHeader";
 import { AppNav } from "@/components/AppNav";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
 import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
@@ -33,9 +34,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </a>
       <AppNav hiddenHrefs={hiddenHrefs} />
       <div className="md:pl-20 lg:pl-56 print:pl-0">
+        <AppHeader />
         <main
           id="contenuto"
-          className="mx-auto w-full max-w-[1120px] px-4 pt-6 pb-28 md:px-8 md:pb-10 print:max-w-none print:p-0"
+          className="mx-auto w-full max-w-[1120px] px-4 pt-3 pb-28 md:px-8 md:pb-10 print:max-w-none print:p-0"
         >
           {children}
         </main>
