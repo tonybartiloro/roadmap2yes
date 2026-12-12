@@ -32,3 +32,4 @@
 - S2: T6 9d1b234+8775b84, T7 fa6ef39, T8 1b86a5f, REV-6 revalidate Scelte; code-2 approvata al round 2 (REV-7..9 chiuse; avviso "stima cambiata" basato sul totale come il party, decisione del coordinatore). QA 617a4a7 (+QA-20 risolto bf692b9).
 - Design check: design-1 round 2, V1-V7 chiusi (c500013, 0a47111). Riepilogo Scelte dentro "Costi a confronto" (numero sulla riga persone anche nella card).
 - Integrazione: adf verify --with-e2e pass (content 2cbb694fece7), e2e 684 passati, 20 saltati per scelta. Docs T10 f7c9271 + allineamento alla UI finale; ADR-0007 accepted.
+- 2026-12-12 Ready-to-release: lo sviluppatore conferma AC7 riformulata e chiede di procedere ("Sì, procedi"). F5.
