@@ -145,7 +145,7 @@ test.describe("icons and manifest [S1]", () => {
       expect(response.status(), link.href).toBe(200);
       expect(response.headers()["content-type"], link.href).toMatch(type);
     }
-    const email = await page.request.get("/brand/logo-giardino.png");
+    const email = await page.request.get("/brand/email/logo-giardino.png");
     expect(email.status()).toBe(200);
     expect(email.headers()["content-type"]).toMatch(TYPES.png);
     expect([...origins]).toEqual([new URL(baseURL!).origin]);
