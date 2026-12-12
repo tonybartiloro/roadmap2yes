@@ -131,7 +131,9 @@ export function OperatorsSection({
       setBusy(false);
       if (!result.ok) return setError(result.message);
     }
-    setStatus(`Aggiunto: ${role}.`);
+    // Clear first: the same text twice in a row would not be announced again.
+    setStatus("");
+    setTimeout(() => setStatus(`Aggiunto: ${role}.`), 0);
     closeEditor(addId);
   }
 

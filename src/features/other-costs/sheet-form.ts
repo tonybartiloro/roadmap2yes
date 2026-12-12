@@ -7,7 +7,12 @@ import {
   normalizeCostName,
   type CostKind,
 } from "@/domain/location-costs";
-import { ROLE_MAX_LENGTH, validateRole, type OtherCost } from "@/domain/other-costs";
+import {
+  ROLE_EMPTY_TEXT,
+  ROLE_TOO_LONG_TEXT,
+  validateRole,
+  type OtherCost,
+} from "@/domain/other-costs";
 import type { LiveCategory } from "@/features/location-costs/types";
 import { MONEY_ERROR_MESSAGE, formatCents, formatEuro, parseEuroToCents } from "@/lib/money";
 import type { CostInput, CostWithRolesInput } from "./types";
@@ -158,9 +163,7 @@ export const ROLE_SUGGESTIONS = ["Fotografo", "Aiuto fotografo", "DJ", "Videomak
 export function roleError(raw: string): string | null {
   const check = validateRole(raw);
   if (check.ok) return null;
-  return check.reason === "empty"
-    ? "Scrivi il ruolo."
-    : `Il ruolo può avere al massimo ${ROLE_MAX_LENGTH} caratteri.`;
+  return check.reason === "empty" ? ROLE_EMPTY_TEXT : ROLE_TOO_LONG_TEXT;
 }
 
 /**

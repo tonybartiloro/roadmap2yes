@@ -721,6 +721,24 @@ describe("operators of a supplier (R-14: AC2-AC4, AC14)", () => {
       expect(mocks.addOperator).not.toHaveBeenCalled();
     });
 
+    it("announces again when the same role is added twice in a row (REV-4)", async () => {
+      render(<OtherCostSheet {...base} cost={null} />);
+      const live = () => document.querySelector("p.sr-only")?.textContent;
+      await addRole("DJ");
+      await waitFor(() => expect(live()).toBe("Aggiunto: DJ."));
+      const seen: (string | null | undefined)[] = [];
+      const observer = new MutationObserver(() => seen.push(live()));
+      observer.observe(document.querySelector("p.sr-only")!, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      await addRole("DJ");
+      await waitFor(() => expect(live()).toBe("Aggiunto: DJ."));
+      observer.disconnect();
+      expect(seen).toContain("");
+    });
+
     it("keeps everything when the save fails and tries again with Salva", async () => {
       mocks.create
         .mockResolvedValueOnce({ ok: false, code: "too_many_operators", message: reason(99) })

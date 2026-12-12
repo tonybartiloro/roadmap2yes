@@ -2,6 +2,7 @@ import { formatEuroBig } from "@/lib/money";
 import type { Estimate } from "../location-costs/estimate";
 import { incompleteText, lineText, NO_PEOPLE_MESSAGE } from "../location-costs/text";
 import type { GrandTotal } from "./grand-total";
+import { ROLE_MAX_LENGTH } from "./operators";
 import type { CostRow } from "./total";
 import type { SupplierOperators } from "./types";
 
@@ -64,11 +65,16 @@ export const grandBreakdownText = (gt: GrandTotal, locationName: string): string
 export const grandWithExtrasText = (gt: GrandTotal): string | null =>
   gt.withExtras === null ? null : `Con gli extra a scelta: ${formatEuroBig(gt.withExtras)}`;
 
+/** The two messages of an invalid role (the one source: the sheet and the action schema import them). */
+export const ROLE_EMPTY_TEXT = "Scrivi il ruolo.";
+export const ROLE_TOO_LONG_TEXT = `Il ruolo può avere al massimo ${ROLE_MAX_LENGTH} caratteri.`;
+
 export const NOT_COUNTED_TEXT = "non contati";
 const ROLES_SHOWN = 3;
 
 /** "1 operatore" / "5 operatori". */
-export const operatorsCountText = (n: number): string => `${n} ${n === 1 ? "operatore" : "operatori"}`;
+export const operatorsCountText = (n: number): string =>
+  `${n} ${n === 1 ? "operatore" : "operatori"}`;
 
 /** "Hai già 99 operatori: il massimo è 99." (DES-P10, also the DB limit message). */
 export const limitText = (n: number): string => `Hai già ${n} operatori: il massimo è 99.`;
