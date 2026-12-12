@@ -42,3 +42,9 @@ AC2 (static HTML /email/disattiva), AC3 (10 logged routes at 320 px, desktop ali
 
 ### Findings
 - QA-8 (low, flaky): `invitati.mobile.spec.ts:299` ("delete a person ...") failed once in the full run (9 workers): axe `color-contrast` on `li[data-index="1"] > div[data-content] > div[data-title]` with the sheet open (line 365). Re-run alone, 5/5 passed. The node is a list row behind the sheet, not the header or the logo; probably a sheet fade-in still running under load. Not caused by this feature as far as seen, but not proven (not run on `main`). A flaky test is a bug: the developer who owns Invitati should wait for animations to end before axe there (`getAnimations().length === 0`, as `a11y.spec.ts` does).
+
+- QA-8 fixed: `invitati.mobile.spec.ts` waits for finite animations before axe in the two sheet cases (50/50 over 5 repeats on mobile).
+
+## Rerun dopo design-1 (12de589, 74db5b3), 2026-12-12
+
+`e2e/altro.spec.ts` now expects the decorative `Mark` (viewBox 64x64) on Info. After `npm run build`, mobile + desktop, port 3312: `altro` + `brand` (S1+S2) + `invitati.mobile` 51 passed, 3 skipped by design; `a11y` brand cases 8/8 passed. No failures.
