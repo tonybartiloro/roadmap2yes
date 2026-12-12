@@ -39,7 +39,7 @@ export interface LayoutInput {
 function logoHtml(themeId: string | undefined): string {
   const id = isApprovedThemeId(themeId) ? themeId : DEFAULT_THEME_ID;
   const src = `${readSiteUrl()}/brand/email/logo-${id}.png`;
-  const altStyle = `color:${getTheme(id).light.primary};font:700 18px/33px ${HEADING_FONT}`;
+  const altStyle = `color:${getTheme(id).light.primary};font:700 15px/33px ${HEADING_FONT}`;
   return `<img src="${escapeHtml(src)}" width="140" height="33" alt="${escapeHtml(APP_NAME)}" style="display:block;border:0;margin:0 0 20px;width:140px;height:33px;${altStyle}">`;
 }
 

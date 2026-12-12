@@ -44,6 +44,7 @@ describe("logo", () => {
     expectOnlyLogoImg(html);
     expect(html).toContain(`src="${SITE}/brand/email/logo-${id}.png"`);
     expect(html).toContain('width="140" height="33" alt="roadmap2yes"');
+    expect(html).toContain("font:700 15px/33px");
     expect(html).toContain("roadmap2yes</td>"); // text name stays readable in the footer
   });
 
