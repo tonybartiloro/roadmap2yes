@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/components/app-name";
+import { svgString } from "@/components/brand/svg";
 import { escapeHtml } from "@/lib/email/escape";
 import type { UnsubscribableKind } from "@/lib/email";
 
@@ -28,7 +29,8 @@ const STYLE = `
 @media(prefers-color-scheme:dark){:root{--bg:#171611;--fg:#f2ede2;--primary:#a9c3a5;--on-primary:#1a2418;--muted:#c9c3b4}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{padding:24px 24px 0;font-size:22px}
+header{padding:24px 24px 0;font-size:22px;color:var(--primary)}
+header svg{display:block;height:32px;width:auto}
 main{max-width:36rem;margin:0 auto;padding:40px 24px}
 h1{font-size:24px;line-height:1.3;margin:0 0 12px}
 p{margin:0 0 16px}
@@ -50,7 +52,7 @@ function page(title: string, body: string): string {
 <style>${STYLE}</style>
 </head>
 <body>
-<header>${escapeHtml(APP_NAME)}</header>
+<header>${svgString({ variant: "logo", color: "currentColor" })}</header>
 <main>
 ${body}
 </main>
