@@ -19,6 +19,7 @@ import {
 } from "@/features/invitations/service";
 import { generateInviteToken, hashInviteToken } from "@/features/invitations/token";
 import type { EmailMessage, EmailSender } from "@/lib/email";
+import { APPROVED_THEME_IDS } from "@/themes/approved";
 import {
   anonClient,
   createUser,
@@ -60,10 +61,11 @@ function capture(result: { ok: true } | { ok: false; retryable: boolean } = { ok
   return { sent, sender };
 }
 
-const depsWith = (sender: EmailSender, emailOn = true): InviteDeps => ({
+const depsWith = (sender: EmailSender, emailOn = true, themeId?: string): InviteDeps => ({
   emailOn,
   sender,
   siteUrl: SITE,
+  ...(themeId === undefined ? {} : { themeId }),
   newToken: () => generateInviteToken(),
   now: () => new Date(),
 });
@@ -416,6 +418,47 @@ function flaky(client: unknown, breaks: { rpc?: string; table?: string }): Supab
     },
   } as unknown as SupabaseClient;
 }
+
+describe("logo theme in the invite and temp-code emails", () => {
+  const theme = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
+  const logo = (id: string) => `/brand/email/logo-${id}.png`;
+
+  it("the invite email uses the given theme, Giardino when absent", async () => {
+    const w = await createWedding();
+    const themed = capture();
+    const first = await inviteByEmail(asDb(w.founderClient), depsWith(themed.sender, true, theme), {
+      email: uniqueEmail("tema"),
+    });
+    expect(first.ok).toBe(true);
+    expect(themed.sent[0]?.html).toContain(logo(theme));
+
+    const w2 = await createWedding();
+    const plain = capture();
+    await inviteByEmail(asDb(w2.founderClient), depsWith(plain.sender), {
+      email: uniqueEmail("tema"),
+    });
+    expect(plain.sent[0]?.html).toContain(logo("giardino"));
+  });
+
+  it("the temp-code notice uses the given theme, Giardino when absent", async () => {
+    for (const [themeId, expected] of [
+      [theme, theme],
+      [undefined, "giardino"],
+    ] as const) {
+      const w = await createWedding();
+      const b = await createUser();
+      await createPartnerByCode(asDb(w.founderClient), { email: b.email, code: b.code });
+      const mail = capture();
+      const result = await giveTemporaryCode(
+        asDb(w.founderClient),
+        depsWith(mail.sender, true, themeId),
+        { selfSlot: "A", code: randomCode() },
+      );
+      expect(result).toEqual({ ok: true });
+      expect(mail.sent[0]?.html).toContain(logo(expected));
+    }
+  });
+});
 
 describe("changePendingEmail fails closed (code-16 REV-1)", () => {
   it("if the old link cannot be rotated away it says so instead of 'Fatto'", async () => {
