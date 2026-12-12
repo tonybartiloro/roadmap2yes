@@ -10,6 +10,7 @@ import {
   PWA_ICONS,
   TILE_SCALE,
   buildIco,
+  encodeRgbaPng,
   iconSvg,
   logoFileName,
   logoSvg,
@@ -35,12 +36,25 @@ try {
   }
 
   mkdirSync(out("public/icons"), { recursive: true });
-  mkdirSync(out("public/brand"), { recursive: true });
+  mkdirSync(out("public/brand/email"), { recursive: true });
 
   writeFileSync(out("src/app/icon.svg"), iconSvg());
   const ico = [];
   for (const size of ICO_SIZES) {
-    ico.push({ size, png: await png(tileSvg(size, TILE_SCALE), size, size, false) });
+    // The ICO decoder (Turbopack) requires 8-bit RGBA, but Chromium saves opaque screenshots as
+    // RGB: read the pixels from a canvas and encode the RGBA PNG ourselves.
+    const px = await page.evaluate(async (svg) => {
+      const img = new Image();
+      img.src = `data:image/svg+xml;base64,${btoa(svg)}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, c.width, c.height).data);
+    }, tileSvg(size, TILE_SCALE));
+    ico.push({ size, png: encodeRgbaPng(size, size, Uint8Array.from(px)) });
   }
   writeFileSync(out("src/app/favicon.ico"), buildIco(ico));
   writeFileSync(
@@ -57,7 +71,7 @@ try {
       `<svg preserveAspectRatio="xMidYMid meet" `,
     );
     writeFileSync(
-      out("public/brand", logoFileName(theme.id)),
+      out("public/brand/email", logoFileName(theme.id)),
       await png(svg, LOGO_PNG.width, LOGO_PNG.height, true),
     );
   }

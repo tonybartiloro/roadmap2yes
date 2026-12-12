@@ -7,8 +7,10 @@ import {
   LOGO_PNG,
   PWA_ICONS,
   buildIco,
+  encodeRgbaPng,
   iconSvg,
   logoFileName,
+  pngColorType,
   pngSize,
   tileSvg,
 } from "./icons";
@@ -31,6 +33,15 @@ describe("buildIco", () => {
     expect(ico.readUInt32LE(6 + 12)).toBe(38);
     expect(ico.readUInt32LE(22 + 12)).toBe(42);
     expect(ico.subarray(38).toString()).toBe("aaaabbbbbb");
+  });
+});
+
+describe("encodeRgbaPng", () => {
+  it("writes an 8-bit RGBA PNG of the given size", () => {
+    const png = encodeRgbaPng(2, 3, new Uint8Array(2 * 3 * 4));
+    expect(pngSize(png)).toEqual({ width: 2, height: 3 });
+    expect(pngColorType(png)).toBe(6);
+    expect(png[24]).toBe(8);
   });
 });
 
@@ -63,11 +74,16 @@ describe("committed files", () => {
   it("has a 16/32/48 favicon.ico", () => {
     const ico = read("src/app/favicon.ico");
     expect(ico.readUInt16LE(4)).toBe(ICO_SIZES.length);
-    ICO_SIZES.forEach((s, i) => expect(ico[6 + 16 * i]).toBe(s));
+    ICO_SIZES.forEach((s, i) => {
+      expect(ico[6 + 16 * i]).toBe(s);
+      const png = ico.subarray(ico.readUInt32LE(6 + 16 * i + 12));
+      expect(pngColorType(png)).toBe(6);
+      expect(png[24]).toBe(8);
+    });
   });
   it("has one 280x66 logo per theme", () => {
     for (const t of THEMES) {
-      const p = `public/brand/${logoFileName(t.id)}`;
+      const p = `public/brand/email/${logoFileName(t.id)}`;
       expect(existsSync(join(root, p))).toBe(true);
       expect(pngSize(read(p))).toEqual(LOGO_PNG);
     }
