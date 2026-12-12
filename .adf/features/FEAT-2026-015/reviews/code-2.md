@@ -28,3 +28,6 @@ AC1 ✅ (help link: REV-7) · AC5 ✅ · AC6 ✅ · AC7 ✅ · AC8 ✅ · AC9 �
 
 ## Risposte T7
 - REV-9 (export part): fixed. The prettier-only hunks in `export.data.test.ts` (the `location_estimates` insert, the `partyPricePerPerson` expectation) and the `gatherOtherCosts` signature are back as before; the diff now holds only the operators change. The narrowed `budget_items` proxy stays (real change). The `views.test.tsx` comment is not a T7 file.
+
+## Risposte T6
+- REV-8: fixed (tests only). In `tests/integration/location-costs.data.test.ts`, with 2 counted operators: `loadCostsPage` returns `operatorPriceCents` per location; "Totale con ciascuna location" (`perCandidate`, built as the page builds it) gives complete with N x P for the priced one, incomplete with P null, and P = 0 stays complete with the base total; `totalOf` of the chosen location counts N x P and is `incomplete` without P; `bringToBudget` with N > 0 and P null is allowed (QA-3). The `OtherCostsPage.tsx` per-location rows themselves stay a component concern (T8).
