@@ -28,13 +28,14 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-07 | RSVP: strumenti della coppia (conteggi, filtri, risposta manuale, riepilogo alimentare, scadenza, coda invii) | M | R-04 | done | FEAT-2026-005 |
 | R-10 | Invitati solo al party: categoria, conteggi, RSVP e prezzo party per location | M | R-03, R-04, R-08 | done | FEAT-2026-012 |
 | R-11 | Costi oltre la location: fotografo e altri fornitori, inclusi o facoltativi | M | R-01 | done | FEAT-2026-013 |
-| R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | S | R-01 | todo | |
+| R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | M | R-01 | in-progress | FEAT-2026-014 |
 | R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | todo | |
 | R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | todo | |
+| R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | todo | |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi. R-15 è stata separata da R-05 il 2026-12-05 (decisione D1 di FEAT-2026-009, confermata dallo sviluppatore).
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi. R-15 è stata separata da R-05 il 2026-12-05 (decisione D1 di FEAT-2026-009, confermata dallo sviluppatore). R-16 è stata aggiunta dallo sviluppatore il 2026-12-12 durante R-12, da fare dopo.
 
 ## Details
 
@@ -137,3 +138,10 @@ Separata da R-05 il 2026-12-05 (FEAT-2026-009, decisione D1 confermata dallo svi
 - **Scope (da precisare in F1):** sezione della lista sulla pagina pubblica di R-04 (stessi link personali, nessun login); "Lo regalo io" che segna la voce come promessa da quel gruppo, con annullamento; contributo alle quote solo come promessa (nessun pagamento); cosa vedono gli altri invitati (voce già presa, senza nomi); limiti contro gli abusi, nessuna indicizzazione; la coppia vede chi ha prenotato cosa.
 - **Main acceptance criteria (high level):** un invitato vede solo la lista, mai i ricevuti, gli importi o i nomi degli altri; due prenotazioni sulla stessa voce non passano entrambe; la coppia può togliere una prenotazione; tutto usabile da telefono, tastiera e lettore di schermo.
 - **Out:** pagamenti online, IBAN, raccolta di denaro.
+
+### R-16 — Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso)
+Aggiunta dallo sviluppatore il 2026-12-12 durante R-12 (FEAT-2026-014): "i template delle mail dovrebbe gestirli l'app e non supabase (possono modificarli gli sposi che sono come degli admin)". Da fare dopo.
+- **Goal:** tutte le email (inviti, promemoria, avvisi di sicurezza e anche quelle di accesso come il recupero password) le manda e le compone l'app, con il logo nel colore del tema; gli sposi possono modificarne i testi.
+- **Scope (da precisare in F1):** invio delle email di accesso dall'app al posto dei modelli fissi di Supabase (per esempio con l'hook di invio email di Supabase); modelli modificabili dagli sposi con anteprima, segnaposto controllati e ritorno al testo predefinito; chi può modificarli (permessi); cosa resta non modificabile (link di sicurezza, avvisi obbligatori).
+- **Main acceptance criteria (high level):** nessuna email dipende più da un modello salvato a mano nella dashboard di Supabase; un modello modificato non può rompere il link o iniettare contenuti; le email di accesso funzionano anche se il modello degli sposi è vuoto o errato.
+- **Out:** editor grafico libero, invio massivo di newsletter.
