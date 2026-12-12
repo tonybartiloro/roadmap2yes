@@ -18,6 +18,12 @@ Dalla barra in basso (su tablet e PC, a sinistra), sette voci:
 
 In cima a ogni sezione c'è il link **Aiuto**: apre la pagina della Guida su quella sezione. Se non sai dove trovare qualcosa, parti dalla Guida in Opzioni.
 
+## Logo e icona
+
+In cima a ogni pagina dell'app c'è una piccola barra con il logo **roadmap2yes**. Scorre con la pagina e non resta fissa. Toccando il logo torni alla **Home**.
+
+Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a Home**: prende l'icona roadmap2yes, la stessa che vedi nella scheda del browser.
+
 ## Cosa ancora non c'è
 
 Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della sala, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli, importazione ed esportazione CSV. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
@@ -36,3 +42,4 @@ Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della 
 | 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione |
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
 | 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è" |
+| 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes |

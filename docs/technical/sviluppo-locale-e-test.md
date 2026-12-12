@@ -209,7 +209,7 @@ Ogni matrimonio nuovo ha ora due sposi e un Tavolo degli sposi, quindi i contegg
   - `public/brand/email/logo-{themeId}.png`: 12 file 280×66, uno per ogni tema approvato (circa 94 KB in tutto).
 - **Quando rigenerare**: dopo ogni modifica alla geometria del logo; quando si aggiunge un tema o cambia il colore primario di un tema (c'è un PNG per tema); quando cambiano i colori di Giardino, da cui dipendono le icone. Poi committare i file generati.
 - **Per rigenerare serve Chromium**: installarlo una volta con `npm run e2e:install`. Chi lavora solo sul codice non deve rigenerare nulla.
-- **Test**: `scripts/icons.test.ts` (IHDR di PNG e ICO, `tileLayout` nel cerchio di sicurezza, `icon.svg` uguale a `buildIconSvg()`, un PNG per tema), `src/components/brand/brand.test.tsx`, `src/app/manifest.test.ts`, `src/components/AppHeader.test.tsx`. E2E in `e2e/brand.spec.ts`. To be confirmed: il controllo che i file generati siano aggiornati non è ancora in CI, come per `themes.css`.
+- **Test**: `scripts/icons.test.ts` (IHDR di PNG e ICO, `tileLayout` nel cerchio di sicurezza, `icon.svg` uguale a `buildIconSvg()`, un PNG per tema), `src/components/brand/brand.test.tsx`, `src/app/manifest.test.ts`, `src/components/AppHeader.test.tsx`. E2E in `e2e/brand.spec.ts`. Non c'è un controllo in CI che confronti i file generati: i PNG non sono riproducibili byte per byte tra versioni di Chromium. Le unit test controllano che gli SVG committati siano uguali ai rispettivi generatori e che i PNG abbiano dimensioni e RGBA corretti. Quando cambiano la geometria del logo o l'elenco dei temi, rigenerate a mano con `npm run gen:icons` e committate i file.
 
 ## Prima di una prova completa
 
