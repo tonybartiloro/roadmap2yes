@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { forPeopleText, NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
 import {
   grandTotal,
+  limitCount,
+  operatorsByCost,
   otherCostsTotal,
   perCandidate,
   COST_BRING_BLOCK_TEXT,
@@ -48,8 +50,11 @@ export function OtherCostsPage({
   snapshot,
   partnerName,
   writerName,
+  canWrite = true,
 }: {
   snapshot: CostsSnapshot;
+  /** `false` = only `budget/read`: the operators show as text, with no buttons. */
+  canWrite?: boolean;
   partnerName: string;
   /** Who changed the number of people last ("Cambiato da {nome}"), when known. */
   writerName: string | null;
@@ -116,6 +121,17 @@ export function OtherCostsPage({
       n: (s?.n ?? 0) + 1,
     }));
   };
+  const operatorsReady = snapshot.operatorsReady === true;
+  const allOperators = useMemo(() => snapshot.operators ?? [], [snapshot.operators]);
+  const suppliers = useMemo(
+    () => costs.map((c) => ({ id: c.id, name: c.name, included: c.included, deleted: false })),
+    [costs],
+  );
+  const byCost = useMemo(() => operatorsByCost(suppliers, allOperators), [suppliers, allOperators]);
+  const operatorsLimit = useMemo(
+    () => limitCount(suppliers, allOperators),
+    [suppliers, allOperators],
+  );
   const linkOf = (costId: string) => snapshot.links.find((l) => l.otherCostId === costId) ?? null;
   const nameOf = (key: string | null) =>
     key === null
@@ -215,6 +231,9 @@ export function OtherCostsPage({
                     key={row.cost.id}
                     row={row}
                     onOpen={(cost, from) => openSheet(cost, from)}
+                    {...(operatorsReady
+                      ? { operatorRoles: (byCost.get(row.cost.id) ?? []).map((o) => o.role) }
+                      : {})}
                     linkEnv={{
                       link: linkOf(row.cost.id),
                       ready: snapshot.costLinkReady,
@@ -242,6 +261,10 @@ export function OtherCostsPage({
           categories={categories}
           headcount={headcount}
           partnerName={partnerName}
+          operatorsReady={operatorsReady}
+          operators={allOperators.filter((o) => !o.deleted && o.otherCostId === sheet.cost?.id)}
+          operatorsLimit={operatorsLimit}
+          canWrite={canWrite}
           linked={sheet.cost !== null && linkOf(sheet.cost.id) !== null}
           onStale={() => router.refresh()}
           onDeleted={(cost) => {

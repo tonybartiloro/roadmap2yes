@@ -7,10 +7,10 @@ import {
   normalizeCostName,
   type CostKind,
 } from "@/domain/location-costs";
-import type { OtherCost } from "@/domain/other-costs";
+import { ROLE_MAX_LENGTH, validateRole, type OtherCost } from "@/domain/other-costs";
 import type { LiveCategory } from "@/features/location-costs/types";
 import { MONEY_ERROR_MESSAGE, formatCents, formatEuro, parseEuroToCents } from "@/lib/money";
-import type { CostInput } from "./types";
+import type { CostInput, CostWithRolesInput } from "./types";
 
 /** The cost sheet as typed: text fields, nothing preselected (AC2). */
 export interface CostFormValues {
@@ -149,6 +149,26 @@ export function liveCost(v: CostFormValues): OtherCost | null {
     quantity: quantity ?? null,
     included: v.included,
   };
+}
+
+/** Suggestions of the role field (DES-P7): free text stays always valid. */
+export const ROLE_SUGGESTIONS = ["Fotografo", "Aiuto fotografo", "DJ", "Videomaker"] as const;
+
+/** The message of a role that is not valid (1..60 once trimmed), `null` when it is. */
+export function roleError(raw: string): string | null {
+  const check = validateRole(raw);
+  if (check.ok) return null;
+  return check.reason === "empty"
+    ? "Scrivi il ruolo."
+    : `Il ruolo può avere al massimo ${ROLE_MAX_LENGTH} caratteri.`;
+}
+
+/**
+ * The cost to create, with the roles still pending in the sheet (D14): no roles = today's input,
+ * so the single insert runs; with roles the action takes the atomic path.
+ */
+export function withRoles(input: CostInput, roles: readonly string[]): CostWithRolesInput {
+  return roles.length === 0 ? input : { ...input, roles: [...roles] };
 }
 
 /** Conflict dialog (AC13): the fields as text, same keys as `costFields` in `data.ts`. */

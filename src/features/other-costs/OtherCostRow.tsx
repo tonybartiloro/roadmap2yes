@@ -8,6 +8,7 @@ import {
   costRowText,
   COST_BRING_BLOCK_TEXT,
   OPTIONAL_TEXT,
+  operatorsRowText,
   type CostRow,
 } from "@/domain/other-costs";
 import { BringDialog } from "@/features/location-costs/BudgetLinkDialog";
@@ -130,14 +131,18 @@ export function OtherCostRow({
   row,
   onOpen,
   linkEnv,
+  operatorRoles,
 }: {
   row: CostRow;
   linkEnv?: CostLinkEnv;
+  /** The live roles of this cost's operators; absent = nothing about operators (schema not ready). */
+  operatorRoles?: readonly string[];
   onOpen: (cost: CostRow["cost"], opener: HTMLButtonElement) => void;
 }) {
   const { cost } = row;
   const anchor = `cost-${cost.id}`;
   const nameRef = useRef<HTMLButtonElement>(null);
+  const operatorsLine = operatorRoles ? operatorsRowText(operatorRoles, cost.included) : null;
 
   useEffect(() => {
     const focusIfTarget = () => {
@@ -165,6 +170,7 @@ export function OtherCostRow({
         {cost.name}
       </button>
       <p className="text-sm tabular-nums">{calcText(row)}</p>
+      {operatorsLine ? <p className="text-sm break-words">{operatorsLine}</p> : null}
       {linkEnv ? <CostLinkControl row={row} env={linkEnv} /> : null}
     </li>
   );

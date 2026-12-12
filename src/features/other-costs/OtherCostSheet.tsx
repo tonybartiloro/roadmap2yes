@@ -40,10 +40,12 @@ import {
   liveCost,
   parseCostForm,
   valuesForKind,
+  withRoles,
   type CostFormErrors,
   type CostFormValues,
 } from "./sheet-form";
-import type { CostInput, VersionedResult } from "./types";
+import { OperatorsSection } from "./OperatorsSection";
+import type { CostInput, OperatorItem, VersionedResult } from "./types";
 
 /** The debounce of the live total, as the location sheet (announced on pause, never at every key). */
 const LIVE_TOTAL_MS = 800;
@@ -75,8 +77,20 @@ export function OtherCostSheet({
   onStale,
   onDeleted,
   onCloseFocus,
+  operatorsReady = false,
+  operators = [],
+  operatorsLimit = 0,
+  canWrite = true,
 }: {
   open: boolean;
+  /** The operators table exists (false = no Operatori section at all). */
+  operatorsReady?: boolean;
+  /** The live operators of this cost. */
+  operators?: readonly OperatorItem[];
+  /** `limitCount` of the wedding: live operators of live costs, optional ones included. */
+  operatorsLimit?: number;
+  /** `false` = read-only (budget/read only): the operators show as text. */
+  canWrite?: boolean;
   /** A live Budget item comes from this cost: deleting the cost leaves it there (DES-13). */
   linked?: boolean;
   onOpenChange: (open: boolean) => void;
@@ -99,6 +113,8 @@ export function OtherCostSheet({
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [shown, setShown] = useState(values);
+  // The roles of a new cost live here until the first "Salva" (D14); a failed save keeps them.
+  const [roles, setRoles] = useState<string[]>([]);
   const deletedCategory = cost !== null && costToForm(cost, categories).categoryId === "";
 
   // A changed field drops its own error (the summary follows: it shows while any error is left).
@@ -159,7 +175,7 @@ export function OtherCostSheet({
     const { input } = parsed;
     if (!cost) {
       setPending(true);
-      const created = await createCostAction(input);
+      const created = await createCostAction(withRoles(input, operatorsReady ? roles : []));
       setPending(false);
       if (!created.ok) return setFormError(created.message);
       toast("Costo salvato");
@@ -361,6 +377,20 @@ export function OtherCostSheet({
             >
               {liveText}
             </p>
+
+            {operatorsReady ? (
+              <OperatorsSection
+                costId={cost ? cost.id : null}
+                operators={operators}
+                draft={roles}
+                onDraftChange={setRoles}
+                limit={operatorsLimit}
+                optional={!values.included}
+                canWrite={canWrite}
+                partnerName={partnerName}
+                onStale={onStale}
+              />
+            ) : null}
 
             {formError ? (
               <p role="alert" className="text-destructive text-base">
