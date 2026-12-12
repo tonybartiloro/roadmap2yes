@@ -121,6 +121,7 @@ export function OptionCard({
                 bare
                 prices={option.pricePerPerson}
                 {...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {})}
+                operatorPriceCents={option.operatorPriceCents ?? null}
                 items={option.costItems}
                 context={costs.context}
                 partnerName={costs.partnerName}

@@ -92,7 +92,13 @@ export function OtherCostsPage({
       .map((l) => ({
         id: l.id,
         name: l.title,
-        estimate: computeEstimate(l.prices, l.costItems, context, l.partyPrices),
+        estimate: computeEstimate(
+          l.prices,
+          l.costItems,
+          context,
+          l.partyPrices,
+          l.operatorPriceCents ?? null,
+        ),
         discarded: false,
         deleted: false,
       }));

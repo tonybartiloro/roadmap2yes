@@ -1210,3 +1210,237 @@ describe("OptionFormSheet with the party price", () => {
     expect(text).not.toContain("Prezzi a persona");
   });
 });
+
+// FEAT-2026-015: "Prezzo operatori" in the location sheet (AC1, AC6, AC7, AC12).
+const OPS_CONTEXT: EstimateContext = { ...CONTEXT, operatorsReady: true, operators: 5 };
+
+function OpsHarness({
+  initial,
+  operatorsReady = true,
+  operators = 5,
+  partyReady = false,
+  partyPeople = 0,
+}: {
+  initial: CostsFormState;
+  operatorsReady?: boolean;
+  operators?: number;
+  partyReady?: boolean;
+  partyPeople?: number;
+}) {
+  const [state, setState] = useState(initial);
+  return (
+    <CostsSection
+      state={state}
+      onChange={setState}
+      errors={{ prices: {}, rows: {} }}
+      operatorsReady={operatorsReady}
+      operators={operators}
+      partyReady={partyReady}
+      partyPeople={partyPeople}
+      renderTotal={() => <p>totale</p>}
+      liveText={() => "totale"}
+    />
+  );
+}
+
+describe("CostsSection operator price (AC1, AC6, AC7)", () => {
+  const description = (name: string) =>
+    (screen.getByRole("textbox", { name }).getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(" ");
+
+  it("shows the field after the party price, with its accessible name and help", () => {
+    render(<OpsHarness initial={EMPTY_COSTS} partyReady partyPeople={30} />);
+    const field = screen.getByRole("textbox", { name: "Prezzo operatori, a persona" });
+    const party = screen.getByRole("group", { name: "Prezzo party a persona" });
+    expect(party.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Prezzo operatori")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("with counted operators and an empty price: the hint says the total is incomplete; typing 0 removes it", async () => {
+    const user = userEvent.setup();
+    render(<OpsHarness initial={EMPTY_COSTS} />);
+    const message = "Manca il prezzo operatori: senza, il totale è incompleto.";
+    expect(description("Prezzo operatori, a persona")).toBe(message);
+    await user.type(screen.getByRole("textbox", { name: "Prezzo operatori, a persona" }), "0");
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it("with no counted operators there is no hint", () => {
+    render(<OpsHarness initial={EMPTY_COSTS} operators={0} />);
+    expect(screen.queryByText(/Manca il prezzo operatori/)).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Prezzo operatori, a persona" })).toBeTruthy();
+  });
+
+  it("below operatorsReady: no field, no help, no alert", () => {
+    render(<OpsHarness initial={withUnitCost(1)} operatorsReady={false} />);
+    expect(screen.queryByRole("textbox", { name: /Prezzo operatori/ })).toBeNull();
+    expect(screen.queryByText(/operator/i)).toBeNull();
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+  });
+
+  it.each([
+    [5, 0, "Hai 5 operatori. Se un costo a quantità li conta già, non contarli due volte."],
+    [1, 0, "Hai 1 operatore. Se un costo a quantità lo conta già, non contarlo due volte."],
+    [
+      5,
+      30,
+      "Hai 30 persone solo al party e 5 operatori. Se un costo a quantità li conta già, non contarli due volte.",
+    ],
+    [
+      0,
+      30,
+      "Hai 30 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.",
+    ],
+  ])("the double-count alert with %i operators and %i party people", (operators, party, text) => {
+    render(
+      <OpsHarness
+        initial={withUnitCost(2)}
+        operators={operators}
+        partyReady={party > 0}
+        partyPeople={party}
+      />,
+    );
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(screen.getByTestId("party-double-count").getAttribute("role")).toBe("status");
+  });
+
+  it("no alert without a per-unit cost, nor without operators and party people", () => {
+    const { unmount } = render(<OpsHarness initial={rowsOf(2)} />);
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+    unmount();
+    render(<OpsHarness initial={withUnitCost(1)} operators={0} />);
+    expect(screen.queryByTestId("party-double-count")).toBeNull();
+  });
+});
+
+describe("OptionFormSheet with the operator price", () => {
+  const withOps = (cents: number | null) => option({ operatorPriceCents: cents });
+  const field = () => screen.getByRole("textbox", { name: "Prezzo operatori, a persona" });
+
+  it("starts from the saved price and sends the new one with the other prices", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    expect((field() as HTMLInputElement).value).toBe("35,00");
+    await user.clear(field());
+    await user.type(field(), "40");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.updateOption).mock.calls[0]![0].option;
+    expect(sent.operatorPriceCents).toBe(4000);
+    expect(sent.pricePerPerson).toEqual({ adultCents: 9500, childCents: null, infantCents: 0 });
+  });
+
+  it("0 is sent as 0 and an emptied field as null (0 is not empty)", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    await user.clear(field());
+    await user.type(field(), "0");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].option.operatorPriceCents).toBe(0);
+    cleanup();
+    const second = renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    await user.clear(field());
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(second.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(
+      vi.mocked(second.api.updateOption).mock.calls[0]![0].option.operatorPriceCents,
+    ).toBeNull();
+  });
+
+  it("an untouched price writes nothing", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+  });
+
+  it("a new location sends the price it was given", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: null, costContext: OPS_CONTEXT });
+    await user.type(screen.getByLabelText("Nome"), "Villa Z");
+    await user.type(screen.getByRole("textbox", { name: "Adulti" }), "100");
+    await user.type(field(), "30");
+    await user.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(props.api.addOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.api.addOption).mock.calls[0]![0].option.operatorPriceCents).toBe(3000);
+  });
+
+  it("below operatorsReady the key is not sent and the field is absent", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withOps(3500), costContext: CONTEXT });
+    expect(screen.queryByRole("textbox", { name: /Prezzo operatori/ })).toBeNull();
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].option).not.toHaveProperty(
+      "operatorPriceCents",
+    );
+  });
+
+  it("a bad amount blocks the save next to its field", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    await user.clear(field());
+    await user.type(field(), "abc");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    expect(props.api.updateOption).not.toHaveBeenCalled();
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("the total reads 'per 92 persone · 5 operatori' with the operators line", () => {
+    renderSheet({ option: withOps(3500), costContext: OPS_CONTEXT });
+    const view = (screen.getByTestId("total-view").textContent ?? "").replaceAll(NBSP, " ");
+    expect(view).toContain("per 92 persone · 5 operatori");
+    expect(view).toContain("Operatori · 5 × € 35 = € 175");
+    expect(screen.getByTestId("live-total").textContent).toContain("5 operatori");
+  });
+
+  it("an empty price with counted operators: 'Incompleta: manca il prezzo operatori'", () => {
+    renderSheet({ option: withOps(null), costContext: OPS_CONTEXT });
+    expect(screen.getByTestId("total-view").textContent).toContain(
+      "Incompleta: manca il prezzo operatori",
+    );
+  });
+
+  it("the conflict dialog shows 'Prezzo operatori' when it differs", async () => {
+    const user = userEvent.setup();
+    const updateOption = vi.fn().mockResolvedValue({
+      ok: false,
+      code: "conflict",
+      message: "conflitto",
+      conflict: {
+        current: {
+          title: "Villa X",
+          pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+          operatorPriceCents: 4500,
+          costItems: option().costItems,
+          version: 7,
+        },
+        changedByName: "Jolanda",
+        changedAt: new Date().toISOString(),
+      },
+    });
+    renderSheet({
+      option: withOps(3500),
+      costContext: OPS_CONTEXT,
+      api: api({ updateOption }),
+    });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByText("Vedi cosa è cambiato"));
+    const text = (dialog.textContent ?? "").replaceAll(NBSP, " ");
+    expect(text).toContain("Prezzo operatori");
+    expect(text).toContain("€ 45");
+    expect(text).toContain("€ 35");
+  });
+});

@@ -7,12 +7,14 @@ import {
   forPeopleText,
   hasTotal,
   incompleteText,
+  NO_OPERATORS,
   NO_PEOPLE_MESSAGE,
   resolvePeople,
   SOURCE_TEXT,
   withExtrasText,
   type CostItem,
   type Estimate,
+  type OperatorsInput,
   type PartyPrices,
   type PerPersonPrices,
   type ResolvedPeople,
@@ -34,6 +36,8 @@ export interface PeopleNames {
 export interface Computed {
   estimate: Estimate;
   resolved: ResolvedPeople;
+  /** The counted operators (N) in this estimate: 0 below `operatorsReady` (AC12: hidden). */
+  operators: number;
 }
 
 /**
@@ -47,13 +51,25 @@ export function computeFor(
   context: EstimateContext,
   /** Last on purpose: it cannot be swapped with `prices` by mistake (REV-1). Absent = none. */
   partyPrices: PartyPrices = NO_PARTY_PRICES,
+  /** Also last: the per-operator price; absent = not filled in. Ignored below `operatorsReady`. */
+  operatorPriceCents: number | null = null,
 ): Computed {
   const resolved = resolvePeople(context.setting, context.counts, context.band);
   const none = { adults: 0, children: 0, infants: 0 };
   const people = context.writesReady ? resolved.people : { main: none, party: none };
   // Below `partyReady` there is no party price and no party person: the estimate is today's.
   const party = context.partyReady === true ? partyPrices : NO_PARTY_PRICES;
-  return { estimate: estimateOf(prices, party, items, people), resolved };
+  // Below `operatorsReady` there are no operators: the estimate is today's (same rule as the server).
+  const counted = context.operatorsReady === true ? (context.operators ?? 0) : 0;
+  const operators: OperatorsInput =
+    context.operatorsReady === true
+      ? { count: counted, priceCents: operatorPriceCents }
+      : NO_OPERATORS;
+  return {
+    estimate: estimateOf(prices, party, items, people, operators),
+    resolved,
+    operators: counted,
+  };
 }
 
 /** "per 92 persone · dalla lista invitati · Cambia" (or "Numero non disponibile · Cambia"). */
@@ -64,10 +80,13 @@ export function PeopleChange({
   partnerName,
   writerName = null,
   text: textOverride,
+  operators = 0,
 }: PeopleNames & {
   context: EstimateContext;
   resolved: ResolvedPeople;
   showSource?: boolean;
+  /** The counted operators, read-only: "per 92 persone · 5 operatori" (0 = as before). */
+  operators?: number;
   /** Replaces the people text (0 people: the explanation instead of "per 0 persone"). */
   text?: string;
 }) {
@@ -76,7 +95,7 @@ export function PeopleChange({
   const text =
     textOverride ??
     (resolved.people
-      ? `${forPeopleText(resolved.people)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
+      ? `${forPeopleText(resolved.people, operators)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
       : "Numero non disponibile");
   // No "·" before "Cambia": a separator wrapped to the start of the next line dangles at 320 px.
   return (
@@ -116,6 +135,7 @@ export function PeopleChange({
 export function EstimateSummary({
   prices,
   partyPrices,
+  operatorPriceCents,
   items,
   context,
   bare = false,
@@ -125,13 +145,21 @@ export function EstimateSummary({
   prices: PerPersonPrices;
   /** The party price of the location; absent = none. */
   partyPrices?: PartyPrices;
+  /** The per-operator price of the location; absent or `null` = not filled in. */
+  operatorPriceCents?: number | null;
   items: readonly CostItem[];
   context: EstimateContext;
   bare?: boolean;
   /** Empty state: "Aggiungi i costi" (the card opens the sheet; the sheet itself passes nothing). */
   onAddCosts?: () => void;
 }) {
-  const { estimate, resolved } = computeFor(prices, items, context, partyPrices);
+  const { estimate, resolved, operators } = computeFor(
+    prices,
+    items,
+    context,
+    partyPrices,
+    operatorPriceCents ?? null,
+  );
   const { state } = estimate;
   const legacy = !context.writesReady;
   const total = formatEuroBig(estimate.total);
@@ -154,8 +182,10 @@ export function EstimateSummary({
   } else if (state === "incomplete" && !legacy) {
     body = (
       <>
-        <p className="font-semibold">{incompleteText(estimate.missing)}</p>
-        <PeopleChange context={context} resolved={resolved} {...names} />
+        <p className="font-semibold">
+          {incompleteText(estimate.missing, estimate.missingOperators)}
+        </p>
+        <PeopleChange context={context} resolved={resolved} operators={operators} {...names} />
       </>
     );
   } else {
@@ -169,7 +199,13 @@ export function EstimateSummary({
         {legacy ? null : state === "no_people" ? (
           <PeopleChange context={context} resolved={resolved} text={NO_PEOPLE_MESSAGE} {...names} />
         ) : (
-          <PeopleChange context={context} resolved={resolved} showSource {...names} />
+          <PeopleChange
+            context={context}
+            resolved={resolved}
+            showSource
+            operators={operators}
+            {...names}
+          />
         )}
         {extras ? <p className="tabular-nums">{extras}</p> : null}
         <CostBreakdown

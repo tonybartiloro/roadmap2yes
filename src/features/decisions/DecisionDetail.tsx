@@ -27,6 +27,7 @@ import {
 import { BudgetLinkControl } from "@/features/location-costs/BudgetLinkControl";
 import { CostCompare } from "@/features/location-costs/CostCompare";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
+import { OperatorsSummary } from "@/features/location-costs/OperatorsSummary";
 import { ChooseSheet } from "./ChooseSheet";
 import { CompareOptions } from "./CompareOptions";
 import { HistoryList } from "./HistoryList";
@@ -282,6 +283,7 @@ export function DecisionDetail({
             title: option.title,
             prices: option.pricePerPerson,
             ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
+            operatorPriceCents: option.operatorPriceCents ?? null,
             costItems: option.costItems,
           }}
           link={link}
@@ -299,6 +301,7 @@ export function DecisionDetail({
               deletedAt: null,
               prices: option.pricePerPerson,
               ...(option.partyPricePerPerson ? { partyPrices: option.partyPricePerPerson } : {}),
+              operatorPriceCents: option.operatorPriceCents ?? null,
               costItems: option.costItems,
             }}
             context={costs.context}
@@ -504,6 +507,10 @@ export function DecisionDetail({
           context={view.locationCosts?.context ?? null}
           onClose={() => setShowCompare(false)}
         />
+      ) : null}
+
+      {view.locationCosts?.operators ? (
+        <OperatorsSummary summary={view.locationCosts.operators} />
       ) : null}
 
       {view.locationCosts && view.options.length > 0 ? (
