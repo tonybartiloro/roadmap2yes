@@ -942,13 +942,72 @@ describe("operators of a supplier (R-14: AC2-AC4, AC14)", () => {
       render(withOps());
       await userEvent.click(screen.getByRole("button", { name: "Elimina Fotografo" }));
       expect(mocks.deleteOperator).toHaveBeenCalledWith({ id: "o1", version: 2 });
-      const [text, options] = mocks.toast.mock.calls.at(-1)!;
-      expect(text).toBe("Operatore eliminato.");
-      expect(options.action.label).toBe("Annulla");
+      // The undo is inside the sheet (a toast would sit under the modal, DES-V1).
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(section().getByText("Operatore eliminato: Fotografo.")).toBeTruthy();
       expect(document.activeElement?.tagName).toBe("LI");
       expect(document.activeElement?.textContent).toContain("DJ");
-      await act(async () => options.action.onClick());
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
       expect(mocks.restoreOperator).toHaveBeenCalledWith({ id: "o1", version: 6 });
+      expect(section().queryByText("Operatore eliminato: Fotografo.")).toBeNull();
+    });
+
+    it("drops the undo after a while and on the next action", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+        render(withOps());
+        await userEvent.click(screen.getByRole("button", { name: "Elimina Fotografo" }));
+        expect(section().getByText(/Operatore eliminato/)).toBeTruthy();
+        await act(async () => {
+          vi.advanceTimersByTime(8100);
+        });
+        expect(section().queryByText(/Operatore eliminato/)).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+        expect(section().getByText("Operatore eliminato: DJ.")).toBeTruthy();
+        await userEvent.click(addButton());
+        expect(section().queryByText(/Operatore eliminato/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows the error when Annulla is refused", async () => {
+      mocks.deleteOperator.mockResolvedValue({ ok: true, data: { version: 6 } });
+      mocks.restoreOperator.mockResolvedValue({
+        ok: false,
+        code: "supplier_deleted",
+        message: "Questo costo è stato eliminato: gli operatori non si possono cambiare.",
+      });
+      render(withOps());
+      await userEvent.click(screen.getByRole("button", { name: "Elimina DJ" }));
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("è stato eliminato");
+    });
+
+    it("ignores a second Enter while the add is pending and disables the other buttons (DES-V4)", async () => {
+      let resolve: (v: unknown) => void = () => {};
+      mocks.addOperator.mockReturnValue(new Promise((r) => (resolve = r)));
+      render(withOps());
+      await userEvent.click(addButton());
+      await userEvent.type(screen.getByLabelText("Ruolo"), "Barman{Enter}{Enter}");
+      expect(mocks.addOperator).toHaveBeenCalledTimes(1);
+      expect(
+        (screen.getByRole("button", { name: "Modifica Fotografo" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      expect(
+        (screen.getByRole("button", { name: "Elimina DJ" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      await act(async () => resolve({ ok: true, data: { id: "o3", version: 1 } }));
+    });
+
+    it("hides Nessun operatore. while the Ruolo field is open (DES-V5)", async () => {
+      render(withOps({ operators: [] }));
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
+      await userEvent.click(addButton());
+      expect(screen.queryByText("Nessun operatore.")).toBeNull();
+      await userEvent.click(section().getByRole("button", { name: "Annulla" }));
+      expect(screen.getByText("Nessun operatore.")).toBeTruthy();
     });
 
     it("moves the focus to Aggiungi un operatore after deleting the last one", async () => {

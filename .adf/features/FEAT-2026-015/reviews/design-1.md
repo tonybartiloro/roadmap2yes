@@ -27,3 +27,8 @@ Verdetto: **passa con riserve** (1 bloccante, 4 should, 3 info). Nessuna regress
 - [x] Confronto ("Prezzo adulti € 80 · Prezzo operatori € 0"), Confronta 2 (DES-V7), Porta nel Budget con "· 3 operatori", "stima cambiata" (€ 10.860 contro € 10.965) cambiando "Solo se lo vuoi"; storico "Prezzo operatori" senza importi
 - [x] 320 px: nessuno scorrimento orizzontale (`scrollWidth` 320), bersagli 44 px
 - [ ] Non fatti: sola lettura e schema vecchio, Invitati/Presenze/Sala (non toccati), axe, tema Mediterraneo
+
+## Risposte T5
+- DES-V1: corretto. In un costo salvato l'eliminazione non usa più il toast: nella sezione compare "Operatore eliminato: {ruolo}." con il bottone "Annulla" (44 px, `role="status"`, annunciato). Sparisce dopo 8 secondi (più del toast, perché si raggiunge anche da tastiera) o alla prossima azione; un rifiuto mostra l'errore in `role="alert"`. In bozza (costo nuovo) nessun annullamento, come da design. Test: Annulla in linea, scadenza e azione successiva, rifiuto.
+- DES-V4: corretto. Con un salvataggio in corso Modifica, Elimina, Aggiungi e "Annulla" sono disattivati e Invio non salva due volte (guardia su `busy` in aggiunta, modifica, eliminazione e ripristino). Test: due Invio, una sola chiamata.
+- DES-V5: corretto. "Nessun operatore." sparisce mentre il campo "Ruolo" è aperto. Test.

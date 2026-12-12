@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +27,16 @@ interface Item {
 /** Focus an element once the list has re-rendered (the element may not exist yet). */
 function focusLater(id: string | null) {
   if (id) setTimeout(() => document.getElementById(id)?.focus(), 0);
+}
+
+/** How long "Annulla" stays in the section (longer than a toast: it is read and reached by keyboard). */
+const UNDO_MS = 8000;
+
+/** The operator just deleted, as "Annulla" needs it. */
+interface Undo {
+  id: string;
+  role: string;
+  version: number;
 }
 
 type Mode = { kind: "add" } | { kind: "edit"; key: string } | null;
@@ -74,6 +83,9 @@ export function OperatorsSection({
   const [notice, setNotice] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   const addId = `${uid}-add`;
   const rowId = (key: string) => `${uid}-row-${key}`;
@@ -108,6 +120,7 @@ export function OperatorsSection({
   function openAdd() {
     if (!canAdd || busy) return;
     setNotice(null);
+    setUndo(null);
     setText("");
     setError(null);
     setMode({ kind: "add" });
@@ -115,12 +128,14 @@ export function OperatorsSection({
 
   function openEdit(item: Item) {
     setNotice(null);
+    setUndo(null);
     setText(item.role);
     setError(null);
     setMode({ kind: "edit", key: item.key });
   }
 
   async function commitAdd() {
+    if (busy) return;
     const check = validateRole(text);
     if (!check.ok) return setError(roleError(text));
     const { role } = check;
@@ -144,6 +159,7 @@ export function OperatorsSection({
   }
 
   async function commitEdit(item: Item) {
+    if (busy) return;
     const check = validateRole(text);
     if (!check.ok) return setError(roleError(text));
     const { role } = check;
@@ -160,8 +176,21 @@ export function OperatorsSection({
     finishEdit(result);
   }
 
+  async function restore(gone: Undo) {
+    if (busy) return;
+    setBusy(true);
+    const restored = await restoreOperatorAction({ id: gone.id, version: gone.version });
+    setBusy(false);
+    setUndo(null);
+    if (!restored.ok) return setNotice(restored.message);
+    setStatus("");
+    setTimeout(() => setStatus(`Rimesso al suo posto: ${gone.role}.`), 0);
+  }
+
   async function remove(item: Item, index: number) {
+    if (busy) return;
     setNotice(null);
+    setUndo(null);
     const next = items[index + 1];
     // A pending row's successor takes its key (`d{index}`) once the list shrinks.
     const after = next ? rowId(saved ? next.key : `d${index}`) : addId;
@@ -173,17 +202,10 @@ export function OperatorsSection({
     const result = await deleteOperatorAction({ id: item.id, version: item.version });
     setBusy(false);
     if (!result.ok) return setNotice(result.message);
-    const deletedVersion = result.data.version;
-    toast("Operatore eliminato.", {
-      action: {
-        label: "Annulla",
-        onClick: async () => {
-          const restored = await restoreOperatorAction({ id: item.id, version: deletedVersion });
-          if (restored.ok) toast("Operatore rimesso al suo posto.");
-          else toast.error(restored.message);
-        },
-      },
-    });
+    // The undo lives in the sheet: a toast sits under the modal and cannot be clicked (DES-V1).
+    setUndo({ id: item.id ?? "", role: item.role, version: result.data.version });
+    clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
     // The next row (or "Aggiungi un operatore") is already there: no need to wait for the refresh.
     document.getElementById(after)?.focus();
   }
@@ -267,7 +289,7 @@ export function OperatorsSection({
         </p>
       ) : null}
 
-      {items.length === 0 ? <p>Nessun operatore.</p> : null}
+      {items.length === 0 && mode?.kind !== "add" ? <p>Nessun operatore.</p> : null}
       {items.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {items.map((item, index) => (
@@ -312,6 +334,24 @@ export function OperatorsSection({
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {undo ? (
+        <div
+          role="status"
+          className="bg-muted flex min-w-0 flex-wrap items-center gap-2 rounded-md p-2"
+        >
+          <span className="min-w-0 break-words">Operatore eliminato: {undo.role}.</span>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => void restore(undo)}
+          >
+            Annulla
+          </Button>
+        </div>
       ) : null}
 
       {notice ? (
