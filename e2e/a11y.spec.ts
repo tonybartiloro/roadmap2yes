@@ -1127,3 +1127,83 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
   });
 });
+
+/**
+ * FEAT-2026-015 T9 (QA-18): axe on the NEW operators surfaces only, one theme (the default), 320 px: the Operatori
+ * section of the supplier sheet (list, editor open, optional note), the location sheet with "Prezzo operatori" and
+ * the Scelte summary. The 12 themes run once in F4.
+ */
+test.describe("axe on the operators surfaces (FEAT-2026-015, 320 px)", () => {
+  test("the supplier section, the location sheet and the Scelte summary have no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "one pass at 320 px on the mobile project");
+    const w = await seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+    await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
+    const rosa = await addLocation(w, "Villa Rosa", { prices: { adult: 9500, child: 4500 } });
+    const banda = await addOtherCost(w, {
+      name: "Banda",
+      categoryId: await budgetCategoryId(w, "musica"),
+      kind: "one_off",
+      amountCents: 100_000,
+    });
+    const ops = await serviceClient()
+      .from("other_cost_operators")
+      .insert(
+        ["Cantante", "Chitarrista"].map((role) => ({
+          wedding_id: w.weddingId,
+          other_cost_id: banda,
+          role,
+        })),
+      );
+    expect(ops.error).toBeNull();
+    const priced = await serviceClient()
+      .from("decision_options")
+      .update({ operator_price_cents: 2500 })
+      .eq("id", rosa);
+    expect(priced.error).toBeNull();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.setViewportSize({ width: 320, height: 760 });
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const found = await axeFindings(page);
+      expect(found, describeFindings(found)).toEqual([]);
+    };
+
+    await page.goto("/budget/costi");
+    await expect(page.getByRole("heading", { level: 1, name: "Costi stimati" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId(`cost-${banda}`).getByRole("button", { name: "Banda" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("heading", { name: "Operatori" })).toBeVisible();
+    await settled(); // the section with two operators
+    await sheet.getByRole("button", { name: "Aggiungi un operatore" }).click();
+    await expect(sheet.getByLabel("Ruolo", { exact: true })).toBeVisible();
+    await settled(); // the open editor with its hint
+    await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(sheet.getByRole("alert").first()).toBeVisible();
+    await settled(); // the role error
+    await sheet.getByRole("button", { name: "Annulla", exact: true }).first().click();
+    await sheet.getByRole("switch").click();
+    await expect(sheet.getByText("Questi operatori non vengono contati")).toBeVisible();
+    await settled(); // the optional note
+    await page.keyboard.press("Escape");
+
+    await page.goto("/scelte/location");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("operators-summary").filter({ visible: true })).toBeVisible();
+    await settled(); // the card with the operators line (the supplier is still included in the DB)
+    await page
+      .locator("[data-testid^='option-']")
+      .filter({ hasText: "Villa Rosa" })
+      .filter({ visible: true })
+      .first()
+      .getByRole("button", { name: "Modifica", exact: true })
+      .click();
+    await expect(page.getByRole("dialog").getByTestId("operator-price")).toBeVisible();
+    await settled(); // the location sheet with "Prezzo operatori"
+    expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
+  });
+});

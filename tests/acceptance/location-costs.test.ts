@@ -15,6 +15,7 @@ import { catalogFromOpenApi, fetchOpenApi } from "./support/matrix";
 import { sql } from "./support/sql";
 import { costItemsFromJson } from "@/domain/location-costs";
 import { countPeople } from "@/domain/guests";
+import { guestsToCsv } from "@/domain/guests/csv-export";
 import { loadGuests, type Db as GuestsDb } from "@/features/guests/data";
 import { computeEstimate, loadEstimateContext, setEstimate, type Db as CostsDb } from "@/features/location-costs/data";
 import { presenceCounts, type RsvpIndex, type RsvpIndexEntry } from "@/features/rsvp/summary";
@@ -840,5 +841,156 @@ describe("party counts and the estimate with two prices (BR10, AC11, AC13, AC14)
     expect(computeEstimate(main, [], ctx, noParty)).toMatchObject({ state: "incomplete", missing: "party" });
     expect(computeEstimate(noParty, [], ctx, { adultCents: 4000, childCents: null, infantCents: null })).toMatchObject({ state: "incomplete", missing: "main" });
     expect(computeEstimate(noParty, costItemsFromJson(COST_ITEMS), ctx, noParty)).toMatchObject({ state: "incomplete", missing: "both" });
+  });
+});
+
+/**
+ * QA T9 (FEAT-2026-015, AC9-AC11, QA-5): the operators change the location total and nothing else. With N > 0
+ * operators and an operator price, the guest CSV, the guest rows and the people counts (the numbers Invitati,
+ * Presenze, Sala and the public page read) are byte-identical to before; the total is the same one for
+ * every reader (the real RPC through `loadEstimateContext`), and an optional supplier takes its operators out.
+ */
+describe("operators change the total and no head count (AC9, AC10, AC11, QA-5)", () => {
+  it("guest CSV, guest rows and counts are byte-identical before and after adding operators and a price", async () => {
+    const x = await world();
+    const svc = serviceClient();
+    const g = await svc
+      .from("guests")
+      .insert(
+        [
+          ["Ada", "adult", false],
+          ["Bea", "child", false],
+          ["Ciro", "adult", true],
+        ].map(([first, category, party]) => ({
+          wedding_id: x.w.weddingId,
+          first_name: first as string,
+          last_name: "Prova",
+          category: category as string,
+          party_only: party as boolean,
+        })),
+      )
+      .select("id");
+    expect(g.error).toBeNull();
+    const snap = async () => {
+      const guests = await loadGuests(x.w.founderClient as unknown as GuestsDb);
+      const live = guests.guests.filter((v) => !v.deletedAt);
+      const csv = guestsToCsv(live as never, guests.groups as never, { a: "Anna", b: "Bruno" });
+      const rows = JSON.stringify(
+        (await svc.from("guests").select("*").eq("wedding_id", x.w.weddingId).order("id")).data,
+      );
+      const counts = JSON.stringify((await x.w.founderClient.rpc("location_estimate_counts")).data);
+      const people = JSON.stringify(countPeople(guests.guests));
+      return { csv, rows, counts, people };
+    };
+    const before = await snap();
+    const cat = (
+      await svc
+        .from("budget_categories")
+        .insert({ wedding_id: x.w.weddingId, name: "Fornitori" })
+        .select("id")
+        .single()
+    ).data!;
+    const cost = await x.w.founderClient.rpc("create_other_cost_with_operators", {
+      p_cost: {
+        wedding_id: x.w.weddingId,
+        category_id: cat.id,
+        name: "Banda finta",
+        kind: "one_off",
+        amount_cents: 100_000,
+      },
+      p_roles: ["Cantante", "Chitarrista", "Fonico"],
+    });
+    expect(cost.error).toBeNull();
+    await addOption(x, "Con operatori", { operator_price_cents: 2500 });
+    const after = await snap();
+    expect(after.csv).toBe(before.csv);
+    expect(after.rows).toBe(before.rows);
+    expect(after.counts).toBe(before.counts);
+    expect(after.people).toBe(before.people);
+    expect(after.csv).not.toMatch(/Cantante|Chitarrista|Fonico/);
+  });
+
+  it("the total is people x price + N x operator price for every reader, and 'Solo se lo vuoi' takes it out", async () => {
+    const x = await world();
+    const svc = serviceClient();
+    const cat = (
+      await svc
+        .from("budget_categories")
+        .insert({ wedding_id: x.w.weddingId, name: "Fornitori" })
+        .select("id")
+        .single()
+    ).data!;
+    const mk = async (name: string, included: boolean, roles: string[]) => {
+      const r = await svc
+        .from("other_costs")
+        .insert({
+          wedding_id: x.w.weddingId,
+          category_id: cat.id,
+          name,
+          kind: "one_off",
+          amount_cents: 1000,
+          included,
+        })
+        .select("id")
+        .single();
+      expect(r.error).toBeNull();
+      const o = await svc
+        .from("other_cost_operators")
+        .insert(
+          roles.map((role) => ({ wedding_id: x.w.weddingId, other_cost_id: r.data!.id, role })),
+        );
+      expect(o.error).toBeNull();
+      return r.data!.id;
+    };
+    const band = await mk("Banda", true, ["Cantante", "Chitarrista"]);
+    const foto = await mk("Foto", false, ["Fotografo", "Assistente", "Tecnico"]);
+    const option = await addOption(x, "Operatori", {
+      price_adult_cents: 9000,
+      price_child_cents: null,
+      cost_items: [],
+      operator_price_cents: 2500,
+    });
+    const row = (
+      await svc.from("decision_options").select("operator_price_cents").eq("id", option).single()
+    ).data!;
+    expect(row.operator_price_cents).toBe(2500);
+    const costsDb = x.w.founderClient as unknown as CostsDb;
+    expect(
+      (
+        await setEstimate(costsDb, {
+          weddingId: x.w.weddingId,
+          source: "manual",
+          manual: { adults: 10, children: 0, infants: 0 },
+        })
+      ).ok,
+    ).toBe(true);
+    const prices = { adultCents: 9000, childCents: null, infantCents: null };
+    const ctx = await loadEstimateContext(costsDb, x.w.weddingId);
+    expect(ctx.operatorsReady).toBe(true);
+    expect(ctx.operators).toBe(2);
+    const est = computeEstimate(prices, [], ctx, undefined, row.operator_price_cents);
+    expect(est.state).toBe("complete");
+    expect(est.total).toBe(10n * 9000n + 2n * 2500n);
+    expect(est.lines.some((l) => l.kind === "operators")).toBe(true);
+    // the supplier with 3 operators becomes counted: the SAME reader now says 5
+    expect(
+      (await svc.from("other_costs").update({ included: true }).eq("id", foto)).error,
+    ).toBeNull();
+    const ctx2 = await loadEstimateContext(costsDb, x.w.weddingId);
+    expect(ctx2.operators).toBe(5);
+    expect(computeEstimate(prices, [], ctx2, undefined, 2500).total).toBe(10n * 9000n + 5n * 2500n);
+    // and the other way: the first supplier is deleted, only the 3 remain
+    expect(
+      (
+        await svc
+          .from("other_costs")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", band)
+      ).error,
+    ).toBeNull();
+    expect((await loadEstimateContext(costsDb, x.w.weddingId)).operators).toBe(3);
+    // no price set (null) with operators: incomplete, never a silent zero
+    const noPrice = computeEstimate(prices, [], ctx2, undefined, null);
+    expect(noPrice.state).toBe("incomplete");
   });
 });

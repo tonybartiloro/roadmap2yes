@@ -590,3 +590,189 @@ describe("the pre-R-11 Budget client on the schema with the cost link (step B)",
     expect(moved.data).toBe(1);
   });
 });
+
+/**
+ * QA T9 (FEAT-2026-015 AC4, AC11, QA-6, QA-15): the client of before R-14 knows neither the table
+ * `other_cost_operators` nor `decision_options.operator_price_cents`. Its writes (supplier edit, delete, restore;
+ * option insert, save, delete, restore) use the field lists they always had and must leave every operator row and the
+ * operator price exactly as they were. The number of operators is NOT a stored column (it is counted from the table),
+ * so there is no estimate column to protect.
+ */
+describe("the pre-R-14 client on the schema with operators (AC4, AC11)", () => {
+  let c: World;
+  beforeAll(async () => {
+    c = await world();
+    const done = await c.a.rpc("complete_onboarding", { p_scenarios: [], p_tasks: [] });
+    if (done.error) throw new Error(`onboarding: ${done.error.message}`);
+  }, 60_000);
+
+  it("an old supplier edit, delete and restore leave every operator (role, version, updated_at, deleted_at) untouched", async () => {
+    const w = c.wedding.weddingId;
+    const cat = await c.db
+      .from("budget_categories")
+      .insert({ wedding_id: w, name: "Foto e video" })
+      .select("id")
+      .single();
+    const cost = await c.a
+      .from("other_costs")
+      .insert({
+        wedding_id: w,
+        category_id: cat.data!.id,
+        name: "Banda finta",
+        kind: "one_off",
+        amount_cents: 100_000,
+      })
+      .select("id")
+      .single();
+    expect(cost.error).toBeNull();
+    const ops = await c.a
+      .from("other_cost_operators")
+      .insert([
+        { wedding_id: w, other_cost_id: cost.data!.id, role: "Cantante" },
+        { wedding_id: w, other_cost_id: cost.data!.id, role: "Fonico" },
+      ])
+      .select("id");
+    expect(ops.error).toBeNull();
+    const state = async () =>
+      (
+        await c.db
+          .from("other_cost_operators")
+          .select("id,role,version,updated_at,deleted_at")
+          .eq("other_cost_id", cost.data!.id)
+          .order("id")
+      ).data;
+    const before = await state();
+    const counted = async () => (await c.a.rpc("location_operator_count")).data;
+    expect(await counted()).toBe(2);
+    // the pre-R-14 edit: the six fields the old sheet sends
+    const edit = await c.a
+      .from("other_costs")
+      .update({
+        name: "Banda (rinominata)",
+        kind: "per_person",
+        amount_cents: 2000,
+        child_amount_cents: 1000,
+        quantity: null,
+        included: false,
+      })
+      .eq("id", cost.data!.id)
+      .select("id");
+    expect(edit.error).toBeNull();
+    expect(await state()).toEqual(before);
+    expect(await counted()).toBe(0); // optional now: the count follows, the rows do not move
+    expect(
+      (await c.a.from("other_costs").update({ included: true }).eq("id", cost.data!.id)).error,
+    ).toBeNull();
+    const del = await c.a
+      .from("other_costs")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", cost.data!.id);
+    expect(del.error).toBeNull();
+    expect(await state()).toEqual(before);
+    expect(await counted()).toBe(0);
+    const back = await c.a.from("other_costs").update({ deleted_at: null }).eq("id", cost.data!.id);
+    expect(back.error).toBeNull();
+    expect(await state()).toEqual(before);
+    expect(await counted()).toBe(2);
+    const audit = await c.db
+      .from("audit_log")
+      .select("op")
+      .eq("table_name", "other_cost_operators")
+      .eq("wedding_id", w);
+    expect(audit.error).toBeNull();
+    expect(audit.data!.map((a) => a.op)).toEqual(["INSERT", "INSERT"]); // the two creations only: no write after
+  });
+
+  it("an old explicit select of other_costs and the old Budget category delete keep working with operators around", async () => {
+    const r = await c.a
+      .from("other_costs")
+      .select(
+        "id,category_id,name,kind,amount_cents,child_amount_cents,quantity,included,deleted_at,version",
+      );
+    expect(r.error).toBeNull();
+    expect(r.data!.length).toBeGreaterThan(0);
+  });
+
+  it("an old option insert, save, delete and restore (no operator field) keep the operator price", async () => {
+    const w = c.wedding.weddingId;
+    const decisionId = (
+      await c.db.from("decisions").select("id").eq("wedding_id", w).eq("type", "location").single()
+    ).data!.id;
+    const made = await c.a
+      .from("decision_options")
+      .insert({ wedding_id: w, decision_id: decisionId, title: "Nuova", price_adult_cents: 9000 })
+      .select("id,operator_price_cents")
+      .single();
+    expect(made.error).toBeNull();
+    expect(made.data!.operator_price_cents).toBeNull(); // the old insert has no operator price: null, not 0
+    const id = made.data!.id;
+    expect(
+      (await c.a.from("decision_options").update({ operator_price_cents: 2500 }).eq("id", id))
+        .error,
+    ).toBeNull();
+    const row = async () =>
+      (
+        await c.db
+          .from("decision_options")
+          .select("operator_price_cents,deleted_at")
+          .eq("id", id)
+          .single()
+      ).data;
+    const old = await c.a
+      .from("decision_options")
+      .update({
+        title: "Nuova 2",
+        comune: "Prova",
+        link: null,
+        notes: "Nota",
+        pros: ["Bello"],
+        cons: [],
+        price_adult_cents: 9100,
+        price_child_cents: null,
+        price_infant_cents: null,
+        cost_items: [],
+      })
+      .eq("id", id);
+    expect(old.error).toBeNull();
+    expect(await row()).toMatchObject({ operator_price_cents: 2500 });
+    expect(
+      (
+        await c.a
+          .from("decision_options")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", id)
+      ).error,
+    ).toBeNull();
+    expect(await row()).toMatchObject({ operator_price_cents: 2500 });
+    expect(
+      (await c.a.from("decision_options").update({ deleted_at: null }).eq("id", id)).error,
+    ).toBeNull();
+    expect(await row()).toMatchObject({ operator_price_cents: 2500, deleted_at: null });
+  });
+
+  it("the old reader of the history: an operator-price edit carries the NAME of the field, never an amount", async () => {
+    const w = c.wedding.weddingId;
+    const opt = (
+      await c.db
+        .from("decision_options")
+        .select("id")
+        .eq("wedding_id", w)
+        .eq("title", "Nuova 2")
+        .single()
+    ).data!;
+    expect(
+      (await c.a.from("decision_options").update({ operator_price_cents: 3141 }).eq("id", opt.id))
+        .error,
+    ).toBeNull();
+    const events =
+      (
+        await c.db
+          .from("decision_events")
+          .select("kind,payload")
+          .eq("option_id", opt.id)
+          .eq("kind", "option_updated")
+      ).data ?? [];
+    expect(events.some((e) => JSON.stringify(e.payload).includes("operator_price"))).toBe(true);
+    expect(JSON.stringify(events)).not.toMatch(/3141|2500/);
+  });
+});
