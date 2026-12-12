@@ -702,6 +702,43 @@ describe("AC15 other costs in the export", () => {
   it("AC15: without other costs data the key is an empty array", () => {
     expect(JSON.parse(buildExport(input, now).json).otherCosts).toEqual([]);
   });
+
+  it("AC15/QA-10: operators in order, deleted one with deletedAt, never seq", () => {
+    const operators = [
+      { id: "p1", role: "Fotografo", otherCostId: "c1", deletedAt: null },
+      { id: "p2", role: "Aiuto", otherCostId: "c1", deletedAt: "2026-11-21T10:00:00Z", seq: 7 },
+    ];
+    const json = buildExport({ ...input, operators }, now).json;
+    const doc = JSON.parse(json);
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.operators).toEqual([
+      { id: "p1", role: "Fotografo", otherCostId: "c1", deletedAt: null },
+      { id: "p2", role: "Aiuto", otherCostId: "c1", deletedAt: "2026-11-21T10:00:00Z" },
+    ]);
+    expect(json).not.toContain("seq");
+    expect(JSON.parse(buildExport(input, now).json).operators).toEqual([]);
+  });
+
+  it("AC15/QA-10: operatorPriceCents 0 stays 0, unset or missing is null", () => {
+    const opt = (id: string, extra: object) => ({ id, title: id, ...extra });
+    const doc = JSON.parse(
+      buildExport(
+        {
+          ...input,
+          decisionOptions: [
+            opt("a", { operatorPriceCents: 0 }),
+            opt("b", { operatorPriceCents: 15000 }),
+            opt("c", { operatorPriceCents: null }),
+            opt("d", {}),
+          ],
+        },
+        now,
+      ).json,
+    );
+    expect(
+      doc.decisionOptions.map((o: { operatorPriceCents: unknown }) => o.operatorPriceCents),
+    ).toEqual([0, 15000, null, null]);
+  });
 });
 
 describe("AC13 gifts in the export", () => {

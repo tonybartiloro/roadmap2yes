@@ -311,9 +311,7 @@ export async function gatherGifts(
  * (P5) so an old schema without the table gives `[]` and never breaks the rest (P6). Paged, ordered
  * by a unique key; any other failure is an `ExportLoadError` without cause.
  */
-export async function gatherOtherCosts(
-  db: Db,
-): Promise<Required<Pick<ExportInput, "otherCosts">>> {
+export async function gatherOtherCosts(db: Db): Promise<Required<Pick<ExportInput, "otherCosts">>> {
   // Only "table missing": RLS gives an empty set, never 42501, so a denial here is a real fault
   // that must not silently drop the costs from the only backup.
   const missing = (e: { code?: string }): boolean => !!e.code && NOT_MIGRATED_CODES.has(e.code);
@@ -350,6 +348,39 @@ export async function gatherOtherCosts(
   }
 }
 
+/**
+ * The operators of the vendor costs (`other_cost_operators`), deleted ones included, read on their
+ * OWN so an old schema without the table gives `[]`. Ordered by `seq` (typed order, stable output);
+ * `seq` itself is never selected into the file. Any other failure is an `ExportLoadError` without cause.
+ */
+export async function gatherOperators(db: Db): Promise<Required<Pick<ExportInput, "operators">>> {
+  const missing = (e: { code?: string }): boolean => !!e.code && NOT_MIGRATED_CODES.has(e.code);
+  try {
+    const rows = await allRows("operatori", (from, to) =>
+      db
+        .from("other_cost_operators")
+        .select("id, role, other_cost_id, deleted_at")
+        .order("seq")
+        .order("id")
+        .range(from, to),
+    ).catch(swallow(missing, []));
+    return {
+      operators: rows.map((r) => ({
+        id: r.id,
+        role: r.role,
+        otherCostId: r.other_cost_id,
+        deletedAt: r.deleted_at,
+      })),
+    };
+  } catch (error) {
+    throw new ExportLoadError(
+      "operatori",
+      undefined,
+      error instanceof ExportLoadError ? error.infra : classifyDbError(error),
+    );
+  }
+}
+
 /** Missing table or column: code deployed before the location-costs migration. */
 const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
   ...NOT_MIGRATED_CODES,
@@ -357,7 +388,10 @@ const COSTS_NOT_MIGRATED: ReadonlySet<string> = new Set([
   "PGRST204",
 ]);
 
-type CostFields = Pick<ExportOption, "pricePerPerson" | "partyPricePerPerson" | "costItems">;
+type CostFields = Pick<
+  ExportOption,
+  "pricePerPerson" | "partyPricePerPerson" | "costItems" | "operatorPriceCents"
+>;
 
 type LocationCosts = {
   readonly options: ReadonlyMap<string, CostFields>;
@@ -381,7 +415,11 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
   try {
     // The party prices and headcount come from a migration of their own (FEAT-2026-012): each has
     // its own select and fallback, so the older reads above keep their data on an older schema.
-    const [partyOpts, partyEst] = await Promise.all([
+    // The operator price (R-14) is the same: its own select and fallback.
+    const [operatorOpts, partyOpts, partyEst] = await Promise.all([
+      allRows("prezzo operatore delle location", (from, to) =>
+        db.from("decision_options").select("id, operator_price_cents").order("id").range(from, to),
+      ).catch(swallow(missing, [])),
       allRows("prezzi party delle location", (from, to) =>
         db
           .from("decision_options")
@@ -440,6 +478,10 @@ export async function gatherLocationCosts(db: Db): Promise<LocationCosts> {
           infantCents: p.party_price_infant_cents,
         },
       });
+    }
+    for (const p of operatorOpts) {
+      const o = options.get(p.id);
+      if (o) options.set(p.id, { ...o, operatorPriceCents: p.operator_price_cents });
     }
     for (const i of items) budgetLinks.set(i.id, i.location_option_id);
     if (partyEst.error && !missing(partyEst.error)) throw partyEst.error;
@@ -706,8 +748,10 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
   const rsvpData = await gatherRsvp(db);
   const giftsData = await gatherGifts(db);
   const otherCostsData = await gatherOtherCosts(db);
+  const operatorsData = await gatherOperators(db);
 
   return {
+    ...operatorsData,
     ...guestData,
     ...rsvpData,
     ...giftsData,

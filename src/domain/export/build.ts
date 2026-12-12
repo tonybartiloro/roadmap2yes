@@ -209,6 +209,8 @@ export function buildExportJson(input: ExportInput, now: Date): string {
       infantCents: null,
     },
     costItems: (o.costItems ?? []).map(withQuantity),
+    // 0 is a real price, null is "not set" (QA-10): only a missing value becomes null.
+    operatorPriceCents: o.operatorPriceCents ?? null,
   }));
   const locationEstimate = input.locationEstimate
     ? {
@@ -252,6 +254,13 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     giftsReceived: input.giftsReceived ?? [],
     // Every estimated vendor cost, deleted ones marked; `[]` on the old schema. Never totals.
     otherCosts: input.otherCosts ?? [],
+    // Every operator, deleted ones with `deletedAt`; fields picked one by one so `seq` never gets out.
+    operators: (input.operators ?? []).map((p) => ({
+      id: p.id,
+      role: p.role,
+      otherCostId: p.otherCostId,
+      deletedAt: p.deletedAt,
+    })),
   };
   return JSON.stringify(sanitize(doc), null, 2);
 }

@@ -45,6 +45,16 @@ export interface ExportOption {
   readonly costItems?: readonly unknown[];
   /** Price per person for guests who come to the party only; all-null below the party migration. */
   readonly partyPricePerPerson?: ExportPricePerPerson;
+  /** Price of one operator of the location, in cents; `null` = not set (0 is a real price). Locations only. */
+  readonly operatorPriceCents?: number | null;
+}
+
+/** An operator of a vendor cost (deleted ones included). Never carries `seq`. */
+export interface ExportOperator {
+  readonly id: string;
+  readonly role: string;
+  readonly otherCostId: string;
+  readonly deletedAt: string | null;
 }
 
 /** The saved people estimate of the wedding (source and manual counts), never a computed total. */
@@ -206,6 +216,8 @@ export interface ExportInput {
   readonly giftsReceived?: readonly ExportGiftReceived[];
   /** Empty or absent when the `other_costs` table does not exist yet. */
   readonly otherCosts?: readonly ExportOtherCost[];
+  /** Empty or absent when the `other_cost_operators` table does not exist yet. */
+  readonly operators?: readonly ExportOperator[];
   /** `null`/absent when no estimate was saved or the table does not exist yet. */
   readonly locationEstimate?: ExportLocationEstimate | null;
 }
