@@ -40,3 +40,31 @@ describe("Toaster", () => {
     }
   });
 });
+
+describe("Toaster position (DES-V3, R-10)", () => {
+  const position = () =>
+    document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
+
+  it("sits at the bottom, and moves to the top while a sheet or dialog is open", async () => {
+    render(<Toaster />);
+    act(() => {
+      toast("Gruppo aggiunto");
+    });
+    await screen.findByText("Gruppo aggiunto");
+    expect(position()).toBe("bottom");
+
+    const sheet = document.createElement("div");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("data-state", "open");
+    await act(async () => {
+      document.body.appendChild(sheet);
+    });
+    expect(position()).toBe("top");
+
+    await act(async () => {
+      sheet.setAttribute("data-state", "closed");
+    });
+    expect(position()).toBe("bottom");
+    sheet.remove();
+  });
+});
