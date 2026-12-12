@@ -15,3 +15,7 @@
 ## F2 piano e challenge — 2026-12-12
 - Architetto: plan.md, 1 step / 7 task, migrazione additiva `20261212100000_operators.sql` (2 colonne nullable), trigger ridefiniti come R-10. Brief aggiornato dal PO (AC11/D6, AC5/BR5, AC12).
 - Challenge: QA-1..10 (qa-plan.md) e DES-P1..P5 (design-plan.md), tutte accettate dall'architetto (Change log). design.md scritto. Stop requisiti + architettura (S).
+
+## Cambio di perimetro — 2026-12-12
+- Sviluppatore: D1, D2, D5, D6 ok; operatori come elenco con ruoli (D3), collegati ai fornitori R-11 (D4), inseriti dalla riga del fornitore, sempre legati a un fornitore (D9), fornitore eliminato = non contano (D7), "Solo se lo vuoi" = non contati (D8), ruolo libero (D10). Size S → M.
+- Architetto: tabella `other_cost_operators` (area budget) + funzione DEFINER per il conteggio (decisions/read), prezzo per location; 2 step, 10 task. Round 2: QA-11..19, DES-P6..P11, PO-1..5 tutte accettate; regola del limite D11-D12 allineata in brief, design e piano. Stop requisiti + architettura (M, voce di roadmap).

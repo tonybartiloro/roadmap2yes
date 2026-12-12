@@ -1,87 +1,81 @@
-# FEAT-2026-015 — Location: operatori nel totale: design UX/UI (F2, finale)
+# FEAT-2026-015 — Operatori dei fornitori e prezzo operatori: design UX/UI (F2, v2)
 
-Brief: `brief.md` (AC1-AC12, D1-D5). Qui: dove, stati, testi, accessibilità, controlli. Modello: R-10 (`.adf/features/FEAT-2026-012/design.md`, parte 2). Italiano, "tu". Nomi finti. Nessun componente nuovo.
+Brief: `brief.md` (AC1-AC15, D1-D11). Modello: R-10 (`FEAT-2026-012/design.md`, parte 2) e R-11. Italiano, "tu", nomi finti. Un solo componente nuovo: `OperatorsSection` (più il riepilogo in sola lettura `OperatorsSummary`).
 
 ## Screens and flows
-### 1. Prezzo operatori (foglio location, `CostsSection.tsx`)
-1. Subito dopo il `fieldset` "Prezzo party a persona" (:184) c'è un campo importo singolo (stesso input monetario dei prezzi), etichetta visibile "Prezzo operatori", nome accessibile "Prezzo operatori, a persona", aiuto "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so." (`aria-describedby`).
-2. Con operatori > 0 e campo vuoto, `hint` sul campo: "Manca il prezzo operatori: senza, il totale è incompleto." (come party, :195). Con 0 operatori nessun hint.
-3. Un solo "Salva" del foglio; 0 ≠ vuoto; errore di importo: messaggio dei prezzi di oggi.
-4. Avviso doppio conteggio: lo stesso `Alert role="status"` del party (:276), uno per foglio, mai per riga. Visibile se (persone al party > 0 **o** operatori > 0) e c'è un costo "A quantità". Testi: solo operatori "Hai 4 operatori. Se un costo a quantità li conta già, non contarli due volte."; solo party come oggi; entrambi "Hai 30 persone solo al party e 4 operatori. Se un costo a quantità li conta già, non contarli due volte." (singolare con 1: "Hai 1 operatore. Se un costo a quantità lo conta già, non contarlo due volte.").
-5. Sola lettura (`decisions/read`): il prezzo è testo, come gli altri prezzi.
+### 1. Operatori di un fornitore (`other-costs/OtherCostSheet.tsx`, nuova `OperatorsSection`)
+1. Solo nel foglio di un costo **già salvato** (modifica), sotto i campi e sopra "Elimina", separata da un titolo `h3` "Operatori". Nel foglio di creazione non c'è: al suo posto una riga di aiuto "Salva il costo per aggiungere gli operatori." (D9: sempre legati a un fornitore).
+2. Aiuto: "Fotografo, DJ e altri che il fornitore porta. Non sono invitati." Nota: "Gli operatori si salvano subito, senza «Salva»." (azioni proprie e versionate, non fanno parte del modulo).
+3. **Vuoto**: "Nessun operatore." + bottone "Aggiungi un operatore".
+4. **Aggiungi**: compare una riga con campo "Ruolo" (obbligatorio, max 60, `datalist`/suggerimenti Fotografo, Aiuto fotografo, DJ, Videomaker, scelta anche da tastiera; testo libero; aiuto "Il ruolo, non il nome della persona.") e bottoni "Aggiungi" / "Annulla". Dopo l'aggiunta il focus va sul bottone "Aggiungi un operatore" e un annuncio `role="status"`: "Aggiunto: Fotografo."
+5. **Elenco**: una riga per operatore: ruolo in testo + "Modifica" e "Elimina" (≥ 44 px; nomi accessibili "Modifica Fotografo", "Elimina Fotografo"). Modifica: la riga diventa il campo con "Salva" / "Annulla". Elimina: subito, toast "Operatore eliminato." con "Annulla" (ripristino, come il costo); focus sulla riga successiva, o sul bottone "Aggiungi" se era l'ultima.
+6. **Limite** (99 vivi per matrimonio): "Aggiungi un operatore" disattivato (`aria-disabled`, resta focalizzabile) con motivo in testo: "Hai già {n} operatori: il massimo è 99. Elimina un operatore per aggiungerne altri."
+7. Errori: ruolo vuoto "Scrivi il ruolo."; oltre 60 "Il ruolo può avere al massimo 60 caratteri."; limite lato database "Hai già {n} operatori: il massimo è 99."; conflitto: dialogo dei "Costi stimati" con il ruolo in testo; fornitore eliminato nel frattempo "Questo costo è stato eliminato: gli operatori non si possono cambiare."; generico "Non sono riuscito a salvare. Riprova.".
+8. Costo "Solo se lo vuoi": nella sezione "Questi operatori non vengono contati nelle location finché il costo è facoltativo." Costo eliminato: operatori non visibili; col ripristino tornano.
 
-### 2. Numero di operatori ("Per quante persone?", `GuestCountDialog.tsx`)
-1. Il campo "Operatori" sta **sotto la scelta della fonte e sotto i campi manuali** (dopo :279, fuori dal blocco `source === "manual"`), sempre visibile con qualunque fonte, perché non dipende dalla fonte. Separato da una riga sottile e un `<label>` "Operatori", `inputmode="numeric"`, 0-99, vuoto = 0, aiuto "Fotografo, DJ e altri: non sono invitati." Nome accessibile "Operatori, non invitati".
-2. Errore: "Scrivi un numero da 0 a 99." (`role="alert"` come l'errore esistente, legato con `aria-describedby`). Un solo "Salva" del dialogo.
-3. Conferma dopo il salvataggio: aggiunge " · 4 operatori" a "Ora le stime usano 92 persone + 30 solo al party · 4 operatori." (senza punto interno; con 0 operatori come oggi).
-4. Lo `span` "Cambiato da {nome}" resta; nel dialogo il numero è ultima-scrittura-vince (piano P3): nessun dialogo di conflitto sul numero (vedi DES-P2).
+### 2. Riga del costo (`OtherCostRow.tsx`)
+Seconda riga di testo: "Porta 2 operatori: Fotografo, Aiuto fotografo"; con 1 "Porta 1 operatore: DJ"; facoltativo: aggiunge " · non contati". Elenco lungo: i primi 3 ruoli e "e altri 4". Va a capo a 320 px. Senza operatori la riga non c'è.
 
-### 3. Riepilogo, dettaglio, confronto, Budget
-- **EstimateSummary**: "Totale stimato per 92 persone + 30 solo al party · 4 operatori"; con 0 operatori identico a oggi. Dettaglio fonte: "per 92 persone · 4 operatori".
-- **CostBreakdown**: riga "Operatori · 4 × € 35 = € 140" dopo le righe party e prima dei costi fissi; con P = 0 "Operatori · 4 × gratis = € 0" (come "neonati × gratis"). La somma delle righe è il totale.
-- **Stati del totale**: "Incompleta: manca il prezzo operatori"; combinati: "Incompleta: mancano il prezzo a persona e il prezzo operatori", "…il prezzo party e il prezzo operatori", "…il prezzo a persona, il prezzo party e il prezzo operatori" (virgole e "e" finale). "Nessuna persona nel numero scelto" invariato con 0 persone, ma se N × P esiste il totale € 140 si mostra sotto, come per i costi fissi. Con N = 0 nessuna riga e nessun avviso, anche se P è scritto.
-- **CostCompare**: accanto ai prezzi "Prezzo adulti € 90 · Prezzo party € 40 · Prezzo operatori € 35" (va a capo a 320 px). "Costi fissi" non cambia.
-- **Confronta 2** (`decisions/CompareOptions`): riga "Prezzo operatori", valore "€ 35" o "—".
-- **BudgetLinkDialog**: importo proposto con operatori, testo "per 92 persone + 30 solo al party · 4 operatori"; `EstimateChangedHint` come oggi (confronta il totale), nessun testo nuovo.
-- **Sala, Invitati, Presenze, pagina pubblica**: nessuna modifica (AC9). Costi stimati (R-11): nessuna modifica visibile.
+### 3. Scelte, Location (`EstimateSummary`, `OperatorsSummary`)
+- Accanto a "Per quante persone?" **in sola lettura**: "· 5 operatori" (solo contati; niente riga con 0). Nessun campo nel `GuestCountDialog` (che non cambia).
+- Con `budget/read`, sotto: elenco per fornitore ("Fotografo: Fotografo, Aiuto fotografo · DJ: DJ") e link "Modifica nei Costi stimati". Senza `budget/read`: solo il numero, senza elenco né link.
+- Totale: "Totale stimato per 92 persone + 30 solo al party · 5 operatori"; con 0 operatori identico a oggi.
+
+### 4. Parti che restano (location)
+- **Prezzo operatori** (`CostsSection.tsx`, dopo il fieldset party): importo singolo, etichetta "Prezzo operatori", nome accessibile "Prezzo operatori, a persona", aiuto "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so.". Con operatori contati > 0 e vuoto: hint "Manca il prezzo operatori: senza, il totale è incompleto." Sola lettura: testo.
+- **Avviso doppio conteggio** (`Alert role="status"`, uno per foglio): operatori contati > 0 o persone party > 0, e un costo "A quantità". Varianti: "Hai 5 operatori. Se un costo a quantità li conta già, non contarli due volte." / party come oggi / "Hai 30 persone solo al party e 5 operatori. Se un costo a quantità li conta già, non contarli due volte." / singolare "Hai 1 operatore. Se un costo a quantità lo conta già, non contarlo due volte."
+- **Dettaglio**: "Operatori · 5 × € 35 = € 175" (con P = 0 "5 × gratis = € 0"). **Stati**: "Incompleta: manca il prezzo operatori", combinata con prezzo a persona e/o party ("mancano il prezzo a persona e il prezzo operatori" ecc.); 0 persone: "Nessuna persona nel numero scelto" e sotto il totale operatori; N = 0: nessuna riga né avviso.
+- **Confronto**: "Prezzo operatori € 35" accanto ai prezzi; "Confronta 2": riga "Prezzo operatori" ("—" se vuoto). **Porta nel Budget**: importo e testo con "· 5 operatori"; `EstimateChangedHint` senza testi nuovi.
 
 ## States
 | Schermata | Caricamento | Vuoto | Errore | Successo | Sola lettura / negato |
 |---|---|---|---|---|---|
-| Prezzo operatori | come il foglio | vuoto = "non lo so"; hint solo con N > 0 | importo fuori limite: messaggio dei prezzi | "Salvato" | testo, nessun input |
-| Operatori (dialogo) | scheletro come oggi | vuoto = 0 | "Scrivi un numero da 0 a 99." / "Non sono riuscito a salvare. Riprova." | "Ora le stime usano … · 4 operatori." | dialogo non si apre; "· 4 operatori" in testo |
-| Totale | scheletro | N = 0: come oggi; solo P vuoto: "Costi da inserire" | "Numero non disponibile" (BR4, anche con N leggibile) | totale + riga | come oggi |
-| Confronto | come oggi | "—" in Confronta 2 | come oggi | come oggi | come oggi |
-| Schema non pronto (`operatorsReady` falso) | campo, riga, "· operatori", avviso e righe di confronto **nascosti**; totali come oggi; nessun testo di errore in lettura | | scritture: "Questa funzione non è ancora pronta. Riprova tra qualche minuto." | | |
+| Sezione Operatori | "Un attimo…" sul bottone | "Nessun operatore." | messaggi del punto 1.7 | annuncio + toast Annulla | senza `budget/write`: elenco in testo, nessun bottone; senza `budget/read` il foglio non si apre |
+| Riga del costo | come oggi | nessuna riga | — | "Porta N operatori…" | come oggi |
+| Riepilogo Scelte | come oggi | niente riga con 0 | numero non leggibile: riga assente | "· 5 operatori" | senza `budget/read`: solo il numero |
+| Prezzo, totale, confronto | come oggi | N = 0: come oggi | "Numero non disponibile" (BR4) | totale + riga | testo |
+| Schema non pronto (`operatorsReady` falso) | sezione, riga, riepilogo, prezzo, righe: nascosti; totali come oggi | | scritture: "Questa funzione non è ancora pronta. Riprova tra qualche minuto." | | |
 
 ## Components
 | Need | Riuso | Nuovo? |
 |---|---|---|
-| Importo, aiuto, hint | input monetario e `Field` di `CostsSection.tsx` (come "Prezzo party") | no |
-| Numero intero | campo di `NumberFields` in `GuestCountDialog.tsx` | no |
-| Avviso | `ui/alert` già nel foglio | no |
-| Riga | `CostBreakdown.tsx` | no |
-| Testi | `src/domain/location-costs/text.ts` | no |
-
-## Copy
-Vedi flussi. Singolare/plurale: "1 operatore" / "4 operatori". Termine "operatori" sempre minuscolo, "party" resta così.
+| Foglio, riga, Annulla | `OtherCostSheet`, `OtherCostRow`, toast con Annulla (`other-costs/actions`) | no |
+| Campo, errore, bottoni | `Field`, `ui/input`, `ui/button` di `sheet-form.tsx` | no |
+| Avviso, prezzo, riga | `CostsSection`, `ui/alert`, `CostBreakdown` | no |
+| Elenco operatori nel foglio | — | sì, `OperatorsSection`: stato proprio (azioni immediate, niente "Salva"), non estendibile da `Field` |
+| Riepilogo Scelte | `EstimateSummary` | `OperatorsSummary` piccolo: elenco per fornitore e link, dati sotto RLS |
 
 ## Accessibility
-- Etichette complete ("Prezzo operatori, a persona"; "Operatori, non invitati"); aiuti e errori legati con `aria-describedby`.
-- Riga operatori, "Incompleta: …" e hint sempre in testo, mai solo colore o icona.
-- Tastiera: ordine del foglio invariato (prezzo operatori dopo party); nel dialogo "Operatori" dopo i radio e i campi manuali; Esc chiude, focus intrappolato e ritorno al comando.
-- Avviso `role="status"` (non assertivo); un solo avviso, non ripetuto dal toast.
-- Bersagli ≥ 44 px; contrasto con i token del tema.
+- Sezione `section` con `aria-labelledby` "Operatori"; elenco `ul`; campo "Ruolo" con etichetta, aiuto ed errore legati (`aria-describedby`); suggerimenti anche da tastiera, testo libero sempre valido.
+- Focus: dopo "Aggiungi" sul bottone di aggiunta, dopo "Elimina" sulla riga successiva o sul bottone, dopo Annulla del toast sulla riga rimessa; mai perso nel foglio. Esc chiude il campo aperto, poi il foglio.
+- Una regione `aria-live="polite"` per aggiunta, modifica, eliminazione, limite; il toast non ripete il testo.
+- Stati sempre in testo; bersagli ≥ 44 px; token del tema.
 
 ## Responsive
-Da 320 px: prezzo operatori e "Operatori" a tutta larghezza, in colonna; "Prezzo operatori € 35" nel confronto e "· 4 operatori" vanno a capo (`break-words`), nessuno scorrimento orizzontale né importo troncato. Il dialogo resta drawer/dialogo come oggi.
+320 px: righe operatore in colonna (ruolo sopra, "Modifica"/"Elimina" sotto, affiancati), campo ruolo a tutta larghezza, "Porta N operatori" e "· 5 operatori" a capo (`break-words`), nessuno scorrimento orizzontale. ≥ 640 px: ruolo e azioni sulla stessa riga.
 
 ## Mockup
 ```
-Per quante persone?        [x]
-(*) La lista invitati (per 92 persone)
-( ) Chi ha detto sì ...
-( ) Scrivo io i numeri
------------------------------
 Operatori
-[ 4 ]
-Fotografo, DJ e altri: non sono invitati.
-[Annulla]               [Salva]
+Fotografo, DJ e altri che il fornitore porta.
+Non sono invitati. Si salvano subito.
+- Fotografo          [Modifica] [Elimina]
+- Aiuto fotografo    [Modifica] [Elimina]
+[ Aggiungi un operatore ]
 
-Totale stimato per 92 persone · 4 operatori
-Operatori · 4 × € 35 = € 140
+Scelte: Per quante persone? 92 persone · 5 operatori
+  Fotografo: Fotografo, Aiuto fotografo · DJ: DJ
+  Modifica nei Costi stimati
 ```
 
 ## Visual acceptance checks
 Su 2 temi (chiaro e scuro) a 320 e 1280 px; axe 12 temi è dell'e2e.
-- [ ] Foglio: "Prezzo operatori" dopo il party, aiuto, 0 ≠ vuoto, hint solo con N > 0
-- [ ] Dialogo: "Operatori" visibile con ciascuna fonte, errore 0-99, nome accessibile, conferma con "· 4 operatori"
-- [ ] Riepilogo "· 4 operatori" e identico a oggi con 0
-- [ ] Riga "Operatori · 4 × € 35 = € 140" e a € 0; somma = totale
-- [ ] "Incompleta" singola e le tre combinazioni; N = 0 senza avviso
-- [ ] 0 persone con N × P: stato "Nessuna persona…" e totale operatori
-- [ ] Confronto con "Prezzo operatori € 35" e Confronta 2 ("—")
-- [ ] Porta nel Budget con importo e testo; "stima cambiata" cambiando prezzo o numero, mai con 0 operatori
-- [ ] Avviso doppio conteggio: solo operatori, solo party, entrambi, singolare
-- [ ] Sola lettura e schema vecchio: nulla di operatori, totali come oggi
-- [ ] Invitati, Presenze, Sala identici con N > 0
+- [ ] Foglio di creazione: nessuna sezione, aiuto "Salva il costo…"
+- [ ] Modifica: sezione vuota, aggiungi con suggerimenti e testo libero, modifica, elimina + Annulla, errori di ruolo
+- [ ] Limite 99: bottone disattivato con motivo; focus dopo aggiungi/elimina
+- [ ] Riga del costo "Porta N operatori: …", "e altri", "· non contati" con "Solo se lo vuoi"; fornitore eliminato e ripristinato
+- [ ] Sola lettura: elenco in testo senza bottoni; schema vecchio: nulla di operatori
+- [ ] Scelte: "· 5 operatori", elenco e link con `budget/read`, solo numero senza; `GuestCountDialog` invariato
+- [ ] Location: prezzo operatori, hint con N > 0, avviso nelle 4 varianti, riga operatori e a € 0, tre "Incompleta", 0 persone
+- [ ] Confronto e Confronta 2 ("—"); Porta nel Budget; "stima cambiata" cambiando operatori o prezzo, mai senza operatori
+- [ ] Invitati, Presenze, Sala identici con operatori

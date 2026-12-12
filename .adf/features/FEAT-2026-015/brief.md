@@ -2,67 +2,77 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "gli operatori (es: fotografo, dj ecc..) devono poter essere conteggiati nel totale del costo della location ma con un prezzo agevolato che va imputato a mano per tutta la categoria (ma non devono risultare invitati)" (2026-11-29, roadmap R-14) | — | S | draft (D1-D5 proposte) |
+| "gli operatori (es: fotografo, dj ecc..) devono poter essere conteggiati nel totale del costo della location ma con un prezzo agevolato che va imputato a mano per tutta la categoria (ma non devono risultare invitati)" (2026-11-29, roadmap R-14); risposte del 2026-12-12: lista con ruoli, inserita dalla riga del fornitore di R-11 | — | M | draft (D3, D11-D15 proposte, le altre confermate) |
 
 ## Goal
-Oggi i pasti di fotografo, DJ e altri operatori si possono solo scrivere come costo "A quantità" (R-09), location per location, ripetendo a mano quanti sono. Con R-14 ogni location ha un **prezzo operatori** (uno per tutta la categoria) e il matrimonio un **numero di operatori** condiviso: il totale stimato li include, ma gli operatori non sono mai invitati né persone nei conteggi.
+Oggi i pasti di fotografo, DJ e altri operatori si scrivono solo come costo "A quantità" (R-09), location per location. Con R-14 ogni fornitore dei "Costi stimati" (R-11) indica **gli operatori che porta**, con il ruolo; ogni location ha un **prezzo operatori**; il totale stimato di ogni location li include, ma gli operatori non sono mai invitati.
 
 ## Scope
-- **In:** AC1-AC12; migrazione solo additiva; aggiornamento di `scelte.md`, `esportazione.md` e Guida; testi e UI in `design.md`.
-- **Out:** prezzi diversi per singolo operatore o per bambini; nomi o elenco degli operatori; numero preso dai fornitori di R-11 (D4, proposta di voce successiva); prezzo operatori diverso al party; conversione automatica dei costi R-09 già scritti; operatori nella Sala, in Invitati, nelle conferme di presenza.
+- **In:** AC1-AC15; migrazione solo additiva; `scelte.md`, `budget.md`, `esportazione.md` e Guida; testi e UI in `design.md`.
+- **Out:** nomi delle persone e contatti degli operatori; operatori senza fornitore (D9); prezzo per singolo operatore, per bambini o al party (D5); conversione automatica dei costi R-09; operatori in Invitati, conferme di presenza, Sala.
 
 ## Users and permissions
-Come per i costi della location (area `decisions`).
 | Role | Can | Cannot |
 |---|---|---|
-| partner con `decisions/write` | prezzo operatori di una location, numero di operatori | — |
-| partner con `decisions/read` | vedere prezzo, numero, righe e totali | scrivere: il database rifiuta, comandi come in Scelte (R-08 D14) |
+| partner con `budget/write` | aggiungere, modificare, eliminare gli operatori di un fornitore | — |
+| partner con `decisions/write` | prezzo operatori di una location | — |
+| partner con `decisions/read` | numero di operatori contati, righe e totali delle location; elenco per fornitore solo con `budget/read` | scrivere: il database rifiuta |
 | family, planner (futuri), `anon`, altri matrimoni | nulla | — |
 
 ## User stories
-- Come partner, voglio scrivere una volta quanti operatori ci saranno e per ogni location quanto le paghiamo il loro pasto, così confronto le location su un totale vero.
+- Come partner, voglio indicare per ogni fornitore gli operatori che porta (Fotografo, Aiuto fotografo), così il conto dei pasti torna in ogni location.
 - Come partner, voglio che gli operatori non gonfino i numeri degli invitati.
 
 ## Acceptance criteria
 | # | Criterion |
 |---|---|
-| AC1 | Given il foglio di una location con la scrittura, then dopo "Prezzo party a persona" c'è "Prezzo operatori" (un solo importo, facoltativo, a persona), con aiuto "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so."; importi, errori e "Salva" come gli altri prezzi (0 ≠ vuoto). |
-| AC2 | Given "Per quante persone?", then c'è il campo "Operatori" (intero 0-99, vuoto = 0, tastiera numerica, etichetta accessibile completa), valido con qualunque fonte (lista, Sì, numeri scritti) e mai preso dagli invitati; è uno per il matrimonio: cambiarlo lo cambia per tutte le location e nei "Costi stimati" (D3). Dove compare il numero si legge "· 4 operatori" separato dalle persone ("per 92 persone + 30 solo al party · 4 operatori"); con 0 operatori si legge come oggi. |
-| AC3 | Given numero di operatori N > 0 e prezzo operatori P, then totale stimato = totale di oggi + N × P, esatto in centesimi, mai salvato; il dettaglio ha la riga "Operatori · 4 × € 35 = € 140" e la somma delle righe è il totale. Con P = 0 la riga c'è con € 0. |
-| AC4 | Given N > 0 e prezzo operatori vuoto, then la riga non conta e il totale è "Incompleta: manca il prezzo operatori" (combinato in un solo messaggio con prezzo a persona e/o prezzo party mancanti, come R-10 AC14), ordinato tra le incomplete (D2). Given N = 0, then prezzo vuoto o pieno non cambia nulla: niente riga, niente avviso. |
-| AC5 | Given 0 persone nel numero scelto e N > 0, then lo stato resta "Nessuna persona nel numero scelto" (gli operatori non sono persone), anche col prezzo operatori vuoto (prevale sull'incompleta); con il prezzo il totale si mostra come per i costi fissi (`hasTotal`). |
-| AC6 | Given "Costi a confronto", then accanto ai prezzi c'è "Prezzo operatori € 35" quando il prezzo esiste; totali, ordinamento e gruppi seguono AC3-AC4; "Costi fissi" resta solo "Una volta sola" e "A quantità". "Confronta 2" ha la riga "Prezzo operatori" ("—" se vuoto). |
-| AC7 | Given "Porta nel Budget", then l'importo proposto include la riga operatori e il testo dice "· 4 operatori"; "La stima della location è cambiata" (`EstimateChangedHint`) scatta anche quando cambiano prezzo operatori o numero di operatori; con N = 0 e dopo la migrazione nessuna falsa stima cambiata (BR3). |
-| AC8 | Given "Costi stimati" (R-11), then il totale complessivo e "Totale con ciascuna location" usano la stima della location con la riga operatori, senza altri cambi. |
-| AC9 | Given N > 0, then Invitati, Presenze, Sala, pagina pubblica, CSV degli invitati e costi "A persona" restano identici: gli operatori non sono mai persone. |
-| AC10 | Given il foglio di una location con N > 0 e almeno un costo "A quantità", then un avviso informativo non bloccante: "Hai 4 operatori. Se un costo a quantità li conta già, non contarli due volte." (un solo avviso col party, R-10 AC17); la Guida spiega il passaggio da R-09. Nessun costo cambia da solo. |
-| AC11 | Given il partner che salva il foglio mentre l'altro ha cambiato lo stesso prezzo, then il dialogo di conflitto della location mostra "Prezzo operatori" in testo; nessuna sovrascrittura silenziosa. "Operatori" segue il numero per le stime di oggi: vale l'ultimo salvataggio (D6), si invia solo se cambiato e mostra "Cambiato da {nome}". Lo storico delle decisioni registra il campo "Prezzo operatori" senza importi; il numero di operatori resta fuori dallo storico come il numero per le stime (D3 di FEAT-2026-006). |
-| AC12 | Given "Esporta" (JSON), then ogni location ha `operatorPriceCents` (o null) e `locationEstimate` ha `operators` (intero o null = 0, come i numeri party); `schemaVersion` resta 1. Given la migrazione, then colonne nuove solo additive con RLS e permessi di oggi (pgTAP: valori fuori limite e scritture senza permesso rifiutati); codice nuovo su schema vecchio: campi nascosti, totali come oggi; codice vecchio su schema nuovo: prezzo e numero non si perdono. |
+| AC1 | Given il foglio di una location con la scrittura, then dopo "Prezzo party a persona" c'è "Prezzo operatori" (un importo, facoltativo, a persona), aiuto "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so."; regole e "Salva" come gli altri prezzi (0 ≠ vuoto). |
+| AC2 | Given il foglio di un costo dei "Costi stimati" con `budget/write`, then la sezione "Operatori" elenca gli operatori di quel fornitore: aggiungi, modifica, elimina con "Annulla"; ogni operatore ha solo il ruolo (testo libero obbligatorio, max 60, suggerimenti Fotografo, Aiuto fotografo, DJ, Videomaker; nessun nome di persona, D10). Vale per ogni tipo di costo. Con 99 o più operatori nel limite (D11) «Aggiungi» è disattivato con il motivo «Hai già {n} operatori: il massimo è 99.» |
+| AC3 | Given un costo con operatori, then la sua riga mostra "Porta 2 operatori: Fotografo, Aiuto fotografo"; se il costo è "Solo se lo vuoi" aggiunge "· non contati" in testo (D8). |
+| AC4 | Given gli operatori, then contano quelli di fornitori vivi e contati. Fornitore eliminato: i suoi operatori non contano e non compaiono da nessuna parte; "Annulla" o ripristino del costo li riporta (D7). Nessun operatore viene riscritto o eliminato a cascata. |
+| AC5 | Given Scelte → Location, then accanto a "Per quante persone?" c'è in sola lettura "· 5 operatori" (contati) con, se `budget/read`, l'elenco per fornitore ("Fotografo: Fotografo, Aiuto fotografo · DJ: DJ") e il link ai "Costi stimati"; senza operatori contati la riga non c'è (D3). Dove compare il numero si legge "· 5 operatori". |
+| AC6 | Given N operatori contati > 0 e prezzo P, then totale stimato = totale di oggi + N × P, esatto in centesimi, mai salvato; riga "Operatori · 5 × € 35 = € 175" (anche € 0 con P = 0); la somma delle righe è il totale. |
+| AC7 | Given N > 0 e prezzo vuoto, then la riga non conta e il totale è "Incompleta: manca il prezzo operatori" (un solo messaggio con prezzo a persona e/o party mancanti, R-10 AC14). Given N = 0, then il prezzo non cambia nulla. Location con il solo prezzo operatori vuoto: resta da inserire (`empty`), nessun avviso. Con 0 persone nel numero scelto "Nessuna persona nel numero scelto" prevale; col prezzo il totale si mostra come per i costi fissi. |
+| AC8 | Given "Costi a confronto", then "Prezzo operatori € 35" accanto ai prezzi; totali e ordinamento seguono AC6-AC7; "Costi fissi" invariati; "Confronta 2" ha la riga "Prezzo operatori" ("—" se vuoto). |
+| AC9 | Given "Porta nel Budget", then l'importo include la riga operatori ("· 5 operatori"); "La stima della location è cambiata" scatta quando cambia il prezzo o il numero contato (operatori aggiunti o tolti, fornitore eliminato, ripristinato, reso facoltativo o contato); senza operatori nessuna falsa stima cambiata (BR3). |
+| AC10 | Given "Costi stimati", then il totale complessivo e "Totale con ciascuna location" usano la stima con la riga operatori. |
+| AC11 | Given operatori, then Invitati, Presenze, Sala, pagina pubblica, CSV degli invitati e costi "A persona" restano identici. |
+| AC12 | Given il foglio di una location con operatori contati e almeno un costo "A quantità", then un avviso non bloccante "Hai 5 operatori. Se un costo a quantità li conta già, non contarli due volte." (uno solo col party, R-10 AC17); la Guida spiega il passaggio da R-09. |
+| AC13 | Given RLS, then operatori solo con `budget/read`/`write` del proprio matrimonio; il numero contato si legge con `decisions/read` da un conteggio aggregato, uguale per tutti; il database rifiuta operatore senza fornitore, su un costo di un altro matrimonio o eliminato, ruolo fuori limite, un nuovo operatore oltre il limite di D11, anche in concorrenza, scritture senza permesso (pgTAP). |
+| AC14 | Given due partner, then due operatori aggiunti insieme restano entrambi; modifica o eliminazione concorrente → dialogo di conflitto dei "Costi stimati"; il prezzo → dialogo della location. Operatori nell'`audit_log`, mai nello storico delle decisioni; lo storico registra "Prezzo operatori" senza importi. |
+| AC15 | Given "Esporta" (JSON), then `operators` con tutti, eliminati con `deletedAt` (ruolo, id del costo) e ogni location `operatorPriceCents` (o null); `schemaVersion` 1. Codice nuovo su schema vecchio: operatori e prezzo nascosti, totali come oggi; codice vecchio su schema nuovo: nulla si perde. |
 
 ## Business rules and edge cases
 | # | Rule / case | Source |
 |---|---|---|
-| BR1 | Prezzo operatori in centesimi 0-1e11 come gli altri prezzi; numero 0-99 (D3). | R-08 BR1 |
-| BR2 | Un solo prezzo per tutta la categoria per location; nessun importo per bambini o per singolo operatore. | sviluppatore 2026-11-29 |
-| BR3 | Con 0 operatori ogni stima, totale, confronto e importo per il Budget è identico a oggi. | R-10 BR6 |
-| BR4 | Senza `guests/read` il totale resta "Numero non disponibile" come oggi, anche se il numero di operatori è leggibile. | R-08 |
-| BR5 | Location senza prezzi né costi, con il solo prezzo operatori vuoto: resta "da inserire" (stato `empty`), nessun avviso. | ARC |
+| BR1 | Prezzo in centesimi 0-1e11; un solo prezzo per location per tutta la categoria. | sviluppatore 2026-11-29, R-08 BR1 |
+| BR2 | Ogni operatore ha esattamente un fornitore; un costo in "Senza categoria" resta valido. | D9, R-11 BR5 |
+| BR3 | Senza operatori contati ogni stima, totale, confronto e importo per il Budget è identico a oggi. | R-10 BR6 |
+| BR4 | Senza `guests/read` il totale resta "Numero non disponibile" come oggi. | R-08 |
 
 ## Non-functional requirements
-- **Accessibilità e mobile:** da 320 px senza scorrimento orizzontale né importi troncati; tutto da tastiera; riga e stato in testo, non solo col colore; bersagli ≥ 44 px; axe pulito nei 12 temi.
-- **Modello:** calcolo puro con una riga dedicata; nessuna dipendenza nuova; solo dati finti.
-- **Test:** unit su riga e stati (N = 0, P = 0, P vuoto, 0 persone); pgTAP su AC12; e2e prezzo → numero → totale → Budget → stima cambiata, axe.
+- **Accessibilità e mobile:** da 320 px senza scorrimento orizzontale; tutto da tastiera; stati in testo, non solo col colore; focus dopo aggiunta ed eliminazione su un elemento prevedibile; bersagli ≥ 44 px; axe pulito nei 12 temi.
+- **Modello:** calcolo puro con una riga dedicata; ruoli, non dati personali; nessuna dipendenza nuova; solo dati finti.
+- **Test:** unit su conteggio (AC4) e stati; pgTAP su AC13; e2e fornitore → operatori → totale → Budget → fornitore facoltativo ed eliminato → stima cambiata, axe.
 
 ## Decisions
-Proposte dal PO, da confermare dallo sviluppatore.
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Basta R-09 (costo "A quantità")? | No: voce dedicata. Con R-09 il numero va riscritto e allineato in ogni location e il confronto non mostra il prezzo; la richiesta dice "per tutta la categoria". I costi R-09 restano (AC10). | proposta |
-| D2 | Prezzo vuoto con operatori > 0 | Riga non contata e "Incompleta: manca il prezzo operatori", come il prezzo party (R-10); 0 = operatori gratis. | proposta |
-| D3 | Dove si scrive il numero | Campo "Operatori" in "Per quante persone?", uno per il matrimonio, 0-99, indipendente dalla fonte. | proposta |
-| D4 | Numero dai fornitori di R-11 | Out: i "Costi stimati" non hanno un numero di persone; eventuale voce di roadmap successiva. | proposta |
-| D5 | Operatori al party | Un solo prezzo, nessun prezzo party per gli operatori. | proposta |
-| D6 | Due partner cambiano il numero di operatori | Vale l'ultimo salvataggio, come il numero per le stime oggi (nessun dialogo di conflitto), con "Cambiato da {nome}". | proposta |
+| D1 | Basta R-09? | No: voce dedicata; i costi R-09 restano (AC12). | 2026-12-12 |
+| D2 | Prezzo vuoto con operatori | "Incompleta: manca il prezzo operatori"; 0 = gratis. | 2026-12-12 |
+| D3 | Lista con ruoli e dove si vede | Lista con ruoli, una riga per operatore, valida per tutte le location (confermato). Proposta di raccordo con D4: si modifica solo dal fornitore; in Scelte riepilogo in sola lettura (AC5). | proposta |
+| D4 | Dove si inseriscono | Dalla riga/foglio del fornitore nei "Costi stimati", area `budget`. | 2026-12-12 |
+| D5 | Party | Nessun concetto di party per gli operatori; un prezzo per location. | 2026-12-12 |
+| D6 | Due partner insieme | Superata (niente numero condiviso): conflitto per operatore (AC14). | 2026-12-12 |
+| D7 | Fornitore eliminato | I suoi operatori non contano e non si vedono; col ripristino tornano. | 2026-12-12 |
+| D8 | Fornitore "Solo se lo vuoi" | Operatori "non contati". | 2026-12-12 |
+| D9 | Operatori senza fornitore | Non ammessi: sempre legati a un fornitore/servizio. | 2026-12-12 |
+| D10 | Ruolo | Testo libero con suggerimenti, nessun nome di persona. | 2026-12-12 |
+| D11 | Limite | Proposta: al massimo 99 operatori per matrimonio. Nel limite contano gli operatori non eliminati dei costi non eliminati, anche «Solo se lo vuoi». Il database rifiuta solo l'inserimento di un nuovo operatore quando ce ne sono già 99 o più, e in quel caso «Aggiungi» è disattivato con il motivo. Il limite non blocca mai modifica, eliminazione, ripristino («Annulla») di un operatore né ripristino di un costo, anche oltre 99. | proposta |
+| D12 | Limite e ripristino | Proposta: il limite vale solo per l'inserimento; ripristini e «Annulla» non sono mai bloccati dal limite. | proposta |
+| D13 | Cambiare fornitore a un operatore | Proposta: non si può; si elimina e si aggiunge dall'altro fornitore (solo il ruolo è modificabile). | proposta |
+| D14 | Costo nuovo | Proposta: la sezione "Operatori" compare dopo il primo salvataggio del costo. | proposta |
+| D15 | Costo in una categoria eliminata | Proposta: i suoi operatori restano modificabili e contano come oggi (il costo è vivo, "Senza categoria"). | proposta |
 
 ## Open questions
-D1-D6 da confermare dallo sviluppatore insieme al piano (size S).
+D3 (raccordo), D11-D15 da confermare dallo sviluppatore al Gate B.
