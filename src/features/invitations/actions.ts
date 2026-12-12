@@ -40,11 +40,13 @@ import { generateInviteToken } from "./token";
  */
 
 async function deps(): Promise<InviteDeps> {
+  const emailOn = emailEnabled();
   return {
-    emailOn: emailEnabled(),
+    emailOn,
     sender: getEmailSender(),
     siteUrl: readSiteUrl(),
-    themeId: await getActiveThemeId(),
+    // Only needed to render an email: skip the lookup while emails are off (production today).
+    themeId: emailOn ? await getActiveThemeId() : undefined,
     newToken: () => generateInviteToken(),
     now: () => new Date(),
   };
@@ -167,7 +169,7 @@ export async function resendInviteAction(
 ): Promise<InviteFormState> {
   const parsed = invitationIdSchema.safeParse(formFields(formData));
   if (!parsed.success) return invalid(PARTNER_FAILED);
-  const result = await resendInvite(await createClient(), await deps(),parsed.data.invitationId);
+  const result = await resendInvite(await createClient(), await deps(), parsed.data.invitationId);
   if (!result.ok) return formError(result);
   refresh();
   return { status: "success", message: result.message, link: result.link };
@@ -193,7 +195,7 @@ export async function changePendingEmailAction(
   if (!parsed.success) {
     return { status: "error", message: BAD_EMAIL, field: { name: "email", message: BAD_EMAIL } };
   }
-  const result = await changePendingEmail(await createClient(), await deps(),parsed.data.email);
+  const result = await changePendingEmail(await createClient(), await deps(), parsed.data.email);
   if (!result.ok) return formError(result);
   refresh();
   return "link" in result

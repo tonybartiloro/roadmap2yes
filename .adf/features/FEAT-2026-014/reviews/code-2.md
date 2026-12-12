@@ -32,3 +32,12 @@ REV-13: is 32 px on the static pages intended (plan and design say 28)?
 
 ## Risposte T8
 REV-13: fixed. Both static pages now use `header svg{height:28px}` (as PublicShell); a unit assertion on the 28 px rule was added to both test files.
+
+## Risposte T9a
+REV-8: fixed. Test "light primary of every approved theme >= 3:1 on the Giardino email card" added (`contrastRatio`, `UI_MIN`). No explicit-`siteUrl` case: see REV-11.
+REV-11: dropped the unused `siteUrl` option (templates take no siteUrl, so nothing to forward); the logo host comes from `readSiteUrl()` only. A test with a different `NEXT_PUBLIC_SITE_URL` checks the host. `alt` variable renamed `altStyle`.
+
+## Risposte T9b
+REV-9: fixed. `deps()` computes `emailOn` first and reads `getActiveThemeId()` only when it is true; the email-on tests are unchanged.
+REV-10: fixed. `cron.job.test.ts` has two new tests that set a non-default `theme_id` on a wedding and check the logo in the reminder (and Giardino for a default wedding) and in the Monday digest, through the real loader. A failed theme read is now logged value-free (`[daily-job] reading the wedding theme failed: <code>`) and still falls back to Giardino.
+REV-12: fixed. Prettier run on all S2 files I own; only `invitations/actions.ts` changed.

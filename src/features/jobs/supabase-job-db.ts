@@ -304,6 +304,9 @@ async function loadWeddingData(
   }));
 
   // A failed theme read must not stop the job: the templates fall back to Giardino.
+  if (weddingRow.error) {
+    console.error(`[daily-job] reading the wedding theme failed: ${weddingRow.error.code}`);
+  }
   const themeId = weddingRow.error ? undefined : weddingRow.data?.theme_id;
 
   return {
