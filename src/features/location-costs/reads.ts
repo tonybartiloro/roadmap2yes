@@ -306,7 +306,10 @@ export async function loadLinkedLocations(
   // The operator price in a read of its own, only with `operatorsReady` (the old schema has no column).
   const operatorPrices = new Map<string, number | null>();
   if (context.operatorsReady) {
-    const prices = await db.from("decision_options").select("id, operator_price_cents").in("id", ids);
+    const prices = await db
+      .from("decision_options")
+      .select("id, operator_price_cents")
+      .in("id", ids);
     if (prices.error) throw new LocationCostsLoadError("Costi: prezzo operatori", prices.error);
     for (const p of prices.data) operatorPrices.set(p.id, p.operator_price_cents);
   }

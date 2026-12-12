@@ -26,3 +26,4 @@
 ## F3 step S1 — 2026-12-12
 - T1 eddaee8 (+oracoli, seq per l'ordine, casi jsonb ostili), T2 77055c9, T3 e402174, T4 76d1cc5 (+ordine per seq, niente doppione dopo la creazione, 23503→category_deleted), T5 d71f4f7 + 8cb9f89 (canWrite) + dc804a6, QA 8d92276 (matrice di sicurezza 167, accettazione 8). ADR-0007 5c4bf53 (proposed).
 - code-1 approvata al round 2 (REV-1..5 chiuse, REV-6 → S2); security-1 approvata al round 2 (SEC-1..5 chiuse, SEC-6 accettata). Coordinatore: dopo la creazione il foglio si chiude con "Costo salvato" (accettato); AC7 riformulata (solo prezzo operatori → chiede il prezzo a persona), da far vedere allo sviluppatore prima del Gate C.
+- adf verify S1: pass (content a8a31d99bf0c). Avvio S2: T6 ∥ T7; QA esegue i test di S1.

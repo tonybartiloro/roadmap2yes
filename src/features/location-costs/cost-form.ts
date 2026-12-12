@@ -52,13 +52,7 @@ export interface CostsFormState {
 
 export type RowField = "name" | "kind" | "amount" | "childAmount" | "quantity";
 export type PriceField =
-  | "adult"
-  | "child"
-  | "infant"
-  | "partyAdult"
-  | "partyChild"
-  | "partyInfant"
-  | "operator";
+  "adult" | "child" | "infant" | "partyAdult" | "partyChild" | "partyInfant" | "operator";
 
 export interface CostsErrors {
   prices: Partial<Record<PriceField, string>>;
@@ -312,7 +306,10 @@ export function liveTotalText(
     case "unavailable":
       return "Numero non disponibile";
     case "incomplete":
-      return [incompleteText(est.missing, est.missingOperators), forPeople ?? "Numero non disponibile"].join(", ");
+      return [
+        incompleteText(est.missing, est.missingOperators),
+        forPeople ?? "Numero non disponibile",
+      ].join(", ");
     default: {
       const total = hasTotal(est) ? totalText(est) : null;
       const first =

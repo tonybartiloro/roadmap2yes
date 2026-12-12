@@ -997,9 +997,9 @@ describe("comparisonRows (AC17)", () => {
     expect(comparisonRows(priced, base, "location", null, true).map((r) => r.label)).not.toContain(
       "Prezzo operatori",
     );
-    expect(
-      comparisonRows(base, base, "date", null, false, true).map((r) => r.label),
-    ).not.toContain("Prezzo operatori");
+    expect(comparisonRows(base, base, "date", null, false, true).map((r) => r.label)).not.toContain(
+      "Prezzo operatori",
+    );
   });
 
   it("shows the linked location in the date rows (AC60)", () => {
