@@ -224,6 +224,18 @@ describe("grandTotal (AC7, AC9, AC10, D8)", () => {
     expect(grandTotal(chosen(empty), others).state).toBe("incomplete");
   });
 
+  it("the reason names the operator price, alone or combined (AC7)", () => {
+    const ops = { count: 5, priceCents: null };
+    const reason = (adultCents: number | null) => {
+      // A child price keeps the estimate from being "empty" when the adult price is missing.
+      const prices = { ...NO_PRICES, adultCents, childCents: 500 };
+      const e = estimate(prices, NO_PRICES, [], hc(people(10)), ops);
+      return grandReasonText(grandTotal(chosen(e), others), e);
+    };
+    expect(reason(1000)).toBe("Incompleta: manca il prezzo operatori");
+    expect(reason(null)).toBe("Incompleta: mancano il prezzo a persona e il prezzo operatori");
+  });
+
   it("no number: per-person costs or location without the headcount", () => {
     const pp = total([perPerson(100), cost({ amountCents: 7 })], null);
     const g = grandTotal(chosen(est(1000, hc(people(1)))), pp);

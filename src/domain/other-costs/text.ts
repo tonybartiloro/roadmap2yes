@@ -36,6 +36,8 @@ export function grandReasonText(gt: GrandTotal, estimate: Estimate | null): stri
         return "Incompleta: manca il prezzo a persona della location";
       }
       if (estimate.state === "no_people") return NO_PEOPLE_MESSAGE;
+      // The operator price is named with the same wording as the location (AC7), alone or combined.
+      if (estimate.missingOperators) return incompleteText(estimate.missing, true);
       return estimate.missing === "main" || estimate.missing === null
         ? "Incompleta: manca il prezzo a persona della location"
         : incompleteText(estimate.missing);

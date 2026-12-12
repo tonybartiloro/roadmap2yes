@@ -87,7 +87,7 @@ describe("OtherCostsPage with operators (AC10)", () => {
 
   it("an empty price with counted operators leaves the total incomplete", () => {
     page([location({ operatorPriceCents: null })]);
-    expect(text()).toContain("Incompleta:");
+    expect(text()).toContain("Incompleta: manca il prezzo operatori");
     expect(text()).not.toMatch(/Totale stimato €/);
     expect(text()).not.toMatch(/9\.0\d\d/);
   });
