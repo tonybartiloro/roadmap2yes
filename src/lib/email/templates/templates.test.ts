@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APPROVED_THEME_IDS } from "@/themes/approved";
+import { APPROVED_THEME_IDS, getTheme } from "@/themes/approved";
+import { contrastRatio, UI_MIN } from "@/themes/contrast";
+import { DEFAULT_PALETTE } from "./layout";
 import {
   renderDigestEmail,
   renderEmailChangedNotice,
@@ -51,6 +53,17 @@ describe("logo", () => {
       const html = render(bad);
       expect(html).toContain(expected);
       expect(html).not.toContain("<script>");
+    }
+  });
+
+  it("takes the logo host from the configured site URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://other.example.test/");
+    expect(render("giardino")).toContain('src="https://other.example.test/brand/email/logo-giardino.png"');
+  });
+
+  it("alt text of every approved theme is >= 3:1 on the Giardino email card", () => {
+    for (const id of APPROVED_THEME_IDS) {
+      expect(contrastRatio(getTheme(id).light.primary, DEFAULT_PALETTE.card)).toBeGreaterThanOrEqual(UI_MIN);
     }
   });
 
