@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-015
+title: "Location: operatori nel totale a prezzo agevolato"
+type: feature
+size: S
+phase: F1
+branch: feature/FEAT-2026-015-operatori
+ticket: ""
+roadmap: R-14
+created: 2026-12-12
+updated: 2026-12-12
+gates:
+  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
+  b_plan: pending
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: ""
