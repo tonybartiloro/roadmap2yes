@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed | 2026-12-12 | architect (proposta); sviluppatore (Gate B 2026-12-12, modello) | FEAT-2026-015 (`.adf/features/FEAT-2026-015/plan.md`) | — (estende ADR-0006) |
+| accepted | 2026-12-12 | architect (proposta); sviluppatore (Gate B 2026-12-12, modello) | FEAT-2026-015 (`.adf/features/FEAT-2026-015/plan.md`) | — (estende ADR-0006) |
 
 ## Context
 - Con R-14 ogni fornitore dei "Costi stimati" (R-11) indica gli operatori che porta (fotografo, DJ…), con il solo ruolo.

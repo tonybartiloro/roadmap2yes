@@ -324,6 +324,18 @@ Le regole sono nell'[ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per
 - **Nessun valore negli errori.** Le server action restituiscono codici fissi (`seat_taken`, `seat_out_of_range`, `not_spouses_table`, ...). Un'azione singola su uno sposo, da codice vecchio, riceve un codice stabile che il codice vecchio mostra come messaggio generico.
 - **Test.** La matrice di sicurezza (`qa_sala_sposi_security.test.sql`) copre sola lettura, altro matrimonio, `anon`, colonne non concesse, funzioni admin e guardie non eseguibili, `private` non esposto. Il contratto del codice vecchio è in `tests/acceptance/old-client.contract.test.ts` (To be confirmed: ancora in lavorazione con i test di QA, da chiudere alla fine di S5).
 
+## Operatori dei costi (FEAT-2026-015)
+
+Decisione: [ADR-0007](../adr/0007-operatori-conteggio-fra-aree.md). Un conteggio dell'area `budget` esce verso `decisions` solo come numero.
+
+- **Funzione DEFINER** `location_operator_count()`: `execute` solo ad `authenticated` (revocato a `public` e `anon`), `search_path` fisso, nessun argomento. Legge il matrimonio del chiamante e richiede `decisions/read`; restituisce un solo intero, o `null` senza permesso. Mai nomi di fornitori, importi, ruoli o righe.
+- **Esposizione accettata**: il numero di operatori contati, solo del proprio matrimonio, uguale per tutti chi può leggere le stime. L'elenco per fornitore resta sotto la RLS dell'area `budget`.
+- **Regola per il futuro**: nessun altro numero derivato dall'area `budget` attraversa le aree senza un nuovo ADR. Ogni funzione DEFINER che legge `budget`, e ogni migrazione che tocca `other_cost_operators` o `other_costs`, si controlla contro ADR-0007.
+- **Guardia**: `other_cost_operators_guard` controlla `budget/write` (`42501`) prima di leggere la riga, e rifiuta le scritture su un fornitore eliminato (`supplier_deleted`). `other_cost_id` è immutabile, quindi un ruolo non cambia fornitore.
+- **Ruolo in testo libero, nell'audit**: il ruolo finisce in `audit_log`, che è append-only (SEC-5). Se qualcuno scrive il nome di una persona, una cancellazione non lo toglie dal log: è lo stesso compromesso dei nomi dei costi. Mitigazioni: il campo accetta solo il ruolo ("Il ruolo, non il nome della persona."), e nel repository solo dati finti.
+- **Limite di 99 come tetto di coerenza** (SEC-4): non è una quota di spazio. Le righe eliminate restano, quindi chi crea ed elimina in ciclo può far crescere le righe e l'audit. Il rischio è di spazio sul piano gratuito. Il limite vale solo per l'inserimento, sotto un lucchetto per matrimonio.
+- **Test di sicurezza**: `supabase/tests/qa_operators_security.test.sql` copre la matrice ruolo × operazione, `execute`, il ritorno intero, `search_path`, l'altro matrimonio e i facoltativi o eliminati.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -347,3 +359,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-11-29 | FEAT-2026-006 | Costi delle location: RLS su `decisions` e `budget`, errore uniforme `location_not_chosen`, conteggi solo aggregati, `private.cost_items_ok` come unica funzione `private` eseguibile dai ruoli API, storico con soli nomi di campo |
 | 2026-12-08 | FEAT-2026-009 | Lista nozze: area `gifts` solo per il partner, nessun `DELETE` né `anon`, guardie `SECURITY DEFINER` senza esecuzione per i ruoli API, audit senza nomi, link, note e "Da chi" |
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: guardie degli sposi nel database (anche contro il `DELETE`), flag di transazione validi solo fuori dai ruoli dell'app, funzioni admin senza grant, `guests_a_seat` e il lock (SEC-6), audit strutturale, residuo di `wedding_partners` (SEC-11) |
+| 2026-12-12 | FEAT-2026-015 | Operatori dei costi: `location_operator_count()` DEFINER con `decisions/read` (solo intero, ADR-0007), guardia con `supplier_deleted` e limite 99, ruolo in audit (SEC-5), limite come tetto di coerenza (SEC-4) |

@@ -51,6 +51,7 @@ Nel JSON completo ogni location sta in `decisionOptions`, e ha:
 - `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola", `per_unit` è "a quantità"), `amountCents` (per "a quantità" è il prezzo unitario), `childAmountCents` (`null` vuol dire come gli adulti, o non si applica; per "a quantità" è sempre `null`), `included` (`true` vuol dire che conta nel totale), `quantity` (il numero scritto per "a quantità", intero da 0 a 9999; `null` per gli altri tipi).
 - `partyPricePerPerson`: `adultCents`, `childCents` e `infantCents`, in centesimi, per chi viene solo al party. Stesse regole di `pricePerPerson`: `null` vuol dire campo vuoto.
 - `costCents`: il vecchio "Costo indicativo". Non si aggiorna più: il valore nuovo sta in `costItems`.
+- `operatorPriceCents`: il prezzo operatori a persona, in centesimi. `null` vuol dire campo vuoto: zero è un prezzo vero.
 
 Le location eliminate portano i loro costi, come ogni altro campo.
 
@@ -71,6 +72,8 @@ Nel JSON completo la pagina [Costi stimati](budget.md#costi-stimati) sta nella v
 - `deleted` e `deletedAt`: i costi eliminati ci sono, marcati con `deleted: true`.
 
 Ogni voce del Budget ha anche `otherCostId`: l'id del costo da cui è stata portata, o `null`. Una voce è collegata a una location o a un costo, mai a tutti e due.
+
+Gli operatori dei fornitori stanno nella voce `operators`: tutti, anche quelli eliminati. Per ogni operatore ci sono `id`, `role` (il ruolo, per esempio "Fotografo", mai il nome di una persona), `otherCostId` (il costo a cui appartiene) e `deletedAt`, che è `null` per chi è vivo. Il numero di operatori contati non è nel file: si ricalcola da operatori e costi. Se il database non ha ancora la tabella degli operatori, `operators` è vuoto (`[]`) e `operatorPriceCents` è `null`.
 
 Il file non contiene i totali, né della location né del complesso: si ricalcolano dai costi e dal numero di persone. Se il database non ha ancora la tabella dei costi, `otherCosts` è vuoto (`[]`) e `otherCostId` è `null`.
 
@@ -102,3 +105,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-12-10 | FEAT-2026-012 | JSON completo con `partyOnly` in `guests`, `partyPricePerPerson` e i numeri solo al party in `locationEstimate`; CSV degli invitati con la colonna `invito`; `schemaVersion` resta 1 |
 | 2026-12-09 | FEAT-2026-010 | JSON completo con `seat`, `witness`, `spouse` in `guests` e `shape`, `posX`, `posY`, `spouses`, `seatWitnesses` in `guestTables`; CSV senza i due sposi; `schemaVersion` resta 1 |
 | 2026-12-10 | FEAT-2026-013 | JSON completo con `otherCosts` (costi eliminati marcati con `deletedAt`) e `otherCostId` in `budget.items`; `schemaVersion` resta 1 |
+| 2026-12-12 | FEAT-2026-015 | JSON completo con `operators` (anche gli eliminati, con `deletedAt`) e `operatorPriceCents` in ogni location; `schemaVersion` resta 1 |
