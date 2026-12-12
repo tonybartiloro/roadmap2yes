@@ -1293,7 +1293,7 @@ describe("operators in the location views (AC1, AC6-AC10, AC12)", () => {
     expect(screen.getByText("€ 8.550")).toBeTruthy();
   });
 
-  it("'Confronta 2': a 'Prezzo operatori' row, '€ 0' for free and '—' when empty", () => {
+  it("'Confronta 2': a 'Prezzo operatori' row, 'Gratis' for 0 and '—' when empty", () => {
     const a = option("a", "Villa Alta", priced(0));
     const b = option("b", "Villa Bassa", priced(null));
     render(
@@ -1308,7 +1308,7 @@ describe("operators in the location views (AC1, AC6-AC10, AC12)", () => {
     );
     const row = screen.getByRole("rowheader", { name: "Prezzo operatori" }).closest("tr")!;
     const cells = within(row).getAllByRole("cell");
-    expect(plain(cells[0]!.textContent)).toBe("€ 0");
+    expect(plain(cells[0]!.textContent)).toBe("Gratis");
     expect(cells[1]!.textContent).toBe("—");
     const total = screen.getByRole("rowheader", { name: "Totale stimato" }).closest("tr")!;
     expect(within(total).getByText("Incompleta: manca il prezzo operatori")).toBeTruthy();
@@ -1370,10 +1370,14 @@ describe("OperatorsSummary in Scelte (AC5, DES-P9)", () => {
     };
   }
 
-  it("with budget/read: the count, the roles by supplier and the link, read-only", () => {
+  it("with budget/read: the count on the people line, the roles beneath it, the link, read-only", () => {
     render(<DecisionDetail view={view({ count: 3, bySupplier: SUPPLIERS })} />);
     const box = screen.getByTestId("operators-summary");
-    expect(within(box).getByText("3 operatori contati nei totali")).toBeTruthy();
+    // next to the people count, inside "Costi a confronto", not a card of its own (DES-V3)
+    const compare = screen.getByTestId("cost-compare");
+    expect(compare.contains(box)).toBe(true);
+    const people = within(compare).getByText(/per 92 persone · 3 operatori/);
+    expect(people.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(box).getByText("Foto Rossi").parentElement?.textContent).toBe(
       "Foto Rossi: Fotografo, Aiuto fotografo",
     );
@@ -1386,17 +1390,42 @@ describe("OperatorsSummary in Scelte (AC5, DES-P9)", () => {
     expect(within(box).queryByRole("textbox")).toBeNull();
   });
 
-  it("without budget/read: only the number, no list and no link", () => {
+  it("without budget/read: only the number on the people line, no list and no link", () => {
     render(<DecisionDetail view={view({ count: 3, bySupplier: null })} />);
-    const box = screen.getByTestId("operators-summary");
-    expect(within(box).getByText("3 operatori contati nei totali")).toBeTruthy();
-    expect(within(box).queryByRole("link")).toBeNull();
-    expect(within(box).queryByRole("list")).toBeNull();
+    expect(screen.queryByTestId("operators-summary")).toBeNull();
+    expect(
+      within(screen.getByTestId("cost-compare")).getByText(/per 92 persone · 3 operatori/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Modifica nei Costi stimati" })).toBeNull();
   });
 
-  it("a single operator reads in the singular", () => {
-    render(<DecisionDetail view={view({ count: 1, bySupplier: null })} />);
-    expect(screen.getByText("1 operatore contato nei totali")).toBeTruthy();
+  it("a single operator reads in the singular on the people line", () => {
+    render(
+      <DecisionDetail
+        view={view(
+          { count: 1, bySupplier: SUPPLIERS.slice(1) },
+          ctx({ operatorsReady: true, operators: 1 }),
+        )}
+      />,
+    );
+    expect(screen.getByText(/per 92 persone · 1 operatore$/)).toBeTruthy();
+  });
+
+  it("a long list is short: 3 roles per supplier then 'e altri N', 5 suppliers then 'e altri N fornitori' (DES-V2)", () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({
+      supplierId: `s${i}`,
+      name: `Fornitore ${i + 1}`,
+      roles: i === 0 ? Array.from({ length: 99 }, (_, r) => `Ruolo ${r + 1}`) : ["DJ"],
+    }));
+    render(<DecisionDetail view={view({ count: 105, bySupplier: many })} />);
+    const box = screen.getByTestId("operators-summary");
+    expect(within(box).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(box).getByText("Fornitore 1").parentElement?.textContent).toBe(
+      "Fornitore 1: Ruolo 1, Ruolo 2, Ruolo 3 e altri 96",
+    );
+    expect(within(box).queryByText("Fornitore 6")).toBeNull();
+    expect(within(box).getByText("e altri 2 fornitori")).toBeTruthy();
+    expect(within(box).queryByText(/Ruolo 4,/)).toBeNull();
   });
 
   it("0 counted operators or a schema that is not ready: no summary at all", () => {

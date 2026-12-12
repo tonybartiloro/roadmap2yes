@@ -27,7 +27,6 @@ import {
 import { BudgetLinkControl } from "@/features/location-costs/BudgetLinkControl";
 import { CostCompare } from "@/features/location-costs/CostCompare";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
-import { OperatorsSummary } from "@/features/location-costs/OperatorsSummary";
 import { ChooseSheet } from "./ChooseSheet";
 import { CompareOptions } from "./CompareOptions";
 import { HistoryList } from "./HistoryList";
@@ -509,12 +508,13 @@ export function DecisionDetail({
         />
       ) : null}
 
-      {view.locationCosts?.operators ? (
-        <OperatorsSummary summary={view.locationCosts.operators} />
-      ) : null}
-
       {view.locationCosts && view.options.length > 0 ? (
-        <CostCompare options={view.options} context={view.locationCosts.context} {...names} />
+        <CostCompare
+          options={view.options}
+          context={view.locationCosts.context}
+          operatorsSummary={view.locationCosts.operators}
+          {...names}
+        />
       ) : null}
 
       {active.length > 0 ? renderOptions(active, false) : null}

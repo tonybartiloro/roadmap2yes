@@ -11,7 +11,8 @@ import {
   type Estimate,
 } from "@/domain/location-costs";
 import { computeFor, PeopleChange, type PeopleNames } from "./EstimateSummary";
-import type { EstimateContext } from "./types";
+import { OperatorsSummary } from "./OperatorsSummary";
+import type { EstimateContext, OperatorsSummaryData } from "./types";
 import type { OptionView } from "@/features/decisions/types";
 
 interface Entry {
@@ -129,8 +130,14 @@ function Group({
 export function CostCompare({
   options,
   context,
+  operatorsSummary,
   ...names
-}: PeopleNames & { options: readonly OptionView[]; context: EstimateContext }) {
+}: PeopleNames & {
+  options: readonly OptionView[];
+  context: EstimateContext;
+  /** The counted operators beneath the people line (list and link only with `budget/read`). */
+  operatorsSummary?: OperatorsSummaryData | undefined;
+}) {
   const entries: Entry[] = options.map((option) => ({
     option,
     estimate: computeFor(
@@ -179,6 +186,7 @@ export function CostCompare({
           operators={operators}
           {...names}
         />
+        {operatorsSummary ? <OperatorsSummary summary={operatorsSummary} /> : null}
         <Group title="Dal più economico" entries={best} {...ready} />
         <Group title="Incompleta" entries={incomplete} {...ready} />
         <Group title="Nessuna persona nel numero scelto" entries={noPeople} {...ready} />

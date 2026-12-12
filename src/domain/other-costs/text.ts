@@ -87,16 +87,23 @@ export const limitText = (n: number): string => `Hai già ${n} operatori: il mas
  */
 export function operatorsRowText(roles: readonly string[], included: boolean): string | null {
   if (roles.length === 0) return null;
-  const shown = roles.slice(0, ROLES_SHOWN).join(", ");
-  const more = roles.length > ROLES_SHOWN ? ` e altri ${roles.length - ROLES_SHOWN}` : "";
   const tail = included ? "" : ` · ${NOT_COUNTED_TEXT}`;
-  return `Porta ${operatorsCountText(roles.length)}: ${shown}${more}${tail}`;
+  return `Porta ${operatorsCountText(roles.length)}: ${rolesShownText(roles)}${tail}`;
 }
+
+/** The first 3 roles, then "e altri N" ("Fotografo, DJ, Videomaker e altri 96"). */
+export function rolesShownText(roles: readonly string[]): string {
+  const shown = roles.slice(0, ROLES_SHOWN).join(", ");
+  return roles.length > ROLES_SHOWN ? `${shown} e altri ${roles.length - ROLES_SHOWN}` : shown;
+}
+
+/** Suppliers listed in the Scelte summary before "e altri N fornitori". */
+export const SUPPLIERS_SHOWN = 5;
 
 /** Scelte summary list: "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", or `null` when empty. */
 export function operatorsSummaryText(groups: readonly SupplierOperators[]): string | null {
   if (groups.length === 0) return null;
-  return groups.map((g) => `${g.name}: ${g.roles.join(", ")}`).join(" · ");
+  return groups.map((g) => `${g.name}: ${rolesShownText(g.roles)}`).join(" · ");
 }
 
 /** Known parts when the total is withheld: "Una volta sola e a quantità € C". */

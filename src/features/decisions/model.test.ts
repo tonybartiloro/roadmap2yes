@@ -981,7 +981,7 @@ describe("comparisonRows (AC17)", () => {
     expect(dates.some((r) => r.label === "Prezzo party")).toBe(false);
   });
 
-  it("has a 'Prezzo operatori' row: '€ 0' is a price, '—' when empty, hidden below operatorsReady (AC8, AC15)", () => {
+  it("has a 'Prezzo operatori' row: 0 reads 'Gratis' (not '—'), '—' when empty, hidden below operatorsReady (AC8, AC15)", () => {
     const priced: OptionView = { ...base, operatorPriceCents: 3500 };
     const free: OptionView = { ...base, operatorPriceCents: 0 };
     const rows = comparisonRows(priced, base, "location", null, false, true);
@@ -992,7 +992,7 @@ describe("comparisonRows (AC17)", () => {
     const zero = comparisonRows(free, base, "location", null, false, true);
     expect(zero.find((r) => r.label === "Prezzo operatori")!.cells[0]).toEqual({
       kind: "text",
-      text: "€ 0",
+      text: "Gratis",
     });
     expect(comparisonRows(priced, base, "location", null, true).map((r) => r.label)).not.toContain(
       "Prezzo operatori",

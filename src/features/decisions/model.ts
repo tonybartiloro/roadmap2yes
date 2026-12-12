@@ -892,15 +892,13 @@ export function comparisonRows(
         textCell(o.partyPricePerPerson ? partyPricesText(o.partyPricePerPerson) : null),
       );
     }
-    // Hidden below `operatorsReady`; "—" when the price is empty, "€ 0" when it is 0 (0 ≠ empty).
+    // Hidden below `operatorsReady`; "—" when the price is empty, "Gratis" when it is 0 (0 ≠ empty),
+    // like the infants row and the breakdown ("5 × gratis").
     if (operatorsReady) {
-      add("Prezzo operatori", (o) =>
-        textCell(
-          o.operatorPriceCents !== undefined && o.operatorPriceCents !== null
-            ? formatEuro(o.operatorPriceCents)
-            : null,
-        ),
-      );
+      add("Prezzo operatori", (o) => {
+        const cents = o.operatorPriceCents ?? null;
+        return textCell(cents === null ? null : cents === 0 ? "Gratis" : formatEuro(cents));
+      });
     }
     // One cost per line (DES-F7): the narrow column cannot hold a run-on sentence.
     add("Altri costi", (o) =>

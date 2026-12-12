@@ -32,6 +32,7 @@ import {
   operatorsCountText,
   operatorsRowText,
   operatorsSummaryText,
+  rolesShownText,
   validateRole,
 } from "./index";
 
@@ -575,6 +576,8 @@ describe("operators (AC2-AC5, D7, D8, D11, D15)", () => {
     expect(groups.map((g) => g.supplierId)).toEqual(["a", "b"]);
     expect(operatorsSummaryText(groups)).toBe("Fotografo: Fotografo, Aiuto fotografo · DJ: DJ");
     expect(operatorsSummaryText([])).toBeNull();
+    expect(rolesShownText(["A", "B", "C"])).toBe("A, B, C");
+    expect(rolesShownText(["A", "B", "C", "D"])).toBe("A, B, C e altri 1");
     expect(countedOperators(s, o)).toBe(3);
   });
 });
