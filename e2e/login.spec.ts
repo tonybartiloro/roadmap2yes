@@ -109,6 +109,35 @@ test.describe("login form (AC54)", () => {
     expect(prevented).toBe(false);
   });
 
+  test("an email typed before the page is ready survives typing the code, and the login enters", async ({
+    page,
+    ip,
+  }) => {
+    // The CI flake of loginAs on WebKit: the email was filled before hydration, hydration landed
+    // before the code, and typing the code wiped the email, so `required` blocked "Entra". The JS is
+    // held back here so the order is certain (a password manager on a slow phone does the same).
+    const w = await seedWedding({ templateTasks: false });
+    let releaseScripts!: () => void;
+    const scriptsHeld = new Promise<void>((resolve) => (releaseScripts = resolve));
+    await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+      await scriptsHeld;
+      await route.continue();
+    });
+    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ip });
+    await page.goto("/accesso", { waitUntil: "commit" });
+    const email = page.locator("#login-email");
+    await email.fill(w.wedding.founder.email);
+    releaseScripts();
+    await page.waitForFunction(() => {
+      const field = document.querySelector("#login-email");
+      return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+    });
+    await page.getByLabel("Il tuo codice d'accesso").fill(w.wedding.founder.code);
+    await expect(email).toHaveValue(w.wedding.founder.email);
+    await page.getByRole("button", { name: "Entra" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/accesso"));
+  });
+
   test("correct email and code enter (AC54); the founder lands on /onboarding (AC4)", async ({
     page,
     ip,
