@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   estimate as estimateOf,
@@ -165,48 +165,48 @@ export function EstimateSummary({
   const total = formatEuroBig(estimate.total);
   const extras = withExtrasText(estimate);
 
-  let body;
+  // Three fixed slots: the headline, "per N persone · Cambia", the rest. "Cambia" keeps its place
+  // whatever the state, so its dialog stays open while the live total settles (R-10 QA-A).
+  let head: ReactNode = null;
+  let people: ReactNode = null;
+  let rest: ReactNode = null;
   if (state === "empty") {
-    body = (
-      <>
-        <p className="font-semibold">Costi da inserire</p>
-        {onAddCosts && context.writesReady ? (
-          <Button type="button" variant="outline" className="self-start" onClick={onAddCosts}>
-            Aggiungi i costi
-          </Button>
-        ) : null}
-      </>
-    );
+    head = <p className="font-semibold">Costi da inserire</p>;
+    rest =
+      onAddCosts && context.writesReady ? (
+        <Button type="button" variant="outline" className="self-start" onClick={onAddCosts}>
+          Aggiungi i costi
+        </Button>
+      ) : null;
   } else if (state === "unavailable") {
-    body = <PeopleChange context={context} resolved={resolved} {...names} />;
+    people = <PeopleChange context={context} resolved={resolved} {...names} />;
   } else if (state === "incomplete" && !legacy) {
-    body = (
-      <>
-        <p className="font-semibold">
-          {incompleteText(estimate.missing, estimate.missingOperators)}
-        </p>
-        <PeopleChange context={context} resolved={resolved} operators={operators} {...names} />
-      </>
+    head = (
+      <p className="font-semibold">{incompleteText(estimate.missing, estimate.missingOperators)}</p>
+    );
+    people = (
+      <PeopleChange context={context} resolved={resolved} operators={operators} {...names} />
     );
   } else {
-    body = (
+    head =
+      legacy || hasTotal(estimate) ? (
+        <p className="text-xl font-semibold tabular-nums">
+          {bare ? total : `Totale stimato ${total}`}
+        </p>
+      ) : null;
+    people = legacy ? null : state === "no_people" ? (
+      <PeopleChange context={context} resolved={resolved} text={NO_PEOPLE_MESSAGE} {...names} />
+    ) : (
+      <PeopleChange
+        context={context}
+        resolved={resolved}
+        showSource
+        operators={operators}
+        {...names}
+      />
+    );
+    rest = (
       <>
-        {legacy || hasTotal(estimate) ? (
-          <p className="text-xl font-semibold tabular-nums">
-            {bare ? total : `Totale stimato ${total}`}
-          </p>
-        ) : null}
-        {legacy ? null : state === "no_people" ? (
-          <PeopleChange context={context} resolved={resolved} text={NO_PEOPLE_MESSAGE} {...names} />
-        ) : (
-          <PeopleChange
-            context={context}
-            resolved={resolved}
-            showSource
-            operators={operators}
-            {...names}
-          />
-        )}
         {extras ? <p className="tabular-nums">{extras}</p> : null}
         <CostBreakdown
           estimate={estimate}
@@ -222,7 +222,9 @@ export function EstimateSummary({
       data-testid="estimate-summary"
       data-state={state}
     >
-      {body}
+      {head}
+      {people}
+      {rest}
     </div>
   );
 }

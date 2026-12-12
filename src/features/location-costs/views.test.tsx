@@ -375,6 +375,19 @@ describe("GuestCountDialog through 'Cambia'", () => {
     return { cambia, dialog: await screen.findByRole("dialog", { name: "Per quante persone?" }) };
   }
 
+  it("stays open while the total settles underneath (R-10 QA-A)", async () => {
+    const view = summary(adults(95), [HALL], ctx({ counts: null }));
+    await userEvent.click(screen.getByRole("button", { name: /Cambia/ }));
+    await screen.findByRole("dialog", { name: "Per quante persone?" });
+    // unavailable → total → incomplete: "Cambia" (and its dialog) must keep its place in the tree
+    view.rerender(
+      <EstimateSummary prices={adults(95)} items={[HALL]} context={ctx()} {...NAMES} />,
+    );
+    expect(screen.getByRole("dialog", { name: "Per quante persone?" })).toBeTruthy();
+    view.rerender(<EstimateSummary prices={NO_PRICES} items={[HALL]} context={ctx()} {...NAMES} />);
+    expect(screen.getByRole("dialog", { name: "Per quante persone?" })).toBeTruthy();
+  });
+
   it("lists the three sources with the counts, marks the default and says who it is for", async () => {
     const { dialog } = await openDialog();
     expect(

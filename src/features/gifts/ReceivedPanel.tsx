@@ -141,9 +141,18 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     }
   }
 
+  /**
+   * The version each row reached with our own thanks writes. The page data catches up only when the
+   * revalidation arrives: a quick "Togli ringraziato" after "Cambia data" would send the old one and
+   * hit a conflict with ourselves.
+   */
+  const saved = useRef(new Map<string, number>());
+  const versionOf = (r: GiftReceived) => Math.max(r.version, saved.current.get(r.id) ?? 0);
+
   async function thank(r: GiftReceived, date: PlainDate | null): Promise<GiftsVersionedResult> {
     const send = (version: number) => setThankedAction({ id: r.id, version, thankedOn: date });
-    const result = await send(r.version);
+    const result = await send(versionOf(r));
+    if (result.ok) saved.current.set(r.id, result.data.version);
     conflict.handle(result, { thankedOn: date }, send);
     return result;
   }
@@ -170,7 +179,10 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
             version: result.data.version,
             thankedOn: null,
           });
-          if (back.ok) refocusAfterToast(r.id);
+          if (back.ok) {
+            saved.current.set(r.id, back.data.version);
+            refocusAfterToast(r.id);
+          }
           else toast.error(back.message);
         },
       },
