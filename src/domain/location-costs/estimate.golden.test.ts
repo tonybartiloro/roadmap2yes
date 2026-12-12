@@ -40,8 +40,9 @@ describe("BR6 golden: estimate()", () => {
   it.each(ESTIMATE_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
     // Adapter: no party prices, everyone "a tutto"; `missing` is new, so it is checked apart.
     const got = estimate(c.prices, NO_PRICES, c.items.map(toItem), c.people && everyone(c.people));
-    const { missing, ...rest } = got;
+    const { missing, missingOperators, ...rest } = got;
     expect(rest).toEqual(c.expected);
+    expect(missingOperators).toBe(false);
     expect(missing).toBe(got.state === "incomplete" ? "main" : null);
   });
 });
