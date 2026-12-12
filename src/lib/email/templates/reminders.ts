@@ -51,6 +51,8 @@ export interface ReminderEmailInput {
   appUrl: string;
   unsubscribeUrl: string;
   palette?: EmailPalette;
+  /** Wedding theme id (logo only). */
+  themeId?: string;
 }
 
 function reminderSubject(
@@ -101,6 +103,7 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
   ].join("\n");
   const html = renderLayout({
     ...(input.palette ? { palette: input.palette } : {}),
+    ...(input.themeId ? { themeId: input.themeId } : {}),
     preheader: subject,
     title: subject,
     bodyHtml,
@@ -146,6 +149,8 @@ export interface DigestEmailInput {
   preferencesUrl: string;
   unsubscribeUrl: string;
   palette?: EmailPalette;
+  /** Wedding theme id (logo only). */
+  themeId?: string;
 }
 
 const MAX_NEWS = 3;
@@ -195,6 +200,7 @@ export function renderDigestEmail(input: DigestEmailInput): RenderedEmail | null
   ].join("\n");
   const html = renderLayout({
     ...(input.palette ? { palette: input.palette } : {}),
+    ...(input.themeId ? { themeId: input.themeId } : {}),
     preheader: "Scadenze, pagamenti e novità della settimana.",
     title: subject,
     bodyHtml,

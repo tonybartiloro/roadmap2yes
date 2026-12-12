@@ -12,6 +12,8 @@ export interface InviteEmailInput {
   url: string;
   expiresAt: Date;
   palette?: EmailPalette;
+  /** Wedding theme id (logo only). */
+  themeId?: string;
 }
 
 /** Partner invitation (AC52: not unsubscribable, so no unsubscribe link or header). */
@@ -28,6 +30,7 @@ export function renderInviteEmail(input: InviteEmailInput): RenderedEmail {
   const subject = singleLine(`${inviter} ti ha invitato su ${APP_NAME}`);
   const html = renderLayout({
     ...(input.palette ? { palette: input.palette } : {}),
+    ...(input.themeId ? { themeId: input.themeId } : {}),
     preheader: `${inviter} vuole organizzare il matrimonio insieme a te.`,
     title: subject,
     bodyHtml: [paragraph(escapeHtml(greeting)), ...lines.map((l) => paragraph(escapeHtml(l)))].join(
