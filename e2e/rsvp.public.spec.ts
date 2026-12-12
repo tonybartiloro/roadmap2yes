@@ -5,7 +5,8 @@
  *
  * AC map
  *  - AC2   opens without login at 320 px and on desktop, without JavaScript; no third-party request
- *  - AC3   couple, date, place, the people of the recipient with their type, privacy note; no brand
+ *  - AC3   couple, date, place, the people of the recipient with their type, privacy note; the brand
+ *          is only the logo (img "roadmap2yes" before the h1), never a text name
  *  - AC4   "Vengono tutti", counter, partial submit, "Grazie!", "In attesa" stays, reopen, Modifica,
  *          zero choices explained
  *  - AC5   a "together" group answers for all its people (infant included), one answer per person
@@ -172,7 +173,25 @@ test("the page shows only what AC3 allows: couple, date, place, the people with 
     page.getByText("Manca qualcuno o c'è un nome sbagliato? Scrivi a chi ti ha invitato."),
   ).toBeVisible();
 
-  // no brand and nothing else of the app or of the wedding
+  // the brand is the logo only (FEAT-2026-014 AC4): one named img before the h1, in the muted
+  // colour, and no name in the text; nothing else of the app or of the wedding [S2]
+  const logo = page.getByRole("img", { name: "roadmap2yes" });
+  await expect(logo).toHaveCount(1);
+  expect(
+    await logo.evaluate(
+      (el) =>
+        !!(el.compareDocumentPosition(document.querySelector("h1")!) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ),
+  ).toBe(true);
+  const colors = await logo.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted-foreground)";
+    document.body.append(probe);
+    const token = getComputedStyle(probe).color;
+    probe.remove();
+    return { logo: getComputedStyle(el).color, token };
+  });
+  expect(colors.logo).toBe(colors.token);
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/roadmap2yes/i);
   await expect(page.getByRole("navigation")).toHaveCount(0);

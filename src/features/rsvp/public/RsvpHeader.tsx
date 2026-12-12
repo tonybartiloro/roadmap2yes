@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Logo } from "@/components/brand/Logo";
 import { DATE_TBC, LOCATION_TBC, coupleNameList, coupleNames, coupleTitle } from "./format";
 
 /** Title block of the guest page (design §1.1), shared by the open and the closed view. */
@@ -19,6 +20,7 @@ export function RsvpHeader({
 }) {
   return (
     <header className="flex flex-col gap-1">
+      <Logo size={24} className="text-muted-foreground mb-2" />
       <h1 className="font-heading text-[30px] leading-9">{coupleTitle(couple)}</h1>
       <p>{dateLabel}</p>
       <p>{locationLabel}</p>

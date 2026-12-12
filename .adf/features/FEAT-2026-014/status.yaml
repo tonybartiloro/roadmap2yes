@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-014
+title: "Logo e favicon"
+type: feature
+size: M
+phase: F5
+branch: feature/FEAT-2026-014-logo-favicon
+ticket: ""
+roadmap: R-12
+created: 2026-12-11
+updated: 2026-12-12
+gates:
+  a_requirements: "approved 2026-12-12 via roadmap R-12"
+  b_plan: "approved 2026-12-12 by tonybartiloro"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/20"
+  brief: ""
+  plan: ""
+  docs_functional: docs/functional/temi-e-aspetto.md
+  docs_technical: docs/technical/sviluppo-locale-e-test.md

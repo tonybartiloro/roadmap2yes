@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { APPROVED_THEME_IDS } from "@/themes/approved";
 
 class Redirect extends Error {
   constructor(public to: string) {
@@ -39,7 +40,11 @@ const changeOwnCode = vi.fn();
 const changeOwnEmail = vi.fn();
 vi.mock("@/features/accounts/admin-ops", () => ({ changeOwnCode, changeOwnEmail }));
 vi.mock("./bootstrap", () => ({ ensureBootstrapUser: vi.fn(), isBootstrapEmail: () => false }));
-vi.mock("@/lib/email", () => ({ emailEnabled: () => false, getEmailSender: vi.fn() }));
+const emailEnabled = vi.fn(() => false);
+const send = vi.fn(async () => ({ ok: true }));
+vi.mock("@/lib/email", () => ({ emailEnabled, getEmailSender: () => ({ send }) }));
+const getActiveThemeId = vi.fn(async () => "giardino");
+vi.mock("@/themes/server", () => ({ getActiveThemeId }));
 
 const { signOutAction, changeCodeAction, changeEmailAction } = await import("./actions");
 
@@ -178,5 +183,25 @@ describe("changeEmailAction (AC58): twice, plus the current code", () => {
     expect(changeOwnEmail).toHaveBeenCalledWith(db, "u1", "new@example.test");
     expect(db.rpc).toHaveBeenCalledWith("sync_my_email");
     expect(state.status).toBe("success");
+  });
+
+  it("the notice to the old address carries the logo of the wedding's theme", async () => {
+    const theme = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
+    emailEnabled.mockReturnValue(true);
+    getActiveThemeId.mockResolvedValue(theme);
+    verifyCurrentCode.mockResolvedValue({ status: "ok" });
+    changeOwnEmail.mockResolvedValue({
+      ok: true,
+      userId: "u1",
+      oldEmail: "a@example.test",
+      newEmail: "new@example.test",
+    });
+    db.rpc.mockResolvedValue({ data: null, error: null });
+    auth.refreshSession.mockResolvedValue({});
+    await changeEmailAction(IDLE, form(fields));
+    expect(send).toHaveBeenCalledTimes(1);
+    const html = (send.mock.calls[0] as unknown as [{ html: string }])[0].html;
+    expect(html).toContain(`/brand/email/logo-${theme}.png`);
+    emailEnabled.mockReturnValue(false);
   });
 });

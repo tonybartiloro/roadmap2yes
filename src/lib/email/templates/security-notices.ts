@@ -10,10 +10,12 @@ function render(
   lines: string[],
   button: { label: string; url: string },
   palette: EmailPalette | undefined,
+  themeId: string | undefined,
 ): RenderedEmail {
   const footer = "Questa è una notifica di sicurezza e non si può disattivare.";
   const html = renderLayout({
     ...(palette ? { palette } : {}),
+    ...(themeId ? { themeId } : {}),
     preheader,
     title: subject,
     bodyHtml: [greeting, ...lines].map((l) => paragraph(escapeHtml(l))).join("\n"),
@@ -38,6 +40,8 @@ export interface TempCodeNoticeInput {
   actorName: string;
   loginUrl: string;
   palette?: EmailPalette;
+  /** Wedding theme id (logo only). */
+  themeId?: string;
 }
 
 /** "Temporary code set by {name}" security notice (plan §4.5.4a). */
@@ -53,6 +57,7 @@ export function renderTempCodeNotice(input: TempCodeNoticeInput): RenderedEmail 
     ],
     { label: "Vai all'accesso", url: input.loginUrl },
     input.palette,
+    input.themeId,
   );
 }
 
@@ -60,6 +65,8 @@ export interface EmailChangedNoticeInput {
   recipientName: string;
   loginUrl: string;
   palette?: EmailPalette;
+  /** Wedding theme id (logo only). */
+  themeId?: string;
 }
 
 /** Sent to the OLD address when the login email was changed (plan §4.6). */
@@ -74,5 +81,6 @@ export function renderEmailChangedNotice(input: EmailChangedNoticeInput): Render
     ],
     { label: "Vai all'accesso", url: input.loginUrl },
     input.palette,
+    input.themeId,
   );
 }

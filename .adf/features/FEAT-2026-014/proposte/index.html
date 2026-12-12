@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>roadmap2yes — proposte di logo (R-12)</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f4f2ee; color: #222; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 22px; margin: 0; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin: 28px 0; }
+  .idea { margin: 2px 0 16px; color: #555; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #666; margin: 18px 0 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .tile { border-radius: 10px; padding: 18px 14px 10px; background: var(--bg); color: var(--fg); border: 1px solid #0002; }
+  .tile svg { display: block; height: 52px; width: auto; max-width: 100%; margin: 0 auto; }
+  .tile small { display: block; margin-top: 10px; font-size: 11px; opacity: .75; text-align: center; }
+  .sizes { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+  .sizes figure { margin: 0; font-size: 12px; color: #555; text-align: center; }
+  .tab { display: flex; align-items: center; gap: 8px; background: #dfe1e5; border-radius: 8px 8px 0 0; padding: 8px 12px; width: 190px; font-size: 12px; color: #222; }
+  .tab svg { width: 16px; height: 16px; flex: none; }
+  .tab.dark { background: #35363a; color: #eee; }
+  .px32 { background: #fff; border: 1px solid #ddd; padding: 8px; display: inline-block; }
+  .px32 svg { width: 32px; height: 32px; display: block; }
+  .home { width: 180px; height: 180px; border-radius: 40px; display: grid; place-items: center; background: var(--bg); color: var(--fg); }
+  .home svg { width: 108px; height: 108px; }
+  .login { width: 320px; box-sizing: border-box; background: #fbf7f0; color: #2b2a26; border: 1px solid #e4dccb; border-radius: 12px; padding: 24px; }
+  .login svg { display: block; width: 200px; color: #43573f; margin-bottom: 18px; }
+  .login h4 { font: 600 22px/1.2 Georgia, serif; margin: 0 0 14px; }
+  .login .f { height: 36px; border: 1px solid #8c8574; border-radius: 8px; background: #fff; margin-bottom: 10px; }
+  .login .b { height: 40px; border-radius: 8px; background: #43573f; color: #fbf7f0; display: grid; place-items: center; font-weight: 600; }
+  .rowwrap { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .note { font-size: 13px; color: #555; }
+  .scr { box-sizing: border-box; width: 320px; min-height: 300px; position: relative; overflow: hidden; border: 1px solid #0003; border-radius: 14px; background: var(--bg); color: var(--fg); font-size: 14px; }
+  .scr.wide { width: 640px; max-width: 100%; display: flex; }
+  .scr .h { display: block; padding: 8px 16px 0; height: 32px; color: var(--pri); }
+  .scr .h svg { height: 24px; width: auto; display: block; }
+  .scr .body { padding: 12px 16px 76px; }
+  .scr h5 { font: 600 26px/1.2 Georgia, serif; margin: 0 0 8px; }
+  .scr .card { background: var(--card); border: 1px solid #0002; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .scr .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: var(--card); border-top: 1px solid #0002; display: flex; justify-content: space-around; align-items: center; font-size: 10px; color: var(--mut); }
+  .scr .rail { width: 150px; border-right: 1px solid #0002; padding: 16px 12px; background: var(--card); color: var(--mut); line-height: 2.2; }
+  .scr .rail b { color: var(--pri); }
+  .scr .main { flex: 1; }
+  .rsvp svg { height: 20px; width: auto; display: block; color: var(--mut); }
+  .rsvp { padding: 20px 16px; }
+  .mail { box-sizing: border-box; width: 320px; background: #faf7f0; padding: 12px; border-radius: 14px; border: 1px solid #0003; color: #2b2a26; font: 14px/1.5 system-ui, sans-serif; }
+  .mail .c { background: #fff; border: 1px solid #e4dccb; border-radius: 10px; padding: 18px 16px; }
+  .mail img, .mail .fb { display: block; width: 140px; height: 33px; margin-bottom: 14px; }
+  .mail .fb { color: #43573f; font: 700 15px/33px Georgia, serif; }
+  .mail h6 { margin: 0 0 8px; font: 700 20px/1.3 Georgia, serif; color: #43573f; }
+  .safe { position: relative; width: 180px; height: 180px; background: #43573f; color: #fbf7f0; display: grid; place-items: center; }
+  .safe::after { content: ""; position: absolute; inset: 18px; border: 2px dashed #ff7a59; border-radius: 50%; }
+  .safe svg { width: 104px; height: 104px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="heart" viewBox="-10 -8 20 17"><path d="M0 8C-9 2 -7 -7 -3 -7C-1 -7 0 -5 0 -4C0 -5 1 -7 3 -7C7 -7 9 2 0 8Z" fill="currentColor"/></symbol>
+<symbol id="wm" viewBox="0 0 146 30"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10V20M1 14Q2 10 6.5 10"/></g></symbol>
+<mask id="m2"><rect width="64" height="64" fill="#fff"/><g transform="translate(5.4 4.8) scale(1.6)" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10V20M1 14Q2 10 6.5 10"/><path transform="translate(9)" d="M1 11Q1 6 6 6Q11 6 11 10.5Q11 13 1 20H11.5"/><path transform="translate(22)" d="M0 10L5 20M10 10L4.5 23Q3 27 0 28"/></g></mask>
+<g id="word"><path d="M1 10V20M1 14Q2 10 6.5 10"/><circle cx="15" cy="15" r="5"/><g transform="translate(23)"><circle cx="5" cy="15" r="5"/><path d="M10 10V20"/></g><g transform="translate(36)"><circle cx="5" cy="15" r="5"/><path d="M10 2V20"/></g><path transform="translate(49)" d="M1 10V20M1 14Q1 10 5 10Q9 10 9 14V20M9 14Q9 10 13 10Q17 10 17 14V20"/><g transform="translate(70)"><circle cx="5" cy="15" r="5"/><path d="M10 10V20"/></g><g transform="translate(83)"><circle cx="6" cy="15" r="5"/><path d="M1 10V28"/></g><path transform="translate(96)" d="M1 11Q1 6 6 6Q11 6 11 10.5Q11 13 1 20H11.5"/><path transform="translate(109)" d="M0 10L5 20M10 10L4.5 23Q3 27 0 28"/><path transform="translate(122)" d="M0 15H10A5 5 0 1 0 8.5 18.5"/><path transform="translate(135)" d="M9 11.5Q5 9 2 11.5Q1 14 5 15Q10 16 8 19.5Q5 21 1 18.5"/></g>
+<g id="m1"><path d="M10 56C10 44 40 50 40 36" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path transform="translate(40 19) scale(2.2)" d="M0 8C-9 2 -7 -7 -3 -7C-1 -7 0 -5 0 -4C0 -5 1 -7 3 -7C7 -7 9 2 0 8Z" fill="currentColor"/></g>
+<g id="m2g"><rect width="64" height="64" rx="14" fill="currentColor" mask="url(#m2)"/></g>
+<g id="m3"><path d="M12 22L34.4 50M52 28L30 56Q26 62 18 62" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(52 12) scale(1.3)" d="M0 8C-9 2 -7 -7 -3 -7C-1 -7 0 -5 0 -4C0 -5 1 -7 3 -7C7 -7 9 2 0 8Z" fill="currentColor"/></g>
+<g id="m4"><g fill="none" stroke="currentColor" stroke-width="5"><circle cx="24" cy="41" r="14"/><circle cx="42" cy="41" r="14"/></g><path d="M42 7L49 15L42 23L35 15Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g>
+<g id="m4f"><g fill="none" stroke="currentColor" stroke-width="6"><circle cx="23" cy="41" r="13.5"/><circle cx="41" cy="41" r="13.5"/></g><path d="M41 5.5L49.5 14L41 22.5L32.5 14Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g>
+</defs>
+</svg>
+
+<main>
+<h1>roadmap2yes — proposte di logo</h1>
+<p class="note">FEAT-2026-014 (R-12). Tutte in un solo colore (<code>currentColor</code>): qui seguono il colore primario di tre temi reali (Giardino, Sera, Art déco), in chiaro e in scuro. Le lettere sono tracciati disegnati a mano (nessun font). Il file originale di ogni proposta è <code>logo-N.svg</code> / <code>mark-N.svg</code>.</p>
+<div id="out"></div>
+</main>
+
+<script>
+const THEMES = [
+  ["Giardino", "#fbf7f0", "#43573f", "#171611", "#a9c3a5", "#43573f", "#fbf7f0"],
+  ["Sera", "#faf5f2", "#9c4a3a", "#14161d", "#e39a8a", "#9c4a3a", "#faf5f2"],
+  ["Art déco", "#faf7f0", "#14120e", "#0e0d0a", "#e8c766", "#14120e", "#e8c766"],
+];
+const SW = (s) => `fill="none" stroke="currentColor" stroke-width="${s}" stroke-linecap="round" stroke-linejoin="round"`;
+const P = [
+  { n: 1, name: "Il sentiero", idea: "Una strada che si snoda e arriva a un cuore: il percorso verso il sì.", mark: "m1", markUse: `<use href="#m1"/>`,
+    vb: "0 0 204 48", logo: `<g transform="scale(.75)"><use href="#m1"/></g><g transform="translate(56 9)" ${SW(2.2)}><use href="#word"/></g>` },
+  { n: 2, name: "Il monogramma", idea: "Un sigillo arrotondato con r2y in negativo: compatto, da timbro, ottimo come icona dell'app.", mark: "m2g", markUse: `<use href="#m2g"/>`,
+    vb: "0 0 160 106", logo: `<g transform="translate(48 0)"><use href="#m2g"/></g><g transform="translate(7.5 74)" ${SW(2.2)}><use href="#word"/></g>` },
+  { n: 3, name: "La scritta con il cuore", idea: "Solo il nome, con una linea a puntini (il cammino) che finisce in un cuore. Il segno piccolo è la y con il cuore.", mark: "m3", markUse: `<use href="#m3"/>`,
+    vb: "0 0 184 44", logo: `<g transform="translate(2 2)" ${SW(2.2)}><use href="#word"/><path d="M1 36H160" stroke-dasharray="0.1 5.4"/></g><path transform="translate(166 17) scale(1.25)" d="M0 8C-9 2 -7 -7 -3 -7C-1 -7 0 -5 0 -4C0 -5 1 -7 3 -7C7 -7 9 2 0 8Z" fill="currentColor"/>` },
+  { n: 4, name: "Le fedi", idea: "Due anelli intrecciati con un brillante: il segno più semplice, pensato per la favicon; scritta leggera.", mark: "m4", markUse: `<use href="#m4"/>`,
+    vb: "0 0 204 48", logo: `<g transform="translate(0 3) scale(.66)"><use href="#m4"/></g><g transform="translate(56 9)" ${SW(1.6)}><use href="#word"/></g>` },
+];
+const logoSvg = (p, h, extra = "") => `<svg viewBox="${p.vb}" role="img" aria-label="roadmap2yes" ${extra} style="height:${h}px">${p.logo}</svg>`;
+const markSvg = (p, s) => `<svg viewBox="0 0 64 64" width="${s}" height="${s}" aria-hidden="true">${p.markUse}</svg>`;
+let html = "";
+for (const p of P) {
+  let tiles = "";
+  for (const [tn, lb, lf, db, df] of THEMES) {
+    tiles += `<div class="tile" style="--bg:${lb};--fg:${lf}">${logoSvg(p, 52)}<small>${tn} · chiaro</small></div>`;
+    tiles += `<div class="tile" style="--bg:${db};--fg:${df}">${logoSvg(p, 52)}<small>${tn} · scuro</small></div>`;
+  }
+  const w = p.vb.split(" ")[2], hh = p.vb.split(" ")[3];
+  html += `<section aria-labelledby="p${p.n}">
+  <h2 id="p${p.n}">Proposta ${p.n} — ${p.name}</h2><p class="idea">${p.idea}</p>
+  <h3>Logo su sfondo chiaro e scuro, nei colori di tre temi</h3><div class="tiles">${tiles}</div>
+  <h3>Segno piccolo: scheda del browser, 16, 32 e 180 px (icona per la schermata Home)</h3>
+  <div class="sizes">
+    <figure><div class="tab" style="color:#222"><span style="color:#43573f;display:flex">${markSvg(p, 16)}</span>roadmap2yes</div>16 px, scheda chiara</figure>
+    <figure><div class="tab dark"><span style="color:#a9c3a5;display:flex">${markSvg(p, 16)}</span>roadmap2yes</div>16 px, scheda scura</figure>
+    <figure><div class="px32" style="color:#43573f">${markSvg(p, 32)}</div>32 px</figure>
+    <figure><div class="home" style="--bg:#43573f;--fg:#fbf7f0">${markSvg(p, 108)}</div>180 px (fondo pieno, segno nella zona sicura)</figure>
+    <figure><div class="home" style="--bg:#14120e;--fg:#e8c766">${markSvg(p, 108)}</div>180 px, Art déco</figure>
+  </div>
+  <h3>Pagina di accesso a 320 px</h3>
+  <div class="rowwrap"><div class="login">${logoSvg(p, 0).replace('style="height:0px"', '')}<h4>Entra in roadmap2yes</h4><div class="f"></div><div class="f"></div><div class="b">Entra</div></div></div>
+</section>`;
+}
+{
+  const f = { vb: "0 0 206 48", logo: `<g transform="translate(0 1) scale(.72)"><use href="#m4f"/></g><g transform="translate(58 9)" ${SW(2.6)}><use href="#word"/></g>`, markUse: `<use href="#m4f"/>` };
+  const fmark = (s) => `<svg viewBox="0 0 64 64" width="${s}" height="${s}" aria-hidden="true">${f.markUse}</svg>`;
+  const flogo = (h) => `<svg viewBox="${f.vb}" role="img" aria-label="roadmap2yes" style="height:${h}px">${f.logo}</svg>`;
+  let tiles = "";
+  for (const [tn, lb, lf, db, df] of THEMES) {
+    tiles += `<div class="tile" style="--bg:${lb};--fg:${lf}">${flogo(52)}<small>${tn} · chiaro</small></div><div class="tile" style="--bg:${db};--fg:${df}">${flogo(52)}<small>${tn} · scuro</small></div>`;
+  }
+  const L = "--bg:#fbf7f0;--fg:#2b2a26;--card:#fff;--pri:#43573f;--mut:#6b665b";
+  const D = "--bg:#171611;--fg:#f2ede2;--card:#1f1e17;--pri:#a9c3a5;--mut:#b3ac9c";
+  const nav = `<div class="nav"><span>Percorso</span><span>Invitati</span><span>Budget</span><span>Scelte</span><span>Altro</span></div>`;
+  const logged = (st) => `<div class="scr" style="${st}"><a class="h" href="#" aria-label="roadmap2yes, vai al Percorso">${flogo(24)}</a><div class="body"><h5>Budget</h5><div class="card">Totale previsto 24.000 €</div><div class="card">Location 9.500 €</div></div>${nav}</div>`;
+  const rsvp = (st) => `<div class="scr rsvp" style="${st}">${flogo(24)}<h5 style="margin-top:22px">Giulia e Marco</h5><p style="margin:0">Sabato 12 giugno 2027</p><p style="margin:0">Villa Rosa, Lucca</p><div class="card" style="margin-top:16px">Vuoi rispondere?</div></div>`;
+  const rs = "--bg:#faf5f2;--fg:#1f2430;--card:#fff;--pri:#9c4a3a;--mut:#625c62";
+  const rd = "--bg:#14161d;--fg:#f1ecea;--card:#1c1f28;--pri:#e39a8a;--mut:#b0aab0";
+  html += `<section aria-labelledby="pf"><h2 id="pf">Proposta 4 — finale</h2><p class="idea">Scelta dello sviluppatore (2026-12-12). Ritocchi: scritta più piena (tratto 2,6 invece di 2,2), anelli un po' più larghi e centrati nello spazio (tratto 6 nel segno), brillante spostato sul centro dell'anello destro. File: <code>logo-4-finale.svg</code>, <code>mark-4-finale.svg</code>.</p>
+  <h3>Logo su chiaro e scuro, in tre temi</h3><div class="tiles">${tiles}</div>
+  <h3>Segno: scheda 16 px, 32 px, 180 px, e icona maschera (maskable) 180 px con la zona sicura tratteggiata (cerchio = 80%)</h3>
+  <div class="sizes">
+    <figure><div class="tab"><span style="color:#43573f;display:flex">${fmark(16)}</span>roadmap2yes</div>16 px chiara</figure>
+    <figure><div class="tab dark"><span style="color:#a9c3a5;display:flex">${fmark(16)}</span>roadmap2yes</div>16 px scura</figure>
+    <figure><div class="px32" style="color:#43573f">${fmark(32)}</div>32 px</figure>
+    <figure><div class="home" style="--bg:#43573f;--fg:#fbf7f0">${fmark(108)}</div>apple-touch 180 px</figure>
+    <figure><div class="safe">${fmark(104)}</div>maskable: segno dentro il cerchio</figure>
+  </div>
+  <h3>Area loggata: intestazione piccola in cima a ogni pagina, 320 px (chiaro e scuro) e desktop</h3>
+  <div class="rowwrap">${logged(L)}${logged(D)}</div>
+  <div class="rowwrap" style="margin-top:14px"><div class="scr wide" style="${L}"><div class="rail"><b>Percorso</b><br>Invitati<br>Budget<br>Scelte<br>Regali<br>Altro</div><div class="main"><a class="h" href="#" aria-label="roadmap2yes, vai al Percorso">${flogo(24)}</a><div class="body"><h5>Budget</h5><div class="card">Totale previsto 24.000 €</div></div></div></div></div>
+  <h3>Pagina di risposta degli invitati, 320 px (tema Sera, chiaro e scuro): il logo è piccolo e smorzato, i nomi degli sposi restano protagonisti</h3>
+  <div class="rowwrap">${rsvp(rs)}${rsvp(rd)}</div>
+  <h3>Email: logo PNG in cima alla carta, 140 px; a destra immagini bloccate (resta il testo alternativo)</h3>
+  <div class="rowwrap">
+    <div class="mail"><div class="c"><span style="display:block;color:#43573f;width:140px">${flogo(33)}</span><h6>Conferma il tuo invito</h6><p style="margin:0">Ciao Anna, Giulia e Marco ti aspettano.</p></div></div>
+    <div class="mail"><div class="c"><span class="fb">roadmap2yes</span><h6>Conferma il tuo invito</h6><p style="margin:0">Ciao Anna, Giulia e Marco ti aspettano.</p></div></div>
+  </div></section>`;
+}
+document.getElementById("out").innerHTML = html;
+</script>
+</body>
+</html>

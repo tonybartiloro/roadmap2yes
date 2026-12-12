@@ -6,6 +6,7 @@ Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza d
 
 Chi apre il link vede:
 
+- Il logo **roadmap2yes**, sopra i nomi: è piccolo e non è un titolo, quindi il titolo della pagina restano i nomi degli sposi. Il logo ha un colore tenue, del tema del matrimonio.
 - **"{A} e {B} si sposano"**, con la data e il luogo se sono già scelti. Altrimenti trova "Data da confermare" e "Luogo da confermare", e può rispondere lo stesso.
 - Una scheda per ogni persona del suo gruppo, con **Sì, ci sono** e **No, non posso**.
 - Con più persone, **Vengono tutti** dice Sì a tutte in un colpo; poi si corregge una persona alla volta.
@@ -150,5 +151,6 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-11-28 | FEAT-2026-005 | PR1: coda "Invia i link", scheda Presenze e riepilogo alimentare in Invitati, CSV con presenza e preferenze; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-28 | FEAT-2026-005 | PR2: risposte scritte dalla coppia con Annulla, Segna presenza, scadenza delle risposte (23:59), avviso data; pagina chiusa in sola lettura; voci di "Non c'è ancora" non più vere tolte |
 | 2026-11-29 | FEAT-2026-008 | "Gruppo" al posto di "famiglia o gruppo" (R-13) |
+| 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes sopra i nomi della coppia: più piccolo, non è un titolo, colore tenue del tema |
 | 2026-12-10 | FEAT-2026-012 | Pagina pubblica: "Invito: solo al party" con "Ti aspettano al party." e "Ora e luogo te li dicono gli sposi." per chi è solo al party; le altre persone del link dicono "Invito: tutto" |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |

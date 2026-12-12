@@ -22,6 +22,19 @@ Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato per
 
 Con le email accese, in produzione Supabase Auth usa il SMTP personalizzato di Resend **solo per il recupero**.
 
+## Logo nelle email (FEAT-2026-014)
+
+- **Dove**: `renderLayout` in `src/lib/email/templates/layout.ts` mette in cima alla card un `<img>` con `src` = `{siteUrl}/brand/email/logo-{themeId}.png`, 280×66 mostrato a 140×33, `alt="roadmap2yes"`. Il nome in fondo al piè di pagina resta.
+- **Input**: `LayoutInput` accetta `siteUrl?` (default `readSiteUrl()` in `src/lib/app-config.ts`, come i link delle email) e `themeId?`. I tre template (invito, promemoria, avvisi) inoltrano `themeId` come già fanno con `palette`. La palette delle email resta Giardino.
+- **Tema assente o sconosciuto**: `giardino`. L'id non entra mai nell'URL senza essere controllato contro i temi approvati (`isApprovedThemeId`).
+- **Da dove arriva il tema**:
+  - job giornaliero: `WeddingJobData.themeId?` letto da `loadWeddingData` in `src/features/jobs/supabase-job-db.ts` (una query in più, `weddings.theme_id`);
+  - azioni con utente collegato (invito del partner, codice temporaneo, cambio email): `getActiveThemeId()` (`src/themes/server.ts`), passato a `src/features/invitations/service.ts` tramite `deps.themeId` e direttamente in `src/features/auth/actions.ts`.
+- **Nessun cambiamento** a schema, migrazioni, RLS o variabili d'ambiente.
+- **Ambienti**: `siteUrl` viene dalla configurazione dell'URL del sito. In preview è `VERCEL_BRANCH_URL` e in locale `localhost:3000`: lì il PNG può non caricarsi, e resta l'`alt`. Le immagini sono servite da `public/brand/email/`, generate con `npm run gen:icons`.
+- **Privacy**: l'immagine è una richiesta remota dal client di chi apre l'email. IP e ora finiscono nei log di Vercel. L'URL è statico per tema, senza token, e non identifica nessuno. `src/proxy.ts` non intercetta `.png` e la CSP non cambia.
+- **Fuori dal perimetro**: i template di Supabase Auth (`supabase/templates/recovery.html`) non cambiano e non hanno logo fino a R-16.
+
 ## Job giornaliero
 
 - Schedulazione in `vercel.json`: `0 5 * * *` UTC, route `/api/cron/daily`.
@@ -67,3 +80,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
+| 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |

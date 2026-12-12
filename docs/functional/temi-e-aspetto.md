@@ -25,6 +25,12 @@ Il tema è della coppia: lo cambia uno dei due e lo vedono entrambi.
 
 Accanto al tema scegliete se usare il chiaro, lo scuro, o quello del vostro dispositivo. Ogni tema ha entrambe le versioni, e il contrasto dei testi è verificato per tutti e 12.
 
+## Il logo e il tema
+
+Il logo **roadmap2yes** (due fedi intrecciate con un brillante) prende il colore del tema che usi, sia in chiaro sia in scuro. Lo vedi in alto nelle pagine pubbliche, come l'accesso, e in cima a ogni pagina dell'app. Nella pagina per la risposta degli invitati è di un tono più tenue, perché non deve competere con i nomi della coppia.
+
+Le email dell'app hanno il logo nel colore del tema del matrimonio. Le icone che stanno fuori dall'app, come quella della scheda del browser o quella sulla home del telefono, restano nei colori del tema **Giardino**, perché fuori dall'app il tema non si vede.
+
 ## Note
 
 - Gli stati non si capiscono solo dai colori: badge e avvisi hanno sempre anche un'icona e un testo.
@@ -36,3 +42,4 @@ Accanto al tema scegliete se usare il chiaro, lo scuro, o quello del vostro disp
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" |
+| 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes: segue il tema nelle pagine, nelle email del tema del matrimonio; icone fisse su Giardino |

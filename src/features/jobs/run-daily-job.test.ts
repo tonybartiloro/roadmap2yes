@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmailMessage, EmailSender, EmailSendResult } from "@/lib/email";
 import type { PlanTask } from "@/domain/reminders";
+import { APPROVED_THEME_IDS } from "@/themes/approved";
 import { heartbeatDetails, runDailyJob } from "./run-daily-job";
 import type {
   ClaimRequest,
@@ -440,6 +441,17 @@ describe("runDailyJob: Monday digest (AC51, D41)", () => {
     expect(message.html).toContain("da recuperare");
     expect(message.headers?.["List-Unsubscribe"]).toContain("tipo=digest");
     expect(message.idempotencyKey).toBe("digest:user-A:2027-W10");
+  });
+
+  it("digest and reminder carry the logo of the wedding's theme", async () => {
+    const theme = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
+    const db = new FakeDb([recipient("A")], { tasks: [...overdue, ...dueSoon], themeId: theme });
+    const sender = new FakeSender();
+    await run(db, sender, at(MON));
+    expect(sender.sent.length).toBe(2);
+    for (const message of sender.sent) {
+      expect(message.html).toContain(`/brand/email/logo-${theme}.png`);
+    }
   });
 
   it("Monday, Tuesday and Wednesday runs deliver it only once per ISO week", async () => {

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { APPROVED_THEME_IDS, getTheme } from "@/themes/approved";
+import { contrastRatio, UI_MIN } from "@/themes/contrast";
+import { DEFAULT_PALETTE } from "./layout";
 import {
   renderDigestEmail,
   renderEmailChangedNotice,
@@ -11,16 +14,109 @@ const EVIL = `<img src=x onerror=alert(1)>"&`;
 const ESCAPED = "&lt;img src=x onerror=alert(1)&gt;&quot;&amp;";
 const URL = "https://app.example.test/invito/abc";
 const UNSUB = "https://app.example.test/email/disattiva?tipo=reminders&t=abc.def";
+const SITE = "https://site.example.test";
+
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE));
+afterEach(() => vi.unstubAllEnvs());
+
+const LOGO_IMG = /<img src="([^"]*)" width="140" height="33" alt="roadmap2yes" style="[^"]*">/g;
+
+/** QA-7: the only `<img` allowed is the logo, with a fixed shape and no user-controlled data. */
+function expectOnlyLogoImg(html: string): void {
+  expect(html.match(/<img/gi)).toHaveLength(1);
+  const logos = [...html.matchAll(LOGO_IMG)];
+  expect(logos).toHaveLength(1);
+  expect(logos[0]![1]).toMatch(new RegExp(`^${SITE}/brand/email/logo-[a-z0-9-]+\\.png$`));
+}
+
+describe("logo", () => {
+  const render = (themeId?: string) =>
+    renderInviteEmail({
+      inviteeName: null,
+      inviterName: "Tito",
+      url: URL,
+      expiresAt: new Date("2026-11-30T10:00:00Z"),
+      ...(themeId === undefined ? {} : { themeId }),
+    }).html;
+
+  it.each(APPROVED_THEME_IDS)("uses the %s logo with size and alt text", (id) => {
+    const html = render(id);
+    expectOnlyLogoImg(html);
+    expect(html).toContain(`src="${SITE}/brand/email/logo-${id}.png"`);
+    expect(html).toContain('width="140" height="33" alt="roadmap2yes"');
+    expect(html).toContain("font:700 15px/33px");
+    expect(html).toContain("roadmap2yes</td>"); // text name stays readable in the footer
+  });
+
+  it("falls back to Giardino when the theme is missing or not approved", () => {
+    const expected = `src="${SITE}/brand/email/logo-giardino.png"`;
+    for (const bad of [undefined, "", "nope", '"><script>', "../../x", "GIARDINO"]) {
+      const html = render(bad);
+      expect(html).toContain(expected);
+      expect(html).not.toContain("<script>");
+    }
+  });
+
+  it("takes the logo host from the configured site URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://other.example.test/");
+    expect(render("giardino")).toContain('src="https://other.example.test/brand/email/logo-giardino.png"');
+  });
+
+  it("alt text of every approved theme is >= 3:1 on the Giardino email card", () => {
+    for (const id of APPROVED_THEME_IDS) {
+      expect(contrastRatio(getTheme(id).light.primary, DEFAULT_PALETTE.card)).toBeGreaterThanOrEqual(UI_MIN);
+    }
+  });
+
+  it("keeps the Giardino palette whatever the theme", () => {
+    const strip = (h: string) => h.replace(LOGO_IMG, "");
+    expect(strip(render("giardino"))).toBe(strip(render(APPROVED_THEME_IDS.at(-1))));
+  });
+
+  it("forwards themeId from the other templates", () => {
+    const id = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
+    const url = `src="${SITE}/brand/email/logo-${id}.png"`;
+    const notice = renderTempCodeNotice({
+      recipientName: "T",
+      actorName: "J",
+      loginUrl: URL,
+      themeId: id,
+    });
+    const reminder = renderReminderEmail({
+      recipientName: "T",
+      sevenDays: [{ title: "x", dueDate: "2026-12-01" }],
+      today: [],
+      appUrl: URL,
+      unsubscribeUrl: UNSUB,
+      themeId: id,
+    });
+    const digest = renderDigestEmail({
+      recipientName: "T",
+      partnerName: "J",
+      todo: [{ title: "x", dueDate: "2026-12-01" }],
+      payments: [],
+      news: [],
+      appUrl: URL,
+      preferencesUrl: URL,
+      unsubscribeUrl: UNSUB,
+      themeId: id,
+    });
+    for (const html of [notice.html, reminder.html, digest!.html]) expect(html).toContain(url);
+  });
+});
 
 describe("invite", () => {
-  const mail = renderInviteEmail({
-    inviteeName: EVIL,
-    inviterName: EVIL,
-    url: URL,
-    expiresAt: new Date("2026-11-30T10:00:00Z"),
+  let mail: ReturnType<typeof renderInviteEmail>;
+  beforeEach(() => {
+    mail = renderInviteEmail({
+      inviteeName: EVIL,
+      inviterName: EVIL,
+      url: URL,
+      expiresAt: new Date("2026-11-30T10:00:00Z"),
+    });
   });
   it("escapes user text, keeps a text alternative and the link", () => {
-    expect(mail.html).not.toContain("<img");
+    expectOnlyLogoImg(mail.html);
     expect(mail.html).toContain(ESCAPED);
     expect(mail.html).toContain('lang="it"');
     expect(mail.html).toContain(URL);
@@ -48,7 +144,7 @@ describe("security notices", () => {
   it("temp code notice escapes and has no unsubscribe", () => {
     const m = renderTempCodeNotice({ recipientName: "Tito", actorName: EVIL, loginUrl: URL });
     expect(m.html).toContain(ESCAPED);
-    expect(m.html).not.toContain("<img");
+    expectOnlyLogoImg(m.html);
     expect(m.headers).toBeUndefined();
     expect(m.text).toContain(URL);
   });
@@ -92,7 +188,7 @@ describe("reminder", () => {
       unsubscribeUrl: UNSUB,
     });
     expect(m.subject).toBe("Promemoria di oggi: 8 cose da fare");
-    expect(m.html).not.toContain("<img");
+    expectOnlyLogoImg(m.html);
     expect(m.html).toContain("e altri 2");
     expect(m.text).toContain("e altri 2");
     expect(m.text).toContain("(data provvisoria)");
@@ -166,7 +262,7 @@ describe("digest", () => {
     expect(m!.text).toContain("Novità di Jolanda");
     expect(m!.text).toContain("e altri 1");
     expect(m!.html).toContain(ESCAPED);
-    expect(m!.html).not.toContain("<img");
+    expectOnlyLogoImg(m!.html);
     expect(m!.text).toContain("Opzioni > Promemoria");
     expect(m!.headers?.["List-Unsubscribe"]).toBe(`<${UNSUB}>`);
   });

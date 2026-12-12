@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { readSiteUrl } from "@/lib/app-config";
 import { emailEnabled, getEmailSender } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
+import { getActiveThemeId } from "@/themes/server";
 import { formFields } from "@/features/auth/schemas";
 import { GENERIC_FAILURE } from "@/features/auth/messages";
 import type { FormState } from "@/features/auth/form-state";
@@ -38,11 +39,14 @@ import { generateInviteToken } from "./token";
  * Codes are never logged, returned or kept after the call.
  */
 
-function deps(): InviteDeps {
+async function deps(): Promise<InviteDeps> {
+  const emailOn = emailEnabled();
   return {
-    emailOn: emailEnabled(),
+    emailOn,
     sender: getEmailSender(),
     siteUrl: readSiteUrl(),
+    // Only needed to render an email: skip the lookup while emails are off (production today).
+    themeId: emailOn ? await getActiveThemeId() : undefined,
     newToken: () => generateInviteToken(),
     now: () => new Date(),
   };
@@ -115,7 +119,7 @@ export async function invitePartnerByEmail(input: {
   if (!parsed.success) {
     return { ok: false, error: "invalid", ...invalidInput(parsed.error.issues) };
   }
-  const result = await inviteByEmail(await createClient(), deps(), parsed.data);
+  const result = await inviteByEmail(await createClient(), await deps(), parsed.data);
   if (result.ok) refresh();
   return result.ok
     ? { ok: true, message: result.message, delivery: result.delivery, link: result.link }
@@ -153,7 +157,7 @@ export async function inviteByEmailAction(
     const { message, field } = invalidInput(parsed.error.issues);
     return { status: "error", message, field: { name: field, message } };
   }
-  const result = await inviteByEmail(await createClient(), deps(), parsed.data);
+  const result = await inviteByEmail(await createClient(), await deps(), parsed.data);
   if (!result.ok) return formError(result);
   refresh();
   return { status: "success", message: result.message, link: result.link };
@@ -165,7 +169,7 @@ export async function resendInviteAction(
 ): Promise<InviteFormState> {
   const parsed = invitationIdSchema.safeParse(formFields(formData));
   if (!parsed.success) return invalid(PARTNER_FAILED);
-  const result = await resendInvite(await createClient(), deps(), parsed.data.invitationId);
+  const result = await resendInvite(await createClient(), await deps(), parsed.data.invitationId);
   if (!result.ok) return formError(result);
   refresh();
   return { status: "success", message: result.message, link: result.link };
@@ -191,7 +195,7 @@ export async function changePendingEmailAction(
   if (!parsed.success) {
     return { status: "error", message: BAD_EMAIL, field: { name: "email", message: BAD_EMAIL } };
   }
-  const result = await changePendingEmail(await createClient(), deps(), parsed.data.email);
+  const result = await changePendingEmail(await createClient(), await deps(), parsed.data.email);
   if (!result.ok) return formError(result);
   refresh();
   return "link" in result
@@ -218,7 +222,7 @@ export async function setTemporaryCodeAction(
   const slot = (data as { partner_slot: string | null }[] | null)?.[0]?.partner_slot;
   if (slot !== "A" && slot !== "B") return invalid(PARTNER_FAILED);
 
-  const result = await giveTemporaryCode(supabase, deps(), {
+  const result = await giveTemporaryCode(supabase, await deps(), {
     selfSlot: slot,
     code: parsed.data.code,
   });

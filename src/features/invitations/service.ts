@@ -43,6 +43,8 @@ export type InviteDeps = {
   emailOn: boolean;
   sender: EmailSender;
   siteUrl: string;
+  /** Wedding theme for the logo colours in the emails (templates fall back to Giardino). */
+  themeId?: string;
   newToken: () => InviteToken;
   now: () => Date;
 };
@@ -170,6 +172,7 @@ async function deliverInvite(
       inviteeName: invitee,
       inviterName: inviter,
       url: inviteUrl(deps.siteUrl, token),
+      themeId: deps.themeId,
       expiresAt: expiresAt ? new Date(expiresAt) : new Date(deps.now().getTime() + 7 * 86_400_000),
     });
     const sent = await deps.sender.send({ to, ...rendered });
@@ -339,6 +342,7 @@ export async function giveTemporaryCode(
         recipientName: displayName({ firstName: other.first_name, label: other.label }, "a te"),
         actorName: displayName({ firstName: me?.first_name, label: me?.label }, "Il tuo partner"),
         loginUrl: `${deps.siteUrl}/accesso`,
+        themeId: deps.themeId,
       });
       await deps.sender.send({ to: set.targetEmail, ...rendered });
     } catch {

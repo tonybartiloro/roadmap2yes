@@ -214,6 +214,24 @@ test("Info: version and the heartbeat of the daily job (AC44)", async ({ page })
   await expect(page.getByTestId("info-heartbeat")).toBeVisible();
 });
 
+test("Info: the decorative logo sits next to the name, which stays text; the name is said once (FEAT-2026-014 AC3) [S1]", async ({
+  page,
+}) => {
+  const w = await seedWedding();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro/info");
+  await expect(page.getByTestId("info-app-name")).toHaveText("roadmap2yes");
+  // decorative: hidden from the accessibility tree, so no img named like the app
+  await expect(page.getByRole("img", { name: "roadmap2yes" })).toHaveCount(0);
+  const logo = page.locator('main svg[aria-hidden="true"][viewBox="0 0 64 64"]');
+  await expect(logo).toHaveCount(1);
+  await expect(logo).toBeVisible();
+  const name = (await page.getByTestId("info-app-name").boundingBox())!;
+  const art = (await logo.boundingBox())!;
+  expect(Math.abs(art.y - name.y)).toBeLessThan(120); // same block as the name, not elsewhere
+  expect(art.height).toBeLessThanOrEqual(48); // the Mark, 32 px
+});
+
 test("offline: the banner appears and what was typed survives a reload once back online (AC39)", async ({
   page,
   context,

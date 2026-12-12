@@ -77,6 +77,7 @@
     "mail:stop": "docker rm -f roadmap2yes-mailpit >/dev/null 2>&1 || true",
     "bootstrap": "tsx scripts/bootstrap.ts",
     "gen:themes": "tsx scripts/gen-themes-css.ts",
+    "gen:icons": "tsx scripts/gen-icons.ts",
     "check:fonts": "tsx scripts/check-font-budget.ts",
     "keepalive:check": "tsx scripts/keepalive-check.ts",
     "check:test-emails": "tsx scripts/check-test-emails.ts",

@@ -1,4 +1,6 @@
 import { APP_NAME } from "@/components/app-name";
+import { readSiteUrl } from "@/lib/app-config";
+import { DEFAULT_THEME_ID, getTheme, isApprovedThemeId } from "@/themes/approved";
 import { THEMES } from "@/themes/catalog";
 import type { ThemeTokens } from "@/themes/types";
 import { escapeHtml, safeUrl } from "../escape";
@@ -29,12 +31,22 @@ export interface LayoutInput {
   button?: { label: string; url: string };
   /** Already-safe HTML. */
   footerHtml: string;
+  /** Wedding theme id: only the logo follows it (palette stays as given). Unknown -> Giardino. */
+  themeId?: string;
+}
+
+/** Logo (source 280x66, shown at half size) for an approved theme; the id is validated first. */
+function logoHtml(themeId: string | undefined): string {
+  const id = isApprovedThemeId(themeId) ? themeId : DEFAULT_THEME_ID;
+  const src = `${readSiteUrl()}/brand/email/logo-${id}.png`;
+  const altStyle = `color:${getTheme(id).light.primary};font:700 15px/33px ${HEADING_FONT}`;
+  return `<img src="${escapeHtml(src)}" width="140" height="33" alt="${escapeHtml(APP_NAME)}" style="display:block;border:0;margin:0 0 20px;width:140px;height:33px;${altStyle}">`;
 }
 
 const BODY_FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const HEADING_FONT = "Georgia, 'Times New Roman', serif";
 
-/** Responsive-safe single column (max 560 px), tables and inline styles only, no images. */
+/** Responsive-safe single column (max 560 px), tables and inline styles only; the only image is the logo. */
 export function renderLayout(input: LayoutInput): string {
   const p = input.palette ?? DEFAULT_PALETTE;
   const button = input.button
@@ -49,6 +61,7 @@ export function renderLayout(input: LayoutInput): string {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(input.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${p.background}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${p.card};border:1px solid ${p.border};border-radius:12px"><tr><td style="padding:28px 24px;font:16px/1.6 ${BODY_FONT};color:${p.foreground}">
+${logoHtml(input.themeId)}
 <h1 style="margin:0 0 16px;font:700 24px/1.3 ${HEADING_FONT};color:${p.primary}">${escapeHtml(input.title)}</h1>
 ${input.bodyHtml}
 ${button}

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EmailMessage, EmailSender, EmailSendResult } from "@/lib/email";
 import { addDays, todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import { isoWeekday } from "@/domain/reminders";
+import { APPROVED_THEME_IDS } from "@/themes/approved";
 import { runDailyJob } from "@/features/jobs/run-daily-job";
 import { createSupabaseJobDb } from "@/features/jobs/supabase-job-db";
 import type { JobDb } from "@/features/jobs/types";
@@ -431,6 +432,39 @@ describe("daily job: caps and quota flag (AC53)", () => {
     expect(sender.sent.map((m) => m.to).sort()).toEqual(
       [w1.founder.email, w2.founder.email].sort(),
     );
+  });
+});
+
+describe("daily job: logo theme in the emails (AC5)", () => {
+  const theme = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
+  const logo = (id: string) => `/brand/email/logo-${id}.png`;
+  const setTheme = async (weddingId: string, id: string) => {
+    const { error } = await service.from("weddings").update({ theme_id: id }).eq("id", weddingId);
+    if (error) throw new Error(`setTheme failed: ${error.message}`);
+  };
+
+  it("reminder emails carry the logo of the wedding's own theme, Giardino by default", async () => {
+    const themed = await createWedding();
+    const plain = await createWedding();
+    await setTheme(themed.weddingId, theme);
+    const { today, now } = freshDay(REMINDER_DAYS);
+    await addTask(themed.weddingId, "Con tema", addDays(today, 3));
+    await addTask(plain.weddingId, "Senza tema", addDays(today, 3));
+    const sender = new CaptureSender();
+    await job(now, sender, scopedDb([themed.weddingId, plain.weddingId]));
+    expect(sender.to(themed.founder.email)[0]?.html).toContain(logo(theme));
+    expect(sender.to(plain.founder.email)[0]?.html).toContain(logo("giardino"));
+  });
+
+  it("the Monday digest carries the logo of the wedding's own theme", async () => {
+    const w = await createWedding();
+    await setTheme(w.weddingId, theme);
+    const monday = freshDay([1]);
+    await addTask(w.weddingId, "In ritardo", addDays(monday.today, -5));
+    const sender = new CaptureSender();
+    await job(monday.now, sender, scopedDb([w.weddingId]));
+    const digest = sender.sent.find((m) => m.idempotencyKey?.startsWith("digest:"));
+    expect(digest?.html).toContain(logo(theme));
   });
 });
 
