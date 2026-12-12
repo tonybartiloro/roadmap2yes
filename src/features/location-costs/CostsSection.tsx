@@ -233,7 +233,9 @@ export function CostsSection({
         <div
           role="group"
           aria-label="Prezzo operatori"
-          aria-describedby={`${uid}-operator-help`}
+          aria-describedby={
+            operators > 0 ? `${uid}-operator-help ${uid}-operator-hint` : `${uid}-operator-help`
+          }
           className="flex flex-col gap-2"
           data-testid="operator-price"
         >
@@ -246,11 +248,17 @@ export function CostsSection({
             aria-label="Prezzo operatori, a persona"
             value={state.operator ?? ""}
             onValueChange={(text) => setPrice("operator", text)}
-            {...(operators > 0 && (state.operator ?? "").trim() === ""
-              ? { hint: "Manca il prezzo operatori: senza, il totale è incompleto." }
-              : {})}
             {...(errors.prices.operator ? { error: errors.prices.operator } : {})}
           />
+          {/* The slot is always there (two lines at 320 px): the text comes and goes without moving
+              "Salva" under a finger that is about to tap it (QA-20). */}
+          {operators > 0 ? (
+            <p id={`${uid}-operator-hint`} className="text-muted-foreground min-h-10 text-sm">
+              {(state.operator ?? "").trim() === ""
+                ? "Manca il prezzo operatori: senza, il totale è incompleto."
+                : ""}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

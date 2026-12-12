@@ -1244,12 +1244,6 @@ function OpsHarness({
 }
 
 describe("CostsSection operator price (AC1, AC6, AC7)", () => {
-  const description = (name: string) =>
-    (screen.getByRole("textbox", { name }).getAttribute("aria-describedby") ?? "")
-      .split(" ")
-      .filter(Boolean)
-      .map((id) => document.getElementById(id)?.textContent)
-      .join(" ");
 
   it("shows the field after the party price, with its accessible name and help", () => {
     render(<OpsHarness initial={EMPTY_COSTS} partyReady partyPeople={30} />);
@@ -1260,17 +1254,27 @@ describe("CostsSection operator price (AC1, AC6, AC7)", () => {
       "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so.",
     );
     const group = screen.getByRole("group", { name: "Prezzo operatori" });
-    expect(group.getAttribute("aria-describedby")).toBe(help.id);
+    expect(group.getAttribute("aria-describedby")?.split(" ")[0]).toBe(help.id);
     expect(group.contains(field)).toBe(true);
   });
 
-  it("with counted operators and an empty price: the hint says the total is incomplete; typing 0 removes it", async () => {
+  it("with counted operators and an empty price: the hint says so; typing clears the text but keeps its slot (QA-20)", async () => {
     const user = userEvent.setup();
     render(<OpsHarness initial={EMPTY_COSTS} />);
     const message = "Manca il prezzo operatori: senza, il totale è incompleto.";
-    expect(description("Prezzo operatori, a persona")).toBe(message);
+    const group = screen.getByRole("group", { name: "Prezzo operatori" });
+    const describedBy = () =>
+      (group.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+    expect(describedBy()).toContain(message);
+    const slot = screen.getByText(message);
     await user.type(screen.getByRole("textbox", { name: "Prezzo operatori, a persona" }), "0");
-    expect(screen.queryByText(message)).toBeNull();
+    // the same element stays mounted, so nothing below it (Salva) moves; it is only empty now
+    expect(slot.isConnected).toBe(true);
+    expect(slot.textContent).toBe("");
+    expect(slot.className).toContain("min-h-10");
   });
 
   it("with no counted operators there is no hint", () => {
