@@ -230,8 +230,14 @@ export function CostsSection({
       ) : null}
 
       {operatorsReady ? (
-        <div className="flex flex-col gap-2" data-testid="operator-price">
-          <p className="text-muted-foreground text-sm">
+        <div
+          role="group"
+          aria-label="Prezzo operatori"
+          aria-describedby={`${uid}-operator-help`}
+          className="flex flex-col gap-2"
+          data-testid="operator-price"
+        >
+          <p id={`${uid}-operator-help`} className="text-muted-foreground text-sm">
             Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo
             so.
           </p>

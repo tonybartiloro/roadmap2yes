@@ -1414,7 +1414,7 @@ describe("OperatorsSummary in Scelte (AC5, DES-P9)", () => {
       option("a", "Villa Piccola", { pricePerPerson: adults(50), operatorPriceCents: 2000 }),
     ];
     render(<DecisionDetail view={v} />);
-    // 40 yes... default ctx has the guest list (90 paying) × 50 + 3 × 20 = € 4.560
+    // Guest list: 90 paying people × € 50 + 3 operators × € 20 = € 4.560
     expect(within(screen.getByTestId("option-a")).getByText("€ 4.560")).toBeTruthy();
     expect(
       within(screen.getByTestId("option-a")).getByText(/per 92 persone · 3 operatori/),

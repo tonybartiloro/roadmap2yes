@@ -33,7 +33,8 @@ import {
 } from "@/features/location-costs/data";
 import { createCost } from "@/features/other-costs/data";
 import { addOperator } from "@/features/other-costs/operators-data";
-import { loadOperatorsBySupplier } from "@/features/other-costs/reads";
+import { loadCostsPage, loadOperatorsBySupplier, totalOf } from "@/features/other-costs/reads";
+import { otherCostsTotal, perCandidate } from "@/domain/other-costs";
 import { loadRsvp } from "@/features/rsvp/data";
 import { presenceCounts, type RsvpIndex } from "@/features/rsvp/summary";
 import {
@@ -1256,5 +1257,121 @@ describe("location costs: operators in the estimate and the operator price (FEAT
     });
     expect(up).toMatchObject({ ok: true });
     expect(await bringToBudget(db(), input)).toMatchObject({ ok: true });
+  }, 60_000);
+});
+
+describe("location costs: operators in the grand total and Porta nel Budget (AC9, AC10, QA-3)", () => {
+  let wedding: TestWedding;
+  let a: string;
+  let b: string;
+  const db = () => wedding.founderClient as Db;
+  const adult = (cents: number) => ({ adultCents: cents, childCents: null, infantCents: null });
+
+  async function setPrice(id: string, adultCents: number, operatorPriceCents: number | null) {
+    const row = await db().from("decision_options").select("version").eq("id", id).single();
+    const done = await updateOption(db(), wedding.founder.id, {
+      optionId: id,
+      version: row.data!.version,
+      option: { ...place("x"), pricePerPerson: adult(adultCents), operatorPriceCents },
+    });
+    if (!done.ok) throw new Error("updateOption failed");
+  }
+
+  async function page() {
+    const p = await loadCostsPage(db());
+    if (!p.ready) throw new Error("costs not ready");
+    return p;
+  }
+
+  /** The rows of "Totale con ciascuna location", built as the page builds them. */
+  async function perLocation() {
+    const p = await page();
+    const others = otherCostsTotal(p.costs, p.categories.map((c) => c.id), p.headcount);
+    const list = p.locations.map((l) => ({
+      id: l.id,
+      name: l.title,
+      estimate: computeEstimate(
+        l.prices,
+        l.costItems,
+        p.context!,
+        l.partyPrices,
+        l.operatorPriceCents ?? null,
+      ),
+      discarded: false,
+      deleted: false,
+    }));
+    return perCandidate(list, others);
+  }
+
+  beforeAll(async () => {
+    wedding = (await setup()).wedding;
+    await seedDefaultCategories(db(), wedding.weddingId);
+    const categoryId = defaultCategoryId(await loadLiveCategories(db(), wedding.weddingId))!;
+    await setEstimate(db(), { weddingId: wedding.weddingId, source: "manual", manual: manual(80) });
+    const cost = await createCost(db(), {
+      name: "Fotografo",
+      categoryId,
+      kind: "one_off",
+      amountCents: 100_000,
+      childAmountCents: null,
+      quantity: null,
+      included: true,
+    });
+    if (!cost.ok) throw new Error("createCost failed");
+    for (const role of ["Fotografo", "Aiuto fotografo"]) {
+      await addOperator(db(), { costId: cost.data.id, role });
+    }
+    const decision = await locationDetail(wedding);
+    const ids: string[] = [];
+    for (const title of ["Villa A", "Villa B"]) {
+      const added = await addOption(db(), { decisionId: decision.id, option: place(title) });
+      if (!added.ok) throw new Error("addOption failed");
+      ids.push(added.data.optionId);
+    }
+    [a, b] = ids as [string, string];
+    await setPrice(a, 10_000, null);
+    await setPrice(b, 9_000, 4_321);
+  }, 60_000);
+
+  it("AC10: 'Totale con ciascuna location' uses the operators row; no price is incomplete", async () => {
+    const p = await page();
+    expect(p.locations.find((l) => l.id === b)!.operatorPriceCents).toBe(4_321);
+    expect(p.locations.find((l) => l.id === a)!.operatorPriceCents).toBeNull();
+    const rows = await perLocation();
+    // 80 x 90 + 2 x 43,21 + the supplier's 1.000
+    expect(rows.find((r) => r.id === b)).toMatchObject({
+      group: "complete",
+      total: 720_000n + 2n * 4_321n + 100_000n,
+    });
+    expect(rows.find((r) => r.id === a)).toMatchObject({ group: "incomplete", total: null });
+    // a price of 0 is a price: the line stays and the total is the base one
+    await setPrice(a, 10_000, 0);
+    expect((await perLocation()).find((r) => r.id === a)).toMatchObject({
+      group: "complete",
+      total: 800_000n + 100_000n,
+    });
+    await setPrice(a, 10_000, null);
+  }, 60_000);
+
+  it("AC10, AC9: the grand total of the chosen location counts N x P; without P it is incomplete", async () => {
+    const decision = await locationDetail(wedding);
+    const chosen = await chooseOption(db(), wedding.founder.id, {
+      decisionId: decision.id,
+      optionId: b,
+      expectedVersion: decision.version,
+    });
+    if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
+    const withPrice = totalOf(await page());
+    expect(withPrice).toMatchObject({
+      state: "complete",
+      locationCents: 720_000n + 2n * 4_321n,
+      total: 720_000n + 2n * 4_321n + 100_000n,
+    });
+    // QA-3: N > 0 and no price: "Porta nel Budget" is still allowed (incomplete, partial amount)
+    await setPrice(b, 9_000, null);
+    expect(totalOf(await page())).toMatchObject({ state: "incomplete", total: null });
+    expect(
+      await bringToBudget(db(), { optionId: b, description: "Villa B", plannedCents: 720_000 }),
+    ).toMatchObject({ ok: true });
   }, 60_000);
 });

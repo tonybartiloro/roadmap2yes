@@ -1256,12 +1256,12 @@ describe("CostsSection operator price (AC1, AC6, AC7)", () => {
     const field = screen.getByRole("textbox", { name: "Prezzo operatori, a persona" });
     const party = screen.getByRole("group", { name: "Prezzo party a persona" });
     expect(party.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Prezzo operatori")).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so.",
-      ),
-    ).toBeTruthy();
+    const help = screen.getByText(
+      "Prezzo agevolato per fotografo, DJ e altri operatori. 0 se non si paga; vuoto se non lo so.",
+    );
+    const group = screen.getByRole("group", { name: "Prezzo operatori" });
+    expect(group.getAttribute("aria-describedby")).toBe(help.id);
+    expect(group.contains(field)).toBe(true);
   });
 
   it("with counted operators and an empty price: the hint says the total is incomplete; typing 0 removes it", async () => {
