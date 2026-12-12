@@ -29,6 +29,7 @@ import type {
   CostsPage,
   CostsSnapshot,
   CostsSummary,
+  OperatorItem,
 } from "./types";
 
 /**
@@ -128,6 +129,38 @@ export async function loadCostLinks(
       : [],
   );
   return { ready: true, links };
+}
+
+/**
+ * Live operators of the wedding (all costs: the limit counts them all) with the schema probe in the same
+ * read: ONLY "table missing" gives `ready: false` (the feature is hidden); any other error is a loading
+ * error, never a silent hide (D-probe, AC15).
+ */
+export async function loadOperators(
+  db: Db,
+  weddingId: string,
+): Promise<{ ready: boolean; operators: OperatorItem[] }> {
+  const res = await db
+    .from("other_cost_operators")
+    .select("id, version, other_cost_id, role")
+    .eq("wedding_id", weddingId)
+    .is("deleted_at", null)
+    .order("created_at")
+    .order("id");
+  if (res.error) {
+    if (res.error.code && TABLE_MISSING.has(res.error.code)) return { ready: false, operators: [] };
+    throw new OtherCostsLoadError("Costi: operatori", res.error);
+  }
+  return {
+    ready: true,
+    operators: res.data.map((r) => ({
+      id: r.id,
+      version: r.version,
+      otherCostId: r.other_cost_id,
+      role: r.role,
+      deleted: false,
+    })),
+  };
 }
 
 /** Live items already in a category, oldest first: the anti-duplicates list of the confirmation (PO-2). */
@@ -244,7 +277,7 @@ async function loadLocations(db: Db, partyReady: boolean): Promise<LinkedLocatio
  */
 export async function loadCostsPage(db: Db): Promise<CostsPage> {
   const weddingId = await weddingIdOf(db);
-  const [costs, categories, canRead, link] = await Promise.all([
+  const [costs, categories, canRead, link, operators] = await Promise.all([
     db
       .from("other_costs")
       .select(COST_COLUMNS)
@@ -257,6 +290,7 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
     }),
     canReadDecisions(db, weddingId),
     loadCostLinks(db, weddingId),
+    loadOperators(db, weddingId),
   ]);
   if (costs.error) {
     if (costs.error.code && TABLE_MISSING.has(costs.error.code)) return { ready: false };
@@ -271,6 +305,8 @@ export async function loadCostsPage(db: Db): Promise<CostsPage> {
     locations: [],
     costLinkReady: link.ready,
     links: link.links,
+    operatorsReady: operators.ready,
+    operators: operators.operators,
   };
   if (!canRead) return { ready: true, ...snapshot };
   try {
