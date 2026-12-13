@@ -37,8 +37,12 @@ const open = async (page: Page, w: SeededWedding) => {
 };
 const sheet = (page: Page) => page.getByRole("dialog");
 const card = (page: Page, name: string) => page.getByTestId("table-card").filter({ hasText: name });
+/** "Annulla" of the newest toast, the one in front: an older one can still sit behind it in the stack. */
 const undo = (page: Page) =>
-  page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Annulla" });
+  page
+    .getByRole("region", { name: /Notifications/ })
+    .locator('li[data-sonner-toast][data-front="true"]')
+    .getByRole("button", { name: "Annulla" });
 const tabs = {
   people: (page: Page) => page.getByRole("tab", { name: "Persone" }),
   tables: (page: Page) => page.getByRole("tab", { name: "Tavoli" }),
@@ -50,8 +54,8 @@ async function axeAfterAnimations(page: Page) {
     .poll(() =>
       page.evaluate(
         () =>
-          document.querySelector("[data-sonner-toaster]")?.getAnimations({ subtree: true }).length ??
-          0,
+          document.querySelector("[data-sonner-toaster]")?.getAnimations({ subtree: true })
+            .length ?? 0,
       ),
     )
     .toBe(0);
@@ -63,8 +67,13 @@ const guestRows = async (w: SeededWedding) =>
   [];
 /** The tables added here: the "Tavolo degli sposi" every wedding has is left out. */
 const ownTables = async (w: SeededWedding) =>
-  (await db().from("guest_tables").select("id,name,capacity").eq("wedding_id", w.weddingId).eq("spouses", false))
-    .data ?? [];
+  (
+    await db()
+      .from("guest_tables")
+      .select("id,name,capacity")
+      .eq("wedding_id", w.weddingId)
+      .eq("spouses", false)
+  ).data ?? [];
 const PARTY = "Tavolo degli sposi";
 const tableOf = async (w: SeededWedding, first: string) =>
   (await guestRows(w)).find((g) => g.first_name === first)?.table_id;
@@ -135,7 +144,8 @@ test("capacity: over it is allowed and written in text and in the summary; infan
 }) => {
   const w = await start();
   const table = await addGuestTable(w, "Rosa", { capacity: 2 });
-  for (const first of ["Anna", "Bruno", "Carla"]) await addGuest(w, { firstName: first, lastName: "Prova" });
+  for (const first of ["Anna", "Bruno", "Carla"])
+    await addGuest(w, { firstName: first, lastName: "Prova" });
   await addGuest(w, { firstName: "Neo", lastName: "Prova", category: "infant" });
   await open(page, w);
   await tabs.tables(page).click();
@@ -152,7 +162,7 @@ test("capacity: over it is allowed and written in text and in the summary; infan
 
   // no sheet is left open: Annulla at once is reachable
   await expect(sheet(page)).toHaveCount(0);
-  await undo(page).last().click();
+  await undo(page).click();
   await expect.poll(() => tableOf(w, "Anna")).toBeNull();
   await expect(card(page, "Rosa")).toContainText("0 / 2 posti");
 
@@ -160,7 +170,10 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   await card(page, "Rosa").click();
   await sheet(page).getByRole("button", { name: "Aggiungi persone" }).click();
   for (const first of ["Anna", "Bruno", "Carla"]) {
-    await sheet(page).last().getByRole("checkbox", { name: `Aggiungi ${first} Prova` }).check();
+    await sheet(page)
+      .last()
+      .getByRole("checkbox", { name: `Aggiungi ${first} Prova` })
+      .check();
   }
   await sheet(page).last().getByRole("button", { name: "Aggiungi 3 persone" }).click();
   await expect(sheet(page)).toHaveCount(0); // nothing stays open behind the toast
@@ -185,7 +198,9 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   expect(cards, describeFindings(cards)).toEqual([]);
   await card(page, "Rosa").click();
   // numbered seats: 2 seats are taken, the other 2 people are "Senza posto" and say why
-  await expect(sheet(page).getByRole("list", { name: "Posti" }).getByRole("listitem")).toHaveCount(2);
+  await expect(sheet(page).getByRole("list", { name: "Posti" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
   await expect(sheet(page).getByRole("heading", { name: "Senza posto (2)" })).toBeVisible();
   await expect(sheet(page).getByText("Oltre la capienza di 2").first()).toBeVisible();
   const open_ = await axeAfterAnimations(page);
@@ -208,7 +223,12 @@ test("a whole group at a table: those seated elsewhere are asked about; 'Lascia 
   ];
   const rossi = await addGuestGroup(w, "Famiglia Rossi");
   for (const first of ["Mario", "Luisa", "Luca"]) {
-    await addGuest(w, { firstName: first, lastName: "Rossi", groupId: rossi, ...(first === "Mario" ? { tableId: t1 } : {}) });
+    await addGuest(w, {
+      firstName: first,
+      lastName: "Rossi",
+      groupId: rossi,
+      ...(first === "Mario" ? { tableId: t1 } : {}),
+    });
   }
   await open(page, w);
   await tabs.tables(page).click();
@@ -278,7 +298,9 @@ test("delete a table: the members stay 'Senza tavolo' and return with the restor
 
   // restore from "Eliminati di recente": the members are back, nothing else to do
   await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await sheet(page).getByRole("button", { name: /^Eliminati di recente \(1\)/ }).click();
+  await sheet(page)
+    .getByRole("button", { name: /^Eliminati di recente \(1\)/ })
+    .click();
   await expect(sheet(page).getByRole("heading", { name: "Tavoli (1)" })).toBeVisible();
   await expect(sheet(page).getByText("2 persone, rientrano se lo ripristini")).toBeVisible();
   await sheet(page).getByRole("button", { name: "Ripristina Blu" }).click();
@@ -291,7 +313,7 @@ test("delete a table: the members stay 'Senza tavolo' and return with the restor
   await sheet(page).getByRole("button", { name: "Elimina il tavolo" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Elimina il tavolo" }).click();
   await expect(card(page, "Blu")).toHaveCount(0);
-  await undo(page).last().click();
+  await undo(page).click();
   await expect(card(page, "Blu")).toContainText("2 posti occupati");
 
   // delete once more and remove it for good: the confirmation says how many people stay
@@ -300,11 +322,18 @@ test("delete a table: the members stay 'Senza tavolo' and return with the restor
   await page.getByRole("alertdialog").getByRole("button", { name: "Elimina il tavolo" }).click();
   await tabs.people(page).click();
   await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await sheet(page).getByRole("button", { name: /^Eliminati di recente \(1\)/ }).click();
+  await sheet(page)
+    .getByRole("button", { name: /^Eliminati di recente \(1\)/ })
+    .click();
   await sheet(page).getByRole("button", { name: "Elimina definitivamente Blu" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Le 2 persone che ne fanno parte restano, senza tavolo.");
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "Le 2 persone che ne fanno parte restano, senza tavolo.",
+  );
   await expect(page.getByRole("alertdialog")).toContainText("Non si può annullare.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Elimina definitivamente" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Elimina definitivamente" })
+    .click();
   await expect(page.getByText("Eliminato per sempre.")).toBeVisible();
   await expect.poll(seats).toEqual([null, null]);
   expect(await ownTables(w)).toEqual([]);
@@ -334,8 +363,7 @@ test("conflict on a table: the second save names the partner; 'Salva comunque' r
   await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Jolanda ha modificato questo elemento");
-  const read = async () =>
-    (await ownTables(w))[0]!;
+  const read = async () => (await ownTables(w))[0]!;
   expect(await read()).toMatchObject({ name: "Verde", capacity: 10 });
   await dialog.getByRole("button", { name: "Salva comunque" }).click();
   await expect.poll(read).toMatchObject({ name: "Verde mare" });
@@ -363,7 +391,9 @@ test("whole group: everybody already at this table, and a group with no people, 
   await sheet(page).last().getByLabel("Gruppo").selectOption({ label: "Gruppo vuoto" });
   await sheet(page).last().getByRole("button", { name: "Aggiungi il gruppo" }).click();
   await expect(
-    sheet(page).last().getByText("Questo gruppo non ha ancora persone: aggiungine prima dal gruppo."),
+    sheet(page)
+      .last()
+      .getByText("Questo gruppo non ha ancora persone: aggiungine prima dal gruppo."),
   ).toBeVisible();
   await sheet(page).last().getByLabel("Gruppo").selectOption({ label: "Famiglia Rossi" });
   await sheet(page).last().getByRole("button", { name: "Aggiungi il gruppo" }).click();
