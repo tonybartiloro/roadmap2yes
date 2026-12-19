@@ -332,7 +332,7 @@ describe("REV-4: the two locks of rsvp_gift_choose are there (held by another tr
   }, 30_000);
 });
 
-describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, new data every round)", () => {
+describe("AC6, BR10: a reservation racing the couple's writes (20 rounds each, new data every round)", () => {
   const PAIRS = 20; // as in the plan: 20 rounds, new data every round
 
   it("reserve ∥ 'Segna promesso': either `reserved` and the promise is refused with `item_reserved`, or the promise wins and the call is `taken`", async () => {
