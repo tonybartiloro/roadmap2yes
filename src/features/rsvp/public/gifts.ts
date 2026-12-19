@@ -59,8 +59,8 @@ const STATES: Record<PublicGiftItem["kind"], readonly PublicGiftState[]> = {
 function httpUrlOrNull(v: unknown): string | null {
   if (typeof v !== "string") return null;
   try {
-    const { protocol } = new URL(v);
-    return protocol === "http:" || protocol === "https:" ? v : null;
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
   } catch {
     return null;
   }
