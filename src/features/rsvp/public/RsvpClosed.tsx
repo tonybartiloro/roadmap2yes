@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, TriangleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
 import { RsvpSummary } from "./RsvpSummary";
 import { deadlineDayText, withArticle } from "./format";
@@ -21,7 +21,12 @@ export function RsvpClosed({
   people,
   deadlineOn,
   refused,
+  topLink,
+  after,
 }: {
+  /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section after the summary. */
+  topLink?: ReactNode;
+  after?: ReactNode;
   couple: [string | null, string | null];
   dateLabel: string;
   locationLabel: string;
@@ -50,7 +55,9 @@ export function RsvpClosed({
         <p>{text}</p>
       </div>
       <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} closed />
+      {topLink}
       <RsvpSummary people={people} thanks={false} changed={[]} readOnly />
+      {after}
       <RsvpFooter couple={couple} />
     </div>
   );

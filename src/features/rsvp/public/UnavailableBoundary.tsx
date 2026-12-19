@@ -1,0 +1,19 @@
+"use client";
+
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { LinkUnavailable } from "./LinkUnavailable";
+
+const Report = createContext<() => void>(() => {});
+
+/** Called by the form or the gift section when the server says the link stopped working. */
+export const useReportUnavailable = () => useContext(Report);
+
+/**
+ * Wraps the form and the gift section: when either learns that the link is dead (AC7), the whole
+ * page becomes the neutral content, so no name or choice stays on screen.
+ */
+export function UnavailableBoundary({ children }: { children: ReactNode }) {
+  const [dead, setDead] = useState(false);
+  if (dead) return <LinkUnavailable moveFocus />;
+  return <Report.Provider value={() => setDead(true)}>{children}</Report.Provider>;
+}

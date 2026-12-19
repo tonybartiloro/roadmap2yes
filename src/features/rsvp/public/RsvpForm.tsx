@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { FormEvent, Ref } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
+import { useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LinkUnavailable } from "./LinkUnavailable";
@@ -40,7 +41,12 @@ export function RsvpForm({
   locationLabel,
   deadlineOn = null,
   people: initialPeople,
+  topLink,
+  after,
 }: {
+  /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section before the footer. */
+  topLink?: ReactNode;
+  after?: ReactNode;
   action: RsvpAction;
   couple: [string | null, string | null];
   dateLabel: string;
@@ -80,7 +86,13 @@ export function RsvpForm({
     if (errorKind) errorLine.current?.focus();
   }, [errorKind, live]);
 
-  if (state.status === "unavailable") return <LinkUnavailable moveFocus />;
+  // A dead link also takes the gift section away (it sits outside this component).
+  const reportUnavailable = useReportUnavailable();
+  const unavailable = state.status === "unavailable";
+  useEffect(() => {
+    if (unavailable) reportUnavailable();
+  }, [unavailable, reportUnavailable]);
+  if (unavailable) return <LinkUnavailable moveFocus />;
   // Closed while the form was open: nothing was saved, the whole page becomes the read-only view.
   if (state.status === "closed") {
     return (
@@ -91,6 +103,8 @@ export function RsvpForm({
         people={state.people}
         deadlineOn={state.deadlineOn}
         refused
+        topLink={topLink}
+        after={after}
       />
     );
   }
@@ -141,6 +155,7 @@ export function RsvpForm({
           </p>
         ) : null}
       </RsvpHeader>
+      {topLink}
       {known ? (
         <>
           <RsvpSummary
@@ -167,6 +182,7 @@ export function RsvpForm({
       ) : (
         form
       )}
+      {after}
       <RsvpFooter couple={couple} />
     </div>
   );
