@@ -12,7 +12,8 @@ const redirect = vi.fn((url: string) => {
 });
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
 
-import { chooseGift, GIFT_IDLE } from "./gift-actions";
+import { chooseGift } from "./gift-actions";
+import { GIFT_IDLE } from "./public/gifts";
 
 const TOKEN = "D-nIsgqL5dGbgoSIb9_oamFr3fXgA_dVLTkmc1J0vno";
 const ITEM = "00000000-0000-4000-8000-00000000000a";

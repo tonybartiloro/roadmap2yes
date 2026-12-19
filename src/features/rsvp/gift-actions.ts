@@ -10,18 +10,12 @@ import {
   esitoOfOutcome,
   isGiftUuid,
   type Esito,
+  type GiftFormState,
   type PublicGifts,
 } from "./public/gifts";
 import { isRsvpTokenShape } from "./token";
 
-/** With JS (`js` = "1"): the answer as a state, no redirect. `gifts: undefined` = unchanged. */
-export type GiftFormState =
-  | { status: "idle" }
-  | { status: "result"; esito: Esito; itemId: string | null; gifts?: PublicGifts | null }
-  /** The link stopped working: the whole page is replaced by the neutral content (AC7). */
-  | { status: "unavailable" };
-
-export const GIFT_IDLE: GiftFormState = { status: "idle" };
+export type { GiftFormState };
 
 /**
  * Guest gift choice (FEAT-2026-016, ADR-0008). Bound to the token like `submitRsvp`. With JS it

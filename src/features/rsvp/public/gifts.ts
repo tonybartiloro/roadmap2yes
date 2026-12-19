@@ -279,7 +279,16 @@ export function esitoAnchor(esito: Esito, itemId: string | null): string {
     : "#lista-nozze";
 }
 
-// ---- view helpers ---------------------------------------------------------------------------
+/** With JS (`js` = "1"): the answer as a state, no redirect. `gifts: undefined` = unchanged. */
+export type GiftFormState =
+  | { status: "idle" }
+  | { status: "result"; esito: Esito; itemId: string | null; gifts?: PublicGifts | null }
+  /** The link stopped working: the whole page is replaced by the neutral content (AC7). */
+  | { status: "unavailable" };
+
+export const GIFT_IDLE: GiftFormState = { status: "idle" };
+
+// ---- view helpers---------------------------------------------------------------------------
 
 const HOST_MAX = 30;
 
