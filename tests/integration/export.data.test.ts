@@ -466,14 +466,16 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
     const before = await prepareExport(w.founderClient, NOW);
     if (!before.ok) throw new Error(before.message);
     expect(JSON.parse(before.bundle.json).locationEstimate).toBeNull();
-    const saved = await serviceClient().from("location_estimates").insert({
-      wedding_id: w.weddingId,
-      source: "manual",
-      manual_adults: 80,
-      manual_children: 5,
-      manual_party_adults: 30,
-      manual_party_infants: 1,
-    });
+    const saved = await serviceClient()
+      .from("location_estimates")
+      .insert({
+        wedding_id: w.weddingId,
+        source: "manual",
+        manual_adults: 80,
+        manual_children: 5,
+        manual_party_adults: 30,
+        manual_party_infants: 1,
+      });
     if (saved.error) throw new Error(`estimate: ${saved.error.message}`);
     const after = await prepareExport(w.founderClient, NOW);
     if (!after.ok) throw new Error(after.message);
@@ -624,11 +626,7 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       pricePerPerson: unknown;
       partyPricePerPerson: unknown;
     };
-    expect(o.partyPricePerPerson).toEqual({
-      adultCents: null,
-      childCents: null,
-      infantCents: null,
-    });
+    expect(o.partyPricePerPerson).toEqual({ adultCents: null, childCents: null, infantCents: null });
     expect(o.pricePerPerson).toEqual({ adultCents: 9000, childCents: 4500, infantCents: null });
     expect(doc.locationEstimate).toMatchObject({
       source: "manual",
