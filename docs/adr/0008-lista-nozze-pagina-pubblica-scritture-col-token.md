@@ -21,7 +21,10 @@
    - Tabella `gift_settings` (una riga per matrimonio, area `gifts`). La riga assente vuol dire spento: nessun backfill, e il rilascio è al buio.
    - Si scrive solo con `gifts_set_visible(p_visible)` (`gifts/write`).
    - A interruttore spento la pagina pubblica non riceve nulla e ogni scrittura risponde `list_off`.
-2. **Lettura pubblica nel blocco `gifts` di `rsvp_page`**, senza una RPC nuova. La chiave è sempre presente nella risposta `{ok:true}`; la risposta neutra resta esattamente `{ok:false}`. La lista ignora la scadenza delle risposte: conta solo che il link funzioni (D4). Il blocco vale `null` (spento o senza voci vive) oppure `{ limit_reached, items: [{ id, kind, name, url, price_cents, state }] }`.
+2. **Lettura pubblica nel blocco `gifts` di `rsvp_page`**, senza una RPC nuova.
+   - La chiave `gifts` è **sempre presente** nella risposta `{ok:true}`, con `null` a lista spenta o vuota (P7). La risposta neutra resta esattamente `{ok:false}`, senza `gifts`.
+   - La lista **ignora la scadenza delle risposte**: conta solo che il link funzioni (P8, D4). È visibile e utilizzabile anche sulla pagina chiusa e da chi ha risposto No.
+   - Il blocco vale `null` (spento o senza voci vive) oppure `{ limit_reached, items: [{ id, kind, name, url, price_cents, state }] }`.
    - `price_cents` c'è solo per i Regali, mai per le Quote (obiettivo).
    - `state` è calcolato per il destinatario del link: Regalo `mine | taken | available`, Quota `joined | open`.
    - `id` è l'uuid casuale della voce, che non rivela nulla.
@@ -40,6 +43,7 @@
    - Nuova guardia sul promesso: `item_reserved` se c'è una prenotazione. La guardia sul tipo si estende alle scelte (`kind_locked`).
    - Rete di sicurezza: indice unico parziale `(item_id) where kind = 'item'` e FK composta `(item_id, wedding_id, kind)`.
    - Le scelte non cambiano la `version` della voce.
+   - **Regole in un solo posto** (commit 1f5afb0): `private.gift_item_taken(item)` (promesso, ricevuto vivo o prenotato), `private.gift_live_choices(wedding, group, guest)` (Regali vivi del destinatario) e `private.gift_limit()` (la costante 5, come `rsvp_limits()`). Le usano la pagina (`rsvp_gifts_json`), la scrittura (`rsvp_gift_choose`) e il ripristino della coppia; nessuno le può eseguire direttamente (`execute` revocato a tutti i ruoli API).
 6. **Limiti.**
    - Le azioni sulla lista hanno un contatore per link separato da quello delle risposte (chiave `digest('gifts:' ‖ link_id)` in `private.rsvp_attempts`, stessi numeri di `rsvp_limits()`), così un blocco della lista non blocca le risposte.
    - I link non validi contano sulla chiave IP, come oggi.
@@ -78,10 +82,10 @@
 - **Negative:**
   - la superficie pubblica passa da 3 a 4 RPC e legge dati dell'area `gifts`;
   - tre funzioni ridefinite (`rsvp_page`, `gift_items_guard_kind`, `undo_guest_import`) da tenere allineate ai corpi precedenti;
-  - **residuo accettato dallo sviluppatore al Gate B (2026-12-19):** chiunque abbia un link, anche inoltrato, può prenotare fino a 5 Regali a nome del destinatario (20 azioni ogni 15 minuti), come già oggi può rispondere per lui (R-04). La coppia lo vede in "Prenotato da" e può togliere la scelta o revocare il link; il gruppo non riceve avvisi (D7).
+  - **residuo accettato dallo sviluppatore al Gate B (2026-12-19):** chiunque abbia un link, anche inoltrato, può prenotare fino a 5 Regali a nome del destinatario (20 azioni ogni 15 minuti), come già oggi può rispondere per lui (R-04). Lo stesso residuo copre le **Quote**, che non hanno un tetto: con lo stesso link si può partecipare a tutte le Quote, sempre entro le 20 azioni ogni 15 minuti (SEC-4). Una partecipazione non porta alcun importo. La coppia vede tutto in "Prenotato da" e "Partecipano" e può togliere la scelta o revocare il link; il gruppo non riceve avvisi (D7).
 - **Più difficile:**
   - ogni nuova chiave verso la pagina pubblica, o ogni nuova scrittura di un invitato, richiede di aggiornare questo ADR, il test sull'insieme delle chiavi e la ricostruzione in `public-rpc.ts`;
-  - una nuova regola di stato richiede di cambiare insieme `rsvp_gifts_json` e `rsvp_gift_choose`.
+  - una nuova regola di stato o di limite si cambia nei tre helper privati del punto 5, non nei chiamanti.
 
 ## Compliance
 - pgTAP `gift_reservations.test.sql`: chiavi esatte di `rsvp_page` e del blocco per ogni stato e tipo (spento, vuoto, solo eliminate), nessun valore di note, obiettivi o ricevuti nel JSON, stessi `taken` nei tre casi, idempotenza, limiti separati, gare in sequenza (BR10), guardie, `undo_guest_import`.
