@@ -30,3 +30,8 @@
 - T1 0bcbb3c, abb4057, fix 1f5afb0 (import che conserva i gruppi con scelte, indice item_id, helper unici per "preso" e limite, FK → neutro); T8a b3c3667, 6d87125, 543ca53 (assegnati a QA anche qa_gifts_security e qa_cross_wedding).
 - code-1 e security-1 approvate al round 2, nessuna aperta. SEC-3 → S2 (wrapper), SEC-4 → ADR in T9.
 - db:test 4356 pass; adf verify S1 pass (content 999a32769501). Avvio S2: T2 ∥ T3.
+
+## F3 S2 — 2026-12-19
+- T2 bc1c4f3 + fbbaa55 (GIFT_IDLE fuori dal file "use server"); T3 37ca1ab; T4 388b951; T5 68fff96.
+- Deviazioni accettate dal coordinatore: T4 tocca `RsvpClosed.tsx` (props `topLink`/`after`, due righe) per tenere il banner primo; T5 non passa le prenotazioni a ItemsPanel (file di T6): `GiftsScreen.tsx` passa a T6 per quel collegamento.
+- Avvio review S2: codice + sicurezza (azione pubblica).
