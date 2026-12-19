@@ -580,15 +580,16 @@ describe("Home (T14) on the local stack", () => {
     expect(regalo.error).toBeNull();
     expect(quota.error).toBeNull();
     expect((await asA.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
-    const choose = (item: string, op: "reserve" | "cancel") =>
+    const choose = (item: string, op: "reserve" | "cancel", kind: "item" | "fund" = "item") =>
       serviceClient().rpc("rsvp_gift_choose", {
         p_token_hash: link.hash,
         p_ip_key: null as never,
         p_item_id: item,
         p_op: op,
+        p_kind: kind,
       });
     expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
-    expect((await choose(quota.data!.id, "reserve")).data).toMatchObject({ outcome: "joined" });
+    expect((await choose(quota.data!.id, "reserve", "fund")).data).toMatchObject({ outcome: "joined" });
     expect((await choose(regalo.data!.id, "cancel")).data).toMatchObject({ outcome: "cancelled" });
     expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
     const mine = await serviceClient()

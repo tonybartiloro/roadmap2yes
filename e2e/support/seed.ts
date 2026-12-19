@@ -977,12 +977,15 @@ export async function giftChoose(
   link: SeededLink,
   itemId: string,
   op: "reserve" | "cancel" = "reserve",
+  /** The kind the page showed (`p_kind`): "fund" for a Quota. */
+  kind: "item" | "fund" = "item",
 ): Promise<string> {
   const result = await serviceClient().rpc("rsvp_gift_choose", {
     p_token_hash: hashRsvpToken(link.token),
     p_ip_key: null as never,
     p_item_id: itemId,
     p_op: op,
+    p_kind: kind,
   });
   const body = result.data as { ok?: unknown; outcome?: unknown } | null;
   if (result.error || body?.ok !== true || typeof body.outcome !== "string") {

@@ -423,8 +423,8 @@ test("AC8-AC11: 'Prenotato da', 'Partecipano: N' with its names, the delete and 
   const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 100_000 });
   await setGiftsVisible(w, true);
   await giftChoose(linkVerdi, blender);
-  await giftChoose(linkVerdi, trip);
-  await giftChoose(linkNeri, trip);
+  await giftChoose(linkVerdi, trip, "reserve", "fund");
+  await giftChoose(linkNeri, trip, "reserve", "fund");
   expect(vase).toBeTruthy();
   await openRegali(page);
 

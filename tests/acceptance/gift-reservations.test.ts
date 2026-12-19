@@ -88,12 +88,19 @@ async function item(
   return r.data.id;
 }
 
-const choose = (link: TestLink, itemId: string, op: "reserve" | "cancel" = "reserve") =>
+/** `kind` = what the page showed (p_kind): a different kind in the database answers `gone`. */
+const choose = (
+  link: TestLink,
+  itemId: string,
+  op: "reserve" | "cancel" = "reserve",
+  kind: "item" | "fund" = "item",
+) =>
   serviceClient().rpc("rsvp_gift_choose", {
     p_token_hash: link.hash,
     p_ip_key: null as never,
     p_item_id: itemId,
     p_op: op,
+    p_kind: kind,
   }) as unknown as PromiseLike<Reply>;
 
 const outcomeOf = (r: Reply): string => {
@@ -161,7 +168,7 @@ describe("AC3, AC5: two recipients on the same Regalo (20 rounds, new data every
     const w = await wedding();
     const fund = await item(w, "Viaggio di nozze finto", "fund");
     const people = [await recipient(w, "Q1"), await recipient(w, "Q2"), await recipient(w, "Q3")];
-    const answers = await Promise.all(people.map((p) => choose(p.link, fund)));
+    const answers = await Promise.all(people.map((p) => choose(p.link, fund, "reserve", "fund")));
     neverGeneric(answers, "quota");
     expect(answers.map(outcomeOf)).toEqual(["joined", "joined", "joined"]);
     expect(await rowsOf(fund)).toHaveLength(3);
@@ -218,7 +225,31 @@ describe("AC7, BR7: the limit of 5 Regali under parallel calls (REV-4)", () => {
     const w = await wedding();
     const r = await recipient(w, "Cinque");
     for (let n = 0; n < 5; n += 1) await choose(r.link, await item(w, `Regalo ${n}`));
-    expect(outcomeOf(await choose(r.link, await item(w, "Quota finta", "fund")))).toBe("joined");
+    expect(outcomeOf(await choose(r.link, await item(w, "Quota finta", "fund"), "reserve", "fund"))).toBe("joined");
+  });
+});
+
+describe("p_kind: the kind the page showed (a stale page never turns a Regalo into a participation)", () => {
+  it("a mismatch in either direction is `gone` and writes nothing; an invalid or null kind is refused with `invalid_choice`", async () => {
+    const w = await wedding();
+    const r = await recipient(w);
+    const regalo = await item(w);
+    const quota = await item(w, "Viaggio finto", "fund");
+    expect(outcomeOf(await choose(r.link, regalo, "reserve", "fund"))).toBe("gone");
+    expect(outcomeOf(await choose(r.link, quota, "reserve", "item"))).toBe("gone");
+    expect(await rowsOf(regalo)).toHaveLength(0);
+    expect(await rowsOf(quota)).toHaveLength(0);
+    for (const bad of [null, "regalo", ""]) {
+      const reply = (await serviceClient().rpc("rsvp_gift_choose", {
+        p_token_hash: r.link.hash,
+        p_ip_key: null as never,
+        p_item_id: regalo,
+        p_op: "reserve",
+        p_kind: bad as never,
+      })) as unknown as Reply;
+      expect(reply.error?.code, String(bad)).toBe("P0001");
+      expect(reply.error?.message, String(bad)).toBe("invalid_choice");
+    }
   });
 });
 
@@ -407,12 +438,15 @@ describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, n
       const kind = (await serviceClient().from("gift_items").select("kind").eq("id", id).single())
         .data!.kind;
       const rows = await rowsOf(id);
-      expect(rows, `round ${round}`).toHaveLength(1);
       if (c.error) {
+        // reservation first: the kind change is refused and the choice stays
         expect(c.error.message, `round ${round}`).toBe("kind_locked");
+        expect(rows, `round ${round}`).toHaveLength(1);
         expect([outcome, kind, rows[0]!.kind], `round ${round}`).toEqual(["reserved", "item", "item"]);
       } else {
-        expect([outcome, kind, rows[0]!.kind], `round ${round}`).toEqual(["joined", "fund", "fund"]);
+        // kind changed first: the page showed a Regalo, so the call is `gone` and NOTHING is written
+        expect([outcome, kind], `round ${round}`).toEqual(["gone", "fund"]);
+        expect(rows, `round ${round}`).toHaveLength(0);
       }
       seen.add(c.error ? "locked" : "changed");
     }
@@ -432,19 +466,22 @@ describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, n
           .eq("id", id)
           .select("id")
           .then((x): Reply => ({ data: x.data, error: x.error, status: x.status })),
-        choose(r.link, id),
+        choose(r.link, id, "reserve", "fund"), // the page showed a Quota
       ]);
       neverGeneric([c, g], `round ${round}`);
       const outcome = outcomeOf(g);
       const kind = (await serviceClient().from("gift_items").select("kind").eq("id", id).single())
         .data!.kind;
       const rows = await rowsOf(id);
-      expect(rows, `round ${round}`).toHaveLength(1);
       if (c.error) {
-        expect(c.error.message).toBe("kind_locked");
-        expect([outcome, kind, rows[0]!.kind]).toEqual(["joined", "fund", "fund"]);
+        // participation first: the kind change is refused and the participation stays
+        expect(c.error.message, `round ${round}`).toBe("kind_locked");
+        expect(rows, `round ${round}`).toHaveLength(1);
+        expect([outcome, kind, rows[0]!.kind], `round ${round}`).toEqual(["joined", "fund", "fund"]);
       } else {
-        expect([outcome, kind, rows[0]!.kind]).toEqual(["reserved", "item", "item"]);
+        // kind changed first: `gone`, nothing written
+        expect([outcome, kind], `round ${round}`).toEqual(["gone", "item"]);
+        expect(rows, `round ${round}`).toHaveLength(0);
       }
     }
   });
@@ -548,6 +585,7 @@ describe("AC7: the 20 actions per link limiter and the neutral answer", () => {
         p_ip_key: null as never,
         p_item_id: id,
         p_op: n % 2 === 0 ? "reserve" : "cancel",
+        p_kind: "item",
         p_now: at,
       })) as unknown as Reply;
       expect(reply.error, `call ${n}: ${reply.error?.message}`).toBeNull();
@@ -592,7 +630,7 @@ describe("AC7: the 20 actions per link limiter and the neutral answer", () => {
 });
 
 describe("AC12: `anon` and `authenticated` reach neither the tables nor the function", () => {
-  const TOKEN = { p_token_hash: "\\x" + "ab".repeat(32), p_ip_key: null as never, p_item_id: "00000000-0000-4000-8000-000000000000", p_op: "reserve" };
+  const TOKEN = { p_token_hash: "\\x" + "ab".repeat(32), p_ip_key: null as never, p_item_id: "00000000-0000-4000-8000-000000000000", p_op: "reserve", p_kind: "item" };
 
   it("anon: the function is refused (no EXECUTE), the tables answer an error", async () => {
     const anon = anonClient();

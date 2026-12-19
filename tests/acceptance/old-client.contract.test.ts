@@ -817,6 +817,7 @@ describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC
       p_ip_key: null as never,
       p_item_id: item,
       p_op: "reserve",
+      p_kind: "item",
     });
     expect(reserved.data).toMatchObject({ ok: true, outcome: "reserved" });
   }, 60_000);
@@ -855,8 +856,8 @@ describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC
     expect(await reservations()).toHaveLength(1);
     // the reservation itself never moves the version: reserve + cancel + reserve changes nothing
     const now = await version();
-    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "cancel" });
-    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "reserve" });
+    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "cancel", p_kind: "item" });
+    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "reserve", p_kind: "item" });
     expect(await version()).toBe(now);
   });
 

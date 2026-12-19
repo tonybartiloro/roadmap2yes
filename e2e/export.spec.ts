@@ -255,7 +255,7 @@ test("gift reservations (FEAT-2026-016, AC13): the JSON adds `giftReservations` 
   const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 100_000 });
   await setGiftsVisible(w, true);
   expect(await giftChoose(link, blender)).toBe("reserved");
-  expect(await giftChoose(link, trip)).toBe("joined");
+  expect(await giftChoose(link, trip, "reserve", "fund")).toBe("joined");
   await setGiftsVisible(w, false);
 
   await loginAs(page, w.wedding.founder, uniqueIp());

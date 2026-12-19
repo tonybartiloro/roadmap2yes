@@ -7,7 +7,7 @@
 -- are tested with the real roles. All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(180);  -- includes the generated cases (qg_cases, qc_cases)
+select plan(185);  -- includes the generated cases (qg_cases, qc_cases)
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('gl-' || p, 'sha256') $$;
 create function pg_temp.keys(p jsonb) returns text[] language sql as $$ select coalesce(array_agg(k order by k), '{}') from jsonb_object_keys(p) k $$;
@@ -110,9 +110,9 @@ select is(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts', 'null'::jsonb, 'AC
 select is(public.rsvp_page(pg_temp.h('ga'), null)::text !~* 'frullatore|tostapane|bilancia|lampada|viaggio', true, 'AC1: list off: no gift name anywhere in the page');
 select is(pg_temp.keys(public.rsvp_page(pg_temp.h('ga'), null)), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[],
   'QA-2: off list: gifts key present (null) next to the same keys as before');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve') ->> 'outcome', 'list_off', 'AC1: list off: a write answers list_off');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'list_off', 'AC1: list off: a write answers list_off');
 select is((select count(*)::int from public.gift_reservations), 0, 'AC1: list off: nothing was written');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve') -> 'gifts', 'null'::jsonb, 'AC1: list off: the answer carries no list');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') -> 'gifts', 'null'::jsonb, 'AC1: list off: the answer carries no list');
 
 -- B. Catalog (independent of the migration) -------------------------------------------------------------------
 select is((select array_agg(t order by t) from unnest(array['gift_settings', 'gift_reservations']) t
@@ -284,7 +284,7 @@ select is(pg_temp.q('plR', 'select visible::text from public.gift_settings'), 'f
 
 -- F. AC1: switched off = the page receives nothing, the choices stay saved -----------------------------------------
 select is(public.rsvp_page(pg_temp.h('gb'), null) -> 'gifts', 'null'::jsonb, 'AC1: off: no list on the page, even for the recipient who has a choice');
-select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ig'::uuid, 'cancel') ->> 'outcome', 'list_off', 'AC1: off: even a cancel is list_off');
+select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ig'::uuid, 'cancel', 'item') ->> 'outcome', 'list_off', 'AC1: off: even a cancel is list_off');
 select is((select count(*)::int from public.gift_reservations where item_id = :'ig'::uuid), 1, 'AC1: off: the choice is still saved');
 select is(pg_temp.q('partner', 'select public.gifts_set_visible(true)::text'), '{"visible": true}', 'AC1: switched back on');
 select is(public.rsvp_page(pg_temp.h('gb'), null) #>> '{gifts,items}' is not null, true, 'AC1: on again: the list is back with the saved choice');
@@ -320,27 +320,32 @@ select is(public.rsvp_page(pg_temp.h('ge'), null)::text !~* 'solo eliminato', tr
 select is(public.rsvp_page(pg_temp.h('nope'), null)::text, '{"ok": false}', 'QA-2: unknown token: exactly {"ok": false}');
 select is(public.rsvp_page(pg_temp.h('ga-old'), null)::text, '{"ok": false}', 'QA-2: revoked link (list on for its wedding): exactly {"ok": false}, no gifts key');
 select is(public.rsvp_page(null, null)::text, '{"ok": false}', 'QA-2: null hash: exactly {"ok": false}');
-select is(public.rsvp_gift_choose(pg_temp.h('nope'), null, :'ia'::uuid, 'reserve')::text, '{"ok": false}', 'ADR-0008: unknown token on the write: the same neutral answer, byte for byte');
-select is(public.rsvp_gift_choose(pg_temp.h('ga-old'), null, :'ia'::uuid, 'reserve')::text, '{"ok": false}', 'ADR-0008: revoked link on the write: neutral');
-select is(public.rsvp_gift_choose(null, null, :'ia'::uuid, 'reserve')::text, '{"ok": false}', 'ADR-0008: null hash on the write: neutral');
-select is(public.rsvp_gift_choose(pg_temp.h('nope'), null, gen_random_uuid(), 'cancel')::text, public.rsvp_gift_choose(pg_temp.h('nope'), null, :'ia'::uuid, 'reserve')::text,
+select is(public.rsvp_gift_choose(pg_temp.h('nope'), null, :'ia'::uuid, 'reserve', 'item')::text, '{"ok": false}', 'ADR-0008: unknown token on the write: the same neutral answer, byte for byte');
+select is(public.rsvp_gift_choose(pg_temp.h('ga-old'), null, :'ia'::uuid, 'reserve', 'item')::text, '{"ok": false}', 'ADR-0008: revoked link on the write: neutral');
+select is(public.rsvp_gift_choose(null, null, :'ia'::uuid, 'reserve', 'item')::text, '{"ok": false}', 'ADR-0008: null hash on the write: neutral');
+select is(public.rsvp_gift_choose(pg_temp.h('nope'), null, gen_random_uuid(), 'cancel', 'item')::text, public.rsvp_gift_choose(pg_temp.h('nope'), null, :'ia'::uuid, 'reserve', 'item')::text,
   'ADR-0008: the neutral answer does not depend on the item or the operation');
 select is((select count(*)::int from public.gift_reservations where item_id = :'ia'::uuid), 0, 'ADR-0008: neutral answers wrote nothing');
 
 -- H. AC12: the write by token ----------------------------------------------------------------------------------------
 select tests.login_anon();
-select throws_ok($$select public.rsvp_gift_choose(null::bytea, null::bytea, null::uuid, null::text)$$, '42501', null, 'ADR-0008: anon: no EXECUTE on rsvp_gift_choose');
+select throws_ok($$select public.rsvp_gift_choose(null::bytea, null::bytea, null::uuid, null::text, null::text)$$, '42501', null, 'ADR-0008: anon: no EXECUTE on rsvp_gift_choose');
 :su
 select tests.login(:'w1_founder'::uuid);
-select throws_ok($$select public.rsvp_gift_choose(null::bytea, null::bytea, null::uuid, null::text)$$, '42501', null, 'ADR-0008: a signed-in partner: no EXECUTE on rsvp_gift_choose (not even the couple writes as a guest)');
+select throws_ok($$select public.rsvp_gift_choose(null::bytea, null::bytea, null::uuid, null::text, null::text)$$, '42501', null, 'ADR-0008: a signed-in partner: no EXECUTE on rsvp_gift_choose (not even the couple writes as a guest)');
 :su
 select tests.login_service();
-select lives_ok($$select public.rsvp_gift_choose(extensions.digest('x', 'sha256'), null, gen_random_uuid(), 'reserve')$$, 'ADR-0008: service_role can execute rsvp_gift_choose');
+select lives_ok($$select public.rsvp_gift_choose(extensions.digest('x', 'sha256'), null, gen_random_uuid(), 'reserve', 'item')$$, 'ADR-0008: service_role can execute rsvp_gift_choose');
 :su
-select throws_ok(format($$select public.rsvp_gift_choose(%L, '\x00'::bytea, %L, 'reserve')$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_key', 'ADR-0008: a malformed IP key is a server bug: invalid_key');
-select throws_ok(format($$select public.rsvp_gift_choose(%L, null, %L, 'invert')$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_choice', 'ADR-0008: an unknown operation is refused (no inversion exists)');
-select throws_ok(format($$select public.rsvp_gift_choose(%L, null, null, 'reserve')$$, pg_temp.h('ga')), 'P0001', 'invalid_choice', 'ADR-0008: a null item is refused');
-select public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve') as r1 \gset a_
+select throws_ok(format($$select public.rsvp_gift_choose(%L, '\x00'::bytea, %L, 'reserve', 'item')$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_key', 'ADR-0008: a malformed IP key is a server bug: invalid_key');
+select throws_ok(format($$select public.rsvp_gift_choose(%L, null, %L, 'invert', 'item')$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_choice', 'ADR-0008: an unknown operation is refused (no inversion exists)');
+select throws_ok(format($$select public.rsvp_gift_choose(%L, null, null, 'reserve', 'item')$$, pg_temp.h('ga')), 'P0001', 'invalid_choice', 'ADR-0008: a null item is refused');
+select throws_ok(format($$select public.rsvp_gift_choose(%L, null, %L, 'reserve', null)$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_choice', 'p_kind: a null kind is refused');
+select throws_ok(format($$select public.rsvp_gift_choose(%L, null, %L, 'reserve', 'regalo')$$, pg_temp.h('ga'), :'ia'), 'P0001', 'invalid_choice', 'p_kind: an unknown kind is refused');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'fund') ->> 'outcome', 'gone', 'p_kind: a page that showed a Quota while the item is a Regalo: gone');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ifu'::uuid, 'reserve', 'item') ->> 'outcome', 'gone', 'p_kind: a page that showed a Regalo while the item is a Quota: gone');
+select is((select count(*)::int from public.gift_reservations where group_id = :'ga'::uuid), 0, 'p_kind: a mismatch writes nothing');
+select public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') as r1 \gset a_
 select is(:'a_r1'::jsonb ->> 'outcome', 'reserved', 'GA reserves the free gift');
 select is(pg_temp.keys(:'a_r1'::jsonb), array['gifts', 'ok', 'outcome']::text[], 'AC12: the answer has EXACTLY ok, outcome and gifts');
 select is((select e ->> 'state' from jsonb_array_elements(:'a_r1'::jsonb #> '{gifts,items}') e where e ->> 'name' = 'Frullatore Finto'), 'mine', 'and the answer already shows it as mine');
@@ -351,31 +356,31 @@ select is((select count(*)::int from public.gift_reservations where item_id = :'
 select is((select e ->> 'state' from jsonb_array_elements(public.rsvp_page(pg_temp.h('gb'), null) #> '{gifts,items}') e where e ->> 'name' = 'Frullatore Finto'), 'taken',
   'AC12: another recipient sees it as taken, nothing about who');
 select is(public.rsvp_page(pg_temp.h('gb'), null)::text !~* 'famiglia uno|anna', true, 'AC12: and the name of GA appears nowhere on the page of GB');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve') ->> 'outcome', 'already_mine', 'the same POST twice: idempotent (already_mine)');
-select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ia'::uuid, 'reserve') ->> 'outcome', 'taken', 'AC12: another recipient cannot take it');
-select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ia'::uuid, 'cancel') ->> 'outcome', 'already_free', 'AC12: and cannot cancel the choice of another (for GB it is simply not theirs)');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'already_mine', 'the same POST twice: idempotent (already_mine)');
+select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'taken', 'AC12: another recipient cannot take it');
+select is(public.rsvp_gift_choose(pg_temp.h('gb'), null, :'ia'::uuid, 'cancel', 'item') ->> 'outcome', 'already_free', 'AC12: and cannot cancel the choice of another (for GB it is simply not theirs)');
 select is((select count(*)::int from public.gift_reservations where item_id = :'ia'::uuid and group_id = :'ga'::uuid), 1, 'AC12: GA''s choice survived the attack');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ib'::uuid, 'reserve') ->> 'outcome', 'taken', 'AC12: a promised gift cannot be reserved');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ic'::uuid, 'reserve') ->> 'outcome', 'taken', 'AC12: a received gift cannot be reserved');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ig'::uuid, 'reserve') ->> 'outcome', 'taken', 'AC12: a gift reserved by another cannot be reserved');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'idel'::uuid, 'reserve') ->> 'outcome', 'gone', 'AC12: a deleted item is "gone"');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ib'::uuid, 'reserve', 'item') ->> 'outcome', 'taken', 'AC12: a promised gift cannot be reserved');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ic'::uuid, 'reserve', 'item') ->> 'outcome', 'taken', 'AC12: a received gift cannot be reserved');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ig'::uuid, 'reserve', 'item') ->> 'outcome', 'taken', 'AC12: a gift reserved by another cannot be reserved');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'idel'::uuid, 'reserve', 'item') ->> 'outcome', 'gone', 'AC12: a deleted item is "gone"');
 -- another wedding's item: "gone", the same answer as a deleted item or a random id, and nothing is written
 -- (the list of W2 was switched on by its founder above, and it has one live item)
-select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'reserve') ->> 'outcome', 'gone', 'ADR-0008 s.3: an item of ANOTHER wedding is "gone"');
-select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'reserve')::text, public.rsvp_gift_choose(pg_temp.h('gc'), null, gen_random_uuid(), 'reserve')::text,
+select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'gone', 'ADR-0008 s.3: an item of ANOTHER wedding is "gone"');
+select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'reserve', 'item')::text, public.rsvp_gift_choose(pg_temp.h('gc'), null, gen_random_uuid(), 'reserve', 'item')::text,
   'ADR-0008: and the answer is byte-identical to the one for a random id (no way to probe other weddings'' ids)');
-select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'cancel') ->> 'outcome', 'gone', 'ADR-0008: a cancel on an item of another wedding is "gone" too');
+select is(public.rsvp_gift_choose(pg_temp.h('gc'), null, :'ia'::uuid, 'cancel', 'item') ->> 'outcome', 'gone', 'ADR-0008: a cancel on an item of another wedding is "gone" too');
 select is((select count(*)::int from public.gift_reservations where group_id = :'gc'::uuid), 0, 'AC12: nothing was written for the other wedding''s recipient');
 select is((select count(*)::int from public.gift_reservations where item_id = :'ia'::uuid), 1, 'AC12: and the W1 reservation is untouched');
 -- cancel by the owner of the choice
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'cancel') ->> 'outcome', 'cancelled', 'GA cancels their own choice');
-select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'cancel') ->> 'outcome', 'already_free', 'the same cancel twice: idempotent');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'cancel', 'item') ->> 'outcome', 'cancelled', 'GA cancels their own choice');
+select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'cancel', 'item') ->> 'outcome', 'already_free', 'the same cancel twice: idempotent');
 -- W3/W4 (list on, empty): the write answers with a null block and the same keys
-select is(pg_temp.keys(public.rsvp_gift_choose(pg_temp.h('gd'), null, gen_random_uuid(), 'reserve')), array['gifts', 'ok', 'outcome']::text[], 'QA-2: the write answers with the same keys on an empty list');
-select is(public.rsvp_gift_choose(pg_temp.h('gd'), null, gen_random_uuid(), 'reserve') -> 'gifts', 'null'::jsonb, 'AC12: empty list: the write answer carries gifts = null');
+select is(pg_temp.keys(public.rsvp_gift_choose(pg_temp.h('gd'), null, gen_random_uuid(), 'reserve', 'item')), array['gifts', 'ok', 'outcome']::text[], 'QA-2: the write answers with the same keys on an empty list');
+select is(public.rsvp_gift_choose(pg_temp.h('gd'), null, gen_random_uuid(), 'reserve', 'item') -> 'gifts', 'null'::jsonb, 'AC12: empty list: the write answer carries gifts = null');
 
 -- I. Couple remove/restore: the permitted path, with fresh data ---------------------------------------------------
-select public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve') ->> 'outcome' as o_again \gset
+select public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome' as o_again \gset
 select id as rid from public.gift_reservations where item_id = :'ia'::uuid \gset
 insert into ctx values ('rid', :'rid');
 select is(pg_temp.keys(pg_temp.q('partner', $$select public.gift_reservation_remove('{rid}')$$)::jsonb), array['group_id', 'guest_id', 'item_id', 'kind']::text[],
