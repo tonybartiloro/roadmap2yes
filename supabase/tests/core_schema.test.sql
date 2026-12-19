@@ -17,7 +17,9 @@ select is(
     'authorize_account_op(text,text,text)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_other_cost_with_operators(jsonb,text[])',
-    'create_wedding()', 'dismiss_welcome()', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
+    'create_wedding()', 'dismiss_welcome()',
+    'gift_reservation_remove(uuid)', 'gift_reservation_restore(uuid,uuid,uuid)', 'gift_reservations_list()',
+    'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
     'has_permission(uuid,text,text)', 'import_guests(jsonb)', 'insert_template_tasks(jsonb)',
     'last_heartbeat(text)', 'location_estimate_counts()', 'location_operator_count()',
@@ -47,7 +49,7 @@ select is(
      and not has_function_privilege('authenticated', p.oid, 'execute')),
   array['auth_user_id_by_email', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
     'job_mark_notification_sent', 'job_quota_status', 'job_recipients', 'job_sent_item_keys',
-    'job_unsubscribe', 'login_gate', 'login_record', 'record_heartbeat', 'rsvp_gate', 'rsvp_page', 'rsvp_submit',
+    'job_unsubscribe', 'login_gate', 'login_record', 'record_heartbeat', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
 
