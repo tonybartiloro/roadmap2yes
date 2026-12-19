@@ -449,7 +449,10 @@ describe("AC12, AC14: RLS through the API (partners, other wedding, family, plan
     const page = await serviceClient().rpc("rsvp_page", { p_token_hash: link.hash });
     expect(page.error).toBeNull();
     expect(JSON.stringify(page.data)).not.toContain(SENTINEL);
-    expect(JSON.stringify(page.data)).not.toMatch(/gift|regal/i);
+    // FEAT-2026-016 (ADR-0008) replaces "no list data at all" with a closed block: the key `gifts` is always
+    // there and is `null` while the couple's switch is off (the default); nothing else of the list shows
+    expect((page.data as Record<string, unknown>)["gifts"]).toBeNull();
+    expect(JSON.stringify(page.data).replace('"gifts":null', "")).not.toMatch(/gift|regal/i);
     const anon = await anonClient().rpc("rsvp_page", { p_token_hash: link.hash } as never);
     expect(anon.error?.code).toBe("42501");
   });
