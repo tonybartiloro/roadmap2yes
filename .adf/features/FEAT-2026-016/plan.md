@@ -184,5 +184,6 @@ Contratti (tutte `search_path = pg_catalog, pg_temp`; errori di business `P0001`
 | Date | Change | Why | Approved by |
 |---|---|---|---|
 | 2026-12-19 | Risposte F2: 22 obiezioni accettate (QA-1..9, PO-1..6, DES-20..26), nessuna respinta. P7, P8; esiti da `design.md` §1; riga di stato sticky, sezione montata, `details open`, `noscript`, `data-hydrated`; lato coppia N = 0, Quota eliminata, 3 errori di ripristino, "Da chi" vuoto senza nome; oracolo del catalogo a QA (nuovo T8a in S1, T8 → T8b); test: scadenza/No/pagina chiusa, nuovo link, gare con dati nuovi, richieste solo dello stesso sito, 12 temi una volta in F4; residuo del link inoltrato portato fra i Critical points come decisione dello sviluppatore | review F2 di QA, product-owner, designer | sviluppatore, Gate B 2026-12-19 |
+| 2026-12-19 | `rsvp_gift_choose` riceve `p_kind` (tipo mostrato dalla pagina); se diverso dal tipo attuale nulla viene scritto e l'esito è `gone`. Campo nascosto `kind` nei moduli della sezione | nota QA (qa-1): con una pagina vecchia un Regalo cambiato in Quota diventava una partecipazione in silenzio, contro AC6 | coordinatore (deviazione piccola, nessun cambio di architettura) |
 
 ## Outcome

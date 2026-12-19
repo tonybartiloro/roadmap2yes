@@ -42,3 +42,9 @@
 - T6 217dc3c + a7446f1 (a T6 anche `GiftsScreen.tsx`, `ItemSheet.tsx`, `PromiseDialog.tsx` per collegare le scelte, il blocco del tipo e la gara persa su "Segna promesso"); T7 4fd9d92 (chiavi di giftReservations come nel piano §5; lettura separata con ripiego sullo schema vecchio).
 - Avvio review S3 (solo codice: nessuna superficie pubblica nuova).
 - Fix review S3: T6 0ff0dfc (REV-20 "Da chi" in modifica, REV-22, REV-23 test, REV-24 recipient.ts; T6 aggiunge un test in screen.test.tsx), T7 d0b93f9 (REV-21 testo e2e, REV-25). code-3 approvata al round 2. Unit 510 gifts/export/guests; adf verify S3 pass (content 59c96c79c8d2). Avvio S4: T8b (QA) ∥ T9 (documentazione; ADR all'architetto per SEC-4).
+
+## F3 S4 — 2026-12-19
+- T9: ADR-0008 2031ccc (architetto: residuo anche sulle Quote, helper unici, P7/P8), docs 2feb061 + 91e07eb. Export con id del destinatario come nella parte Invitati: lettura voluta di AC13.
+- T8b f9743ab, fbc222a: nessun bug dell'app; mutazioni sui lock provate. Nota QA: un Regalo cambiato in Quota mentre un invitato prenota (anche da pagina vecchia) lo rendeva partecipante in silenzio → decisione del coordinatore (opzione A, contro AC6): `rsvp_gift_choose` riceve il tipo mostrato (`p_kind`), se non coincide non scrive e risponde `gone`. 78b14ad (T1), 52f8c73 (T2 + campo nascosto in GiftSection), 051c1dd (QA). Change log del piano.
+- QA accetta `gifts.test.ts:452` (gifts nullo a interruttore spento). 7 fallimenti jobs/email-off/unsubscribe: ambiente (mailpit spento), 17/17 dopo `mail:start`.
+- db:test 4367 pass; acceptance gift 25; e2e rsvp.lista/regali.mobile/export 30 pass, 0 flaky. Avvio review S4: codice + sicurezza su p_kind.
