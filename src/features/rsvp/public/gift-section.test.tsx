@@ -200,6 +200,7 @@ describe("GiftSection with JavaScript", () => {
     expect(document.activeElement).toBe(document.getElementById(`voce-${ID(2)}`));
     const sent = vi.mocked(action).mock.calls[0]![1];
     expect(sent.get("op")).toBe("reserve");
+    expect(sent.get("kind")).toBe("item");
     expect(sent.get("js")).toBe("1");
   });
 

@@ -33,6 +33,7 @@ export async function chooseGift(
   }
   const item = formData.get("item");
   const op = formData.get("op");
+  const kind = formData.get("kind");
   const enhanced = formData.get("js") === "1";
   const itemId = isGiftUuid(item) ? item : null;
 
@@ -42,6 +43,7 @@ export async function chooseGift(
     ip: clientIp(await headers()),
     itemId: typeof item === "string" ? item : "",
     op: typeof op === "string" ? op : "",
+    kind: typeof kind === "string" ? kind : "",
     now: await getNow(),
   });
 

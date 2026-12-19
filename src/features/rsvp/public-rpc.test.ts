@@ -329,6 +329,7 @@ describe("rsvpGiftChoose", () => {
       ip: "203.0.113.7",
       itemId: ITEM,
       op: "reserve",
+      kind: "item",
       now: NOW,
       ...over,
     });
@@ -344,6 +345,7 @@ describe("rsvpGiftChoose", () => {
       p_ip_key: rsvpIpKey(process.env["SUPABASE_SECRET_KEY"]!, "203.0.113.7"),
       p_item_id: ITEM,
       p_op: "reserve",
+      p_kind: "item",
       p_now: NOW.toISOString(),
     });
     rpc.mockResolvedValue({ data: { ok: true, outcome: "list_off", gifts: null }, error: null });
@@ -362,6 +364,8 @@ describe("rsvpGiftChoose", () => {
     expect(await call({ itemId: "" })).toEqual({ state: "invalid" });
     expect(await call({ op: "invert" })).toEqual({ state: "invalid" });
     expect(await call({ op: "" })).toEqual({ state: "invalid" });
+    expect(await call({ kind: "" })).toEqual({ state: "invalid" });
+    expect(await call({ kind: "gift" })).toEqual({ state: "invalid" });
     expect(rpc).not.toHaveBeenCalled();
   });
 

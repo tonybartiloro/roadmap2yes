@@ -307,6 +307,7 @@ function GiftRow({
         <form action={formAction} onSubmit={() => onStart(item.id)} className="flex flex-col gap-2">
           <input type="hidden" name="item" value={item.id} />
           <input type="hidden" name="op" value={mine ? "cancel" : "reserve"} />
+          <input type="hidden" name="kind" value={item.kind} />
           <input type="hidden" name="js" value={hydrated ? "1" : "0"} />
           <Button
             type="submit"

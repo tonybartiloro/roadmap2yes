@@ -3,6 +3,7 @@ import { readSupabaseSecretKey } from "@/lib/app-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rsvpIpKey } from "./limiter";
 import {
+  isGiftKind,
   isGiftOp,
   isGiftUuid,
   pickGifts,
@@ -240,10 +241,14 @@ export async function rsvpGiftChoose(input: {
   ip: string | null;
   itemId: string;
   op: string;
+  /** The kind the page showed; a mismatch (the couple changed it) answers `gone` (stale page). */
+  kind: string;
   now: Date;
 }): Promise<GiftChoiceResult> {
   if (!isRsvpTokenShape(input.token)) return { state: "neutral" };
-  if (!isGiftUuid(input.itemId) || !isGiftOp(input.op)) return { state: "invalid" };
+  if (!isGiftUuid(input.itemId) || !isGiftOp(input.op) || !isGiftKind(input.kind)) {
+    return { state: "invalid" };
+  }
   try {
     const { data, error } = await createAdminClient().rpc("rsvp_gift_choose", {
       p_token_hash: hashRsvpToken(input.token),
@@ -251,6 +256,7 @@ export async function rsvpGiftChoose(input: {
       p_ip_key: ipKeyFor(input.ip) as string,
       p_item_id: input.itemId,
       p_op: input.op,
+      p_kind: input.kind,
       p_now: input.now.toISOString(),
     });
     if (error || !isObj(data)) return { state: "retry" };

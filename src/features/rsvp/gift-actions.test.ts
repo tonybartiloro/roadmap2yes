@@ -27,11 +27,13 @@ function form(entries: [string, string][]): FormData {
 const js = form([
   ["item", ITEM],
   ["op", "reserve"],
+  ["kind", "item"],
   ["js", "1"],
 ]);
 const noJs = form([
   ["item", ITEM],
   ["op", "reserve"],
+  ["kind", "item"],
 ]);
 
 beforeEach(() => {
@@ -53,6 +55,7 @@ describe("chooseGift", () => {
       ip: "203.0.113.7",
       itemId: ITEM,
       op: "reserve",
+      kind: "item",
       now: NOW,
     });
     expect(redirect).not.toHaveBeenCalled();
