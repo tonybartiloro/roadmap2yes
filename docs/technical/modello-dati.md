@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è in undici migrazioni additive in `supabase/migrations/`:
+Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (diciannove al 2026-12-19; l'elenco aggiornato è nella cartella stessa):
 
 | File | Contenuto |
 |---|---|
