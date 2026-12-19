@@ -29,3 +29,30 @@ describe("DESV-4 length messages, not the empty or http ones", () => {
     expect(firstMessage(bad)).toBe(MESSAGES.url);
   });
 });
+
+describe("guests' choices schemas (AC1, AC9-AC11)", () => {
+  const A = "00000000-0000-4000-8000-00000000000a";
+  const B = "00000000-0000-4000-8000-00000000000b";
+
+  it("AC1: the switch takes only a real boolean", () => {
+    expect(schemas.setVisible.safeParse({ visible: true }).success).toBe(true);
+    expect(schemas.setVisible.safeParse({ visible: "true" }).success).toBe(false);
+    expect(schemas.setVisible.safeParse({}).success).toBe(false);
+  });
+
+  it("AC10: remove wants a uuid", () => {
+    expect(schemas.removeReservation.safeParse({ id: A }).success).toBe(true);
+    expect(schemas.removeReservation.safeParse({ id: "x" }).success).toBe(false);
+  });
+
+  it("AC9: restore wants the item and exactly one recipient, with our own message", () => {
+    const ok = (v: unknown) => schemas.restoreReservation.safeParse(v).success;
+    expect(ok({ itemId: A, groupId: B, guestId: null })).toBe(true);
+    expect(ok({ itemId: A, groupId: null, guestId: B })).toBe(true);
+    expect(ok({ itemId: A, groupId: null, guestId: null })).toBe(false);
+    expect(ok({ itemId: A, groupId: B, guestId: B })).toBe(false);
+    expect(ok({ itemId: "x", groupId: B, guestId: null })).toBe(false);
+    const both = schemas.restoreReservation.safeParse({ itemId: A, groupId: B, guestId: B });
+    expect(firstMessage(both)).toBe(MESSAGES.invalid);
+  });
+});

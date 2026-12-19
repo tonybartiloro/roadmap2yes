@@ -39,6 +39,7 @@ export const MESSAGES = {
   what: "Scrivi cosa avete ricevuto, per esempio «Busta».",
   whatLong: `Il testo può avere al massimo ${MAX_WHAT} caratteri.`,
   date: "Scrivi una data che non sia nel futuro.",
+  invalid: "Qualche dato non è valido: controlla e riprova.",
 } as const;
 
 const trimmedOrNull = (v: string | null | undefined): string | null => {
@@ -193,6 +194,14 @@ export function giftSchemas(today: PlainDate) {
         promisedBy: v.promised ? trimmedOrNull(v.promisedBy) : null,
       })),
     idVersion,
+    setVisible: z.object({ visible: z.boolean() }),
+    removeReservation: z.object({ id: uuid }),
+    // the recipient is a group XOR a person (the DB says `invalid_target` otherwise)
+    restoreReservation: z
+      .object({ itemId: uuid, groupId: uuid.nullable(), guestId: uuid.nullable() })
+      .refine((v) => (v.groupId === null) !== (v.guestId === null), {
+        message: MESSAGES.invalid,
+      }),
     addReceived: received.transform(toReceivedValues),
     updateReceived: z
       .object({ id: uuid, version, ...receivedShape })

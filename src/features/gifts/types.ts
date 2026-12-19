@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { GiftItem, GiftReceived, ItemKind } from "@/domain/gifts";
+import type { GiftItem, GiftReceived, GiftReservation, ItemKind } from "@/domain/gifts";
 import type { ConflictInfo } from "@/features/decisions/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { Cents } from "@/lib/money";
@@ -56,8 +56,34 @@ export interface ReceivedValues {
   notes: string | null;
 }
 
+/**
+ * The guests' choices as the couple's page reads them. `ready: false` = the schema has no
+ * reservations yet (old schema): no choices and no visibility switch (the page works as before).
+ * Rows include choices of soft-deleted items: use `liveReservations` for the numbers.
+ */
+export interface ReservationsSnapshot {
+  ready: boolean;
+  /** The "Mostra la lista agli invitati" switch; false when not ready or never set. */
+  visible: boolean;
+  rows: GiftReservation[];
+}
+
+/** What a removal returns: the target, for the "Annulla" that restores it (null = already removed). */
+export interface RemovedReservation {
+  itemId: string;
+  kind: ItemKind;
+  groupId: string | null;
+  guestId: string | null;
+}
+
 /** Context that changes a message: a restore (toast text) or the gift date (thanked check). */
 export interface ErrorContext {
+  /** "Annulla" of a removed choice: `item_deleted` says the choice cannot come back. */
+  reservationRestore?: boolean;
+  /** Name of who reserved the item, for `item_reserved` (null/absent: "un invitato"). */
+  recipient?: string | null;
+  /** `kind_locked` because of guests' choices (not received gifts). */
+  choices?: boolean;
   restore?: boolean;
   receivedOn?: PlainDate | null;
   table?: "items" | "received";

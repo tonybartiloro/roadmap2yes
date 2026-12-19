@@ -6,6 +6,24 @@ export type ItemKind = "item" | "fund";
 /** Calculated, never stored (ARC-10): received > promised > to give. */
 export type ItemState = "to_give" | "promised" | "received";
 
+/** What the couple's row shows (AC8): received > reserved > promised > to give. Never stored. */
+export type DisplayState = "received" | "reserved" | "promised" | "to_give";
+
+/**
+ * A guest's choice: a reservation (Regalo) or a participation (Quota). `label` (recipient name) and
+ * `active` (a link covers the recipient today) are null without `guests/read` (P3).
+ */
+export interface GiftReservation {
+  readonly id: string;
+  readonly itemId: string;
+  readonly kind: ItemKind;
+  readonly groupId: string | null;
+  readonly guestId: string | null;
+  readonly createdAt: string;
+  readonly label: string | null;
+  readonly active: boolean | null;
+}
+
 /** A gift list entry (a "Regalo" or a "Quota"). Amounts are cents (<= 1e11, safe as `number`). */
 export interface GiftItem {
   readonly id: string;

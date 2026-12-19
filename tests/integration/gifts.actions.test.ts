@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGifts, type Db } from "@/features/gifts/data";
-import { anonClient, createWedding, type TestClient, type TestWedding } from "../support/supabase";
+import {
+  anonClient,
+  createWedding,
+  serviceClient,
+  type TestClient,
+  type TestWedding,
+} from "../support/supabase";
 
 /**
  * T5: the server actions are the trust boundary. They run for real (zod, session, data layer, RLS)
@@ -26,10 +32,13 @@ import {
   addReceivedAction,
   removeItemAction,
   removeReceivedAction,
+  removeReservationAction,
   restoreItemAction,
   restoreReceivedAction,
+  restoreReservationAction,
   setPromisedAction,
   setThankedAction,
+  setVisibleAction,
   updateItemAction,
   updateReceivedAction,
 } from "@/features/gifts/actions";
@@ -270,6 +279,68 @@ describe("gifts server actions", () => {
       code: "conflict",
       conflict: { current: null },
     });
+  });
+
+  it("AC1, AC10, AC9: switch, remove and restore through the actions (zod, session, revalidate)", async () => {
+    const { itemId } = data<{ itemId: string }>(await addItemAction(item({ name: "Prenotabile" })));
+    const gid = (
+      await wedding.founderClient
+        .from("guest_groups")
+        .insert({ wedding_id: wedding.weddingId, name: "Famiglia Azione" })
+        .select("id")
+        .single()
+    ).data!.id as string;
+    const reserved = await serviceClient()
+      .from("gift_reservations")
+      .insert({ wedding_id: wedding.weddingId, item_id: itemId, kind: "item", group_id: gid })
+      .select("id")
+      .single();
+    expect(reserved.error).toBeNull();
+    const rid = reserved.data!.id as string;
+
+    state.revalidate = [];
+    expect(data<{ visible: boolean }>(await setVisibleAction({ visible: true }))).toEqual({
+      visible: true,
+    });
+    expect(state.revalidate).toEqual([["/regali"]]);
+
+    // "Segna promesso" on a reserved Regalo: the loser sees who took it
+    expect(
+      await setPromisedAction({ id: itemId, version: 1, promised: true, promisedBy: "Zio" }),
+    ).toMatchObject({
+      ok: false,
+      code: "item_reserved",
+      message: "L'ha appena prenotato Famiglia Azione.",
+    });
+
+    const removed = data<{ itemId: string; groupId: string | null; guestId: string | null }>(
+      await removeReservationAction({ id: rid }),
+    );
+    expect(removed).toMatchObject({ itemId, groupId: gid, guestId: null });
+    expect(data(await removeReservationAction({ id: rid }))).toBeNull();
+    expect(
+      data<{ reservationId: string }>(await restoreReservationAction(removed)).reservationId,
+    ).toEqual(expect.any(String));
+
+    state.revalidate = [];
+    for (const bad of [
+      await setVisibleAction({ visible: "yes" }),
+      await removeReservationAction({ id: "x" }),
+      await restoreReservationAction({ itemId, groupId: gid, guestId: gid }),
+      await restoreReservationAction({ itemId, groupId: null, guestId: null }),
+    ]) {
+      expect(bad).toMatchObject({ ok: false, code: "invalid" });
+    }
+    expect(state.revalidate).toEqual([]);
+
+    state.client = anonClient();
+    for (const r of [
+      await setVisibleAction({ visible: false }),
+      await removeReservationAction({ id: rid }),
+      await restoreReservationAction(removed),
+    ]) {
+      expect(r).toMatchObject({ ok: false, code: "session" });
+    }
   });
 
   it("session: without a user the action stops with a fixed message and writes nothing", async () => {
