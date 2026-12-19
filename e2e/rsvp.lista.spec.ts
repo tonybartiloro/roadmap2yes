@@ -502,3 +502,84 @@ test.describe("without JavaScript", () => {
     expect(new URL(b.url()).hash).toBe(`#voce-${id}`);
   });
 });
+
+/**
+ * REV-41: the outcome box floats (sticky, zero height) right after the section title. At 320 px, after an
+ * outcome on the first card and on a deep row, the target row starts below the box and nothing above it moves.
+ * The longest outcome of design.md §1 (the limit alert) is used on the deep row.
+ */
+async function geometry(page: Page, ids: string[], boxId: "gift-status" | "gift-alert") {
+  return page.evaluate(
+    ({ ids, boxId }) => {
+      const abs = (el: Element | null) => (el ? el.getBoundingClientRect().top + window.scrollY : NaN);
+      const box = document.querySelector(`[data-testid="${boxId}"]`);
+      return {
+        rows: Object.fromEntries(ids.map((id) => [id, abs(document.getElementById(`voce-${id}`))])),
+        rowTops: Object.fromEntries(
+          ids.map((id) => [id, document.getElementById(`voce-${id}`)?.getBoundingClientRect().top ?? NaN]),
+        ),
+        boxBottom: box ? box.getBoundingClientRect().bottom : NaN,
+        boxHeight: box ? box.getBoundingClientRect().height : NaN,
+      };
+    },
+    { ids, boxId },
+  );
+}
+
+for (const js of [true, false]) {
+  for (const deep of [false, true]) {
+    test(`REV-41 at 320 px ${js ? "with" : "without"} JavaScript, ${deep ? "a deep row with the longest alert (limit)" : "the first card with a status"}: the row starts below the outcome box and the cards above do not move`, async ({
+      browser,
+      baseURL,
+      ip,
+    }) => {
+      const f = await family();
+      const ids: string[] = [];
+      for (let n = 1; n <= 14; n += 1) {
+        ids.push(await addGiftItem(f.w, { name: `Regalo ${String(n).padStart(2, "0")} finto`, amountCents: 5_000 + n }));
+      }
+      // deep case: 4 chosen when the page opens, the 5th from "another tab" after it: the click on the 12th
+      // is then refused by the server with the longest text (the page still shows the button enabled)
+      // (items 1-4 are the ones chosen, so the order of the page never changes, with or without JS)
+      if (deep) for (const id of ids.slice(0, 4)) expect(await giftChoose(f.link, id)).toBe("reserved");
+      const target = deep ? 11 : 0;
+      const name = `Regalo ${String(target + 1).padStart(2, "0")} finto`;
+      const a = await guest(browser, baseURL!, ip, { javaScript: js, width: 320 });
+      await a.goto(f.link.path);
+      if (js) await hydrated(a);
+      const boxId = deep ? "gift-alert" : "gift-status";
+      // the cards that must not move: the first one; on the deep row the five above the card that the
+      // "other tab" choice makes taller (the 5th) and that card's own top
+      const above = deep ? ids.slice(0, 5) : ids.slice(0, 1);
+      const watched = [...above, ids[target]!];
+      const before = await geometry(a, watched, boxId);
+      if (deep) expect(await giftChoose(f.link, ids[4]!)).toBe("reserved");
+      await cmd(a, "Lo regalo io", name).click();
+      if (deep && !js) await a.waitForURL(/esito=limite/);
+      if (!deep && !js) await a.waitForURL(/esito=preso/);
+      const box = deep ? alertLine(a) : status(a);
+      await expect(box).toContainText(
+        deep ? "Puoi prenotare al massimo 5 regali. Togline uno per sceglierne un altro." : "Fatto: lo regali tu.",
+      );
+      const id = ids[target]!;
+      // the browser may still be scrolling to the row (focus, or the #voce- target): wait for it to rest
+      let last = -1;
+      await expect
+        .poll(async () => {
+          const g = await geometry(a, watched, boxId);
+          const stable = g.rowTops[id] === last;
+          last = g.rowTops[id]!;
+          return stable;
+        })
+        .toBe(true);
+      const after = await geometry(a, watched, boxId);
+      const detail = JSON.stringify({ before, after });
+      expect(after.rowTops[id]!, `row top >= box bottom: ${detail}`).toBeGreaterThanOrEqual(after.boxBottom);
+      expect(after.boxHeight, `the outer box floats: ${detail}`).toBeGreaterThan(0);
+      for (const other of above) {
+        expect(after.rows[other], `card ${other} did not move: ${detail}`).toBe(before.rows[other]);
+      }
+      expect(await noScroll(a)).toBeLessThanOrEqual(0);
+    });
+  }
+}
