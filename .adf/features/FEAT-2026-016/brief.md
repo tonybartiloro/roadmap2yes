@@ -66,20 +66,20 @@ Oggi la lista nozze la vede solo la coppia (FEAT-2026-009, D1) e i doppioni si e
 ARC-1…ARC-13 accettate; DES-1…DES-18 accettate tranne l'anteprima di DES-14, rimandata (D4). Dettagli in `reviews/f1-architect.md` e `reviews/f1-designer.md` → "Risposte F1"; le domande ARC-2, ARC-12 e QD-A…QD-F sono confluite in D4, D7-D11.
 
 ## Decisions
-Proposte del product owner, da confermare dallo sviluppatore al Gate A.
+Confermate dallo sviluppatore il 2026-12-19 ("Si confermo tutte").
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Gli invitati vedono il prezzo indicativo dei Regali? | **proposta:** sì ("circa € 120"), aiuta a scegliere secondo il budget; "mai gli importi" della roadmap = mai obiettivi, raccolto e importi dei ricevuti. | — |
-| D2 | Quote | **proposta:** "Partecipo alla quota" senza importo, più gruppi sulla stessa Quota, nessun numero o nome visibile agli invitati; l'importo lo concordano con gli sposi (testo di AC4). | — |
-| D3 | Promesso della coppia e prenotazione | **proposta:** due cose distinte; il Promesso a mano rende la voce "Già preso"; promesso, prenotato e ricevuto indistinguibili per gli invitati. | — |
-| D4 | Quando la lista è visibile | **proposta:** interruttore della coppia, spento all'inizio, con conferma all'accensione; visibile anche dopo la scadenza delle risposte e a chi ha risposto No, finché il link funziona. Anteprima "Come la vede un invitato" in un seguito. | — |
-| D5 | Limite per destinatario | **proposta:** 5 Regali prenotati, Quote senza limite; "Hai scelto N regali su 5". | — |
-| D6 | Note delle voci | **proposta:** restano private (scritte come tali); nessun campo "per gli invitati" ora. | — |
-| D7 | Prenotazione tolta dalla coppia | **proposta:** nessun avviso al gruppo; conferma che lo ricorda ("diglielo tu") e poi Annulla. | — |
-| D8 | Conferma su "Lo regalo io" | **proposta:** nessuna; "Non lo regalo più" sempre visibile fa da annullo. | — |
-| D9 | Posizione e uso senza JavaScript | **proposta:** lista dopo il modulo delle risposte, link "Vai alla lista nozze" in alto; senza JavaScript una scelta ricarica la pagina e le risposte non ancora inviate si perdono, con una riga che avvisa. | — |
-| D10 | Limite di tentativi | **proposta:** contatore separato per la lista (20 azioni per link in 15 minuti, come le risposte); il blocco tocca solo la lista. | — |
-| D11 | Aspetto della lista per l'invitato | **proposta:** ordine fisso durante la visita, "Già presi" ripiegati in fondo, esiti scritti nella sezione e non a comparsa. | — |
+| D1 | Gli invitati vedono il prezzo indicativo dei Regali? | **confermata:** sì ("circa € 120"), aiuta a scegliere secondo il budget; "mai gli importi" della roadmap = mai obiettivi, raccolto e importi dei ricevuti. | 2026-12-19 |
+| D2 | Quote | **confermata:** "Partecipo alla quota" senza importo, più gruppi sulla stessa Quota, nessun numero o nome visibile agli invitati; l'importo lo concordano con gli sposi (testo di AC4). | 2026-12-19 |
+| D3 | Promesso della coppia e prenotazione | **confermata:** due cose distinte; il Promesso a mano rende la voce "Già preso"; promesso, prenotato e ricevuto indistinguibili per gli invitati. | 2026-12-19 |
+| D4 | Quando la lista è visibile | **confermata:** interruttore della coppia, spento all'inizio, con conferma all'accensione; visibile anche dopo la scadenza delle risposte e a chi ha risposto No, finché il link funziona. Anteprima "Come la vede un invitato" in un seguito. | 2026-12-19 |
+| D5 | Limite per destinatario | **confermata:** 5 Regali prenotati, Quote senza limite; "Hai scelto N regali su 5". | 2026-12-19 |
+| D6 | Note delle voci | **confermata:** restano private (scritte come tali); nessun campo "per gli invitati" ora. | 2026-12-19 |
+| D7 | Prenotazione tolta dalla coppia | **confermata:** nessun avviso al gruppo; conferma che lo ricorda ("diglielo tu") e poi Annulla. | 2026-12-19 |
+| D8 | Conferma su "Lo regalo io" | **confermata:** nessuna; "Non lo regalo più" sempre visibile fa da annullo. | 2026-12-19 |
+| D9 | Posizione e uso senza JavaScript | **confermata:** lista dopo il modulo delle risposte, link "Vai alla lista nozze" in alto; senza JavaScript una scelta ricarica la pagina e le risposte non ancora inviate si perdono, con una riga che avvisa. | 2026-12-19 |
+| D10 | Limite di tentativi | **confermata:** contatore separato per la lista (20 azioni per link in 15 minuti, come le risposte); il blocco tocca solo la lista. | 2026-12-19 |
+| D11 | Aspetto della lista per l'invitato | **confermata:** ordine fisso durante la visita, "Già presi" ripiegati in fondo, esiti scritti nella sezione e non a comparsa. | 2026-12-19 |
 
 ## Open questions
-- question-for-developer Q1-Q11 = conferma di D1-D11 (proposte applicate sopra).
+- Nessuna: Q1-Q11 confermate il 2026-12-19 (D1-D11).
