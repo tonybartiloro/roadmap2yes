@@ -28,8 +28,9 @@
    - `price_cents` c'è solo per i Regali, mai per le Quote (obiettivo).
    - `state` è calcolato per il destinatario del link: Regalo `mine | taken | available`, Quota `joined | open`.
    - `id` è l'uuid casuale della voce, che non rivela nulla.
-3. **Scrittura pubblica: una RPC, `rsvp_gift_choose(token_hash, ip_key, item_id, op, now)`**, con lo stesso modello di ADR-0003 (DEFINER, solo `service_role`, `p_now` dal server, risposta neutra per ogni link che non funziona).
+3. **Scrittura pubblica: una RPC, `rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text, p_kind text, p_now timestamptz default null)`**, con lo stesso modello di ADR-0003 (DEFINER, solo `service_role`, `p_now` dal server, risposta neutra per ogni link che non funziona).
    - L'operazione è esplicita (`reserve` | `cancel`), mai un'inversione, quindi è idempotente: un POST ripetuto non cambia l'esito.
+   - `p_kind` è il tipo che la pagina ha mostrato (`item` | `fund`). Se non coincide con il tipo attuale della voce, la RPC non scrive nulla e risponde `gone`: una pagina vecchia non deve mai trasformare "Lo regalo io" in una partecipazione a una Quota (AC6).
    - La voce deve essere del matrimonio del link; altrimenti risponde `gone`, come per una voce eliminata.
    - La risposta contiene lo stesso blocco `gifts`.
    - Il wrapper resta in `public-rpc.ts`: nessun sesto ambito di `admin.ts`.
@@ -43,7 +44,7 @@
    - Nuova guardia sul promesso: `item_reserved` se c'è una prenotazione. La guardia sul tipo si estende alle scelte (`kind_locked`).
    - Rete di sicurezza: indice unico parziale `(item_id) where kind = 'item'` e FK composta `(item_id, wedding_id, kind)`.
    - Le scelte non cambiano la `version` della voce.
-   - **Regole in un solo posto** (commit 1f5afb0): `private.gift_item_taken(item)` (promesso, ricevuto vivo o prenotato), `private.gift_live_choices(wedding, group, guest)` (Regali vivi del destinatario) e `private.gift_limit()` (la costante 5, come `rsvp_limits()`). Le usano la pagina (`rsvp_gifts_json`), la scrittura (`rsvp_gift_choose`) e il ripristino della coppia; nessuno le può eseguire direttamente (`execute` revocato a tutti i ruoli API).
+   - **Regole in un solo posto:** `private.gift_item_taken(item)` (promesso, ricevuto vivo o prenotato), `private.gift_live_choices(wedding, group, guest)` (Regali vivi del destinatario) e `private.gift_limit()` (la costante 5, come `rsvp_limits()`). Le usano la pagina (`rsvp_gifts_json`), la scrittura (`rsvp_gift_choose`) e il ripristino della coppia; nessuno le può eseguire direttamente (`execute` revocato a tutti i ruoli API).
 6. **Limiti.**
    - Le azioni sulla lista hanno un contatore per link separato da quello delle risposte (chiave `digest('gifts:' ‖ link_id)` in `private.rsvp_attempts`, stessi numeri di `rsvp_limits()`), così un blocco della lista non blocca le risposte.
    - I link non validi contano sulla chiave IP, come oggi.
