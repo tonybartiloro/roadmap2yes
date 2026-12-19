@@ -178,10 +178,11 @@ Contratti (tutte `search_path = pg_catalog, pg_temp`; errori di business `P0001`
 | P6 | Prezzo verso gli invitati solo per i Regali con `amount_cents > 0` | architect | 2026-12-19 |
 | P7 | `gifts` sempre presente in `{ok:true}` (`null` se spenta o vuota); neutro invariato `{ok:false}` | architect (QA-2) | 2026-12-19 |
 | P8 | La lista ignora la scadenza delle risposte: conta solo il link funzionante (D4) | architect (PO-1) | 2026-12-19 |
+| P9 | Residuo del link inoltrato accettato (ADR-0008 accepted); oltre il limite il conteggio dice "Hai scelto N regali (massimo 5)" (PO-5, PO-6) | sviluppatore (Gate B) | 2026-12-19 |
 
 ## Change log
 | Date | Change | Why | Approved by |
 |---|---|---|---|
-| 2026-12-19 | Risposte F2: 22 obiezioni accettate (QA-1..9, PO-1..6, DES-20..26), nessuna respinta. P7, P8; esiti da `design.md` §1; riga di stato sticky, sezione montata, `details open`, `noscript`, `data-hydrated`; lato coppia N = 0, Quota eliminata, 3 errori di ripristino, "Da chi" vuoto senza nome; oracolo del catalogo a QA (nuovo T8a in S1, T8 → T8b); test: scadenza/No/pagina chiusa, nuovo link, gare con dati nuovi, richieste solo dello stesso sito, 12 temi una volta in F4; residuo del link inoltrato portato fra i Critical points come decisione dello sviluppatore | review F2 di QA, product-owner, designer | in attesa del Gate B |
+| 2026-12-19 | Risposte F2: 22 obiezioni accettate (QA-1..9, PO-1..6, DES-20..26), nessuna respinta. P7, P8; esiti da `design.md` §1; riga di stato sticky, sezione montata, `details open`, `noscript`, `data-hydrated`; lato coppia N = 0, Quota eliminata, 3 errori di ripristino, "Da chi" vuoto senza nome; oracolo del catalogo a QA (nuovo T8a in S1, T8 → T8b); test: scadenza/No/pagina chiusa, nuovo link, gare con dati nuovi, richieste solo dello stesso sito, 12 temi una volta in F4; residuo del link inoltrato portato fra i Critical points come decisione dello sviluppatore | review F2 di QA, product-owner, designer | sviluppatore, Gate B 2026-12-19 |
 
 ## Outcome

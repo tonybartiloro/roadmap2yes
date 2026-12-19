@@ -3,7 +3,7 @@ id: FEAT-2026-016
 title: "Lista nozze sulla pagina degli invitati (Lo regalo io)"
 type: feature
 size: L
-phase: F2
+phase: F3
 branch: feature/FEAT-2026-016-lista-nozze-invitati
 ticket: ""
 roadmap: R-15
@@ -11,7 +11,7 @@ created: 2026-12-19
 updated: 2026-12-19
 gates:
   a_requirements: "approved 2026-12-19 via roadmap R-15"
-  b_plan: pending
+  b_plan: "approved 2026-12-19 by tonybartiloro"
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:
   staging: pending           # pending | deployed <date> | not-applicable

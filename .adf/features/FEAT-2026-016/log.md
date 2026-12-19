@@ -21,3 +21,6 @@
 - Piano dell'architetto (plan.md) e ADR-0008 proposed.
 - QA (reviews/f2-qa.md): 2 blocking, 4 should, 3 note; PO (f2-product-owner.md): 1 should, 5 note; designer (f2-designer.md, design.md finale): 5 should, 2 note → tutte accettate dall'architetto (DES-22 con adattamento: l'ancora non arriva al server). Nuovo T8a (QA scrive la matrice di catalogo), gifts sempre presente in rsvp_page (P7), la lista ignora la scadenza (P8).
 - Domande per lo sviluppatore al Gate B: rischio del link inoltrato (PO-5), testo oltre 5 regali (PO-6).
+
+## Gate B — 2026-12-19
+- Lo sviluppatore approva l'architettura ("Sì, approvo"), con il residuo del link inoltrato (ADR-0008 accepted) e il testo oltre il limite "Hai scelto N regali (massimo 5)" (P9). Copre commit, push del branch e PR (repo pubblico); il merge su main resta al Gate C. Aggiornamenti senza pause. Avvio F3, S1: T1 ∥ T8a.

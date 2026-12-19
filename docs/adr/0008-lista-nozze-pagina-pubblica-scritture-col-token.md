@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed (in attesa del Gate B) | 2026-12-19 | architect (proposta); sviluppatore (Gate B, anche per il residuo del link inoltrato) | FEAT-2026-016 (`.adf/features/FEAT-2026-016/plan.md`) | — (estende ADR-0003; sostituisce la parte "nessun dato della lista arriva alla pagina pubblica" di AC14 di FEAT-2026-009) |
+| accepted | 2026-12-19 | architect (proposta); sviluppatore (Gate B, anche per il residuo del link inoltrato) | FEAT-2026-016 (`.adf/features/FEAT-2026-016/plan.md`) | — (estende ADR-0003; sostituisce la parte "nessun dato della lista arriva alla pagina pubblica" di AC14 di FEAT-2026-009) |
 
 ## Context
 - **R-15:** chi ha il link personale di R-04 vede la lista nozze e dice "Lo regalo io" (Regali) o "Partecipo alla quota" (Quote), senza login. Gli altri invitati vedono "Già preso" senza sapere da chi; la coppia vede chi ha scelto cosa e può togliere una scelta.
@@ -78,7 +78,7 @@
 - **Negative:**
   - la superficie pubblica passa da 3 a 4 RPC e legge dati dell'area `gifts`;
   - tre funzioni ridefinite (`rsvp_page`, `gift_items_guard_kind`, `undo_guest_import`) da tenere allineate ai corpi precedenti;
-  - **residuo proposto, da accettare dallo sviluppatore al Gate B:** chiunque abbia un link, anche inoltrato, può prenotare fino a 5 Regali a nome del destinatario (20 azioni ogni 15 minuti), come già oggi può rispondere per lui (R-04). La coppia lo vede in "Prenotato da" e può togliere la scelta o revocare il link; il gruppo non riceve avvisi (D7).
+  - **residuo accettato dallo sviluppatore al Gate B (2026-12-19):** chiunque abbia un link, anche inoltrato, può prenotare fino a 5 Regali a nome del destinatario (20 azioni ogni 15 minuti), come già oggi può rispondere per lui (R-04). La coppia lo vede in "Prenotato da" e può togliere la scelta o revocare il link; il gruppo non riceve avvisi (D7).
 - **Più difficile:**
   - ogni nuova chiave verso la pagina pubblica, o ogni nuova scrittura di un invitato, richiede di aggiornare questo ADR, il test sull'insieme delle chiavi e la ricostruzione in `public-rpc.ts`;
   - una nuova regola di stato richiede di cambiare insieme `rsvp_gifts_json` e `rsvp_gift_choose`.

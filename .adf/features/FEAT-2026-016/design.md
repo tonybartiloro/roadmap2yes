@@ -45,7 +45,7 @@ Banner di chiusura (solo pagina chiusa; con `refused` resta il primo) → intest
 └───────────────────────────────────┘
 ```
 
-Intro della sezione: "Le tue scelte le vedono solo {A} e {B}, non gli altri invitati. Valgono per chiunque abbia questo link." Pagina chiusa: prima riga "Le risposte si sono chiuse, ma puoi ancora scegliere un regalo." La riga "Hai scelto N regali su 5" compare se N > 0 ("Hai scelto 1 regalo su 5"; le Quote non contano).
+Intro della sezione: "Le tue scelte le vedono solo {A} e {B}, non gli altri invitati. Valgono per chiunque abbia questo link." Pagina chiusa: prima riga "Le risposte si sono chiuse, ma puoi ancora scegliere un regalo." La riga "Hai scelto N regali su 5" compare se N > 0 ("Hai scelto 1 regalo su 5"; oltre 5, "Hai scelto N regali (massimo 5)", decisione P9 del Gate B; le Quote non contano).
 
 Riga no-JS: dentro `<noscript>` (visibile solo senza JavaScript, nessun rumore con JS) e solo quando il modulo risposte è presente e modificabile: "Hai risposte non salvate? Salvale prima: scegliere un regalo ricarica la pagina."
 
