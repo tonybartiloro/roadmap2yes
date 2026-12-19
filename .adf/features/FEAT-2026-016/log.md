@@ -35,3 +35,5 @@
 - T2 bc1c4f3 + fbbaa55 (GIFT_IDLE fuori dal file "use server"); T3 37ca1ab; T4 388b951; T5 68fff96.
 - Deviazioni accettate dal coordinatore: T4 tocca `RsvpClosed.tsx` (props `topLink`/`after`, due righe) per tenere il banner primo; T5 non passa le prenotazioni a ItemsPanel (file di T6): `GiftsScreen.tsx` passa a T6 per quel collegamento.
 - Avvio review S2: codice + sicurezza (azione pubblica).
+- Fix review: REV-8 8edf4a1 (/regali degrada senza interruttore), REV-9..12 97950c4 (test d'ordine vero, guardie, GIFT_IDLE, sezione non rimontata alla chiusura; `RsvpClosed.tsx` prop `bare`), REV-13 decee84 (commit del coordinatore: il primo era stato spazzato e annullato da un commit parallelo), SEC-12 cfce4f1.
+- code-2 approvata al round 2, security-2 approvata (SEC-3 chiusa). Unit 488 rsvp+gifts; adf verify S2 pass (content d2ba2de385d7). Lezione: sviluppatori in parallelo devono fare git add solo dei propri file. Avvio S3: T6 ∥ T7.
