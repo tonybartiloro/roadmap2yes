@@ -130,11 +130,11 @@ export function ImportSheet({
     const result = await undoGuestImportAction({ batchId });
     if (result.ok) {
       const { guests, skipped } = result.data;
-      // Who already answered or has a link stays (DES-28): say so, or the count looks wrong.
+      // Who already answered, has a link or made a gift choice stays (DES-28, AC11): say so, or the count looks wrong.
       if (skipped > 0) {
         const verb = skipped === 1 ? "ha" : "hanno";
         toast(
-          `Ho annullato ${plural(guests, "persona", "persone")}; ${skipped === 1 ? "1 resta" : `${skipped} restano`} perché ${verb} già risposto o ${verb} un link.`,
+          `Ho annullato ${plural(guests, "persona", "persone")}; ${skipped === 1 ? "1 resta" : `${skipped} restano`} perché ${verb} già risposto, ${verb} un link o ${verb} scelto un regalo.`,
         );
       } else {
         toast(`Importazione annullata: ${plural(guests, "persona rimossa", "persone rimosse")}.`);

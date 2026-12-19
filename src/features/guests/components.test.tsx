@@ -1403,7 +1403,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Annulla importazione" }));
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
-        "Ho annullato 1 persona; 2 restano perché hanno già risposto o hanno un link.",
+        "Ho annullato 1 persona; 2 restano perché hanno già risposto, hanno un link o hanno scelto un regalo.",
       ),
     );
   });

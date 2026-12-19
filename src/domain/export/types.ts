@@ -157,6 +157,22 @@ export interface ExportGiftItem {
   readonly deletedAt: string | null;
 }
 
+/** A guest's choice on the gift list: a Regalo ("reservation") or a Quota ("participation"). */
+export interface ExportGiftReservation {
+  readonly id: string;
+  readonly itemId: string;
+  readonly type: "reservation" | "participation";
+  /** The recipient, as in Invitati: a group XOR a person. */
+  readonly groupId: string | null;
+  readonly guestId: string | null;
+  readonly createdAt: string;
+}
+
+/** The switch "Mostra la lista agli invitati". */
+export interface ExportGiftSettings {
+  readonly visibleToGuests: boolean;
+}
+
 /** An estimated vendor cost as the export carries it (deleted ones included, marked). No totals. */
 export interface ExportOtherCost {
   readonly id: string;
@@ -214,6 +230,10 @@ export interface ExportInput {
   /** Empty or absent when the gifts tables do not exist yet (or `gifts/read` is denied). */
   readonly giftItems?: readonly ExportGiftItem[];
   readonly giftsReceived?: readonly ExportGiftReceived[];
+  /** Empty or absent below the gift-reservations migration. */
+  readonly giftReservations?: readonly ExportGiftReservation[];
+  /** Absent below the migration: exported as `false`. */
+  readonly giftSettings?: ExportGiftSettings;
   /** Empty or absent when the `other_costs` table does not exist yet. */
   readonly otherCosts?: readonly ExportOtherCost[];
   /** Empty or absent when the `other_cost_operators` table does not exist yet. */
