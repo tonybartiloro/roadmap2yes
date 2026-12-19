@@ -7,3 +7,9 @@
 - Housekeeping: FEAT-2026-015 chiusa (done, R-14 done, Outcome compilato; portati qui i commit 9ac1f30 e adc3e6c rimasti sul suo branch).
 - Size: L (la roadmap diceva M) — scritture da una pagina pubblica senza login (token del link), dati di terzi, concorrenza tra prenotazioni, abusi; come R-04, il rischio decide la taglia.
 - Team: product-owner, architect, designer, developer, qa-engineer, reviewer (+ round di sicurezza), technical-writer, release-manager.
+
+## F1 round 1 — 2026-12-19
+- Brief del product-owner: 14 AC, BR1-BR10, D1-D11 proposte.
+- Architetto (reviews/f1-architect.md): 0 blocking, 6 should, 7 note → tutte accettate (limite di tentativi separato, scelte idempotenti, gare con le azioni della coppia, ADR in F2, "Annulla importazione" protegge chi ha scelte).
+- Designer (reviews/f1-designer.md, design.md bozza): 3 blocking, 13 should, 2 note → 17 accettate; DES-14 in parte (anteprima "come la vede un invitato" rimandata a un seguito).
+- Domande per lo sviluppatore: 11, con le risposte proposte già nel brief (D1-D11). Stop dei requisiti (voce di roadmap: Gate A via roadmap dopo le risposte).
