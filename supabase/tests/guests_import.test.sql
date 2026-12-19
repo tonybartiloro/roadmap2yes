@@ -1,7 +1,7 @@
 -- FEAT-2026-003 / T12: import_guests and undo_guest_import (AC19, AC20, P3, P4, ADR-0002). All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(84);
+select plan(87);
 
 select * from tests.make_wedding('gi1') \gset w1_
 select * from tests.make_wedding('gi2') \gset w2_
@@ -185,7 +185,8 @@ select public.import_guests('[
 insert into public.gift_items (id, wedding_id, kind, name) values
   ('e2000000-0000-4000-8000-000000000001', :'w1_wedding'::uuid, 'item', 'Frullatore'),
   ('e2000000-0000-4000-8000-000000000002', :'w1_wedding'::uuid, 'item', 'Lampada'),
-  ('e2000000-0000-4000-8000-000000000003', :'w1_wedding'::uuid, 'item', 'Vaso');
+  ('e2000000-0000-4000-8000-000000000003', :'w1_wedding'::uuid, 'item', 'Vaso'),
+  ('e2000000-0000-4000-8000-000000000004', :'w1_wedding'::uuid, 'item', 'Tappeto');
 insert into public.gift_reservations (wedding_id, item_id, kind, group_id)
   select :'w1_wedding'::uuid, 'e2000000-0000-4000-8000-000000000001', 'item', g.id from public.guest_groups g where g.name = 'Gruppo Tito';
 insert into public.gift_reservations (wedding_id, item_id, kind, guest_id)
@@ -204,6 +205,19 @@ select is((:'gru_u'::jsonb ->> 'groups')::int, 0, 'AC11: the group of the reserv
 select is((select count(*)::int from public.guests where first_name in ('Tito', 'Jolanda', 'Solo') or (first_name = 'Mario' and last_name = 'Verdi')), 4, 'AC11: a member of a group with a choice stays (group link never shared), and so do the people with their own choice');
 select is((select count(*)::int from public.gift_reservations where item_id::text like 'e2000000%'), 3, 'AC11: the choices are all still there');
 select is((select count(*)::int from public.guests where first_name = 'Libero'), 0, 'AC11: ...and the untouched person of the same batch is gone');
+-- an empty batch group that holds a choice
+select tests.login(:'w1_founder'::uuid);
+select public.import_guests('[{"first_name":"Temp","group":"Gruppo Vuoto"}]') as r \gset ge_
+:su
+delete from public.guests where first_name = 'Temp' and wedding_id = :'w1_wedding'::uuid;
+insert into public.gift_reservations (wedding_id, item_id, kind, group_id)
+  select :'w1_wedding'::uuid, 'e2000000-0000-4000-8000-000000000004', 'item', g.id from public.guest_groups g where g.name = 'Gruppo Vuoto';
+select tests.login(:'w1_founder'::uuid);
+select public.undo_guest_import((:'ge_r'::jsonb ->> 'batch_id')::uuid) as u \gset geu_
+:su
+select is((:'geu_u'::jsonb ->> 'groups')::int, 0, 'AC11: an empty batch group that holds a choice is not deleted');
+select is((:'geu_u'::jsonb ->> 'skipped')::int, 1, 'AC11: ...and counts as skipped');
+select is((select count(*)::int from public.gift_reservations r join public.guest_groups g on g.id = r.group_id where g.name = 'Gruppo Vuoto'), 1, 'AC11: ...with its choice');
 
 -- ===== Atomic, limits (AC19) ======================================================================
 select tests.login(:'w1_founder'::uuid);

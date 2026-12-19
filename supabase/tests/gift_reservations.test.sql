@@ -4,7 +4,7 @@
 -- (AC1, AC9, AC10), grants. The QA matrix is qa_gift_reservations_security. All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(206);
+select plan(209);
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('gr-' || p, 'sha256') $$;
 create function pg_temp.ik(p text) returns bytea language sql as $$ select extensions.digest('gr-ip-' || p, 'sha256') $$;
@@ -80,6 +80,12 @@ insert into public.gift_items (id, wedding_id, kind, name, url, amount_cents, no
   ('e7000000-0000-4000-8000-000000000011', :'w1_wedding'::uuid, 'fund', 'Cena', null, 100000, null, false, null),
   ('e7000000-0000-4000-8000-000000000012', :'w1_wedding'::uuid, 'fund', 'Lune', null, 100000, null, false, null),
   ('e7000000-0000-4000-8000-000000000013', :'w1_wedding'::uuid, 'item', 'L13', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000014', :'w1_wedding'::uuid, 'item', 'M14', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000015', :'w1_wedding'::uuid, 'item', 'M15', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000016', :'w1_wedding'::uuid, 'item', 'M16', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000017', :'w1_wedding'::uuid, 'item', 'M17', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000018', :'w1_wedding'::uuid, 'item', 'M18', null, null, null, false, null),
+  ('e7000000-0000-4000-8000-000000000019', :'w1_wedding'::uuid, 'item', 'M19', null, null, null, false, null),
   ('e7000000-0000-4000-8000-000000000020', :'w1_wedding'::uuid, 'item', 'Vecchio', null, 1, null, false, null),
   ('e7000000-0000-4000-8000-000000000030', :'w2_wedding'::uuid, 'item', 'Altrui', null, 100, null, false, null);
 update public.gift_items set deleted_at = now() where id = 'e7000000-0000-4000-8000-000000000020';
@@ -332,6 +338,14 @@ select lives_ok(format($$select public.gift_reservation_restore(%L, null, %L)$$,
 select is((select count(*)::int from public.gift_reservations where guest_id = :'uLia'::uuid and kind = 'item'), 6, 'BR7: the recipient holds 6');
 select is(public.rsvp_page(pg_temp.h('lia'), null) -> 'gifts' ->> 'limit_reached', 'true', 'BR7: limit_reached with more than 5');
 select is(pg_temp.oc('lia', :'i06'::uuid, 'reserve'), 'limit', 'BR7: and a new one is refused');
+
+-- A deleted item stops counting toward the limit (BR7)
+select pg_temp.hits_reset();
+select is((select count(*)::int from generate_series(14, 18) n, lateral (select pg_temp.oc('gh', ('e7000000-0000-4000-8000-0000000000' || n)::uuid, case when n > 0 then 'reserve' end) o) x where x.o = 'reserved'), 5, 'BR7: gh reserves five Regali');
+select is(pg_temp.oc('gh', :'i0d'::uuid, 'reserve'), 'limit', 'BR7: the 6th is refused');
+update public.gift_items set deleted_at = now() where id = 'e7000000-0000-4000-8000-000000000014';
+select is(pg_temp.oc('gh', :'i0d'::uuid, 'reserve'), 'reserved', 'BR7: a deleted item no longer counts: the 6th is saved');
+delete from public.gift_reservations where group_id = 'f7000000-0000-4000-8000-000000000003';
 
 -- ===== Rate limit of the list (D10, AC7) ===========================================================
 select pg_temp.hits_reset();

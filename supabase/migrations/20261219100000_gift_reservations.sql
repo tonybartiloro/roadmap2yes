@@ -63,6 +63,8 @@ create unique index gift_reservations_item_guest on public.gift_reservations (it
 create index gift_reservations_group_idx on public.gift_reservations (group_id) where group_id is not null;
 create index gift_reservations_guest_idx on public.gift_reservations (guest_id) where guest_id is not null;
 create index gift_reservations_wedding_idx on public.gift_reservations (wedding_id);
+-- Plain index: the lookups by item alone (the partial unique ones cannot serve them).
+create index gift_reservations_item_idx on public.gift_reservations (item_id);
 
 create trigger gift_settings_set_audit_cols before insert on public.gift_settings
   for each row execute function private.set_audit_cols();
@@ -145,6 +147,40 @@ as $$
   select l.group_id, l.guest_id from public.rsvp_links l where l.id = p_link;
 $$;
 
+-- The rules, once (BR3, BR7, BR10). A Regalo is "taken" when promised, received alive or reserved (by anybody:
+-- callers check "mine" first). The limit of Regali per recipient is a constant, like rsvp_limits().
+create function private.gift_limit()
+returns integer
+language sql
+immutable
+set search_path = pg_catalog, pg_temp
+as $$ select 5; $$;
+
+create function private.gift_item_taken(p_item uuid)
+returns boolean
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select exists (select 1 from public.gift_items i where i.id = p_item and i.promised)
+      or exists (select 1 from public.gifts_received g where g.item_id = p_item and g.deleted_at is null)
+      or exists (select 1 from public.gift_reservations r where r.item_id = p_item);
+$$;
+
+-- Live Regali (of live items) a recipient holds.
+create function private.gift_live_choices(p_wedding uuid, p_group uuid, p_guest uuid)
+returns integer
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select count(*)::integer
+  from public.gift_reservations r
+  join public.gift_items i on i.id = r.item_id and i.wedding_id = r.wedding_id
+  where r.wedding_id = p_wedding and r.kind = 'item' and i.deleted_at is null
+    and (r.group_id = p_group or r.guest_id = p_guest);
+$$;
+
 -- The `gifts` block of the page, and of the choose answer: nothing but these keys (AC12).
 -- null = switch off, or no live item. Regalo state: mine (own choice, even if received, BR3) | taken (promised,
 -- received alive or reserved by others: one and the same, D3) | available. Quota: joined | open.
@@ -173,9 +209,7 @@ begin
         when i.kind = 'item' then
           case when exists (select 1 from public.gift_reservations r
                             where r.item_id = i.id and (r.group_id = v_group or r.guest_id = v_guest)) then 'mine'
-               when i.promised
-                    or exists (select 1 from public.gifts_received g where g.item_id = i.id and g.deleted_at is null)
-                    or exists (select 1 from public.gift_reservations r where r.item_id = i.id) then 'taken'
+               when private.gift_item_taken(i.id) then 'taken'
                else 'available' end
         else
           case when exists (select 1 from public.gift_reservations r
@@ -189,12 +223,8 @@ begin
     return null;
   end if;
 
-  select count(*) into v_n
-  from public.gift_reservations r
-  join public.gift_items i on i.id = r.item_id and i.wedding_id = r.wedding_id
-  where r.wedding_id = p_wedding and r.kind = 'item' and i.deleted_at is null
-    and (r.group_id = v_group or r.guest_id = v_guest);
-  return jsonb_build_object('limit_reached', v_n >= 5, 'items', v_items);
+  v_n := private.gift_live_choices(p_wedding, v_group, v_guest);
+  return jsonb_build_object('limit_reached', v_n >= private.gift_limit(), 'items', v_items);
 end;
 $$;
 
@@ -322,24 +352,21 @@ begin
   elsif exists (select 1 from public.gift_reservations r
                 where r.item_id = v_item.id and (r.group_id = v_target.group_id or r.guest_id = v_target.guest_id)) then
     v_outcome := case when v_item.kind = 'item' then 'already_mine' else 'already_joined' end;
-  elsif v_item.kind = 'item'
-        and (v_item.promised
-             or exists (select 1 from public.gifts_received g where g.item_id = v_item.id and g.deleted_at is null)
-             or exists (select 1 from public.gift_reservations r where r.item_id = v_item.id)) then
+  elsif v_item.kind = 'item' and private.gift_item_taken(v_item.id) then
     v_outcome := 'taken';
   elsif v_item.kind = 'item'
-        and (select count(*) from public.gift_reservations r
-             join public.gift_items i on i.id = r.item_id and i.wedding_id = r.wedding_id
-             where r.wedding_id = v_link.wedding_id and r.kind = 'item' and i.deleted_at is null
-               and (r.group_id = v_target.group_id or r.guest_id = v_target.guest_id)) >= 5 then
+        and private.gift_live_choices(v_link.wedding_id, v_target.group_id, v_target.guest_id) >= private.gift_limit() then
     v_outcome := 'limit';
   else
     begin
       insert into public.gift_reservations (wedding_id, item_id, kind, group_id, guest_id)
       values (v_link.wedding_id, v_item.id, v_item.kind, v_target.group_id, v_target.guest_id);
       v_outcome := case when v_item.kind = 'item' then 'reserved' else 'joined' end;
-    exception when unique_violation then
-      v_outcome := 'taken'; -- safety net: the unique index
+    exception
+      when unique_violation then
+        v_outcome := 'taken'; -- safety net: the unique index
+      when foreign_key_violation then
+        return jsonb_build_object('ok', false); -- the recipient is gone: like a dead link
     end;
   end if;
 
@@ -474,10 +501,7 @@ begin
   if found then
     return jsonb_build_object('id', v_id);
   end if;
-  if v_item.kind = 'item'
-     and (v_item.promised
-          or exists (select 1 from public.gifts_received g where g.item_id = v_item.id and g.deleted_at is null)
-          or exists (select 1 from public.gift_reservations r where r.item_id = v_item.id)) then
+  if v_item.kind = 'item' and private.gift_item_taken(v_item.id) then
     raise exception 'item_taken' using errcode = 'P0001';
   end if;
   begin
@@ -535,9 +559,16 @@ begin
   select (select count(*) from del), (select count(*) from cand where cand.protected)
   into v_guests, v_skipped;
 
+  -- A batch group left with no member but holding choices stays too, and counts as skipped.
+  v_skipped := v_skipped + (select count(*)::integer from public.guest_groups gg
+    where gg.wedding_id = v_wedding and gg.import_batch_id = p_batch_id
+      and not exists (select 1 from public.guests m where m.group_id = gg.id and m.wedding_id = gg.wedding_id)
+      and exists (select 1 from public.gift_reservations x where x.group_id = gg.id));
+
   delete from public.guest_groups gg
   where gg.wedding_id = v_wedding and gg.import_batch_id = p_batch_id
-    and not exists (select 1 from public.guests m where m.group_id = gg.id and m.wedding_id = gg.wedding_id);
+    and not exists (select 1 from public.guests m where m.group_id = gg.id and m.wedding_id = gg.wedding_id)
+    and not exists (select 1 from public.gift_reservations x where x.group_id = gg.id);
   get diagnostics v_groups = row_count;
 
   return jsonb_build_object('guests', v_guests, 'groups', v_groups, 'skipped', v_skipped);
@@ -550,6 +581,9 @@ $$;
 
 revoke all on function
   private.gift_items_guard_promised(),
+  private.gift_limit(),
+  private.gift_item_taken(uuid),
+  private.gift_live_choices(uuid, uuid, uuid),
   private.rsvp_link_target(uuid),
   private.rsvp_gifts_json(uuid, uuid),
   private.rsvp_hit_gifts(uuid),
