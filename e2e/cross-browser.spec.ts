@@ -13,10 +13,13 @@ import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
+  addGiftItem,
   addGuest,
   addGuestGroup,
   addLocation,
   addRsvpLink,
+  giftReservationsOf,
+  setGiftsVisible,
   chooseLocationOption,
   setEstimateNumber,
   addTask,
@@ -138,6 +141,68 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(0);
+});
+
+/**
+ * FEAT-2026-016 T8b (AC3, AC14), WebKit: the guests' gift list on the short path. Two tests, one link each:
+ * with JavaScript (the choice stays on the page, status line, focus on the row) and without (the item's
+ * own form posts and the 303 brings the page back to the row, the case of the in-app browsers).
+ */
+async function giftWorld() {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  const group = await addGuestGroup(w, "Famiglia Verdi");
+  await addGuest(w, { firstName: "Mario", lastName: "Verdi", groupId: group });
+  const link = await addRsvpLink(w, { groupId: group });
+  await setGiftsVisible(w, true);
+  const id = await addGiftItem(w, { name: "Frullatore finto", amountCents: 12_000 });
+  return { w, link, id };
+}
+
+test("RSVP gift list: with JavaScript a guest chooses a gift, the row says so and keeps the focus, no sideways scroll", async ({
+  page,
+}) => {
+  const { w, link } = await giftWorld();
+  await page.goto(link.path);
+  const section = page.getByTestId("gift-section");
+  await expect(section).toHaveAttribute("data-hydrated", "true");
+  await section.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
+  await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
+  await expect(section.getByRole("button", { name: "Non lo regalo più: Frullatore finto" })).toBeVisible();
+  await expect(section.locator("li[id^='voce-']").first()).toBeFocused();
+  expect((await giftReservationsOf(w)).length).toBe(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
+test("RSVP gift list: without JavaScript the form posts, the 303 comes back to the row with the outcome", async ({
+  browser,
+  baseURL,
+}) => {
+  const { w, link, id } = await giftWorld();
+  const context = await browser.newContext({
+    baseURL: baseURL!,
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+    locale: "it-IT",
+    timezoneId: "Europe/Rome",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(link.path);
+    await page.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
+    await page.waitForURL(/esito=preso/);
+    expect(new URL(page.url()).hash).toBe(`#voce-${id}`);
+    await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
+    expect((await giftReservationsOf(w)).length).toBe(1);
+    await page.reload(); // the permalink: a reload never re-sends the POST
+    await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
+    expect((await giftReservationsOf(w)).length).toBe(1);
+  } finally {
+    await context.close();
+  }
 });
 
 test("RSVP: the link sheet of Invitati opens and loads the link without errors", async ({

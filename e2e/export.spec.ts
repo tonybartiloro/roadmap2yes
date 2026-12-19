@@ -10,7 +10,7 @@
  */
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { addGiftItem, addGiftReceived, deleteGiftItem, addGuest, addGuestGroup, addGuestTable, addLocation, addTask, romeDate, seedWedding } from "./support/seed";
+import { addGiftItem, addGiftReceived, addRsvpLink, deleteGiftItem, addGuest, addGuestGroup, addGuestTable, addLocation, addTask, giftChoose, romeDate, seedWedding, setGiftsVisible } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -242,4 +242,59 @@ test("gifts: five files; JSON with exact keys and the deleted marked; 'Regali (C
   expect(byName("Servizio di piatti finto")).toMatchObject({ kind: "item", amountCents: 9_550, deleted: false, deletedAt: null });
   expect(byName("Viaggio finto")).toMatchObject({ kind: "fund", amountCents: 300_000, promised: false });
   expect(json.giftsReceived.find((r) => r["giver"] === "Cancellato Finto")).toMatchObject({ deleted: true });
+});
+
+test("gift reservations (FEAT-2026-016, AC13): the JSON adds `giftReservations` and `giftSettings`, `schemaVersion` stays 1, the five files are the same and no CSV carries a choice", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  const group = await addGuestGroup(w, "Famiglia Verdi");
+  const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi", groupId: group });
+  const link = await addRsvpLink(w, { groupId: group });
+  const blender = await addGiftItem(w, { name: "Frullatore finto", amountCents: 8_000, notes: "nota privata QA-016" });
+  const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 100_000 });
+  await setGiftsVisible(w, true);
+  expect(await giftChoose(link, blender)).toBe("reserved");
+  expect(await giftChoose(link, trip)).toBe("joined");
+  await setGiftsVisible(w, false);
+
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro/esporta");
+  await expect(page.getByTestId(/^export-(?!status|progress)/)).toHaveCount(5);
+  // list off: the settings say so, the choices are exported anyway (they are saved while it is off)
+  const off = JSON.parse((await download(page, "json")).text) as Record<string, unknown>;
+  expect(off["giftSettings"]).toEqual({ visibleToGuests: false });
+
+  await setGiftsVisible(w, true);
+  await page.reload();
+  const json = JSON.parse((await download(page, "json")).text) as {
+    schemaVersion: number;
+    giftSettings: Record<string, unknown>;
+    giftReservations: Record<string, unknown>[];
+  };
+  expect(json.schemaVersion).toBe(1);
+  expect(json.giftSettings).toEqual({ visibleToGuests: true });
+  expect(json.giftReservations).toHaveLength(2);
+  for (const r of json.giftReservations) {
+    expect(Object.keys(r).sort()).toEqual(["createdAt", "groupId", "guestId", "id", "itemId", "type"]);
+    expect(r["groupId"]).toBe(group);
+    expect(r["guestId"]).toBeNull();
+    expect(r["createdAt"]).toEqual(expect.any(String));
+  }
+  const kinds = Object.fromEntries(json.giftReservations.map((r) => [r["itemId"] as string, r["type"]]));
+  expect(kinds[blender]).toBe("reservation");
+  expect(kinds[trip]).toBe("participation");
+  // the recipient is exported as in Invitati (ids), never as a name or a token
+  const text = JSON.stringify(json.giftReservations);
+  expect(text).not.toContain("Verdi");
+  expect(text).not.toContain(mario);
+  expect(text).not.toContain(link.token);
+
+  // the CSV files do not change: the gifts file has its old header and no trace of a choice
+  const gifts = await download(page, "giftsCsv");
+  expect(gifts.text.replace(/^﻿/, "").split("\r\n")[0]).toBe("Data;Da chi;Cosa;Importo;Ringraziato il;Note");
+  for (const which of ["giftsCsv", "guestsCsv", "tasksCsv", "budgetCsv"]) {
+    const file = await download(page, which);
+    expect(file.text, which).not.toMatch(/prenotat|visibleToGuests|nota privata QA-016/i);
+  }
 });
