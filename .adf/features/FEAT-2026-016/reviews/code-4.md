@@ -31,3 +31,18 @@ AC1 ✅ (e2e switch confirm/off/Annulla toast, off = no section, choices saved; 
 - REV-31 (ADR), REV-36 (hash) → fixed in 54b2122
 - REV-33/34/37 → fixed in d9ec9fb (REV-35 accepted as is)
 - REV-30/31/32/36 → fixed in b9638a1 (docs: anchor replaced by plain text, guide-docs test green; `rsvp_gift_choose` signature with `p_kind` in modello-dati and sicurezza; "diglielo tu" quoted exactly; Quote clause in the forwarded-link residual)
+
+## Round 2
+Read b9638a1, 54b2122, d9ec9fb. Run: typecheck clean, lint 0 errors (same 4 old warnings), `vitest run src` 150 files / 2911 PASS (guide test green), `npm run build` OK.
+
+- REV-30 closed (anchor replaced by plain text; guide test passes).
+- REV-31 closed (full signature with `p_kind` and the `gone`/`invalid_choice` rule in ADR §3, modello-dati and sicurezza).
+- REV-32 closed ("diglielo tu").
+- REV-33 closed (sleep removed; the later real action must be the only POST, `posts` length 1).
+- REV-34 closed with one leftover: the header comment is stale, `gift-reservations.test.ts:335` still says "(10 rounds each ...)" while `PAIRS = 20`. Also `expect(tally.locked + tally.changed).toBe(PAIRS)` is always true (same as before); harmless because every round asserts its own order, not blocking. Fix the title, and either drop the tally assertion or leave it.
+- REV-35 accepted as is.
+- REV-36 closed (Quote clause in sicurezza.md, hash removed from the ADR).
+- REV-37 closed (Quota `kind` unit test, `frontToast` removed). Not done, accepted as a note: no `chooseGift` case without `kind`, and the `pickGifts------` comment typo (`gifts.ts:49`) is still there.
+- Question: accepted by the coordinator.
+
+Verdict round 2: approved (0 blocking, 0 should open; 2 trivial notes: the "10 rounds" title and the comment typo).
