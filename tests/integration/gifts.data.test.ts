@@ -689,6 +689,8 @@ describe("gifts reservations, couple side (R-15)", () => {
     expect(mapGiftsError({ code: "P0001", message: "invalid_target" })).toMatchObject({
       code: "invalid",
     });
+    // REV-13: 42883 is only "missing" for the reservations probe, never in the shared mapping
+    expect(mapGiftsError({ code: "42883" })).toMatchObject({ code: "unknown" });
     expect(mapGiftsError({ code: "P0001", message: "item_taken" })).toMatchObject({
       code: "item_taken",
     });

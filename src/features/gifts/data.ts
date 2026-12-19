@@ -45,12 +45,7 @@ export class GiftsLoadError extends Error {
   }
 }
 
-export const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set([
-  "42P01",
-  "PGRST205",
-  "PGRST202",
-  "42883",
-]);
+export const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "PGRST202"]);
 const INVALID_SQLSTATES: ReadonlySet<string> = new Set(["23514", "22P02", "23502", "22001"]);
 
 export const GIFTS_MESSAGES = {

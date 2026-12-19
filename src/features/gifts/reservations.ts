@@ -13,6 +13,9 @@ import type {
  * RPC permissions decide, and no result or thrown message carries a database text. Names come from the
  * RPC (only with `guests/read`: otherwise `label` is null, P3) and only reach the couple's own screen.
  */
+/** Table or RPC absent (old schema); `42883` (undefined function) counts only for this probe. */
+const isMissing = (code: string): boolean => NOT_MIGRATED_CODES.has(code) || code === "42883";
+
 const NOT_READY: ReservationsSnapshot = { ready: false, visible: false, rows: [] };
 
 type ListRow = {
@@ -48,12 +51,12 @@ function reservationFromRow(r: ListRow): GiftReservation {
 export async function loadReservations(db: Db): Promise<ReservationsSnapshot> {
   const list = await db.rpc("gift_reservations_list");
   if (list.error) {
-    if (NOT_MIGRATED_CODES.has(list.error.code)) return NOT_READY;
+    if (isMissing(list.error.code)) return NOT_READY;
     throw new GiftsLoadError("unknown", list.error);
   }
   const settings = await db.from("gift_settings").select("visible").maybeSingle();
   if (settings.error) {
-    if (NOT_MIGRATED_CODES.has(settings.error.code)) return NOT_READY;
+    if (isMissing(settings.error.code)) return NOT_READY;
     throw new GiftsLoadError("unknown", settings.error);
   }
   return {
