@@ -172,21 +172,7 @@ export function GiftSection({
       >
         Lista nozze
       </h2>
-      {!messageOnly ? (
-        <>
-          <p>
-            {`${closed ? "Le risposte si sono chiuse, ma puoi ancora scegliere un regalo. " : ""}Le tue scelte le vedono solo ${sposi(couple)}, non gli altri invitati. Valgono per chiunque abbia questo link.`}
-          </p>
-          {warnUnsaved && !closed ? (
-            <noscript>
-              <p className="font-medium">
-                Hai risposte non salvate? Salvale prima: scegliere un regalo ricarica la pagina.
-              </p>
-            </noscript>
-          ) : null}
-          <p className="min-h-6 font-medium">{chosen > 0 ? countLine(chosen) : null}</p>
-        </>
-      ) : null}
+      {/* Right after the title: the floating box covers the intro text, never a card. */}
       <div
         className={
           messageOnly ? "sticky top-0 z-10" : "sticky top-0 z-10 -mb-4 h-0 overflow-visible"
@@ -209,6 +195,21 @@ export function GiftSection({
           {tone === "alert" ? message : null}
         </div>
       </div>
+      {!messageOnly ? (
+        <>
+          <p>
+            {`${closed ? "Le risposte si sono chiuse, ma puoi ancora scegliere un regalo. " : ""}Le tue scelte le vedono solo ${sposi(couple)}, non gli altri invitati. Valgono per chiunque abbia questo link.`}
+          </p>
+          {warnUnsaved && !closed ? (
+            <noscript>
+              <p className="font-medium">
+                Hai risposte non salvate? Salvale prima: scegliere un regalo ricarica la pagina.
+              </p>
+            </noscript>
+          ) : null}
+          <p className="min-h-7 font-medium">{chosen > 0 ? countLine(chosen) : null}</p>
+        </>
+      ) : null}
       {gifts ? (
         <>
           {nothingToChoose(gifts.items) ? (
