@@ -6,6 +6,7 @@ import {
   loadGiverSuggestions,
 } from "@/features/gifts/data";
 import { GiftsLoadFailure, GiftsScreen } from "@/features/gifts/GiftsScreen";
+import { loadReservations } from "@/features/gifts/reservations";
 import type { Db } from "@/features/gifts/types";
 import { pageContext } from "@/features/guests/server";
 import { getNow } from "@/lib/clock";
@@ -52,9 +53,10 @@ export default async function GiftsRoute() {
     );
   }
   const canWrite = await canWriteGifts(db);
-  const [suggestions, now] = await Promise.all([
+  const [suggestions, now, reservations] = await Promise.all([
     canWrite ? loadGiverSuggestions(db) : Promise.resolve<string[]>([]),
     getNow(),
+    loadReservations(db),
   ]);
   return (
     <GiftsScreen
@@ -63,6 +65,7 @@ export default async function GiftsRoute() {
       canWrite={canWrite}
       suggestions={suggestions}
       now={now.toISOString()}
+      reservations={reservations}
     />
   );
 }

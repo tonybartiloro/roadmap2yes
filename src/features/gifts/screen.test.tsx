@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ vi.mock("./actions", () => ({
   setThankedAction: vi.fn(),
   removeReceivedAction: vi.fn(),
   restoreReceivedAction: vi.fn(),
+  setVisibleAction: vi.fn(),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
@@ -36,6 +37,7 @@ vi.stubGlobal(
 );
 
 import type { GiftItem, GiftReceived } from "@/domain/gifts";
+import { setVisibleAction } from "./actions";
 import { GiftsLoadFailure, GiftsScreen } from "./GiftsScreen";
 
 afterEach(() => {
@@ -193,5 +195,112 @@ describe("GiftsScreen", () => {
     ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Riprova" }));
     expect(mocks.refresh).toHaveBeenCalled();
+  });
+});
+
+describe("GiftsScreen visibility switch (R-15)", () => {
+  const items = [
+    item("i1", "Frullatore"),
+    item("i2", "Set piatti"),
+    item("i3", "Vecchio", { deletedAt: "2027-02-01T00:00:00Z" }),
+  ];
+  const mockSet = () => vi.mocked(setVisibleAction);
+
+  function showSwitch(visible: boolean, canWrite = true, ready = true, list = items) {
+    return render(
+      <GiftsScreen
+        items={list}
+        received={[]}
+        canWrite={canWrite}
+        suggestions={[]}
+        now={NOW}
+        reservations={{ ready, visible, rows: [] }}
+      />,
+    );
+  }
+
+  it("AC1: off by default, with the state text and no section on the old schema", () => {
+    showSwitch(false);
+    expect(
+      screen
+        .getByRole("switch", { name: "Mostra la lista agli invitati" })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(screen.getByText(/Spento: la pagina degli invitati non mostra la lista\./)).toBeTruthy();
+    expect(screen.getByText(/Le prenotazioni restano salvate anche da spento\./)).toBeTruthy();
+    cleanup();
+    showSwitch(false, true, false);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText(/Le prenotazioni restano/)).toBeNull();
+  });
+
+  it("AC1: a read-only member sees the state, no control", () => {
+    showSwitch(true, false);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText(/Acceso: gli invitati vedono la lista dal loro link\./)).toBeTruthy();
+  });
+
+  it("AC1: turning on asks first with the live count; it changes only after Accendi", async () => {
+    const user = userEvent.setup();
+    mockSet().mockResolvedValue({ ok: true, data: { visible: true } });
+    showSwitch(false);
+    const sw = screen.getByRole("switch");
+    await user.click(sw);
+    const dialog = screen.getByRole("alertdialog");
+    expect(
+      within(dialog).getByText(
+        /2 voci diventano visibili agli invitati\. Note, ricevuti e quote raccolte restano privati\./,
+      ),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Annulla" }));
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    expect(mockSet()).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Accendi" }));
+    expect(mockSet()).toHaveBeenCalledWith({ visible: true });
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("AC1: Annulla in the dialog leaves it off; zero items say the section will appear later", async () => {
+    const user = userEvent.setup();
+    showSwitch(false, true, true, []);
+    await user.click(screen.getByRole("switch"));
+    const dialog = screen.getByRole("alertdialog");
+    expect(
+      within(dialog).getByText("Non hai ancora voci: la sezione comparirà quando ne aggiungerai."),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    expect(mockSet()).not.toHaveBeenCalled();
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("AC1: turning off is immediate and the toast Annulla turns it on again", async () => {
+    const user = userEvent.setup();
+    mockSet().mockResolvedValue({ ok: true, data: { visible: false } });
+    showSwitch(true);
+    await user.click(screen.getByRole("switch"));
+    expect(mockSet()).toHaveBeenCalledWith({ visible: false });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const [message, options] = mocks.toast.mock.calls[0] as [
+      string,
+      { duration: number; action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toBe("Lista nascosta agli invitati.");
+    expect(options.duration).toBeGreaterThanOrEqual(8000);
+    expect(options.action.label).toBe("Annulla");
+    mockSet().mockResolvedValue({ ok: true, data: { visible: true } });
+    await act(async () => options.action.onClick());
+    expect(mockSet()).toHaveBeenLastCalledWith({ visible: true });
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("AC1: a failure shows the error toast and the value stays as it was", async () => {
+    const user = userEvent.setup();
+    mockSet().mockResolvedValue({ ok: false, code: "unknown", message: "x" });
+    showSwitch(true);
+    await user.click(screen.getByRole("switch"));
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "Non sono riuscito a cambiare l'interruttore: riprova.",
+    );
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 });
