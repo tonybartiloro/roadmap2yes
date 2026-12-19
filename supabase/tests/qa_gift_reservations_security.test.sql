@@ -7,8 +7,7 @@
 -- are tested with the real roles. All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
--- The number of assertions depends on the generated cases: no_plan() until T1 lands, then pin it with plan(N).
-select * from no_plan();
+select plan(180);  -- includes the generated cases (qg_cases, qc_cases)
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('gl-' || p, 'sha256') $$;
 create function pg_temp.keys(p jsonb) returns text[] language sql as $$ select coalesce(array_agg(k order by k), '{}') from jsonb_object_keys(p) k $$;
@@ -63,15 +62,16 @@ declare g uuid;
 begin
   insert into public.guest_groups (wedding_id, name, rsvp_mode) values (p_wedding, p_group, 'together') returning id into g;
   insert into public.guests (wedding_id, first_name, last_name, category, group_id) values (p_wedding, p_guest, 'Finto', 'adult', g);
-  insert into public.rsvp_links (wedding_id, group_id, token_hash) values (p_wedding, g, pg_temp.h(p_tag));
+  insert into public.rsvp_links (id, wedding_id, group_id, token_hash) values (gen_random_uuid(), p_wedding, g, pg_temp.h(p_tag));
   return g;
 end $$;
 
 -- Fixtures (as the owner) ---------------------------------------------------------------------------------------
 select * from tests.make_wedding('gr1') \gset w1_
 select * from tests.make_wedding('gr2') \gset w2_
-select * from tests.make_wedding('gr3') \gset w3_   -- list on, no item at all
-select * from tests.make_wedding('gr4') \gset w4_   -- list on, only deleted items
+-- W3: list on, no item at all. W4: list on, only deleted items.
+select * from tests.make_wedding('gr3') \gset w3_
+select * from tests.make_wedding('gr4') \gset w4_
 select tests.make_user('gr.stranger@example.test') as st \gset
 select tests.make_user('gr.family@example.test') as fam \gset
 select tests.make_user('gr.planner@example.test') as pl \gset
@@ -82,8 +82,8 @@ select pg_temp.recipient(:'w1_wedding'::uuid, 'gb', 'Famiglia Altra', 'Altrui') 
 select pg_temp.recipient(:'w2_wedding'::uuid, 'gc', 'Gruppo Mondo', 'Estraneo') as gc \gset
 select pg_temp.recipient(:'w3_wedding'::uuid, 'gd', 'Gruppo Vuoto', 'Vuoto') as gd \gset
 select pg_temp.recipient(:'w4_wedding'::uuid, 'ge', 'Gruppo Eliminato', 'Eliminato') as ge \gset
-insert into public.rsvp_links (wedding_id, group_id, token_hash, revoked_at)
-  values (:'w1_wedding'::uuid, :'ga'::uuid, pg_temp.h('ga-old'), now());
+insert into public.rsvp_links (id, wedding_id, group_id, token_hash, revoked_at)
+  values (gen_random_uuid(), :'w1_wedding'::uuid, :'ga'::uuid, pg_temp.h('ga-old'), now());
 -- W1 items: ia available gift, ib promised gift, ic gift with a live received gift, ig gift reserved by GB below,
 -- id deleted gift, if a fund (goal in amount_cents). Notes, promised_by and the giver are sentinels that must never leak.
 insert into public.gift_items (wedding_id, kind, name, url, amount_cents, notes) values

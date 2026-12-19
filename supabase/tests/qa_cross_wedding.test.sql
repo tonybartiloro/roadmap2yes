@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(473);  -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(491);  -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -75,6 +75,10 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
     $q$insert into public.gift_items (wedding_id, kind, name) values (%1$L, 'item', 'Extra')$q$, null),
   ('gifts_received', 'wedding_id', 'wedding_id', true, 'giver', false,
     $q$insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on) values (%1$L, %2$L, 'Extra', 100, current_date)$q$, 'gift_fund');
+-- FEAT-2026-016: switch of the gift list and the guests' choices (SELECT-only; every write goes through RPCs)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('gift_settings', 'wedding_id', 'wedding_id', true, null, false, null, null),
+  ('gift_reservations', 'wedding_id', 'wedding_id', true, null, false, null, null);
 -- FEAT-2026-013: estimated costs (area budget; no delete at all; hang from the wedding's budget category)
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('other_costs', 'wedding_id', 'wedding_id', true, 'name', false,
@@ -151,6 +155,9 @@ begin
   insert into public.gift_items (wedding_id, kind, name, amount_cents) values (p_wedding, 'fund', 'Viaggio', 500000);
   insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on)
     select p_wedding, id, 'Zio Prova', 5000, current_date from public.gift_items where wedding_id = p_wedding;
+  insert into public.gift_settings (wedding_id, visible) values (p_wedding, true);
+  insert into public.gift_reservations (wedding_id, item_id, kind, group_id)
+    select p_wedding, i.id, 'fund', g.id from public.gift_items i, public.guest_groups g where i.wedding_id = p_wedding and g.wedding_id = p_wedding;
   insert into public.other_costs (wedding_id, category_id, name, kind, amount_cents)
     select p_wedding, id, 'Fiori', 'one_off', 50000 from public.budget_categories where wedding_id = p_wedding;
   insert into public.other_cost_operators (wedding_id, other_cost_id, role)

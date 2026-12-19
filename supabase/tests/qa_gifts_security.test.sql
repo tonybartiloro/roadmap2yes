@@ -6,7 +6,7 @@
 -- All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(107);
+select plan(108);
 
 create temp table ctx (k text primary key, v text);
 create function pg_temp.sub(p text) returns text language plpgsql as $$
@@ -128,14 +128,20 @@ select is((select array_agg(t.tgrelid::regclass::text order by t.tgrelid::regcla
 select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%' and has_function_privilege('anon', p.oid, 'execute')), null,
   'AC14: anon can execute no RSVP/public function');
+-- FEAT-2026-016 (ADR-0008) supersedes the old "nothing of the gifts reaches the public RPCs": the only public
+-- functions that may touch gift data are rsvp_page (through private.rsvp_gifts_json) and rsvp_gift_choose.
 select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and p.proname in ('rsvp_gate', 'rsvp_page', 'rsvp_submit', 'invitation_by_token', 'login_gate')
+    where p.pronamespace = 'public'::regnamespace and p.proname in ('rsvp_gate', 'rsvp_submit', 'invitation_by_token', 'login_gate')
       and p.prosrc ~* 'gift'), null,
-  'AC14: the public RPCs of R-04 (and login/invitation) never reference the gifts tables');
+  'AC12 (ADR-0008): the other public RPCs (gate, submit, invitation, login) never reference the gifts');
 select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%' and p.proname not in ('rsvp_gate', 'rsvp_page', 'rsvp_submit')
-      and p.prosrc ~* 'gift'), null,
-  'AC14: no RSVP function reads the gifts tables');
+    where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%'
+      and p.prosrc ~* 'gift'),
+  array['rsvp_gift_choose', 'rsvp_page'], 'AC12 (ADR-0008): among the rsvp_* functions only rsvp_page and rsvp_gift_choose touch gift data');
+select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%' and p.proname <> 'rsvp_gift_choose'
+      and p.prosrc ~* 'gift_items|gifts_received|gift_reservations|gift_settings'), null,
+  'AC12 (ADR-0008): no rsvp_* function but rsvp_gift_choose reads the gifts tables directly (rsvp_page goes through the private helper)');
 select is((select array_agg(distinct d.refobjid::regclass::text) from pg_depend d join pg_rewrite r on r.oid = d.objid
     where d.refobjid in ('public.gift_items'::regclass, 'public.gifts_received'::regclass) and d.classid = 'pg_rewrite'::regclass), null,
   'AC14: no view depends on the gifts tables');
