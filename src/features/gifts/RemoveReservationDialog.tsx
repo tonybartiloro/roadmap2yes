@@ -2,7 +2,7 @@
 
 import type { GiftItem, GiftReservation } from "@/domain/gifts";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
-import { recipientOf } from "./ItemRow";
+import { recipientOf } from "./recipient";
 
 export interface RemoveTarget {
   item: GiftItem;

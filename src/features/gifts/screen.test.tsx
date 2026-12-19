@@ -234,6 +234,36 @@ describe("GiftsScreen visibility switch (R-15)", () => {
     expect(screen.queryByText(/Le prenotazioni restano/)).toBeNull();
   });
 
+  it("AC8: the list shows the choices of live items only (liveReservations wiring)", () => {
+    const row = (id: string, itemId: string, label: string) => ({
+      id,
+      itemId,
+      kind: "item" as const,
+      groupId: "g1",
+      guestId: null,
+      createdAt: "2027-02-02T00:00:00Z",
+      label,
+      active: true,
+    });
+    render(
+      <GiftsScreen
+        items={items}
+        received={[]}
+        canWrite
+        suggestions={[]}
+        now={NOW}
+        reservations={{
+          ready: true,
+          visible: true,
+          rows: [row("r1", "i1", "Famiglia Verdi"), row("r2", "i3", "Famiglia Neri")],
+        }}
+      />,
+    );
+    expect(screen.getByText("Prenotato da Famiglia Verdi")).toBeTruthy();
+    expect(screen.queryByText(/Famiglia Neri/)).toBeNull();
+    expect(screen.getAllByText(/Prenotato da/)).toHaveLength(1);
+  });
+
   it("AC1: a read-only member sees the state, no control", () => {
     showSwitch(true, false);
     expect(screen.queryByRole("switch")).toBeNull();

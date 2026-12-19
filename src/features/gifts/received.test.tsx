@@ -378,6 +378,17 @@ describe("AC6 foglio Regalo ricevuto", () => {
     expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ giver: "Marco Verdi" }));
   });
 
+  it("REV-20 modificando un ricevuto, cambiare voce non cancella «Da chi»", async () => {
+    render(
+      sheet({
+        editing: gift("r9", { itemId: null, giver: "Zia Lella" }),
+        reservations: [reservation("i1", "Famiglia Verdi")],
+      }),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Per quale voce *"), "i1");
+    expect((screen.getByLabelText("Da chi *") as HTMLInputElement).value).toBe("Zia Lella");
+  });
+
   it("AC10/PO-3 senza nome del destinatario «Da chi» resta vuoto", () => {
     render(sheet({ initialItemId: "i1", reservations: [reservation("i1", null)] }));
     expect((screen.getByLabelText("Da chi *") as HTMLInputElement).value).toBe("");

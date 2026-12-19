@@ -125,7 +125,7 @@ function ReceivedForm({
     editing?.giver ?? (initialItemId && choice === initialItemId ? recipientFor(choice) : ""),
   );
   /** The name we wrote ourselves: changing the item replaces it, a name typed by hand stays. */
-  const [proposed, setProposed] = useState(giver);
+  const [proposed, setProposed] = useState(editing ? "" : giver);
   const [what, setWhat] = useState(editing?.what ?? "");
   const [amount, setAmount] = useState(
     editing?.amountCents != null ? formatCents(editing.amountCents) : "",

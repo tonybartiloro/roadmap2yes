@@ -15,6 +15,7 @@ import {
 } from "@/domain/gifts";
 import { formatEuroNb } from "@/lib/money";
 import { FundProgress } from "./FundProgress";
+import { recipientOf } from "./recipient";
 
 export interface ItemRowProps {
   item: GiftItem;
@@ -39,9 +40,6 @@ export interface ItemRowProps {
   onShowReceived: (receivedId: string) => void;
   onDelete: () => void;
 }
-
-/** Who a choice belongs to; without `guests/read` the name is hidden (P3). */
-export const recipientOf = (r: GiftReservation): string => r.label?.trim() || "un invitato";
 
 const INACTIVE = "non più tra i link attivi";
 

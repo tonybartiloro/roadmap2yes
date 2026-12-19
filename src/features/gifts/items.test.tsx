@@ -817,6 +817,33 @@ describe("R-15 guests' choices on the couple's list", () => {
     );
   });
 
+  it("AC9: Annulla in the confirmation gives the focus back to 'Altre azioni'", async () => {
+    const user = userEvent.setup();
+    const a = item({ name: "Frullatore" });
+    renderPanel({ items: [a], reservations: [choice(a.id)] });
+    const more = screen.getByRole("button", { name: "Altre azioni: Frullatore" });
+    await user.click(more);
+    await user.click(screen.getByRole("button", { name: "Togli prenotazione: Frullatore" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Annulla" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Altre azioni: Frullatore" })).toHaveFocus(),
+    );
+  });
+
+  it("REV-22: an unnamed recipient starts the delete sentence with a capital", async () => {
+    const user = userEvent.setup();
+    const a = item({ name: "Frullatore" });
+    renderPanel({ items: [a], reservations: [choice(a.id, { label: null, active: null })] });
+    await user.click(screen.getByRole("button", { name: "Altre azioni: Frullatore" }));
+    await user.click(screen.getByRole("button", { name: "Elimina" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "Un invitato l'ha prenotato: sparirà dalla sua pagina.",
+    );
+  });
+
   it("AC9: without an active link the confirmation adds that the item stays taken", async () => {
     const user = userEvent.setup();
     const a = item({ name: "Frullatore" });

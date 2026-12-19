@@ -2,7 +2,7 @@
 
 import type { GiftItem, GiftReservation } from "@/domain/gifts";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
-import { recipientOf } from "./ItemRow";
+import { recipientOf } from "./recipient";
 
 /** What the confirmation says about the received gifts that stay (BR4). */
 export function receivedStay(count: number): string {
@@ -13,8 +13,10 @@ export function receivedStay(count: number): string {
 
 /** What the confirmation says about the guests' choices that go with the item (AC10), naming them. */
 export function choicesGo(item: GiftItem, choices: readonly GiftReservation[]): string {
-  if (item.kind === "item")
-    return `${recipientOf(choices[0]!)} l'ha prenotato: sparirà dalla sua pagina.`;
+  if (item.kind === "item") {
+    const who = recipientOf(choices[0]!);
+    return `${who.charAt(0).toUpperCase()}${who.slice(1)} l'ha prenotato: sparirà dalla sua pagina.`;
+  }
   return choices.length === 1
     ? "1 invitato partecipa: sparirà dalla sua pagina."
     : `${choices.length} invitati partecipano: sparirà dalle loro pagine.`;
