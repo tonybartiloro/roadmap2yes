@@ -7,7 +7,7 @@ import {
 } from "@/features/gifts/data";
 import { GiftsLoadFailure, GiftsScreen } from "@/features/gifts/GiftsScreen";
 import { loadReservations } from "@/features/gifts/reservations";
-import type { Db } from "@/features/gifts/types";
+import type { Db, ReservationsSnapshot } from "@/features/gifts/types";
 import { pageContext } from "@/features/guests/server";
 import { getNow } from "@/lib/clock";
 
@@ -23,6 +23,21 @@ async function canReadGifts(db: Db): Promise<boolean> {
     p_action: "read",
   });
   return allowed.data === true;
+}
+
+/**
+ * The guests' choices are optional (R-15): a non-infra failure must not take the gift list down, so it
+ * degrades to "not ready" (no switch, no choices). Infra errors are rethrown, like `loadGifts`.
+ */
+async function loadReservationsOrDegrade(db: Db): Promise<ReservationsSnapshot> {
+  try {
+    return await loadReservations(db);
+  } catch (error) {
+    if (error instanceof GiftsLoadError && !error.infra) {
+      return { ready: false, visible: false, rows: [] };
+    }
+    throw error;
+  }
 }
 
 /**
@@ -56,7 +71,7 @@ export default async function GiftsRoute() {
   const [suggestions, now, reservations] = await Promise.all([
     canWrite ? loadGiverSuggestions(db) : Promise.resolve<string[]>([]),
     getNow(),
-    loadReservations(db),
+    loadReservationsOrDegrade(db),
   ]);
   return (
     <GiftsScreen
