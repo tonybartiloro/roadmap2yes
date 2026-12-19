@@ -29,4 +29,14 @@ AC7 ok (boundary and neutral state, no-JS by re-render; confirm in the e2e of T6
 None blocking. Optional: SEC-12 (`return u.href`) is a one-line change if you want it before F3 closes.
 
 ## Risposte
-SEC-12 → fixed in cfce4f1
+(none yet)
+
+## S4 (p_kind)
+Read: 78b14ad (migration, pgTAP), 52f8c73 (wrapper, action, GiftSection), 051c1dd (QA tests). Static review.
+
+Verdict: approved. No blocking, no should-fix, no new finding (SEC-20 and up unused).
+
+- **Order vs limiter.** `p_kind` is folded into the same `invalid_choice` condition as `p_op`/`p_item_id` (`migration:325-328`): after the link is resolved, before `rsvp_hit_gifts`. A bad kind is therefore counted exactly like a bad op (not counted on a working link, IP hit on a dead link because the link check comes first). A kind mismatch is different and correct: it passes validation, burns the per-link counter, takes the same locks and answers `gone`, like a foreign/deleted item. The wrapper (`public-rpc.ts`) refuses a bad kind before any DB call (`invalid`), same as op; the DB check is the second layer.
+- **No leak.** Mismatch sets `v_outcome := 'gone'` in the same branch as missing/foreign/deleted (`:347`), same `gifts` block, same text; it needs the exact item id of the link's wedding, so it reveals nothing beyond what the page already showed. Pgtap: both directions give `gone` and write nothing (`qa_..._security:345-347`, `gift_reservations:300` for `cancel`).
+- **Hidden field.** `kind` only gates; every effect branch (`cancel`, `insert`, outcome text, `taken`/`limit`) reads `v_item.kind` from the DB, never `p_kind`. It cannot change item (`item` is separate and wedding-scoped) or recipient (derived from the link), and cannot turn a Regalo action into a Quota one or vice versa. A forged field gives at worst `gone`/`invalid` on the forger's own link. Added in `gift-actions.ts` as `typeof === "string"` pass-through, validated in the wrapper with `isGiftKind`; never echoed or logged.
+- **Definer and grants.** `security definer`, `search_path = pg_catalog, pg_temp` unchanged; the revoke list and the `grant ... to service_role` use the new six-argument signature (`:593,600`), so the old five-argument function does not exist (same migration, never released) and there is no stale overload with open grants. Remember a local DB already migrated needs a reset (the migration was edited in place).
