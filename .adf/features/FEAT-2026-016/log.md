@@ -16,3 +16,8 @@
 
 ## Gate A — 2026-12-19
 - Lo sviluppatore conferma tutte le risposte proposte ("Si confermo tutte"): D1-D11 confermate. Gate A registrato via roadmap R-15. Taglia L confermata. Avvio F2.
+
+## F2 round 1 — 2026-12-19
+- Piano dell'architetto (plan.md) e ADR-0008 proposed.
+- QA (reviews/f2-qa.md): 2 blocking, 4 should, 3 note; PO (f2-product-owner.md): 1 should, 5 note; designer (f2-designer.md, design.md finale): 5 should, 2 note → tutte accettate dall'architetto (DES-22 con adattamento: l'ancora non arriva al server). Nuovo T8a (QA scrive la matrice di catalogo), gifts sempre presente in rsvp_page (P7), la lista ignora la scadenza (P8).
+- Domande per lo sviluppatore al Gate B: rischio del link inoltrato (PO-5), testo oltre 5 regali (PO-6).
