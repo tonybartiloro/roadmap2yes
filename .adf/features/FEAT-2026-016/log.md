@@ -27,3 +27,6 @@
 
 ## F3 S1 — 2026-12-19
 - T8a b3c3667 (QA): righe del catalogo e matrice di sicurezza, da eseguire dopo T1. Conflitto: `qa_gifts_security.test.sql` 132-138 vieta "gift" nelle funzioni rsvp_*; il coordinatore assegna il file a T8a (QA lo allenta a "nessun riferimento diretto a gift_items o gifts_received") dopo T1. Piccola deviazione, nel change log.
+- T1 0bcbb3c, abb4057, fix 1f5afb0 (import che conserva i gruppi con scelte, indice item_id, helper unici per "preso" e limite, FK → neutro); T8a b3c3667, 6d87125, 543ca53 (assegnati a QA anche qa_gifts_security e qa_cross_wedding).
+- code-1 e security-1 approvate al round 2, nessuna aperta. SEC-3 → S2 (wrapper), SEC-4 → ADR in T9.
+- db:test 4356 pass; adf verify S1 pass (content 999a32769501). Avvio S2: T2 ∥ T3.
