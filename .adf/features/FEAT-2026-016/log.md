@@ -41,3 +41,4 @@
 ## F3 S3 — 2026-12-19
 - T6 217dc3c + a7446f1 (a T6 anche `GiftsScreen.tsx`, `ItemSheet.tsx`, `PromiseDialog.tsx` per collegare le scelte, il blocco del tipo e la gara persa su "Segna promesso"); T7 4fd9d92 (chiavi di giftReservations come nel piano §5; lettura separata con ripiego sullo schema vecchio).
 - Avvio review S3 (solo codice: nessuna superficie pubblica nuova).
+- Fix review S3: T6 0ff0dfc (REV-20 "Da chi" in modifica, REV-22, REV-23 test, REV-24 recipient.ts; T6 aggiunge un test in screen.test.tsx), T7 d0b93f9 (REV-21 testo e2e, REV-25). code-3 approvata al round 2. Unit 510 gifts/export/guests; adf verify S3 pass (content 59c96c79c8d2). Avvio S4: T8b (QA) ∥ T9 (documentazione; ADR all'architetto per SEC-4).
