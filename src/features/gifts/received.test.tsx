@@ -33,7 +33,7 @@ vi.stubGlobal(
   },
 );
 
-import type { GiftItem, GiftReceived } from "@/domain/gifts";
+import type { GiftItem, GiftReceived, GiftReservation } from "@/domain/gifts";
 import { ReceivedPanel } from "./ReceivedPanel";
 import { ReceivedSheet } from "./ReceivedSheet";
 
@@ -351,6 +351,51 @@ describe("AC6 foglio Regalo ricevuto", () => {
     await userEvent.click(screen.getByRole("button", { name: "Salva" }));
     expect(mocks.add).not.toHaveBeenCalled();
     expect(screen.getAllByText("Per una quota serve l'importo.").length).toBeGreaterThan(0);
+  });
+
+  const reservation = (itemId: string, label: string | null): GiftReservation => ({
+    id: `res-${itemId}`,
+    itemId,
+    kind: "item",
+    groupId: "g1",
+    guestId: null,
+    createdAt: "2027-02-01T00:00:00Z",
+    label,
+    active: true,
+  });
+
+  it("AC10 un Regalo prenotato propone «Da chi» col nome, modificabile, e lo dice", async () => {
+    mocks.add.mockResolvedValue({ ok: true, data: { receivedId: "n1" } });
+    render(sheet({ initialItemId: "i1", reservations: [reservation("i1", "Famiglia Verdi")] }));
+    const giver = screen.getByLabelText("Da chi *") as HTMLInputElement;
+    expect(giver.value).toBe("Famiglia Verdi");
+    expect(screen.getByText("Puoi cambiarlo.")).toBeTruthy();
+    await userEvent.clear(giver);
+    await userEvent.type(giver, "Marco Verdi");
+    expect(screen.queryByText("Puoi cambiarlo.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(mocks.add).toHaveBeenCalled());
+    expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ giver: "Marco Verdi" }));
+  });
+
+  it("AC10/PO-3 senza nome del destinatario «Da chi» resta vuoto", () => {
+    render(sheet({ initialItemId: "i1", reservations: [reservation("i1", null)] }));
+    expect((screen.getByLabelText("Da chi *") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText("Puoi cambiarlo.")).toBeNull();
+  });
+
+  it("AC10 cambiando voce il nome proposto segue; un nome scritto a mano resta", async () => {
+    render(sheet({ reservations: [reservation("i1", "Famiglia Verdi")] }));
+    const select = screen.getByLabelText("Per quale voce *");
+    const giver = screen.getByLabelText("Da chi *") as HTMLInputElement;
+    expect(giver.value).toBe("");
+    await userEvent.selectOptions(select, "i1");
+    expect(giver.value).toBe("Famiglia Verdi");
+    await userEvent.selectOptions(select, "Fuori lista");
+    expect(giver.value).toBe("");
+    await userEvent.type(giver, "Anna");
+    await userEvent.selectOptions(select, "i1");
+    expect(giver.value).toBe("Anna");
   });
 
   it("AC6 Fuori lista richiede Cosa; salva con data di oggi", async () => {

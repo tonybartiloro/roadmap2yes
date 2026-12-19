@@ -1,23 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ExternalLink, Gift, Hourglass } from "lucide-react";
+import { BookmarkCheck, CheckCircle2, ExternalLink, Gift, Hourglass } from "lucide-react";
 import { formatShortDate } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import {
   fundText,
   isHttpUrl,
+  type DisplayState,
   type FundProgress as Progress,
   type GiftItem,
   type GiftReceived,
-  type ItemState,
+  type GiftReservation,
 } from "@/domain/gifts";
 import { formatEuroNb } from "@/lib/money";
 import { FundProgress } from "./FundProgress";
 
 export interface ItemRowProps {
   item: GiftItem;
-  state: ItemState;
+  state: DisplayState;
+  /** The guests' choices on this item (live ones): one for a Regalo, any number for a Quota. */
+  reservations?: readonly GiftReservation[];
+  onRemoveReservation?: (reservation: GiftReservation) => void;
+  onRemoveParticipation?: (reservation: GiftReservation) => void;
   /** The live received gift of a Regalo (state "received"). */
   receivedEntry: GiftReceived | undefined;
   /** A Quota: progress and the contributions that make it. */
@@ -35,23 +40,48 @@ export interface ItemRowProps {
   onDelete: () => void;
 }
 
+/** Who a choice belongs to; without `guests/read` the name is hidden (P3). */
+export const recipientOf = (r: GiftReservation): string => r.label?.trim() || "un invitato";
+
+const INACTIVE = "non più tra i link attivi";
+
+function ReservedLine({ reservation }: { reservation: GiftReservation }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="flex items-start gap-1.5 text-sm font-semibold break-words">
+        <BookmarkCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">Prenotato da {recipientOf(reservation)}</span>
+      </p>
+      {reservation.active === false ? (
+        <p className="text-muted-foreground pl-5.5 text-sm">{INACTIVE}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function StateLine({
   item,
   state,
   entry,
+  reservation,
 }: {
   item: GiftItem;
-  state: ItemState;
+  state: DisplayState;
   entry: GiftReceived | undefined;
+  reservation: GiftReservation | undefined;
 }) {
   if (state === "received" && entry) {
     return (
-      <p className="flex items-center gap-1.5 text-sm font-semibold">
-        <CheckCircle2 aria-hidden className="text-primary size-4 shrink-0" />
-        Ricevuto da {entry.giver}, il {formatShortDate(entry.receivedOn)}
-      </p>
+      <>
+        <p className="flex items-center gap-1.5 text-sm font-semibold">
+          <CheckCircle2 aria-hidden className="text-primary size-4 shrink-0" />
+          Ricevuto da {entry.giver}, il {formatShortDate(entry.receivedOn)}
+        </p>
+        {reservation ? <ReservedLine reservation={reservation} /> : null}
+      </>
     );
   }
+  if (state === "reserved" && reservation) return <ReservedLine reservation={reservation} />;
   if (state === "promised") {
     return (
       <p className="flex items-center gap-1.5 text-sm font-semibold">
@@ -77,7 +107,10 @@ export function ItemRow(p: ItemRowProps) {
   const { item, state } = p;
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState(false);
+  const [guestsOpen, setGuestsOpen] = useState(false);
   const isFund = item.kind === "fund";
+  const choices = p.reservations ?? [];
+  const reservation = isFund ? undefined : choices[0];
   const received = !isFund && state === "received";
   const entry = p.receivedEntry;
   const moreId = `more-${item.id}`;
@@ -110,8 +143,47 @@ export function ItemRow(p: ItemRowProps) {
           <FundProgress progress={p.progress} />
         </>
       ) : (
-        <StateLine item={item} state={state} entry={entry} />
+        <StateLine item={item} state={state} entry={entry} reservation={reservation} />
       )}
+      {isFund && choices.length > 0 ? (
+        <div>
+          <p className="text-sm font-semibold">Partecipano: {choices.length}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={guestsOpen}
+            aria-controls={`guests-${item.id}`}
+            onClick={() => setGuestsOpen((v) => !v)}
+          >
+            Partecipanti ({choices.length})
+          </Button>
+          {guestsOpen ? (
+            <ul id={`guests-${item.id}`} className="flex flex-col gap-1 text-sm">
+              {choices.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-2 break-words">
+                  <span className="min-w-0">
+                    {recipientOf(c)}
+                    {c.active === false ? ` · ${INACTIVE}` : ""}
+                  </span>
+                  {p.canWrite ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={p.busy}
+                      aria-label={`Togli partecipazione: ${recipientOf(c)} · ${item.name}`}
+                      onClick={() => p.onRemoveParticipation?.(c)}
+                    >
+                      Togli partecipazione
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {item.notes ? (
         <p className="text-muted-foreground text-sm break-words whitespace-pre-line">
@@ -206,6 +278,17 @@ export function ItemRow(p: ItemRowProps) {
           {!isFund && state === "to_give" ? (
             <Button type="button" variant="outline" disabled={p.busy} onClick={run(p.onPromise)}>
               Segna promesso
+            </Button>
+          ) : null}
+          {reservation ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={p.busy}
+              aria-label={`Togli prenotazione: ${item.name}`}
+              onClick={run(() => p.onRemoveReservation?.(reservation))}
+            >
+              Togli prenotazione
             </Button>
           ) : null}
           {!isFund && item.promised && state === "promised" ? (

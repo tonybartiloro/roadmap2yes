@@ -8,6 +8,7 @@ import { HelpLink } from "@/components/HelpLink";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   giftsSummary,
+  liveReservations,
   MAX_ITEMS,
   MAX_RECEIVED,
   type GiftItem,
@@ -82,6 +83,8 @@ export function GiftsScreen({
 }) {
   const today = useMemo(() => todayInRome(new Date(now)), [now]);
   const summary = useMemo(() => giftsSummary(items, received), [items, received]);
+  // Choices of deleted items stay in the rows (they come back with the item): never shown or counted
+  const choices = useMemo(() => liveReservations(items, reservations.rows), [items, reservations]);
   const [tab, setTab] = useState<Section>("items");
   const [filter, setFilter] = useState(false);
   const [markFor, setMarkFor] = useState<{ itemId: string | null; n: number } | null>(null);
@@ -157,6 +160,7 @@ export function GiftsScreen({
           <ItemsPanel
             items={items}
             received={received}
+            reservations={choices}
             canWrite={canWrite}
             atLimit={liveItems >= MAX_ITEMS}
             receivedAtLimit={liveReceived >= MAX_RECEIVED}
@@ -200,6 +204,7 @@ export function GiftsScreen({
           initialItemId={markFor.itemId}
           items={items}
           received={received}
+          reservations={choices}
           suggestions={suggestions}
           today={today}
           partnerName="Il partner"
