@@ -37,3 +37,7 @@
 - Avvio review S2: codice + sicurezza (azione pubblica).
 - Fix review: REV-8 8edf4a1 (/regali degrada senza interruttore), REV-9..12 97950c4 (test d'ordine vero, guardie, GIFT_IDLE, sezione non rimontata alla chiusura; `RsvpClosed.tsx` prop `bare`), REV-13 decee84 (commit del coordinatore: il primo era stato spazzato e annullato da un commit parallelo), SEC-12 cfce4f1.
 - code-2 approvata al round 2, security-2 approvata (SEC-3 chiusa). Unit 488 rsvp+gifts; adf verify S2 pass (content d2ba2de385d7). Lezione: sviluppatori in parallelo devono fare git add solo dei propri file. Avvio S3: T6 ∥ T7.
+
+## F3 S3 — 2026-12-19
+- T6 217dc3c + a7446f1 (a T6 anche `GiftsScreen.tsx`, `ItemSheet.tsx`, `PromiseDialog.tsx` per collegare le scelte, il blocco del tipo e la gara persa su "Segna promesso"); T7 4fd9d92 (chiavi di giftReservations come nel piano §5; lettura separata con ripiego sullo schema vecchio).
+- Avvio review S3 (solo codice: nessuna superficie pubblica nuova).
