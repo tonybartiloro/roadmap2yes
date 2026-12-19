@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
-const { rsvpGate, rsvpLoadPage, rsvpSubmit } = await import("./public-rpc");
+const { rsvpGate, rsvpGiftChoose, rsvpLoadPage, rsvpSubmit } = await import("./public-rpc");
 const { hashRsvpToken } = await import("./token");
 const { rsvpIpKey } = await import("./limiter");
 
@@ -186,6 +186,7 @@ describe("rsvpLoadPage", () => {
         location: PAGE.location,
         deadline: null,
         people: PAGE.people,
+        gifts: null,
       },
     });
     rpc.mockResolvedValueOnce({ data: { ok: false }, error: null });
@@ -263,6 +264,37 @@ describe("rsvpLoadPage", () => {
     }
   });
 
+  it("projects the gifts block key by key; absent (old schema) or null = no section; malformed = retry", async () => {
+    const load = async (gifts: unknown) => {
+      rpc.mockResolvedValueOnce({ data: { ...PAGE, gifts }, error: null });
+      return rsvpLoadPage({ token: TOKEN, ip: null, now: NOW });
+    };
+    const block = {
+      limit_reached: false,
+      owner_note: "leak",
+      items: [
+        {
+          id: "i1",
+          kind: "item",
+          name: "Frullatore",
+          price_cents: 9000,
+          state: "taken",
+          url: null,
+          promised_by: "leak",
+        },
+      ],
+    };
+    const ok = await load(block);
+    expect(ok).toMatchObject({
+      state: "ok",
+      page: { gifts: { limit_reached: false, items: [{ id: "i1", state: "taken" }] } },
+    });
+    expect(JSON.stringify(ok)).not.toContain("leak");
+    expect(await load(null)).toMatchObject({ page: { gifts: null } });
+    expect(await load(undefined)).toMatchObject({ page: { gifts: null } });
+    expect(await load({ limit_reached: false, items: [{ id: 1 }] })).toEqual({ state: "retry" });
+  });
+
   it("applies a timeout only when asked", async () => {
     const abortable = {
       abortSignal: vi.fn().mockResolvedValue({ data: { ok: false }, error: null }),
@@ -280,6 +312,88 @@ describe("rsvpLoadPage", () => {
     rpc.mockResolvedValue({ data: { ok: false }, error: null });
     await rsvpLoadPage({ token: TOKEN, ip: null, now: NOW });
     expect((rpc.mock.calls[0]?.[1] as Record<string, unknown>)["p_ip_key"]).toBeUndefined();
+  });
+});
+
+describe("rsvpGiftChoose", () => {
+  const ITEM = "00000000-0000-4000-8000-00000000000a";
+  const GIFTS = {
+    limit_reached: true,
+    items: [
+      { id: ITEM, kind: "item", name: "Frullatore", price_cents: 9000, state: "mine", url: null },
+    ],
+  };
+  const call = (over: Partial<Parameters<typeof rsvpGiftChoose>[0]> = {}) =>
+    rsvpGiftChoose({
+      token: TOKEN,
+      ip: "203.0.113.7",
+      itemId: ITEM,
+      op: "reserve",
+      now: NOW,
+      ...over,
+    });
+
+  it("sends the hashed token, the keyed IP, item, op and the clock; maps an ok answer", async () => {
+    rpc.mockResolvedValue({
+      data: { ok: true, outcome: "reserved", gifts: GIFTS, extra: 1 },
+      error: null,
+    });
+    expect(await call()).toEqual({ state: "ok", outcome: "reserved", gifts: GIFTS });
+    expect(rpc).toHaveBeenCalledWith("rsvp_gift_choose", {
+      p_token_hash: hashRsvpToken(TOKEN),
+      p_ip_key: rsvpIpKey(process.env["SUPABASE_SECRET_KEY"]!, "203.0.113.7"),
+      p_item_id: ITEM,
+      p_op: "reserve",
+      p_now: NOW.toISOString(),
+    });
+    rpc.mockResolvedValue({ data: { ok: true, outcome: "list_off", gifts: null }, error: null });
+    expect(await call()).toEqual({ state: "ok", outcome: "list_off", gifts: null });
+  });
+
+  it("passes an explicit null IP key when there is no IP", async () => {
+    rpc.mockResolvedValue({ data: { ok: false }, error: null });
+    await call({ ip: null });
+    expect((rpc.mock.calls[0]?.[1] as Record<string, unknown>)["p_ip_key"]).toBeNull();
+  });
+
+  it("validates token, item id and op BEFORE any DB call (SEC-3)", async () => {
+    expect(await call({ token: "nope" })).toEqual({ state: "neutral" });
+    expect(await call({ itemId: "not-a-uuid" })).toEqual({ state: "invalid" });
+    expect(await call({ itemId: "" })).toEqual({ state: "invalid" });
+    expect(await call({ op: "invert" })).toEqual({ state: "invalid" });
+    expect(await call({ op: "" })).toEqual({ state: "invalid" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("maps neutral and blocked", async () => {
+    rpc.mockResolvedValueOnce({ data: { ok: false }, error: null });
+    expect(await call()).toEqual({ state: "neutral" });
+    rpc.mockResolvedValueOnce({
+      data: { ok: false, blocked: true, retry_after_seconds: 12.2 },
+      error: null,
+    });
+    expect(await call()).toEqual({ state: "blocked", retryAfterSeconds: 13 });
+  });
+
+  it("any DB error (P0001 included), odd answer, unknown outcome or bad gifts is a generic retry, nothing logged", async () => {
+    for (const reply of [
+      { data: null, error: { code: "P0001", message: "invalid_choice" } },
+      { data: null, error: { code: "P0001", message: "invalid_key" } },
+      { data: null, error: { code: "XX000", message: `boom ${TOKEN} ${ITEM}` } },
+      { data: "x", error: null },
+      { data: { ok: true, outcome: "weird", gifts: null }, error: null },
+      {
+        data: { ok: true, outcome: "reserved", gifts: { limit_reached: 1, items: [] } },
+        error: null,
+      },
+      { data: {}, error: null },
+    ]) {
+      rpc.mockResolvedValueOnce(reply);
+      expect(await call()).toEqual({ state: "retry" });
+    }
+    rpc.mockRejectedValueOnce(new Error("down"));
+    expect(await call()).toEqual({ state: "retry" });
+    noLogs();
   });
 });
 

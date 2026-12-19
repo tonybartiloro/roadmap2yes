@@ -2,6 +2,14 @@ import "server-only";
 import { readSupabaseSecretKey } from "@/lib/app-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rsvpIpKey } from "./limiter";
+import {
+  isGiftOp,
+  isGiftUuid,
+  pickGifts,
+  pickOutcome,
+  type PublicGifts,
+  type RpcOutcome,
+} from "./public/gifts";
 import { hashRsvpToken, isRsvpTokenShape } from "./token";
 
 /**
@@ -41,6 +49,8 @@ export type RsvpPageData = {
   location: { name: string; comune: string | null } | null;
   deadline: RsvpDeadline | null;
   people: RsvpPerson[];
+  /** The guests' gift list (FEAT-2026-016); null = off, empty, or old schema (no section). */
+  gifts: PublicGifts | null;
 };
 
 /** One answer as the form sends it; `status: null` = no choice (nothing is written). */
@@ -63,6 +73,14 @@ export type SubmitResult =
   | { state: "neutral" }
   /** Responses are closed (AC11): nothing was written; `people` = what is saved. */
   | { state: "closed"; deadlineOn: string; people: RsvpPerson[] }
+  | { state: "blocked"; retryAfterSeconds: number }
+  | { state: "invalid" }
+  | { state: "retry" };
+
+/** `gifts` is null when the list went off (`list_off`) or emptied. `invalid` = bad item/op, never sent to the DB. */
+export type GiftChoiceResult =
+  | { state: "ok"; outcome: RpcOutcome; gifts: PublicGifts | null }
+  | { state: "neutral" }
   | { state: "blocked"; retryAfterSeconds: number }
   | { state: "invalid" }
   | { state: "retry" };
@@ -139,7 +157,9 @@ function pickPage(data: Obj): RsvpPageData | null {
   }
   const deadline = pickDeadline(data["deadline"]);
   if (deadline === undefined) return null;
-  return { couple: [a, b], date, location, deadline, people };
+  const gifts = pickGifts(data["gifts"]);
+  if (gifts === undefined) return null;
+  return { couple: [a, b], date, location, deadline, people, gifts };
 }
 
 function ipKeyFor(ip: string | null): string | null {
@@ -205,6 +225,48 @@ export async function rsvpLoadPage(input: {
     if (data["ok"] !== true) return { state: "retry" };
     const page = pickPage(data);
     return page ? { state: "ok", page } : { state: "retry" };
+  } catch {
+    return { state: "retry" };
+  }
+}
+
+/**
+ * One action on the gift list (FEAT-2026-016). Item id and `op` are validated BEFORE any DB call
+ * (SEC-3); every DB error, `invalid_choice` and `invalid_key` included, is the generic `retry`;
+ * nothing (token, item id, message) is returned or logged.
+ */
+export async function rsvpGiftChoose(input: {
+  token: string;
+  ip: string | null;
+  itemId: string;
+  op: string;
+  now: Date;
+}): Promise<GiftChoiceResult> {
+  if (!isRsvpTokenShape(input.token)) return { state: "neutral" };
+  if (!isGiftUuid(input.itemId) || !isGiftOp(input.op)) return { state: "invalid" };
+  try {
+    const { data, error } = await createAdminClient().rpc("rsvp_gift_choose", {
+      p_token_hash: hashRsvpToken(input.token),
+      // No default in SQL: an absent IP is an explicit null (no per-IP limit).
+      p_ip_key: ipKeyFor(input.ip) as string,
+      p_item_id: input.itemId,
+      p_op: input.op,
+      p_now: input.now.toISOString(),
+    });
+    if (error || !isObj(data)) return { state: "retry" };
+    if (data["ok"] === true) {
+      const outcome = pickOutcome(data["outcome"]);
+      const gifts = pickGifts(data["gifts"]);
+      return outcome && gifts !== undefined ? { state: "ok", outcome, gifts } : { state: "retry" };
+    }
+    if (data["blocked"] === true) {
+      const seconds = Number(data["retry_after_seconds"]);
+      return {
+        state: "blocked",
+        retryAfterSeconds: Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0,
+      };
+    }
+    return data["ok"] === false ? { state: "neutral" } : { state: "retry" };
   } catch {
     return { state: "retry" };
   }
