@@ -30,7 +30,7 @@ import {
 import { DeleteItemDialog, type DeleteTarget } from "./DeleteItemDialog";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import { ItemRow } from "./ItemRow";
-import { ItemSheet } from "./ItemSheet";
+import { ItemSheet, KIND_LOCKED, KIND_LOCKED_CHOICES } from "./ItemSheet";
 import { PromiseDialog } from "./PromiseDialog";
 import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
 import type { GiftsFailure, GiftsVersionedResult } from "./types";
@@ -231,8 +231,10 @@ export function ItemsPanel({
   }
 
   const sheetItem = sheet.item;
-  const sheetLocked =
+  const lockedByReceived =
     sheetItem !== null && received.some((r) => r.itemId === sheetItem.id && r.deletedAt === null);
+  const lockedByChoices = sheetItem !== null && reservationsFor(sheetItem, reservations).length > 0;
+  const sheetLocked = lockedByReceived || lockedByChoices;
 
   return (
     <section aria-labelledby="items-title" className="flex flex-col gap-3">
@@ -307,6 +309,7 @@ export function ItemsPanel({
             onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
             item={sheetItem}
             kindLocked={sheetLocked}
+            kindLockReason={lockedByReceived ? KIND_LOCKED : KIND_LOCKED_CHOICES}
             partnerName={partnerName}
             onStale={() => router.refresh()}
             onSaved={(id) => focusNow(id)}
@@ -315,7 +318,16 @@ export function ItemsPanel({
             item={promiseFor}
             onClose={() => setPromiseFor(null)}
             partnerName={partnerName}
-            onStale={() => router.refresh()}
+            onStale={() => {
+              router.refresh();
+              // after the dialog closes the focus goes back to the row, not to the menu button
+              const id = promiseFor?.id;
+              if (id)
+                focusAfterToast(
+                  () => focusNow(id),
+                  () => document.activeElement === document.getElementById(`item-${id}`),
+                );
+            }}
           />
           <DeleteItemDialog
             target={confirm}

@@ -279,6 +279,20 @@ describe("AC3 add and edit an item", () => {
     ).toBeVisible();
   });
 
+  it("AC10: the type is disabled with the choices reason when guests have chosen it", async () => {
+    const user = userEvent.setup();
+    const g = item({ name: "Frullatore" });
+    renderPanel({ items: [g], reservations: [choice(g.id)] });
+    await user.click(screen.getByRole("button", { name: "Altre azioni: Frullatore" }));
+    await user.click(screen.getByRole("button", { name: "Modifica" }));
+    expect(screen.getByRole("radio", { name: "Regalo" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Il tipo non si cambia: ci sono già delle scelte degli invitati. Toglile prima.",
+      ),
+    ).toBeVisible();
+  });
+
   it("DES-11: with only deleted received gifts the type can change", async () => {
     const user = userEvent.setup();
     const g = item({ name: "Frullatore" });
@@ -410,6 +424,28 @@ describe("AC4 states and promise", () => {
         expect.objectContaining({ promised: true, promisedBy: "Zii di Marco" }),
       ),
     );
+  });
+
+  it("AC6: 'Segna promesso' that loses to a reservation closes, names who, reloads and focuses the row", async () => {
+    const user = userEvent.setup();
+    const g = item({ name: "Piatti" });
+    actions.setPromisedAction.mockResolvedValue({
+      ok: false,
+      code: "item_reserved",
+      message: "L'ha appena prenotato Famiglia Verdi.",
+    });
+    renderPanel({ items: [g] });
+    await user.click(screen.getByRole("button", { name: "Altre azioni: Piatti" }));
+    await user.click(screen.getByRole("button", { name: "Segna promesso" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Segna promesso" }),
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("L'ha appena prenotato Famiglia Verdi."),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(nav.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(document.getElementById(`item-${g.id}`)).toHaveFocus());
   });
 
   it("AC4: 'Togli promesso' is immediate with a toast whose Annulla puts the promise back", async () => {
