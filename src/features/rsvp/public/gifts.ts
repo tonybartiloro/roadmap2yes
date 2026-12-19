@@ -48,7 +48,7 @@ export const isGiftOp = (v: unknown): v is GiftOp =>
 
 export const isGiftKind = (v: unknown): v is "item" | "fund" => v === "item" || v === "fund";
 
-// ---- pickGifts------------------------------------------------------------------------------
+// ---- pickGifts ------------------------------------------------------------------------------
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);

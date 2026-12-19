@@ -129,4 +129,19 @@ describe("chooseGift", () => {
       esito: "riprova",
     });
   });
+
+  it("a form without kind goes to the wrapper with an empty kind (refused before the DB): 'riprova', like a bad op", async () => {
+    choose.mockResolvedValue({ state: "invalid" });
+    const noKind = form([
+      ["item", ITEM],
+      ["op", "reserve"],
+      ["js", "1"],
+    ]);
+    expect(await chooseGift(TOKEN, GIFT_IDLE, noKind)).toEqual({
+      status: "result",
+      esito: "riprova",
+      itemId: ITEM,
+    });
+    expect(choose).toHaveBeenCalledWith(expect.objectContaining({ kind: "" }));
+  });
 });
