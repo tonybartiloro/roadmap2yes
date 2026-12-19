@@ -32,5 +32,10 @@ Method: local Supabase, `next dev` on 3302, Playwright (Chromium) driving the bu
 - **Instruction:** move the `gift-outcome` wrapper from after the count line to directly after the `<h2>` (before the intro paragraph, the noscript line and the count line). The natural overlay is then the intro text (at least ~110 px of text at 320/360 px, more on a closed page), never a card; when scrolled it is sticky at top 0 as now. Keep `scroll-mt-28`, the 8 px scroll adjustment, `-mb-4` and the roles. Re-measure with the first card: box bottom <= first card top.
 - Count line (24 px always rendered): **keep**. It is one line of the section's own text rhythm, not a hole; reserving it avoids a 24 px shift when N goes from 0 to 1.
 
+## Round 4 (commit 49cf931, dev server, 320 and 360 px)
+- DES-36 closed: card 1 with JS, box 63..145 (360) and 35..117 (320), focused card from 207, shift 0. Box never covers a card. Deep row: box 0..82, row from 207. Taken alert: shift 0, row 207. No JS, `esito=limite` and a deep `esito=preso`: box 0..82, target row at 176, fully visible.
+- DES-30 closed: 0 px shift for status and alerts, no blank gap, count line kept.
+- Limit of this check: no-JS on card 1 itself was not run (a lower card was); by geometry the box (natural position above 207) cannot reach it, and the developer measured 176..362.
+
 ## Not checked
 axe in all 12 themes (QA owns it), Safari iOS / WhatsApp browser (F4), 200 items, read-only role, "un invitato" label, deleted-item/guest restore errors, kind-lock reason text, delete-item dialog extra line, "Da chi" prefill, noscript line on an open form (not asserted), link revoked mid-action (covered by QA e2e). Axe-level contrast was judged by eye on giardino/velluto light and dark only.
