@@ -1,0 +1,35 @@
+# FEAT-2026-016 — code review, round 3
+
+Verdict: changes requested (0 blocking; 2 should, 4 notes). Both should items are small and local.
+Scope reviewed: step S3 (T6 couple list UI, T7 export and undo-import text), `git diff bd87776..HEAD` without `.adf/`. Run locally: `npm run typecheck` clean, `npm run lint` 0 errors (same 4 old warnings), `vitest run src/features/gifts src/domain/gifts src/domain/export src/features/guests src/features/export` 22 files, 506 tests PASS, `npm run build` OK. Integration tests (local stack) not run by me.
+
+Accepted deviations (not findings): T6 also owns `GiftsScreen.tsx`, `ItemSheet.tsx`, `PromiseDialog.tsx`; list sorted by display state; T7 key names and separate read with own old-schema fallback; copy "Partecipazione tolta." and "Puoi cambiarlo.".
+
+Checked and fine
+- **Undo (the PR #23 race):** `restoreReservationAction` takes no version (ids only: item, group, guest), so there is no version to go stale between "Togli" and "Annulla"; the toast closure captures ids, not a row snapshot. `already_removed` returns `data: null` and the toast then has no Annulla (nothing to restore). The three refusals (`item_taken`, `item_deleted`, `target_gone`) go through `fail`, never overwrite. The existing item-delete undo still uses the version from the remove result (unchanged).
+- **Toasts:** `UNDO_TOAST_MS` is 10 s (tests assert >= 8000 on both toasts). The toast is raised after the dialog has closed, so the toaster stays at the bottom; the top/bottom rule in `sonner.tsx` is untouched.
+- **Read-only:** no "Altre azioni", no "Togli partecipazione"; names and "Partecipano: N" visible (test). Without `guests/read` the label is null and shows "un invitato".
+- **Counts:** `Partecipano: N`, delete confirmation and the kind lock all derive from `reservationsFor` on the live-filtered `choices` passed down by `GiftsScreen`.
+- **Accessibility:** icon plus text for "Prenotato da"; `aria-label` starts with the visible text ("Togli prenotazione: {voce}", "Togli partecipazione: {dest} · {voce}"); `Button` sm is `h-11`; `break-words`/`min-w-0` on names; `aria-expanded`/`aria-controls` on "Partecipanti". Dialog focus starts on Annulla and returns to "Altre azioni" through `ConfirmDialog.returnFocusTo`.
+- **Export:** `schemaVersion` untouched (test asserts 1); CSV compared byte for byte with and without choices (unit and integration); key set asserted; ids only, no names; own read with `42P01/PGRST205/PGRST202` fallback to `[]`/`false`, any other error becomes `ExportLoadError` without cause; paged, ordered by `id`. Choices of soft-deleted items are exported next to the deleted items (coherent with `giftItems` marked `deleted`).
+- **Import text:** singular and plural both read correctly; the existing unit test is updated.
+
+| ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|---|
+| REV-20 | should (T6) | `ReceivedSheet.tsx:124-128, 258-266` | `proposed` starts equal to `giver` (`useState(giver)`). When editing, `giver` is `editing.giver`, so `giver === proposed` is true and changing "Per quale voce" calls `setGiver(recipientFor(next))`, which is `""` while editing. Editing a received gift and moving it to another item erases "Da chi" (a required field). Before this change the name stayed. | Regression in an existing flow, outside the feature; the only protection is that the field is required, so the user retypes. No test covers edit + change item. | Start `proposed` at `""` unless the name was written by the sheet (`useState(editing ? "" : giver)`), so only a name we proposed is replaced. Add a test: edit an entry, change the item, "Da chi" is unchanged. | | |
+| REV-21 | should (T7 / T8b) | `e2e/rsvp.invitati.spec.ts:395` | The e2e still expects "Ho annullato 1 persona; 1 resta perché ha già risposto o ha un link." The text is now "...ha già risposto, ha un link o ha scelto un regalo." The spec is in no task's file list, so nobody owns the fix and S4 or CI will find it red. | A known stale assertion left behind by the text change. | Update the string in that spec (assign to T7 or T8b; ideally add a person with a choice to the same test for AC11). | | |
+| REV-22 | note (T6) | `DeleteItemDialog.tsx:16-18` | `choicesGo` starts the sentence with `recipientOf(...)`, which without `guests/read` is "un invitato": "un invitato l'ha prenotato: sparirà dalla sua pagina." (lowercase at the start). | Polish of the copy in the case PO-3 cares about; no test covers it. | Capitalise the first letter in `choicesGo` and add a case with `label: null`. | | |
+| REV-23 | note (T6) | `GiftsScreen.tsx:87`, `RemoveReservationDialog` tests | (a) `liveReservations` wiring has no test (`screen.test.tsx` passes `rows: []`); the effect is not observable today because `ItemsPanel` lists only live items, so a regression would not be caught. (b) No test asserts that the focus returns to "Altre azioni" after Annulla in the "Togli prenotazione" dialog (design §3). | Both are in the focus list of this review; the second is a stated accessibility rule. | (b) add `expect(Altre azioni: ...).toHaveFocus()` to the "Annulla takes nothing away" test; (a) either drop the filter from the screen or test it where it is visible (e.g. the sheet). | | |
+| REV-24 | note (T6) | `ItemRow.tsx:44`, imported by `DeleteItemDialog.tsx:4`, `RemoveReservationDialog.tsx:5` | `recipientOf` (copy rule for "un invitato") lives in a component file and is imported by two dialogs. | Pure copy helper; a dialog depending on a row component is a small coupling. | Move it next to `reservationsFor` in the domain or to a `copy` module. | | |
+| REV-25 | note (T7) | `tests/integration/export.data.test.ts:466-475, 624-632`, `src/features/export/data.ts` (`gatherOtherCosts` signature) | Unrelated Prettier reformatting of existing code in the T7 files. | Noise in the diff; makes the review and `git blame` harder. | Leave as is if the formatter forces it; otherwise revert those hunks. | | |
+
+## AC coverage (S3 scope)
+AC6 couple side ✅ (`item_reserved` toast, dialog closes, refresh, focus on the row; tested) · AC8 ✅ (text and icon, order, "Partecipano: N", summary untouched) · AC9 ✅ (D7 text, focus on Annulla, Annulla >= 8 s, three refusals, already-removed as fact, "Segna promesso" absent) · AC10 ✅ except REV-20 ("Da chi" prefilled, kind lock reason, delete confirmation with name or count) · AC11 ✅ ("non più tra i link attivi", import text; e2e text REV-21) · AC13 ✅ (JSON, `schemaVersion` 1, CSV identical, old schema) · AC14 couple side ✅ in unit scope (320 px, axe, 12 themes are S4) · D7 ✅.
+
+## Questions for the developer
+1. REV-20: confirm that moving an edited received gift to another item must keep "Da chi" (I read it as the previous behaviour).
+2. REV-21: who owns `e2e/rsvp.invitati.spec.ts`? (not in T7 nor T8b file lists)
+
+## Risposte
+- REV-21/25 → fixed in d0b93f9
+- REV-20/22/23/24 → fixed in 0ff0dfc (REV-20: confirmed, an edit keeps "Da chi" when the item changes)
