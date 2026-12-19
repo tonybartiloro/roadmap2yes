@@ -138,23 +138,26 @@ describe("GiftSection copy and states", () => {
     expect(button.getAttribute("aria-describedby")).toBe(reason.id);
   });
 
-  it("keeps status and alert regions mounted, sticky only when filled", () => {
+  it("keeps status and alert regions mounted, boxed only when filled", () => {
     const empty = render(section(gifts([item(1)])));
-    expect(empty.getByTestId("gift-status").classList.contains("sticky")).toBe(false);
-    expect(empty.getByTestId("gift-alert").classList.contains("sticky")).toBe(false);
+    expect(empty.getByTestId("gift-status").classList.contains("border")).toBe(false);
+    expect(empty.getByTestId("gift-alert").classList.contains("border")).toBe(false);
     cleanup();
     render(section(gifts([item(1)]), { esito: "limite" }));
-    expect(screen.getByTestId("gift-alert").classList.contains("sticky")).toBe(true);
+    expect(screen.getByTestId("gift-alert").classList.contains("border")).toBe(true);
     expect(text("gift-alert")).toContain("Puoi prenotare al massimo 5");
     expect(text("gift-status")).toBe("");
   });
 
-  it("reserves the status height and the count line before any outcome (no layout shift)", () => {
-    const { getByTestId } = render(section(gifts([item(1)])));
-    expect(getByTestId("gift-status").classList.contains("min-h-24")).toBe(true);
-    cleanup();
+  it("floats the outcome box in a zero-height sticky wrapper (no layout shift, no blank gap)", () => {
     render(section(gifts([item(1, { state: "mine" })]), { esito: "preso" }));
-    expect(screen.getByTestId("gift-status").classList.contains("min-h-24")).toBe(true);
+    const wrapper = screen.getByTestId("gift-outcome");
+    expect(wrapper.classList.contains("sticky")).toBe(true);
+    expect(wrapper.classList.contains("h-0")).toBe(true);
+    const status = screen.getByTestId("gift-status");
+    expect(status.classList.contains("absolute")).toBe(true);
+    expect(status.className).not.toContain("min-h");
+    expect(wrapper.contains(screen.getByTestId("gift-alert"))).toBe(true);
   });
 
   it("gives the blocked button the outline look, without opacity", () => {

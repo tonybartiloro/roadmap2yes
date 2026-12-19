@@ -117,7 +117,19 @@ export function GiftSection({
     if (!result) return;
     const row = result.itemId ? document.getElementById(`voce-${result.itemId}`) : null;
     const target = HEADING_FOCUS.includes(result.esito) ? null : row;
-    (target ?? heading.current)?.focus();
+    const focused = target ?? heading.current;
+    focused?.focus();
+    // The outcome box floats over the list: the focused row must end up fully below it (WCAG 2.4.11).
+    const box = document.querySelector<HTMLElement>(
+      '[data-testid="gift-status"]:not(:empty), [data-testid="gift-alert"]:not(:empty)',
+    );
+    if (!focused || !box || focused === heading.current) return;
+    const boxRect = box.getBoundingClientRect();
+    const rowTop = focused.getBoundingClientRect().top;
+    if (boxRect.height > 0 && rowTop < boxRect.bottom + 8) {
+      // Once the page has scrolled, the wrapper sticks at the top: the box then spans 0..height.
+      window.scrollBy({ top: rowTop - boxRect.height - 8 });
+    }
   }, [result]);
 
   if (unavailable) return null;
@@ -127,10 +139,12 @@ export function GiftSection({
   const chosen = chosenCount(gifts);
   const message = esito ? esitoText(esito, chosen) : "";
   const tone = esito ? esitoTone(esito) : null;
-  const sticky = "bg-background border-border sticky top-0 z-10 rounded-lg border p-3 font-medium";
-  // The status slot keeps its height when empty, so the first outcome does not push the cards down
-  // (design.md section 1); it turns sticky only when filled.
-  const reserved = messageOnly ? undefined : "min-h-24";
+  // With a list, both regions live in one zero-height sticky wrapper and the filled box floats over
+  // the content: an outcome never moves the cards (design.md section 1). With only the message
+  // (list off) there is nothing to cover, so the box stays in flow.
+  const box = "bg-background border-border rounded-lg border p-3 font-medium";
+  const floating = messageOnly ? "" : "absolute inset-x-0 top-0";
+  const sticky = `${box} ${floating}`;
   const arranged = gifts ? arrangeGifts(layout, gifts.items) : { main: [], taken: [] };
   const rowProps = {
     formAction,
@@ -174,19 +188,26 @@ export function GiftSection({
         </>
       ) : null}
       <div
-        role="status"
-        aria-live="polite"
-        className={tone === "status" ? `${sticky} ${messageOnly ? "" : "min-h-24"}` : reserved}
-        data-testid="gift-status"
+        className={
+          messageOnly ? "sticky top-0 z-10" : "sticky top-0 z-10 -mb-4 h-0 overflow-visible"
+        }
+        data-testid="gift-outcome"
       >
-        {tone === "status" ? message : null}
-      </div>
-      <div
-        role="alert"
-        className={tone === "alert" ? `${sticky} text-destructive` : undefined}
-        data-testid="gift-alert"
-      >
-        {tone === "alert" ? message : null}
+        <div
+          role="status"
+          aria-live="polite"
+          className={tone === "status" ? sticky : undefined}
+          data-testid="gift-status"
+        >
+          {tone === "status" ? message : null}
+        </div>
+        <div
+          role="alert"
+          className={tone === "alert" ? `${sticky} text-destructive` : undefined}
+          data-testid="gift-alert"
+        >
+          {tone === "alert" ? message : null}
+        </div>
       </div>
       {gifts ? (
         <>
