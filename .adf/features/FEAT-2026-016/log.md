@@ -24,3 +24,6 @@
 
 ## Gate B — 2026-12-19
 - Lo sviluppatore approva l'architettura ("Sì, approvo"), con il residuo del link inoltrato (ADR-0008 accepted) e il testo oltre il limite "Hai scelto N regali (massimo 5)" (P9). Copre commit, push del branch e PR (repo pubblico); il merge su main resta al Gate C. Aggiornamenti senza pause. Avvio F3, S1: T1 ∥ T8a.
+
+## F3 S1 — 2026-12-19
+- T8a b3c3667 (QA): righe del catalogo e matrice di sicurezza, da eseguire dopo T1. Conflitto: `qa_gifts_security.test.sql` 132-138 vieta "gift" nelle funzioni rsvp_*; il coordinatore assegna il file a T8a (QA lo allenta a "nessun riferimento diretto a gift_items o gifts_received") dopo T1. Piccola deviazione, nel change log.
