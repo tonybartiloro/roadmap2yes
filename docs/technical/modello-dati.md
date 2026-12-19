@@ -336,7 +336,7 @@ Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiv
 | Funzione | Chi la esegue | Cosa fa |
 |---|---|---|
 | `public.rsvp_page` (blocco `gifts`) | `service_role` | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta o senza voci vive |
-| `public.rsvp_gift_choose(token_hash, ip_key, item_id, op, now)` | `service_role` | `op` `reserve` o `cancel`, esplicita e idempotente. Risposta con lo stesso blocco `gifts` |
+| `public.rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text, p_kind text, p_now timestamptz default null)` | `service_role` | `p_op` `reserve` o `cancel`, esplicita e idempotente. `p_kind` è il tipo mostrato in pagina (`item` o `fund`): tipo non valido → `invalid_choice`; tipo diverso da quello attuale della voce → non scrive nulla, esito `gone`. Risposta con lo stesso blocco `gifts` |
 | `private.rsvp_gifts_json`, `private.gift_limit`, `private.gift_item_taken`, `private.gift_live_choices`, `private.rsvp_link_target`, `private.rsvp_hit_gifts` | Solo le funzioni `definer` | Regole condivise: stato `taken`, limite di 5 regali, chiavi del blocco, risoluzione del destinatario, contatore separato per link |
 | `public.gifts_set_visible(p_visible)` | `authenticated`, `gifts/write` | Accende o spegne l'interruttore |
 | `public.gift_reservations_list()` | `authenticated`, `guests/read` per i nomi | `stable`, `definer`. Nomi dei destinatari e "link attivo"; senza `guests/read` non dà nomi |

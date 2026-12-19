@@ -42,7 +42,7 @@ Un regalo ha uno stato, scritto in testo e con un'icona:
 | Stato | Quando |
 |---|---|
 | **Da regalare** | Nessuno l'ha promesso e nessuno l'ha ricevuto |
-| **Prenotato** | Un invitato l'ha scelto dal suo link. Compare "Prenotato da {chi}" (vedi [Gli invitati e la lista](#gli-invitati-e-la-lista)) |
+| **Prenotato** | Un invitato l'ha scelto dal suo link. Compare "Prenotato da {chi}" (vedi la sezione "Gli invitati e la lista") |
 | **Promesso** | Qualcuno ha detto che lo regala. Se lo avete scritto, compare "Promesso da {chi}" |
 | **Ricevuto** | C'è un regalo ricevuto collegato: "Ricevuto da {chi}, il {data}" |
 
@@ -147,7 +147,7 @@ Una quota mostra "Partecipano: N". Con **Partecipanti (N)** si apre l'elenco dei
 
 ### Togliere una prenotazione
 
-- Su un regalo prenotato, il menu **Altre azioni** ha **Togli prenotazione**. Dopo la conferma ("Togliere la prenotazione di {nome}? Non riceverà nessun avviso: diglielo voi.") il regalo torna disponibile per tutti, con **Annulla** per almeno 8 secondi.
+- Su un regalo prenotato, il menu **Altre azioni** ha **Togli prenotazione**. Dopo la conferma ("Togliere la prenotazione di {nome}? Non riceverà nessun avviso: diglielo tu.") il regalo torna disponibile per tutti, con **Annulla** per almeno 8 secondi.
 - Su un regalo prenotato non c'è **Segna promesso**.
 - Se nel frattempo un altro invitato l'ha presa, **Annulla** non sovrascrive niente e dice "Non posso ripristinarla: l'ha già presa qualcun altro."
 - Se due azioni arrivano insieme (un invitato che prenota e voi che segnate promesso, ricevuto o eliminate), vale l'ordine in cui il database le registra. Chi perde vede un messaggio chiaro, non un errore: un invitato vede "Qualcun altro l'ha appena scelto", voi "L'ha appena prenotato {nome}".
