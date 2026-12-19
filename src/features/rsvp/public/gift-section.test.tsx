@@ -197,6 +197,54 @@ describe("GiftSection copy and states", () => {
   });
 });
 
+describe("GiftSection outcome box (WCAG 2.4.11)", () => {
+  const BOX = 90;
+  async function choose(rowTop: number) {
+    const rects = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const at = (top: number, height: number) =>
+          ({ top, bottom: top + height, height }) as DOMRect;
+        if (this.getAttribute("data-testid") === "gift-status") return at(0, BOX);
+        if (this.id === `voce-${ID(2)}`) return at(rowTop, 180);
+        return at(0, 0);
+      });
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const action: GiftAction = vi.fn(
+      async (): Promise<GiftFormState> => ({
+        status: "result",
+        esito: "preso",
+        itemId: ID(2),
+        gifts: gifts([item(1), item(2, { state: "mine" })]),
+      }),
+    );
+    render(section(gifts([item(1), item(2)]), { action }));
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 2" }));
+    await waitFor(() => expect(text("gift-status")).toContain("Fatto"));
+    rects.mockRestore();
+    return scrollBy;
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("scrolls a focused row that sits under the box to just below it", async () => {
+    const scrollBy = await choose(60);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 60 - BOX - 8 });
+  });
+
+  it("leaves a row that is already below the box alone", async () => {
+    const scrollBy = await choose(200);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the live regions' roles", () => {
+    render(section(gifts([item(1)])));
+    const status = screen.getByTestId("gift-status");
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByTestId("gift-alert").getAttribute("role")).toBe("alert");
+  });
+});
+
 describe("GiftSection with JavaScript", () => {
   it("shows the result, keeps the order and focuses the item", async () => {
     const g1 = gifts([item(1), item(2)]);

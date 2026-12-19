@@ -93,6 +93,8 @@ export function GiftSection({
     () => false,
   );
   const heading = useRef<HTMLHeadingElement>(null);
+  const statusBox = useRef<HTMLDivElement>(null);
+  const alertBox = useRef<HTMLDivElement>(null);
   const reportUnavailable = useReportUnavailable();
   const closedNow = useContext(GiftClosedContext);
   const closed = closedOnLoad || closedNow;
@@ -120,9 +122,7 @@ export function GiftSection({
     const focused = target ?? heading.current;
     focused?.focus();
     // The outcome box floats over the list: the focused row must end up fully below it (WCAG 2.4.11).
-    const box = document.querySelector<HTMLElement>(
-      '[data-testid="gift-status"]:not(:empty), [data-testid="gift-alert"]:not(:empty)',
-    );
+    const box = statusBox.current?.textContent ? statusBox.current : alertBox.current;
     if (!focused || !box || focused === heading.current) return;
     const boxRect = box.getBoundingClientRect();
     const rowTop = focused.getBoundingClientRect().top;
@@ -182,6 +182,7 @@ export function GiftSection({
         <div
           role="status"
           aria-live="polite"
+          ref={statusBox}
           className={tone === "status" ? sticky : undefined}
           data-testid="gift-status"
         >
@@ -189,6 +190,7 @@ export function GiftSection({
         </div>
         <div
           role="alert"
+          ref={alertBox}
           className={tone === "alert" ? `${sticky} text-destructive` : undefined}
           data-testid="gift-alert"
         >
