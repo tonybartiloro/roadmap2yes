@@ -1,13 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useActionState,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { MouseEvent } from "react";
 import { CheckCircle2, ExternalLink, Gift, Loader2, Lock, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { GiftFormState } from "../gift-actions";
-import { useReportUnavailable } from "./UnavailableBoundary";
+import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { coupleNameList } from "./format";
 import {
+  GIFT_IDLE,
   GIFT_LIMIT,
   arrangeGifts,
   chosenCount,
@@ -19,13 +26,13 @@ import {
   layoutGifts,
   nothingToChoose,
   type Esito,
+  type GiftFormState,
   type PublicGiftItem,
   type PublicGifts,
 } from "./gifts";
 
 export type GiftAction = (previous: GiftFormState, formData: FormData) => Promise<GiftFormState>;
 
-const IDLE: GiftFormState = { status: "idle" };
 const noop = () => () => {};
 const SECTION_ID = "lista-nozze";
 /** After these the focus goes to the section title: there is no item to go back to. */
@@ -61,7 +68,7 @@ export function GiftSection({
   couple,
   gifts: initial,
   esito: esitoFromUrl,
-  closed,
+  closed: closedOnLoad,
   warnUnsaved,
 }: {
   action: GiftAction;
@@ -73,9 +80,9 @@ export function GiftSection({
   /** The RSVP form is there and editable: without JS a choice reloads the page. */
   warnUnsaved: boolean;
 }) {
-  const [state, formAction, isPending] = useActionState(action, IDLE);
+  const [state, formAction, isPending] = useActionState(action, GIFT_IDLE);
   const [view, setView] = useState<{ state: GiftFormState; gifts: PublicGifts | null }>({
-    state: IDLE,
+    state: GIFT_IDLE,
     gifts: initial,
   });
   const [layout] = useState(() => layoutGifts(initial?.items ?? []));
@@ -87,6 +94,8 @@ export function GiftSection({
   );
   const heading = useRef<HTMLHeadingElement>(null);
   const reportUnavailable = useReportUnavailable();
+  const closedNow = useContext(GiftClosedContext);
+  const closed = closedOnLoad || closedNow;
 
   // The newest answer wins; `gifts` missing from it means "unchanged".
   if (state !== view.state) {
@@ -151,7 +160,7 @@ export function GiftSection({
           <p>
             {`${closed ? "Le risposte si sono chiuse, ma puoi ancora scegliere un regalo. " : ""}Le tue scelte le vedono solo ${sposi(couple)}, non gli altri invitati. Valgono per chiunque abbia questo link.`}
           </p>
-          {warnUnsaved ? (
+          {warnUnsaved && !closed ? (
             <noscript>
               <p className="font-medium">
                 Hai risposte non salvate? Salvale prima: scegliere un regalo ricarica la pagina.

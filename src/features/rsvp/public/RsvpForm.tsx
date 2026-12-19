@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent, ReactNode, Ref } from "react";
-import { useReportUnavailable } from "./UnavailableBoundary";
+import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LinkUnavailable } from "./LinkUnavailable";
@@ -94,9 +94,12 @@ export function RsvpForm({
   }, [unavailable, reportUnavailable]);
   if (unavailable) return <LinkUnavailable moveFocus />;
   // Closed while the form was open: nothing was saved, the whole page becomes the read-only view.
-  if (state.status === "closed") {
-    return (
+  // The wrapper, the gift slot and the footer stay the same in both views, so the gift section is
+  // not remounted (it would lose this visit's choices).
+  const closedView =
+    state.status === "closed" ? (
       <RsvpClosed
+        bare
         couple={couple}
         dateLabel={dateLabel}
         locationLabel={locationLabel}
@@ -104,10 +107,8 @@ export function RsvpForm({
         deadlineOn={state.deadlineOn}
         refused
         topLink={topLink}
-        after={after}
       />
-    );
-  }
+    ) : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,8 +147,8 @@ export function RsvpForm({
     />
   );
 
-  return (
-    <div className="flex flex-col gap-6">
+  const openView = (
+    <>
       <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel}>
         {deadlineOn ? (
           <p className="font-medium" data-testid="rsvp-deadline">
@@ -182,7 +183,13 @@ export function RsvpForm({
       ) : (
         form
       )}
-      {after}
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      {closedView ?? openView}
+      <GiftClosedContext.Provider value={closedView !== null}>{after}</GiftClosedContext.Provider>
       <RsvpFooter couple={couple} />
     </div>
   );

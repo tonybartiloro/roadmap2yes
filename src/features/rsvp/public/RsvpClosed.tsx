@@ -23,7 +23,9 @@ export function RsvpClosed({
   refused,
   topLink,
   after,
+  bare = false,
 }: {
+  bare?: boolean;
   /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section after the summary. */
   topLink?: ReactNode;
   after?: ReactNode;
@@ -42,8 +44,8 @@ export function RsvpClosed({
   const closedOn = `Le risposte si sono chiuse ${withArticle(deadlineDayText(deadlineOn))}.`;
   const text = `${refused ? `${closedOn} Quello che hai appena scelto non è stato salvato.` : closedOn} Per cambiare qualcosa scrivi a chi ti ha invitato.`;
 
-  return (
-    <div className="flex flex-col gap-6">
+  const body = (
+    <>
       <div
         ref={banner}
         role={refused ? "alert" : "note"}
@@ -57,6 +59,14 @@ export function RsvpClosed({
       <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} closed />
       {topLink}
       <RsvpSummary people={people} thanks={false} changed={[]} readOnly />
+    </>
+  );
+  // `bare`: the parent (RsvpForm) owns the wrapper, the gift slot and the footer, so the slot keeps
+  // its place in the tree when the open form turns into this view.
+  if (bare) return body;
+  return (
+    <div className="flex flex-col gap-6">
+      {body}
       {after}
       <RsvpFooter couple={couple} />
     </div>

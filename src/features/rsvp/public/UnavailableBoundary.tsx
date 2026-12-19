@@ -5,6 +5,9 @@ import { LinkUnavailable } from "./LinkUnavailable";
 
 const Report = createContext<() => void>(() => {});
 
+/** True when the form turned into the closed view during this visit: the gift section shows its closed intro. */
+export const GiftClosedContext = createContext(false);
+
 /** Called by the form or the gift section when the server says the link stopped working. */
 export const useReportUnavailable = () => useContext(Report);
 

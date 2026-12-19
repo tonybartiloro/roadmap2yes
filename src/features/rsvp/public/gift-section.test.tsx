@@ -3,12 +3,11 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GiftFormState } from "../gift-actions";
 import { GiftSection, GiftTopLink, type GiftAction } from "./GiftSection";
 import { RsvpClosedGate } from "./RsvpClosedGate";
 import { RsvpForm } from "./RsvpForm";
 import { UnavailableBoundary } from "./UnavailableBoundary";
-import type { PublicGiftItem, PublicGifts } from "./gifts";
+import type { GiftFormState, PublicGiftItem, PublicGifts } from "./gifts";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 afterEach(() => cleanup());
@@ -182,7 +181,7 @@ describe("GiftSection copy and states", () => {
 describe("GiftSection with JavaScript", () => {
   it("shows the result, keeps the order and focuses the item", async () => {
     const g1 = gifts([item(1), item(2)]);
-    const g2 = gifts([item(1, { state: "mine" }), item(2)]);
+    const g2 = gifts([item(1), item(2, { state: "mine" })]);
     const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({
       status: "result",
       esito: "preso",
@@ -194,12 +193,85 @@ describe("GiftSection with JavaScript", () => {
     await waitFor(() => expect(text("gift-status")).toContain("Fatto: lo regali tu."));
     expect(text("gift-status")).toContain("Hai scelto 1 regalo su 5.");
     const rows = screen.getAllByRole("listitem");
+    // Item 2 is now "mine" and would sort first: it must stay second.
     expect(rows[0]!.textContent).toContain("Frullatore 1");
-    expect(rows[0]!.textContent).toContain("Lo regali tu");
+    expect(rows[1]!.textContent).toContain("Frullatore 2");
+    expect(rows[1]!.textContent).toContain("Lo regali tu");
     expect(document.activeElement).toBe(document.getElementById(`voce-${ID(2)}`));
     const sent = vi.mocked(action).mock.calls[0]![1];
     expect(sent.get("op")).toBe("reserve");
     expect(sent.get("js")).toBe("1");
+  });
+
+  it("keeps a row that was taken by someone else where it was, outside the details", async () => {
+    const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({
+      status: "result",
+      esito: "preso-da-altri",
+      itemId: ID(2),
+      gifts: gifts([item(1), item(2, { state: "taken" })]),
+    }));
+    render(section(gifts([item(1), item(2)]), { action }));
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 2" }));
+    await waitFor(() => expect(text("gift-alert")).toContain("Qualcun altro"));
+    const row = document.getElementById(`voce-${ID(2)}`)!;
+    expect(row.textContent).toContain("Già preso");
+    expect(row.closest("details")).toBeNull();
+    expect(screen.getAllByRole("listitem")[1]).toBe(row);
+  });
+
+  it("ignores a click at the limit and a second tap while a request is pending", async () => {
+    const limited = vi.fn(async (): Promise<GiftFormState> => ({ status: "idle" }));
+    render(section(gifts([item(1)], true), { action: limited }));
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 1" }));
+    expect(limited).not.toHaveBeenCalled();
+    cleanup();
+
+    let release: () => void = () => {};
+    const slow = vi.fn(
+      () =>
+        new Promise<GiftFormState>((resolve) => {
+          release = () => resolve({ status: "idle" });
+        }),
+    );
+    render(section(gifts([item(1), item(2)]), { action: slow }));
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 2" }));
+    expect(slow).toHaveBeenCalledTimes(1);
+    release();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("button", { name: "Lo regalo io: Frullatore 1" })
+          .getAttribute("aria-disabled"),
+      ).toBeNull(),
+    );
+  });
+
+  it("keeps this visit's choices and shows the closed intro when the form turns closed", async () => {
+    const choose: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({
+      status: "result",
+      esito: "preso",
+      itemId: ID(1),
+      gifts: gifts([item(1, { state: "mine" }), item(2)]),
+    }));
+    render(
+      <RsvpForm
+        action={async () => ({ status: "closed", deadlineOn: "2027-06-12", people: [] })}
+        couple={COUPLE}
+        dateLabel="sabato"
+        locationLabel="Villa"
+        people={[person]}
+        after={section(gifts([item(1), item(2)]), { action: choose })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Lo regalo io: Frullatore 1" }));
+    await waitFor(() => expect(text("gift-status")).toContain("Fatto: lo regali tu."));
+    expect(screen.queryByText(/Le risposte si sono chiuse, ma/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await waitFor(() => expect(screen.getByTestId("rsvp-closed-banner")).toBeTruthy());
+    expect(text("gift-status")).toContain("Fatto: lo regali tu.");
+    expect(document.getElementById(`voce-${ID(1)}`)!.textContent).toContain("Lo regali tu");
+    expect(text("gift-section")).toContain("Le risposte si sono chiuse, ma puoi ancora");
   });
 
   it("moves the focus to the title for a retry and empties the section on list_off", async () => {
