@@ -312,6 +312,51 @@ Le funzioni guardia non sono eseguibili da `public`, `anon` né `authenticated` 
 - Grant di colonna: `insert` su `wedding_id`, `kind`, `name`, `url`, `amount_cents`, `notes`, `promised`, `promised_by` per le voci; `item_id`, `giver`, `what`, `amount_cents`, `received_on`, `thanked_on`, `notes` per i ricevuti. `update` sulle stesse colonne senza `wedding_id`, più `deleted_at`.
 - Scritture dirette dall'app con il JWT dell'utente, senza RPC (P1).
 
+## Lista nozze: scelte e interruttore (FEAT-2026-016)
+
+Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiva**: due tabelle nuove, una chiave unica su `gift_items`, due guardie, funzioni nuove e tre `create or replace` (`rsvp_page`, `gift_items_guard_kind`, `undo_guest_import`) che partono dal corpo attuale. Nessun backfill: senza riga in `gift_settings` la lista è spenta per tutti. Le regole di privacy e di concorrenza sono in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016) e nell'[ADR-0008](../adr/0008-lista-nozze-pagina-pubblica-scritture-col-token.md).
+
+### `gift_settings` (interruttore)
+
+- Una riga per matrimonio: `wedding_id` (chiave primaria), `visible` (default `false`), `version`, colonne di audit (`created_at`, `created_by`, `updated_at`, `updated_by`).
+- Si scrive solo con `gifts_set_visible(p_visible)`, con `gifts/write`. Audit completo, perché non contiene dati personali.
+
+### `gift_reservations` (scelte degli invitati)
+
+- Colonne: `id`, `wedding_id`, `item_id`, `kind` (`item` per un regalo, `fund` per una quota), `group_id` oppure `guest_id` (check: esattamente uno dei due, la stessa forma di `rsvp_links`), `created_at`, `created_by` (null quando la scelta arriva dalla pagina pubblica).
+- Il tipo viaggia con il riferimento: la FK composta `(item_id, wedding_id, kind)` punta alla nuova chiave unica `gift_items (id, wedding_id, kind)`. Un altro matrimonio o un altro tipo sono impossibili.
+- Nessun `cascade` sulla voce: le voci non si cancellano fisicamente. `on delete cascade` su `guest_groups` e `guests` (con `wedding_id`): "Elimina definitivamente" del gruppo o della persona cancella le sue scelte.
+- Indici unici parziali: `(item_id) where kind = 'item'` (un regalo, una prenotazione), `(item_id, group_id)` e `(item_id, guest_id)` dove non nullo (una partecipazione per destinatario). Indici di supporto su `wedding_id`, `item_id`, `group_id`, `guest_id`.
+- Nessuna colonna `version`: le righe non hanno storico, solo insert e delete, e una scelta non cambia la `version` della voce.
+- Grant: solo `select` per `authenticated`, con RLS su `gifts/read`. Nessun grant di scrittura: le scritture passano solo dalle RPC qui sotto.
+- Audit completo solo con id (`actor_id` nullo = invitato).
+
+### Funzioni
+
+| Funzione | Chi la esegue | Cosa fa |
+|---|---|---|
+| `public.rsvp_page` (blocco `gifts`) | `service_role` | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta o senza voci vive |
+| `public.rsvp_gift_choose(token_hash, ip_key, item_id, op, now)` | `service_role` | `op` `reserve` o `cancel`, esplicita e idempotente. Risposta con lo stesso blocco `gifts` |
+| `private.rsvp_gifts_json`, `private.gift_limit`, `private.gift_item_taken`, `private.gift_live_choices`, `private.rsvp_link_target`, `private.rsvp_hit_gifts` | Solo le funzioni `definer` | Regole condivise: stato `taken`, limite di 5 regali, chiavi del blocco, risoluzione del destinatario, contatore separato per link |
+| `public.gifts_set_visible(p_visible)` | `authenticated`, `gifts/write` | Accende o spegne l'interruttore |
+| `public.gift_reservations_list()` | `authenticated`, `guests/read` per i nomi | `stable`, `definer`. Nomi dei destinatari e "link attivo"; senza `guests/read` non dà nomi |
+| `public.gift_reservation_remove(p_id)` | `authenticated`, `gifts/write` | Toglie una prenotazione o una partecipazione. Se è già tolta: `already_removed` |
+| `public.gift_reservation_restore(p_item_id, p_group_id, p_guest_id)` | `authenticated`, `gifts/write` | Annulla. Non sovrascrive: se la voce è presa, `item_taken` |
+
+Tutte le funzioni `definer` hanno `search_path` fissato. `public.rsvp_gift_choose` è eseguibile solo da `service_role` (revoca a tutti prima, grant esplicito dopo).
+
+### Guardie e codici
+
+- `private.gift_items_guard_promised()`: un regalo con una prenotazione non si può segnare promesso (`item_reserved`).
+- `private.gift_items_guard_kind()` (ridefinita): il cambio di tipo è bloccato anche con scelte (`kind_locked`).
+- Errori delle RPC della coppia: `P0001` con codice stabile nel messaggio, senza valori: `item_deleted`, `item_taken`, `target_gone`, `already_removed`, `invalid_target`, `invalid_value`, `item_reserved`, `kind_locked`. Il negato dà `42501`.
+- Errori della pagina pubblica: codici di esito (`reserved`, `cancelled`, `already_mine`, `already_free`, `joined`, `already_joined`, `left`, `taken`, `limit`, `gone`, `list_off`, `blocked`, `retry`, `invalid`), mai messaggi di Postgres.
+
+### Concorrenza
+
+- L'invitato prende un lock advisory di transazione sul destinatario, poi `for update` sulla voce; poi controlla voce eliminata, promesso, ricevuto vivo, prenotazione esistente e limite.
+- La coppia blocca solo la voce, mai il destinatario: non c'è un ciclo di lock. Una richiesta tocca una sola voce.
+
 ## Sala, posti e sposi (FEAT-2026-010)
 
 Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.md). Due migrazioni additive, in quest'ordine, solo in avanti. Ognuna è atomica: il file e la sua riga di storico sono una transazione implicita della CLI, senza `begin`/`commit` espliciti. Il blocco `lock table` sta in un `do` con `lock_timeout` di 5 s.
@@ -480,6 +525,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT` | `move_budget_items` per spostare le voci |
 | `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo`, `import_guests`, `undo_guest_import` |
 | `gift_items`, `gifts_received` | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write` | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger) |
+| `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
@@ -504,6 +550,7 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-11-29 | FEAT-2026-006 | Migrazione `20261205100000_location_costs`: prezzi a persona e `cost_items` su `decision_options` (check), `location_estimates`, `location_estimate_counts()`, `budget_items.location_option_id` con indice unico parziale e guardia, `convert_cost_cents()` con flag `r2y.cost_convert` (T12) |
 | 2026-11-29 | FEAT-2026-007 | Migrazione `20261206100000_location_costs_per_unit`: tipo `per_unit` con `quantity` (sette chiavi), `decision_options.cost_items_writer`, guardia BR2 in `options_before_write` e errore `cost_items_outdated` |
 | 2026-12-08 | FEAT-2026-009 | Migrazione `20261207100000_gifts`: tabelle `gift_items` e `gifts_received`, check, guardie `P0001` con codici stabili, area `gifts` (read, write), nessun `DELETE` (T12) |
+| 2026-12-19 | FEAT-2026-016 | Migrazione `20261219100000_gift_reservations`: tabelle `gift_settings` e `gift_reservations`, chiave unica `gift_items (id, wedding_id, kind)`, guardie `item_reserved` e `kind_locked` estesa, RPC di lista e scelte; `rsvp_page`, `gift_items_guard_kind`, `undo_guest_import` ridefinite; ADR-0008 |
 | 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005 |
 | 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE` |
 | 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007 |
