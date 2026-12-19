@@ -289,13 +289,15 @@ begin
 end;
 $$;
 
--- rsvp_gift_choose(token_hash, ip_key, item_id, op, now)
+-- rsvp_gift_choose(token_hash, ip_key, item_id, op, kind, now)
+-- kind = 'item' | 'fund' is the kind the guest's page SHOWED: if the item is now of the other kind (the couple
+-- changed it), nothing is written and the answer is `gone` (AC6: never a silent different effect).
 --   -> { ok:false } | { ok:false, blocked:true, retry_after_seconds } | { ok:true, outcome, gifts }
 -- op = 'reserve' | 'cancel', explicit and idempotent. The list ignores the answers' deadline (D4): only a
 -- WORKING link counts. outcome: reserved, already_mine, cancelled, already_free, taken, limit (Regalo);
 -- joined, already_joined, left, already_left (Quota); gone (missing, foreign or deleted item); list_off.
 create function public.rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text,
-                                        p_now timestamptz default null)
+                                        p_kind text, p_now timestamptz default null)
 returns jsonb
 language plpgsql
 security definer
@@ -320,7 +322,8 @@ begin
     end if;
     return jsonb_build_object('ok', false);
   end if;
-  if p_item_id is null or p_op is null or p_op not in ('reserve', 'cancel') then
+  if p_item_id is null or p_op is null or p_op not in ('reserve', 'cancel')
+     or p_kind is null or p_kind not in ('item', 'fund') then
     raise exception 'invalid_choice' using errcode = 'P0001';
   end if;
 
@@ -341,7 +344,7 @@ begin
   select i.id, i.kind, i.promised, i.deleted_at into v_item
   from public.gift_items i where i.id = p_item_id and i.wedding_id = v_link.wedding_id for update;
 
-  if not found or v_item.deleted_at is not null then
+  if not found or v_item.deleted_at is not null or v_item.kind <> p_kind then
     v_outcome := 'gone';
   elsif p_op = 'cancel' then
     delete from public.gift_reservations r
@@ -587,14 +590,14 @@ revoke all on function
   private.rsvp_link_target(uuid),
   private.rsvp_gifts_json(uuid, uuid),
   private.rsvp_hit_gifts(uuid),
-  public.rsvp_gift_choose(bytea, bytea, uuid, text, timestamptz),
+  public.rsvp_gift_choose(bytea, bytea, uuid, text, text, timestamptz),
   public.gifts_set_visible(boolean),
   public.gift_reservations_list(),
   public.gift_reservation_remove(uuid),
   public.gift_reservation_restore(uuid, uuid, uuid)
 from public, anon, authenticated;
 
-grant execute on function public.rsvp_gift_choose(bytea, bytea, uuid, text, timestamptz) to service_role;
+grant execute on function public.rsvp_gift_choose(bytea, bytea, uuid, text, text, timestamptz) to service_role;
 grant execute on function
   public.gifts_set_visible(boolean),
   public.gift_reservations_list(),

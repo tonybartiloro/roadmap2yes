@@ -4,14 +4,15 @@
 -- (AC1, AC9, AC10), grants. The QA matrix is qa_gift_reservations_security. All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(209);
+select plan(215);
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('gr-' || p, 'sha256') $$;
 create function pg_temp.ik(p text) returns bytea language sql as $$ select extensions.digest('gr-ip-' || p, 'sha256') $$;
 create function pg_temp.keys(p jsonb) returns text[] language sql as $$ select array_agg(k order by k) from jsonb_object_keys(p) k $$;
 -- one action by a link (no IP key: the IP limiter is not what is tested here)
 create function pg_temp.ch(p_tok text, p_item uuid, p_op text) returns jsonb language sql as
-  $$ select public.rsvp_gift_choose(pg_temp.h(p_tok), null, p_item, p_op) $$;
+  $$ select public.rsvp_gift_choose(pg_temp.h(p_tok), null, p_item, p_op,
+       coalesce((select i.kind from public.gift_items i where i.id = p_item), 'item')) $$;
 create function pg_temp.oc(p_tok text, p_item uuid, p_op text) returns text language sql as
   $$ select pg_temp.ch(p_tok, p_item, p_op) ->> 'outcome' $$;
 -- the state of one item for one link, as the page says it
@@ -128,15 +129,15 @@ insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, rec
 
 -- ===== Catalog: grants, definers, RLS, columns, audit =============================================
 select tests.login_anon();
-select throws_ok($$select public.rsvp_gift_choose(null, null, null, 'reserve')$$, '42501', null, 'anon: no EXECUTE on rsvp_gift_choose');
+select throws_ok($$select public.rsvp_gift_choose(null, null, null, 'reserve', 'item')$$, '42501', null, 'anon: no EXECUTE on rsvp_gift_choose');
 :su
 select tests.login(:'w1_founder'::uuid);
-select throws_ok($$select public.rsvp_gift_choose(null, null, null, 'reserve')$$, '42501', null, 'a signed-in partner: no EXECUTE on rsvp_gift_choose');
+select throws_ok($$select public.rsvp_gift_choose(null, null, null, 'reserve', 'item')$$, '42501', null, 'a signed-in partner: no EXECUTE on rsvp_gift_choose');
 :su
 select tests.login_service();
-select lives_ok($$select public.rsvp_gift_choose(extensions.digest('x', 'sha256'), null, null, 'reserve')$$, 'service_role: rsvp_gift_choose');
+select lives_ok($$select public.rsvp_gift_choose(extensions.digest('x', 'sha256'), null, null, 'reserve', 'item')$$, 'service_role: rsvp_gift_choose');
 :su
-select ok(not has_function_privilege('anon', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,timestamptz)', 'execute')
+select ok(not has_function_privilege('anon', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,text,timestamptz)', 'execute')
   and not has_function_privilege('anon', 'public.gifts_set_visible(boolean)', 'execute')
   and not has_function_privilege('anon', 'public.gift_reservations_list()', 'execute')
   and not has_function_privilege('anon', 'public.gift_reservation_remove(uuid)', 'execute')
@@ -145,8 +146,8 @@ select ok(has_function_privilege('authenticated', 'public.gifts_set_visible(bool
   and has_function_privilege('authenticated', 'public.gift_reservations_list()', 'execute')
   and has_function_privilege('authenticated', 'public.gift_reservation_remove(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.gift_reservation_restore(uuid,uuid,uuid)', 'execute')
-  and not has_function_privilege('authenticated', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,timestamptz)', 'execute')
-  and has_function_privilege('service_role', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,timestamptz)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,text,timestamptz)', 'execute')
+  and has_function_privilege('service_role', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,text,timestamptz)', 'execute'),
   'the couple RPCs are for authenticated, rsvp_gift_choose for service_role only');
 select ok(not has_function_privilege('anon', 'private.rsvp_link_target(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'private.rsvp_link_target(uuid)', 'execute')
@@ -287,17 +288,24 @@ select isnt(pg_temp.ch('gt', :'i20'::uuid, 'reserve') -> 'gifts', null, 'BR4: go
 update public.gift_settings set visible = false where wedding_id = :'w2_wedding'::uuid;
 select is(pg_temp.ch('gt2', :'i30'::uuid, 'reserve'), '{"ok": true, "outcome": "list_off", "gifts": null}'::jsonb, 'BR4: switch off: list_off, nothing saved');
 select is((select count(*)::int from public.gift_reservations where wedding_id = :'w2_wedding'::uuid), 0, 'AC1: ...and no row written');
-select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), 'toggle')$$, 'P0001', 'invalid_choice', 'an unknown operation: invalid_choice');
-select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, null, 'reserve')$$, 'P0001', 'invalid_choice', 'no item: invalid_choice');
-select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), null)$$, 'P0001', 'invalid_choice', 'no operation: invalid_choice');
-select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), '\x0011', gen_random_uuid(), 'reserve')$$, 'P0001', 'invalid_key', 'a wrong IP key length: invalid_key');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), 'toggle', 'item')$$, 'P0001', 'invalid_choice', 'an unknown operation: invalid_choice');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, null, 'reserve', 'item')$$, 'P0001', 'invalid_choice', 'no item: invalid_choice');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), null, 'item')$$, 'P0001', 'invalid_choice', 'no operation: invalid_choice');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), 'reserve', 'bundle')$$, 'P0001', 'invalid_choice', 'an unknown kind: invalid_choice');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), null, gen_random_uuid(), 'reserve', null)$$, 'P0001', 'invalid_choice', 'no kind: invalid_choice');
+select throws_ok($$select public.rsvp_gift_choose(extensions.digest('gr-gt', 'sha256'), '\x0011', gen_random_uuid(), 'reserve', 'item')$$, 'P0001', 'invalid_key', 'a wrong IP key length: invalid_key');
+-- AC6: the page showed the other kind (the couple changed it meanwhile): nothing is written, `gone`
+select is(public.rsvp_gift_choose(pg_temp.h('gt'), null, :'i0d'::uuid, 'reserve', 'fund') ->> 'outcome', 'gone', 'AC6: the page showed a Quota, the item is a Regalo: gone');
+select is(public.rsvp_gift_choose(pg_temp.h('gt'), null, :'i11'::uuid, 'reserve', 'item') ->> 'outcome', 'gone', 'AC6: the page showed a Regalo, the item is a Quota: gone, not a silent participation');
+select is(public.rsvp_gift_choose(pg_temp.h('gt'), null, :'i11'::uuid, 'cancel', 'item') ->> 'outcome', 'gone', 'AC6: cancel with the wrong kind: gone');
+select is((select count(*)::int from public.gift_reservations where group_id = :'gGT'::uuid and item_id in (:'i0d'::uuid, :'i11'::uuid)), 0, 'AC6: and nothing was written');
 -- a link that does not work
-select is(public.rsvp_gift_choose(pg_temp.h('revoked'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve'), '{"ok": false}'::jsonb, 'AC7: revoked link: the neutral answer');
-select is(public.rsvp_gift_choose(pg_temp.h('nope'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve'), '{"ok": false}'::jsonb, 'AC7: unknown link: the neutral answer');
-select is(public.rsvp_gift_choose(pg_temp.h('dormant'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve'), '{"ok": false}'::jsonb, 'AC7: a person who is not a recipient: the neutral answer');
+select is(public.rsvp_gift_choose(pg_temp.h('revoked'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve', 'item'), '{"ok": false}'::jsonb, 'AC7: revoked link: the neutral answer');
+select is(public.rsvp_gift_choose(pg_temp.h('nope'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve', 'item'), '{"ok": false}'::jsonb, 'AC7: unknown link: the neutral answer');
+select is(public.rsvp_gift_choose(pg_temp.h('dormant'), pg_temp.ik('bx'), :'i01'::uuid, 'reserve', 'item'), '{"ok": false}'::jsonb, 'AC7: a person who is not a recipient: the neutral answer');
 select is((select failed_count from private.rsvp_attempts where key_hash = pg_temp.ik('bx')), 3, 'AC7: each of them is a hit on the IP key');
 select is((select count(*)::int from public.gift_reservations where guest_id in (:'uEstraneo'::uuid, :'uMario'::uuid)), 0, 'AC7: and nothing was saved');
-select is(public.rsvp_gift_choose(null, null, :'i01'::uuid, 'reserve'), '{"ok": false}'::jsonb, 'a null token: the neutral answer');
+select is(public.rsvp_gift_choose(null, null, :'i01'::uuid, 'reserve', 'item'), '{"ok": false}'::jsonb, 'a null token: the neutral answer');
 
 -- ===== D4: closed answers, "No", new link, dormant link (AC2, AC11) ==================================
 insert into public.rsvp_settings (wedding_id, responses_until) values (:'w1_wedding'::uuid, date '2020-01-01');

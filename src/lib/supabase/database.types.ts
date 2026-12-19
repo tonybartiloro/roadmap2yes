@@ -986,7 +986,7 @@ isOneToOne: false
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_gift_choose":
-{ Args: { "p_ip_key": string,"p_item_id": string,"p_now"?: string,"p_op": string,"p_token_hash": string }; Returns: Json
+{ Args: { "p_ip_key": string,"p_item_id": string,"p_kind": string,"p_now"?: string,"p_op": string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_link_matches":
 { Args: { "p_hash": string,"p_link_id": string }; Returns: boolean
