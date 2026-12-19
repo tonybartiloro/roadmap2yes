@@ -79,9 +79,10 @@ export function VisibilitySwitch({
       data-testid="visibility-switch"
     >
       {canWrite ? (
-        <div className="flex items-center gap-3">
+        <div className="flex min-h-11 items-center gap-3">
           <Switch
             id={id}
+            className="relative after:absolute after:-inset-2 after:content-['']"
             checked={on}
             aria-disabled={busy}
             onCheckedChange={(next) => {
@@ -90,7 +91,7 @@ export function VisibilitySwitch({
               else void turnOff();
             }}
           />
-          <label htmlFor={id} className="text-lg font-medium">
+          <label htmlFor={id} className="flex min-h-11 items-center text-lg font-medium">
             {LABEL}
           </label>
         </div>

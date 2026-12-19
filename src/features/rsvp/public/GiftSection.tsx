@@ -128,6 +128,9 @@ export function GiftSection({
   const message = esito ? esitoText(esito, chosen) : "";
   const tone = esito ? esitoTone(esito) : null;
   const sticky = "bg-background border-border sticky top-0 z-10 rounded-lg border p-3 font-medium";
+  // The status slot keeps its height when empty, so the first outcome does not push the cards down
+  // (design.md section 1); it turns sticky only when filled.
+  const reserved = messageOnly ? undefined : "min-h-24";
   const arranged = gifts ? arrangeGifts(layout, gifts.items) : { main: [], taken: [] };
   const rowProps = {
     formAction,
@@ -167,13 +170,13 @@ export function GiftSection({
               </p>
             </noscript>
           ) : null}
-          {chosen > 0 ? <p className="font-medium">{countLine(chosen)}</p> : null}
+          <p className="min-h-6 font-medium">{chosen > 0 ? countLine(chosen) : null}</p>
         </>
       ) : null}
       <div
         role="status"
         aria-live="polite"
-        className={tone === "status" ? sticky : undefined}
+        className={tone === "status" ? `${sticky} ${messageOnly ? "" : "min-h-24"}` : reserved}
         data-testid="gift-status"
       >
         {tone === "status" ? message : null}
@@ -311,7 +314,7 @@ function GiftRow({
           <input type="hidden" name="js" value={hydrated ? "1" : "0"} />
           <Button
             type="submit"
-            variant={mine ? "outline" : "default"}
+            variant={mine || blocked ? "outline" : "default"}
             className="h-auto min-h-11 w-full whitespace-normal"
             aria-label={`${label}: ${item.name}`}
             aria-disabled={busy || blocked ? "true" : undefined}

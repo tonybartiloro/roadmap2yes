@@ -149,6 +149,22 @@ describe("GiftSection copy and states", () => {
     expect(text("gift-status")).toBe("");
   });
 
+  it("reserves the status height and the count line before any outcome (no layout shift)", () => {
+    const { getByTestId } = render(section(gifts([item(1)])));
+    expect(getByTestId("gift-status").classList.contains("min-h-24")).toBe(true);
+    cleanup();
+    render(section(gifts([item(1, { state: "mine" })]), { esito: "preso" }));
+    expect(screen.getByTestId("gift-status").classList.contains("min-h-24")).toBe(true);
+  });
+
+  it("gives the blocked button the outline look, without opacity", () => {
+    render(section({ ...gifts([item(1)]), limit_reached: true }));
+    const button = screen.getByRole("button", { name: /Lo regalo io/ });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.className).toContain("border-input");
+    expect(button.className.split(" ")).not.toContain("opacity-50");
+  });
+
   it("opens 'Già presi' for preso-da-altri only", () => {
     const g = gifts([item(1), item(2, { state: "taken" })]);
     expect(renderToString(section(g, { esito: "preso-da-altri" }))).toMatch(
