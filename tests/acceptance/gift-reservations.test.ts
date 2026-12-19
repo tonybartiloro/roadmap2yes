@@ -333,7 +333,7 @@ describe("REV-4: the two locks of rsvp_gift_choose are there (held by another tr
 });
 
 describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, new data every round)", () => {
-  const PAIRS = 10;
+  const PAIRS = 20; // as in the plan: 20 rounds, new data every round
 
   it("reserve ∥ 'Segna promesso': either `reserved` and the promise is refused with `item_reserved`, or the promise wins and the call is `taken`", async () => {
     const w = await wedding();
@@ -421,6 +421,7 @@ describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, n
   it("reserve ∥ kind change (Regalo -> Quota): `kind_locked` and `reserved`, or the kind changes first and the same call joins the Quota; the row always matches the final kind", async () => {
     const w = await wedding();
     const seen = new Set<string>();
+    const tally = { locked: 0, changed: 0 };
     for (let round = 0; round < PAIRS; round += 1) {
       const r = await recipient(w, `Tipo ${round}`);
       const id = await item(w, `Piatti ${round}`);
@@ -449,9 +450,10 @@ describe("AC6, BR10: a reservation racing the couple's writes (10 rounds each, n
         expect(rows, `round ${round}`).toHaveLength(0);
       }
       seen.add(c.error ? "locked" : "changed");
+      tally[c.error ? "locked" : "changed"] += 1;
     }
-    // both orders are legitimate; the loop proves coherence, the set is only informative
-    expect(seen.size).toBeGreaterThan(0);
+    // every round ended in exactly one of the two planned orders (each asserted above)
+    expect(tally.locked + tally.changed).toBe(PAIRS);
   });
 
   it("join ∥ kind change (Quota -> Regalo): the same coherence from the other side", async () => {

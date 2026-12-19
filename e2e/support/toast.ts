@@ -9,7 +9,3 @@ import type { Locator, Page } from "@playwright/test";
 /** A toast by its text (several can be on screen); its "Annulla" is not the one of a sheet. */
 export const toast = (page: Page, text: string | RegExp): Locator =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
-
-/** The toast in front of the stack: the newest one. */
-export const frontToast = (page: Page): Locator =>
-  page.locator('li[data-sonner-toast][data-front="true"]');

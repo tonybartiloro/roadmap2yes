@@ -204,6 +204,16 @@ describe("GiftSection with JavaScript", () => {
     expect(sent.get("js")).toBe("1");
   });
 
+  it("sends the kind the page showed: `fund` for a Quota (REV-37)", async () => {
+    const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({ status: "idle" }) as GiftFormState);
+    render(section(gifts([item(1), item(4, { kind: "fund", price_cents: null, state: "open", name: "Cena", url: null })]), { action }));
+    await userEvent.click(screen.getByRole("button", { name: "Partecipo alla quota: Cena" }));
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    const sent = vi.mocked(action).mock.calls[0]![1];
+    expect(sent.get("kind")).toBe("fund");
+    expect(sent.get("op")).toBe("reserve");
+  });
+
   it("keeps a row that was taken by someone else where it was, outside the details", async () => {
     const action: GiftAction = vi.fn(async (): Promise<GiftFormState> => ({
       status: "result",

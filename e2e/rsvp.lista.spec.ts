@@ -294,12 +294,13 @@ test("AC7: 5 Regali chosen: 'Lo regalo io' on the others is disabled with its re
   await expect(a.locator(`#${described}`)).toContainText("Puoi prenotare al massimo 5 regali");
   // `aria-disabled` is not `disabled`: it is a real click on a command that must refuse it
   await sixth.click({ force: true });
-  await a.waitForTimeout(400);
-  expect(posts, "a disabled command must not send anything").toEqual([]);
   expect(await giftReservationsOf(f.w)).toHaveLength(5);
 
+  // Deterministic proof: the next REAL action is the only POST of the test. Had the disabled click sent
+  // one, it would have been issued (and counted) before this one.
   await cmd(a, "Non lo regalo più", "Regalo Uno finto").click();
   await expect(status(a)).toContainText("Fatto: è di nuovo disponibile.");
+  expect(posts, "the disabled command sent nothing: only the cancel was posted").toHaveLength(1);
   await expect(status(a)).toContainText("Hai scelto 4 regali su 5");
   await expect(sixth).not.toHaveAttribute("aria-disabled", "true");
   await sixth.click();
