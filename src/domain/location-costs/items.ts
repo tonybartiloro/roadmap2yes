@@ -8,6 +8,7 @@ import { MAX_QUANTITY, type CostItem } from "./types";
  * - each element has the keys id, name, kind, amountCents, childAmountCents, included, plus
  *   `quantity`: required for `per_unit` (integer 0..9999, childAmountCents null), absent or null
  *   for the other kinds (normalised to six keys on read; `toStoredItems` writes them as six);
+ * - optionally `alsoParty` (R-17): only the value `true`, only on `per_person`;
  * - id: lowercase canonical uuid text (8-4-4-4-12);
  * - name: stored already trimmed (COST_NAME_TRIM_CHARS at both ends), 1..80 code points
  *   (`char_length` in PG, `[...s].length` here);
@@ -66,6 +67,7 @@ export type CostItemIssue =
   | "amount"
   | "child_amount"
   | "quantity"
+  | "also_party"
   | "included";
 
 function parseItem(raw: unknown): CostItem | CostItemIssue {
@@ -73,9 +75,13 @@ function parseItem(raw: unknown): CostItem | CostItemIssue {
   const o = raw as Record<string, unknown>;
   const keys = Object.keys(o);
   const hasQuantity = keys.includes("quantity");
-  if (keys.length !== KEYS.length + (hasQuantity ? 1 : 0) || !KEYS.every((k) => keys.includes(k))) {
+  const hasAlsoParty = keys.includes("alsoParty");
+  const extra = (hasQuantity ? 1 : 0) + (hasAlsoParty ? 1 : 0);
+  if (keys.length !== KEYS.length + extra || !KEYS.every((k) => keys.includes(k))) {
     return "keys";
   }
+  // R-17: only the JSON value `true`, only on `per_person` (absent = off).
+  if (hasAlsoParty && (o.alsoParty !== true || o.kind !== "per_person")) return "also_party";
   if (typeof o.id !== "string" || !UUID.test(o.id)) return "id";
   const name = o.name;
   if (
@@ -115,6 +121,7 @@ function parseItem(raw: unknown): CostItem | CostItemIssue {
     amountCents: o.amountCents,
     childAmountCents: child,
     included: o.included,
+    ...(hasAlsoParty ? { alsoParty: true as const } : {}),
   };
 }
 
@@ -147,6 +154,8 @@ export interface StoredCostItem {
   readonly childAmountCents: number | null;
   readonly included: boolean;
   readonly quantity?: number;
+  /** Only written when on (R-17): absent = off, so old readers keep seeing six keys. */
+  readonly alsoParty?: true;
 }
 
 /** What is written to `cost_items`: exactly the keys of each kind, never extra ones. */
@@ -160,7 +169,8 @@ export function toStoredItems(items: readonly CostItem[]): StoredCostItem[] {
       childAmountCents: item.kind === "per_person" ? item.childAmountCents : null,
       included: item.included,
     };
-    return item.kind === "per_unit" ? { ...base, quantity: item.quantity } : base;
+    if (item.kind === "per_unit") return { ...base, quantity: item.quantity };
+    return item.kind === "per_person" && item.alsoParty ? { ...base, alsoParty: true } : base;
   });
 }
 

@@ -82,6 +82,9 @@ describe("costLine (AC4, AC5)", () => {
     const r = costLine(perPerson(100), hc(people(10, 2, 1), people(30)));
     expect(r.line?.cents).toBe(1200n);
     expect(r.line?.fullCount).toBe(13);
+    // R-17 (D1): estimated costs never have the "also party" switch, so no party part either.
+    expect(r.line?.partyCount).toBeUndefined();
+    expect(r.line?.parts.map((p) => p.who)).toEqual(["adults", "children"]);
   });
 
   it("one-off and per-unit are complete even without the number", () => {
@@ -294,12 +297,7 @@ describe("grandTotal (AC7, AC9, AC10, D8)", () => {
 
   it("maximums together stay exact", () => {
     const max = 100_000_000_000;
-    const bigEst = estimate(
-      { ...NO_PRICES, adultCents: max },
-      NO_PRICES,
-      [],
-      hc(people(9999)),
-    );
+    const bigEst = estimate({ ...NO_PRICES, adultCents: max }, NO_PRICES, [], hc(people(9999)));
     const costs = total([perUnit(9999, max)], hc(people(9999)));
     const g = grandTotal(chosen(bigEst), costs);
     expect(g.total).toBe(9999n * 100_000_000_000n * 2n);
@@ -421,7 +419,9 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
     });
     const nobody = res(perPerson(100), hc(NOBODY));
     expect(canBringCost(live, nobody, true)).toEqual({ ok: false, reason: "no_people" });
-    expect(canBringCost(opt, res(perPerson(100, null, { included: false }), hc(NOBODY)), true)).toEqual({
+    expect(
+      canBringCost(opt, res(perPerson(100, null, { included: false }), hc(NOBODY)), true),
+    ).toEqual({
       ok: false,
       reason: "not_counted",
     });

@@ -140,14 +140,26 @@ export const compositionText = (p: People | Headcount, source: EstimateSource): 
  */
 export function lineText(line: Line): string {
   const total = formatEuroBig(line.cents);
-  const calc = `${line.parts.map(partText).join(" + ")} = ${total}`;
+  // In a cost row the party parts say "25 adulti party × € 5"; the "Party" rows keep their own form.
+  const text = (p: LinePart) =>
+    line.kind === "per_person" && (p.who === "party_adults" || p.who === "party_children")
+      ? partText(p).replace(" × ", " party × ")
+      : partText(p);
+  const calc = `${line.parts.map(text).join(" + ")} = ${total}`;
   if (line.kind === "price") return calc;
   if (line.kind === "party") return `Party · ${calc}`;
   if (line.kind === "operators") return `Operatori · ${calc}`;
   const name = line.name ?? "";
   // D4: with party people around, a per-person row says it counts only those who come to everything.
+  // R-17 (P3): with "also party" on, "92 persone a tutto + 30 solo al party: ".
   const scope =
-    line.fullCount === undefined ? "" : `${plural(line.fullCount, "persona", "persone")} a tutto: `;
+    line.fullCount === undefined
+      ? ""
+      : `${plural(line.fullCount, "persona", "persone")} a tutto${
+          line.partyCount === undefined
+            ? ""
+            : ` + ${groupThousands(String(line.partyCount))} solo al party`
+        }: `;
   if (line.optional) {
     const detail =
       line.kind === "one_off"
@@ -200,8 +212,12 @@ export function itemText(item: CostItem, style: "summary" | "compare" = "summary
   }
   if (item.kind === "one_off")
     return `${item.name} ${formatEuroNb(item.amountCents)} una volta sola${optional}`;
-  const child =
-    item.childAmountCents === null ? "" : ` (bambini ${formatEuroNb(item.childAmountCents)})`;
+  // R-17: one single parenthesis, never a separate "yes/no" line.
+  const notes = [
+    item.childAmountCents === null ? null : `bambini ${formatEuroNb(item.childAmountCents)}`,
+    item.alsoParty ? "anche solo al party" : null,
+  ].filter((n) => n !== null);
+  const child = notes.length === 0 ? "" : ` (${notes.join(", ")})`;
   return `${item.name} ${formatEuroNb(item.amountCents)} a persona${child}${optional}`;
 }
 

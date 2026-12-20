@@ -34,12 +34,13 @@ function toItem(cost: OtherCost): CostItem {
 export function costLine(cost: OtherCost, headcount: Headcount | null): CostLineResult {
   const item = toItem(cost);
   if (cost.kind !== "per_person") {
-    return { state: "complete", line: itemLine(item, { adults: 0, children: 0, infants: 0 }, false) };
+    const none = { adults: 0, children: 0, infants: 0 };
+    return { state: "complete", line: itemLine(item, none, none) };
   }
   if (headcount === null) return { state: "unavailable", line: null };
   const { main, party } = headcount;
-  const partyCount = party.adults + party.children + party.infants;
-  const line = itemLine(item, main, partyCount > 0);
+  // Estimated costs never have `alsoParty` (D1): the party people only add the "a tutto" header.
+  const line = itemLine(item, main, party);
   const nobody = main.adults + main.children === 0;
   return { state: nobody ? "no_people" : "complete", line };
 }
