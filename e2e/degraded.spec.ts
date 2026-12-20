@@ -344,7 +344,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
     }
   });
 
-  test("the Budget opens with no notice and no error, even for an item brought from a location; the export falls back to empty new keys", async ({
+  test("the Budget opens with no notice and no error, even for an item brought from a location", async ({
     page,
   }) => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
@@ -365,22 +365,6 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await expect(page.getByText(/La location collegata/)).toHaveCount(0);
       await expect(page.getByText("Non riesco")).toHaveCount(0);
       expect(proxy.stripped(), "the proxy stripped the link column").toBeGreaterThan(0);
-
-      await page.goto("/altro/esporta");
-      const waiting = page.waitForEvent("download");
-      await page.getByTestId("export-json").click();
-      const file = await waiting;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-      expect(doc["schemaVersion"]).toBe(1);
-      const option = doc["decisionOptions"].find((o: Record<string, unknown>) => o["title"] === "Villa Rosa");
-      expect(option["costCents"]).toBe(450_000); // the old keys are all there
-      expect(option["pricePerPerson"]).toEqual({ adultCents: null, childCents: null, infantCents: null });
-      expect(option["costItems"]).toEqual([]);
-      expect(doc["locationEstimate"]).toBeNull();
-      const item = doc["budget"]["items"].find((i: Record<string, unknown>) => i["description"] === "Location: Villa Rosa");
-      expect(item["locationOptionId"]).toBeNull();
       expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
     } finally {
       await proxy.close();
@@ -493,31 +477,6 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
     }
   });
 
-  test("AC13: the export on the old schema has giftItems and giftsReceived as empty arrays, schemaVersion 1, no error; the five buttons stay", async ({
-    page,
-  }) => {
-    const { backend, loginAs, uniqueIp, seed } = await stack();
-    const proxy = await startOldSchemaProxy(backend, { rsvp: false, gifts: true });
-    try {
-      const w = await seed.seedWedding({ templateTasks: false });
-      await loginAs(page, w.wedding.founder, uniqueIp());
-      await page.goto("/altro/esporta");
-      await expect(page.getByText("Regali (CSV)")).toBeVisible();
-      const waiting = page.waitForEvent("download");
-      await page.getByTestId("export-json").click();
-      const file = await waiting;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
-      expect(doc["schemaVersion"]).toBe(1);
-      expect(doc["giftItems"]).toEqual([]);
-      expect(doc["giftsReceived"]).toEqual([]);
-      expect(proxy.giftsRefused()).toBeGreaterThan(0);
-    } finally {
-      await proxy.close();
-    }
-  });
-
   test("AC12: a gifts read that fails for another reason is a loading error, never 'non è ancora disponibile'", async ({
     page,
   }) => {
@@ -579,29 +538,6 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
       await expect(page.getByRole("link", { name: "← Budget" })).toBeVisible();
       expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
       expect(proxy.newColumnWrites()).toBe(0);
-    } finally {
-      await proxy.close();
-    }
-  });
-
-  test("AC15: the export on the old schema has otherCosts as an empty array, schemaVersion 1, no error", async ({
-    page,
-  }) => {
-    const { backend, loginAs, uniqueIp, seed } = await stack();
-    const proxy = await startOldSchemaProxy(backend, { rsvp: false, otherCosts: true });
-    try {
-      const w = await seed.seedWedding({ templateTasks: false });
-      await loginAs(page, w.wedding.founder, uniqueIp());
-      await page.goto("/altro/esporta");
-      const waiting = page.waitForEvent("download");
-      await page.getByTestId("export-json").click();
-      const file = await waiting;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
-      expect(doc["schemaVersion"]).toBe(1);
-      expect(doc["otherCosts"]).toEqual([]);
-      expect(proxy.refused()).toBeGreaterThan(0);
     } finally {
       await proxy.close();
     }
@@ -698,44 +634,10 @@ test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
       await proxy.close();
     }
   });
-
-  test("AC15: the export has the cost and every item with otherCostId null", async ({ page }) => {
-    const { backend, loginAs, uniqueIp, seed } = await stack();
-    const proxy = await startOldSchemaProxy(backend, { rsvp: false, costLink: true });
-    try {
-      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
-      const foto = await seed.budgetCategoryId(w, "foto-video");
-      await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
-      await w.wedding.founderClient.from("budget_items").insert({
-        wedding_id: w.weddingId,
-        category_id: foto,
-        description: "Album",
-        planned_cents: 1000,
-      });
-      await loginAs(page, w.wedding.founder, uniqueIp());
-      await page.goto("/altro/esporta");
-      const waiting = page.waitForEvent("download");
-      await page.getByTestId("export-json").click();
-      const file = await waiting;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-      const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
-        schemaVersion: number;
-        otherCosts: { name: string }[];
-        budget: { items: { description: string; otherCostId: string | null }[] };
-      };
-      expect(doc.schemaVersion).toBe(1);
-      expect(doc.otherCosts.map((c) => c.name)).toEqual(["Fotografo"]);
-      expect(doc.budget.items.length).toBeGreaterThan(0);
-      for (const item of doc.budget.items) expect(item.otherCostId).toBeNull();
-    } finally {
-      await proxy.close();
-    }
-  });
 });
 
 // FEAT-2026-010 QA-3, P7: the new code on the schema before M1 (`r03`, proxy mode `sala`) and before M2
-// (`m1`, mode `sposi`, the window in which M2 failed). Invitati, the Elenco of the tables, Presenze, Esporta
+// (`m1`, mode `sposi`, the window in which M2 failed). Invitati, the Elenco of the tables, Presenze
 // and Scelte keep working, the Sala says it is not ready, no new column or RPC is ever sent.
 for (const [mode, level] of [
   ["sala", "r03"],
@@ -750,7 +652,7 @@ for (const [mode, level] of [
       return { backend: stackEnv().url, loginAs, uniqueIp, seed };
     }
 
-    test(`AC28, NFR: ${level}: Invitati, Elenco, Presenze, Esporta and Scelte work, the Sala is "non ancora pronta", newColumnWrites stays 0`, async ({
+    test(`AC28, NFR: ${level}: Invitati, Elenco, Presenze and Scelte work, the Sala is "non ancora pronta", newColumnWrites stays 0`, async ({
       page,
     }) => {
       const { backend, loginAs, uniqueIp, seed } = await stack();
@@ -782,12 +684,9 @@ for (const [mode, level] of [
         await expect(page.getByTestId("room-not-ready")).toContainText("Sala non ancora pronta");
         await expect(page.getByTestId("guests-error")).toHaveCount(0);
 
-        // Presenze are part of Invitati; Esporta and Scelte open
+        // Presenze are part of Invitati; Scelte opens
         await page.goto("/invitati");
         await expect(page.getByText(/Presenze|Conferme/).first()).toBeVisible();
-        const response = await page.goto("/altro/esporta");
-        expect(response?.status()).toBeLessThan(500);
-        await expect(page.getByTestId("export-json")).toBeVisible();
         const scelte = await page.goto("/scelte");
         expect(scelte?.status()).toBeLessThan(500);
 
@@ -857,8 +756,7 @@ test("NFR: a failing probe of the new columns (not 42703) is a loading error, ne
  * leave. (a) the Sala migration ran, the party one did not (level `m2`): a small proxy of this file refuses every
  * read and write that names `party_only` and strips it from answers. (b) neither ran (level `r03`): the proxy of
  * `stub-supabase` in mode `sala`. In both the field, the filter, the bulk action, the sign and the switch are
- * hidden, the rest works, nothing the code writes names the column, and a `party` row of a CSV is an error of the
- * preview ("non disponibile ora"), never saved as "tutto".
+ * hidden, the rest works and nothing the code writes names the column.
  */
 type PartyLessProxy = { close: () => Promise<void>; refused: () => number; partyWrites: () => number };
 
@@ -979,22 +877,6 @@ async function expectPartyHidden(page: Page) {
   await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
 }
 
-/** A `party` row of a CSV is a row error of the preview; the plain row is still imported, as "tutto". */
-async function expectPartyImportRefused(page: Page, firstNames: [string, string], read: () => Promise<boolean | undefined>) {
-  const dialog = page.getByRole("dialog");
-  await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await dialog.getByRole("button", { name: "Importa" }).click();
-  await dialog
-    .getByLabel("Una persona per riga")
-    .fill(["nome;cognome;tipo;lato;gruppo;telefono;email;note;invito", `${firstNames[0]};Prova;adulto;;;;;;party`, `${firstNames[1]};Prova;adulto;;;;;;`].join("\n"));
-  await dialog.getByRole("button", { name: "Vedi l'anteprima" }).click();
-  await expect(dialog.getByText("Pronte 1 · Da correggere 1 · Avvisi 0")).toBeVisible();
-  await expect(dialog.getByText("Riga 2: il segno «party» non è disponibile ora")).toBeVisible();
-  await dialog.getByRole("button", { name: "Importa 1 invitato" }).click();
-  await expect(page.getByText(/1 invitato importato/)).toBeVisible();
-  expect(await read()).toBe(false); // the plain row went in as "tutto"; the party one was never saved
-}
-
 test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
   async function setup() {
     const { stackEnv } = await import("../tests/support/supabase");
@@ -1016,7 +898,7 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
     return { backend: stackEnv().url, w, anna, bruno, login, partyOf, seed };
   }
 
-  test("only the Sala migration ran (level m2): no field, filter, bulk action or sign; a plain save writes no new column; a `party` CSV row is refused", async ({
+  test("only the Sala migration ran (level m2): no field, filter, bulk action or sign; a plain save writes no new column", async ({
     page,
   }) => {
     const { backend, w, login, partyOf, seed, bruno } = await setup();
@@ -1034,8 +916,6 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
       await expect(page.getByTestId("guest-row").filter({ hasText: "Anna Rossi-Neri" })).toBeVisible();
 
-      await expectPartyImportRefused(page, ["Zeta", "Omega"], () => partyOf("Omega"));
-      expect(await partyOf("Zeta"), "the party row was never saved").toBeUndefined();
       expect(proxy.partyWrites(), "nothing the new code sends names party_only").toBe(0);
       expect(await partyOf("Bruno"), "an old-schema save never touches the sign").toBe(true);
 
@@ -1051,15 +931,13 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
     }
   });
 
-  test("neither migration ran (level r03): the same hidden controls and the same refused `party` row", async ({ page }) => {
-    const { backend, login, partyOf } = await setup();
+  test("neither migration ran (level r03): the same hidden controls", async ({ page }) => {
+    const { backend, login } = await setup();
     const proxy = await startOldSchemaProxy(backend, { rsvp: false, sala: true });
     try {
       await login(page);
       expect(proxy.refused() + proxy.stripped(), "the proxy answered as the old schema").toBeGreaterThan(0);
       await expectPartyHidden(page);
-      await expectPartyImportRefused(page, ["Zeta", "Omega"], () => partyOf("Omega"));
-      expect(await partyOf("Zeta")).toBeUndefined();
       expect(proxy.newColumnWrites()).toBe(0);
     } finally {
       await proxy.close();

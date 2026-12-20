@@ -78,7 +78,11 @@ test("empty state, then a person with every field: rules, keyboards and the stor
   const w = await start();
   await open(page, w);
   await expect(page.getByText("Ancora nessun invitato")).toBeVisible();
-  await expect(page.getByText("Aggiungili uno a uno o incolla la tua lista.")).toBeVisible();
+  await expect(page.getByText("Aggiungili uno alla volta.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/incolla la tua lista/)).toHaveCount(0);
+  // one button only, no "Importa" (FEAT-2026-018 AC5)
+  await expect(page.getByRole("button", { name: "Aggiungi invitato" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Importa" })).toHaveCount(0);
   // "empty" means nobody besides the spouses: they exist from the start, named after the partners
   expect((await spousesOf(w)).map((g) => g.first_name).sort()).toEqual(["Jolanda", "Tito"]);
   const empty = await axeFindings(page);
@@ -131,6 +135,23 @@ test("empty state, then a person with every field: rules, keyboards and the stor
     phone: "+39 000 000111",
     email: "marta.prova@example.test",
   });
+});
+
+test("the menu Altro has no 'Esporta CSV' nor 'Importa'; the other items keep their order (FEAT-2026-018 AC4)", async ({
+  page,
+}) => {
+  const w = await start();
+  await addGuest(w, { firstName: "Anna", lastName: "Prova" });
+  await open(page, w);
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  const items = sheet(page).getByRole("button");
+  await expect(items.first()).toBeVisible();
+  const names = (await items.allInnerTexts()).map((t) => t.trim());
+  expect(names.filter((n) => /Esporta|Importa/.test(n))).toEqual([]);
+  const at = (re: RegExp) => names.findIndex((n) => re.test(n));
+  // the rest keeps its order: Seleziona, Eliminati di recente, then the links
+  expect(at(/^Seleziona/)).toBeGreaterThanOrEqual(0);
+  expect(at(/^Eliminati di recente/)).toBeGreaterThan(at(/^Seleziona/));
 });
 
 test("'Salva e aggiungi un altro' keeps type, side and group, clears the name and refocuses it; a duplicate only warns (AC3, AC5, BR4)", async ({
@@ -355,7 +376,9 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("Elimini definitivamente «Anna Prova»?");
   await expect(confirm).toContainText("Non si può annullare.");
-  await expect(confirm).toContainText("Spariscono anche dalle esportazioni.");
+  // the description is exactly this sentence: no trailing note about exports (FEAT-2026-018 AC6)
+  await expect(confirm.getByText("Non si può annullare.", { exact: true })).toBeVisible();
+  await expect(confirm).not.toContainText("esportazion");
   await expect(confirm.getByRole("button", { name: "Annulla" })).toBeFocused();
   // refusing does nothing
   await confirm.getByRole("button", { name: "Annulla" }).click();

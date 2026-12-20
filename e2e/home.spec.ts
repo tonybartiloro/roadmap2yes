@@ -9,7 +9,6 @@
  *  - AC36  upcoming payments within 14 days are highlighted
  *  - AC41  the partner's first visit shows the welcome card ("Ho capito" persists); afterwards
  *          "Novità dall'ultimo accesso" lists what the other partner did
- *  - AC42  "ultimo export" line with the reminder to export
  */
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -197,21 +196,5 @@ test.describe("welcome and news (AC41)", () => {
     await expect(news).toContainText(/Tito/);
     await expect(news).toContainText(/location/i);
     await b.context.close();
-  });
-});
-
-test.describe("last export (AC42)", () => {
-  test("a person who never exported is invited to; after an export the line says so", async ({
-    page,
-  }) => {
-    const w = await seedWedding();
-    await loginAs(page, w.wedding.founder, uniqueIp());
-    await expect(page.getByText("Non hai ancora esportato i dati")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Esporta i dati" })).toBeVisible();
-    const recorded = await w.wedding.founderClient.rpc("record_export");
-    expect(recorded.error).toBeNull();
-    await page.reload();
-    await expect(page.getByText("ultimo export: oggi")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Esporta i dati" })).toHaveCount(0);
   });
 });

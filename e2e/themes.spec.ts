@@ -153,7 +153,7 @@ test("12 themes x light/dark: the shared toast (title, action) passes axe contra
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark on /invitati: filter chips, selection, over-capacity table, import errors (FEAT-2026-003)", async ({
+test("12 themes x light/dark on /invitati: filter chips, selection, over-capacity table (FEAT-2026-003)", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
@@ -189,13 +189,6 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
         { timeout: 10_000 },
       )
       .toBe(0);
-  const mixed = [
-    "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito",
-    "Dora;Nuova;adulto;Tito;Gruppo Nuovo;;;",
-    "anna;esempio;;;;;;",
-    ";Senzanome;;;;;;",
-    "Ennio;Errore;;Marte;;;;",
-  ].join("\n");
   const failures: string[] = [];
   const check = async (label: string) => {
     await settled();
@@ -231,14 +224,6 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
       await expect(page.getByText("Oltre la capienza di 1").first()).toBeVisible();
       await check(`${at} / table over capacity`);
       await page.getByRole("tab", { name: "Persone" }).click();
-      // 4. the import preview: error cards, a warning, a new group
-      await page.getByRole("button", { name: "Altro", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Importa" }).click();
-      await page.getByLabel("Una persona per riga").fill(mixed);
-      await page.getByRole("button", { name: "Vedi l'anteprima" }).click();
-      await expect(page.getByTestId("import-row-error").first()).toBeVisible();
-      await check(`${at} / import preview`);
-      await page.keyboard.press("Escape");
     }
   }
   expect(failures, failures.join("\n\n")).toEqual([]);
@@ -420,7 +405,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark: a toast WITH a description is readable and clears the bottom bar (DES-02)", async ({
+test("12 themes x light/dark: a toast with an action is readable and clears the bottom bar (DES-02)", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false });
@@ -438,15 +423,13 @@ test("12 themes x light/dark: a toast WITH a description is readable and clears 
       await page.goto("/invitati");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.waitForLoadState("networkidle");
-      // import one person: the sheet closes and the "Annulla importazione" toast has a description
-      await page.getByRole("button", { name: "Altro", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Importa" }).click();
-      await page.getByLabel("Una persona per riga").fill("Nuovo Esempio");
-      await page.getByRole("button", { name: "Vedi l'anteprima" }).click();
-      await page.getByRole("button", { name: /^Importa 1 / }).click();
+      // delete the person: the sheet closes and the toast with its "Annulla" button appears
+      // (R-18: the import toast, the only one with a description, is gone)
+      await page.getByTestId("guest-row").first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Elimina", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const toast = page.locator("li[data-sonner-toast]").first();
-      await expect(toast.locator("[data-description]")).toBeVisible();
+      await expect(toast.locator("button[data-action]")).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
       const findings = await axeFindings(page, { include: "[data-sonner-toaster]" });
       if (findings.length) {

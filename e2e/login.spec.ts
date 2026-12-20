@@ -33,7 +33,6 @@ const PRIVATE_ROUTES = [
   "/altro",
   "/altro/account",
   "/altro/profili",
-  "/altro/esporta",
   "/guida",
   "/guida/budget",
   "/guida/xyz",

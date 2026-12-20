@@ -371,37 +371,6 @@ test("delete a group, restore it, delete it for good; delete a person for good: 
     .toEqual([]);
 });
 
-test("'Annulla importazione' keeps who already has a link and says how many stay (AC8)", async ({
-  page,
-}) => {
-  const w = await start();
-  await addGuest(w, { firstName: "Gia", lastName: "Presente" });
-  await open(page, w);
-  await openMenu(page, "Importa");
-  const form = sheet(page);
-  await form.getByLabel("Una persona per riga").fill("nome;cognome\nAnna;Nuova\nBruno;Nuovo");
-  await form.getByRole("button", { name: "Vedi l'anteprima" }).click();
-  await form.getByRole("button", { name: "Importa 2 invitati" }).click();
-  await expect(toasts(page).getByText("2 invitati importati.", { exact: true })).toBeVisible();
-  if (await sheet(page).count()) await page.keyboard.press("Escape");
-
-  // Anna gets a link meanwhile: she is no longer "not yet touched"
-  const anna = (
-    await db().from("guests").select("id").eq("wedding_id", w.weddingId).eq("first_name", "Anna")
-  ).data![0]!;
-  await addRsvpLink(w, { guestId: anna.id });
-  await toasts(page).getByRole("button", { name: "Annulla importazione" }).click();
-  await expect(
-    page.getByText(
-      "Ho annullato 1 persona; 1 resta perché ha già risposto, ha un link o ha scelto un regalo.",
-    ),
-  ).toBeVisible();
-  const names = (await db().from("guests").select("first_name").eq("wedding_id", w.weddingId))
-    .data!;
-  // the 2 spouses of a new wedding are not part of the import: they stay
-  expect(names.map((g) => g.first_name).sort()).toEqual(["Anna", "Gia", "Jolanda", "Tito"]);
-});
-
 test("presence in the list and the person sheet; a note with <script> is only text (AC8, REV-127)", async ({
   page,
 }) => {

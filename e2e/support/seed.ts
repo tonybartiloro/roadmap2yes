@@ -265,7 +265,7 @@ const GUEST_BATCH = 500;
 
 /**
  * Guests of the wedding, inserted straight through the founder's JWT in batches of 500 (QA-9: never
- * through the UI nor `import_guests`; an insert is not capped by `max_rows`). Names are invented and
+ * through the UI; an insert is not capped by `max_rows`). Names are invented and
  * unique ("Prova<n> Esempio<n>", n = 1-based and continuing after the guests the wedding already
  * has, so `seedGuests(w, 500)` then `seedGuests(w, 700)` gives 1200 distinct people). Pattern:
  * every 10th is a child, every 25th an infant, the sides cycle A / B / both / not set. Fake data only

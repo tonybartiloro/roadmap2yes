@@ -32,12 +32,48 @@ test("the index lists every area and 'Esci'", async ({ page }) => {
     "Invito al partner",
     "Aspetto",
     "Promemoria email",
-    "Esportazione",
     "Info",
   ]) {
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
   }
   await expect(page.getByTestId("sign-out")).toBeVisible();
+});
+
+test("Opzioni: no 'Esportazione' and the items come in the agreed order (FEAT-2026-018 AC1)", async ({
+  page,
+}) => {
+  const w = await seedWedding();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro");
+  await expect(page.getByRole("link", { name: /Esportazione/ })).toHaveCount(0);
+  const main = page.getByRole("main");
+  const order = [
+    main.getByRole("link", { name: /Guida/ }).first(),
+    main.getByRole("link", { name: /Il tuo accesso/ }),
+    main.getByRole("link", { name: /Profili/ }),
+    main.getByRole("link", { name: /Impostazioni nozze/ }),
+    main.getByRole("link", { name: /Invito al partner/ }),
+    main.getByRole("link", { name: /Aspetto/ }),
+    main.getByRole("link", { name: /Promemoria email/ }),
+    main.getByRole("link", { name: /Info/ }),
+    page.getByTestId("sign-out"),
+  ];
+  const tops: number[] = [];
+  for (const item of order) tops.push((await item.boundingBox())!.y);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+});
+
+test("/altro/esporta is gone: 404 when signed in, the login redirect when signed out (FEAT-2026-018 AC2)", async ({
+  page,
+}) => {
+  const w = await seedWedding();
+  // signed out: like every private address, the proxy sends it to the login (no dedicated redirect)
+  await page.goto("/altro/esporta");
+  await expect(page).toHaveURL(/\/accesso/);
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  const res = await page.goto("/altro/esporta");
+  expect(res?.status()).toBe(404);
+  expect(new URL(page.url()).pathname).toBe("/altro/esporta");
 });
 
 test("the section is named by the constant: H1, nav item, aria-current, no 'Altro' item (AC7)", async ({
