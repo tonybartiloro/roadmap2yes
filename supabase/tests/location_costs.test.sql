@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(360);
+select plan(361);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -998,7 +998,9 @@ select is((select prosecdef from pg_proc where oid = 'public.location_cost_items
 select is((select proconfig::text from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure),
   '{"search_path=pg_catalog, pg_temp"}', 'probe: search_path fixed');
 select is((select provolatile::text || '/' || prorettype::regtype::text || '/' || pronargs::int
-  from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), 'i/integer/0', 'probe: immutable, integer, no arguments');
+  from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), 's/integer/0', 'probe: stable (never folded, so the EXECUTE check always runs), integer, no arguments');
+select is((select l.lanname::text from pg_proc p join pg_language l on l.oid = p.prolang
+  where p.oid = 'public.location_cost_items_level()'::regprocedure), 'plpgsql', 'probe: plpgsql (never inlined)');
 select ok(has_function_privilege('authenticated', 'public.location_cost_items_level()', 'execute')
   and not has_function_privilege('anon', 'public.location_cost_items_level()', 'execute')
   and not has_function_privilege('public', 'public.location_cost_items_level()', 'execute'),

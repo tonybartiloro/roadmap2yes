@@ -161,13 +161,14 @@ end;
 $$;
 
 -- The probe (P4): constant 3, reads nothing. INVOKER, so it needs no definer rights.
+-- plpgsql + stable on purpose: an IMMUTABLE SQL function can be folded on a reused prepared statement and skip the EXECUTE check.
 create function public.location_cost_items_level()
 returns integer
-language sql
-immutable
+language plpgsql
+stable
 security invoker
 set search_path = pg_catalog, pg_temp
-as $$ select 3 $$;
+as $$ begin return 3; end $$;
 
 revoke all on function public.location_cost_items_level() from public, anon, authenticated;
 grant execute on function public.location_cost_items_level() to authenticated;

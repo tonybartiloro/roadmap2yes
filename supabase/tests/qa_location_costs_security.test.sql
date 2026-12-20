@@ -148,7 +148,7 @@ from (values ('partner', '3'), ('fam', '3'), ('other', '3'), ('pl0', '3'), ('ano
 select is(pg_temp.x('partner', 'select public.location_cost_items_level(''{w2}''::uuid)'), 'ERR 42883', 'the probe takes no argument');
 select is((select (not prosecdef)::text || '/' || proconfig::text || '/' || provolatile::text
   from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure),
-  'true/{"search_path=pg_catalog, pg_temp"}/i', 'the probe is INVOKER, search_path fixed, immutable');
+  'true/{"search_path=pg_catalog, pg_temp"}/s', 'the probe is INVOKER, search_path fixed, stable');
 select is((select proacl::text ~ '(^\{|,)=' from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), false,
   'the probe has no PUBLIC execute entry in its ACL');
 select is((select array[has_function_privilege('anon', 'public.location_cost_items_level()', 'execute')::text,

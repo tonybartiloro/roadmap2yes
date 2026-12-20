@@ -860,6 +860,16 @@ describe("alsoParty across versions (FEAT-2026-017 T6, AC10, AC11, D6)", () => {
     const anon = await http("POST", "rpc/location_cost_items_level", { body: {} });
     expect([401, 403, 404]).toContain(anon.status);
   });
+
+  it("anon stays refused after signed-in calls warmed the pooled prepared statements (no folding past EXECUTE)", async () => {
+    // An IMMUTABLE SQL probe was folded on a reused prepared statement: anon got 200 once `authenticated` had called it.
+    const probe = (jwt?: string) => http("POST", "rpc/location_cost_items_level", { jwt, body: {} });
+    const warm = await Promise.all(Array.from({ length: 20 }, () => probe(x.aJwt)));
+    expect(warm.map((r) => r.status)).toEqual(Array(20).fill(200));
+    const cold = await Promise.all(Array.from({ length: 20 }, () => probe()));
+    expect(cold.map((r) => r.status)).toEqual(Array(20).fill(401));
+    expect(cold.map((r) => codeOf(r))).toEqual(Array(20).fill("42501"));
+  });
 });
 
 /**
