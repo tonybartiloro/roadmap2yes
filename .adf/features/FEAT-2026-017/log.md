@@ -23,3 +23,4 @@
 - Review S2 code-2 approvata (0 blocking; REV-10..14 documenti sistemati in eb8b384, c23d891). Controllo design design-1 approvato (DES-40 = QA-7 preesistente su main; DES-41 lasciato). Avvio verifica completa con e2e e db:test.
 - Verifica completa: 2 e2e falliti (R-10 cercava il vecchio aiuto "Conta solo chi viene a tutto."; testo cambiato di proposito dal design di R-17). Allineato il test (una riga), 2/2 pass. Rilancio verifica.
 - Verifica finale pass (contenuto 9eddb3294afe): lint, typecheck, unit, build, e2e 716 pass / 35 skipped / 0 falliti; db:test 4427 pass. F4: documentazione già fatta in T7 (4816fc5, eb8b384). Tappa pronto al rilascio. Seguito: QA-7 Confronta 2 scorre di 20 px a 320 px (preesistente).
+- F5: push e PR (coperti dal Gate B).
