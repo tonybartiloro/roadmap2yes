@@ -1614,3 +1614,103 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     );
   });
 });
+
+/**
+ * FEAT-2026-017 T6 (AC1-AC3, AC5, AC6, AC12): "Conta anche chi viene solo al party" on a per_person cost. Same world
+ * as the party tests: 9 adults + 1 child "a tutto", 4 adults only at the party, Open bar € 10 / € 5. Lit: 4 × € 10
+ * more, so € 1.115 becomes € 1.155. One path at 320 px, with the keyboard for the switch.
+ */
+const PARTY_ROSA_LIT = "€ 1.155";
+const OPEN_BAR_SWITCH = "Conta anche chi viene solo al party: Open bar";
+
+test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () => {
+  test("320 px: switch on (keyboard) → live total, line and card → Confronta 2 → Porta nel Budget → switch off → 'stima cambiata'", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const w = await fresh(page);
+    const { id } = await seedPartyRosa(w);
+    await addLocation(w, "Castello Alto", {
+      prices: { adult: 12000 },
+      costItems: [{ name: "Affitto sala", kind: "one_off", amountCents: 100_000 }],
+    });
+    await page.goto("/scelte/location");
+    const rosa = card(page, "Villa Rosa");
+    await expect(rosa).toContainText(PARTY_ROSA);
+
+    // AC1: off by default, a name of its own per row, a 44 px target, the help, reachable by keyboard
+    let sheet = await openEdit(page, "Villa Rosa");
+    const toggle = sheet.getByRole("switch", { name: OPEN_BAR_SWITCH });
+    await expect(toggle).not.toBeChecked();
+    await expect(sheet.getByText("Stesso importo, anche per i bambini. Neonati mai.")).toBeVisible();
+    await expect(toggle).toHaveAccessibleDescription(/Stesso importo, anche per i bambini\. Neonati mai\./);
+    const box = await sheet.getByText("Conta anche chi viene solo al party", { exact: true }).locator("xpath=ancestor::label").boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked();
+    // AC2: the live total follows (4 adults at the party × € 10)
+    await expect(sheet.getByTestId("live-total")).toContainText(PARTY_ROSA_LIT);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // AC3: the card and its line say who is counted
+    await expect(rosa).toContainText(PARTY_ROSA_LIT);
+    await rosa.getByText("Mostra il calcolo").click();
+    await expect(
+      rosa.getByText(
+        "Open bar · 10 persone a tutto + 4 solo al party: 9 adulti × € 10 + 1 bambino × € 5 + 4 adulti party × € 10 = € 135",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+
+    // AC5: Confronta 2 reads the choice in one parenthesis
+    await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+    await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+    await page.getByRole("button", { name: "Confronta 2" }).click();
+    await expect(page.getByTestId("compare")).toContainText("Open bar € 10 a persona (bambini € 5, anche solo al party)");
+    await expect(page.getByTestId("compare")).toContainText(PARTY_ROSA_LIT);
+    // no overflow assertion here: Confronta 2 scrolls sideways by 20 px at 320 px even with no lit cost (QA-1, pre-existing)
+    await page.getByRole("button", { name: "Chiudi il confronto" }).click();
+
+    // AC6: Porta nel Budget includes the party part
+    await chooseInUi(page, "Villa Rosa");
+    await rosa.getByRole("button", { name: "Porta nel Budget" }).click();
+    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(`Previsto ${PARTY_ROSA_LIT} · ${PEOPLE_PARTY}`);
+    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await expect(rosa.getByTestId("budget-link")).toContainText(`È nel Budget: ${PARTY_ROSA_LIT} previsti`);
+    expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(115_500);
+    await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
+
+    // switch it off: the estimate changed, nothing is written by itself
+    sheet = await openEdit(page, "Villa Rosa");
+    await sheet.getByRole("switch", { name: OPEN_BAR_SWITCH }).click();
+    await expect(sheet.getByTestId("live-total")).toContainText(PARTY_ROSA);
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rosa.getByTestId("estimate-changed")).toContainText(
+      `La stima della location è cambiata: ${PARTY_ROSA} (nel Budget ${PARTY_ROSA_LIT})`,
+    );
+    expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(115_500);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("changing the kind takes the switch away; one_off and per_unit rows never have it", async ({ page }) => {
+    const w = await fresh(page);
+    await seedPartyRosa(w, 4000, [{ name: "Affitto sala", kind: "one_off", amountCents: 100_000 }]);
+    await page.goto("/scelte/location");
+    const sheet = await openEdit(page, "Villa Rosa");
+    await expect(sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ })).toHaveCount(1);
+    await sheet.getByRole("switch", { name: OPEN_BAR_SWITCH }).click();
+    await expect(sheet.getByTestId("live-total")).toContainText("€ 2.155"); // 1.155 + the one-off € 1.000
+    // Open bar becomes a one-off cost: the switch is gone and the total is that of a one-off
+    await costRows(sheet).first().getByRole("radio", { name: "Una volta sola" }).click();
+    await expect(sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ })).toHaveCount(0);
+    // back to per person: it is off again, as the child amount
+    await costRows(sheet).first().getByRole("radio", { name: "A persona" }).click();
+    await expect(sheet.getByRole("switch", { name: OPEN_BAR_SWITCH })).not.toBeChecked();
+  });
+});

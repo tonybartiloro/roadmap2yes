@@ -601,6 +601,47 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
   }
 });
 
+/** FEAT-2026-017 T6 (AC12): axe once, default theme, on a sheet with a lit cost (the 12 themes run in F4 only if a colour is new). */
+test.describe("axe on a lit alsoParty cost (FEAT-2026-017, AC12)", () => {
+  test("the sheet with the switch on, the line with the party part and the card", async ({ page }) => {
+    const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+    const guests = await seedGuests(w, 12);
+    const party = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never);
+    expect(party.error).toBeNull();
+    await setEstimateNumber(w, { source: "guest_list" });
+    const id = await addLocation(w, "Villa Rosa", {
+      prices: { adult: 9000, child: 5000 },
+      costItems: [
+        { name: "Confettata", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+        { name: "Open bar", kind: "per_person", amountCents: 800 },
+      ],
+    });
+    const priced = await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000 }).eq("id", id);
+    expect(priced.error).toBeNull();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.goto("/scelte/location");
+    const rosa = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+    await rosa.getByRole("button", { name: "Modifica", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" }).click();
+    await expect(sheet.getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" })).toBeChecked();
+    const failures: string[] = [];
+    const check = async (label: string) => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const findings = await axeFindings(page);
+      if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+    };
+    await check("the sheet with one switch on and one off");
+    await sheet.getByRole("button", { name: "Salva", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await rosa.getByText("Mostra il calcolo").click();
+    await expect(rosa).toContainText("solo al party:");
+    await check("the card with the calculation and the party part");
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+});
+
 test.describe("reflow, zoom, keyboard, motion", () => {
   test("320 px and 200 % zoom: nothing scrolls sideways on the main screens", async ({ page }) => {
     const w = await seedWedding({

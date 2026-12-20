@@ -133,6 +133,13 @@ describe("frozen R-08 reader (QA-7)", () => {
     expect(r08CostItemsFromJson([person, perUnit, oneOff])).toEqual([person, oneOff]);
   });
 
+  it("hides a lit cost (7th key alsoParty, FEAT-2026-017) and keeps the others in order: nothing crashes (D6)", () => {
+    const lit = { ...person, alsoParty: true };
+    expect(parseItem(lit)).toBe("keys");
+    expect(r08CostItemsFromJson([oneOff, lit, person])).toEqual([oneOff, person]);
+    expect(r08CostItemsFromJson([lit])).toEqual([]);
+  });
+
   it("keeps refusing the R-08 invalid kind per_head", () => {
     const perHead = { ...person, kind: "per_head" };
     expect(parseItem(perHead)).toBe("kind");

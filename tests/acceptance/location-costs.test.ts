@@ -713,6 +713,156 @@ describe("R-08 payloads on the per_unit schema (FEAT-2026-007 T6, BR2)", () => {
 });
 
 /**
+ * FEAT-2026-017 T6 (QA-2, AC10, AC11, D6): the version matrix of `alsoParty` on the real database. Writer 1 is
+ * the R-08 code, writer 2 the R-09..R-14 code (it saw a per_unit), writer 3 the R-17 code. The old clients
+ * PATCH the whole list; a lit cost they cannot see must never be removed or switched off by them.
+ */
+describe("alsoParty across versions (FEAT-2026-017 T6, AC10, AC11, D6)", () => {
+  let x: World;
+  beforeAll(async () => {
+    x = await world();
+  });
+
+  const person = (name = "Confettata") => ({
+    id: randomUUID(),
+    name,
+    kind: "per_person",
+    amountCents: 500,
+    childAmountCents: 300,
+    included: true,
+  });
+  const lit = <T extends object>(item: T) => ({ ...item, alsoParty: true as const });
+  const unitCost = () => ({
+    id: randomUUID(),
+    name: "Torta",
+    kind: "per_unit",
+    amountCents: 500,
+    childAmountCents: null,
+    included: true,
+    quantity: 12,
+  });
+  const patchItems = (id: string, items: unknown, extra: Row = {}) =>
+    http("PATCH", `decision_options?id=eq.${id}`, { jwt: x.aJwt, body: { cost_items: items, ...extra } });
+  const stored = async (id: string) =>
+    (
+      await serviceClient()
+        .from("decision_options")
+        .select("version,cost_items,cost_items_writer,title")
+        .eq("id", id)
+        .single()
+    ).data!;
+  /** an option that already holds a lit cost, a plain one and a one_off, saved by the new code (writer 3) */
+  async function withLit(title: string, extra: Row[] = []) {
+    const option = await addOption(x, title);
+    const keep = person("Menu");
+    const cost = lit(person());
+    const rent = { id: randomUUID(), name: "Affitto", kind: "one_off", amountCents: 100, childAmountCents: null, included: true };
+    const saved = await patchItems(option, [keep, cost, rent, ...extra], { cost_items_writer: 3 });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    return { option, keep, cost, rent };
+  }
+
+  it("the old reader of main (frozen R-08) hides the lit cost and keeps the others", async () => {
+    const { option, keep, rent } = await withLit("Lettore");
+    // the contract the frozen reader enforces (tests/unit/cost-items-r08-reader.test.ts): exactly six keys
+    const items = (await stored(option)).cost_items as Row[];
+    const visible = items.filter((i) => Object.keys(i).length === 6);
+    expect(visible.map((i) => i["id"])).toEqual([keep.id, rent.id]);
+    expect(items).toHaveLength(3);
+  });
+
+  it("writer 1 and writer 2 removing, switching off or emptying a lit cost: cost_items_outdated, row and version unchanged", async () => {
+    const { option, keep, cost, rent } = await withLit("Vecchi");
+    const before = await stored(option);
+    for (const writer of [{}, { cost_items_writer: 1 }, { cost_items_writer: 2 }]) {
+      const removed = await patchItems(option, [keep, rent], writer);
+      expect(removed.status, JSON.stringify(writer)).toBe(400);
+      expect(messageOf(removed)).toBe("cost_items_outdated");
+      const off = await patchItems(option, [keep, { ...cost, alsoParty: undefined }, rent], writer);
+      expect(messageOf(off), "switched off (key dropped)").toBe("cost_items_outdated");
+      const retyped = await patchItems(option, [keep, { ...person(), id: cost.id, kind: "one_off", childAmountCents: null }, rent], writer);
+      expect(messageOf(retyped), "same id turned into a one_off").toBe("cost_items_outdated");
+      expect(messageOf(await patchItems(option, [], writer))).toBe("cost_items_outdated");
+    }
+    expect(await stored(option)).toEqual(before);
+  });
+
+  it("writer 1 and 2 that keep the lit cost untouched still save (reorder, rename of another cost, title only)", async () => {
+    const { option, keep, cost, rent } = await withLit("Riordino");
+    expect((await patchItems(option, [rent, cost, keep], { cost_items_writer: 2 })).status).toBe(200);
+    expect((await patchItems(option, [cost, { ...keep, name: "Menu 2" }, rent])).status).toBe(200);
+    const title = await http("PATCH", `decision_options?id=eq.${option}`, { jwt: x.aJwt, body: { title: "Titolo nuovo" } });
+    expect(title.status, JSON.stringify(title.body)).toBe(200);
+    const row = await stored(option);
+    expect((row.cost_items as Row[]).filter((i) => i["alsoParty"] === true)).toHaveLength(1);
+  });
+
+  it("writer 1 on a location without lit costs still saves, even creating a lit cost; the handshake is per write", async () => {
+    const option = await addOption(x, "Senza accesi");
+    const plain = person();
+    expect((await patchItems(option, [plain])).status).toBe(200);
+    expect((await patchItems(option, [])).status).toBe(200);
+    // an old client cannot create a lit cost, but nothing breaks if a payload carries one: it is stored
+    expect((await patchItems(option, [lit(plain)], { cost_items_writer: 1 })).status).toBe(200);
+    expect(((await stored(option)).cost_items as Row[])[0]!["alsoParty"]).toBe(true);
+    // writer 3 is honoured once: it is back to 1, so the next old write is checked again
+    expect((await stored(option)).cost_items_writer).toBe(1);
+    expect(messageOf(await patchItems(option, []))).toBe("cost_items_outdated");
+  });
+
+  it("writer 3 saves: switches a cost off, removes it, lights another, and keeps the version moving", async () => {
+    const { option, keep, cost, rent } = await withLit("Nuovo");
+    const v0 = (await stored(option)).version as number;
+    const off = await patchItems(option, [keep, { ...cost, alsoParty: undefined }, rent], { cost_items_writer: 3 });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(((await stored(option)).cost_items as Row[]).some((i) => "alsoParty" in i)).toBe(false);
+    const lightKeep = await patchItems(option, [lit(keep), cost, rent], { cost_items_writer: 3 });
+    expect(lightKeep.status).toBe(200);
+    expect((await patchItems(option, [], { cost_items_writer: 3 })).status).toBe(200);
+    expect((await stored(option)).version as number).toBeGreaterThan(v0);
+    expect((await stored(option)).cost_items_writer).toBe(1);
+  });
+
+  it("a sheet that saw a per_unit and no lit cost sends 2 and is not blocked; one that saw a lit cost sends 3", async () => {
+    const option = await addOption(x, "Quantita");
+    const unit = unitCost();
+    const keep = person("Menu");
+    expect((await patchItems(option, [keep, unit], { cost_items_writer: 2 })).status).toBe(200);
+    // removing the per_unit with 2 (the sheet saw it) and no lit cost anywhere: fine
+    expect((await patchItems(option, [keep], { cost_items_writer: 2 })).status).toBe(200);
+    // a lit cost next to a per_unit: removing the per_unit needs 2 but removing/off the lit one needs 3
+    const both = [lit(keep), unit];
+    expect((await patchItems(option, both, { cost_items_writer: 3 })).status).toBe(200);
+    expect(messageOf(await patchItems(option, [], { cost_items_writer: 2 }))).toBe("cost_items_outdated");
+    expect(messageOf(await patchItems(option, [keep, unit], { cost_items_writer: 2 }))).toBe("cost_items_outdated");
+    expect((await patchItems(option, [], { cost_items_writer: 3 })).status).toBe(200);
+  });
+
+  it("the shape rules hold from the real API: only per_person, only the value true", async () => {
+    const option = await addOption(x, "Forma");
+    const base = { id: randomUUID(), name: "Menu", amountCents: 100, childAmountCents: null, included: true };
+    for (const bad of [
+      { ...base, kind: "one_off", alsoParty: true },
+      { ...base, kind: "per_person", alsoParty: false },
+      { ...base, kind: "per_person", alsoParty: null },
+      { ...base, kind: "per_person", alsoParty: "true" },
+      { ...base, kind: "per_unit", quantity: 2, alsoParty: true },
+    ]) {
+      expect(codeOf(await patchItems(option, [bad], { cost_items_writer: 3 })), JSON.stringify(bad)).toBe("23514");
+    }
+    expect(codeOf(await patchItems(option, [{ ...base, kind: "per_person", alsoParty: true, quantity: null }], { cost_items_writer: 3 }))).toBeUndefined();
+  });
+
+  it("the probe answers 3 to a signed-in partner and is closed to anon", async () => {
+    const ok = await http("POST", "rpc/location_cost_items_level", { jwt: x.aJwt, body: {} });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toBe(3);
+    const anon = await http("POST", "rpc/location_cost_items_level", { body: {} });
+    expect([401, 403, 404]).toContain(anon.status);
+  });
+});
+
+/**
  * QA T16 (FEAT-2026-012 BR10, AC11, AC13, AC14, AC18): the counts of the estimate (main + party) agree
  * with Invitati and Presenze, and the estimate with distinct main and party prices is what the brief says,
  * from the real database, the real RPC and the app's own reads. One wedding: 2 spouses + 7 people, among
