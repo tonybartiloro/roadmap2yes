@@ -2,7 +2,7 @@
 -- their undo, no expiry (AC2, AC4, AC5, AC7, AC10, AC11, AC13, BR5, BR10, ADR-0002). All emails are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(153);
+select plan(154);
 
 select * from tests.make_wedding('gm1') \gset w1_
 select * from tests.make_wedding('gm2') \gset w2_
@@ -328,9 +328,14 @@ select lives_ok($$select public.job_recipients()$$, 'the daily job runs');
 select is((select count(*)::int from public.guests where id = '99000000-0000-4000-8000-000000000001'), 1, 'a guest deleted 400 days ago survives the daily job');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-     and p.prosrc ~* 'delete\s+from\s+(public\.)?guest'
-     and p.proname <> 'undo_guest_import'),  -- the ONE exception: "Annulla importazione" (P4, T12)
-  0, 'no function purges guests, groups or tables, except undo_guest_import: otherwise only the user''s "Elimina definitivamente" deletes');
+     and p.prosrc ~* 'delete\s+from\s+(public\.)?guest'),
+  0, 'no function purges guests, groups or tables, without exception: only the user''s "Elimina definitivamente" deletes (R-18)');
+-- R-18 (AC9): imported rows are ordinary rows. No function body names import_batch_id (the guard_row trigger gets
+-- it as an argument, not in a function body), so nothing treats a row with a batch id differently from the others.
+select is(
+  (select count(*)::int from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+     and p.prosrc ~* 'import_batch_id'),
+  0, 'no function body mentions import_batch_id: rows with a batch id are like any other (R-18, AC9)');
 
 -- ===== REV-10: the personal-key scan again, after EVERY section (undo, 1200 rows, families) =========
 select cmp_ok((select count(*)::int from public.audit_log where table_name = 'guests'), '>', 2400, 'the final audit scan is not vacuous (1200-row sections are in it)');

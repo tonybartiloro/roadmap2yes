@@ -1,7 +1,7 @@
 -- T2: login limiter (AC54, R23), Auth lookup, heartbeat and per-user state RPCs.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(31);
+select plan(30);
 
 select * from tests.make_wedding('l1') \gset w1_
 select tests.make_user('l.someone@example.test') as someone \gset
@@ -77,7 +77,6 @@ select tests.login(:'w1_founder'::uuid);
 select is(public.record_seen() ->> 'previous_seen_at', null, 'first visit: previous_seen_at is null');
 select isnt(public.record_seen() ->> 'previous_seen_at', null, 'second visit moves last_seen_at into previous_seen_at');
 select isnt(public.dismiss_welcome() ->> 'welcome_dismissed_at', null, 'dismiss_welcome');
-select isnt(public.record_export() ->> 'last_export_at', null, 'record_export');
 select is((select count(*)::int from public.user_wedding_state), 1, 'own state row readable');
 select throws_ok($$update public.user_wedding_state set last_export_at = null$$, '42501', null, 'state not directly writable');
 

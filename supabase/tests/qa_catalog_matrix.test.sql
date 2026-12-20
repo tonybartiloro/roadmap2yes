@@ -109,14 +109,13 @@ insert into qa_functions (name, klass) values
   ('upsert_partner_b', 'user'), ('update_partner_email', 'user'), ('sync_my_email', 'user'),
   ('authorize_account_op', 'user'), ('choose_option', 'user'), ('reopen_decision', 'user'),
   ('add_decision_note', 'user'), ('set_reference_scenario', 'user'), ('acknowledge_task_review', 'user'),
-  ('insert_template_tasks', 'user'), ('record_seen', 'user'), ('record_export', 'user'),
+  ('insert_template_tasks', 'user'), ('record_seen', 'user'),
   ('dismiss_welcome', 'user'), ('last_heartbeat', 'user'),
   ('has_permission', 'user'),        -- *
   ('move_budget_items', 'user'),     -- *
   ('create_guest_family', 'user'), ('guests_bulk', 'user'), ('guests_bulk_undo', 'user'),  -- FEAT-2026-003
   ('guests_set_seat', 'user'), ('guests_restore_seats', 'user'),  -- FEAT-2026-010 M1
   ('set_seat_witnesses', 'user'),  -- FEAT-2026-010 M2
-  ('import_guests', 'user'), ('undo_guest_import', 'user'),
   ('rsvp_status', 'user'), ('rsvp_create_links', 'user'), ('rsvp_rotate_link', 'user'),  -- FEAT-2026-004
   ('rsvp_revoke_link', 'user'), ('rsvp_mark_shared', 'user'), ('rsvp_unmark_shared', 'user'), ('rsvp_link_matches', 'user'),
   ('rsvp_gate', 'service'), ('rsvp_page', 'service'), ('rsvp_submit', 'service'),  -- FEAT-2026-004 (public surface)

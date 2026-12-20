@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareExport } from "@/features/export/data";
 import type { Db } from "@/features/guests/data";
 import { addGroup, addGuest, loadGuests } from "@/features/guests/data";
 import {
@@ -27,7 +26,7 @@ import { SPOUSES } from "../acceptance/support/sql";
 
 /**
  * T6: the couple side of RSVP against the local stack: links (derived token, never stored), the
- * "Condiviso il" stamp and its Annulla, the group mode with its version, the JSON export. The
+ * "Condiviso il" stamp and its Annulla, the group mode with its version. The
  * action layer runs for real too (zod, session, secret); only the cookie client and
  * `revalidatePath` are replaced.
  */
@@ -301,45 +300,6 @@ describe("rsvp couple side", () => {
       ok: false,
       code: "invalid",
     });
-  });
-
-  it("exports answers and link states, with no token, no hash and no secret (AC13)", async () => {
-    const anna = (await loadGuests(db)).guests.find((g) => g.firstName === "Anna")!;
-    const written = await serviceClient()
-      .from("rsvp_responses")
-      .insert({
-        id: anna.id,
-        wedding_id: wedding.weddingId,
-        status: "yes",
-        diet: ["vegan"],
-        diet_note: "niente noci",
-      });
-    expect(written.error).toBeNull();
-
-    const exported = await prepareExport(db, NOW);
-    if (!exported.ok) throw new Error("prepareExport");
-    const doc = JSON.parse(exported.bundle.json) as {
-      rsvpResponses: { guestId: string; status: string; diet: string[] }[];
-      rsvpLinks: { id: string; groupId: string | null }[];
-    };
-    // Anna's answer plus the answers of the spouses (M2: always yes)
-    expect(doc.rsvpResponses).toHaveLength(1 + SPOUSES);
-    expect(doc.rsvpResponses).toContainEqual(
-      expect.objectContaining({ guestId: anna.id, status: "yes", diet: ["vegan"] }),
-    );
-    expect(doc.rsvpLinks.length).toBeGreaterThanOrEqual(2);
-    const text = exported.bundle.json;
-    for (const link of doc.rsvpLinks) {
-      expect(text).not.toContain(deriveRsvpToken(SECRET, link.id));
-    }
-    expect(text).not.toContain(SECRET);
-    expect(text).not.toMatch(/token/i);
-    expect(text).not.toMatch(/\b[0-9a-f]{64}\b/);
-    // AC12: the guests CSV carries the answers (10 columns), never the raw status word.
-    const csvRows = exported.bundle.guestsCsv.replace("﻿", "").split("\r\n");
-    expect(csvRows[0]).toMatch(/;presenza;preferenze alimentari$/);
-    expect(csvRows.find((r) => r.startsWith("Anna;"))).toMatch(/;sì;"Vegano; niente noci"$/);
-    expect(exported.bundle.guestsCsv).not.toContain("yes");
   });
 
   it("without the RSVP functions the list opens with no states (not migrated)", async () => {

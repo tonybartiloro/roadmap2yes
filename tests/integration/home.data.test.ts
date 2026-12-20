@@ -25,7 +25,6 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { addOption, chooseOption } from "@/features/decisions/data";
 import { dismissWelcomeAction } from "@/features/home/actions";
 import { dismissWelcome, loadHomeData, registerVisit } from "@/features/home/data";
-import { addDays, todayInRome } from "@/lib/dates/plain-date";
 
 const TODAY = "2026-11-24";
 const HOUR = 60 * 60 * 1000;
@@ -167,7 +166,6 @@ describe("Home (T14) on the local stack", () => {
     expect(home.visit.previousSeenAt).toBeNull();
     expect(home.news).toEqual({ ok: true, data: null });
     expect(showWelcome(home.visit, home.mySlot)).toBe(false);
-    expect(home.lastExport).toMatchObject({ days: null, reminder: true });
   });
 
   it("a reload in the same session does not register again (the news are not wiped)", async () => {
@@ -392,22 +390,6 @@ describe("Home (T14) on the local stack", () => {
     const anon = anonClient();
     expect((await anon.rpc("record_seen")).error).not.toBeNull();
     expect((await dismissWelcome(anon)).ok).toBe(false);
-  });
-
-  it("the last export drives the 30-day reminder (AC42)", async () => {
-    const exported = await a.rpc("record_export");
-    expect(exported.error).toBeNull();
-    const recent = await loadA();
-    expect(recent?.lastExport).toMatchObject({
-      days: 0,
-      label: "ultimo export: oggi",
-      reminder: false,
-    });
-    // 31 days after the real export day (injected calendar day): the reminder is on.
-    const later = await loadHomeData(a, wedding.founder.id, {
-      today: addDays(todayInRome(new Date()), 31),
-    });
-    expect(later?.lastExport.reminder).toBe(true);
   });
 
   it("RSVP links and answers never reach 'Novità', though their audit rows exist and hold no answer (QA-10, AC14)", async () => {

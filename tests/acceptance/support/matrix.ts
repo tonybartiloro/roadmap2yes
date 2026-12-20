@@ -506,7 +506,6 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   acknowledge_task_review: "user",
   insert_template_tasks: "user",
   record_seen: "user",
-  record_export: "user",
   dismiss_welcome: "user",
   last_heartbeat: "user",
   has_permission: "user",
@@ -517,8 +516,6 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   guests_set_seat: "user",
   guests_restore_seats: "user",
   set_seat_witnesses: "user", // FEAT-2026-010 M2
-  import_guests: "user",
-  undo_guest_import: "user",
   rsvp_status: "user",
   rsvp_create_links: "user",
   rsvp_rotate_link: "user",

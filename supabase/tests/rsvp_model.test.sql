@@ -1,10 +1,10 @@
 -- FEAT-2026-004 / T1: RSVP data model - checks, unique active link, cascades (BR5, P6), answers stamp,
 -- audit WITHOUT answers/preferences/token_hash (AC14, ADR-0002), column allowlists, rsvp_mode,
--- couple RPCs (create/rotate/revoke/mark shared/undo) and undo_guest_import narrow rule (PO-2, AC7, AC9).
+-- couple RPCs (create/rotate/revoke/mark shared/undo) (AC7, AC9).
 -- All names, notes and emails are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(139);
+select plan(125);
 
 -- rows touched by a statement (a data-modifying CTE cannot sit inside a function argument)
 create function pg_temp.rm_rows(p_sql text) returns int language plpgsql as
@@ -311,48 +311,8 @@ select is((select shared_by from public.rsvp_links where id = 'd4000000-0000-400
 select throws_ok($$select public.rsvp_unmark_shared('d4000000-0000-4000-8000-0000000000b3', '{"shared_at":"2999-01-01T00:00:00Z","people":[]}')$$, 'P0001', 'invalid_previous', 'a "Condiviso il" in the future is refused');
 :su
 
--- ===== undo_guest_import: narrow rule (PO-2) ==========================================================
-select tests.login(:'w1_founder'::uuid);
-select public.import_guests('[{"first_name":"U1"},{"first_name":"U2"},{"first_name":"U3"},{"first_name":"U4"},
-  {"first_name":"U5","group":"UG"},{"first_name":"U6","group":"UG"},{"first_name":"U7"},{"first_name":"U8"}]') as r \gset ui_
-:su
-select id as u1 from public.guests where first_name = 'U1' and wedding_id = :'w1_wedding'::uuid \gset
-select id as u2 from public.guests where first_name = 'U2' and wedding_id = :'w1_wedding'::uuid \gset
-select id as u3 from public.guests where first_name = 'U3' and wedding_id = :'w1_wedding'::uuid \gset
-select id as u4 from public.guests where first_name = 'U4' and wedding_id = :'w1_wedding'::uuid \gset
-select id as u8 from public.guests where first_name = 'U8' and wedding_id = :'w1_wedding'::uuid \gset
-select id as ug from public.guest_groups where name = 'UG' and wedding_id = :'w1_wedding'::uuid \gset
-insert into public.rsvp_responses (id, wedding_id, status) values (:'u1'::uuid, :'w1_wedding'::uuid, 'yes'), (:'u8'::uuid, :'w1_wedding'::uuid, 'no');
-update public.guests set last_name = 'Modificato' where id = :'u8'::uuid;
-insert into public.rsvp_links (id, wedding_id, guest_id, token_hash) values (gen_random_uuid(), :'w1_wedding'::uuid, :'u2'::uuid, extensions.digest('rm-u2', 'sha256'));
--- U3 appears only in the snapshot of a shared link of another target
-insert into public.rsvp_links (id, wedding_id, group_id, shared_at, token_hash) values
-  ('d4000000-0000-4000-8000-0000000000e1', :'w1_wedding'::uuid, 'a4000000-0000-4000-8000-000000000002', now(), extensions.digest('rm-e1', 'sha256'));
-insert into public.rsvp_link_people (link_id, guest_id, wedding_id) values ('d4000000-0000-4000-8000-0000000000e1', :'u3'::uuid, :'w1_wedding'::uuid);
--- U4 had a personal link, now revoked; the group UG has an active group link that is not shared
-insert into public.rsvp_links (id, wedding_id, guest_id, revoked_at, token_hash) values (gen_random_uuid(), :'w1_wedding'::uuid, :'u4'::uuid, now(), extensions.digest('rm-u4', 'sha256'));
-insert into public.rsvp_links (id, wedding_id, group_id, token_hash) values ('d4000000-0000-4000-8000-0000000000e2', :'w1_wedding'::uuid, :'ug'::uuid, extensions.digest('rm-ug', 'sha256'));
-select tests.login(:'w2_founder'::uuid);
-select is(public.undo_guest_import((:'ui_r'::jsonb ->> 'batch_id')::uuid) ->> 'skipped', '0', 'another wedding: nothing removed, nothing skipped');
-:su
-select tests.login(:'w1_founder'::uuid);
-select public.undo_guest_import((:'ui_r'::jsonb ->> 'batch_id')::uuid) as u \gset uu_
-select is((:'uu_u'::jsonb ->> 'guests')::int, 4, 'undo removes U4 (revoked link only), U5, U6 (the group link alone does not protect) and U7');
-select is((:'uu_u'::jsonb ->> 'skipped')::int, 3, 'skipped = 3: the answered person, the one with an active personal link and the one in a snapshot');
-select is((:'uu_u'::jsonb ->> 'groups')::int, 1, 'the batch group left empty goes (with its link)');
-:su
-select is((select count(*)::int from public.guests where id in (:'u1'::uuid, :'u2'::uuid, :'u3'::uuid)), 3, 'U1, U2 and U3 are still there');
-select is((select count(*)::int from public.guests where id = :'u8'::uuid), 1, 'U8 (answered AND edited since the import) stays by the R-03 rule, not counted as skipped');
-select is((select count(*)::int from public.guests where first_name in ('U4', 'U5', 'U6', 'U7') and wedding_id = :'w1_wedding'::uuid), 0, 'the other four are physically gone');
-select is((select count(*)::int from public.rsvp_links where group_id = :'ug'::uuid or (guest_id is not null and token_hash = extensions.digest('rm-u4', 'sha256'))), 0, 'their links went with them (cascade)');
-select is((select count(*)::int from public.rsvp_responses where id in (:'u1'::uuid, :'u8'::uuid)), 2, 'the answers are kept');
-select is((select count(*)::int from public.rsvp_link_people where guest_id = :'u3'::uuid), 1, 'and the snapshot row');
-select tests.login(:'w1_founder'::uuid);
-select is(public.undo_guest_import((:'ui_r'::jsonb ->> 'batch_id')::uuid) ->> 'guests', '0', 'undoing again removes nothing');
-select is(public.undo_guest_import((:'ui_r'::jsonb ->> 'batch_id')::uuid) ->> 'skipped', '3', 'and still reports the 3 that stay');
-select is(public.undo_guest_import(null) ->> 'skipped', '0', 'a null batch reports skipped 0');
-:su
-select is((select count(*)::int from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prosrc ~* 'delete\s+from\s+(public\.)?guests?\y' and p.proname <> 'undo_guest_import'), 0, 'undo_guest_import is still the ONLY function that hard-deletes guests');
+-- (R-18: the undo_guest_import section is gone with the function. "No function hard-deletes guests" has one
+-- rule, without exceptions, in guests_model.test.sql.)
 
 select * from finish();
 rollback;

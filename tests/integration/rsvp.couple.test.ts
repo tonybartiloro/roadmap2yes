@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prepareExport } from "@/features/export/data";
 import type { Db } from "@/features/guests/data";
 import {
   dismissDateNotice,
@@ -452,7 +451,7 @@ describe("rsvp couple side: volumes", () => {
   }, 180_000);
 });
 
-describe("rsvp couple side: deadline, date notice, export, old schema", () => {
+describe("rsvp couple side: deadline, date notice, old schema", () => {
   let wedding: TestWedding;
   let db: Db;
 
@@ -461,7 +460,7 @@ describe("rsvp couple side: deadline, date notice, export, old schema", () => {
     db = wedding.founderClient as unknown as Db;
   }, 60_000);
 
-  it("deadline: set, read back with the server clock, conflict, past, remove; and the JSON export carries it", async () => {
+  it("deadline: set, read back with the server clock, conflict, past, remove", async () => {
     const empty = (await loadRsvp(db, NOW))!;
     expect(empty).toMatchObject({ writesReady: true, responsesUntil: null, deadlineClosed: false });
     const set = await setDeadline(db, {
@@ -491,11 +490,6 @@ describe("rsvp couple side: deadline, date notice, export, old schema", () => {
         now: NOW,
       }),
     ).toMatchObject({ ok: false, code: "deadline_past" });
-
-    const bundle = await prepareExport(db, NOW);
-    expect(bundle.ok && JSON.parse(bundle.bundle.json).rsvpSettings).toEqual({
-      responsesUntil: "2027-06-12",
-    });
 
     const removed = await setDeadline(db, {
       until: null,
