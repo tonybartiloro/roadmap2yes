@@ -41,4 +41,4 @@ Compatibilità: la migrazione va applicata con l'app R-18 in produzione senza fi
 | D1 | Togliere colonne, indici e il ramo export, sapendo che è irreversibile? | Sì: lo chiede lo sviluppatore conoscendo l'irreversibilità; supera D4 di FEAT-2026-018. | 2026-12-20 |
 
 ## Open questions
-- **Q1 (question-for-developer):** serve una copia di sicurezza prima di togliere le colonne? Proposta: no, perché i valori sono tutti vuoti (B1) e per R-18 avevi già detto che non serviva; la guardia di B1 copre il caso in cui nel frattempo compaia un valore.
+- **Q1 (question-for-developer):** serve una copia di sicurezza prima di togliere le colonne? Decisa il 2026-12-20 (sviluppatore, tappa A+B): no, perché i valori sono tutti vuoti (B1) e per R-18 avevi già detto che non serviva; la guardia di B1 copre il caso in cui nel frattempo compaia un valore.

@@ -2,7 +2,7 @@
 
 | Brief | Design | Size | Status |
 |---|---|---|---|
-| brief.md (AC1-AC6, B1-B2, D1) | N/A (nessuna UI) | S | draft |
+| brief.md (AC1-AC6, B1-B2, D1) | N/A (nessuna UI) | S | approvato (Gate A+B, 2026-12-20) |
 
 ## Critical points
 | Area | Cosa cambia | Costo / rischio | Reversibile? |
