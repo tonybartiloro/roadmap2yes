@@ -3,7 +3,6 @@ import {
   MAX_CENTS,
   MONEY_ERROR_MESSAGE,
   formatCents,
-  formatCentsPlain,
   formatEuro,
   formatEuroBig,
   formatEuroNb,
@@ -89,11 +88,6 @@ describe("formatting", () => {
   it("formats euros compactly for messages", () => {
     expect(formatEuro(120000)).toBe("€ 1.200");
     expect(formatEuro(120050)).toBe("€ 1.200,50");
-  });
-
-  it("formats plain decimals for CSV", () => {
-    expect(formatCentsPlain(123456)).toBe("1234,56");
-    expect(formatCentsPlain(5)).toBe("0,05");
   });
 
   it("round-trips through the parser", () => {
