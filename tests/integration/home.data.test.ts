@@ -427,7 +427,11 @@ describe("Home (T14) on the local stack", () => {
 
     const back = await loadOther(Date.now() + 2 * HOUR);
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
-    const shown = JSON.stringify(back.news.data);
+    // Ids are random hex: mask them so a short word (e.g. "ada") cannot match inside a uuid.
+    const shown = JSON.stringify(back.news.data).replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      "<uuid>",
+    );
     expect(back.news.data.map((n) => n.text)).toEqual([
       "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
@@ -504,7 +508,11 @@ describe("Home (T14) on the local stack", () => {
 
     const back = await loadOther(Date.now() + 2 * HOUR);
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
-    const shown = JSON.stringify(back.news.data);
+    // Ids are random hex: mask them so a short word (e.g. "ada") cannot match inside a uuid.
+    const shown = JSON.stringify(back.news.data).replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      "<uuid>",
+    );
     expect(back.news.data.map((n) => n.text)).toEqual([
       "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
@@ -584,7 +592,11 @@ describe("Home (T14) on the local stack", () => {
 
     const back = await loadOther(Date.now() + 2 * HOUR);
     if (!back?.news.ok || back.news.data === null) throw new Error("no news");
-    const shown = JSON.stringify(back.news.data);
+    // Ids are random hex: mask them so a short word (e.g. "ada") cannot match inside a uuid.
+    const shown = JSON.stringify(back.news.data).replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      "<uuid>",
+    );
     expect(back.news.data.map((n) => n.text).filter((t) => /Compito/.test(t))).toEqual([
       "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
