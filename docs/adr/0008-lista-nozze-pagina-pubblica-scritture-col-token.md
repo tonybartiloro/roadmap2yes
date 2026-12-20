@@ -18,7 +18,7 @@
 
 ## Decision
 1. **Interruttore della coppia.**
-   - Tabella `gift_settings` (una riga per matrimonio, area `gifts`). La riga assente vuol dire spento: nessun backfill, e il rilascio è al buio. *(Aggiornato il 2026-12-20: vedi la nota in fondo, ora la riga assente vuol dire acceso.)*
+   - Tabella `gift_settings` (una riga per matrimonio, area `gifts`). Nessun backfill: la riga assente vuol dire acceso (decisione del 2026-12-20, vedi la nota in fondo; prima voleva dire spento, con rilascio al buio).
    - Si scrive solo con `gifts_set_visible(p_visible)` (`gifts/write`).
    - A interruttore spento la pagina pubblica non riceve nulla e ogni scrittura risponde `list_off`.
 2. **Lettura pubblica nel blocco `gifts` di `rsvp_page`**, senza una RPC nuova.

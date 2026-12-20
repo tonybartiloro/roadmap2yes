@@ -252,7 +252,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     // Deleted ones are in, marked `deleted: true` (AC13); `[]` on the old schema.
     giftItems: input.giftItems ?? [],
     giftsReceived: input.giftsReceived ?? [],
-    // Choices of the guests on the list (R-15) and the switch; `[]` / `false` on the old schema.
+    // Choices of the guests on the list (R-15) and the switch; `[]` on the old schema; the switch is on when never set.
     giftReservations: input.giftReservations ?? [],
     giftSettings: { visibleToGuests: input.giftSettings?.visibleToGuests ?? true },
     // Every estimated vendor cost, deleted ones marked; `[]` on the old schema. Never totals.

@@ -63,7 +63,7 @@ export interface ReceivedValues {
  */
 export interface ReservationsSnapshot {
   ready: boolean;
-  /** The "Mostra la lista agli invitati" switch; false when not ready or never set. */
+  /** The "Mostra la lista agli invitati" switch; false when not ready, true when never set. */
   visible: boolean;
   rows: GiftReservation[];
 }

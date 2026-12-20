@@ -219,7 +219,7 @@ describe("GiftsScreen visibility switch (R-15)", () => {
     );
   }
 
-  it("AC1: off by default, with the state text and no section on the old schema", () => {
+  it("AC1: off when turned off, with the state text and no section on the old schema", () => {
     showSwitch(false);
     expect(
       screen

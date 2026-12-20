@@ -26,7 +26,7 @@
 -- Tables
 -- ---------------------------------------------------------------------------------------------
 
--- One row per wedding; no row = off. Not personal data: audited completely.
+-- One row per wedding; no row = on (visible to guests). Not personal data: audited completely.
 create table public.gift_settings (
   wedding_id uuid primary key references public.weddings (id),
   visible boolean not null default true,
