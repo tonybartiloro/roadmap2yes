@@ -2,7 +2,7 @@
 -- soft-deleted rows, RPC execute and denials (AC13, BR5, BR8, ADR-0002). All emails are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(72);
+select plan(71);
 
 select tests.spouses() as spouses \gset
 select * from tests.make_wedding('gr1') \gset w1_
@@ -119,7 +119,6 @@ select throws_ok($$insert into public.guests (wedding_id, first_name, deleted_at
   '42501', null, 'deleted_at is not insertable');
 select throws_ok($$update public.guests set version = 9$$, '42501', null, 'version is not writable');
 select throws_ok($$update public.guests set deleted_by = null$$, '42501', null, 'deleted_by is not writable');
-select throws_ok($$update public.guests set import_batch_id = gen_random_uuid()$$, '42501', null, 'import_batch_id is not writable');
 select throws_ok(format($$update public.guests set wedding_id = %L$$, :'w2_wedding'::uuid), '42501', null, 'wedding_id is not writable');
 
 with d as (delete from public.guests where id = 'c0000000-0000-4000-8000-000000000001' returning 1) select count(*) as n from d \gset live_g_

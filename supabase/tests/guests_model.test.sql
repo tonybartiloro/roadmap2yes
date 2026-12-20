@@ -2,7 +2,7 @@
 -- their undo, no expiry (AC2, AC4, AC5, AC7, AC10, AC11, AC13, BR5, BR10, ADR-0002). All emails are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(154);
+select plan(167);
 
 select * from tests.make_wedding('gm1') \gset w1_
 select * from tests.make_wedding('gm2') \gset w2_
@@ -76,15 +76,21 @@ select throws_ok(format($$insert into public.guest_tables (wedding_id, name, sha
 select is((select shape || ':' || coalesce(pos_x::text, 'null') || ':' || coalesce(pos_y::text, 'null') from public.guest_tables where id = 'b1000000-0000-4000-8000-0000000000f1'),
   'round:null:null', 'a table defaults to round and not placed (BR10)');
 
--- Integrity: composite FKs and the immutable import batch.
+-- Integrity: composite FKs and the immutable base columns (guard_row).
 select throws_ok(format($$insert into public.guests (wedding_id, first_name, group_id) values (%L, 'X', 'a1000000-0000-4000-8000-000000000009')$$, :'w1_wedding'::uuid),
   '23503', null, 'FK: a W1 guest cannot hang from a W2 group');
 select throws_ok(format($$insert into public.guests (wedding_id, first_name, table_id) values (%L, 'X', 'b1000000-0000-4000-8000-000000000009')$$, :'w1_wedding'::uuid),
   '23503', null, 'FK: a W1 guest cannot hang from a W2 table');
 select throws_ok($$update public.guests set group_id = 'a1000000-0000-4000-8000-000000000009' where id = 'c1000000-0000-4000-8000-000000000001'$$,
   '23503', null, 'FK: updating the pointer to a W2 group is refused too');
-select throws_ok($$update public.guests set import_batch_id = gen_random_uuid() where id = 'c1000000-0000-4000-8000-000000000001'$$,
-  '23000', 'immutable_column', 'import_batch_id is immutable');
+select throws_ok($$update public.guests set created_by = gen_random_uuid() where id = 'c1000000-0000-4000-8000-000000000001'$$,
+  '23000', 'immutable_column', 'guests.created_by is immutable (guard_row, no extra argument)');
+select throws_ok($$update public.guests set wedding_id = gen_random_uuid() where id = 'c1000000-0000-4000-8000-000000000001'$$,
+  '23000', 'immutable_column', 'guests.wedding_id is immutable');
+select throws_ok($$update public.guest_groups set created_by = gen_random_uuid() where id = 'a1000000-0000-4000-8000-000000000001'$$,
+  '23000', 'immutable_column', 'guest_groups.created_by is immutable');
+select throws_ok($$update public.guest_groups set wedding_id = gen_random_uuid() where id = 'a1000000-0000-4000-8000-000000000001'$$,
+  '23000', 'immutable_column', 'guest_groups.wedding_id is immutable');
 
 -- ===== Triggers: version, audit columns, soft delete stamps, no assignment to a deleted target =====
 -- (the `id` column is not insertable by users: this one is a fixture of the owner)
@@ -260,20 +266,20 @@ select is((public.guests_bulk_undo('[]') ->> 'restored')::int, 0, 'undo: an empt
 :su
 
 -- Scale (REV-7): 1000 ids per call is the bound; the app batches larger selections, so there is no total cap.
-insert into public.guests (wedding_id, first_name, import_batch_id)
-select :'w1_wedding'::uuid, 'Bulk' || n, 'abcdef00-0000-4000-8000-000000000001' from generate_series(1, 1200) n;
+insert into public.guests (wedding_id, first_name, last_name)
+select :'w1_wedding'::uuid, 'Bulk' || n, 'Scala1200' from generate_series(1, 1200) n;
 select tests.login(:'w1_founder'::uuid);
-select array_agg(id) as all_ids from public.guests where import_batch_id = 'abcdef00-0000-4000-8000-000000000001' \gset
+select array_agg(id) as all_ids from public.guests where last_name = 'Scala1200' \gset
 select throws_ok(format($$select public.guests_bulk(%L::uuid[], 'delete')$$, :'all_ids'), 'P0001', 'invalid_ids', '1200 ids in one call are refused (the cap is per call)');
-select array_agg(id) as ids_a from (select id from public.guests where import_batch_id = 'abcdef00-0000-4000-8000-000000000001' order by id limit 1000) x \gset
-select array_agg(id) as ids_b from (select id from public.guests where import_batch_id = 'abcdef00-0000-4000-8000-000000000001' order by id offset 1000) x \gset
+select array_agg(id) as ids_a from (select id from public.guests where last_name = 'Scala1200' order by id limit 1000) x \gset
+select array_agg(id) as ids_b from (select id from public.guests where last_name = 'Scala1200' order by id offset 1000) x \gset
 select public.guests_bulk(:'ids_a'::uuid[], 'delete') as guests_bulk \gset big_a_
 select public.guests_bulk(:'ids_b'::uuid[], 'delete') as guests_bulk \gset big_b_
 select is((:'big_a_guests_bulk'::jsonb ->> 'changed')::int + (:'big_b_guests_bulk'::jsonb ->> 'changed')::int, 1200, '1200 guests deleted in two batches (1000 + 200)');
 select is((public.guests_bulk_undo(:'big_a_guests_bulk'::jsonb -> 'previous') ->> 'restored')::int, 1000, 'undo of a 1000 batch');
 select is((public.guests_bulk_undo(:'big_b_guests_bulk'::jsonb -> 'previous') ->> 'restored')::int, 200, 'undo of the 200 batch');
-select is((select count(*)::int from public.guests where import_batch_id = 'abcdef00-0000-4000-8000-000000000001' and deleted_at is null), 1200, 'all 1200 are live again');
-select throws_ok(format($$select public.guests_bulk_undo(%L::jsonb)$$, (select jsonb_agg(jsonb_build_object('id', id, 'op', 'delete', 'deleted', false)) from (select id from public.guests where import_batch_id = 'abcdef00-0000-4000-8000-000000000001' limit 1001) y)),
+select is((select count(*)::int from public.guests where last_name = 'Scala1200' and deleted_at is null), 1200, 'all 1200 are live again');
+select throws_ok(format($$select public.guests_bulk_undo(%L::jsonb)$$, (select jsonb_agg(jsonb_build_object('id', id, 'op', 'delete', 'deleted', false)) from (select id from public.guests where last_name = 'Scala1200' limit 1001) y)),
   'P0001', 'invalid_previous', 'undo: more than 1000 entries in one call are refused');
 select throws_ok(format($$select public.create_guest_family('Grande', 'A', %L::jsonb)$$, (select jsonb_agg(jsonb_build_object('first_name', 'P' || n)) from generate_series(1, 101) n)),
   'P0001', 'too_many_rows', 'family: 101 people are refused');
@@ -297,13 +303,13 @@ select is(
   (select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
    where a.attrelid = 'public.guests'::regclass and a.attnum > 0 and not a.attisdropped
      and a.attname::text <> all (array['first_name', 'last_name', 'phone', 'email', 'notes'])),
-  array['category', 'created_at', 'created_by', 'deleted_at', 'deleted_by', 'group_id', 'id', 'import_batch_id',
+  array['category', 'created_at', 'created_by', 'deleted_at', 'deleted_by', 'group_id', 'id',
         'party_only', 'seat', 'side', 'spouse', 'table_id', 'updated_at', 'updated_by', 'version', 'wedding_id', 'witness']::text[],
   'guests: the non-excluded columns are exactly the structural allowlist (a new column fails until classified)');
 select is(
   (select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
    where a.attrelid = 'public.guest_groups'::regclass and a.attnum > 0 and not a.attisdropped and a.attname::text <> 'name'),
-  array['created_at', 'created_by', 'deleted_at', 'deleted_by', 'id', 'import_batch_id', 'rsvp_mode', 'updated_at',
+  array['created_at', 'created_by', 'deleted_at', 'deleted_by', 'id', 'rsvp_mode', 'updated_at',
         'updated_by', 'version', 'wedding_id']::text[],
   'guest_groups: the non-excluded columns are exactly the structural allowlist');
 select is(
@@ -330,12 +336,34 @@ select is(
   (select count(*)::int from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
      and p.prosrc ~* 'delete\s+from\s+(public\.)?guest'),
   0, 'no function purges guests, groups or tables, without exception: only the user''s "Elimina definitivamente" deletes (R-18)');
--- R-18 (AC9): imported rows are ordinary rows. No function body names import_batch_id (the guard_row trigger gets
--- it as an argument, not in a function body), so nothing treats a row with a batch id differently from the others.
+-- FEAT-2026-019 (AC1, AC2): the leftover export/import columns are gone and nothing names them: no column, index,
+-- function body, trigger argument, view or policy. The guard triggers have no argument and still call guard_row.
+select hasnt_column('public', 'guests', 'import_batch_id', 'guests.import_batch_id is dropped');
+select hasnt_column('public', 'guest_groups', 'import_batch_id', 'guest_groups.import_batch_id is dropped');
+select hasnt_column('public', 'user_wedding_state', 'last_export_at', 'user_wedding_state.last_export_at is dropped');
+select hasnt_index('public', 'guests', 'guests_import_batch_idx', 'guests_import_batch_idx is dropped');
+select hasnt_index('public', 'guest_groups', 'guest_groups_import_batch_idx', 'guest_groups_import_batch_idx is dropped');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-     and p.prosrc ~* 'import_batch_id'),
-  0, 'no function body mentions import_batch_id: rows with a batch id are like any other (R-18, AC9)');
+     and p.prosrc ~* 'import_batch_id|last_export_at'),
+  0, 'no function body mentions import_batch_id or last_export_at');
+select is(
+  (select count(*)::int from pg_trigger t where not t.tgisinternal and encode(t.tgargs, 'escape') ~* 'import_batch_id|last_export_at'),
+  0, 'no trigger argument mentions import_batch_id or last_export_at');
+select is(
+  (select count(*)::int from pg_views v where v.schemaname in ('public', 'private') and v.definition ~* 'import_batch_id|last_export_at'),
+  0, 'no view mentions import_batch_id or last_export_at');
+select is(
+  (select count(*)::int from pg_policies p where coalesce(p.qual, '') || coalesce(p.with_check, '') ~* 'import_batch_id|last_export_at'),
+  0, 'no policy mentions import_batch_id or last_export_at');
+select is(
+  (select t.tgnargs::int from pg_trigger t where t.tgrelid = 'public.guests'::regclass and t.tgname = 'guests_guard'
+     and t.tgfoid = 'private.guard_row'::regproc),
+  0, 'guests_guard exists, calls guard_row and has no argument');
+select is(
+  (select t.tgnargs::int from pg_trigger t where t.tgrelid = 'public.guest_groups'::regclass and t.tgname = 'guest_groups_guard'
+     and t.tgfoid = 'private.guard_row'::regproc),
+  0, 'guest_groups_guard exists, calls guard_row and has no argument');
 
 -- ===== REV-10: the personal-key scan again, after EVERY section (undo, 1200 rows, families) =========
 select cmp_ok((select count(*)::int from public.audit_log where table_name = 'guests'), '>', 2400, 'the final audit scan is not vacuous (1200-row sections are in it)');

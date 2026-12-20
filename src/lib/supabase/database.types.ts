@@ -339,14 +339,14 @@ isOneToOne: false
                   ]
                 },"guest_groups": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"import_batch_id": string | null,"name": string,"rsvp_mode": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"name": string,"rsvp_mode": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"import_batch_id"?: string | null,"name": string,"rsvp_mode"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name": string,"rsvp_mode"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"import_batch_id"?: string | null,"name"?: string,"rsvp_mode"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"name"?: string,"rsvp_mode"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -379,14 +379,14 @@ isOneToOne: false
                   ]
                 },"guests": {
                   Row: {
-                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"import_batch_id": string | null,"last_name": string | null,"notes": string | null,"party_only": boolean,"phone": string | null,"seat": number | null,"side": string | null,"spouse": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"witness": boolean
+                    "category": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string,"group_id": string | null,"id": string,"last_name": string | null,"notes": string | null,"party_only": boolean,"phone": string | null,"seat": number | null,"side": string | null,"spouse": string | null,"table_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"witness": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"witness"?: boolean
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name": string,"group_id"?: string | null,"id"?: string,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"witness"?: boolean
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"witness"?: boolean
+                    "category"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string,"group_id"?: string | null,"id"?: string,"last_name"?: string | null,"notes"?: string | null,"party_only"?: boolean,"phone"?: string | null,"seat"?: number | null,"side"?: string | null,"spouse"?: string | null,"table_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"witness"?: boolean
                   }
                   Relationships: [
                     {
@@ -779,14 +779,14 @@ isOneToOne: false
                   ]
                 },"user_wedding_state": {
                   Row: {
-                    "last_export_at": string | null,"last_seen_at": string | null,"previous_seen_at": string | null,"user_id": string,"wedding_id": string,"welcome_dismissed_at": string | null
+                    "last_seen_at": string | null,"previous_seen_at": string | null,"user_id": string,"wedding_id": string,"welcome_dismissed_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "last_export_at"?: string | null,"last_seen_at"?: string | null,"previous_seen_at"?: string | null,"user_id": string,"wedding_id": string,"welcome_dismissed_at"?: string | null
+                    "last_seen_at"?: string | null,"previous_seen_at"?: string | null,"user_id": string,"wedding_id": string,"welcome_dismissed_at"?: string | null
                   }
                   Update: {
-                    "last_export_at"?: string | null,"last_seen_at"?: string | null,"previous_seen_at"?: string | null,"user_id"?: string,"wedding_id"?: string,"welcome_dismissed_at"?: string | null
+                    "last_seen_at"?: string | null,"previous_seen_at"?: string | null,"user_id"?: string,"wedding_id"?: string,"welcome_dismissed_at"?: string | null
                   }
                   Relationships: [
                     {
