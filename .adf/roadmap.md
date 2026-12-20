@@ -5,7 +5,7 @@
      Approving the roadmap approves the requirements of every item at high level (gate A for its features);
      each feature still needs its plan approved (gate B). Adding or changing items needs the developer's approval again. -->
 
-Approval: approved 2026-12-05 by tonybartiloro
+Approval: approved 2026-12-20 by tonybartiloro
 
 Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001](../docs/adr/0001-stack-auth-ambienti.md)
 
@@ -31,11 +31,12 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | M | R-01 | done | FEAT-2026-014 |
 | R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | done | FEAT-2026-015 |
 | R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | done | FEAT-2026-016 |
+| R-17 | Costi "a persona" anche per chi viene solo al party (confettata, open bar, …) | M | R-10, R-11 | in-progress | FEAT-2026-017 |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | todo | |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
-L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi. R-15 è stata separata da R-05 il 2026-12-05 (decisione D1 di FEAT-2026-009, confermata dallo sviluppatore). R-16 è stata aggiunta dallo sviluppatore il 2026-12-12 durante R-12, da fare dopo.
+L'ordine della tabella è la priorità (`adf roadmap next` prende la prima voce pronta): R-08 è stata messa prima di R-05 e R-06 dallo sviluppatore il 2026-11-29, perché è la prima cosa che gli serve. R-09, R-10 e R-11 sono state aggiunte dallo sviluppatore il 2026-11-29 dopo l'uso di R-08: R-09 subito, R-10 e R-11 "le faremo poi" (in fondo finché non dice altrimenti). R-12 è stata aggiunta lo stesso giorno, anche lei da fare poi. R-13 è stata aggiunta lo stesso giorno, da fare subito dopo R-09. R-14 è stata aggiunta lo stesso giorno, da fare poi. R-15 è stata separata da R-05 il 2026-12-05 (decisione D1 di FEAT-2026-009, confermata dallo sviluppatore). R-16 è stata aggiunta dallo sviluppatore il 2026-12-12 durante R-12, da fare dopo. R-17 è stata aggiunta dallo sviluppatore il 2026-12-20, dopo R-15, da fare prima di R-16.
 
 ## Details
 
@@ -145,3 +146,10 @@ Aggiunta dallo sviluppatore il 2026-12-12 durante R-12 (FEAT-2026-014): "i templ
 - **Scope (da precisare in F1):** invio delle email di accesso dall'app al posto dei modelli fissi di Supabase (per esempio con l'hook di invio email di Supabase); modelli modificabili dagli sposi con anteprima, segnaposto controllati e ritorno al testo predefinito; chi può modificarli (permessi); cosa resta non modificabile (link di sicurezza, avvisi obbligatori).
 - **Main acceptance criteria (high level):** nessuna email dipende più da un modello salvato a mano nella dashboard di Supabase; un modello modificato non può rompere il link o iniettare contenuti; le email di accesso funzionano anche se il modello degli sposi è vuoto o errato.
 - **Out:** editor grafico libero, invio massivo di newsletter.
+
+### R-17 — Costi "a persona" anche per chi viene solo al party (confettata, open bar, …)
+Aggiunta dallo sviluppatore il 2026-12-20, da fare prima di R-16: "Manca costo per party di confettata ecc… quindi van modificate le voci di costo indicando un costo anche per chi viene solo al party". Oggi un costo "A persona" (altri costi della location di R-08, costi stimati di R-11) conta solo le persone "a tutto": chi viene solo al party non conta, e ciò che vale anche per loro va nel prezzo party della location (D4 di R-10), che però è un prezzo unico e non dice per quale voce.
+- **Goal:** la coppia indica, per ogni costo a persona, quanto costa anche per chi viene solo al party, e il totale stimato lo conta.
+- **Scope (da precisare in F1):** importo party facoltativo nei costi "A persona" (altri costi della location e costi stimati del Budget), con le regole dei prezzi party (bambini vuoto come gli adulti? neonati? vuoto = chi viene solo al party non conta, come oggi); riga del calcolo con le persone solo al party ("Confettata · 92 persone × € 5 + 30 solo al party × € 5"); totale stimato, Costi a confronto, Confronta 2, Porta nel Budget / stima cambiata ed esportazione lo includono; rapporto con il prezzo party della location e con l'avviso "non contarli due volte"; migrazione solo additiva, i costi già scritti non cambiano.
+- **Main acceptance criteria (high level):** inserire, modificare e togliere l'importo party di un costo a persona; il totale torna con le persone a tutto e solo al party; un costo senza importo party si comporta come oggi; si capisce a colpo d'occhio chi è contato; tutto usabile da telefono, tastiera e lettore di schermo; il codice precedente continua a funzionare sul nuovo schema.
+- **Out:** importo party per i costi "Una volta sola" e "A quantità" (da decidere in F1), prezzi diversi per ogni invitato.

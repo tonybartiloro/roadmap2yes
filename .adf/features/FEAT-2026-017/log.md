@@ -1,0 +1,14 @@
+# FEAT-2026-017 — decision log
+
+<!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
+
+## F0 intake — 2026-12-20
+- Request: roadmap R-17, aggiunta dallo sviluppatore il 2026-12-20 ("Manca costo per party di confettata ecc… quindi van modificate le voci di costo indicando un costo anche per chi viene solo al party"), da fare prima di R-16. Roadmap riapprovata.
+- Contesto: un costo "A persona" conta solo le persone "a tutto" (`src/domain/location-costs/estimate.ts` `itemLine`, D4 di R-10); usato sia dagli altri costi della location sia dai costi stimati (`src/domain/other-costs/total.ts:36-43`). Importo bambini già presente (`child_amount_cents`) in 4 migrazioni (location_costs, per_unit, other_costs, operators).
+- Housekeeping: FEAT-2026-016 chiusa su `chore/close-FEAT-2026-016` (50a329d), base di questo branch.
+- Size: M — migrazione additiva su due tabelle di costi, dominio del totale condiviso, due moduli, confronti, Budget ed esportazione; nessuna superficie pubblica nuova.
+- Team: product-owner, architect, designer (UI dei moduli e righe del calcolo), developer, qa-engineer, reviewer, technical-writer.
+
+## F1 — 2026-12-20
+- Brief (product-owner), challenge architetto (ARC-1..8: 1 blocking sul ritorno alla versione precedente, accettato) e designer (DES-1..9, tutti accettati). Risposte nei file di challenge. 13 AC, 7 decisioni proposte D1-D7. Esempio di design.md corretto (€ 586).
+- Tappa requisiti (voce di roadmap: domande con risposte proposte + riassunto del brief in una sola tappa).
