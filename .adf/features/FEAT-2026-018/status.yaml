@@ -3,7 +3,7 @@ id: FEAT-2026-018
 title: "Togliere esportazione e importazione"
 type: change
 size: M
-phase: F4
+phase: F5
 branch: feature/FEAT-2026-018-togli-export-import
 ticket: ""
 roadmap: R-18
