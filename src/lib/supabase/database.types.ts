@@ -943,6 +943,9 @@ isOneToOne: false
 "last_heartbeat":
 { Args: { "p_source"?: string }; Returns: string
                            },
+"location_cost_items_level":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "location_estimate_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

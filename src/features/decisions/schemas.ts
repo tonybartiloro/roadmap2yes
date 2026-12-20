@@ -100,6 +100,8 @@ export const schemas = {
     option: optionInputSchema,
     // BR2 handshake: true when the sheet has seen a `per_unit` cost (start list or conflict row).
     unitCostsSeen: z.boolean().default(false),
+    // R-17: true when the sheet has seen a cost that counts the party-only people (writer level 3).
+    partyCostsSeen: z.boolean().default(false),
   }),
   updateScenario: z.object({
     scenarioId: uuid,

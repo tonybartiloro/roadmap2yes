@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (diciannove al 2026-12-19; l'elenco aggiornato è nella cartella stessa):
+Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (venti al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
 
 | File | Contenuto |
 |---|---|
@@ -17,6 +17,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261207100000_gifts.sql` | Lista nozze: tabelle `gift_items` e `gifts_received`, area `gifts`, guardie e audit senza dati di terzi (FEAT-2026-009, R-05) |
 | `20261210300000_other_costs.sql` | Costi stimati: tabella `other_costs`, guardia (limite 100, categoria eliminata, `budget/write`), RLS e audit (FEAT-2026-013, R-11) |
 | `20261210400000_other_costs_budget_link.sql` | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11) |
+| `20261220100000_location_costs_also_party.sql` | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -185,6 +186,7 @@ Grant di colonna: `insert` e `update` sulle quattro colonne per `authenticated`.
 | `childAmountCents` | Intero 0..1e11 solo per `per_person`; `null` per `one_off`, per `per_unit` e per "come gli adulti" |
 | `included` | Booleano. `false` = extra a scelta, fuori dal totale |
 | `quantity` | Solo per `per_unit`: intero JSON 0..9999 (testo `^[0-9]{1,4}$`). Per gli altri tipi assente o `null`; un valore diverso è rifiutato |
+| `alsoParty` | Solo per `per_person`, solo il valore JSON `true` (FEAT-2026-017, sotto). Assente = spento; `false`, `null`, `"true"` e `1` sono rifiutati |
 
 Gli importi sono numeri JSON interi. `100` è accettato, `100.0` e `"100"` sono rifiutati, `1e2` è accettato e salvato come `100`. Le stesse regole stanno in `src/domain/location-costs/items.ts`. La copia pgTAP dei casi è descritta in [Sviluppo locale e test](sviluppo-locale-e-test.md#costi-delle-location-feat-2026-006).
 
@@ -253,6 +255,17 @@ Funzione `public`, `SECURITY DEFINER`, `stable`, con `search_path` fissato. È e
 | `cost_items_outdated` | Scrittura senza `cost_items_writer = 2` che toglie un costo `per_unit` (solo `UPDATE`) | `options_before_write` |
 | `location_not_chosen` | Collegamento non possibile, sempre uguale | `budget_item_guard_location` |
 | `23505` su `budget_items_one_per_location` | Seconda voce viva per la stessa location | Indice unico parziale |
+
+### Chi viene solo al party (FEAT-2026-017)
+
+Migrazione `supabase/migrations/20261220100000_location_costs_also_party.sql`, **additiva**: `create or replace` di `private.cost_item_ok` e `private.options_before_write` (stessa firma, proprietario e grant), più una funzione nuova `public.location_cost_items_level()`. Nessuna colonna, nessuna tabella, nessuna riga letta o riscritta. Richiede `20261206100000` e `20261212100000`.
+
+- **Elemento `per_person` con `alsoParty`**: sette chiavi, le sei di sopra più `alsoParty: true`. Il codice scrive la chiave solo quando l'interruttore è acceso; spento, l'elemento ha sei chiavi come prima. `alsoParty` su `per_unit` o `one_off`, o con un valore diverso da `true`, è rifiutato. Ogni lista valida prima è valida ora.
+- **Guardia di livello 3** in `options_before_write`, solo su `UPDATE`, accanto a quella BR2. Un costo acceso di `old.cost_items` è "tolto" se in `new.cost_items` non c'è un elemento con lo stesso `id` e `alsoParty = true` (l'ordine non conta). Se c'è un costo tolto e `new.cost_items_writer < 3`, l'istruzione fallisce con `cost_items_outdated` (`P0001`): nessuna scrittura parziale, versione invariata. Creare un costo acceso con writer 1 è permesso, perché un client vecchio non può crearlo.
+- **`cost_items_writer = 3`**: il codice nuovo lo manda quando il foglio, o la riga mostrata nel conflitto, mostra un costo acceso. Se mostra solo un `per_unit`, manda 2; altrimenti non manda nulla. Il trigger lo riporta sempre a 1, come per il 2: il segnale vale per una sola scrittura.
+- **Sonda `public.location_cost_items_level()`**: restituisce `3` su questo schema. Su uno schema più vecchio la funzione non c'è (`PGRST202` o `42883`) e l'interruttore resta nascosto. Non ha parametri e non legge righe.
+- **Le regole precedenti restano**: la guardia BR2 (`per_unit`) e il controllo `cost_items_writer < 2` non cambiano. La guardia vale per ogni scrittore, anche `service_role` e SQL a mano: un seed che toglie un costo acceso deve mandare `cost_items_writer = 3`.
+- **Migrazione solo in avanti**: tornare indietro da R-17 non richiede una migrazione nuova. La versione precedente del codice non conosce `alsoParty` e mostra il suo testo di `cost_items_outdated` (effetto noto, vedi il piano di rilascio in `.adf/features/FEAT-2026-017/plan.md`); i costi accesi restano nel database e il salvataggio si ferma finché il client non li conosce.
 
 ## Lista nozze (FEAT-2026-009)
 
@@ -554,3 +567,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-12-09 | FEAT-2026-010 | Migrazioni `20261208100000_sala_posti` (forme, posizioni sulla griglia 48 × 30, `guests.seat`, versione per colonna, trigger `guests_a_seat`, `guests_set_seat`) e `20261208200000_sposi_testimoni` (sposi, testimoni, guardie, RPC rifatte, funzioni admin); ADR-0005 |
 | 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE` |
 | 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007 |
+| 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva |

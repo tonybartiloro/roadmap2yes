@@ -786,4 +786,140 @@ describe("Scelte data layer", () => {
       expect(after.writer).toBe(1);
     });
   });
+
+  describe("costs that also count the party-only people and writer level 3 (R-17)", () => {
+    let optionId: string;
+    const lit = (extra: Partial<PersonCostItem> = {}): CostItem =>
+      costItem({ name: "Confettata", childAmountCents: null, alsoParty: true, ...extra });
+
+    async function raw() {
+      const { data, error } = await serviceClient()
+        .from("decision_options")
+        .select("cost_items, cost_items_writer, version")
+        .eq("id", optionId)
+        .single();
+      if (error) throw new Error(error.message);
+      return {
+        items: data.cost_items as Array<Record<string, unknown>>,
+        writer: data.cost_items_writer,
+        version: data.version,
+      };
+    }
+
+    const save = (
+      as: "a" | "b",
+      version: number,
+      costItems: CostItem[],
+      seen: { unitCostsSeen?: boolean; partyCostsSeen?: boolean } = {},
+    ) =>
+      updateOption(
+        as === "a" ? wedding.founderClient : partnerB.client,
+        as === "a" ? wedding.founder.id : partnerB.user.id,
+        { optionId, version, option: place("Villa Party", { costItems }), ...seen },
+      );
+
+    it("stores alsoParty: true only on the lit cost, writer back to 1", async () => {
+      const added = await addOption(wedding.founderClient, {
+        decisionId: (await detail("location")).id,
+        option: place("Villa Party", {
+          costItems: [lit(), costItem({ id: UNIT_ID, name: "Open bar" })],
+        }),
+      });
+      if (!added.ok) throw new Error(added.message);
+      optionId = added.data.optionId;
+      const { items, writer } = await raw();
+      expect(items[0]).toMatchObject({ kind: "per_person", alsoParty: true });
+      expect(Object.keys(items[0]!).sort()).toEqual([
+        "alsoParty",
+        "amountCents",
+        "childAmountCents",
+        "id",
+        "included",
+        "kind",
+        "name",
+      ]);
+      expect(items[1]).not.toHaveProperty("alsoParty");
+      expect(writer).toBe(1);
+    });
+
+    it("the view reads the key back and the conflict reads it in one parenthesis (AC5)", async () => {
+      const view = await loadDecisionDetail(wedding.founderClient, "location", {
+        userId: wedding.founder.id,
+        today: TODAY,
+      });
+      const option = view!.options.find((o) => o.id === optionId)!;
+      expect(option.costItems[0]).toMatchObject({ alsoParty: true });
+      const { version } = await raw();
+      const stale = await save("b", version - 1, [lit({ childAmountCents: 300 })]);
+      expect(stale).toMatchObject({ ok: false, code: "conflict" });
+      if (stale.ok || !("conflict" in stale)) return;
+      expect(formatConflictValue("costItems", stale.conflict.current!["costItems"])).toBe(
+        "2 costi: Confettata €\u00a010 a persona (anche solo al party), Open bar €\u00a010 a persona (bambini €\u00a05)",
+      );
+    });
+
+    it("the history names the field, never the amounts or the flag (AC8)", async () => {
+      const { version } = await raw();
+      const saved = await save("a", version, [
+        lit({ amountCents: 777 }),
+        costItem({ id: UNIT_ID }),
+      ]);
+      expect(saved.ok).toBe(true);
+      const view = await loadDecisionDetail(wedding.founderClient, "location", {
+        userId: wedding.founder.id,
+        today: TODAY,
+      });
+      const event = view!.events.filter((e) => e.kind === "option_updated").at(-1)!;
+      expect(event.payload["fields"]).toContain("cost_items");
+      expect(JSON.stringify(event.payload)).not.toMatch(/777|alsoParty|Confettata/);
+    });
+
+    it("turning it off or removing the cost without level 3 is refused, nothing written", async () => {
+      const before = await raw();
+      for (const items of [
+        [lit({ alsoParty: undefined }), costItem({ id: UNIT_ID })],
+        [costItem({ id: UNIT_ID })],
+      ]) {
+        for (const seen of [{}, { unitCostsSeen: true }]) {
+          const refused = await save(
+            "a",
+            before.version,
+            items.map((i) => ({ ...i })) as CostItem[],
+            seen,
+          );
+          expect(refused).toMatchObject({ ok: false, code: "cost_items_outdated" });
+          expect(refused.ok ? "" : refused.message).toBe(
+            "Questa location ha costi che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.",
+          );
+        }
+      }
+      expect(await raw()).toEqual(before);
+    });
+
+    it("with partyCostsSeen the new code writes level 3: it can turn it off, and the writer is 1 again", async () => {
+      const { version } = await raw();
+      const off = await save(
+        "a",
+        version,
+        [{ ...lit(), alsoParty: undefined } as CostItem, costItem({ id: UNIT_ID })],
+        { partyCostsSeen: true },
+      );
+      expect(off.ok).toBe(true);
+      const after = await raw();
+      expect(after.items[0]).not.toHaveProperty("alsoParty");
+      expect(after.writer).toBe(1);
+    });
+
+    it("a new lit cost needs no level, and a sheet that saw it can remove it", async () => {
+      const first = await raw();
+      expect((await save("a", first.version, [lit(), costItem({ id: UNIT_ID })])).ok).toBe(true);
+      const second = await raw();
+      expect(second.items[0]).toMatchObject({ alsoParty: true });
+      const removed = await save("b", second.version, [costItem({ id: UNIT_ID })], {
+        partyCostsSeen: true,
+      });
+      expect(removed.ok).toBe(true);
+      expect((await raw()).items).toHaveLength(1);
+    });
+  });
 });

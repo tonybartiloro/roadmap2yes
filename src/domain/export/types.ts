@@ -41,7 +41,7 @@ export interface ExportOption {
   readonly status?: string;
   /** Locations only; all-null on the old schema (build.ts fills the key). */
   readonly pricePerPerson?: ExportPricePerPerson;
-  /** Cost items as stored (never computed totals); `[]` on the old schema. build.ts adds `quantity` (integer or null) to each. */
+  /** Cost items as stored (never computed totals); `[]` on the old schema. build.ts adds `quantity` (integer or null) to each. A per_person item may also carry `alsoParty: true` (the cost counts for party-only guests too); the key is copied as stored, so it is absent when off. CSVs never carry it. */
   readonly costItems?: readonly unknown[];
   /** Price per person for guests who come to the party only; all-null below the party migration. */
   readonly partyPricePerPerson?: ExportPricePerPerson;

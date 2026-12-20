@@ -258,7 +258,9 @@ export const ESTIMATE_CASES: EstimateCase[] = [
       state: "complete",
       total: 0n,
       withExtras: null,
-      lines: [{ id: "i1", name: "Menu", kind: "per_person", parts: [], cents: 0n, optional: false }],
+      lines: [
+        { id: "i1", name: "Menu", kind: "per_person", parts: [], cents: 0n, optional: false },
+      ],
       excluded: [],
     },
   },
@@ -454,7 +456,8 @@ export interface GoldenCounts {
   spouses?: number;
 }
 
-export type GoldenBand = "up_to_50" | "50_80" | "80_120" | "over_120" | "unknown" | null | undefined;
+export type GoldenBand =
+  "up_to_50" | "50_80" | "80_120" | "over_120" | "unknown" | null | undefined;
 
 export interface PeopleCase {
   name: string;
@@ -756,6 +759,435 @@ export const PEOPLE_CASES: PeopleCase[] = [
       isDefault: true,
       writerId: null,
       needsReview: false,
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------------------------
+// FEAT-2026-017 (R-17, T1): golden WITH people who come only to the party, frozen from main on
+// 2026-12-20, BEFORE `itemLine` changes (T3). Today party people are NOT counted on per-person
+// costs: the rows say "N persone a tutto" and count only `main`. Every value is a literal written
+// by hand from the code's output. With the new switch OFF these must stay identical (AC10, BR2).
+// MUST NOT be edited to make a test pass. "€ " in the texts is "€" + U+00A0.
+// ---------------------------------------------------------------------------------------------
+
+export interface GoldenPartyLine {
+  id: string;
+  name: string | null;
+  kind: "price" | "party" | "per_person" | "one_off" | "per_unit";
+  parts: { who: string; count: number; unitCents: number }[];
+  cents: bigint;
+  optional: boolean;
+  fullCount?: number;
+}
+
+export interface PartyEstimateCase {
+  id: string;
+  name: string;
+  prices: { adultCents: number | null; childCents: number | null; infantCents: number | null };
+  partyPrices: { adultCents: number | null; childCents: number | null; infantCents: number | null };
+  items: GoldenItem[];
+  headcount: {
+    main: { adults: number; children: number; infants: number };
+    party: { adults: number; children: number; infants: number };
+  };
+  expected: {
+    state: "incomplete" | "complete" | "no_people";
+    missing: "main" | "party" | "both" | null;
+    total: bigint;
+    withExtras: bigint | null;
+    lines: GoldenPartyLine[];
+    excluded: GoldenPartyLine[];
+    /** `lineText` of `lines`, then `totalText` and `withExtrasText`. */
+    lineTexts: string[];
+    excludedTexts: string[];
+    totalText: string;
+    withExtrasText: string | null;
+  };
+}
+
+const pl = (
+  id: string,
+  kind: GoldenPartyLine["kind"],
+  who: string,
+  count: number,
+  unitCents: number,
+  cents: bigint,
+): GoldenPartyLine => ({
+  id,
+  name: null,
+  kind,
+  parts: [{ who, count, unitCents }],
+  cents,
+  optional: false,
+});
+
+const NO_PARTY_PRICES = { adultCents: null, childCents: null, infantCents: null };
+
+export const PARTY_ESTIMATE_CASES: PartyEstimateCase[] = [
+  {
+    id: "A",
+    name: "per person without child amount: party people are not counted",
+    prices: { adultCents: 8000, childCents: null, infantCents: null },
+    partyPrices: { adultCents: 4000, childCents: null, infantCents: null },
+    items: [
+      {
+        id: "a",
+        name: "Musica",
+        kind: "per_person",
+        amountCents: 1000,
+        childAmountCents: null,
+        included: true,
+      },
+    ],
+    headcount: {
+      main: { adults: 20, children: 4, infants: 2 },
+      party: { adults: 30, children: 5, infants: 1 },
+    },
+    expected: {
+      state: "complete",
+      missing: null,
+      total: 356000n,
+      withExtras: null,
+      lines: [
+        pl("price-adults", "price", "adults", 20, 8000, 160000n),
+        pl("price-children", "price", "children", 4, 8000, 32000n),
+        pl("party-adults", "party", "party_adults", 30, 4000, 120000n),
+        pl("party-children", "party", "party_children", 5, 4000, 20000n),
+        pl("party-infants", "party", "party_infants", 1, 0, 0n),
+        {
+          id: "a",
+          name: "Musica",
+          kind: "per_person",
+          parts: [
+            { who: "adults", count: 20, unitCents: 1000 },
+            { who: "children", count: 4, unitCents: 1000 },
+          ],
+          cents: 24000n,
+          optional: false,
+          fullCount: 26,
+        },
+      ],
+      excluded: [],
+      lineTexts: [
+        "20 adulti × €\u00a080 = €\u00a01.600",
+        "4 bambini × €\u00a080 = €\u00a0320",
+        "Party · 30 adulti × €\u00a040 = €\u00a01.200",
+        "Party · 5 bambini × €\u00a040 = €\u00a0200",
+        "Party · 1 neonato × gratis = €\u00a00",
+        "Musica · 26 persone a tutto: 20 adulti × €\u00a010 + 4 bambini × €\u00a010 = €\u00a0240",
+      ],
+      excludedTexts: [],
+      totalText: "Totale stimato €\u00a03.560",
+      withExtrasText: null,
+    },
+  },
+  {
+    id: "B",
+    name: "per person with child amount, optional extra, one-off: party people not counted",
+    prices: { adultCents: 5000, childCents: null, infantCents: null },
+    partyPrices: { adultCents: 2000, childCents: 1000, infantCents: null },
+    items: [
+      {
+        id: "t",
+        name: "Torta",
+        kind: "per_person",
+        amountCents: 500,
+        childAmountCents: 200,
+        included: true,
+      },
+      {
+        id: "n",
+        name: "Noleggio",
+        kind: "one_off",
+        amountCents: 100000,
+        childAmountCents: null,
+        included: true,
+      },
+      {
+        id: "f",
+        name: "Fuochi",
+        kind: "per_person",
+        amountCents: 300,
+        childAmountCents: null,
+        included: false,
+      },
+    ],
+    headcount: {
+      main: { adults: 10, children: 2, infants: 1 },
+      party: { adults: 6, children: 3, infants: 0 },
+    },
+    expected: {
+      state: "complete",
+      missing: null,
+      total: 180400n,
+      withExtras: 184000n,
+      lines: [
+        pl("price-adults", "price", "adults", 10, 5000, 50000n),
+        pl("price-children", "price", "children", 2, 5000, 10000n),
+        pl("party-adults", "party", "party_adults", 6, 2000, 12000n),
+        pl("party-children", "party", "party_children", 3, 1000, 3000n),
+        {
+          id: "t",
+          name: "Torta",
+          kind: "per_person",
+          parts: [
+            { who: "adults", count: 10, unitCents: 500 },
+            { who: "children", count: 2, unitCents: 200 },
+          ],
+          cents: 5400n,
+          optional: false,
+          fullCount: 13,
+        },
+        {
+          id: "n",
+          name: "Noleggio",
+          kind: "one_off",
+          parts: [],
+          cents: 100000n,
+          optional: false,
+        },
+      ],
+      excluded: [
+        {
+          id: "f",
+          name: "Fuochi",
+          kind: "per_person",
+          parts: [
+            { who: "adults", count: 10, unitCents: 300 },
+            { who: "children", count: 2, unitCents: 300 },
+          ],
+          cents: 3600n,
+          optional: true,
+          fullCount: 13,
+        },
+      ],
+      lineTexts: [
+        "10 adulti × €\u00a050 = €\u00a0500",
+        "2 bambini × €\u00a050 = €\u00a0100",
+        "Party · 6 adulti × €\u00a020 = €\u00a0120",
+        "Party · 3 bambini × €\u00a010 = €\u00a030",
+        "Torta · 13 persone a tutto: 10 adulti × €\u00a05 + 2 bambini × €\u00a02 = €\u00a054",
+        "Noleggio · una volta sola · €\u00a01.000",
+      ],
+      excludedTexts: [
+        "Fuochi · solo se lo vuoi · 13 persone a tutto: 10 adulti × €\u00a03 + 2 bambini × €\u00a03 = €\u00a036",
+      ],
+      totalText: "Totale stimato €\u00a01.804",
+      withExtrasText: "Con gli extra a scelta: €\u00a01.840",
+    },
+  },
+  {
+    id: "C",
+    name: "0 people at everything, only party people: per-person cost is 0 and has no parts",
+    prices: { adultCents: 8000, childCents: null, infantCents: null },
+    partyPrices: { adultCents: 4000, childCents: null, infantCents: null },
+    items: [
+      {
+        id: "a",
+        name: "Musica",
+        kind: "per_person",
+        amountCents: 1000,
+        childAmountCents: null,
+        included: true,
+      },
+    ],
+    headcount: {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 10, children: 0, infants: 0 },
+    },
+    expected: {
+      state: "complete",
+      missing: null,
+      total: 40000n,
+      withExtras: null,
+      lines: [
+        pl("party-adults", "party", "party_adults", 10, 4000, 40000n),
+        {
+          id: "a",
+          name: "Musica",
+          kind: "per_person",
+          parts: [],
+          cents: 0n,
+          optional: false,
+          fullCount: 0,
+        },
+      ],
+      excluded: [],
+      lineTexts: ["Party · 10 adulti × €\u00a040 = €\u00a0400", "Musica · a persona · €\u00a00"],
+      excludedTexts: [],
+      totalText: "Totale stimato €\u00a0400",
+      withExtrasText: null,
+    },
+  },
+  {
+    id: "D",
+    name: "only infants at the party, no party price: row at 0, incomplete (missing party)",
+    prices: { adultCents: 8000, childCents: null, infantCents: null },
+    partyPrices: NO_PARTY_PRICES,
+    items: [
+      {
+        id: "m",
+        name: "Menu",
+        kind: "per_person",
+        amountCents: 500,
+        childAmountCents: null,
+        included: true,
+      },
+    ],
+    headcount: {
+      main: { adults: 10, children: 2, infants: 0 },
+      party: { adults: 0, children: 0, infants: 3 },
+    },
+    expected: {
+      state: "incomplete",
+      missing: "party",
+      total: 102000n,
+      withExtras: null,
+      lines: [
+        pl("price-adults", "price", "adults", 10, 8000, 80000n),
+        pl("price-children", "price", "children", 2, 8000, 16000n),
+        pl("party-infants", "party", "party_infants", 3, 0, 0n),
+        {
+          id: "m",
+          name: "Menu",
+          kind: "per_person",
+          parts: [
+            { who: "adults", count: 10, unitCents: 500 },
+            { who: "children", count: 2, unitCents: 500 },
+          ],
+          cents: 6000n,
+          optional: false,
+          fullCount: 12,
+        },
+      ],
+      excluded: [],
+      lineTexts: [
+        "10 adulti × €\u00a080 = €\u00a0800",
+        "2 bambini × €\u00a080 = €\u00a0160",
+        "Party · 3 neonati × gratis = €\u00a00",
+        "Menu · 12 persone a tutto: 10 adulti × €\u00a05 + 2 bambini × €\u00a05 = €\u00a060",
+      ],
+      excludedTexts: [],
+      totalText: "Totale stimato €\u00a01.020",
+      withExtrasText: null,
+    },
+  },
+];
+
+/** "Costi a confronto" order of the cases above (AC9): complete cheapest first, incomplete last. */
+export const PARTY_COMPARE_ORDER = ["C", "B", "A", "D"];
+
+export interface GoldenOtherCost {
+  id: string;
+  name: string;
+  categoryId: string;
+  kind: "per_person" | "one_off" | "per_unit";
+  amountCents: number;
+  childAmountCents: number | null;
+  quantity: number | null;
+  included: boolean;
+}
+
+export interface OtherCostsCase {
+  name: string;
+  costs: GoldenOtherCost[];
+  headcount: PartyEstimateCase["headcount"];
+  expected: {
+    counted: bigint;
+    optional: bigint;
+    fixedCounted: bigint;
+    perPersonNoPeople: boolean;
+    hasCounted: boolean;
+    hasOptional: boolean;
+    /** `lineText` of each row's line, in input order. */
+    rowTexts: string[];
+  };
+}
+
+const oc = (
+  id: string,
+  name: string,
+  kind: GoldenOtherCost["kind"],
+  amountCents: number,
+  extra: Partial<GoldenOtherCost> = {},
+): GoldenOtherCost => ({
+  id,
+  name,
+  categoryId: "cat-1",
+  kind,
+  amountCents,
+  childAmountCents: null,
+  quantity: null,
+  included: true,
+  ...extra,
+});
+
+/** Costi stimati totals with party > 0 (`otherCostsTotal`): party people are not counted. */
+export const OTHER_COSTS_PARTY_CASES: OtherCostsCase[] = [
+  {
+    name: "all kinds, party people around",
+    costs: [
+      oc("1", "Musica", "per_person", 1000),
+      oc("2", "Torta", "per_person", 500, { childAmountCents: 200 }),
+      oc("3", "Fuochi", "per_person", 300, { included: false }),
+      oc("4", "Noleggio", "one_off", 100000),
+      oc("5", "Tavoli", "per_unit", 2500, { quantity: 3 }),
+    ],
+    headcount: {
+      main: { adults: 20, children: 4, infants: 2 },
+      party: { adults: 30, children: 5, infants: 1 },
+    },
+    expected: {
+      counted: 142300n,
+      optional: 7200n,
+      fixedCounted: 107500n,
+      perPersonNoPeople: false,
+      hasCounted: true,
+      hasOptional: true,
+      rowTexts: [
+        "Musica · 26 persone a tutto: 20 adulti × €\u00a010 + 4 bambini × €\u00a010 = €\u00a0240",
+        "Torta · 26 persone a tutto: 20 adulti × €\u00a05 + 4 bambini × €\u00a02 = €\u00a0108",
+        "Fuochi · solo se lo vuoi · 26 persone a tutto: 20 adulti × €\u00a03 + 4 bambini × €\u00a03 = €\u00a072",
+        "Noleggio · una volta sola · €\u00a01.000",
+        "Tavoli · 3 × €\u00a025 = €\u00a075",
+      ],
+    },
+  },
+  {
+    name: "0 people at everything, only party people: per-person cost is 0 (no_people)",
+    costs: [oc("1", "Musica", "per_person", 1000)],
+    headcount: {
+      main: { adults: 0, children: 0, infants: 0 },
+      party: { adults: 10, children: 0, infants: 0 },
+    },
+    expected: {
+      counted: 0n,
+      optional: 0n,
+      fixedCounted: 0n,
+      perPersonNoPeople: true,
+      hasCounted: true,
+      hasOptional: false,
+      rowTexts: ["Musica · a persona · €\u00a00"],
+    },
+  },
+  {
+    name: "only infants at the party, main people present",
+    costs: [oc("1", "Menu", "per_person", 500)],
+    headcount: {
+      main: { adults: 10, children: 2, infants: 0 },
+      party: { adults: 0, children: 0, infants: 3 },
+    },
+    expected: {
+      counted: 6000n,
+      optional: 0n,
+      fixedCounted: 0n,
+      perPersonNoPeople: false,
+      hasCounted: true,
+      hasOptional: false,
+      rowTexts: [
+        "Menu · 12 persone a tutto: 10 adulti × €\u00a05 + 2 bambini × €\u00a05 = €\u00a060",
+      ],
     },
   },
 ];

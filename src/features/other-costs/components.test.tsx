@@ -246,6 +246,50 @@ describe("CandidateTotals", () => {
     expect(items[2]!.textContent).toContain("Costi da inserire");
   });
 
+  // R-17 (PO-21): a location cost "A persona" that also counts the party-only people changes the
+  // total of that candidate: 10 main × € 100 + 4 party × € 0 = € 1.000, plus € 5 × 14 people = € 70.
+  it("a candidate with a lit cost counts its party part in the total (R-17)", () => {
+    const withParty = {
+      main: { adults: 10, children: 0, infants: 0 },
+      party: { adults: 4, children: 0, infants: 0 },
+    };
+    const free = { adultCents: 0, childCents: null, infantCents: null };
+    const hundred = { adultCents: 10_000, childCents: null, infantCents: null };
+    const perPerson = {
+      id: "conf",
+      name: "Confettata",
+      kind: "per_person" as const,
+      amountCents: 500,
+      childAmountCents: null,
+      included: true,
+    };
+    const make = (id: string, name: string, alsoParty: boolean): Candidate => ({
+      id,
+      name,
+      estimate: estimate(
+        hundred,
+        free,
+        [alsoParty ? { ...perPerson, alsoParty: true } : perPerson],
+        withParty,
+      ),
+      discarded: false,
+      deleted: false,
+    });
+    const others = otherCostsTotal([cost({ id: "a" })], ["cat-foto"], null);
+    const rows = perCandidate(
+      [make("1", "Con party", true), make("2", "Senza party", false)],
+      others,
+    );
+    render(<CandidateTotals candidates={rows} />);
+    const items = within(screen.getByTestId("candidate-totals")).getAllByRole("listitem");
+    const text = items.map((li) => (li.textContent ?? "").replaceAll("\u00a0", " "));
+    // cheapest first: 1.000 + 50 + 2.500 = 3.550 (off), 1.000 + 70 + 2.500 = 3.570 (lit)
+    expect(text[0]).toContain("Senza party");
+    expect(text[0]).toContain("€ 3.550");
+    expect(text[1]).toContain("Con party");
+    expect(text[1]).toContain("€ 3.570");
+  });
+
   it("with no candidate says only the costs count", () => {
     render(<CandidateTotals candidates={[]} />);
     expect(screen.getByText("Nessuna location ancora: conta solo gli altri costi")).toBeTruthy();

@@ -72,7 +72,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   no_date_decision: "La scelta della data non esiste ancora.",
   forbidden: "Non puoi modificare le scelte.",
   cost_items_outdated:
-    "Questa location ha costi «A quantità» che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.",
+    "Questa location ha costi che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.",
   costs_location_only: "I costi si possono inserire solo per le location.",
   option_deleted: "Questa opzione è stata eliminata: rimettila tra le opzioni per modificarla.",
 };

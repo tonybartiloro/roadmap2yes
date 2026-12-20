@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(312);
+select plan(364);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -178,7 +178,20 @@ from (values
   ('per unit duplicate ids', jsonb_build_array(pg_temp.u(), pg_temp.u('{"name": "Altro"}'))::text, false),
   ('included is a string', jsonb_build_array(pg_temp.it(p_included => '"true"'))::text, false),
   ('included is a number', jsonb_build_array(pg_temp.it(p_included => '1'))::text, false),
-  ('included is null', jsonb_build_array(pg_temp.it(p_included => 'null'))::text, false)
+  ('included is null', jsonb_build_array(pg_temp.it(p_included => 'null'))::text, false),
+  -- R-17: the optional key alsoParty, only true and only on per_person (absent = off)
+  ('also party on a per person', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": true}')::text, true),
+  ('also party, child amount null', jsonb_build_array(pg_temp.it() || '{"alsoParty": true}')::text, true),
+  ('also party, optional extra', jsonb_build_array(pg_temp.it(p_child => '500', p_included => 'false') || '{"alsoParty": true}')::text, true),
+  ('also party with quantity null', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": true, "quantity": null}')::text, true),
+  ('also party on a one off', jsonb_build_array(pg_temp.it(p_kind => 'one_off') || '{"alsoParty": true}')::text, false),
+  ('also party on a per unit', jsonb_build_array(pg_temp.u('{"alsoParty": true}'))::text, false),
+  ('also party false', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": false}')::text, false),
+  ('also party null', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": null}')::text, false),
+  ('also party is the string true', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": "true"}')::text, false),
+  ('also party is a number', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": 1}')::text, false),
+  ('also party with an unknown 8th key', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": true, "note": "x"}')::text, false),
+  ('also party with quantity 5', jsonb_build_array(pg_temp.it(p_child => '500') || '{"alsoParty": true, "quantity": 5}')::text, false)
 ) as t (label, j, expected);
 select is(private.cost_items_ok(j), expected, 'cost_items_ok: ' || label) from cc order by n;
 select is(private.cost_items_ok(null), false, 'cost_items_ok: SQL null refused');
@@ -879,6 +892,133 @@ select throws_ok($t$select pg_temp.run($q$update public.decision_options set ope
   'P0001', 'option_deleted', 'a deleted option cannot change its operator price');
 select lives_ok($t$select pg_temp.run($q$update public.decision_options set deleted_at = null, operator_price_cents = 9 where id = '{op}'$q$)$t$,
   'restore together with a price change is allowed');
+
+-- 14. FEAT-2026-017 T2 (R-17): alsoParty guard (P2, level 3) and the probe location_cost_items_level() ---------
+-- A = per_person "Open bar" with alsoParty true, F = one_off "Fuochi", B = a second lit cost, U = a per_unit.
+create function pg_temp.lit(p_id text, p_name text default 'Open bar') returns jsonb language sql as $$
+  select pg_temp.it(p_id, p_name, 'per_person', '1000', '500') || '{"alsoParty": true}'::jsonb $$;
+insert into ctx values
+  ('pl_lit', jsonb_build_array(pg_temp.lit('dddddddd-0000-4000-8000-000000000001'),
+    pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text),
+  ('pl_off', jsonb_build_array(pg_temp.it('dddddddd-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500'),
+    pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text),
+  ('pl_del', jsonb_build_array(pg_temp.it('dddddddd-0000-4000-8000-000000000001', 'Open bar', 'per_person', '1000', '500'))::text),
+  ('pl_rm', jsonb_build_array(pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off'))::text),
+  ('pl_re', jsonb_build_array(pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off'),
+    pg_temp.lit('dddddddd-0000-4000-8000-000000000001'))::text),
+  ('pl_chg', jsonb_build_array(pg_temp.lit('dddddddd-0000-4000-8000-000000000001', 'Open bar piu'),
+    pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off', '2000'))::text),
+  ('pl_two', jsonb_build_array(pg_temp.lit('dddddddd-0000-4000-8000-000000000001'),
+    pg_temp.it('dddddddd-0000-4000-8000-000000000002', 'Fuochi', 'one_off'),
+    pg_temp.lit('dddddddd-0000-4000-8000-000000000003', 'Torta'))::text),
+  ('pl_a', jsonb_build_array(pg_temp.lit('dddddddd-0000-4000-8000-000000000001'))::text),
+  ('pl_pu', jsonb_build_array(pg_temp.lit('dddddddd-0000-4000-8000-000000000001'),
+    pg_temp.pu('dddddddd-0000-4000-8000-000000000004'))::text),
+  ('pl_u', jsonb_build_array(pg_temp.pu('dddddddd-0000-4000-8000-000000000004'))::text);
+
+-- A lit cost can be created by any writer (INSERT): an old client cannot create one, so it is harmless
+select lives_ok($t$select pg_temp.run($q$
+  insert into public.decision_options (decision_id, wedding_id, title, cost_items) values ('{ll}', '{w1}', 'Villa Party', '{pl_lit}')
+$q$)$t$, 'P2: a location is inserted with a lit cost (writer 1)');
+select id as ap from public.decision_options where wedding_id = :'w1_wedding'::uuid and title = 'Villa Party' \gset
+insert into ctx values ('ap', :'ap');
+select version as apv from public.decision_options where id = :'ap' \gset
+
+-- Writers 1, 2 and null cannot switch off, remove or lose a lit cost: nothing is written (title included)
+select throws_ok($t$select pg_temp.run($q$
+  update public.decision_options set title = 'Perso', cost_items = '{pl_off}'::jsonb where id = '{ap}'
+$q$)$t$, 'P0001', 'cost_items_outdated', 'P2: writer 1 switching the lit cost off is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: writer 1 emptying the list is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_rm}'::jsonb where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: writer 1 removing the lit cost is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_del}'::jsonb where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: switching it off while another cost is deleted is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_off}'::jsonb, cost_items_writer = 2 where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: writer 2 switching it off is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, cost_items_writer = 2 where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: writer 2 emptying the list is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_off}'::jsonb, cost_items_writer = null where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: a null writer is the same as writer 1');
+select is((select title || '/' || version || '/' || (cost_items = pg_temp.cx('pl_lit'))::text || '/' || cost_items_writer
+  from public.decision_options where id = :'ap'), 'Villa Party/' || :apv || '/true/1', 'P2: row and version untouched, no partial write');
+
+-- Allowed for writer 1: reorder (same ids), another cost changed, the lit cost kept with new values, title only
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_re}'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: only a reorder (same ids) is saved by writer 1');
+select is((select cost_items = pg_temp.cx('pl_re') from public.decision_options where id = :'ap'), true, 'P2: the reorder is stored');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_chg}'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: another cost and the lit cost renamed, lit kept: saved by writer 1');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set title = 'Villa Party 2' where id = '{ap}'$q$)$t$,
+  'P2: a title-only patch is fine');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_two}'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: writer 1 adds a second lit cost (an old client cannot create one): allowed');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_chg}'::jsonb where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: losing one of two lit costs is refused');
+
+-- Writer 3 may do it; the trigger stores 1 again
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_off}'::jsonb, cost_items_writer = 3 where id = '{ap}'$q$)$t$,
+  'P2: writer 3 switches all lit costs off');
+select is((select (cost_items = pg_temp.cx('pl_off'))::text || '/' || cost_items_writer from public.decision_options where id = :'ap'),
+  'true/1', 'P2: saved, and the writer goes back to 1');
+-- with no lit cost left nothing is guarded (no regression for old clients)
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: a list with no lit cost is emptied by writer 1');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_lit}'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: a new lit cost from writer 1 is allowed');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, cost_items_writer = 3 where id = '{ap}'$q$)$t$,
+  'P2: writer 3 removes the lit cost');
+
+-- The per_unit guard is unchanged and independent of the lit one
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_pu}'::jsonb where id = '{ap}'$q$)$t$,
+  'P2: a list with a lit cost and a per_unit is saved');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_a}'::jsonb where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'BR2 unchanged: writer 1 removing the per_unit is refused');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_u}'::jsonb, cost_items_writer = 2 where id = '{ap}'$q$)$t$,
+  'P0001', 'cost_items_outdated', 'P2: writer 2 keeps the per_unit but loses the lit cost: refused');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_a}'::jsonb, cost_items_writer = 2 where id = '{ap}'$q$)$t$,
+  'writer 2 removing the per_unit and keeping the lit cost is saved (BR2 handshake as today)');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '{pl_u}'::jsonb, cost_items_writer = 3 where id = '{ap}'$q$)$t$,
+  'writer 3 passes both guards');
+
+-- Who cannot write still cannot, handshake or not
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, cost_items_writer = 3 where id = '{ap}'$q$, 'fam')$t$,
+  'family: the update matches no row');
+select lives_ok($t$select pg_temp.run($q$update public.decision_options set cost_items = '[]'::jsonb, cost_items_writer = 3 where id = '{ap}'$q$, 'f2')$t$,
+  'another wedding: the update matches no row');
+select throws_ok($t$select pg_temp.run($q$update public.decision_options set cost_items_writer = 3 where id = '{ap}'$q$, 'anon')$t$,
+  '42501', null, 'anon is refused');
+select is((select (cost_items = pg_temp.cx('pl_u'))::text from public.decision_options where id = :'ap'), 'true', 'nothing changed for them');
+
+-- The probe
+select is(pg_temp.c('select to_jsonb(public.location_cost_items_level())', 'f'), '3'::jsonb, 'probe: a partner gets 3');
+select is(pg_temp.c('select to_jsonb(public.location_cost_items_level())', 'fam'), '3'::jsonb, 'probe: a member without decisions/write gets 3 too (no data read)');
+select throws_ok($t$select pg_temp.run('select public.location_cost_items_level()', 'anon')$t$, '42501', null, 'probe: anon cannot call it');
+select is((select prosecdef from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), false, 'probe: SECURITY INVOKER');
+select is((select proconfig::text from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure),
+  '{"search_path=pg_catalog, pg_temp"}', 'probe: search_path fixed');
+select is((select provolatile::text || '/' || prorettype::regtype::text || '/' || pronargs::int
+  from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), 's/integer/0', 'probe: stable (never folded, so the EXECUTE check always runs), integer, no arguments');
+select is((select l.lanname::text from pg_proc p join pg_language l on l.oid = p.prolang
+  where p.oid = 'public.location_cost_items_level()'::regprocedure), 'plpgsql', 'probe: plpgsql (never inlined)');
+select ok(has_function_privilege('authenticated', 'public.location_cost_items_level()', 'execute')
+  and not has_function_privilege('anon', 'public.location_cost_items_level()', 'execute')
+  and not has_function_privilege('public', 'public.location_cost_items_level()', 'execute'),
+  'probe: execute for authenticated only (not anon, not PUBLIC)');
+
+-- CI regression (REV-20): a prepared statement warmed as `authenticated` (past the generic-plan switch after 5 custom plans)
+-- must still be refused to `anon`: an IMMUTABLE SQL probe was folded and skipped the EXECUTE check.
+create function pg_temp.warm_probe() returns void language plpgsql as $$
+begin
+  perform pg_temp.login_as('f');
+  prepare probe_warm as select public.location_cost_items_level();
+  for i in 1..8 loop execute 'execute probe_warm'; end loop;
+end $$;
+select lives_ok($t$select pg_temp.warm_probe()$t$, 'probe: prepared and executed 8 times as authenticated');
+select pg_temp.login_as('anon');
+select throws_ok($t$execute probe_warm$t$, '42501', null, 'probe: the warmed prepared statement is refused to anon');
+select throws_ok($t$select public.location_cost_items_level()$t$, '42501', null, 'probe: a direct call is refused to anon after the warm-up');
+reset role;
 
 select * from finish();
 rollback;

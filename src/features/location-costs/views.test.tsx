@@ -1100,6 +1100,138 @@ describe("party price in 'Costi a confronto' and 'Confronta 2' (AC15)", () => {
   });
 });
 
+// FEAT-2026-017 (R-17, AC4, AC6, PO-21): a cost "A persona" € 5 (children € 3) that also counts the
+// party-only people. Main 70 adults × 5 + 20 children × 3 = € 410; party 30 adults × 5 = € 150.
+describe("a cost that also counts the party-only people (R-17)", () => {
+  const lit = item({
+    id: "conf",
+    name: "Confettata",
+    kind: "per_person",
+    amountCents: 500,
+    childAmountCents: 300,
+    alsoParty: true,
+  });
+  const off = item({ ...lit, alsoParty: undefined } as PersonCostItem);
+  const plain = (text: string | null | undefined) => (text ?? "").replaceAll(NBSP, " ");
+  const withParty = (items: CostItem[], context = partyCtx()) =>
+    render(
+      <EstimateSummary
+        prices={adults(95)}
+        partyPrices={adults(40)}
+        items={items}
+        context={context}
+        {...NAMES}
+      />,
+    );
+  const noParty = partyCtx({
+    counts: {
+      guestList: { adult: 80, child: 10, infant: 2 },
+      yes: { adult: 40, child: 0, infant: 0 },
+      guestListParty: ZERO,
+      yesParty: ZERO,
+    },
+  });
+
+  it("the total adds the party part and the breakdown row reads it (AC4)", () => {
+    withParty([lit]);
+    // 9.750 + 410 + 150
+    expect(plain(headline())).toBe("Totale stimato € 10.310");
+    const details = screen.getByTestId("cost-breakdown");
+    expect(
+      within(details).getByText(
+        (_, el) =>
+          el?.tagName === "LI" &&
+          plain(el.textContent) ===
+            "Confettata · 92 persone a tutto + 30 solo al party: 70 adulti × € 5 + 20 bambini × € 3 + 30 adulti party × € 5 = € 560",
+      ),
+    ).toBeTruthy();
+    expect(within(details).getByText("Totale stimato € 10.310")).toBeTruthy();
+  });
+
+  it("switched off it is the estimate of today", () => {
+    withParty([off]);
+    expect(plain(headline())).toBe("Totale stimato € 10.160");
+    expect(screen.getByTestId("cost-breakdown").textContent).not.toMatch(/party ×/);
+  });
+
+  it("the extra 'Solo se lo vuoi' stays out of the total and in 'Con gli extra a scelta'", () => {
+    withParty([{ ...lit, included: false } as PersonCostItem]);
+    expect(plain(headline())).toBe("Totale stimato € 9.750");
+    expect(screen.getByText(/Con gli extra a scelta/)).toBeTruthy();
+  });
+
+  it("with 0 party people (the switch is still usable) every text is as if it were off", () => {
+    const on = withParty([lit], noParty);
+    const onText = on.container.textContent;
+    on.unmount();
+    const none = withParty([off], noParty);
+    expect(onText).toBe(none.container.textContent);
+  });
+
+  it("with 'Numero non disponibile' the state and the text do not change (PO-21)", () => {
+    const unavailable = partyCtx({ counts: null });
+    const on = withParty([lit], unavailable);
+    expect(screen.getByTestId("estimate-summary").getAttribute("data-state")).toBe("unavailable");
+    const onText = on.container.textContent;
+    on.unmount();
+    const none = withParty([off], unavailable);
+    expect(onText).toBe(none.container.textContent);
+    expect(screen.getByText("Numero non disponibile")).toBeTruthy();
+  });
+
+  it("'Costi a confronto' orders by the total with the party part, 'Confronta 2' and the card read it", () => {
+    const withLit = option("a", "Villa Alta", {
+      pricePerPerson: adults(95),
+      partyPricePerPerson: adults(40),
+      costItems: [lit],
+    });
+    const plainOne = option("b", "Villa Bassa", {
+      pricePerPerson: adults(95),
+      partyPricePerPerson: adults(40),
+      costItems: [off],
+    });
+    render(<CostCompare options={[withLit, plainOne]} context={partyCtx()} {...NAMES} />);
+    const box = screen.getByTestId("cost-compare");
+    expect(
+      within(box)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Villa Bassa", "Villa Alta"]);
+    expect(within(box).getByText("€ 10.310")).toBeTruthy();
+    expect(within(box).getByText("€ 10.160")).toBeTruthy();
+    cleanup();
+
+    render(
+      <CompareOptions
+        a={withLit}
+        b={plainOne}
+        type="location"
+        reference={null}
+        context={partyCtx()}
+        onClose={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole("rowheader", { name: "Altri costi" }).closest("tr")!;
+    const cells = within(row).getAllByRole("cell");
+    expect(plain(cells[0]!.textContent)).toBe(
+      "Confettata € 5 a persona (bambini € 3, anche solo al party)",
+    );
+    expect(plain(cells[1]!.textContent)).toBe("Confettata € 5 a persona (bambini € 3)");
+    const total = screen.getByRole("rowheader", { name: "Totale stimato" }).closest("tr")!;
+    expect(within(total).getByText("€ 10.310")).toBeTruthy();
+    cleanup();
+
+    render(
+      <ul>
+        <OptionCard option={withLit} costs={{ ...NAMES, context: partyCtx() }} />
+      </ul>,
+    );
+    expect(plain(screen.getByTestId("estimate-summary").firstElementChild?.textContent)).toBe(
+      "€ 10.310",
+    );
+  });
+});
+
 describe("DecisionDetail wired with location costs", () => {
   const setting = {
     source: "rsvp_yes" as const,

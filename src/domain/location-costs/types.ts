@@ -32,6 +32,11 @@ export interface PersonCostItem extends CostItemBase {
   readonly kind: "per_person" | "one_off";
   /** Only for `per_person`; `null` = same as adults. */
   readonly childAmountCents: number | null;
+  /**
+   * R-17, only `per_person`: also count people who come only to the party. Present only when
+   * on (`true`); absent = off, so every existing cost is unchanged.
+   */
+  readonly alsoParty?: true;
 }
 
 /** "A quantità" (FEAT-2026-007): unit price × quantity, independent of the people. */
@@ -46,6 +51,9 @@ export interface People {
   readonly children: number;
   readonly infants: number;
 }
+
+/** Everyone in a group, infants included. */
+export const sizeOf = (p: People): number => p.adults + p.children + p.infants;
 
 /**
  * The numbers behind an estimate (FEAT-2026-012): `main` = people who come to everything,

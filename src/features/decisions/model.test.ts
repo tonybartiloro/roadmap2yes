@@ -178,7 +178,11 @@ describe("mapDbError", () => {
     expect(mapDbError({ code: "P0001", message: "option_deleted" }).message).toMatch(/eliminata/);
     const outdated = mapDbError({ code: "P0001", message: "cost_items_outdated" });
     expect(outdated.code).toBe("cost_items_outdated");
-    expect(outdated.message).toMatch(/«A quantità».*ricarica la pagina/);
+    // R-17: the text is neutral, it no longer names a kind of cost.
+    expect(outdated.message).toBe(
+      "Questa location ha costi che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.",
+    );
+    expect(outdated.message).not.toMatch(/A quantità/);
     for (const name of [
       "decision_options_cost_items_ok",
       "decision_options_price_adult_cents_check",

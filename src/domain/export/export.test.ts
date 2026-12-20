@@ -315,6 +315,27 @@ describe("export (AC42, AC60, plan §10)", () => {
     expect(full.decisionOptions[0].costItems).toEqual(
       costItems.map((c) => ({ ...c, quantity: null })),
     );
+    // `alsoParty` passes through raw: present only on the item that carries it
+    const withParty = JSON.parse(
+      buildExport(
+        {
+          ...input,
+          decisionOptions: [
+            {
+              id: "o4",
+              title: "Villa",
+              costItems: [
+                { ...costItems[0]!, alsoParty: true },
+                { ...costItems[0]!, id: "c2" },
+              ],
+            },
+          ],
+        },
+        now,
+      ).json,
+    ).decisionOptions[0].costItems;
+    expect(withParty[0].alsoParty).toBe(true);
+    expect("alsoParty" in withParty[1]).toBe(false);
     expect(full.decisionOptions[0].pricePerPerson.adultCents).toBe(9000);
     expect(full.budget.items[0].locationOptionId).toBe("o2");
     expect(full.budget.items[0].otherCostId).toBe("k1");

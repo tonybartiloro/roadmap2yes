@@ -567,7 +567,13 @@ async function conflictResult(
 export async function updateOption(
   db: Db,
   userId: string,
-  input: { optionId: string; version: number; option: OptionInput; unitCostsSeen?: boolean },
+  input: {
+    optionId: string;
+    version: number;
+    option: OptionInput;
+    unitCostsSeen?: boolean;
+    partyCostsSeen?: boolean;
+  },
 ): Promise<VersionedResult> {
   try {
     const owner = await db
@@ -581,9 +587,14 @@ export async function updateOption(
     if (!writable.ok) return failure(writable.error);
     const result = await versionedUpdate(db, "decision_options", input.optionId, input.version, {
       ...optionColumns(input.option, writable.ready, writable.partyReady, writable.operatorsReady),
-      // Handshake: only when the form saw a per_unit cost; the trigger stores 1 again.
-      // `unitCostsSeen` is client-supplied: it protects against stale/old clients, it is not an authorisation.
-      ...(writable.ready && input.unitCostsSeen ? { cost_items_writer: 2 } : {}),
+      // Handshake: 3 when the form saw a cost "also party" (R-17, only this code sends 3), else 2 when
+      // it saw a per_unit cost; the trigger stores 1 again. Both flags are client-supplied: they
+      // protect against stale/old clients, they are not an authorisation.
+      ...(writable.ready && input.partyCostsSeen
+        ? { cost_items_writer: 3 }
+        : writable.ready && input.unitCostsSeen
+          ? { cost_items_writer: 2 }
+          : {}),
     });
     if (!result.conflict) return { ok: true, data: { version: result.row.version } };
     return conflictResult(

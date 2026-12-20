@@ -103,6 +103,18 @@ export async function probeOperatorsReady(
   return { ready: false, error: res.error };
 }
 
+/**
+ * The party-costs probe (FEAT-2026-017): does the schema know `alsoParty`? ONLY "function missing"
+ * means no (old schema: the switch stays hidden); any other error is a loading error, never a
+ * silent "no" (QA-3).
+ */
+async function probePartyCostsReady(db: Db): Promise<boolean> {
+  const res = await db.rpc("location_cost_items_level");
+  if (!res.error) return true;
+  if (isFunctionMissing(res.error)) return false;
+  throw new LocationCostsLoadError("Costi: costi party", res.error);
+}
+
 /** A column or table the old schema lacks: the party columns are not there (second migration). */
 const PARTY_MISSING: ReadonlySet<string> = new Set([COLUMN_MISSING, "PGRST204", ...TABLE_MISSING]);
 
@@ -160,7 +172,7 @@ async function loadManualParty(
  * probe of their own (`partyReady`): below it they are 0 and the party fields stay hidden.
  */
 export async function loadEstimateContext(db: Db, weddingId: string): Promise<EstimateContext> {
-  const [setting, counts, wedding, party, operatorCount] = await Promise.all([
+  const [setting, counts, wedding, party, operatorCount, partyCostsReady] = await Promise.all([
     db
       .from("location_estimates")
       .select("source, manual_adults, manual_children, manual_infants, updated_by")
@@ -170,6 +182,7 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
     db.from("weddings").select("guest_band").eq("id", weddingId).maybeSingle(),
     loadManualParty(db, weddingId),
     db.rpc("location_operator_count"),
+    probePartyCostsReady(db),
   ]);
   let writesReady = true;
   let row: EstimateSetting | null = null;
@@ -207,6 +220,7 @@ export async function loadEstimateContext(db: Db, weddingId: string): Promise<Es
     band: band !== null && BANDS.has(band) ? (band as GuestBandValue) : null,
     writesReady,
     partyReady: party.ready,
+    partyCostsReady,
   };
 }
 

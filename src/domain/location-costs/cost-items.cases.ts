@@ -189,4 +189,20 @@ export const COST_ITEMS_CASES: readonly CostItemsCase[] = [
   invalid("included is a string", arr(item({ included: "true" }))),
   invalid("included is a number", arr(item({ included: 1 }))),
   invalid("included is null", arr(item({ included: null }))),
+  // R-17: the optional key `alsoParty`, only `true` and only on per_person (absent = off)
+  valid("also party on a per person", arr(item({ alsoParty: true }))),
+  valid("also party, child amount null", arr(item({ alsoParty: true, childAmountCents: null }))),
+  valid("also party, optional extra", arr(item({ alsoParty: true, included: false }))),
+  valid("also party with quantity null", arr(item({ alsoParty: true, quantity: null }))),
+  invalid(
+    "also party on a one off",
+    arr(item({ kind: "one_off", childAmountCents: null, alsoParty: true })),
+  ),
+  invalid("also party on a per unit", arr(unit({ alsoParty: true }))),
+  invalid("also party false", arr(item({ alsoParty: false }))),
+  invalid("also party null", arr(item({ alsoParty: null }))),
+  invalid("also party is the string true", arr(item({ alsoParty: "true" }))),
+  invalid("also party is a number", arr(item({ alsoParty: 1 }))),
+  invalid("also party with an unknown 8th key", arr(item({ alsoParty: true, note: "x" }))),
+  invalid("also party with quantity 5", arr(item({ alsoParty: true, quantity: 5 }))),
 ];

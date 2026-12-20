@@ -1224,3 +1224,174 @@ describe("operators line (FEAT-2026-015: AC6, AC7, AC12, BR3, BR4)", () => {
     expect(doubleCountText(0, 0)).toBeNull();
   });
 });
+
+describe("'A persona' also for party-only people (R-17: AC2-AC5, AC7, BR1, BR4)", () => {
+  const hc = (main: People, party: People): Headcount => ({ main, party });
+  const confettata = (over: Partial<PersonCostItem> = {}) =>
+    cost({
+      kind: "per_person",
+      name: "Confettata",
+      amountCents: 500,
+      childAmountCents: 300,
+      alsoParty: true,
+      ...over,
+    });
+  const run = (item: CostItem, h: Headcount) => estimateFull(NO_PRICES, NO_PRICES, [item], h);
+  const row = (item: CostItem, h: Headcount) => run(item, h).lines.find((l) => l.id === item.id)!;
+
+  it("adds party adults and children at the amounts: 400 + 36 + 125 + 15 = 576 (AC2, AC3)", () => {
+    const r = row(confettata(), hc(people(80, 12, 0), people(25, 5, 0)));
+    expect(r.cents).toBe(57600n);
+    expect(r.partyCount).toBe(30);
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 92 persone a tutto + 30 solo al party: 80 adulti × € 5 + 12 bambini × € 3 + " +
+        "25 adulti party × € 5 + 5 bambini party × € 3 = € 576",
+    );
+  });
+
+  it("infants are never a price part but are counted in both headers (P3)", () => {
+    const r = row(confettata(), hc(people(80, 12, 3), people(25, 5, 2)));
+    expect(r.cents).toBe(57600n);
+    expect(r.parts.map((p) => p.who)).toEqual([
+      "adults",
+      "children",
+      "party_adults",
+      "party_children",
+    ]);
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 95 persone a tutto + 32 solo al party: 80 adulti × € 5 + 12 bambini × € 3 + " +
+        "25 adulti party × € 5 + 5 bambini party × € 3 = € 576",
+    );
+  });
+
+  it("only infants at the party: the row of today, nothing to pay (AC3)", () => {
+    const item = confettata();
+    const h = hc(people(10, 2, 0), people(0, 0, 4));
+    const off = confettata({ alsoParty: undefined });
+    expect(row(item, h)).toEqual({ ...row(off, h), id: item.id, name: item.name });
+    expect(row(item, h).partyCount).toBeUndefined();
+    expect(lineTextPlain(row(item, h))).toBe(
+      "Confettata · 12 persone a tutto: 10 adulti × € 5 + 2 bambini × € 3 = € 56",
+    );
+  });
+
+  it("empty child amount = the amount, for party children too", () => {
+    const r = row(confettata({ childAmountCents: null }), hc(people(1), people(25, 5)));
+    expect(r.cents).toBe(500n + 25n * 500n + 5n * 500n);
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 1 persona a tutto + 30 solo al party: 1 adulto × € 5 + " +
+        "25 adulti party × € 5 + 5 bambini party × € 5 = € 155",
+    );
+  });
+
+  it("0 at everything: '0 persone a tutto + 30 solo al party' = € 140 (AC3)", () => {
+    const r = row(confettata(), hc(people(0), people(25, 5, 0)));
+    expect(r.cents).toBe(14000n);
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 0 persone a tutto + 30 solo al party: 25 adulti party × € 5 + " +
+        "5 bambini party × € 3 = € 140",
+    );
+  });
+
+  it("singular party parts and zero parts are not shown", () => {
+    const r = row(confettata(), hc(people(2), people(1, 0, 0)));
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 2 persone a tutto + 1 solo al party: 2 adulti × € 5 + 1 adulto party × € 5 = € 15",
+    );
+  });
+
+  it("party = 0: the row of today even with the switch on (AC7)", () => {
+    const item = confettata();
+    const off = confettata({ alsoParty: undefined });
+    const h = hc(people(80, 12), people(0));
+    expect(row(item, h)).toEqual({ ...row(off, h), id: item.id, name: item.name });
+    expect(lineTextPlain(row(item, h))).toBe(
+      "Confettata · 80 adulti × € 5 + 12 bambini × € 3 = € 436",
+    );
+  });
+
+  it("the switch off ignores party people like before (BR2)", () => {
+    const off = confettata({ alsoParty: undefined });
+    const r = row(off, hc(people(80, 12), people(25, 5)));
+    expect(r.cents).toBe(43600n);
+    expect(lineTextPlain(r)).toBe(
+      "Confettata · 92 persone a tutto: 80 adulti × € 5 + 12 bambini × € 3 = € 436",
+    );
+  });
+
+  it("optional extra: outside the total, in 'Con gli extra' (BR4)", () => {
+    const fuochi = confettata({ name: "Fuochi", included: false });
+    const e = run(fuochi, hc(people(80, 12), people(25, 5)));
+    expect(e.total).toBe(0n);
+    expect(e.withExtras).toBe(57600n);
+    expect(lineTextPlain(e.excluded[0]!)).toBe(
+      "Fuochi · solo se lo vuoi · 92 persone a tutto + 30 solo al party: 80 adulti × € 5 + " +
+        "12 bambini × € 3 + 25 adulti party × € 5 + 5 bambini party × € 3 = € 576",
+    );
+  });
+
+  it("states, missing and the sum of the rows stay as they are (AC4)", () => {
+    const e = estimateFull(
+      prices(1000),
+      prices(400),
+      [confettata(), cost({ amountCents: 900 })],
+      hc(people(10), people(5)),
+    );
+    expect(e).toMatchObject({ state: "complete", missing: null });
+    expect(sumLines(e)).toBe(e.total);
+    expect(fixedCents(e)).toBe(900n);
+    const noParty = estimateFull(
+      prices(1000),
+      NO_PRICES,
+      [confettata()],
+      hc(people(10), people(5)),
+    );
+    expect(noParty).toMatchObject({ state: "incomplete", missing: "party" });
+    expect(noParty.total).toBe(10n * 1000n + 10n * 500n + 5n * 500n);
+  });
+
+  it("maximum amounts and counts stay exact in bigint", () => {
+    const all = people(9999, 9999, 9999);
+    const r = row(
+      confettata({ amountCents: MAX_CENTS, childAmountCents: MAX_CENTS }),
+      hc(all, all),
+    );
+    expect(r.cents).toBe(4n * 9999n * BigInt(MAX_CENTS));
+  });
+
+  it("itemText: one parenthesis, in both styles, and in the conflict summary (AC5)", () => {
+    const plainText = (s: string) => s.replaceAll(NBSP, " ");
+    const both = confettata();
+    expect(plainText(itemText(both))).toBe(
+      "Confettata € 5 a persona (bambini € 3, anche solo al party)",
+    );
+    expect(plainText(itemText(both, "compare"))).toBe(
+      "Confettata € 5 a persona (bambini € 3, anche solo al party)",
+    );
+    const noChild = confettata({ childAmountCents: null });
+    expect(plainText(itemText(noChild))).toBe("Confettata € 5 a persona (anche solo al party)");
+    const extra = confettata({ included: false });
+    expect(plainText(itemText(extra))).toBe(
+      "Confettata € 5 a persona (bambini € 3, anche solo al party) (solo se lo vuoi)",
+    );
+    expect(plainText(rawItemsSummary([both, noChild]))).toBe(
+      "2 costi: Confettata € 5 a persona (bambini € 3, anche solo al party), " +
+        "Confettata € 5 a persona (anche solo al party)",
+    );
+  });
+
+  it("read and write: the key is written only when on, and read back (P1)", () => {
+    const on = confettata();
+    const off = confettata({ alsoParty: undefined });
+    const stored = toStoredItems([on, off]);
+    expect(Object.keys(stored[0]!)).toHaveLength(7);
+    expect(stored[0]).toMatchObject({ alsoParty: true });
+    expect(Object.keys(stored[1]!)).toHaveLength(6);
+    expect("alsoParty" in stored[1]!).toBe(false);
+    expect(validateCostItems(JSON.parse(JSON.stringify(stored)))).toEqual({
+      ok: true,
+      items: [on, off],
+    });
+    expect(costItemsFromJson([{ ...stored[0]!, alsoParty: false }])).toEqual([]);
+  });
+});

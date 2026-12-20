@@ -1,5 +1,6 @@
 import {
   NO_OPERATORS,
+  sizeOf,
   type CostItem,
   type Headcount,
   type OperatorsInput,
@@ -41,6 +42,11 @@ export interface Line {
    * ("a tutto"), so the row can say "92 persone a tutto" (D4). Absent otherwise.
    */
   readonly fullCount?: number;
+  /**
+   * Only on `per_person` rows with `alsoParty` on and a party part to pay: the party-only people
+   * counted in the header (infants included, like `fullCount`). Absent otherwise.
+   */
+  readonly partyCount?: number;
   /** `true` for extras left out of the total ("Solo se lo vuoi"). */
   readonly optional: boolean;
 }
@@ -134,7 +140,11 @@ function priceLines(prices: PerPersonPrices, people: People): Line[] {
   }));
 }
 
-export function itemLine(item: CostItem, people: People, partyPresent: boolean): Line {
+/**
+ * One cost as a row. `main` = people at everything, `party` = people only at the party. A
+ * per-person cost with `alsoParty` on also charges party adults and children (never infants, D6).
+ */
+export function itemLine(item: CostItem, main: People, party: People): Line {
   const base = { id: item.id, name: item.name, optional: !item.included };
   if (item.kind === "one_off") {
     return { ...base, kind: "one_off", parts: [], cents: big(item.amountCents) };
@@ -146,17 +156,24 @@ export function itemLine(item: CostItem, people: People, partyPresent: boolean):
   }
   // Per-person costs count adults and children, never infants (D6).
   const parts: LinePart[] = [];
-  if (people.adults > 0) parts.push(part("adults", people.adults, item.amountCents));
-  if (people.children > 0) {
-    parts.push(part("children", people.children, item.childAmountCents ?? item.amountCents));
+  const childUnit = item.childAmountCents ?? item.amountCents;
+  if (main.adults > 0) parts.push(part("adults", main.adults, item.amountCents));
+  if (main.children > 0) parts.push(part("children", main.children, childUnit));
+  const partyParts: LinePart[] = [];
+  if (item.alsoParty) {
+    if (party.adults > 0) partyParts.push(part("party_adults", party.adults, item.amountCents));
+    if (party.children > 0) partyParts.push(part("party_children", party.children, childUnit));
   }
+  parts.push(...partyParts);
   return {
     ...base,
     kind: "per_person",
     parts,
     cents: parts.reduce((a, p) => a + partCents(p), 0n),
     // D4: only "a tutto" people count; with party people around the row says how many (AC13).
-    ...(partyPresent ? { fullCount: people.adults + people.children + people.infants } : {}),
+    ...(sizeOf(party) > 0 ? { fullCount: sizeOf(main) } : {}),
+    // P3: with a party part to pay, the header counts the party people, infants included.
+    ...(partyParts.length > 0 ? { partyCount: sizeOf(party) } : {}),
   };
 }
 
@@ -208,9 +225,9 @@ export function estimate(
   if (headcount === null) return { ...NONE, state: "unavailable", missing: null };
   const { main, party } = headcount;
   const mainCount = main.adults + main.children + main.infants;
-  const partyCount = party.adults + party.children + party.infants;
+  const partyPeople = sizeOf(party);
 
-  const itemLines = items.map((item) => ({ item, line: itemLine(item, main, partyCount > 0) }));
+  const itemLines = items.map((item) => ({ item, line: itemLine(item, main, party) }));
   const lines = [
     ...priceLines(prices, main),
     ...partyLines(partyPrices, party),
@@ -220,12 +237,12 @@ export function estimate(
   const excluded = itemLines.filter((x) => !x.item.included).map((x) => x.line);
   const total = sum(lines);
   const lacksMain = mainCount > 0 && prices.adultCents === null;
-  const lacksParty = partyCount > 0 && partyPrices.adultCents === null;
+  const lacksParty = partyPeople > 0 && partyPrices.adultCents === null;
   const missing: Estimate["missing"] =
     lacksMain && lacksParty ? "both" : lacksMain ? "main" : lacksParty ? "party" : null;
   const missingOperators = operators.count > 0 && operators.priceCents === null;
   const state: EstimateState =
-    mainCount + partyCount === 0
+    mainCount + partyPeople === 0
       ? "no_people"
       : missing !== null || missingOperators
         ? "incomplete"
