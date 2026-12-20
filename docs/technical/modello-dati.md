@@ -314,11 +314,11 @@ Le funzioni guardia non sono eseguibili da `public`, `anon` né `authenticated` 
 
 ## Lista nozze: scelte e interruttore (FEAT-2026-016)
 
-Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiva**: due tabelle nuove, una chiave unica su `gift_items`, due guardie, funzioni nuove e tre `create or replace` (`rsvp_page`, `gift_items_guard_kind`, `undo_guest_import`) che partono dal corpo attuale. Nessun backfill: senza riga in `gift_settings` la lista è spenta per tutti. Le regole di privacy e di concorrenza sono in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016) e nell'[ADR-0008](../adr/0008-lista-nozze-pagina-pubblica-scritture-col-token.md).
+Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiva**: due tabelle nuove, una chiave unica su `gift_items`, due guardie, funzioni nuove e tre `create or replace` (`rsvp_page`, `gift_items_guard_kind`, `undo_guest_import`) che partono dal corpo attuale. Nessun backfill: senza riga in `gift_settings` la lista è accesa per tutti (decisione del 2026-12-20: l'app non è ancora distribuita agli invitati). Le regole di privacy e di concorrenza sono in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016) e nell'[ADR-0008](../adr/0008-lista-nozze-pagina-pubblica-scritture-col-token.md).
 
 ### `gift_settings` (interruttore)
 
-- Una riga per matrimonio: `wedding_id` (chiave primaria), `visible` (default `false`), `version`, colonne di audit (`created_at`, `created_by`, `updated_at`, `updated_by`).
+- Una riga per matrimonio: `wedding_id` (chiave primaria), `visible` (default `true`; nessuna riga = visibile), `version`, colonne di audit (`created_at`, `created_by`, `updated_at`, `updated_by`).
 - Si scrive solo con `gifts_set_visible(p_visible)`, con `gifts/write`. Audit completo, perché non contiene dati personali.
 
 ### `gift_reservations` (scelte degli invitati)
@@ -335,7 +335,7 @@ Migrazione `supabase/migrations/20261219100000_gift_reservations.sql`, **additiv
 
 | Funzione | Chi la esegue | Cosa fa |
 |---|---|---|
-| `public.rsvp_page` (blocco `gifts`) | `service_role` | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta o senza voci vive |
+| `public.rsvp_page` (blocco `gifts`) | `service_role` | Legge la lista per il destinatario del link. Chiave `gifts`: `null` se spenta (riga con `visible = false`) o senza voci vive |
 | `public.rsvp_gift_choose(p_token_hash bytea, p_ip_key bytea, p_item_id uuid, p_op text, p_kind text, p_now timestamptz default null)` | `service_role` | `p_op` `reserve` o `cancel`, esplicita e idempotente. `p_kind` è il tipo mostrato in pagina (`item` o `fund`): tipo non valido → `invalid_choice`; tipo diverso da quello attuale della voce → non scrive nulla, esito `gone`. Risposta con lo stesso blocco `gifts` |
 | `private.rsvp_gifts_json`, `private.gift_limit`, `private.gift_item_taken`, `private.gift_live_choices`, `private.rsvp_link_target`, `private.rsvp_hit_gifts` | Solo le funzioni `definer` | Regole condivise: stato `taken`, limite di 5 regali, chiavi del blocco, risoluzione del destinatario, contatore separato per link |
 | `public.gifts_set_visible(p_visible)` | `authenticated`, `gifts/write` | Accende o spegne l'interruttore |

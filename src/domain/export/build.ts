@@ -254,7 +254,7 @@ export function buildExportJson(input: ExportInput, now: Date): string {
     giftsReceived: input.giftsReceived ?? [],
     // Choices of the guests on the list (R-15) and the switch; `[]` / `false` on the old schema.
     giftReservations: input.giftReservations ?? [],
-    giftSettings: { visibleToGuests: input.giftSettings?.visibleToGuests ?? false },
+    giftSettings: { visibleToGuests: input.giftSettings?.visibleToGuests ?? true },
     // Every estimated vendor cost, deleted ones marked; `[]` on the old schema. Never totals.
     otherCosts: input.otherCosts ?? [],
     // Every operator, deleted ones with `deletedAt`; fields picked one by one so `seq` never gets out.

@@ -852,7 +852,8 @@ describe("Esportazione delle prenotazioni dei regali (FEAT-2026-016 T7) on the l
     if (!before.ok) throw new Error(before.message);
     const beforeDoc = JSON.parse(before.bundle.json) as Doc;
     expect(beforeDoc.giftReservations).toEqual([]);
-    expect(beforeDoc.giftSettings).toEqual({ visibleToGuests: false });
+    // No gift_settings row = the list is visible (it starts ON).
+    expect(beforeDoc.giftSettings).toEqual({ visibleToGuests: true });
 
     const ins = await admin.from("gift_reservations").insert([
       { wedding_id: w.weddingId, item_id: item, kind: "item", group_id: group.data.id },
@@ -861,14 +862,14 @@ describe("Esportazione delle prenotazioni dei regali (FEAT-2026-016 T7) on the l
     if (ins.error) throw new Error(`gift_reservations: ${ins.error.message}`);
     const set = await admin
       .from("gift_settings")
-      .insert({ wedding_id: w.weddingId, visible: true });
+      .insert({ wedding_id: w.weddingId, visible: false });
     if (set.error) throw new Error(`gift_settings: ${set.error.message}`);
 
     const result = await prepareExport(w.founderClient, NOW);
     if (!result.ok) throw new Error(result.message);
     const doc = JSON.parse(result.bundle.json) as Doc;
     expect(doc.schemaVersion).toBe(1);
-    expect(doc.giftSettings).toEqual({ visibleToGuests: true });
+    expect(doc.giftSettings).toEqual({ visibleToGuests: false });
     expect(doc.giftReservations).toHaveLength(2);
     expect(doc.giftReservations).toEqual(
       expect.arrayContaining([

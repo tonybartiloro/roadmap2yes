@@ -207,7 +207,7 @@ select is((select count(*)::int from public.gift_reservations), 0, 'fixture rows
 -- ===== rsvp_page: the `gifts` block (AC1, AC12) =====================================================
 select pg_temp.hits_reset();
 select ok(public.rsvp_page(pg_temp.h('gt'), null) ? 'gifts', 'QA-8: a wedding without a gift_settings row: the key `gifts` is there...');
-select is(jsonb_typeof(public.rsvp_page(pg_temp.h('gt'), null) -> 'gifts'), 'null', '...and is null (off for everybody until the couple turns it on)');
+select is(jsonb_typeof(public.rsvp_page(pg_temp.h('gt'), null) -> 'gifts'), 'object', '...and carries the list: no row = visible (on for everybody until the couple turns it off)');
 insert into public.gift_settings (wedding_id, visible) values (:'w1_wedding'::uuid, false), (:'w2_wedding'::uuid, true);
 select is(jsonb_typeof(public.rsvp_page(pg_temp.h('gt'), null) -> 'gifts'), 'null', 'AC1: switch off: gifts null, though the items exist');
 update public.gift_items set deleted_at = now() where id = :'i30'::uuid;

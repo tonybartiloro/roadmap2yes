@@ -110,16 +110,16 @@ Se mentre modificate una voce o un regalo l'altro partner ha già salvato una mo
 
 ## Gli invitati e la lista
 
-Chi ha il link personale di un invitato vede la lista solo se accendete l'interruttore **Mostra la lista agli invitati**, in alto nella pagina, sotto il riepilogo.
+Chi ha il link personale di un invitato vede la lista finché l'interruttore **Mostra la lista agli invitati** è acceso. Lo trovate in alto nella pagina, sotto il riepilogo.
 
 ### L'interruttore
 
-- Alla prima apertura è **spento** per tutti i matrimoni, anche per quelli che avevano già una lista. Finché è spento, la pagina degli invitati non riceve nessun dato della lista.
+- Alla prima apertura è **acceso** per tutti i matrimoni, anche per quelli che avevano già una lista. Una lista vuota non mostra nulla agli invitati. Se lo spegnete, la pagina degli invitati non riceve nessun dato della lista.
 - **Accendere** chiede conferma: "N voci diventano visibili agli invitati. Note, ricevuti e quote raccolte restano privati." Con zero voci dice che la sezione comparirà quando ne aggiungerete una. Cambia solo se confermate con **Accendi**.
 - **Spegnere** è immediato, con **Annulla** per almeno 8 secondi. La pagina degli invitati non mostra più la lista, e le scelte restano salvate.
 - Con la sola lettura vedete lo stato, ma non il comando.
 
-Acceso, la lista compare alla prossima apertura della pagina dell'invitato.
+Quando lo riaccendete, la lista compare alla prossima apertura della pagina dell'invitato.
 
 ### Cosa vedono gli invitati
 
@@ -171,7 +171,7 @@ La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 
 ## Cosa non fa
 
-- **Gli invitati la vedono solo se accendete l'interruttore.** Con l'interruttore acceso, chi ha il link vede i regali e le quote, ma non note, ricevuti, obiettivi, totali o importi dei ricevuti. Non c'è nessun pagamento: scegliere un regalo è solo un segno.
+- **Gli invitati la vedono finché l'interruttore è acceso, e parte acceso.** Con l'interruttore acceso, chi ha il link vede i regali e le quote, ma non note, ricevuti, obiettivi, totali o importi dei ricevuti. Non c'è nessun pagamento: scegliere un regalo è solo un segno.
 - **Non avvisa nessuno.** Né il gruppo né la persona ricevono un messaggio quando scegliete, togliete o cambiate qualcosa: diteglielo voi.
 - **Non è in tempo reale.** Le nuove scelte degli invitati compaiono quando ricaricate la pagina.
 - **Non ha un'anteprima "Come la vede un invitato".** Potrà arrivare in una versione successiva.
@@ -190,3 +190,4 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 |---|---|---|
 | 2026-12-08 | FEAT-2026-009 | Prima stesura: nuova pagina Lista nozze, con voci (Regalo e Quota), stati, regali ricevuti, ringraziamenti, riepilogo ed eliminazione con Annulla |
 | 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
+| 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |

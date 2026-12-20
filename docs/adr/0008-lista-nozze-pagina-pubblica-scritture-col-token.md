@@ -18,7 +18,7 @@
 
 ## Decision
 1. **Interruttore della coppia.**
-   - Tabella `gift_settings` (una riga per matrimonio, area `gifts`). La riga assente vuol dire spento: nessun backfill, e il rilascio è al buio.
+   - Tabella `gift_settings` (una riga per matrimonio, area `gifts`). La riga assente vuol dire spento: nessun backfill, e il rilascio è al buio. *(Aggiornato il 2026-12-20: vedi la nota in fondo, ora la riga assente vuol dire acceso.)*
    - Si scrive solo con `gifts_set_visible(p_visible)` (`gifts/write`).
    - A interruttore spento la pagina pubblica non riceve nulla e ogni scrittura risponde `list_off`.
 2. **Lettura pubblica nel blocco `gifts` di `rsvp_page`**, senza una RPC nuova.
@@ -78,7 +78,7 @@
   - nessun servizio o dipendenza nuovi;
   - una sola risoluzione del token per pagina;
   - gare decise dal database con esiti stabili;
-  - rilascio al buio e spegnimento immediato senza deploy;
+  - spegnimento immediato senza deploy (il rilascio al buio è stato poi tolto: vedi la nota del 2026-12-20);
   - le scelte sopravvivono a Nuovo link e revoca.
 - **Negative:**
   - la superficie pubblica passa da 3 a 4 RPC e legge dati dell'area `gifts`;
@@ -94,3 +94,7 @@
 - Acceptance: gare con `Promise.all` (due destinatari, limite con due schede, coppia contro invitato), senza deadlock; PostgREST nega `anon` e `authenticated` sulla RPC pubblica.
 - Unit: `pickGifts` scarta le chiavi in più; l'azione non scrive log con token o id.
 - Review: ogni migrazione che tocca `rsvp_page`, `gift_items`, `gift_reservations`, `gift_settings` o `public-rpc.ts` va controllata contro questo ADR e contro ADR-0003. Round di sicurezza in F3.
+
+## Nota del 2026-12-20: l'interruttore parte acceso
+
+Il rilascio al buio del punto 1 è stato tolto, per decisione dello sviluppatore: l'app non è ancora distribuita agli invitati, quindi non c'è niente da proteggere. Ora **nessuna riga in `gift_settings` vuol dire lista visibile** (`visible` ha default `true`, e `rsvp_page` e `rsvp_gift_choose` leggono la riga assente come acceso). Resta tutto il resto: si spegne con una riga `visible = false`, riaccenderlo chiede conferma e una lista senza voci vive non mostra nulla. La migrazione `20261219100000_gift_reservations.sql` è stata modificata sul posto, perché non era ancora rilasciata.

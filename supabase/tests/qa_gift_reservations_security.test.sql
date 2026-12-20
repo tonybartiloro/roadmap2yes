@@ -7,7 +7,7 @@
 -- are tested with the real roles. All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(185);  -- includes the generated cases (qg_cases, qc_cases)
+select plan(186);  -- includes the generated cases (qg_cases, qc_cases)
 
 create function pg_temp.h(p text) returns bytea language sql as $$ select extensions.digest('gl-' || p, 'sha256') $$;
 create function pg_temp.keys(p jsonb) returns text[] language sql as $$ select coalesce(array_agg(k order by k), '{}') from jsonb_object_keys(p) k $$;
@@ -101,18 +101,22 @@ insert into ctx values ('u_partner', :'w1_founder'), ('u_other', :'w2_founder'),
   ('w1', :'w1_wedding'), ('w2', :'w2_wedding'), ('ga', :'ga'), ('gb', :'gb'), ('gc', :'gc'),
   ('ia', :'ia'), ('ib', :'ib'), ('ic', :'ic'), ('ig', :'ig'), ('idel', :'idel'), ('ifu', :'ifu'), ('xa', :'xa');
 
--- A. AC1: off by default, for every wedding (also the existing ones): no row, no backfill ---------------------------
+-- A. AC1: ON by default, for every wedding (also the existing ones): no row = visible, no backfill ------------------
 select is((select count(*)::int from public.gift_settings where wedding_id in (:'w1_wedding'::uuid, :'w2_wedding'::uuid)), 0,
-  'AC1: no gift_settings row for a wedding that never touched the switch (absent = off, no backfill)');
+  'AC1: no gift_settings row for a wedding that never touched the switch (absent = on, no backfill)');
 select is((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
-    where d.adrelid = 'public.gift_settings'::regclass and a.attname = 'visible'), 'false', 'AC1: gift_settings.visible defaults to false');
-select is(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts', 'null'::jsonb, 'AC1: list never switched on: the page carries gifts = null, no item');
+    where d.adrelid = 'public.gift_settings'::regclass and a.attname = 'visible'), 'true', 'AC1: gift_settings.visible defaults to true');
+select is(jsonb_typeof(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts'), 'object', 'AC1: no row = visible: the page carries the list');
+-- from here the list is switched off EXPLICITLY (a row with visible = false), then the row is removed again
+insert into public.gift_settings (wedding_id, visible) values (:'w1_wedding'::uuid, false);
+select is(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts', 'null'::jsonb, 'AC1: list switched off: the page carries gifts = null, no item');
 select is(public.rsvp_page(pg_temp.h('ga'), null)::text !~* 'frullatore|tostapane|bilancia|lampada|viaggio', true, 'AC1: list off: no gift name anywhere in the page');
 select is(pg_temp.keys(public.rsvp_page(pg_temp.h('ga'), null)), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[],
   'QA-2: off list: gifts key present (null) next to the same keys as before');
 select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'list_off', 'AC1: list off: a write answers list_off');
 select is((select count(*)::int from public.gift_reservations), 0, 'AC1: list off: nothing was written');
 select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') -> 'gifts', 'null'::jsonb, 'AC1: list off: the answer carries no list');
+delete from public.gift_settings where wedding_id = :'w1_wedding'::uuid;
 
 -- B. Catalog (independent of the migration) -------------------------------------------------------------------
 select is((select array_agg(t order by t) from unnest(array['gift_settings', 'gift_reservations']) t

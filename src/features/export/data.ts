@@ -324,7 +324,8 @@ export async function gatherGiftReservations(
           .order("id")
           .range(from, to),
       ).catch(swallow(missing, [])),
-      // One row per wedding at most (RLS scopes it); no row = off.
+      // One row per wedding at most (RLS scopes it); no row = on (the list starts visible);
+      // a missing table (old schema) has no list at all, so false.
       db.from("gift_settings").select("visible").limit(1).maybeSingle(),
     ]);
     if (settings.error && !missing(settings.error)) throw settings.error;
@@ -337,7 +338,7 @@ export async function gatherGiftReservations(
         guestId: r.guest_id,
         createdAt: r.created_at,
       })),
-      giftSettings: { visibleToGuests: settings.data?.visible ?? false },
+      giftSettings: { visibleToGuests: settings.error ? false : (settings.data?.visible ?? true) },
     };
   } catch (error) {
     throw new ExportLoadError(

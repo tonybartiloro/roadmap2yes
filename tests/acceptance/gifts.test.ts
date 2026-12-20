@@ -448,11 +448,17 @@ describe("AC12, AC14: RLS through the API (partners, other wedding, family, plan
     const link = await newLink(w, { groupId: group });
     const page = await serviceClient().rpc("rsvp_page", { p_token_hash: link.hash });
     expect(page.error).toBeNull();
-    expect(JSON.stringify(page.data)).not.toContain(SENTINEL);
-    // FEAT-2026-016 (ADR-0008) replaces "no list data at all" with a closed block: the key `gifts` is always
-    // there and is `null` while the couple's switch is off (the default); nothing else of the list shows
-    expect((page.data as Record<string, unknown>)["gifts"]).toBeNull();
-    expect(JSON.stringify(page.data).replace('"gifts":null', "")).not.toMatch(/gift|regal/i);
+    // FEAT-2026-016 (ADR-0008): no gift_settings row = the list is visible (it starts ON): the page carries
+    // the block with the live item (its name and link are meant for guests)
+    expect((page.data as Record<string, unknown>)["gifts"]).toEqual(expect.objectContaining({ items: expect.any(Array) }));
+    expect(JSON.stringify(page.data)).not.toContain("giver");
+    // Switched off (an explicit row), the key `gifts` is always there and is `null`: no trace of the list at all
+    expect((await w.founderClient.rpc("gifts_set_visible", { p_visible: false })).error).toBeNull();
+    const closed = await serviceClient().rpc("rsvp_page", { p_token_hash: link.hash });
+    expect(closed.error).toBeNull();
+    expect(JSON.stringify(closed.data)).not.toContain(SENTINEL);
+    expect((closed.data as Record<string, unknown>)["gifts"]).toBeNull();
+    expect(JSON.stringify(closed.data).replace('"gifts":null', "")).not.toMatch(/gift|regal/i);
     const anon = await anonClient().rpc("rsvp_page", { p_token_hash: link.hash } as never);
     expect(anon.error?.code).toBe("42501");
   });

@@ -528,8 +528,10 @@ describe("gifts reservations, couple side (R-15)", () => {
     }
   });
 
-  it("AC1: the switch starts off, is explicit and idempotent; a family member cannot use it", async () => {
-    expect(await loadReservations(a)).toEqual({ ready: true, visible: false, rows: [] });
+  it("AC1: the switch starts on (no row = visible), is explicit and idempotent; a family member cannot use it", async () => {
+    expect(await loadReservations(a)).toEqual({ ready: true, visible: true, rows: [] });
+    ok(await setVisible(a, false));
+    expect((await loadReservations(a)).visible).toBe(false);
     expect(ok(await setVisible(a, true)).data).toEqual({ visible: true });
     expect(ok(await setVisible(a, true)).data).toEqual({ visible: true });
     expect((await loadReservations(a)).visible).toBe(true);

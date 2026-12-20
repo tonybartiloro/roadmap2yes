@@ -22,7 +22,7 @@ Quando un link non funziona, la pagina è sempre la stessa: "Questo link non fun
 
 ## Lista nozze sulla pagina dell'invitato
 
-Se hai acceso **Mostra la lista agli invitati** in [Lista nozze](lista-nozze.md), chi apre il link trova anche la sezione **Lista nozze**, dopo le risposte. In alto c'è il link **Vai alla lista nozze**. Finché l'interruttore è spento, la pagina non riceve nessun dato della lista.
+Se **Mostra la lista agli invitati** in [Lista nozze](lista-nozze.md) è acceso (lo è dall'inizio), chi apre il link trova anche la sezione **Lista nozze**, dopo le risposte. In alto c'è il link **Vai alla lista nozze**. Se lo spegnete, la pagina non riceve nessun dato della lista.
 
 - **Regalo**: vede il nome, il prezzo indicativo se c'è (un prezzo di zero euro non si mostra) e il link al negozio, che si apre in una nuova scheda. Se il regalo è libero: **Lo regalo io**. Dopo la scelta compare "Lo regali tu" con **Non lo regalo più**. Per gli altri invitati il regalo è "Già preso", senza comandi e senza sapere da chi.
 - **Quota**: vede il nome e **Partecipo alla quota**. Dice che lo segnala agli sposi e che l'importo lo concorda con loro. Nessuno vede chi partecipa, quanti sono, l'obiettivo o quanto è stato raccolto.

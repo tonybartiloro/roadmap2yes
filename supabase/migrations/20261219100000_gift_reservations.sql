@@ -2,7 +2,7 @@
 -- ADDITIVE ONLY. Two tables, a unique key on gift_items, two guards, five new functions, and `create or
 -- replace` of three existing ones (same signature, security mode, search_path), each starting from the CURRENT
 -- body: rsvp_page (20261204100000_rsvp_couple.sql), gift_items_guard_kind (20261207100000_gifts.sql) and
--- undo_guest_import (20261203100000_rsvp.sql). No backfill: no gift_settings row = list OFF for everybody.
+-- undo_guest_import (20261203100000_rsvp.sql). No backfill: no gift_settings row = list ON for everybody.
 --
 -- Model: a reservation belongs to the RECIPIENT of a link (group XOR person, like rsvp_links), never to the
 -- link: "Nuovo link", revoke and expiry do not touch it. A Regalo (kind 'item') has at most one reservation, a
@@ -29,7 +29,7 @@
 -- One row per wedding; no row = off. Not personal data: audited completely.
 create table public.gift_settings (
   wedding_id uuid primary key references public.weddings (id),
-  visible boolean not null default false,
+  visible boolean not null default true,
   version integer not null default 1,
   created_at timestamptz not null default now(),
   created_by uuid,
@@ -197,7 +197,7 @@ declare
   v_items jsonb;
   v_n integer;
 begin
-  if not coalesce((select s.visible from public.gift_settings s where s.wedding_id = p_wedding), false) then
+  if not coalesce((select s.visible from public.gift_settings s where s.wedding_id = p_wedding), true) then
     return null;
   end if;
   select t.group_id, t.guest_id into v_group, v_guest from private.rsvp_link_target(p_link) t;
@@ -333,7 +333,7 @@ begin
     return jsonb_build_object('ok', false, 'blocked', true, 'retry_after_seconds', v_hit.retry_after_seconds);
   end if;
 
-  if not coalesce((select s.visible from public.gift_settings s where s.wedding_id = v_link.wedding_id), false) then
+  if not coalesce((select s.visible from public.gift_settings s where s.wedding_id = v_link.wedding_id), true) then
     return jsonb_build_object('ok', true, 'outcome', 'list_off', 'gifts', null);
   end if;
 

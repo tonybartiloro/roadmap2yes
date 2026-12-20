@@ -881,10 +881,14 @@ describe("AC13 gifts in the export", () => {
     expect(withChoices.budgetCsv).toBe(plain.budgetCsv);
   });
 
-  it("AC13: on the old schema giftReservations is [] and giftSettings is false", () => {
+  it("AC13: with no gift data giftReservations is [] and giftSettings is true (no row = list visible)", () => {
     const doc = JSON.parse(buildExport(input, now).json);
     expect(doc.giftReservations).toEqual([]);
-    expect(doc.giftSettings).toEqual({ visibleToGuests: false });
+    expect(doc.giftSettings).toEqual({ visibleToGuests: true });
+    const off = JSON.parse(
+      buildExport({ ...input, giftSettings: { visibleToGuests: false } }, now).json,
+    );
+    expect(off.giftSettings).toEqual({ visibleToGuests: false });
   });
 
   it("AC13: the gifts CSV leaves deleted rows out and names the entry even when deleted", () => {

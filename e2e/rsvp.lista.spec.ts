@@ -66,13 +66,13 @@ const LONG_NAME = Array.from(
 
 type Family = { w: SeededWedding; group: string; person: string; link: SeededLink };
 
-/** Tito e Jolanda; Famiglia Verdi (one person) with its link. The list is ON unless `visible: false`. */
+/** Tito e Jolanda; Famiglia Verdi (one person) with its link. The list is ON (the default: no row); `visible: false` switches it OFF explicitly. */
 async function family(options: { visible?: boolean; name?: string } = {}): Promise<Family> {
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const group = await addGuestGroup(w, options.name ?? "Famiglia Verdi");
   const person = await addGuest(w, { firstName: "Mario", lastName: "Verdi", groupId: group });
   const link = await addRsvpLink(w, { groupId: group });
-  if (options.visible !== false) await setGiftsVisible(w, true);
+  if (options.visible === false) await setGiftsVisible(w, false);
   return { w, group, person, link };
 }
 
@@ -129,7 +129,7 @@ test("AC1-AC3, AC8, AC9: the couple turns the list on, a guest reserves, another
   await addGiftItem(f.w, { name: "Vaso finto" });
   await addGiftItem(f.w, { name: "Viaggio di nozze finto", kind: "fund", amountCents: 300_000 });
 
-  // the couple: off by default, the confirmation says the facts, then on
+  // the couple: switched off, the confirmation says the facts, then on
   await setNow(context, baseURL!, middayOf(romeDate(0)));
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/regali");

@@ -128,7 +128,7 @@ La parte della lista per gli invitati sta nella stessa pagina `/rsvp/{token}`, s
 
 - **Invitato.** `src/features/rsvp/public/GiftSection.tsx` è la sezione (`id="lista-nozze"`), montata fuori dal modulo risposte. `gifts.ts` contiene `pickGifts`, che tiene solo le chiavi del contratto e scarta le altre. `src/features/rsvp/gift-actions.ts` è la server action di scelta: senza JavaScript risponde 303 (PRG), con JavaScript restituisce lo stato; non scrive log con token o id. `public-rpc.ts` espone `rsvp_page` (blocco `gifts`) e `rsvp_gift_choose`.
 - **Coppia.** `src/features/gifts/`: `VisibilitySwitch.tsx` (interruttore), `RemoveReservationDialog.tsx` (Togli prenotazione), `reservations.ts` (lettura delle scelte e RPC di rimozione e ripristino). Le scelte compaiono in `ItemRow` e in `ItemsPanel`.
-- **Regola di sicurezza.** La lista esce dalla pagina solo con l'interruttore acceso. Dettagli in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016).
+- **Regola di sicurezza.** La lista esce dalla pagina solo con l'interruttore acceso, e senza riga in `gift_settings` è acceso. Dettagli in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016).
 
 ## Conferme di presenza (RSVP)
 

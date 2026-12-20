@@ -61,7 +61,7 @@ export async function loadReservations(db: Db): Promise<ReservationsSnapshot> {
   }
   return {
     ready: true,
-    visible: settings.data?.visible === true,
+    visible: settings.data?.visible !== false,
     rows: (list.data as unknown as ListRow[]).map(reservationFromRow),
   };
 }

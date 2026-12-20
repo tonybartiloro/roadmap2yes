@@ -44,7 +44,7 @@ Le voci e i regali eliminati ci sono, marcati con `deleted: true`. Se non avete 
 Nel JSON completo ci sono anche altre due chiavi:
 
 - `giftReservations`: le scelte degli invitati sulla lista. Per ognuna ci sono `id`, `itemId` (la voce), `type` (`reservation` per un regalo prenotato, `participation` per una partecipazione a una quota), `groupId` o `guestId` (il gruppo o la persona, come in Invitati: c'è sempre uno dei due), `createdAt`. Contiene solo identificativi, non i nomi: i nomi stanno nella parte Invitati dello stesso file.
-- `giftSettings`: `visibleToGuests`, `true` se l'interruttore "Mostra la lista agli invitati" è acceso, altrimenti `false`.
+- `giftSettings`: `visibleToGuests`, `true` se l'interruttore "Mostra la lista agli invitati" è acceso (anche se non l'avete mai toccato: parte acceso), altrimenti `false`.
 
 Le scelte non hanno un segno di eliminazione: quando togliete una scelta o eliminate il gruppo o la persona, la riga sparisce. Il file CSV dei regali non cambia: non contiene né le scelte né l'interruttore.
 
