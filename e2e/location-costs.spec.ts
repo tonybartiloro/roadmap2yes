@@ -1374,7 +1374,7 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
     const added = costRows(sheet).last();
     await added.getByRole("radio", { name: "A persona" }).click();
-    await expect(added.getByText(/Conta solo chi viene a tutto\./)).toBeVisible();
+    await expect(added.getByText(/Conta chi viene a tutto; con l.interruttore anche chi viene solo al party\./)).toBeVisible();
     await added.getByRole("button", { name: /Elimina/ }).click();
 
     await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("40");
