@@ -9,3 +9,4 @@
 - Housekeeping: FEAT-2026-018 chiusa su `chore/close-FEAT-2026-018` (608b989), base di questo branch.
 - Size: S — una migrazione che toglie 3 colonne, 2 indici, sistema 2 trigger e `touch_state`; test del database; nessuna UI.
 - Team: product-owner, architect, developer, reviewer, qa-engineer, technical-writer.
+- F1-F2 (S): brief (product-owner, AC1-AC6, D1, B1, Q1 proposta: nessuna copia) e piano (architect, nessuna obiezione di fattibilità). Coordinatore: copertura AC verificata sul piano; la sezione R-18 di ambienti-e-rilascio conta come storico per AC5. Tappa unica requisiti + piano.
