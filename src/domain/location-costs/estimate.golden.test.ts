@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { estimate } from "./estimate";
+import { estimate, sortByEstimate } from "./estimate";
 import { resolvePeople } from "./people";
+import { lineText, totalText, withExtrasText } from "./text";
+import { otherCostsTotal } from "../other-costs/total";
 import type { CostItem, Headcount, People } from "./types";
-import { ESTIMATE_CASES, PEOPLE_CASES, type GoldenItem } from "./estimate.golden";
+import {
+  ESTIMATE_CASES,
+  OTHER_COSTS_PARTY_CASES,
+  PARTY_COMPARE_ORDER,
+  PARTY_ESTIMATE_CASES,
+  PEOPLE_CASES,
+  type GoldenItem,
+} from "./estimate.golden";
 
 // BR6: frozen golden of the estimate behaviour on main. Only the adapters below may change when
 // T11 changes the signatures; `estimate.golden.ts` stays untouched.
@@ -44,6 +53,58 @@ describe("BR6 golden: estimate()", () => {
     expect(rest).toEqual(c.expected);
     expect(missingOperators).toBe(false);
     expect(missing).toBe(got.state === "incomplete" ? "main" : null);
+  });
+});
+
+// FEAT-2026-017 T1: golden with party-only people (AC10, BR2). Read-only after T3: with the switch
+// off, rows, texts, totals and order must stay identical to main.
+describe("FEAT-2026-017 golden: estimate() with party people", () => {
+  it("has the frozen cases", () => {
+    expect(PARTY_ESTIMATE_CASES).toHaveLength(4);
+    expect(OTHER_COSTS_PARTY_CASES).toHaveLength(3);
+  });
+  it.each(PARTY_ESTIMATE_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    const got = estimate(c.prices, c.partyPrices, c.items.map(toItem), c.headcount);
+    const { state, missing, total, withExtras, lines, excluded } = c.expected;
+    expect(got.missingOperators).toBe(false);
+    expect({ ...got, lines: [...got.lines], excluded: [...got.excluded] }).toEqual({
+      state,
+      missing,
+      missingOperators: false,
+      total,
+      withExtras,
+      lines,
+      excluded,
+    });
+    expect(got.lines.map(lineText)).toEqual(c.expected.lineTexts);
+    expect(got.excluded.map(lineText)).toEqual(c.expected.excludedTexts);
+    expect(totalText(got)).toBe(c.expected.totalText);
+    expect(withExtrasText(got)).toBe(c.expected.withExtrasText);
+  });
+  it("keeps the 'Costi a confronto' order", () => {
+    const entries = PARTY_ESTIMATE_CASES.map((c) => ({
+      id: c.id,
+      estimate: estimate(c.prices, c.partyPrices, c.items.map(toItem), c.headcount),
+    }));
+    expect(sortByEstimate(entries).map((e) => e.id)).toEqual(PARTY_COMPARE_ORDER);
+  });
+});
+
+describe("FEAT-2026-017 golden: otherCostsTotal() with party people", () => {
+  it.each(OTHER_COSTS_PARTY_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    const got = otherCostsTotal(c.costs, ["cat-1"], c.headcount);
+    const { counted, optional, fixedCounted, perPersonNoPeople, hasCounted, hasOptional } =
+      c.expected;
+    expect({
+      counted: got.counted,
+      optional: got.optional,
+      fixedCounted: got.fixedCounted,
+      perPersonNoPeople: got.perPersonNoPeople,
+      hasCounted: got.hasCounted,
+      hasOptional: got.hasOptional,
+    }).toEqual({ counted, optional, fixedCounted, perPersonNoPeople, hasCounted, hasOptional });
+    const rows = got.groups.flatMap((g) => g.rows);
+    expect(rows.map((r) => (r.line ? lineText(r.line) : null))).toEqual(c.expected.rowTexts);
   });
 });
 
