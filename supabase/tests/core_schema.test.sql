@@ -22,7 +22,7 @@ select is(
     'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
     'has_permission(uuid,text,text)', 'import_guests(jsonb)', 'insert_template_tasks(jsonb)',
-    'last_heartbeat(text)', 'location_estimate_counts()', 'location_operator_count()',
+    'last_heartbeat(text)', 'location_cost_items_level()', 'location_estimate_counts()', 'location_operator_count()',
     'move_budget_items(uuid,uuid)', 'record_export()', 'record_seen()',
     'reopen_decision(uuid,text,integer)', 'revoke_invitation(uuid)',
     'rotate_invitation(uuid,bytea)',
