@@ -15,9 +15,12 @@ import { setNow } from "./support/clock";
 import { axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
+  addGiftItem,
   addGuest,
   addGuestGroup,
   addLocation,
+  deleteGiftItem,
+  setGiftsVisible,
   addOtherCost,
   addPlacedTable,
   addRsvpLink,
@@ -241,10 +244,11 @@ test.describe("axe with the brand logo (FEAT-2026-014)", () => {
  */
 test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
   for (const scheme of ["light", "dark"] as const) {
-    test(`${scheme}: form, summary, thanks (default theme and Velluto), neutral 404 and 429`, async ({
+    test(`${scheme}: form, summary, thanks, the gift list (default theme and Velluto), neutral 404 and 429`, async ({
       page,
       baseURL,
     }) => {
+      test.setTimeout(180_000); // two themes with the list's states (FEAT-2026-016)
       await page.emulateMedia({ colorScheme: scheme });
       // a dead link counts against the address (shared by all local requests without this header)
       await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
@@ -276,6 +280,20 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
           groupId: group,
         });
         const link = await addRsvpLink(w, { groupId: group });
+        // FEAT-2026-016 T8b (AC14): the guests' gift list is part of every state of this page: a Regalo
+        // with price and shop link, a taken one (folded), a Quota
+        await setGiftsVisible(w, true);
+        await addGiftItem(w, {
+          name: "Frullatore finto",
+          amountCents: 12_000,
+          url: "https://www.negozio-finto.invalid/frullatore",
+        });
+        await addGiftItem(w, { name: "Vaso finto", promisedBy: "Zia Finta" });
+        const quota = await addGiftItem(w, {
+          name: "Viaggio di nozze finto",
+          kind: "fund",
+          amountCents: 300_000,
+        });
 
         await page.goto(link.path);
         await hydrated();
@@ -299,6 +317,22 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
         await check(`${theme} / summary`);
         await page.getByText("Modifica", { exact: true }).click();
         await check(`${theme} / summary with Modifica open`);
+
+        // the list: folded "Già presi" opened, the status line after a choice, then the alert line
+        const gifts = page.getByTestId("gift-section");
+        await expect(gifts).toHaveAttribute("data-hydrated", "true");
+        await gifts.locator("details > summary").click();
+        await check(`${theme} / lista, "Già presi" open`);
+        await gifts.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
+        await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
+        await check(`${theme} / lista, status line and a chosen Regalo`);
+        await gifts.getByRole("button", { name: "Partecipo alla quota: Viaggio di nozze finto" }).click();
+        await expect(page.getByTestId("gift-status")).toContainText("Fatto: partecipi.");
+        await check(`${theme} / lista, a joined Quota`);
+        await deleteGiftItem(w, quota);
+        await gifts.getByRole("button", { name: "Non partecipo più: Viaggio di nozze finto" }).click();
+        await expect(page.getByTestId("gift-alert")).toContainText("Questa voce non c'è più.");
+        await check(`${theme} / lista, alert line`);
       }
 
       // pages the proxy writes itself (script-free, default theme, no wedding data)

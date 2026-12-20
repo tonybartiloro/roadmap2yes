@@ -253,6 +253,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gift_reservations": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"group_id": string | null,"guest_id": string | null,"id": string,"item_id": string,"kind": string,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id": string,"kind": string,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id"?: string,"kind"?: string,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_reservations_group_id_wedding_id_fkey"
+      columns: ["group_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guest_groups"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "gift_reservations_guest_id_wedding_id_fkey"
+      columns: ["guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "gift_reservations_item_id_wedding_id_kind_fkey"
+      columns: ["item_id","wedding_id","kind"]
+isOneToOne: false
+      referencedRelation: "gift_items"
+      referencedColumns: ["id","wedding_id","kind"]
+    },{
+      foreignKeyName: "gift_reservations_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gift_settings": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"updated_at": string,"updated_by": string | null,"version": number,"visible": boolean,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gift_settings_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"gifts_received": {
                   Row: {
                     "amount_cents": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"giver": string,"id": string,"item_id": string | null,"notes": string | null,"received_on": string,"thanked_on": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"what": string | null
@@ -821,6 +879,20 @@ isOneToOne: false
 "dismiss_welcome":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"gift_reservation_remove":
+{ Args: { "p_id": string }; Returns: Json
+                           },
+"gift_reservation_restore":
+{ Args: { "p_group_id": string,"p_guest_id": string,"p_item_id": string }; Returns: Json
+                           },
+"gift_reservations_list":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"created_at": string,"group_id": string,"guest_id": string,"id": string,"item_id": string,"kind": string,"label": string
+            }[]
+                           },
+"gifts_set_visible":
+{ Args: { "p_visible": boolean }; Returns: Json
+                           },
 "guests_bulk":
 { Args: { "p_ids": (string)[],"p_op": string,"p_target"?: string }; Returns: Json
                            },
@@ -912,6 +984,9 @@ isOneToOne: false
                            },
 "rsvp_gate":
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"rsvp_gift_choose":
+{ Args: { "p_ip_key": string,"p_item_id": string,"p_kind": string,"p_now"?: string,"p_op": string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_link_matches":
 { Args: { "p_hash": string,"p_link_id": string }; Returns: boolean

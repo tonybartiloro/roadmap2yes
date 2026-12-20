@@ -19,6 +19,12 @@ import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGiftItem,
   addGiftReceived,
+  addRsvpLink,
+  chooseDate,
+  chooseLocation,
+  deleteGiftItem,
+  giftChoose,
+  setGiftsVisible,
   seedGiftsRich,
   addGuest,
   addGuestGroup,
@@ -670,6 +676,95 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     await page.getByRole("button", { name: /^Da ringraziare \(0\)/ }).click();
     await expect(page.getByText("Hai ringraziato tutti.")).toBeVisible();
     await check("filter without results");
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+
+  test("FEAT-2026-016 AC14: 12 themes x light/dark, /regali with the guests' choices (a Regalo reserved by a family, a Quota joined): axe finds nothing, no amount is cut", async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(600_000);
+    const w = await seedWedding({ templateTasks: false });
+    const gifts = await seedGiftsRich(w);
+    await setGiftsVisible(w, true);
+    const group = await addGuestGroup(w, "Famiglia Finta");
+    await addGuest(w, { firstName: "Anna", lastName: "Finta", groupId: group });
+    const link = await addRsvpLink(w, { groupId: group });
+    expect(await giftChoose(link, gifts.lamp)).toBe("reserved");
+    expect(await giftChoose(link, gifts.tripFund, "reserve", "fund")).toBe("joined");
+    await todayPinned(page, baseURL!);
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    const failures: string[] = [];
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const theme of THEMES) {
+        await setTheme(page, w.weddingId, theme);
+        const lista = await axeFindings(page);
+        if (lista.length) failures.push(`${theme} / ${scheme} / Lista\n${describeFindings(lista)}`);
+        await showReceived(page);
+        const ricevuti = await axeFindings(page);
+        if (ricevuti.length) failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        if (over > 0) failures.push(`${theme} / ${scheme}: the page scrolls sideways by ${over}px`);
+      }
+    }
+    expect(failures, failures.join("\n\n")).toEqual([]);
+  });
+
+  test("FEAT-2026-016 AC14: 12 themes x light/dark, the guests' gift list (open, 'Già presi' open, status line, alert line): axe finds nothing", async ({
+    page,
+  }) => {
+    test.setTimeout(900_000);
+    const failures: string[] = [];
+    const check = async (label: string) => {
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      const findings = await axeFindings(page);
+      if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
+    };
+    for (const theme of THEMES) {
+      // one wedding and one link per theme: 3 actions on a link (the limiter allows 20 in 15 minutes)
+      const w = await seedWedding({
+        templateTasks: false,
+        names: { a: "Tito", b: "Jolanda" },
+        scenarios: [{ kind: "fixed", date_from: romeDate(200) }],
+      });
+      await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+      await chooseDate(w);
+      await chooseLocation(w, "Villa Aurora", "Tivoli");
+      const group = await addGuestGroup(w, "Famiglia Rossi");
+      await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
+      const link = await addRsvpLink(w, { groupId: group });
+      await setGiftsVisible(w, true);
+      await addGiftItem(w, { name: "Frullatore finto", amountCents: 12_000, url: "https://www.negozio-finto.invalid/frullatore" });
+      await addGiftItem(w, { name: "Vaso finto", promisedBy: "Zia Finta" });
+      const tazze = await addGiftItem(w, { name: "Tazze finte" });
+      await addGiftItem(w, { name: "Viaggio di nozze finto", kind: "fund", amountCents: 300_000 });
+
+      await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(link.path);
+      const section = page.getByTestId("gift-section");
+      await expect(section).toHaveAttribute("data-hydrated", "true");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await check(`${theme} / light / list`);
+      await section.locator("details > summary").click();
+      await check(`${theme} / light / "Già presi" open`);
+      await section.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
+      await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
+      await check(`${theme} / light / status line`);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await check(`${theme} / dark / status line`);
+      await deleteGiftItem(w, tazze);
+      await section.getByRole("button", { name: "Lo regalo io: Tazze finte" }).click();
+      await expect(page.getByTestId("gift-alert")).toContainText("Questa voce non c'è più.");
+      await check(`${theme} / dark / alert line`);
+      await page.goto(link.path);
+      await expect(page.getByTestId("gift-section")).toHaveAttribute("data-hydrated", "true");
+      await check(`${theme} / dark / list with my choice`);
+    }
     expect(failures, failures.join("\n\n")).toEqual([]);
   });
 });

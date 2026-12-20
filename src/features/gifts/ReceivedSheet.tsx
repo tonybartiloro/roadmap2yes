@@ -22,8 +22,10 @@ import {
   MAX_WHAT,
   notInFuture,
   parseReceivedAmount,
+  reservationsFor,
   type GiftItem,
   type GiftReceived,
+  type GiftReservation,
 } from "@/domain/gifts";
 import { Field, NativeSelect, Textarea } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
@@ -61,6 +63,8 @@ export interface ReceivedSheetProps {
   initialItemId?: string | null;
   items: readonly GiftItem[];
   received: readonly GiftReceived[];
+  /** The guests' choices (live items): a reserved Regalo proposes its recipient as "Da chi". */
+  reservations?: readonly GiftReservation[];
   /** Guest and group names for "Da chi" (empty without the guests permission). */
   suggestions: readonly string[];
   today: PlainDate;
@@ -93,6 +97,7 @@ function ReceivedForm({
   initialItemId = null,
   items,
   received,
+  reservations = [],
   suggestions,
   today,
   partnerName,
@@ -110,7 +115,17 @@ function ReceivedForm({
         ? initialItemId
         : "",
   );
-  const [giver, setGiver] = useState(editing?.giver ?? "");
+  /** Who reserved a Regalo (empty without a name, PO-3, or for a Quota / off list / an edit). */
+  const recipientFor = (id: string): string => {
+    const target = items.find((i) => i.id === id);
+    if (editing || !target || target.kind !== "item") return "";
+    return reservationsFor(target, reservations)[0]?.label?.trim() ?? "";
+  };
+  const [giver, setGiver] = useState(
+    editing?.giver ?? (initialItemId && choice === initialItemId ? recipientFor(choice) : ""),
+  );
+  /** The name we wrote ourselves: changing the item replaces it, a name typed by hand stays. */
+  const [proposed, setProposed] = useState(editing ? "" : giver);
   const [what, setWhat] = useState(editing?.what ?? "");
   const [amount, setAmount] = useState(
     editing?.amountCents != null ? formatCents(editing.amountCents) : "",
@@ -239,7 +254,18 @@ function ReceivedForm({
         ) : null}
         <Field label="Per quale voce *" error={errors.itemId}>
           {(control) => (
-            <NativeSelect {...control} value={choice} onChange={(e) => setChoice(e.target.value)}>
+            <NativeSelect
+              {...control}
+              value={choice}
+              onChange={(e) => {
+                const next = recipientFor(e.target.value);
+                if (giver === proposed) {
+                  setGiver(next);
+                  setProposed(next);
+                }
+                setChoice(e.target.value);
+              }}
+            >
               <option value="">Scegli…</option>
               <option value={OFF_LIST}>Fuori lista</option>
               {deletedLink ? (
@@ -254,7 +280,13 @@ function ReceivedForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Da chi *" error={errors.giver}>
+        <Field
+          label="Da chi *"
+          error={errors.giver}
+          {...(giver !== "" && giver === proposed && recipientFor(choice) !== ""
+            ? { hint: "Puoi cambiarlo." }
+            : {})}
+        >
           {(control) => (
             <>
               <Input

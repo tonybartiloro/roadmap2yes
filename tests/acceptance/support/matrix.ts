@@ -463,6 +463,24 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["deleted_at", "role"],
     patch: { role: "Hacked" },
   },
+  // FEAT-2026-016 (T8a, written by QA from brief + ADR-0008): switch of the gift list and the guests' choices.
+  // SELECT-only for the couple; every write goes through RPCs (no column grant, no delete).
+  gift_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [],
+    update: [],
+  },
+  gift_reservations: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [],
+    update: [],
+  },
 };
 
 /**
@@ -516,6 +534,11 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   location_estimate_counts: "user",
   location_operator_count: "user", // FEAT-2026-015
   create_other_cost_with_operators: "user", // FEAT-2026-015
+  gifts_set_visible: "user", // FEAT-2026-016
+  gift_reservations_list: "user", // FEAT-2026-016
+  gift_reservation_remove: "user", // FEAT-2026-016
+  gift_reservation_restore: "user", // FEAT-2026-016
+  rsvp_gift_choose: "service", // FEAT-2026-016: service_role only, never authenticated
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

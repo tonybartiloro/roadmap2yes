@@ -6,23 +6,33 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
+  displayState,
   fundProgress,
-  itemState,
   MAX_ITEMS,
   receivedFor,
+  reservationsFor,
+  sortByDisplayState,
   type GiftItem,
   type GiftReceived,
+  type GiftReservation,
 } from "@/domain/gifts";
 import { useConflict } from "@/features/budget/use-conflict";
 import { STALE_CODES } from "@/features/guests/data";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { focusAfterToast } from "./focus-after-toast";
-import { removeItemAction, restoreItemAction, setPromisedAction } from "./actions";
-import { DeleteItemDialog } from "./DeleteItemDialog";
+import {
+  removeItemAction,
+  removeReservationAction,
+  restoreItemAction,
+  restoreReservationAction,
+  setPromisedAction,
+} from "./actions";
+import { DeleteItemDialog, type DeleteTarget } from "./DeleteItemDialog";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import { ItemRow } from "./ItemRow";
-import { ItemSheet } from "./ItemSheet";
+import { ItemSheet, KIND_LOCKED, KIND_LOCKED_CHOICES } from "./ItemSheet";
 import { PromiseDialog } from "./PromiseDialog";
+import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
 import type { GiftsFailure, GiftsVersionedResult } from "./types";
 
 export interface ItemsPanelProps {
@@ -30,6 +40,8 @@ export interface ItemsPanelProps {
   items: readonly GiftItem[];
   /** Every received gift of the snapshot (state, Quota progress and contributions come from it). */
   received: readonly GiftReceived[];
+  /** The guests' choices on live items (`liveReservations`); none on the old schema. */
+  reservations?: readonly GiftReservation[];
   canWrite: boolean;
   /** 200 live items reached (the panel also checks the count itself). */
   atLimit: boolean;
@@ -45,6 +57,7 @@ export interface ItemsPanelProps {
 
 const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
 const LIMIT = "Hai raggiunto il massimo di 200 voci.";
+const NO_CHOICES: readonly GiftReservation[] = [];
 
 /**
  * The "Lista" section (AC3-AC5, AC10, AC11, AC14): the items with their state, add, edit, promise,
@@ -54,6 +67,7 @@ const LIMIT = "Hai raggiunto il massimo di 200 voci.";
 export function ItemsPanel({
   items,
   received,
+  reservations = NO_CHOICES,
   canWrite,
   atLimit,
   receivedAtLimit = false,
@@ -64,17 +78,23 @@ export function ItemsPanel({
   const router = useRouter();
   const [sheet, setSheet] = useState({ open: false, item: null as GiftItem | null, n: 0 });
   const [promiseFor, setPromiseFor] = useState<GiftItem | null>(null);
-  const [confirm, setConfirm] = useState<{ item: GiftItem; receivedCount: number } | null>(null);
+  const [confirm, setConfirm] = useState<DeleteTarget | null>(null);
+  const [removing, setRemoving] = useState<RemoveTarget | null>(null);
   const [busy, setBusy] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const wanted = useRef<string | null>(null);
 
+  // Ricevuto, Prenotato, Promesso, Da regalare (AC8); within a state, the order of writing
   const live = useMemo(
     () =>
-      items
-        .filter((i) => i.deletedAt === null)
-        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0)),
-    [items],
+      sortByDisplayState(
+        items
+          .filter((i) => i.deletedAt === null)
+          .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0)),
+        received,
+        reservations,
+      ),
+    [items, received, reservations],
   );
   const limitReached = atLimit || live.length >= MAX_ITEMS;
 
@@ -169,8 +189,41 @@ export function ItemsPanel({
     const receivedCount = received.filter(
       (r) => r.itemId === item.id && r.deletedAt === null,
     ).length;
-    if (receivedCount > 0) setConfirm({ item, receivedCount });
+    const choices = reservationsFor(item, reservations);
+    if (receivedCount > 0 || choices.length > 0) setConfirm({ item, receivedCount, choices });
     else void remove(item);
+  }
+
+  /** "Annulla" of a removed choice: never overwrites; each refusal says why (item_taken, ...). */
+  async function undoReservation(item: GiftItem, r: GiftReservation) {
+    const back = await restoreReservationAction({
+      itemId: r.itemId,
+      groupId: r.groupId,
+      guestId: r.guestId,
+    });
+    if (!back.ok) return fail(back);
+    router.refresh();
+    focusAfterToast(
+      () => focusNow(item.id),
+      () => document.activeElement === document.getElementById(`item-${item.id}`),
+    );
+  }
+
+  /** Takes a choice away: "Togli prenotazione" (after the confirmation) or "Togli partecipazione". */
+  async function removeChoice(item: GiftItem, r: GiftReservation, done: string) {
+    setBusy(true);
+    const result = await removeReservationAction({ id: r.id });
+    setBusy(false);
+    if (!result.ok) return fail(result);
+    router.refresh();
+    focusNow(item.id);
+    // Already taken away from another tab: a fact, and there is nothing to put back
+    toast(done, {
+      duration: UNDO_TOAST_MS,
+      ...(result.data
+        ? { action: { label: "Annulla", onClick: () => void undoReservation(item, r) } }
+        : {}),
+    });
   }
 
   function openSheet(item: GiftItem | null) {
@@ -178,8 +231,10 @@ export function ItemsPanel({
   }
 
   const sheetItem = sheet.item;
-  const sheetLocked =
+  const lockedByReceived =
     sheetItem !== null && received.some((r) => r.itemId === sheetItem.id && r.deletedAt === null);
+  const lockedByChoices = sheetItem !== null && reservationsFor(sheetItem, reservations).length > 0;
+  const sheetLocked = lockedByReceived || lockedByChoices;
 
   return (
     <section aria-labelledby="items-title" className="flex flex-col gap-3">
@@ -222,7 +277,10 @@ export function ItemsPanel({
               <ItemRow
                 key={item.id}
                 item={item}
-                state={itemState(item, received)}
+                state={displayState(item, received, reservations)}
+                reservations={reservationsFor(item, reservations)}
+                onRemoveReservation={(reservation) => setRemoving({ item, reservation })}
+                onRemoveParticipation={(r) => void removeChoice(item, r, "Partecipazione tolta.")}
                 receivedEntry={isFund ? undefined : receivedFor(item, received)}
                 progress={isFund ? fundProgress(item, received) : null}
                 contributions={
@@ -251,6 +309,7 @@ export function ItemsPanel({
             onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
             item={sheetItem}
             kindLocked={sheetLocked}
+            kindLockReason={lockedByReceived ? KIND_LOCKED : KIND_LOCKED_CHOICES}
             partnerName={partnerName}
             onStale={() => router.refresh()}
             onSaved={(id) => focusNow(id)}
@@ -259,12 +318,26 @@ export function ItemsPanel({
             item={promiseFor}
             onClose={() => setPromiseFor(null)}
             partnerName={partnerName}
-            onStale={() => router.refresh()}
+            onStale={() => {
+              router.refresh();
+              // after the dialog closes the focus goes back to the row, not to the menu button
+              const id = promiseFor?.id;
+              if (id)
+                focusAfterToast(
+                  () => focusNow(id),
+                  () => document.activeElement === document.getElementById(`item-${id}`),
+                );
+            }}
           />
           <DeleteItemDialog
             target={confirm}
             onConfirm={(item) => void remove(item)}
             onClose={() => setConfirm(null)}
+          />
+          <RemoveReservationDialog
+            target={removing}
+            onConfirm={(t) => void removeChoice(t.item, t.reservation, "Prenotazione tolta.")}
+            onClose={() => setRemoving(null)}
           />
           {conflict.dialog}
         </>

@@ -966,6 +966,44 @@ export async function seedGiftItems(w: SeededWedding, count: number): Promise<vo
   if (inserted.error) throw new Error(`seed: gift items: ${inserted.error.message}`);
 }
 
+/** The couple's switch "Mostra la lista agli invitati", through their own RPC (FEAT-2026-016). */
+export async function setGiftsVisible(w: SeededWedding, visible: boolean): Promise<void> {
+  const set = await w.wedding.founderClient.rpc("gifts_set_visible", { p_visible: visible });
+  if (set.error) throw new Error(`seed: gifts visible: ${set.error.message}`);
+}
+
+/** A guest's choice as the public page would save it (the secret-key RPC, no IP key). Returns the outcome. */
+export async function giftChoose(
+  link: SeededLink,
+  itemId: string,
+  op: "reserve" | "cancel" = "reserve",
+  /** The kind the page showed (`p_kind`): "fund" for a Quota. */
+  kind: "item" | "fund" = "item",
+): Promise<string> {
+  const result = await serviceClient().rpc("rsvp_gift_choose", {
+    p_token_hash: hashRsvpToken(link.token),
+    p_ip_key: null as never,
+    p_item_id: itemId,
+    p_op: op,
+    p_kind: kind,
+  });
+  const body = result.data as { ok?: unknown; outcome?: unknown } | null;
+  if (result.error || body?.ok !== true || typeof body.outcome !== "string") {
+    throw new Error(`seed: gift choose: ${result.error?.message ?? JSON.stringify(body)}`);
+  }
+  return body.outcome;
+}
+
+/** The reservations of a wedding as stored (for assertions). */
+export async function giftReservationsOf(w: SeededWedding) {
+  const rows = await serviceClient()
+    .from("gift_reservations")
+    .select("id,item_id,kind,group_id,guest_id")
+    .eq("wedding_id", w.weddingId);
+  if (rows.error) throw new Error(`seed: gift reservations: ${rows.error.message}`);
+  return rows.data;
+}
+
 /** An `other_costs` row as the seed writes it (FEAT-2026-013): fake names only, amounts in cents. */
 export type SeedOtherCost = {
   name: string;

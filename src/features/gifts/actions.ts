@@ -6,8 +6,15 @@ import { todayInRome } from "@/lib/dates/plain-date";
 import { getNow } from "@/lib/clock";
 import { createClient } from "@/lib/supabase/server";
 import * as data from "./data";
+import * as reservations from "./reservations";
 import { giftSchemas, invalidFailure } from "./schemas";
-import type { Db, GiftsFailure, GiftsResult, GiftsVersionedResult } from "./types";
+import type {
+  Db,
+  GiftsFailure,
+  GiftsResult,
+  GiftsVersionedResult,
+  RemovedReservation,
+} from "./types";
 
 /**
  * Server actions of Lista nozze. Each one: session from the cookies (never a token argument), shape
@@ -66,7 +73,8 @@ export async function updateItemAction(input: unknown): Promise<GiftsVersionedRe
   return run(
     (s) => s.updateItem,
     input,
-    (c, v) => data.updateItem(c.db, c.userId, v),
+    async (c, v) =>
+      reservations.explainFailure(c.db, v.id, await data.updateItem(c.db, c.userId, v)),
   );
 }
 
@@ -74,7 +82,36 @@ export async function setPromisedAction(input: unknown): Promise<GiftsVersionedR
   return run(
     (s) => s.setPromised,
     input,
-    (c, v) => data.setPromised(c.db, c.userId, v),
+    async (c, v) =>
+      reservations.explainFailure(c.db, v.id, await data.setPromised(c.db, c.userId, v)),
+  );
+}
+
+export async function setVisibleAction(input: unknown): Promise<GiftsResult<{ visible: boolean }>> {
+  return run(
+    (s) => s.setVisible,
+    input,
+    (c, v) => reservations.setVisible(c.db, v.visible),
+  );
+}
+
+export async function removeReservationAction(
+  input: unknown,
+): Promise<GiftsResult<RemovedReservation | null>> {
+  return run(
+    (s) => s.removeReservation,
+    input,
+    (c, v) => reservations.removeReservation(c.db, v.id),
+  );
+}
+
+export async function restoreReservationAction(
+  input: unknown,
+): Promise<GiftsResult<{ reservationId: string }>> {
+  return run(
+    (s) => s.restoreReservation,
+    input,
+    (c, v) => reservations.restoreReservation(c.db, v),
   );
 }
 

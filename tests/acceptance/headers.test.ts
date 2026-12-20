@@ -3,6 +3,18 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWedding, signInAs, stackEnv, type TestWedding } from "../support/supabase";
+import {
+  cleanupAttempts,
+  fakeIp,
+  hiddenFields,
+  newGroup,
+  newLink,
+  newPerson,
+  newWedding,
+  request,
+  revoke,
+} from "./support/rsvp";
+import { sql } from "./support/sql";
 
 /**
  * QA T17a: security headers, noindex and no-store on the BUILT app (`next start`), AC1 + NFR
@@ -247,6 +259,181 @@ describe.skipIf(!runnable)("headers of the built app", () => {
           expect(new URL(anonymous.headers.get("location") ?? "", base).pathname).toBe("/accesso");
         }
       }
+    });
+  });
+
+  /**
+   * FEAT-2026-016 T8b (AC3, AC7, AC12, ADR-0008): the guest's gift choice WITHOUT JavaScript is a POST of the
+   * item's own `<form>` (the server-action fields the page itself renders) answered by 303 to the permalink
+   * with the outcome, so a reload never re-sends it; the answer and the page after it are never cached and
+   * keep the referrer policy of the public page. A dead link never redirects (200, neutral); a hostile
+   * `esito` is ignored.
+   */
+  describe("gift choice without JavaScript: 303, no-store, same-origin (FEAT-2026-016)", () => {
+    const ips: string[] = [];
+    const linkIds: string[] = [];
+    afterAll(() => {
+      cleanupAttempts(ips, linkIds);
+      for (const id of linkIds) {
+        sql(`delete from private.rsvp_attempts where key_hash = extensions.digest('gifts:${id}','sha256')`);
+      }
+    });
+
+    async function world(items = 1) {
+      const w = await newWedding();
+      await w.founderClient.rpc("gifts_set_visible", { p_visible: true });
+      const group = await newGroup(w, "Famiglia Verdi");
+      await newPerson(w, "Mario", group);
+      const link = await newLink(w, { groupId: group });
+      linkIds.push(link.linkId);
+      const ids: string[] = [];
+      for (let n = 0; n < items; n += 1) {
+        const made = await w.founderClient
+          .from("gift_items")
+          .insert({ wedding_id: w.weddingId, kind: "item", name: `Frullatore finto ${n}` })
+          .select("id")
+          .single();
+        ids.push(made.data!.id);
+      }
+      const ip = fakeIp();
+      ips.push(ip);
+      return { w, group, link, ids, ip };
+    }
+
+    const open = (token: string, ip: string, query = "") =>
+      request(base, `/rsvp/${token}${query}`, { ip });
+
+    /** The fields of the `<form>` that holds this item's hidden `item` input, like a browser would send them. */
+    function giftForm(html: string, itemId: string): FormData {
+      const form = (html.match(/<form\b[\s\S]*?<\/form>/g) ?? []).find((f) =>
+        f.includes(`name="item" value="${itemId}"`),
+      );
+      if (!form) throw new Error("no gift form for the item in the page");
+      const data = new FormData();
+      for (const [name, value] of hiddenFields(form)) data.append(name, value);
+      return data;
+    }
+
+    const post = (token: string, ip: string, form: FormData) =>
+      request(base, `/rsvp/${token}`, { method: "POST", ip, body: form, headers: { origin: base } });
+
+    it("reserve and cancel answer 303 to /rsvp/{token}?esito=…#voce-{id}, no-store, same-origin; the permalink renders the outcome and is not cacheable", async () => {
+      const { link, ids, ip } = await world();
+      const id = ids[0]!;
+      const first = await open(link.token, ip);
+      expect(first.status).toBe(200);
+      expect(first.text).toContain(`id="voce-${id}"`);
+      const form = giftForm(first.text, id);
+      expect(form.get("js")).toBe("0"); // the page was not hydrated: the choice is the no-JS one
+      expect(form.get("op")).toBe("reserve");
+
+      const reserved = await post(link.token, ip, form);
+      expect(reserved.status).toBe(303);
+      const target = new URL(reserved.headers.get("location") ?? "", base);
+      expect(target.pathname).toBe(`/rsvp/${link.token}`);
+      expect(target.searchParams.get("esito")).toBe("preso");
+      expect(target.hash).toBe(`#voce-${id}`);
+      expect(reserved.headers.get("cache-control") ?? "").toMatch(/no-store/);
+      expect(reserved.headers.get("referrer-policy")).toBe("same-origin");
+      expect(reserved.headers.get("x-robots-tag") ?? "").toMatch(/noindex/i);
+
+      const permalink = await open(link.token, ip, target.search);
+      expect(permalink.status).toBe(200);
+      expect(permalink.headers.get("cache-control") ?? "").toMatch(/no-store/);
+      expect(permalink.headers.get("referrer-policy")).toBe("same-origin");
+      expect(permalink.text).toContain("Fatto: lo regali tu.");
+      expect(permalink.text).toContain("Hai scelto 1 regalo su 5");
+
+      const cancel = giftForm(permalink.text, id);
+      expect(cancel.get("op")).toBe("cancel");
+      const cancelled = await post(link.token, ip, cancel);
+      expect(cancelled.status).toBe(303);
+      expect(new URL(cancelled.headers.get("location") ?? "", base).searchParams.get("esito")).toBe("libero");
+      expect(cancelled.headers.get("cache-control") ?? "").toMatch(/no-store/);
+      // sending the SAME cancel again is idempotent: the same outcome, never an error page
+      const again = await post(link.token, ip, giftForm(permalink.text, id));
+      expect(again.status).toBe(303);
+      expect(new URL(again.headers.get("location") ?? "", base).searchParams.get("esito")).toBe("libero");
+    });
+
+    it("another recipient's choice: the second link gets `esito=preso-da-altri` and the page renders 'Già presi' open, with the alert text", async () => {
+      const first = await world();
+      const id = first.ids[0]!;
+      const group2 = await newGroup(first.w, "Famiglia Neri");
+      await newPerson(first.w, "Luisa", group2);
+      const second = await newLink(first.w, { groupId: group2 });
+      linkIds.push(second.linkId);
+      const stale = await open(second.token, first.ip); // opened while the item is still free
+      const form = giftForm(stale.text, id);
+      expect((await post(first.link.token, first.ip, giftForm((await open(first.link.token, first.ip)).text, id))).status).toBe(303);
+      const lost = await post(second.token, first.ip, form);
+      expect(lost.status).toBe(303);
+      const target = new URL(lost.headers.get("location") ?? "", base);
+      expect(target.searchParams.get("esito")).toBe("preso-da-altri");
+      const page = await open(second.token, first.ip, target.search);
+      expect(page.text).toContain("Qualcun altro l&#x27;ha appena scelto: guarda gli altri regali.");
+      expect(page.text).toMatch(/<details[^>]*\bopen\b/);
+      expect(page.text).not.toContain("Famiglia Verdi"); // never who took it
+    });
+
+    it("a forged `op`, an unknown item and a malformed item id never reach a 5xx: 303 with `esito=riprova` (or the item is gone)", async () => {
+      const { link, ids, ip } = await world();
+      const page = await open(link.token, ip);
+      const bad = giftForm(page.text, ids[0]!);
+      bad.set("op", "inverti");
+      const forged = await post(link.token, ip, bad);
+      expect(forged.status).toBe(303);
+      expect(new URL(forged.headers.get("location") ?? "", base).searchParams.get("esito")).toBe("riprova");
+      const junk = giftForm(page.text, ids[0]!);
+      junk.set("item", "non-un-uuid");
+      const malformed = await post(link.token, ip, junk);
+      expect(malformed.status).toBe(303);
+      expect(new URL(malformed.headers.get("location") ?? "", base).searchParams.get("esito")).toBe("riprova");
+      const unknown = giftForm(page.text, ids[0]!);
+      unknown.set("item", "00000000-0000-4000-8000-000000000000");
+      const missing = await post(link.token, ip, unknown);
+      expect(missing.status).toBe(303);
+      expect(new URL(missing.headers.get("location") ?? "", base).searchParams.get("esito")).toBe("sparita");
+    });
+
+    it("a link revoked between the opening and the action: 200 with the neutral content, no redirect, nothing of the wedding (AC7)", async () => {
+      const { w, link, ids, ip } = await world();
+      const form = giftForm((await open(link.token, ip)).text, ids[0]!);
+      await revoke(w, link.linkId);
+      const reply = await post(link.token, ip, form);
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get("location")).toBeNull();
+      expect(reply.text).toContain("Questo link non funziona più");
+      expect(reply.text).not.toContain("Frullatore");
+      expect(reply.text).not.toContain("Lista nozze");
+    });
+
+    it("`esito` is read from a closed list: an unknown or hostile value shows no message and no markup", async () => {
+      const { link, ip } = await world();
+      for (const esito of ["hack", "%3Cscript%3Ealert(1)%3C%2Fscript%3E", "preso%0d%0aX-Evil:1", "__proto__"]) {
+        const page = await open(link.token, ip, `?esito=${esito}`);
+        expect(page.status, esito).toBe(200);
+        expect(page.text, esito).not.toContain("<script>alert(1)");
+        expect(page.text, esito).not.toContain("Fatto:");
+        expect(page.text, esito).not.toContain("Qualcun altro");
+        expect(page.headers.get("x-evil")).toBeNull();
+      }
+    });
+
+    it("the list is a plain GET of the same page: no third-party resource and no link to the shop is fetched by the server, headers as for the answers", async () => {
+      const { w, link, ip } = await world();
+      await w.founderClient
+        .from("gift_items")
+        .insert({ wedding_id: w.weddingId, kind: "item", name: "Con negozio finto", url: "https://negozio-finto.invalid/p?x=1" });
+      const page = await open(link.token, ip);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("referrer-policy")).toBe("same-origin");
+      expect(page.text).toContain('rel="noopener noreferrer"');
+      expect(page.text).toContain("negozio-finto.invalid");
+      // no <link rel=preload|prefetch|preconnect|dns-prefetch> and no <img>/<script src> to the shop host
+      expect(page.text).not.toMatch(/<link[^>]+(prefetch|preload|preconnect)[^>]+negozio-finto/i);
+      expect(page.text).not.toMatch(/<(img|script|iframe)[^>]+negozio-finto/i);
+      expect(page.headers.get("link") ?? "").not.toContain("negozio-finto");
     });
   });
 });

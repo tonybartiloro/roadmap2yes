@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { newGroup, newLink, newPerson, submitRpc } from "./support/rsvp";
 import { makePeople, makeTable, sit, world, type World } from "./support/seating";
 import { SPOUSES } from "./support/sql";
 
@@ -774,5 +775,148 @@ describe("the pre-R-14 client on the schema with operators (AC4, AC11)", () => {
       ).data ?? [];
     expect(events.some((e) => JSON.stringify(e.payload).includes("operator_price"))).toBe(true);
     expect(JSON.stringify(events)).not.toMatch(/3141|2500/);
+  });
+});
+
+/**
+ * FEAT-2026-016 T8b (compatibility, plan "Compatibilita"): the pre-R-15 client (R-05 `/regali`, the R-04
+ * reader of `rsvp_page`) against the schema with the gift reservations. For the minutes between the
+ * migration and a rolled-back deploy the old code keeps sending what it always sent: the old reader of the
+ * page ignores the new `gifts` key, the old edits keep working next to a guest's choice, and the two things
+ * it never knew (promising a reserved Regalo, changing the kind of a chosen item) answer a STABLE code.
+ */
+describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC12, compat)", () => {
+  type Reply = { data: unknown; error: { code?: string; message: string } | null };
+  const OLD_PAGE_KEYS = ["couple", "date", "deadline", "location", "ok", "people", "theme_id"];
+  let g: World;
+  let hash: string;
+  let groupId: string;
+  let item: string;
+  let version: () => Promise<number>;
+
+  beforeAll(async () => {
+    g = await world();
+    const on = await g.a.rpc("gifts_set_visible", { p_visible: true });
+    if (on.error) throw new Error(`visible: ${on.error.message}`);
+    groupId = await newGroup(g.wedding, "Famiglia Verdi");
+    await newPerson(g.wedding, "Mario", groupId);
+    const link = await newLink(g.wedding, { groupId });
+    hash = link.hash;
+    // the old insert: only the columns R-05 sends
+    const made = await g.a
+      .from("gift_items")
+      .insert({ wedding_id: g.wedding.weddingId, kind: "item", name: "Frullatore finto", amount_cents: 8_000, url: "https://esempio.invalid/f", notes: "nota privata QA-016" })
+      .select("id")
+      .single();
+    if (made.error) throw new Error(`item: ${made.error.message}`);
+    item = made.data.id;
+    version = async () =>
+      (await g.db.from("gift_items").select("version").eq("id", item).single()).data!.version;
+    const reserved = await g.db.rpc("rsvp_gift_choose", {
+      p_token_hash: hash,
+      p_ip_key: null as never,
+      p_item_id: item,
+      p_op: "reserve",
+      p_kind: "item",
+    });
+    expect(reserved.data).toMatchObject({ ok: true, outcome: "reserved" });
+  }, 60_000);
+
+  const block = async () =>
+    (
+      (await g.db.rpc("rsvp_page", { p_token_hash: hash, p_ip_key: null as never })) as unknown as Reply
+    ).data as Record<string, unknown>;
+  const reservations = async () =>
+    (await g.db.from("gift_reservations").select("id,group_id").eq("item_id", item)).data!;
+
+  it("the old reader of rsvp_page finds every key it knew, with the same shape; `gifts` is the only addition", async () => {
+    const page = await block();
+    expect(page["ok"]).toBe(true);
+    expect(Object.keys(page).sort()).toEqual([...OLD_PAGE_KEYS, "gifts"].sort());
+    const gifts = page["gifts"] as { items: { id: string; state: string }[] };
+    expect(gifts.items.find((i) => i.id === item)?.state).toBe("mine");
+    // list off: the old keys are the same and `gifts` is null, the object the old code discards
+    expect((await g.a.rpc("gifts_set_visible", { p_visible: false })).error).toBeNull();
+    const off = await block();
+    expect(Object.keys(off).sort()).toEqual([...OLD_PAGE_KEYS, "gifts"].sort());
+    expect(off["gifts"]).toBeNull();
+    expect((await g.a.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
+  });
+
+  it("an old edit (name, link, price, notes, with the version it read) works and leaves the guest's choice and its own version rule alone (BR9, AC10)", async () => {
+    const before = await version();
+    const edit = await g.a
+      .from("gift_items")
+      .update({ name: "Frullatore (nuovo nome)", url: "https://esempio.invalid/g", amount_cents: 9_000, notes: "altra nota" })
+      .eq("id", item)
+      .eq("version", before)
+      .select("id,version");
+    expect(edit.error).toBeNull();
+    expect(edit.data).toHaveLength(1);
+    expect(await reservations()).toHaveLength(1);
+    // the reservation itself never moves the version: reserve + cancel + reserve changes nothing
+    const now = await version();
+    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "cancel", p_kind: "item" });
+    await g.db.rpc("rsvp_gift_choose", { p_token_hash: hash, p_ip_key: null as never, p_item_id: item, p_op: "reserve", p_kind: "item" });
+    expect(await version()).toBe(now);
+  });
+
+  it("an old 'Segna promesso' on a reserved Regalo is refused with the stable `item_reserved` and writes nothing; 'Togli promesso' still works", async () => {
+    const before = await version();
+    const promised = await g.a
+      .from("gift_items")
+      .update({ promised: true, promised_by: "Zia Finta" })
+      .eq("id", item)
+      .select("id");
+    expect(promised.error?.code).toBe("P0001");
+    expect(promised.error?.message).toBe("item_reserved");
+    expect(await version()).toBe(before);
+    expect((await g.a.from("gift_items").update({ promised: false }).eq("id", item)).error).toBeNull();
+  });
+
+  it("an old kind change on a chosen item is refused with `kind_locked` (a code R-05 already shows); the choice stays", async () => {
+    const r = await g.a.from("gift_items").update({ kind: "fund" }).eq("id", item).select("id");
+    expect(r.error?.code).toBe("P0001");
+    expect(r.error?.message).toBe("kind_locked");
+    expect(await reservations()).toHaveLength(1);
+  });
+
+  it("an old 'Segna ricevuto' on a reserved Regalo works and the reservation stays (BR3); the old delete of that received gift too", async () => {
+    const got = await g.a
+      .from("gifts_received")
+      .insert({ wedding_id: g.wedding.weddingId, item_id: item, giver: "Zii Finti", amount_cents: 9_000, received_on: "2026-12-01" })
+      .select("id")
+      .single();
+    expect(got.error).toBeNull();
+    expect(await reservations()).toHaveLength(1);
+    const gone = await g.a.from("gifts_received").update({ deleted_at: new Date().toISOString() }).eq("id", got.data!.id);
+    expect(gone.error).toBeNull();
+    expect(await reservations()).toHaveLength(1);
+  });
+
+  it("an old delete (soft) and restore of the item: the choice is hidden with the item and comes back with it, nothing else changes", async () => {
+    const del = await g.a.from("gift_items").update({ deleted_at: new Date().toISOString() }).eq("id", item);
+    expect(del.error).toBeNull();
+    expect(await reservations()).toHaveLength(1);
+    const hidden = ((await block())["gifts"] as { items: { id: string }[] } | null)?.items ?? [];
+    expect(hidden.find((i) => i.id === item)).toBeUndefined();
+    const back = await g.a.from("gift_items").update({ deleted_at: null }).eq("id", item);
+    expect(back.error).toBeNull();
+    const shown = ((await block())["gifts"] as { items: { id: string; state: string }[] }).items;
+    expect(shown.find((i) => i.id === item)?.state).toBe("mine");
+  });
+
+  it("an old explicit select of the columns R-05 reads is unchanged, and an old rsvp_submit payload still works with the list on", async () => {
+    const cols = await g.a
+      .from("gift_items")
+      .select("id,kind,name,url,amount_cents,notes,promised,promised_by,version,deleted_at")
+      .eq("id", item)
+      .single();
+    expect(cols.error).toBeNull();
+    expect(Object.keys(cols.data!).sort()).toEqual(
+      ["amount_cents", "deleted_at", "id", "kind", "name", "notes", "promised", "promised_by", "url", "version"].sort(),
+    );
+    const person = (await g.db.from("guests").select("id").eq("group_id", groupId).limit(1).single()).data!.id;
+    expect((await submitRpc(hash, [{ id: person, status: "yes" }])).data).toMatchObject({ ok: true });
   });
 });

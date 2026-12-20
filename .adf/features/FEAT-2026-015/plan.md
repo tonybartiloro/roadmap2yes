@@ -137,3 +137,5 @@
 | 2026-12-12 | Gate B. D14 cambia: la sezione c'è subito anche su un costo nuovo; costo e operatori si salvano insieme con una RPC atomica (P5); `sheet-form.ts` passa a T5; la RPC entra in T1 e nella matrice di T9. Confermato: due step, una PR | sviluppatore (Gate B 2026-12-12) | sviluppatore |
 
 ## Outcome
+Consegnato in due step: S1 dati e scheda dei fornitori (tabella degli operatori con RLS, ordine come digitato, azioni e sola lettura), S2 operatori nel totale della location con il prezzo agevolato, confronto, Budget, Scelte ed esportazione. ADR-0007 accepted. Revisioni: code-1 e code-2 approvate, security-1 approvata, design-1 approvato; e2e 684 passati. AC7 riformulata, confermata dallo sviluppatore prima del rilascio.
+In produzione il 2026-12-12: PR #21 squash 1ee5576, migrazione applicata, deploy dpl_FR5auwq5QaVmqUeoh9CHZmpumayh READY (rollback dpl_3tY7eUTHvgsTCuFaKt5NhA1Qyj8e). Gate C esplicito. Smoke in sola lettura ok, nessun errore runtime; CI main verde. I 3 test e2e instabili sono stati corretti nella PR #22. Resta allo sviluppatore la prova in produzione con il proprio account.

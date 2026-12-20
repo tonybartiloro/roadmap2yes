@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { RsvpClosed } from "./RsvpClosed";
 import type { RsvpAction } from "./RsvpForm";
 import { IDLE, type Person } from "./state";
@@ -18,7 +18,11 @@ export function RsvpClosedGate({
   locationLabel,
   people,
   deadlineOn,
+  topLink,
+  after,
 }: {
+  topLink?: ReactNode;
+  after?: ReactNode;
   action: RsvpAction;
   couple: [string | null, string | null];
   dateLabel: string;
@@ -36,6 +40,8 @@ export function RsvpClosedGate({
       people={refused ? state.people : people}
       deadlineOn={refused ? state.deadlineOn : deadlineOn}
       refused={refused}
+      topLink={topLink}
+      after={after}
     />
   );
 }

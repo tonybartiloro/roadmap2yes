@@ -392,7 +392,9 @@ test("'Annulla importazione' keeps who already has a link and says how many stay
   await addRsvpLink(w, { guestId: anna.id });
   await toasts(page).getByRole("button", { name: "Annulla importazione" }).click();
   await expect(
-    page.getByText("Ho annullato 1 persona; 1 resta perché ha già risposto o ha un link."),
+    page.getByText(
+      "Ho annullato 1 persona; 1 resta perché ha già risposto, ha un link o ha scelto un regalo.",
+    ),
   ).toBeVisible();
   const names = (await db().from("guests").select("first_name").eq("wedding_id", w.weddingId))
     .data!;

@@ -270,6 +270,19 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     .from("other_cost_operators")
     .insert({ wedding_id: w.weddingId, other_cost_id: costId, role: "Fotografo finto" });
   if (operator.error) throw new Error(`seed other_cost_operators: ${operator.error.message}`);
+  // FEAT-2026-016: the list switch and one guest's choice on the wishlist item (fake data)
+  const giftId = rows(
+    await service.from("gift_items").select("id").eq("wedding_id", w.weddingId).limit(1),
+  )[0]!["id"] as string;
+  const visible = await service.from("gift_settings").insert({ wedding_id: w.weddingId, visible: true });
+  if (visible.error) throw new Error(`seed gift_settings: ${visible.error.message}`);
+  const choice = await service.from("gift_reservations").insert({
+    wedding_id: w.weddingId,
+    item_id: giftId,
+    kind: "item",
+    group_id: group,
+  });
+  if (choice.error) throw new Error(`seed gift_reservations: ${choice.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],

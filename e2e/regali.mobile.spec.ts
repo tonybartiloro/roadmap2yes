@@ -12,16 +12,23 @@ import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, test, uniqueIp } from "./support/fixtures";
+import { toast } from "./support/toast";
 import {
   addFamilyMember,
   addGiftItem,
   addGiftReceived,
+  addGuest,
+  addGuestGroup,
+  addRsvpLink,
+  giftChoose,
   giftRowsOf,
   middayOf,
+  revokeRsvpLink,
   romeDate,
   seedGiftItems,
   seedGiftsRich,
   seedWedding,
+  setGiftsVisible,
   type SeededWedding,
 } from "./support/seed";
 
@@ -44,9 +51,6 @@ const itemRow = (page: Page, name: string) =>
   page.getByTestId("item-row").filter({ hasText: name });
 const receivedRow = (page: Page, text: string) =>
   page.locator("li[data-received-id]").filter({ hasText: text });
-/** A toast by its text (several can be on screen); its "Annulla" is not the one of a sheet. */
-const toast = (page: Page, text: string | RegExp) =>
-  page.locator("[data-sonner-toast]").filter({ hasText: text });
 const tab = (page: Page, name: "Lista" | "Ricevuti") => page.getByRole("tab", { name });
 const moreOf = (row: Locator) => row.getByRole("button", { name: /^Altre azioni/ });
 /** The focus is on this element (poll: the move happens after the sheet closes). */
@@ -171,6 +175,8 @@ test("AC2-AC10: from an empty page to a thanked gift, a Quota, delete and Annull
   const thanked = toast(page, "Ringraziato il");
   await expect(thanked).toBeVisible(); // at once, never waiting 8 s (QA-16)
   await thanked.getByRole("button", { name: "Annulla" }).click();
+  // one toast at a time (QA-5): the used one must be gone before the next appears, or both match
+  await expect(thanked).toHaveCount(0);
   await expect(anna).toContainText("Da ringraziare");
   await expect.poll(() => focusedText(page)).toContain("Anna Esempio");
   await anna.getByRole("button", { name: "Segna ringraziato" }).click();
@@ -393,4 +399,77 @@ test("AC5: the four states of a Quota and the exact amounts, on the page with da
   await expect(summary).toContainText(/2 fuori lista/);
   await expect(summary).toContainText(/Denaro ricevuto€\s3\.100/);
   await expect(summary).toContainText("Da ringraziare4");
+});
+
+/**
+ * FEAT-2026-016 T8b (AC8, AC9, AC10, AC11, AC14), the couple's side of the guests' choices at 360 px:
+ * the states in the rows, the Quota's participants, the confirmations that name the recipient, the
+ * pre-filled "Da chi", the locked kind. One toast at a time (QA-5): each is used at once or dismissed.
+ */
+test("AC8-AC11: 'Prenotato da', 'Partecipano: N' with its names, the delete and the kind lock say who chose, 'Da chi' is filled in, the choice survives 'Segna ricevuto'", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const w = await start(page, context, baseURL!);
+  const verdi = await addGuestGroup(w, "Famiglia Verdi");
+  const neri = await addGuestGroup(w, "Famiglia Neri");
+  await addGuest(w, { firstName: "Mario", lastName: "Verdi", groupId: verdi });
+  await addGuest(w, { firstName: "Luisa", lastName: "Neri", groupId: neri });
+  const linkVerdi = await addRsvpLink(w, { groupId: verdi });
+  const linkNeri = await addRsvpLink(w, { groupId: neri });
+  const blender = await addGiftItem(w, { name: "Frullatore finto", amountCents: 8_000 });
+  const vase = await addGiftItem(w, { name: "Vaso finto" });
+  const trip = await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 100_000 });
+  await setGiftsVisible(w, true);
+  await giftChoose(linkVerdi, blender);
+  await giftChoose(linkVerdi, trip, "reserve", "fund");
+  await giftChoose(linkNeri, trip, "reserve", "fund");
+  expect(vase).toBeTruthy();
+  await openRegali(page);
+
+  // AC8: the three states in words; the order of the menu: no "Segna promesso" on a reserved Regalo
+  const blenderRow = itemRow(page, "Frullatore finto");
+  await expect(blenderRow).toContainText("Prenotato da Famiglia Verdi");
+  await expect(itemRow(page, "Vaso finto")).toContainText("Da regalare");
+  const quota = itemRow(page, "Viaggio finto");
+  await expect(quota).toContainText("Partecipano: 2");
+  await quota.getByRole("button", { name: "Partecipanti (2)" }).click();
+  await expect(quota).toContainText("Famiglia Verdi");
+  await expect(quota).toContainText("Famiglia Neri");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // AC9: "Togli partecipazione" is immediate and has its Annulla
+  await quota.getByRole("button", { name: "Togli partecipazione: Famiglia Neri · Viaggio finto" }).click();
+  await expect(toast(page, "Partecipazione tolta.")).toBeVisible();
+  await toast(page, "Partecipazione tolta.").getByRole("button", { name: "Annulla" }).click();
+  await expect(toast(page, "Partecipazione tolta.")).toHaveCount(0);
+  await expect(quota).toContainText("Partecipano: 2");
+
+  // AC10: the kind is locked, with its reason in words
+  await moreOf(blenderRow).click();
+  await expect(blenderRow.getByRole("button", { name: /Segna promesso/ })).toHaveCount(0);
+  await blenderRow.getByRole("button", { name: "Modifica" }).click();
+  await expect(sheet(page).getByText("Il tipo non si cambia: ci sono già delle scelte degli invitati. Toglile prima.")).toBeVisible();
+  await expect(sheet(page).getByRole("radio", { name: "Quota" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // AC10: "Segna ricevuto" proposes the recipient as "Da chi"; the reservation stays
+  await blenderRow.getByRole("button", { name: "Segna ricevuto: Frullatore finto" }).click();
+  await expect(sheet(page).getByLabel("Da chi *")).toHaveValue("Famiglia Verdi");
+  await sheet(page).getByRole("button", { name: "Salva" }).click();
+  await expect(blenderRow).toContainText("Ricevuto da Famiglia Verdi");
+  await expect(blenderRow).toContainText("Prenotato da Famiglia Verdi");
+
+  // AC10: deleting a Quota with participants says how many; deleting a reserved Regalo names the recipient
+  await moreOf(quota).click();
+  await quota.getByRole("button", { name: "Elimina" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("2 invitati partecipano: sparirà dalle loro pagine.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect((await giftRowsOf(w)).items.filter((i) => i.deleted_at === null)).toHaveLength(3);
+  // AC11: the recipient's choices are theirs, not the link's: they survive a revoked link and come back
+  await revokeRsvpLink(w, linkVerdi.linkId);
+  await page.reload();
+  await expect(itemRow(page, "Frullatore finto")).toContainText("Prenotato da Famiglia Verdi");
 });

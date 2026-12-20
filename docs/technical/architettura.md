@@ -49,7 +49,7 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 `SUPABASE_SECRET_KEY` bypassa la RLS. Per questo:
 
 - è letta solo in `src/lib/supabase/admin.ts`, marcato `server-only`;
-- una regola ESLint permette di importare `admin.ts` solo da cinque ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le tre RPC pubbliche);
+- una regola ESLint permette di importare `admin.ts` solo da cinque ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le RPC pubbliche della pagina, incluso `rsvp_gift_choose` da FEAT-2026-016);
 - la stessa chiave è anche la chiave HMAC del limitatore di login (vedi [Sicurezza](sicurezza.md#r27--residui-del-limitatore-e-del-bootstrap)).
 
 ## Configurazione
@@ -121,6 +121,14 @@ Regole del modulo:
 **Compatibilità.** Codice nuovo su schema vecchio: `has_permission('gifts')` è falso, quindi la voce non compare; l'URL diretto mostra `not_migrated`; l'esportazione dà array vuoti. Codice vecchio su schema nuovo: le tabelle e le righe dei permessi vengono ignorate.
 
 **Guida.** Il pulsante Aiuto della pagina deve puntare a `/guida/lista-nozze`. La voce `/regali` in `HELP_PAGES` (`src/components/HelpLink.tsx`) è da aggiungere: To be confirmed in F3.
+
+### Lista sulla pagina pubblica (FEAT-2026-016)
+
+La parte della lista per gli invitati sta nella stessa pagina `/rsvp/{token}`, senza pagina né token nuovi.
+
+- **Invitato.** `src/features/rsvp/public/GiftSection.tsx` è la sezione (`id="lista-nozze"`), montata fuori dal modulo risposte. `gifts.ts` contiene `pickGifts`, che tiene solo le chiavi del contratto e scarta le altre. `src/features/rsvp/gift-actions.ts` è la server action di scelta: senza JavaScript risponde 303 (PRG), con JavaScript restituisce lo stato; non scrive log con token o id. `public-rpc.ts` espone `rsvp_page` (blocco `gifts`) e `rsvp_gift_choose`.
+- **Coppia.** `src/features/gifts/`: `VisibilitySwitch.tsx` (interruttore), `RemoveReservationDialog.tsx` (Togli prenotazione), `reservations.ts` (lettura delle scelte e RPC di rimozione e ripristino). Le scelte compaiono in `ItemRow` e in `ItemsPanel`.
+- **Regola di sicurezza.** La lista esce dalla pagina solo con l'interruttore acceso, e senza riga in `gift_settings` è acceso. Dettagli in [Sicurezza](sicurezza.md#lista-nozze-sulla-pagina-pubblica-feat-2026-016).
 
 ## Conferme di presenza (RSVP)
 
@@ -217,5 +225,6 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-11-28 | FEAT-2026-004 | Conferme di presenza: bordo pubblico nel proxy, quinto ambito della chiave segreta, lato coppia ed esportazione |
 | 2026-11-29 | FEAT-2026-006 | Modulo `location-costs`: dominio puro in `bigint`, letture e scritture, sonda `writesReady`, ripiego dell'esportazione, compatibilità nei due sensi |
 | 2026-12-08 | FEAT-2026-009 | Modulo `gifts` (Lista nozze): dominio, letture, scritture, esportazione; settima voce della barra con `navVisibility` fail-open |
+| 2026-12-19 | FEAT-2026-016 | Lista sulla pagina pubblica `/rsvp/{token}` (R-15): sezione `GiftSection`, server action con PRG senza JS, `rsvp_gift_choose` in `public-rpc.ts` (quarta RPC pubblica); interruttore, scelte e "Togli prenotazione" nel modulo `gifts` |
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS |
 | 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007 |

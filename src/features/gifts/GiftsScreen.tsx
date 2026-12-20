@@ -8,6 +8,7 @@ import { HelpLink } from "@/components/HelpLink";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   giftsSummary,
+  liveReservations,
   MAX_ITEMS,
   MAX_RECEIVED,
   type GiftItem,
@@ -18,6 +19,10 @@ import { GiftsSummary } from "./GiftsSummary";
 import { ItemsPanel } from "./ItemsPanel";
 import { ReceivedPanel } from "./ReceivedPanel";
 import { ReceivedSheet } from "./ReceivedSheet";
+import type { ReservationsSnapshot } from "./types";
+import { VisibilitySwitch } from "./VisibilitySwitch";
+
+const NO_RESERVATIONS: ReservationsSnapshot = { ready: false, visible: false, rows: [] };
 
 type Section = "items" | "received";
 
@@ -65,6 +70,7 @@ export function GiftsScreen({
   canWrite,
   suggestions,
   now,
+  reservations = NO_RESERVATIONS,
 }: {
   items: readonly GiftItem[];
   received: readonly GiftReceived[];
@@ -72,9 +78,13 @@ export function GiftsScreen({
   suggestions: readonly string[];
   /** ISO instant of the request: one `now` for server and client (no hydration drift). */
   now: string;
+  /** The guests' choices and the switch (R-15); `ready: false` on the old schema (no switch). */
+  reservations?: ReservationsSnapshot;
 }) {
   const today = useMemo(() => todayInRome(new Date(now)), [now]);
   const summary = useMemo(() => giftsSummary(items, received), [items, received]);
+  // Choices of deleted items stay in the rows (they come back with the item): never shown or counted
+  const choices = useMemo(() => liveReservations(items, reservations.rows), [items, reservations]);
   const [tab, setTab] = useState<Section>("items");
   const [filter, setFilter] = useState(false);
   const [markFor, setMarkFor] = useState<{ itemId: string | null; n: number } | null>(null);
@@ -125,6 +135,14 @@ export function GiftsScreen({
         <GiftsSummary summary={summary} onShowToThank={showToThank} />
       )}
 
+      {reservations.ready ? (
+        <VisibilitySwitch
+          visible={reservations.visible}
+          canWrite={canWrite}
+          liveCount={liveItems}
+        />
+      ) : null}
+
       <Tabs
         value={tab}
         onValueChange={(next) => setTab(next === "received" ? "received" : "items")}
@@ -142,6 +160,7 @@ export function GiftsScreen({
           <ItemsPanel
             items={items}
             received={received}
+            reservations={choices}
             canWrite={canWrite}
             atLimit={liveItems >= MAX_ITEMS}
             receivedAtLimit={liveReceived >= MAX_RECEIVED}
@@ -185,6 +204,7 @@ export function GiftsScreen({
           initialItemId={markFor.itemId}
           items={items}
           received={received}
+          reservations={choices}
           suggestions={suggestions}
           today={today}
           partnerName="Il partner"

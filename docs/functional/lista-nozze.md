@@ -42,6 +42,7 @@ Un regalo ha uno stato, scritto in testo e con un'icona:
 | Stato | Quando |
 |---|---|
 | **Da regalare** | Nessuno l'ha promesso e nessuno l'ha ricevuto |
+| **Prenotato** | Un invitato l'ha scelto dal suo link. Compare "Prenotato da {chi}" (vedi la sezione "Gli invitati e la lista") |
 | **Promesso** | Qualcuno ha detto che lo regala. Se lo avete scritto, compare "Promesso da {chi}" |
 | **Ricevuto** | C'è un regalo ricevuto collegato: "Ricevuto da {chi}, il {data}" |
 
@@ -107,17 +108,73 @@ Non c'è un modo di eliminare per sempre dall'app. Le voci e i regali eliminati 
 
 Se mentre modificate una voce o un regalo l'altro partner ha già salvato una modifica, l'app mostra il conflitto con i valori leggibili (per esempio "Promesso da Anna" o "€ 95,50") e non sovrascrive niente in silenzio. Se la voce è stata eliminata nel frattempo, l'app scrive "Questa voce non c'è più" e il modulo resta aperto. Se qualcuno ha già segnato il regalo come ricevuto, l'app scrive "È già segnato come ricevuto".
 
+## Gli invitati e la lista
+
+Chi ha il link personale di un invitato vede la lista finché l'interruttore **Mostra la lista agli invitati** è acceso. Lo trovate in alto nella pagina, sotto il riepilogo.
+
+### L'interruttore
+
+- Alla prima apertura è **acceso** per tutti i matrimoni, anche per quelli che avevano già una lista. Una lista vuota non mostra nulla agli invitati. Se lo spegnete, la pagina degli invitati non riceve nessun dato della lista.
+- **Accendere** chiede conferma: "N voci diventano visibili agli invitati. Note, ricevuti e quote raccolte restano privati." Con zero voci dice che la sezione comparirà quando ne aggiungerete una. Cambia solo se confermate con **Accendi**.
+- **Spegnere** è immediato, con **Annulla** per almeno 8 secondi. La pagina degli invitati non mostra più la lista, e le scelte restano salvate.
+- Con la sola lettura vedete lo stato, ma non il comando.
+
+Quando lo riaccendete, la lista compare alla prossima apertura della pagina dell'invitato.
+
+### Cosa vedono gli invitati
+
+- **Regalo**: nome, prezzo indicativo (solo se è maggiore di zero), link al negozio che si apre in una nuova scheda, e lo stato per il loro gruppo o per la loro persona:
+  - **Disponibile**, con **Lo regalo io**;
+  - **Lo regali tu**, con **Non lo regalo più** sempre visibile;
+  - **Già preso**, senza comandi.
+- **Quota**: nome e **Partecipo alla quota**. Non vedono quanti partecipano, l'obiettivo né il totale raccolto.
+- Non vedono mai: note, ricevuti, "Da chi", chi ha promesso un regalo, obiettivi, raccolto, importi dei ricevuti, nomi o numero degli altri invitati, voci eliminate.
+- Un regalo promesso da voi, prenotato da un altro invitato o già ricevuto appare allo stesso modo: **Già preso**. Non si può capire quale dei tre sia.
+- Ogni gruppo può prenotare al massimo 5 regali. Le quote non contano nel limite.
+
+### Prenotato da
+
+Quando un invitato sceglie un regalo, la voce diventa **Prenotato da {nome}**, in testo e con un'icona, distinto da **Promesso** e **Ricevuto**. L'ordine di priorità è: Ricevuto, Prenotato, Promesso, Da regalare.
+
+- Un regalo ricevuto e prenotato resta **Ricevuto**, con sotto "Prenotato da {nome}".
+- Con il permesso su **Invitati** vedete il nome del gruppo o della persona. Senza, c'è scritto "un invitato".
+- Se quel gruppo o quella persona non ha più un link che funziona, la riga dice "Prenotato da {nome} · non più tra i link attivi". Il regalo resta preso finché non lo togliete.
+- Le scelte degli invitati compaiono quando ricaricate la pagina: non c'è tempo reale.
+
+### Quote con partecipanti
+
+Una quota mostra "Partecipano: N". Con **Partecipanti (N)** si apre l'elenco dei nomi, e ognuno ha **Togli partecipazione**, immediato, con **Annulla** per almeno 8 secondi. Più gruppi possono partecipare alla stessa quota. La partecipazione non entra nel totale raccolto, che resta la somma dei ricevuti. Senza il permesso su Invitati i nomi diventano "un invitato".
+
+### Togliere una prenotazione
+
+- Su un regalo prenotato, il menu **Altre azioni** ha **Togli prenotazione**. Dopo la conferma ("Togliere la prenotazione di {nome}? Non riceverà nessun avviso: diglielo tu.") il regalo torna disponibile per tutti, con **Annulla** per almeno 8 secondi.
+- Su un regalo prenotato non c'è **Segna promesso**.
+- Se nel frattempo un altro invitato l'ha presa, **Annulla** non sovrascrive niente e dice "Non posso ripristinarla: l'ha già presa qualcun altro."
+- Se due azioni arrivano insieme (un invitato che prenota e voi che segnate promesso, ricevuto o eliminate), vale l'ordine in cui il database le registra. Chi perde vede un messaggio chiaro, non un errore: un invitato vede "Qualcun altro l'ha appena scelto", voi "L'ha appena prenotato {nome}".
+
+### Modifiche con scelte già fatte
+
+- Modificare nome, link, prezzo o note non cambia le scelte.
+- Il tipo non si cambia finché ci sono scelte: "Il tipo non si cambia: ci sono già delle scelte degli invitati. Toglile prima."
+- **Eliminare** una voce con scelte chiede conferma e nomina chi ha scelto: "{nome} l'ha prenotato: sparirà dalla sua pagina." Per una quota: "N invitati partecipano: sparirà dalle loro pagine." **Annulla** ripristina la voce con le sue scelte.
+- **Segna ricevuto** su un regalo prenotato propone "Da chi" già scritto con il nome di chi ha prenotato, che potete cambiare. La prenotazione resta.
+
 ## Chi può fare cosa
 
 - **Voi due** (i partner) potete vedere e modificare tutto: voci, stati, regali ricevuti, ringraziamenti, eliminazioni con Annulla ed esportazione.
 - Chi ha solo la lettura vede la lista, i ricevuti e il riepilogo, ma non trova i comandi per modificarli. Trovate la nota "Puoi guardare la lista, ma non modificarla."
+- Chi ha solo la lettura vede anche "Prenotato da", "Partecipano" e lo stato dell'interruttore, ma non ha i comandi per togliere una scelta o cambiare l'interruttore.
+- Il nome di chi ha scelto è visibile solo con il permesso su Invitati. Senza, c'è scritto "un invitato".
 - Gli altri non vedono la voce **Regali** nella barra.
 
 La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 
 ## Cosa non fa
 
-- **Non è visibile agli invitati.** Non c'è una pagina per gli invitati dove scegliere un regalo: per ora la lista la vedete solo voi due. Potrà arrivare in una versione successiva.
+- **Gli invitati la vedono finché l'interruttore è acceso, e parte acceso.** Con l'interruttore acceso, chi ha il link vede i regali e le quote, ma non note, ricevuti, obiettivi, totali o importi dei ricevuti. Non c'è nessun pagamento: scegliere un regalo è solo un segno.
+- **Non avvisa nessuno.** Né il gruppo né la persona ricevono un messaggio quando scegliete, togliete o cambiate qualcosa: diteglielo voi.
+- **Non è in tempo reale.** Le nuove scelte degli invitati compaiono quando ricaricate la pagina.
+- **Non ha un'anteprima "Come la vede un invitato".** Potrà arrivare in una versione successiva.
 - **Non gestisce pagamenti.** Non ci sono IBAN, pagamenti online né raccolte di denaro: le quote registrano quello che arriva, non lo spostano.
 - **Non legge i link.** Non prende il titolo, la foto o il prezzo dal negozio, e non apre il link per crearne un'anteprima.
 - **Non tocca il Budget.** Un regalo ricevuto non cambia il totale del Budget: se volete, aggiornate il totale a mano.
@@ -125,10 +182,12 @@ La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 
 ## Dati di terzi
 
-Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Non ci sono nel registro delle modifiche: il registro dice chi ha fatto cosa e quando, non il nome, il link o la nota. Quando esportate i dati, il file contiene anche questi nomi e questi importi: vedi [Esportazione](esportazione.md).
+Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo sono anche le scelte degli invitati: chi ha prenotato un regalo o partecipa a una quota. Il nome di quel gruppo o di quella persona si vede solo con il permesso su Invitati. Nel registro delle modifiche non ci sono nomi, link o note: il registro dice chi ha fatto cosa e quando. Quando esportate i dati, il file contiene anche questi nomi e questi importi, e le scelte degli invitati come identificativi del gruppo o della persona (i nomi stanno nella parte Invitati dello stesso file): vedi [Esportazione](esportazione.md).
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-12-08 | FEAT-2026-009 | Prima stesura: nuova pagina Lista nozze, con voci (Regalo e Quota), stati, regali ricevuti, ringraziamenti, riepilogo ed eliminazione con Annulla |
+| 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
+| 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |

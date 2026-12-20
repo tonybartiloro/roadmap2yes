@@ -838,6 +838,59 @@ describe("AC13 gifts in the export", () => {
     expect(bundle.giftsCsv).toBe(`${CSV_BOM}Data;Da chi;Cosa;Importo;Ringraziato il;Note\r\n`);
   });
 
+  it("AC13: giftReservations and giftSettings, schemaVersion 1, every CSV byte-identical", () => {
+    const giftReservations = [
+      {
+        id: "r1",
+        itemId: "gi1",
+        type: "reservation" as const,
+        groupId: "g1",
+        guestId: null,
+        createdAt: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "r2",
+        itemId: "gi2",
+        type: "participation" as const,
+        groupId: null,
+        guestId: "p1",
+        createdAt: "2026-12-02T10:00:00Z",
+      },
+    ];
+    const plain = buildExport({ ...input, giftItems, giftsReceived }, now);
+    const withChoices = buildExport(
+      {
+        ...input,
+        giftItems,
+        giftsReceived,
+        giftReservations,
+        giftSettings: { visibleToGuests: true },
+      },
+      now,
+    );
+    const doc = JSON.parse(withChoices.json);
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.giftReservations).toEqual(giftReservations);
+    expect(Object.keys(doc.giftReservations[0]).sort()).toEqual(
+      ["createdAt", "groupId", "guestId", "id", "itemId", "type"].sort(),
+    );
+    expect(doc.giftSettings).toEqual({ visibleToGuests: true });
+    expect(withChoices.giftsCsv).toBe(plain.giftsCsv);
+    expect(withChoices.guestsCsv).toBe(plain.guestsCsv);
+    expect(withChoices.tasksCsv).toBe(plain.tasksCsv);
+    expect(withChoices.budgetCsv).toBe(plain.budgetCsv);
+  });
+
+  it("AC13: with no gift data giftReservations is [] and giftSettings is true (no row = list visible)", () => {
+    const doc = JSON.parse(buildExport(input, now).json);
+    expect(doc.giftReservations).toEqual([]);
+    expect(doc.giftSettings).toEqual({ visibleToGuests: true });
+    const off = JSON.parse(
+      buildExport({ ...input, giftSettings: { visibleToGuests: false } }, now).json,
+    );
+    expect(off.giftSettings).toEqual({ visibleToGuests: false });
+  });
+
   it("AC13: the gifts CSV leaves deleted rows out and names the entry even when deleted", () => {
     const { giftsCsv } = buildExport({ ...input, giftItems, giftsReceived }, now);
     expect(giftsCsv.split("\r\n")).toEqual([

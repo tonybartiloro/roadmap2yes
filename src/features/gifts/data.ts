@@ -45,7 +45,7 @@ export class GiftsLoadError extends Error {
   }
 }
 
-const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "PGRST202"]);
+export const NOT_MIGRATED_CODES: ReadonlySet<string> = new Set(["42P01", "PGRST205", "PGRST202"]);
 const INVALID_SQLSTATES: ReadonlySet<string> = new Set(["23514", "22P02", "23502", "22001"]);
 
 export const GIFTS_MESSAGES = {
@@ -55,6 +55,13 @@ export const GIFTS_MESSAGES = {
     "È già segnato come ricevuto. Per un secondo regalo uguale scegli «Fuori lista».",
   item_already_received_restore: "Non posso ripristinarlo: la voce ha già un regalo ricevuto.",
   kind_locked: "Non puoi cambiare il tipo: ci sono già regali ricevuti per questa voce.",
+  kind_locked_choices:
+    "Il tipo non si cambia: ci sono già delle scelte degli invitati. Toglile prima.",
+  item_reserved: (recipient: string | null | undefined) =>
+    `L'ha appena prenotato ${recipient?.trim() ? recipient.trim() : "un invitato"}.`,
+  item_taken: "Non posso ripristinarla: l'ha già presa qualcun altro.",
+  item_deleted_reservation: "Non posso ripristinarla: la voce non c'è più.",
+  target_gone: "Non posso ripristinarla: l'invitato non c'è più.",
   forbidden: "Non hai il permesso di fare questa modifica.",
   not_found: "Questo elemento non c'è più. Ho ricaricato la pagina.",
   not_migrated: "La lista nozze non è ancora disponibile. Riprova tra qualche minuto.",
@@ -101,7 +108,17 @@ export function mapGiftsError(
   if (INVALID_SQLSTATES.has(sqlstate)) return { code: "invalid", message: M.invalid };
   switch ((error.message ?? "").trim()) {
     case "item_deleted":
-      return { code: "item_deleted", message: M.item_deleted, field: "itemId" };
+      return context.reservationRestore
+        ? { code: "item_deleted", message: M.item_deleted_reservation }
+        : { code: "item_deleted", message: M.item_deleted, field: "itemId" };
+    case "item_reserved":
+      return { code: "item_reserved", message: M.item_reserved(context.recipient) };
+    case "item_taken":
+      return { code: "item_taken", message: M.item_taken };
+    case "target_gone":
+      return { code: "target_gone", message: M.target_gone };
+    case "invalid_target":
+      return { code: "invalid", message: M.invalid };
     case "amount_required":
       return { code: "amount_required", message: M.amount_required, field: "amount" };
     case "item_already_received":
@@ -109,7 +126,11 @@ export function mapGiftsError(
         ? { code: "item_already_received", message: M.item_already_received_restore }
         : { code: "item_already_received", message: M.item_already_received, field: "itemId" };
     case "kind_locked":
-      return { code: "kind_locked", message: M.kind_locked, field: "kind" };
+      return {
+        code: "kind_locked",
+        message: context.choices ? M.kind_locked_choices : M.kind_locked,
+        field: "kind",
+      };
     case "not_found":
       return { code: "not_found", message: M.not_found };
     case "limit_reached":
@@ -122,7 +143,7 @@ export function mapGiftsError(
   }
 }
 
-function failure(
+export function failure(
   error: { code?: string; message?: string } | null,
   context?: ErrorContext,
 ): GiftsFailure {

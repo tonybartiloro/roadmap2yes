@@ -815,6 +815,112 @@ describe("Esportazione dei regali (FEAT-2026-009 T6) on the local stack", () => 
   });
 });
 
+describe("Esportazione delle prenotazioni dei regali (FEAT-2026-016 T7) on the local stack", () => {
+  type Doc = {
+    schemaVersion: number;
+    giftReservations: Record<string, unknown>[];
+    giftSettings: { visibleToGuests: boolean };
+  };
+
+  it("AC13: carries choices (Regalo and Quota) and the switch; CSV same without them", async () => {
+    const w = await createWedding();
+    const admin = serviceClient();
+    const mk = async (kind: "item" | "fund", name: string) => {
+      const r = await admin
+        .from("gift_items")
+        .insert({ wedding_id: w.weddingId, kind, name })
+        .select("id")
+        .single();
+      if (r.error) throw new Error(`gift_items: ${r.error.message}`);
+      return r.data.id;
+    };
+    const item = await mk("item", "Frullatore");
+    const fund = await mk("fund", "Viaggio");
+    const group = await admin
+      .from("guest_groups")
+      .insert({ wedding_id: w.weddingId, name: "Famiglia Rossi" })
+      .select("id")
+      .single();
+    if (group.error) throw new Error(`guest_groups: ${group.error.message}`);
+    const guest = await admin
+      .from("guests")
+      .insert({ wedding_id: w.weddingId, first_name: "Anna", category: "adult" })
+      .select("id")
+      .single();
+    if (guest.error) throw new Error(`guests: ${guest.error.message}`);
+    const before = await prepareExport(w.founderClient, NOW);
+    if (!before.ok) throw new Error(before.message);
+    const beforeDoc = JSON.parse(before.bundle.json) as Doc;
+    expect(beforeDoc.giftReservations).toEqual([]);
+    // No gift_settings row = the list is visible (it starts ON).
+    expect(beforeDoc.giftSettings).toEqual({ visibleToGuests: true });
+
+    const ins = await admin.from("gift_reservations").insert([
+      { wedding_id: w.weddingId, item_id: item, kind: "item", group_id: group.data.id },
+      { wedding_id: w.weddingId, item_id: fund, kind: "fund", guest_id: guest.data.id },
+    ]);
+    if (ins.error) throw new Error(`gift_reservations: ${ins.error.message}`);
+    const set = await admin
+      .from("gift_settings")
+      .insert({ wedding_id: w.weddingId, visible: false });
+    if (set.error) throw new Error(`gift_settings: ${set.error.message}`);
+
+    const result = await prepareExport(w.founderClient, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as Doc;
+    expect(doc.schemaVersion).toBe(1);
+    expect(doc.giftSettings).toEqual({ visibleToGuests: false });
+    expect(doc.giftReservations).toHaveLength(2);
+    expect(doc.giftReservations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          itemId: item,
+          type: "reservation",
+          groupId: group.data.id,
+          guestId: null,
+        }),
+        expect.objectContaining({
+          itemId: fund,
+          type: "participation",
+          groupId: null,
+          guestId: guest.data.id,
+        }),
+      ]),
+    );
+    expect(Object.keys(doc.giftReservations[0] ?? {}).sort()).toEqual(
+      ["createdAt", "groupId", "guestId", "id", "itemId", "type"].sort(),
+    );
+    // CSV files do not depend on the choices.
+    expect(result.bundle.giftsCsv).toBe(before.bundle.giftsCsv);
+    expect(result.bundle.tasksCsv).toBe(before.bundle.tasksCsv);
+    expect(result.bundle.budgetCsv).toBe(before.bundle.budgetCsv);
+  });
+
+  it("AC13: tables missing (old schema) give [] and false, not an error", async () => {
+    const w = await createWedding();
+    const missing = { code: "42P01", message: "relation does not exist" };
+    const real = w.founderClient;
+    const failing = {
+      select: () => ({
+        order: () => ({ range: () => Promise.resolve({ data: null, error: missing }) }),
+        limit: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: missing }) }),
+      }),
+    };
+    const db = {
+      from: (table: string) =>
+        table === "gift_reservations" || table === "gift_settings"
+          ? failing
+          : real.from(table as never),
+      rpc: real.rpc.bind(real),
+    } as unknown as typeof real;
+    const result = await prepareExport(db, NOW);
+    if (!result.ok) throw new Error(result.message);
+    const doc = JSON.parse(result.bundle.json) as Doc;
+    expect(doc.giftReservations).toEqual([]);
+    expect(doc.giftSettings).toEqual({ visibleToGuests: false });
+  });
+});
+
 describe("Esportazione dei costi stimati (FEAT-2026-013 T6) on the local stack", () => {
   it("AC15: every cost, deleted ones marked; old schema gives []", async () => {
     const w = await createWedding();

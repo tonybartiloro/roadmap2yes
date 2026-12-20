@@ -78,7 +78,8 @@ function PromiseForm({
       setError(result.message);
     } else {
       toast.error(result.message);
-      if (result.code === "not_found") {
+      // gone, or reserved by a guest in the meantime: close and read the list again
+      if (result.code === "not_found" || result.code === "item_reserved") {
         onClose();
         onStale();
       }

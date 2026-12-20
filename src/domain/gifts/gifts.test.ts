@@ -3,7 +3,12 @@ import { todayInRome } from "@/lib/dates/plain-date";
 import { NBSP } from "@/lib/money";
 import {
   currentItemOf,
+  displayState,
   eligibleItems,
+  liveReservations,
+  reservationsFor,
+  sortByDisplayState,
+  type GiftReservation,
   receivedFor,
   fundProgress,
   fundText,
@@ -47,6 +52,54 @@ describe("itemState (AC4, BR4)", () => {
     const r = rec({ itemId: i.id, what: null });
     expect(itemState(i, [r])).toBe("received");
     expect(itemState(i, [{ ...r, deletedAt: DEL }])).toBe("promised");
+  });
+});
+
+function resv(o: Partial<GiftReservation> = {}): GiftReservation {
+  seq += 1;
+  return {
+    id: `s${seq}`, itemId: "x", kind: "item", groupId: "g1", guestId: null,
+    createdAt: "2026-06-01T10:00:00Z", label: "Famiglia Prova", active: true, ...o,
+  };
+}
+
+describe("displayState and order (AC8)", () => {
+  it("AC8: received > reserved > promised > to give; received keeps priority over a reservation (BR3)", () => {
+    const i = item();
+    const s = resv({ itemId: i.id });
+    expect(displayState(i, [], [])).toBe("to_give");
+    expect(displayState(i, [], [s])).toBe("reserved");
+    expect(displayState(item({ promised: true, promisedBy: "A" }), [], [])).toBe("promised");
+    expect(displayState(i, [rec({ itemId: i.id, what: null })], [s])).toBe("received");
+    expect(displayState(i, [rec({ itemId: i.id, what: null, deletedAt: DEL })], [s])).toBe("reserved");
+  });
+
+  it("AC8: a choice of another item or on a Quota never makes a row reserved; itemState is unchanged", () => {
+    const i = item();
+    const f = item({ kind: "fund", amountCents: 1000 });
+    expect(displayState(i, [], [resv({ itemId: "other" })])).toBe("to_give");
+    expect(displayState(f, [], [resv({ itemId: f.id, kind: "fund" })])).toBe("to_give");
+    expect(itemState(i, [])).toBe("to_give");
+  });
+
+  it("AC8: sorts Ricevuto, Prenotato, Promesso, Da regalare, ties keep the incoming order", () => {
+    const [a, b, c, d, e] = [
+      item(), item({ promised: true, promisedBy: "A" }), item(), item(), item(),
+    ];
+    const sorted = sortByDisplayState(
+      [a, b, c, d, e],
+      [rec({ itemId: d.id, what: null })],
+      [resv({ itemId: c.id }), resv({ itemId: e.id })],
+    );
+    expect(sorted.map((x) => x.id)).toEqual([d.id, c.id, e.id, b.id, a.id]);
+  });
+
+  it("AC11: choices of deleted items are not counted; reservationsFor picks one item", () => {
+    const live = item();
+    const gone = item({ deletedAt: DEL });
+    const rs = [resv({ itemId: live.id }), resv({ itemId: gone.id }), resv({ itemId: live.id })];
+    expect(liveReservations([live, gone], rs)).toHaveLength(2);
+    expect(reservationsFor(gone, rs)).toHaveLength(1);
   });
 });
 

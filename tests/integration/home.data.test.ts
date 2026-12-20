@@ -544,6 +544,88 @@ describe("Home (T14) on the local stack", () => {
     expect(JSON.stringify(audit.data)).not.toContain("sesamo");
   });
 
+  it("a guest's gift choice (reserve, cancel, Quota) and the couple's switch and 'Togli' never reach 'Novità'; the audit rows exist and hold no name or token (AC13, FEAT-2026-016)", async () => {
+    const other = await createWedding();
+    const second = await addPartnerB(other);
+    const asA = other.founderClient;
+    const loadOther = (nowMs?: number) =>
+      loadHomeData(second.client, second.user.id, { today: TODAY, ...(nowMs ? { nowMs } : {}) });
+    await serviceClient()
+      .from("wedding_partners")
+      .update({ first_name: "Jolanda" })
+      .eq("user_id", second.user.id);
+    await asA
+      .from("wedding_partners")
+      .update({ first_name: "Tito" })
+      .eq("user_id", other.founder.id);
+    await loadOther();
+
+    const task = await asA
+      .from("tasks")
+      .insert({ wedding_id: other.weddingId, title: "Compito di Tito" });
+    expect(task.error).toBeNull();
+    const group = await newGroup(other, "Famiglia Riservata");
+    await newPerson(other, "Ines", group);
+    const link = await newLink(other, { groupId: group });
+    const regalo = await asA
+      .from("gift_items")
+      .insert({ wedding_id: other.weddingId, kind: "item", name: "Frullatore finto" })
+      .select("id")
+      .single();
+    const quota = await asA
+      .from("gift_items")
+      .insert({ wedding_id: other.weddingId, kind: "fund", name: "Viaggio finto" })
+      .select("id")
+      .single();
+    expect(regalo.error).toBeNull();
+    expect(quota.error).toBeNull();
+    expect((await asA.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
+    const choose = (item: string, op: "reserve" | "cancel", kind: "item" | "fund" = "item") =>
+      serviceClient().rpc("rsvp_gift_choose", {
+        p_token_hash: link.hash,
+        p_ip_key: null as never,
+        p_item_id: item,
+        p_op: op,
+        p_kind: kind,
+      });
+    expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
+    expect((await choose(quota.data!.id, "reserve", "fund")).data).toMatchObject({ outcome: "joined" });
+    expect((await choose(regalo.data!.id, "cancel")).data).toMatchObject({ outcome: "cancelled" });
+    expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
+    const mine = await serviceClient()
+      .from("gift_reservations")
+      .select("id")
+      .eq("item_id", regalo.data!.id)
+      .single();
+    expect((await asA.rpc("gift_reservation_remove", { p_id: mine.data!.id })).error).toBeNull();
+    expect((await asA.rpc("gifts_set_visible", { p_visible: false })).error).toBeNull();
+
+    const back = await loadOther(Date.now() + 2 * HOUR);
+    if (!back?.news.ok || back.news.data === null) throw new Error("no news");
+    const shown = JSON.stringify(back.news.data);
+    expect(back.news.data.map((n) => n.text).filter((t) => /Compito/.test(t))).toEqual([
+      "Tito ha aggiunto il compito «Compito di Tito»",
+    ]);
+    // nothing about the choices: no reservation, participation, list switch or recipient name
+    for (const word of ["Famiglia Riservata", "Ines", "prenot", "partecip", "lista", "Frullatore"]) {
+      expect(shown.toLowerCase(), word).not.toContain(word.toLowerCase());
+    }
+    // the audit rows are there, and carry ids only: no name, no token, no hash
+    const audit = await serviceClient()
+      .from("audit_log")
+      .select("table_name,old_data,new_data")
+      .eq("wedding_id", other.weddingId)
+      .in("table_name", ["gift_reservations", "gift_settings"]);
+    expect(new Set((audit.data ?? []).map((r) => r.table_name))).toEqual(
+      new Set(["gift_reservations", "gift_settings"]),
+    );
+    const text = JSON.stringify(audit.data);
+    expect(text).not.toContain("Famiglia Riservata");
+    expect(text).not.toContain("Ines");
+    expect(text).not.toContain(link.token);
+    expect(text).not.toMatch(/token_hash/);
+  });
+
   describe("server action", () => {
     it("dismisses the welcome with the session of the caller, and refuses without one", async () => {
       const second = await createWedding();

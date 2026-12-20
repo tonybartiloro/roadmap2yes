@@ -307,6 +307,49 @@ export async function gatherGifts(
 }
 
 /**
+ * The guests' choices on the gift list and the switch (R-15), read on their OWN so an old schema
+ * without the tables gives `[]` / `false` and never breaks the rest. Paged, ordered by a unique
+ * key. The recipient is only ids (no names). Any other failure is an `ExportLoadError` without cause.
+ */
+export async function gatherGiftReservations(
+  db: Db,
+): Promise<Required<Pick<ExportInput, "giftReservations" | "giftSettings">>> {
+  const missing = (e: { code?: string }): boolean => !!e.code && NOT_MIGRATED_CODES.has(e.code);
+  try {
+    const [rows, settings] = await Promise.all([
+      allRows("prenotazioni dei regali", (from, to) =>
+        db
+          .from("gift_reservations")
+          .select("id, item_id, kind, group_id, guest_id, created_at")
+          .order("id")
+          .range(from, to),
+      ).catch(swallow(missing, [])),
+      // One row per wedding at most (RLS scopes it); no row = on (the list starts visible);
+      // a missing table (old schema) has no list at all, so false.
+      db.from("gift_settings").select("visible").limit(1).maybeSingle(),
+    ]);
+    if (settings.error && !missing(settings.error)) throw settings.error;
+    return {
+      giftReservations: rows.map((r) => ({
+        id: r.id,
+        itemId: r.item_id,
+        type: r.kind === "fund" ? ("participation" as const) : ("reservation" as const),
+        groupId: r.group_id,
+        guestId: r.guest_id,
+        createdAt: r.created_at,
+      })),
+      giftSettings: { visibleToGuests: settings.error ? false : (settings.data?.visible ?? true) },
+    };
+  } catch (error) {
+    throw new ExportLoadError(
+      "prenotazioni dei regali",
+      undefined,
+      error instanceof ExportLoadError ? error.infra : classifyDbError(error),
+    );
+  }
+}
+
+/**
  * The estimated vendor costs (`other_costs`), deleted ones included and marked, read on their OWN
  * (P5) so an old schema without the table gives `[]` and never breaks the rest (P6). Paged, ordered
  * by a unique key; any other failure is an `ExportLoadError` without cause.
@@ -749,6 +792,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
   const guestData = await gatherGuests(db);
   const rsvpData = await gatherRsvp(db);
   const giftsData = await gatherGifts(db);
+  const reservationsData = await gatherGiftReservations(db);
   const otherCostsData = await gatherOtherCosts(db);
   const operatorsData = await gatherOperators(db);
 
@@ -757,6 +801,7 @@ export async function gatherExportInput(db: Db): Promise<ExportInput> {
     ...guestData,
     ...rsvpData,
     ...giftsData,
+    ...reservationsData,
     ...otherCostsData,
     locationEstimate: costs.estimate,
     wedding,

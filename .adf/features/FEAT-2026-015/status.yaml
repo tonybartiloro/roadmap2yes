@@ -3,19 +3,19 @@ id: FEAT-2026-015
 title: "Location: operatori nel totale a prezzo agevolato"
 type: feature
 size: M
-phase: F5
+phase: done
 branch: feature/FEAT-2026-015-operatori
 ticket: ""
 roadmap: R-14
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-19
 gates:
   a_requirements: "approved 2026-12-12 via roadmap R-14"
   b_plan: "approved 2026-12-12 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-12 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-12"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/21"
   brief: ""

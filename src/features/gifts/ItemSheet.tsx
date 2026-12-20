@@ -39,6 +39,8 @@ type Errors = Partial<Record<FormField, string>>;
 
 export const KIND_LOCKED =
   "Non puoi cambiare il tipo: ci sono già regali ricevuti per questa voce.";
+export const KIND_LOCKED_CHOICES =
+  "Il tipo non si cambia: ci sono già delle scelte degli invitati. Toglile prima.";
 const KIND_HELP = "Un regalo è un oggetto; una quota raccoglie denaro, come il viaggio di nozze.";
 
 /** Check the form like the server does (same limits from the domain); the database stays the guard. */
@@ -90,6 +92,7 @@ export function ItemSheet({
   onOpenChange,
   item,
   kindLocked,
+  kindLockReason = KIND_LOCKED,
   partnerName,
   onStale,
   onSaved,
@@ -100,6 +103,8 @@ export function ItemSheet({
   item: GiftItem | null;
   /** The item has live received gifts: the type cannot change. */
   kindLocked: boolean;
+  /** Why it is locked: received gifts (default) or the guests' choices. */
+  kindLockReason?: string;
   partnerName: string;
   onStale: () => void;
   /** After a save, once the sheet is closed: the id (to move the focus to its row), and whether it is new. */
@@ -221,7 +226,7 @@ export function ItemSheet({
     kind === "fund"
       ? "Lascia vuoto se non c'è un obiettivo."
       : "Se non lo sai ancora, lascia vuoto.";
-  const kindMessage = errors.kind ?? (kindLocked ? KIND_LOCKED : undefined);
+  const kindMessage = errors.kind ?? (kindLocked ? kindLockReason : undefined);
 
   return (
     <>

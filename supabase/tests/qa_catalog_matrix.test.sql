@@ -88,6 +88,12 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('other_costs', 'wedding', '{}', '{amount_cents,category_id,child_amount_cents,included,kind,name,quantity,wedding_id}',
     '{amount_cents,category_id,child_amount_cents,deleted_at,included,kind,name,quantity}', false);
+-- FEAT-2026-016 (R-15, ADR-0008; written by QA from the brief and the ADR, not from the migration): the switch of the
+-- gift list and the guests' choices. SELECT-only for the couple (area gifts); every write goes through the RPCs
+-- (gifts_set_visible, rsvp_gift_choose, gift_reservation_remove/restore), so no INSERT/UPDATE/DELETE column grant at all.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('gift_settings', 'wedding', '{}', '{}', '{}', false),
+  ('gift_reservations', 'wedding', '{}', '{}', '{}', false);
 -- FEAT-2026-015: operators of the estimated costs (area budget); column grants, NO delete, only the role is editable.
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('other_cost_operators', 'wedding', '{}', '{other_cost_id,role,wedding_id}', '{deleted_at,role}', false);
@@ -118,6 +124,9 @@ insert into qa_functions (name, klass) values
   ('rsvp_set_deadline', 'user'), ('rsvp_dismiss_date_notice', 'user'),
   ('location_estimate_counts', 'user'),  -- FEAT-2026-006 (counts only, null without guests/read)
   ('location_operator_count', 'user'), ('create_other_cost_with_operators', 'user'),  -- FEAT-2026-015
+  ('gifts_set_visible', 'user'), ('gift_reservations_list', 'user'),  -- FEAT-2026-016 (couple side)
+  ('gift_reservation_remove', 'user'), ('gift_reservation_restore', 'user'),
+  ('rsvp_gift_choose', 'service'),  -- FEAT-2026-016 (public surface: service_role only, never authenticated)
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),
