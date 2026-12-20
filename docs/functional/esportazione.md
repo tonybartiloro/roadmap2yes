@@ -55,7 +55,7 @@ Il file **Regali (CSV)** contiene un regalo ricevuto per riga, senza quelli elim
 Nel JSON completo ogni location sta in `decisionOptions`, e ha:
 
 - `pricePerPerson`: `adultCents`, `childCents` e `infantCents`, in centesimi. `null` vuol dire campo vuoto: per bambini e neonati, vuoto non è zero.
-- `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola", `per_unit` è "a quantità"), `amountCents` (per "a quantità" è il prezzo unitario), `childAmountCents` (`null` vuol dire come gli adulti, o non si applica; per "a quantità" è sempre `null`), `included` (`true` vuol dire che conta nel totale), `quantity` (il numero scritto per "a quantità", intero da 0 a 9999; `null` per gli altri tipi).
+- `costItems`: la lista degli altri costi, come è salvata. Per ogni costo: `name`, `kind` (`per_person` è "a persona", `one_off` è "una volta sola", `per_unit` è "a quantità"), `amountCents` (per "a quantità" è il prezzo unitario), `childAmountCents` (`null` vuol dire come gli adulti, o non si applica; per "a quantità" è sempre `null`), `included` (`true` vuol dire che conta nel totale), `quantity` (il numero scritto per "a quantità", intero da 0 a 9999; `null` per gli altri tipi), `alsoParty` (solo per "a persona": `true` vuol dire che il costo conta anche chi viene solo al party). `alsoParty` c'è solo quando l'interruttore è acceso; quando è spento la chiave non c'è.
 - `partyPricePerPerson`: `adultCents`, `childCents` e `infantCents`, in centesimi, per chi viene solo al party. Stesse regole di `pricePerPerson`: `null` vuol dire campo vuoto.
 - `costCents`: il vecchio "Costo indicativo". Non si aggiorna più: il valore nuovo sta in `costItems`.
 - `operatorPriceCents`: il prezzo operatori a persona, in centesimi. `null` vuol dire campo vuoto: zero è un prezzo vero.
@@ -86,7 +86,7 @@ Il file non contiene i totali, né della location né del complesso: si ricalcol
 
 ## Versione del file
 
-`schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce. Il tipo "a quantità" (`per_unit`) e la chiave `quantity` sono aggiunte: la versione resta 1.
+`schemaVersion` è 1. Quando si aggiungono chiavi la versione resta la stessa, come in questa versione. Quando si tolgono chiavi o ne cambia il significato o la forma, la versione sale di 1. Chi legge il file deve ignorare le chiavi che non conosce. Il tipo "a quantità" (`per_unit`), la chiave `quantity` e la chiave `alsoParty` sono aggiunte: la versione resta 1.
 
 ## Promemoria dell'ultimo export
 
@@ -114,3 +114,4 @@ Su Safari il file si salva dal foglio di condivisione o dai download, come per o
 | 2026-12-09 | FEAT-2026-010 | JSON completo con `seat`, `witness`, `spouse` in `guests` e `shape`, `posX`, `posY`, `spouses`, `seatWitnesses` in `guestTables`; CSV senza i due sposi; `schemaVersion` resta 1 |
 | 2026-12-10 | FEAT-2026-013 | JSON completo con `otherCosts` (costi eliminati marcati con `deletedAt`) e `otherCostId` in `budget.items`; `schemaVersion` resta 1 |
 | 2026-12-12 | FEAT-2026-015 | JSON completo con `operators` (anche gli eliminati, con `deletedAt`) e `operatorPriceCents` in ogni location; `schemaVersion` resta 1 |
+| 2026-12-20 | FEAT-2026-017 | JSON completo con `alsoParty: true` nei costi "a persona" accesi (assente quando spento); CSV invariati; `schemaVersion` resta 1 |

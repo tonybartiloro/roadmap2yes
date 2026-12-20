@@ -40,7 +40,7 @@ Una location scelta si può portare nel Budget come voce. Dalla sua card in Scel
 
 - **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
 - **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
+- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
 
 Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi nel Budget**, che apre la voce. Il Budget non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
 
