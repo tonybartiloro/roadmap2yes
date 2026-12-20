@@ -11,3 +11,4 @@
 - Team: product-owner, architect, developer, reviewer, qa-engineer, technical-writer.
 - F1-F2 (S): brief (product-owner, AC1-AC6, D1, B1, Q1 proposta: nessuna copia) e piano (architect, nessuna obiezione di fattibilità). Coordinatore: copertura AC verificata sul piano; la sezione R-18 di ambienti-e-rilascio conta come storico per AC5. Tappa unica requisiti + piano.
 - Gate A+B 2026-12-20 (S): lo sviluppatore approva requisiti e piano ("Sì, approvo"); Q1 decisa: nessuna copia.
+- F3: T1 b0d936a (migrazione, tipi, pgTAP, contratto; 13 asserzioni rosse prima della migrazione), T2 bb69959 (e2e), review code-1 approvata (3 note), T3 docs 1617dd5, T4 QA qa-1 1e234bb (nessun finding). adf verify --with-e2e pass (contenuto e8e577ff6827): e2e 690 pass. Pronto al rilascio; B1 da controllare in prod prima del merge.

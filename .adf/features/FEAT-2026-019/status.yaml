@@ -3,7 +3,7 @@ id: FEAT-2026-019
 title: "Togliere le colonne di export e import"
 type: change
 size: S
-phase: F3
+phase: F4
 branch: change/FEAT-2026-019-togli-colonne-export-import
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
@@ -21,4 +21,4 @@ links:
   brief: ""
   plan: ""
   docs_functional: ""
-  docs_technical: ""
+  docs_technical: docs/technical/ambienti-e-rilascio.md
