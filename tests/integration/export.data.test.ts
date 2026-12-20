@@ -716,6 +716,33 @@ describe("Esportazione dei costi delle location (FEAT-2026-006 T6) on the local 
       stored.map((s) => ({ ...s, quantity: null })),
     );
   });
+
+  it("carries alsoParty only where it is set, and leaves the CSVs unchanged (AC9)", async () => {
+    const before = await prepareExport(w.founderClient, NOW);
+    if (!before.ok) throw new Error(before.message);
+    expect(before.bundle.json).not.toContain("alsoParty");
+    const withKey = costItems.map((c, i) => (i === 0 ? { ...c, alsoParty: true } : c));
+    const set = await serviceClient()
+      .from("decision_options")
+      .update({ cost_items: withKey, cost_items_writer: 3 })
+      .eq("id", kept);
+    if (set.error) throw new Error(`alsoParty: ${set.error.message}`);
+    const after = await prepareExport(w.founderClient, NOW);
+    if (!after.ok) throw new Error(after.message);
+    const doc = JSON.parse(after.bundle.json) as {
+      schemaVersion: number;
+      decisionOptions: { id: string; costItems: Record<string, unknown>[] }[];
+    };
+    expect(doc.schemaVersion).toBe(1);
+    const items = doc.decisionOptions.find((o) => o.id === kept)!.costItems;
+    expect(items[0]?.alsoParty).toBe(true);
+    expect(items.slice(1).some((c) => "alsoParty" in c)).toBe(false);
+    const other = doc.decisionOptions.find((o) => o.id === gone)!.costItems;
+    expect(other.some((c) => "alsoParty" in c)).toBe(false);
+    for (const k of ["tasksCsv", "budgetCsv", "guestsCsv", "giftsCsv"] as const) {
+      expect(after.bundle[k]).toBe(before.bundle[k]);
+    }
+  });
 });
 
 describe("Esportazione dei regali (FEAT-2026-009 T6) on the local stack", () => {
