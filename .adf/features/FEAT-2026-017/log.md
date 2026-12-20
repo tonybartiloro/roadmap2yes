@@ -15,3 +15,4 @@
 - Correzione dello sviluppatore alla tappa: non un importo separato ma un interruttore sul costo "A persona" della location ("anche chi viene solo al party", stesso importo). Brief riscritto: 12 AC, 6 decisioni proposte; Costi stimati del Budget fuori (seguito possibile).
 - Gate A 2026-12-20 via roadmap R-17: lo sviluppatore conferma D1-D6 ("Sì, confermo"). F2: piano all'architetto.
 - F2: piano (architetto), challenge QA-1..6, PO-20..22, DES-20..25: accettati tranne la parte facoltativa di DES-24 (fuori perimetro). P3 coordinatore: intestazione della riga conta le persone (neonati compresi) in entrambe le parti, parti di prezzo mai neonati. Niente PR separata T0 (proposta al Gate B). Brief AC3/AC5 allineati. Tappa architettura (Gate B).
+- Gate B 2026-12-20: lo sviluppatore approva il piano, senza PR separata (P5: testo neutro dentro R-17). F3 S1: T1 ∥ T2.
