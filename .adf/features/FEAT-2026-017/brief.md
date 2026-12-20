@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "Manca costo per party di confettata ecc ..quindi van modificate le voci di costo indicando un costo anche per chi viene solo al party" (2026-12-20, roadmap R-17, prima di R-16); correzione al Gate A, 2026-12-20: "io intendevo che nei costi della location se seleziono "a persona" ci deve essere la possibilità di indicare se il costo va moltiplicato anche per quelli che vengono al party o se conta solo per gli invitati al ristorante" | — | M | in discussion (D1-D7 proposte, da confermare) |
+| "Manca costo per party di confettata ecc ..quindi van modificate le voci di costo indicando un costo anche per chi viene solo al party" (2026-12-20, roadmap R-17, prima di R-16); correzione al Gate A, 2026-12-20: "io intendevo che nei costi della location se seleziono "a persona" ci deve essere la possibilità di indicare se il costo va moltiplicato anche per quelli che vengono al party o se conta solo per gli invitati al ristorante" | — | M | approved (Gate A via roadmap R-17, 2026-12-20) |
 
 ## Goal
 Oggi un costo "A persona" della location (R-08) conta solo le persone "a tutto" (D4 di R-10): la confettata o l'open bar, che valgono anche per chi viene solo al party, si possono mettere solo nel prezzo party unico della location. Con R-17 ogni costo "A persona" della location ha una scelta sì/no: conta solo chi viene a tutto (come oggi) **oppure anche chi viene solo al party, allo stesso importo**.
@@ -28,9 +28,9 @@ Oggi un costo "A persona" della location (R-08) conta solo le persone "a tutto" 
 |---|---|
 | AC1 | Given il foglio di una location con `decisions/write` e un costo "A persona", then sotto "Importo bambini" c'è l'interruttore "Conta anche chi viene solo al party" (D2), **spento** di default e su ogni costo esistente, con aiuto "Stesso importo, anche per i bambini. Neonati mai."; etichetta visibile, nome accessibile distinto per riga, tastiera, 44 px. Cambiando tipo la scelta si toglie, come l'importo bambini. L'aiuto del tipo "A persona" diventa "Conta chi viene a tutto; con l'interruttore anche chi viene solo al party." |
 | AC2 | Given un costo "A persona" acceso e il numero per le stime, then importo = oggi + adulti solo al party × importo + bambini solo al party × (importo bambini o, se vuoto, importo); neonati mai; spento = come oggi; esatto in centesimi, mai salvato. Vale anche per gli extra "Solo se lo vuoi". |
-| AC3 | Given persone solo al party > 0 e costo acceso, then la riga: "Confettata · 92 persone a tutto + 30 solo al party: 80 adulti × € 5 + 12 bambini × € 3 + 25 adulti party × € 5 + 5 bambini party × € 3 = € 576" ("30 solo al party" = adulti + bambini party, neonati mai nella riga; parti a 0 non mostrate); con 0 a tutto "Confettata · 0 persone a tutto + 30 solo al party: 25 adulti party × € 5 + 5 bambini party × € 3 = € 140"; spento: riga di oggi. La somma delle righe è il totale. |
+| AC3 | Given persone solo al party > 0 e costo acceso, then la riga: "Confettata · 92 persone a tutto + 30 solo al party: 80 adulti × € 5 + 12 bambini × € 3 + 25 adulti party × € 5 + 5 bambini party × € 3 = € 576" ("30 solo al party" conta le persone solo al party, neonati compresi, come "a tutto"; i neonati non hanno mai una parte di prezzo; parti a 0 non mostrate); con 0 a tutto "Confettata · 0 persone a tutto + 30 solo al party: 25 adulti party × € 5 + 5 bambini party × € 3 = € 140"; spento: riga di oggi. La somma delle righe è il totale. |
 | AC4 | Given Scelte, then totale stimato, "Con gli extra a scelta", "Costi a confronto" (totali e ordine) usano AC2; "Costi fissi" e stati invariati: con persone solo al party e prezzo party adulti vuoto resta "Incompleta: manca il prezzo party" (D3); se almeno un costo è acceso il suggerimento dice "Manca il prezzo party. Se è già tutto nei costi, scrivi 0."; l'aiuto del gruppo "Prezzo party a persona" aggiunge una volta sola "I costi a persona che contano anche chi viene solo al party si sommano al prezzo party." |
-| AC5 | Given "Confronta 2" e il riepilogo del dialogo di conflitto, then una sola parentesi: "Confettata € 5 a persona (bambini € 3, anche solo al party)", senza bambini "(anche solo al party)", "(solo se lo vuoi)" in coda come oggi; spento come oggi. Nel dialogo di conflitto la scelta si legge "Conta anche chi viene solo al party: sì/no". |
+| AC5 | Given "Confronta 2" e il riepilogo del dialogo di conflitto, then una sola parentesi: "Confettata € 5 a persona (bambini € 3, anche solo al party)", senza bambini "(anche solo al party)", "(solo se lo vuoi)" in coda come oggi; spento come oggi. Nel dialogo di conflitto la scelta si legge nella stessa parentesi del riepilogo dei costi (primi 3 costi, poi "…", come oggi). |
 | AC6 | Given "Porta nel Budget" della location, then il previsto include la parte solo al party dei costi accesi; "La stima della location è cambiata" scatta quando si accende o spegne la scelta o, con costi accesi, cambia il numero solo al party. In "Costi stimati" il "Totale con ciascuna location" usa la stima nuova; i costi stimati del Budget non cambiano. Nessun costo spento cambia una stima (BR2). |
 | AC7 | Given persone solo al party = 0 o numero non disponibile, then l'interruttore c'è comunque, righe, totali e stati sono quelli di oggi, nessun avviso nuovo; l'app non cambia mai da sola prezzo party né costi. |
 | AC8 | Given due partner, then dialogo di conflitto della location con la scelta (AC5); lo storico della scelta registra i costi come oggi, senza importi. |
@@ -54,16 +54,16 @@ Oggi un costo "A persona" della location (R-08) conta solo le persone "a tutto" 
 - **Test:** prima di cambiare il calcolo, casi fissati da main con persone solo al party e costi spenti (BR2, ARC-4); unit su AC2-AC4 (spento, acceso, importo bambini vuoto, neonati, 0 a tutto, extra); pgTAP su AC10-AC11; e2e interruttore → riga → totale → Confronta 2 → Porta nel Budget → stima cambiata, schema vecchio, axe.
 
 ## Decisions
-Correzione dello sviluppatore al Gate A (2026-12-20): non un importo a parte, ma una scelta sì/no sul costo "A persona" della location, allo stesso importo. Le risposte sotto sono **proposte** da confermare.
+Correzione dello sviluppatore al Gate A (2026-12-20): non un importo a parte, ma una scelta sì/no sul costo "A persona" della location, allo stesso importo. Le risposte sotto, prima proposte, sono state confermate dallo sviluppatore il 2026-12-20 ("Sì, confermo").
 | # | Question | Answer | Date |
 |---|---|---|---|
 | D0 | Importo separato o scelta? | Scelta sì/no, stesso importo (sviluppatore). | 2026-12-20 |
-| D1 | Dove vale | Proposta: solo costi "A persona" della location; "Costi stimati" del Budget fuori, possibile seguito. | 2026-12-20 |
-| D2 | Controllo | Proposta: interruttore "Conta anche chi viene solo al party", spento di default. | 2026-12-20 |
-| D3 | Prezzo party della location | Proposta: si sommano; resta richiesto con persone solo al party ("Se è già tutto nei costi, scrivi 0."); la frase sulla somma una volta sola nel gruppo "Prezzo party a persona"; nessun avviso nuovo, nessuna modifica automatica. | 2026-12-20 |
-| D4 | "Una volta sola" e "A quantità" | Proposta: fuori, non dipendono dal numero. | 2026-12-20 |
-| D5 | Interruttore senza persone solo al party | Proposta: sempre visibile nei costi "A persona"; non cambia nulla finché nessuno viene solo al party. | 2026-12-20 |
-| D6 | Ritorno alla versione precedente | Proposta: accettabile che, finché la nuova versione non torna, le location con costi accesi siano in sola lettura e quei costi nascosti nella vecchia; nessun dato perso. | 2026-12-20 |
+| D1 | Dove vale | **Confermata:** solo costi "A persona" della location; "Costi stimati" del Budget fuori, possibile seguito. | 2026-12-20 |
+| D2 | Controllo | **Confermata:** interruttore "Conta anche chi viene solo al party", spento di default. | 2026-12-20 |
+| D3 | Prezzo party della location | **Confermata:** si sommano; resta richiesto con persone solo al party ("Se è già tutto nei costi, scrivi 0."); la frase sulla somma una volta sola nel gruppo "Prezzo party a persona"; nessun avviso nuovo, nessuna modifica automatica. | 2026-12-20 |
+| D4 | "Una volta sola" e "A quantità" | **Confermata:** fuori, non dipendono dal numero. | 2026-12-20 |
+| D5 | Interruttore senza persone solo al party | **Confermata:** sempre visibile nei costi "A persona"; non cambia nulla finché nessuno viene solo al party. | 2026-12-20 |
+| D6 | Ritorno alla versione precedente | **Confermata:** accettabile che, finché la nuova versione non torna, le location con costi accesi siano in sola lettura e quei costi nascosti nella vecchia; nessun dato perso. | 2026-12-20 |
 
 ## Open questions
 Nessuna oltre alla conferma di D1-D6.
