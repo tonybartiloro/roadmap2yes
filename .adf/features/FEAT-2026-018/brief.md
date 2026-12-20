@@ -20,7 +20,7 @@ L'app diventa più semplice: la coppia non vede più pulsanti, menu, pagine e pr
   - cambiare le funzioni che restano (invitati, gruppi, tavoli, risposte, presenze, coda invii, budget, lista nozze, Home);
   - qualunque copia di sicurezza (D1);
   - cancellare colonne, indici, trigger o dati dal database (D4);
-  - una pagina "non trovata" per tutta l'app (D2);
+  - un redirect da `/altro/esporta` o una pagina "non trovata" per tutta l'app (D2);
   - qualsiasi funzione nuova.
 
 ## Utenti e permessi
@@ -33,7 +33,7 @@ Nessun cambiamento: i due partner perdono le stesse funzioni. Gli invitati (pagi
 | # | Criterio |
 |---|---|
 | AC1 | Dato un partner in Opzioni, quando apre la pagina, allora non c'è la voce "Esportazione". L'ordine delle voci è: Guida, Il tuo accesso, Profili, Impostazioni nozze, Invito al partner, Aspetto, Promemoria email, Info, Esci. |
-| AC2 | Dato un partner che apre `/altro/esporta`, per esempio da un segnalibro, allora un redirect permanente lo porta in Opzioni (`/altro`). |
+| AC2 | `/altro/esporta` non esiste più: la rotta risponde come ogni indirizzo sconosciuto (404); nessun redirect. |
 | AC3 | In Home non c'è più la riga sull'ultimo export, né il promemoria, né il link "Esporta i dati", qualunque sia lo stato salvato. La Home non legge più `last_export_at`, e a 320, 768 e 1280 px non resta uno spazio vuoto in fondo. Il resto della Home non cambia. |
 | AC4 | In Invitati, nel menu Altro non ci sono "Esporta CSV" e "Importa". Le altre voci restano uguali e nello stesso ordine. |
 | AC5 | Con Persone vuota (nessun invitato, oppure solo i due sposi), lo stato vuoto mostra lo stesso titolo, il testo "Aggiungili uno alla volta." e un solo pulsante, "Aggiungi invitato". |
@@ -62,7 +62,7 @@ Nessun cambiamento: i due partner perdono le stesse funzioni. Gli invitati (pagi
 | # | Domanda | Risposta | Data |
 |---|---|---|---|
 | D1 | Teniamo il JSON come copia di sicurezza? | No, si toglie tutto ("non serve copia di sicurezza"). | 2026-12-20 |
-| D2 | (Q1) Cosa succede a `/altro/esporta`? | redirect permanente a `/altro`, con una sola voce in `next.config`. Non si crea una pagina "non trovata" nuova. | 2026-12-20, confermata |
+| D2 | (Q1) Cosa succede a `/altro/esporta`? | niente: la rotta sparisce e risponde come ogni indirizzo sconosciuto. Nessun redirect e nessuna pagina "non trovata" nuova, perché la funzione non è mai stata usata. | 2026-12-20, cambiata al Gate B |
 | D3 | (Q2) Cosa mostra lo stato vuoto di Persone? | solo "Aggiungi invitato", con il testo "Aggiungili uno alla volta." (DES-1). | 2026-12-20, confermata |
 | D4 | (Q3) Cosa cambia nel database? | una sola migrazione con `drop function if exists` sulle 3 firme esatte. Restano colonne, indici, trigger e `private.touch_state`. È un'eccezione, una volta sola, alla regola delle migrazioni additive: il motivo è in B5 e va scritto nel piano. | 2026-12-20, confermata |
 | D5 | (Q4) Eliminati di recente: cosa resta al posto della frase sulle esportazioni? | niente, la frase si toglie senza sostituta. Il campo `after` diventa opzionale (DES-3). | 2026-12-20, confermata |
@@ -74,10 +74,10 @@ Nessun cambiamento: i due partner perdono le stesse funzioni. Gli invitati (pagi
 | ARC-2 | accettata | D4: tenere colonne e `touch_state` è reversibile e costa niente. |
 | ARC-3 | accettata | AC9 (regola più stretta sulla cancellazione definitiva), AC10. |
 | ARC-4 | accettata | Scope In, AC3. |
-| ARC-5 | accettata | Risolta da D2 (redirect). |
+| ARC-5 | accettata | Risolta da D2: al Gate B si accetta la 404 di Next, senza redirect. |
 | ARC-6 | accettata | AC6, AC8. |
 | DES-1 | accettata | D3, AC5. |
-| DES-2 | accettata in parte | Il problema è vero. Scelgo il redirect (opzione B) e non la pagina "non trovata": è meno codice e non lascia vicoli ciechi (D2). `design.md` va allineato. |
+| DES-2 | respinta al Gate B | Al Gate A avevo scelto il redirect (opzione B). Al Gate B lo sviluppatore lo toglie: la funzione non è mai stata usata, quindi la 404 di Next va bene (D2). |
 | DES-3 | accettata | D5, AC6. |
 | DES-4 | accettata | AC3. |
 | DES-5 | accettata | B4. |
