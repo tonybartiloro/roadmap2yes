@@ -1,6 +1,6 @@
 # roadmap2yes
 
-Web app per organizzare e tracciare il nostro matrimonio, passo dopo passo: onboarding, Percorso con le scadenze, scelte (data e location), budget ed esportazione.
+Web app per organizzare e tracciare il nostro matrimonio, passo dopo passo: onboarding, Percorso con le scadenze, scelte (data e location) e budget.
 
 > **Repository pubblico.** Non committare mai dati reali di invitati, segreti, codici d'accesso, email vere o file `.env`. Ogni dato di esempio è finto e usa `@example.test`. Lo controllano `npm run check:test-emails` e gitleaks in CI.
 
@@ -23,7 +23,7 @@ Comandi principali: `npm run lint`, `npm run typecheck`, `npm test`, `npm run te
 
 ## Documentazione
 
-- **Uso dell'app**: [`docs/functional`](docs/functional/README.md). Accesso e codici, onboarding, Percorso, Scelte, Budget, Home, Opzioni, promemoria email, esportazione. Le stesse pagine si leggono dentro l'app, nella voce **Guida**.
+- **Uso dell'app**: [`docs/functional`](docs/functional/README.md). Accesso e codici, onboarding, Percorso, Scelte, Budget, Home, Opzioni, promemoria email. Le stesse pagine si leggono dentro l'app, nella voce **Guida**.
 - **Tecnica**: [`docs/technical`](docs/technical/README.md). [Architettura](docs/technical/architettura.md), [modello dati](docs/technical/modello-dati.md), [sicurezza](docs/technical/sicurezza.md), [email e job](docs/technical/email-e-job.md), [ambienti e rilascio (runbook)](docs/technical/ambienti-e-rilascio.md), [sviluppo locale e test](docs/technical/sviluppo-locale-e-test.md).
 - **Decisioni**: [`docs/adr`](docs/adr/0001-stack-auth-ambienti.md). Stack, accesso con codice e ambienti.
 

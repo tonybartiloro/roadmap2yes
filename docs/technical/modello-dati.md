@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (venti al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
+Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventuno al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
 
 | File | Contenuto |
 |---|---|
@@ -18,6 +18,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261210300000_other_costs.sql` | Costi stimati: tabella `other_costs`, guardia (limite 100, categoria eliminata, `budget/write`), RLS e audit (FEAT-2026-013, R-11) |
 | `20261210400000_other_costs_budget_link.sql` | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11) |
 | `20261220100000_location_costs_also_party.sql` | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17) |
+| `20261220200000_drop_export_import.sql` | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -48,7 +49,7 @@ Stato sugli ambienti remoti: da confermare. Non risulta che la migrazione `core`
 | `memberships` | Chi appartiene a quale spazio | PK `(wedding_id, user_id)` e `unique(wedding_id, partner_slot)`: al massimo due partner |
 | `invitations` | L'invito del partner B | `method` `code` o `email`; `token_hash` solo per `email`, non leggibile; `expires_at`, `revoked_at`, `accepted_at`, `send_count`. Un solo invito in sospeso |
 | `account_events` | Eventi visibili all'altro partner | Solo inserimenti, `forbid_mutation`. Tipi: creazione del partner, codice temporaneo, cambio codice, cambio email, invito revocato. Mai il codice |
-| `user_wedding_state` | Ultimo accesso, accesso precedente, ultimo export, benvenuto chiuso | Serve alle Novità |
+| `user_wedding_state` | Ultimo accesso, accesso precedente, ultimo export, benvenuto chiuso | Serve alle Novità. `last_export_at` non è più scritta (R-18) e resta in tabella, inutilizzata |
 | `audit_log` | Storico generale di tabelle di dominio | Trigger `audit_row`; solo inserimenti |
 | `heartbeats` | Battiti dei job e del keep-alive | `source`, `ran_at`, `details` |
 
@@ -92,7 +93,7 @@ Dati personali di terzi. Le regole sono in [Sicurezza](sicurezza.md#dati-persona
 
 | Tabella | Scopo | Note |
 |---|---|---|
-| `guests` | Una riga per persona | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). `import_batch_id` lega le righe di un'importazione |
+| `guests` | Una riga per persona | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). `import_batch_id` lega le righe di un'importazione tolta con R-18: la colonna resta, non più scritta |
 | `guest_groups` | Famiglie e gruppi, solo etichetta | `name` 1-80. Nessun capofamiglia. Eliminare un gruppo non tocca i suoi membri: il puntatore resta |
 | `guest_tables` | Tavoli facoltativi | `name` 1-60, `capacity` 1-50 o null, `shape` `round`/`rect` (default `round`), `pos_x`/`pos_y` null. Forma e posizione sono riservate a R-06 e non usate dalla UI |
 
@@ -113,8 +114,6 @@ Permessi: area `guests` in `private.role_permissions`, solo per `partner`, con `
 | `create_guest_family(p_name, p_side, p_rows jsonb) → {group_id, guest_ids}` | `SECURITY DEFINER` | Gruppo e persone in una transazione. Una riga errata annulla tutto con `invalid_row` |
 | `guests_bulk(p_ids uuid[], p_op, p_target) → {previous, changed}` | `SECURITY INVOKER` | `assign_group`, `assign_table`, `delete`, `restore`. Vale RLS e grant di colonna. Restituisce i valori precedenti letti sotto lock, solo per le righe cambiate. Al massimo 1000 id per chiamata |
 | `guests_bulk_undo(p_previous jsonb) → {restored}` | `SECURITY INVOKER` | Rimette i valori salvati. Salta gli id spariti, le persone eliminate nel frattempo e le assegnazioni a gruppi o tavoli eliminati. L'ultimo salvataggio vince |
-| `import_guests(p_rows jsonb) → {batch_id, guests, groups}` | `SECURITY DEFINER` | Importazione atomica: gruppi nuovi e persone con lo stesso `import_batch_id`. Il gruppo esistente si riusa per chiave normalizzata calcolata in SQL (`private.guest_group_key`, come `groupKey` del TypeScript). Limiti ricontrollati: 500 righe, payload sopra ~940 KB rifiutato |
-| `undo_guest_import(p_batch_id uuid) → {guests, groups, skipped}` | `SECURITY DEFINER` | Cancella **fisicamente** le persone del lotto ancora intatte (vive, `version = 1`, senza tavolo). Salta chi ha una risposta, un link personale non revocato o è nella fotografia di un link condiviso; `skipped` le conta per il messaggio. Cancella i gruppi creati dal lotto rimasti senza membri. Richiede `guests/delete`. Un lotto di un altro matrimonio non fa nulla |
 
 Nelle `SECURITY DEFINER` il matrimonio viene dall'appartenenza di chi chiama, mai da un parametro, e il permesso si controlla per primo. Gli errori sono `P0001` con codice stabile (`invalid_row`, `too_many_rows`, `payload_too_large`, `group_deleted`, `table_deleted`) e `42501` per i dinieghi. Il messaggio non contiene mai valori.
 
@@ -380,7 +379,7 @@ Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.
 - **`guest_tables.pos_x`, `pos_y`** (numeric, interi): o entrambi valorizzati o entrambi `null`. Un tavolo senza posizione è "Da posizionare". Il check fissa la griglia **48 × 30** (0..47, 0..29): cambiarla richiede una migrazione.
 - **`guests.seat`**: intero da 1 a 999, unico per tavolo tra le persone vive (indice parziale su `table_id, seat`). Ha senso solo con un tavolo.
 - **Versione per colonna.** `private.bump_version_except(cols…)` non alza `version` né `updated_*` quando cambiano solo le colonne elencate. Sostituisce `bump_version` su `guests` (`seat`) e su `guest_tables` (`pos_x`, `pos_y`). Vince l'ultimo spostamento (BR9).
-- **Trigger `guests_a_seat`** (BEFORE INSERT/UPDATE OF `table_id, seat, deleted_at`, DEFINER). Assegna, libera e ripristina il posto su ogni scrittura: insert, massa, famiglia, importazione, ripristino, codice vecchio e cascata della FK. Prende il lock `FOR NO KEY UPDATE` sul tavolo prima di `guests_guard_refs`. Un posto già preso dà `23505`, che l'app mostra come `seat_taken`.
+- **Trigger `guests_a_seat`** (BEFORE INSERT/UPDATE OF `table_id, seat, deleted_at`, DEFINER). Assegna, libera e ripristina il posto su ogni scrittura: insert, massa, famiglia, ripristino, codice vecchio e cascata della FK. Prende il lock `FOR NO KEY UPDATE` sul tavolo prima di `guests_guard_refs`. Un posto già preso dà `23505`, che l'app mostra come `seat_taken`.
 - **Trigger sulla capienza**: abbassando la capienza, i posti oltre il nuovo limite diventano `null` ("Senza posto"), senza alzare la versione.
 - **RPC INVOKER**:
   - `guests_set_seat(p_guest, p_table, p_seat, p_expected)`: scambio o posto scelto, con i tavoli bloccati in ordine di id.
@@ -536,14 +535,14 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `option_reactions`, `notification_preferences` | Solo le proprie righe (`user_id = auth.uid()`) | — |
 | `budget_versions` | Nessuna | Append-only |
 | `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT` | `move_budget_items` per spostare le voci |
-| `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo`, `import_guests`, `undo_guest_import` |
+| `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo` |
 | `gift_items`, `gifts_received` | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write` | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger) |
 | `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
-Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `record_export`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, e le funzioni `job_*`.
+Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, e le funzioni `job_*`.
 
 ## Regole non negoziabili
 
@@ -568,3 +567,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-12-10 | FEAT-2026-013 | Migrazioni `20261210300000_other_costs` (tabella `other_costs`, guardia con limite 100 e categoria eliminata, RLS in area `budget`) e `20261210400000_other_costs_budget_link` (`budget_items.other_cost_id`, indice unico parziale, guardia `budget_item_guard_cost`); additive, nessun `DELETE` |
 | 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007 |
 | 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva |
+| 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export |

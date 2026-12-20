@@ -1,6 +1,6 @@
 # Opzioni
 
-Opzioni (l'icona a ingranaggio) raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria ed esportazione.
+Opzioni (l'icona a ingranaggio) raccoglie la Guida, profili, impostazioni, account, aspetto e promemoria.
 
 Ogni sezione dell'app ha in alto il link **Aiuto**: apre la pagina della Guida di quella sezione. Nelle pagine di Opzioni il link c'è solo dove esiste una pagina della Guida dedicata.
 
@@ -36,10 +36,6 @@ Il tema (uno dei 12) e il modo chiaro, scuro o di sistema. Vedi [Temi e aspetto]
 
 Gli interruttori per le email di promemoria e per il riepilogo del lunedì. Con le email spente la pagina spiega perché gli interruttori non ci sono. Vedi [Promemoria email](promemoria-email.md).
 
-## Esporta
-
-Scarica i tuoi dati: quattro file, JSON e CSV, tra cui **Invitati (CSV)** con tutti gli invitati vivi, anche se in Invitati hai dei filtri attivi. Vedi [Esportazione](esportazione.md).
-
 ## Info
 
 La versione dell'app e quando il servizio ha controllato l'ultima volta che tutto funziona ("Ultimo controllo del servizio: oggi alle 06:12"). Serve a capire se qualcosa si è fermato.
@@ -56,3 +52,4 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-11-25 | FEAT-2026-002 | Nuovo nome della sezione (prima "Altro"), con icona a ingranaggio; file rinominato da `altro.md` |
 | 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista |
 | 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi |
+| 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app |

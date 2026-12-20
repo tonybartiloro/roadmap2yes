@@ -38,7 +38,6 @@ Le scelte le gestisci tu in Lista nozze, dove vedi "Prenotato da" e puoi toglier
 - Nessun avviso va al gruppo quando togli una scelta: diglielo tu.
 - **Nuovo link**, revoca e scadenza non toccano le scelte, e il link nuovo le ritrova.
 - **Elimina definitivamente** un gruppo o una persona cancella le sue scelte.
-- **Annulla importazione** non elimina gruppi o persone che hanno già scelto un regalo o una quota: restano, e il messaggio li conta tra i saltati.
 - Se un invitato sceglie per errore, o il link è finito in mani sbagliate, togli la scelta in Lista nozze. Revocare il link ferma solo le scelte future.
 
 ## Creare e mandare il link
@@ -154,10 +153,8 @@ Quando scegli la data del matrimonio e alcune risposte erano già arrivate prima
 
 - Risposte e preferenze alimentari sono dati di persone che non usano l'app, e le preferenze possono essere dati sulla salute. Per questo sono minime, si danno solo con Sì e non entrano in Novità, nello storico delle modifiche o nei log.
 - Il **riepilogo alimentare** di Invitati è chiuso finché non lo apri e non si ricorda tra una sessione e l'altra. Le note degli invitati non ci entrano.
-- Il CSV degli invitati contiene anche presenze e preferenze alimentari, e il menu dice: "custodiscilo con cura". Vedi [Esportazione](esportazione.md).
 - Chi ha il link vede solo il proprio gruppo o la propria persona, più il nome dei due sposi, la data e il luogo. Se la lista è accesa, vede anche le voci della lista. Non vede gli altri invitati: di chi ha scelto un regalo vede solo "Già preso", mai il nome.
 - La pagina dice: "Le risposte le vedono solo {A} e {B}, servono per organizzare il matrimonio; per farle cancellare scrivi a loro." **Elimina definitivamente** cancella risposte, preferenze e link.
-- L'esportazione include risposte e stato dei link, mai il link stesso: vedi [Esportazione](esportazione.md).
 - Senza permesso di modifica vedi stati e risposte, ma le azioni sui link non ci sono: compare "Serve il permesso di modifica".
 
 ## Non c'è ancora
@@ -176,3 +173,4 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-12-10 | FEAT-2026-012 | Pagina pubblica: "Invito: solo al party" con "Ti aspettano al party." e "Ora e luogo te li dicono gli sposi." per chi è solo al party; le altre persone del link dicono "Invito: tutto" |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |
 | 2026-12-19 | FEAT-2026-016 | Sezione "Lista nozze" sulla pagina dell'invitato (R-15): solo con l'interruttore acceso, dopo le risposte, anche dopo la scadenza e per chi ha risposto No; scelte del destinatario, limite di 5 regali, "Già presi"; "Annulla importazione" non elimina chi ha scelto |
+| 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |

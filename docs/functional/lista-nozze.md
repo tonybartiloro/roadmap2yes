@@ -104,7 +104,7 @@ Il filtro **Da ringraziare (N)** mostra solo i regali senza ringraziamento. Quan
 - **Eliminare un regalo ricevuto** lo toglie subito, con **Annulla** per almeno 8 secondi. Non c'è una conferma.
 - **Annulla** rimette tutto com'era.
 
-Non c'è un modo di eliminare per sempre dall'app. Le voci e i regali eliminati restano nel database, marcati come eliminati, e compaiono nel file JSON dell'esportazione con il segno di eliminazione. Non compaiono nel CSV dei regali ricevuti.
+Non c'è un modo di eliminare per sempre dall'app. Le voci e i regali eliminati restano nel database, marcati come eliminati.
 
 Se mentre modificate una voce o un regalo l'altro partner ha già salvato una modifica, l'app mostra il conflitto con i valori leggibili (per esempio "Promesso da Anna" o "€ 95,50") e non sovrascrive niente in silenzio. Se la voce è stata eliminata nel frattempo, l'app scrive "Questa voce non c'è più" e il modulo resta aperto. Se qualcuno ha già segnato il regalo come ricevuto, l'app scrive "È già segnato come ricevuto".
 
@@ -161,7 +161,7 @@ Una quota mostra "Partecipano: N". Con **Partecipanti (N)** si apre l'elenco dei
 
 ## Chi può fare cosa
 
-- **Voi due** (i partner) potete vedere e modificare tutto: voci, stati, regali ricevuti, ringraziamenti, eliminazioni con Annulla ed esportazione.
+- **Voi due** (i partner) potete vedere e modificare tutto: voci, stati, regali ricevuti, ringraziamenti, eliminazioni con Annulla.
 - Chi ha solo la lettura vede la lista, i ricevuti e il riepilogo, ma non trova i comandi per modificarli. Trovate la nota "Puoi guardare la lista, ma non modificarla."
 - Chi ha solo la lettura vede anche "Prenotato da", "Partecipano" e lo stato dell'interruttore, ma non ha i comandi per togliere una scelta o cambiare l'interruttore.
 - Il nome di chi ha scelto è visibile solo con il permesso su Invitati. Senza, c'è scritto "un invitato".
@@ -178,11 +178,11 @@ La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 - **Non gestisce pagamenti.** Non ci sono IBAN, pagamenti online né raccolte di denaro: le quote registrano quello che arriva, non lo spostano.
 - **Non legge i link.** Non prende il titolo, la foto o il prezzo dal negozio, e non apre il link per crearne un'anteprima.
 - **Non tocca il Budget.** Un regalo ricevuto non cambia il totale del Budget: se volete, aggiornate il totale a mano.
-- **Non ha quantità, foto, ordinamento a mano, importazione da file, né collegamenti dalla Home o dal Percorso.**
+- **Non ha quantità, foto, ordinamento a mano, né collegamenti dalla Home o dal Percorso.**
 
 ## Dati di terzi
 
-Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo sono anche le scelte degli invitati: chi ha prenotato un regalo o partecipa a una quota. Il nome di quel gruppo o di quella persona si vede solo con il permesso su Invitati. Nel registro delle modifiche non ci sono nomi, link o note: il registro dice chi ha fatto cosa e quando. Quando esportate i dati, il file contiene anche questi nomi e questi importi, e le scelte degli invitati come identificativi del gruppo o della persona (i nomi stanno nella parte Invitati dello stesso file): vedi [Esportazione](esportazione.md).
+Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo sono anche le scelte degli invitati: chi ha prenotato un regalo o partecipa a una quota. Il nome di quel gruppo o di quella persona si vede solo con il permesso su Invitati. Nel registro delle modifiche non ci sono nomi, link o note: il registro dice chi ha fatto cosa e quando.
 
 ## Storico delle modifiche
 
@@ -191,3 +191,4 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | 2026-12-08 | FEAT-2026-009 | Prima stesura: nuova pagina Lista nozze, con voci (Regalo e Quota), stati, regali ricevuti, ringraziamenti, riepilogo ed eliminazione con Annulla |
 | 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
 | 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |
+| 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |

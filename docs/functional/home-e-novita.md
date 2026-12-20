@@ -10,7 +10,6 @@ Dall'alto in basso:
 2. **Prossimo passo**: una card principale e al massimo due secondarie. L'ordine è: la decisione bloccante aperta (la data, poi la location), i compiti scaduti, i pagamenti entro 14 giorni, i compiti entro 30 giorni.
 3. **Pagamenti in evidenza** (quelli entro 14 giorni).
 4. **Novità** dall'ultima volta che avete aperto l'app.
-5. **Ultimo export**: quanti giorni fa avete scaricato i dati. Dopo 30 giorni ve lo ricorda.
 
 Per impostazione predefinita la Home mostra le cose vostre e quelle di entrambi. Con "Mostra anche i compiti di {partner}" vedete anche quelli dell'altro.
 
@@ -31,3 +30,4 @@ Alla prima visita del secondo partner, al posto di Novità compare la carta "Cia
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
+| 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18) |
