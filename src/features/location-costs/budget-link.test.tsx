@@ -685,6 +685,99 @@ describe("EstimateChangedHint with the party part (AC15, BR6)", () => {
   });
 });
 
+// FEAT-2026-017 (R-17, AC6, AC8): a cost "A persona" € 5 that also counts the party-only people.
+// Main 90 paying people × € 5 = € 450, party 30 × € 5 = € 150: on top of the € 10.200 above.
+const LIT = cost({
+  id: "conf",
+  name: "Confettata",
+  kind: "per_person",
+  amountCents: 500,
+  alsoParty: true,
+});
+const OFF = { ...LIT, alsoParty: undefined } as PersonCostItem;
+const manualParty = (partyAdults: number): Partial<EstimateContext> => ({
+  setting: {
+    source: "manual",
+    manualAdults: 70,
+    manualChildren: 20,
+    manualInfants: 2,
+    manualPartyAdults: partyAdults,
+    manualPartyChildren: 0,
+    manualPartyInfants: 0,
+    updatedBy: null,
+  },
+});
+
+describe("Porta nel Budget with a cost that also counts the party (R-17, AC6)", () => {
+  it("proposes the total with the party part of the cost, same header", async () => {
+    const user = userEvent.setup();
+    control({ partyPrices: PARTY_PRICES, costItems: [LIT], context: partyCtx() });
+    await user.click(bring());
+    expect(amount()).toBe("Previsto € 10.800 · per 92 persone + 30 solo al party");
+    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
+    expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_080_000 });
+  });
+
+  it("the same cost switched off proposes today's amount (main people only)", async () => {
+    const user = userEvent.setup();
+    control({ partyPrices: PARTY_PRICES, costItems: [OFF], context: partyCtx() });
+    await user.click(bring());
+    expect(amount()).toBe("Previsto € 10.650 · per 92 persone + 30 solo al party");
+  });
+});
+
+describe("EstimateChangedHint with a cost that also counts the party (R-17, AC8, QA-5)", () => {
+  const FREE_PARTY: PerPersonPrices = { adultCents: 0, childCents: null, infantCents: null };
+
+  it("fires when the cost is switched on: the Budget holds the total without it", () => {
+    hint({
+      item: { plannedCents: 1_065_000 },
+      option: { partyPrices: PARTY_PRICES, costItems: [LIT] },
+      context: partyCtx(),
+    });
+    expect(screen.getByText(/La stima della location è cambiata: € 10\.800/)).toBeTruthy();
+  });
+
+  it("fires when it is switched off: the Budget holds the total with it", () => {
+    hint({
+      item: { plannedCents: 1_080_000 },
+      option: { partyPrices: PARTY_PRICES, costItems: [OFF] },
+      context: partyCtx(),
+    });
+    expect(screen.getByText(/La stima della location è cambiata: € 10\.650/)).toBeTruthy();
+  });
+
+  it("stays quiet when the Budget already holds the total with it", () => {
+    hint({
+      item: { plannedCents: 1_080_000 },
+      option: { partyPrices: PARTY_PRICES, costItems: [LIT] },
+      context: partyCtx(),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+
+  it("fires when the party number changes and a cost counts the party", () => {
+    // Held: 30 party adults. Now 40: the cost adds 10 × € 5 more (free party price).
+    hint({
+      item: { plannedCents: 960_000 },
+      option: { partyPrices: FREE_PARTY, costItems: [LIT] },
+      context: partyCtx(manualParty(40)),
+    });
+    expect(screen.getByText(/La stima della location è cambiata: € 9\.650/)).toBeTruthy();
+  });
+
+  it("stays quiet when the party number changes and everything is off (free party price)", () => {
+    // 90 paying × € 100 + 90 × € 5 = € 9.450 whatever the party number is.
+    hint({
+      item: { plannedCents: 945_000 },
+      option: { partyPrices: FREE_PARTY, costItems: [OFF] },
+      context: partyCtx(manualParty(40)),
+    });
+    expect(screen.queryByText(/La stima della location è cambiata/)).toBeNull();
+  });
+});
+
 // FEAT-2026-015: the operators. 90 paying people × € 100 = € 9.000; each counted operator adds the
 // price (€ 35 here), so N = 5 is € 9.175.
 const opsCtx = (operators: number): EstimateContext => ctx({ operatorsReady: true, operators });

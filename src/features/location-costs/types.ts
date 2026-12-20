@@ -37,6 +37,11 @@ export interface EstimateContext {
    */
   readonly partyReady?: boolean;
   /**
+   * `false` only when `location_cost_items_level` is absent (R-17 migration missing): the switch
+   * "Conta anche chi viene solo al party" is hidden and the sheet saves as before. Absent = `false`.
+   */
+  readonly partyCostsReady?: boolean;
+  /**
    * `false` only when the operators migration is missing (`location_operator_count` absent, FEAT-2026-015):
    * operators and their price are hidden and the totals are as before. Absent = `false`.
    */

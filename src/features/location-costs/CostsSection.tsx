@@ -21,6 +21,7 @@ import {
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import {
+  hasAlsoPartyRow,
   lenientCosts,
   newCostRow,
   rowForKind,
@@ -58,6 +59,7 @@ export function CostsSection({
   liveText,
   readOnly,
   partyReady = false,
+  partyCostsReady = false,
   partyPeople = 0,
   operatorsReady = false,
   operators = 0,
@@ -72,6 +74,8 @@ export function CostsSection({
   readOnly?: StoredCosts;
   /** The party columns exist: "Prezzo party a persona" is shown. Below it nothing party appears. */
   partyReady?: boolean;
+  /** The schema knows `alsoParty` (probe): the switch "Conta anche chi viene solo al party" is shown. */
+  partyCostsReady?: boolean;
   /** People who come only to the party in the number the estimates use (AC12, AC17). */
   partyPeople?: number;
   /** The operators migration is there: "Prezzo operatori" is shown. Below it nothing about operators. */
@@ -199,6 +203,9 @@ export function CostsSection({
           <legend className="text-base leading-6 font-semibold">Prezzo party a persona</legend>
           <p id={`${uid}-party-help`} className="text-muted-foreground text-sm">
             0 se il party non costa; vuoto se non lo so.
+            {partyCostsReady
+              ? " I costi a persona che contano anche chi viene solo al party si sommano al prezzo party."
+              : ""}
           </p>
           <MoneyInput
             label="Adulti"
@@ -206,7 +213,12 @@ export function CostsSection({
             value={state.partyAdult ?? ""}
             onValueChange={(text) => setPrice("partyAdult", text)}
             {...(partyPeople > 0 && (state.partyAdult ?? "").trim() === ""
-              ? { hint: "Manca il prezzo party: senza, il totale è incompleto." }
+              ? {
+                  hint:
+                    partyCostsReady && hasAlsoPartyRow(state.rows)
+                      ? "Manca il prezzo party. Se è già tutto nei costi, scrivi 0."
+                      : "Manca il prezzo party: senza, il totale è incompleto.",
+                }
               : {})}
             {...(errors.prices.partyAdult ? { error: errors.prices.partyAdult } : {})}
           />
@@ -283,6 +295,7 @@ export function CostsSection({
                 row={row}
                 index={index}
                 partyReady={partyReady}
+                partyCostsReady={partyCostsReady}
                 errors={droppedIds.includes(row.id) ? {} : (errors.rows[row.id] ?? {})}
                 onChange={(patch) => {
                   if (patch.kind !== undefined && !droppedIds.includes(row.id)) {
@@ -343,6 +356,7 @@ function CostCard({
   row,
   index,
   partyReady,
+  partyCostsReady,
   errors,
   onChange,
   onRemove,
@@ -351,11 +365,13 @@ function CostCard({
   row: CostRowForm;
   index: number;
   partyReady: boolean;
+  partyCostsReady: boolean;
   errors: Partial<Record<RowField, string>>;
   onChange: (patch: Partial<CostRowForm>) => void;
   onRemove: () => void;
 }) {
   const nameId = `${uid}-name-${row.id}`;
+  const alsoPartyId = `${uid}-also-party-${row.id}`;
   const kindErrorId = `${uid}-kind-error-${row.id}`;
   const quantityId = `${uid}-quantity-${row.id}`;
   const quantityDescribedBy =
@@ -478,11 +494,35 @@ function CostCard({
       {row.kind === "per_person" ? (
         <p className="text-muted-foreground text-sm">
           Conta adulti e bambini, non i neonati.
-          {partyReady ? " Conta solo chi viene a tutto." : ""}
+          {partyCostsReady
+            ? " Conta chi viene a tutto; con l'interruttore anche chi viene solo al party."
+            : partyReady
+              ? " Conta solo chi viene a tutto."
+              : ""}
         </p>
       ) : null}
       {row.kind === "per_unit" ? (
         <p className="text-muted-foreground text-sm">Non cambia con il numero di persone.</p>
+      ) : null}
+      {row.kind === "per_person" && partyCostsReady ? (
+        <Label htmlFor={alsoPartyId} className="flex min-h-11 items-center gap-3">
+          <Switch
+            id={alsoPartyId}
+            checked={row.alsoParty}
+            aria-label={`Conta anche chi viene solo al party: ${row.name.trim() === "" ? `costo ${index + 1}` : row.name.trim()}`}
+            aria-describedby={`${alsoPartyId}-help`}
+            onCheckedChange={(alsoParty) => onChange({ alsoParty })}
+          />
+          <span className="flex flex-col">
+            <span>Conta anche chi viene solo al party</span>
+            <span
+              id={`${alsoPartyId}-help`}
+              className="text-muted-foreground text-sm font-normal break-words"
+            >
+              Stesso importo, anche per i bambini. Neonati mai.
+            </span>
+          </span>
+        </Label>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">

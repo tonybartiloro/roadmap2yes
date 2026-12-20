@@ -1151,7 +1151,10 @@ describe("location costs: operators in the estimate and the operator price (FEAT
 
   it("AC14: the history names the field without amounts; a stale save is a conflict with the price", async () => {
     expect(await saveOption({ operatorPriceCents: 4_321 })).toMatchObject({ ok: true });
-    const events = await db().from("decision_events").select("kind, payload").eq("option_id", villa);
+    const events = await db()
+      .from("decision_events")
+      .select("kind, payload")
+      .eq("option_id", villa);
     const text = JSON.stringify(events.data);
     expect(text).toContain("operator_price");
     expect(text).not.toContain("4321");
@@ -1286,7 +1289,11 @@ describe("location costs: operators in the grand total and Porta nel Budget (AC9
   /** The rows of "Totale con ciascuna location", built as the page builds them. */
   async function perLocation() {
     const p = await page();
-    const others = otherCostsTotal(p.costs, p.categories.map((c) => c.id), p.headcount);
+    const others = otherCostsTotal(
+      p.costs,
+      p.categories.map((c) => c.id),
+      p.headcount,
+    );
     const list = p.locations.map((l) => ({
       id: l.id,
       name: l.title,
@@ -1373,5 +1380,189 @@ describe("location costs: operators in the grand total and Porta nel Budget (AC9
     expect(
       await bringToBudget(db(), { optionId: b, description: "Villa B", plannedCents: 720_000 }),
     ).toMatchObject({ ok: true });
+  }, 60_000);
+});
+
+/** A client whose `location_cost_items_level` probe fails with `code` (an old schema, or an outage). */
+function withLevelProbeError(real: Db, code: string): Db {
+  return new Proxy(real, {
+    get(target, prop) {
+      if (prop === "rpc") {
+        return (fn: string, ...rest: unknown[]) =>
+          fn === "location_cost_items_level"
+            ? Promise.resolve({ data: null, error: { message: "x", code } })
+            : (target.rpc as (...a: unknown[]) => unknown).call(target, fn, ...rest);
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Db;
+}
+
+describe("location costs: costs that also count the party-only people (R-17)", () => {
+  let wedding: TestWedding;
+  let villa: string;
+  const db = () => wedding.founderClient as Db;
+  const main100 = { adultCents: 10_000, childCents: null, infantCents: null };
+  const party40 = { adultCents: 4_000, childCents: null, infantCents: null };
+  // Confettata: € 5 a persona, children as adults.
+  const confettata = (alsoParty: boolean) => ({
+    id: "6f1c1f0e-8f5b-4c7e-9a52-0d4c8a1b2c3d",
+    name: "Confettata",
+    kind: "per_person" as const,
+    amountCents: 500,
+    childAmountCents: null,
+    included: true,
+    ...(alsoParty ? { alsoParty: true as const } : {}),
+  });
+
+  async function save(alsoParty: boolean) {
+    const fresh = (await locationDetail(wedding)).options.find((o) => o.id === villa)!;
+    const res = await updateOption(db(), wedding.founder.id, {
+      optionId: villa,
+      version: fresh.version,
+      // The sheet saw the lit cost: level 3 (the guard needs it to turn it off).
+      partyCostsSeen: fresh.costItems.some((i) => "alsoParty" in i),
+      option: {
+        ...place("Villa Party"),
+        pricePerPerson: main100,
+        partyPricePerPerson: party40,
+        costItems: [confettata(alsoParty)],
+      },
+    });
+    if (!res.ok) throw new Error(`save failed: ${res.message}`);
+  }
+
+  async function total() {
+    const { options, context } = await loadLinkedLocations(db(), wedding.weddingId, [villa]);
+    const o = options[0]!;
+    return {
+      est: computeEstimate(o.prices, o.costItems, context!, o.partyPrices, o.operatorPriceCents),
+      option: o,
+    };
+  }
+
+  beforeAll(async () => {
+    wedding = (await setup()).wedding;
+    await seedDefaultCategories(db(), wedding.weddingId);
+    // 70 main + 30 party-only people
+    await setEstimate(db(), {
+      weddingId: wedding.weddingId,
+      source: "manual",
+      manual: manual(70),
+      manualParty: manual(30),
+    });
+    const added = await addOption(db(), {
+      decisionId: (await locationDetail(wedding)).id,
+      option: {
+        ...place("Villa Party"),
+        pricePerPerson: main100,
+        partyPricePerPerson: party40,
+        costItems: [confettata(true)],
+      },
+    });
+    if (!added.ok) throw new Error("addOption failed");
+    villa = added.data.optionId;
+  }, 60_000);
+
+  it("AC11: the probe says ready; only 'function missing' hides the switch, any other error surfaces", async () => {
+    expect(await loadEstimateContext(db(), wedding.weddingId)).toMatchObject({
+      partyCostsReady: true,
+    });
+    for (const code of ["PGRST202", "42883"]) {
+      expect(
+        await loadEstimateContext(withLevelProbeError(db(), code), wedding.weddingId),
+      ).toMatchObject({ partyCostsReady: false, writesReady: true });
+    }
+    for (const code of ["42501", "XX000", "PGRST301"]) {
+      await expect(
+        loadEstimateContext(withLevelProbeError(db(), code), wedding.weddingId),
+      ).rejects.toBeInstanceOf(LocationCostsLoadError);
+    }
+  });
+
+  it("AC2, AC6: the lit cost adds its party part to the estimate 'Porta nel Budget' proposes", async () => {
+    const { est, option } = await total();
+    expect(option.costItems[0]).toMatchObject({ alsoParty: true });
+    // 70 x 100 + 30 x 40 + 5 x 70 + 5 x 30
+    expect(est.total).toBe(700_000n + 120_000n + 35_000n + 15_000n);
+    expect(est.state).toBe("complete");
+  });
+
+  it("AC6: a chosen location is brought with that amount; switching the cost off makes it stale (AC8)", async () => {
+    const decision = await locationDetail(wedding);
+    const chosen = await chooseOption(db(), wedding.founder.id, {
+      decisionId: decision.id,
+      optionId: villa,
+      expectedVersion: decision.version,
+    });
+    if (!chosen.ok) throw new Error(`choose failed: ${chosen.message}`);
+    expect(
+      await bringToBudget(db(), {
+        optionId: villa,
+        description: "Villa Party",
+        plannedCents: 870_000,
+      }),
+    ).toMatchObject({ ok: true });
+    const stateNow = async () => {
+      const { est, option } = await total();
+      const link = (await loadBudgetLinks(db(), wedding.weddingId))[0] ?? null;
+      return linkState(link, { status: option.status, deletedAt: option.deletedAt }, est);
+    };
+    expect(await stateNow()).toBe("linked");
+    await save(false);
+    // 70 x 100 + 30 x 40 + 5 x 70: the party part of the cost is gone
+    expect((await total()).est.total).toBe(855_000n);
+    expect(await stateNow()).toBe("stale");
+    await save(true);
+    expect(await stateNow()).toBe("linked");
+  }, 60_000);
+
+  it("AC4: 'Totale con ciascuna location' counts the lit cost for that candidate only", async () => {
+    const decision = await locationDetail(wedding);
+    const reopened = await reopenDecision(db(), wedding.founder.id, {
+      decisionId: decision.id,
+      reason: "Ripensamento",
+      expectedVersion: decision.version,
+    });
+    expect(reopened.ok).toBe(true);
+    const other = await addOption(db(), {
+      decisionId: decision.id,
+      option: {
+        ...place("Villa Senza"),
+        pricePerPerson: main100,
+        partyPricePerPerson: party40,
+        costItems: [confettata(false)],
+      },
+    });
+    if (!other.ok) throw new Error("addOption failed");
+    const p = await loadCostsPage(db());
+    if (!p.ready) throw new Error("costs not ready");
+    const others = otherCostsTotal(
+      p.costs,
+      p.categories.map((c) => c.id),
+      p.headcount,
+    );
+    const rows = perCandidate(
+      p.locations.map((l) => ({
+        id: l.id,
+        name: l.title,
+        estimate: computeEstimate(
+          l.prices,
+          l.costItems,
+          p.context!,
+          l.partyPrices,
+          l.operatorPriceCents ?? null,
+        ),
+        discarded: false,
+        deleted: false,
+      })),
+      others,
+    );
+    expect(rows.find((r) => r.id === villa)).toMatchObject({ group: "complete", total: 870_000n });
+    expect(rows.find((r) => r.id === other.data.optionId)).toMatchObject({
+      group: "complete",
+      total: 855_000n,
+    });
   }, 60_000);
 });

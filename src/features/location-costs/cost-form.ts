@@ -35,6 +35,8 @@ export interface CostRowForm {
   /** Only for "A quantità": digits as typed. */
   quantity: string;
   included: boolean;
+  /** Only for "A persona": "Conta anche chi viene solo al party" (R-17). Off by default. */
+  alsoParty: boolean;
 }
 
 export interface CostsFormState {
@@ -96,9 +98,14 @@ export function costsToFormState(
       childAmount: centsText(item.childAmountCents),
       quantity: item.kind === "per_unit" ? String(item.quantity) : "",
       included: item.included,
+      alsoParty: item.kind === "per_person" && item.alsoParty === true,
     })),
   };
 }
+
+/** At least one "A persona" row in the sheet counts the people who come only to the party. */
+export const hasAlsoPartyRow = (rows: readonly CostRowForm[]): boolean =>
+  rows.some((row) => row.kind === "per_person" && row.alsoParty);
 
 /**
  * Lowercase uuid v4. `crypto.randomUUID` exists only in secure contexts (https, localhost): on a
@@ -123,14 +130,18 @@ export function newCostRow(): CostRowForm {
     childAmount: "",
     quantity: "",
     included: true,
+    alsoParty: false,
   };
 }
 
-/** Changing "Come si paga" keeps only the fields of the new kind (AC2); amount and name stay. */
+/**
+ * Changing "Come si paga" keeps only the fields of the new kind (AC2); amount and name stay. The
+ * "also party" switch belongs to "A persona" only: it goes off with any change (R-17, AC1).
+ */
 export function rowForKind(kind: CostKind): Partial<CostRowForm> {
-  if (kind === "per_person") return { kind, quantity: "" };
-  if (kind === "per_unit") return { kind, childAmount: "" };
-  return { kind, childAmount: "", quantity: "" };
+  if (kind === "per_person") return { kind, quantity: "", alsoParty: false };
+  if (kind === "per_unit") return { kind, childAmount: "", alsoParty: false };
+  return { kind, childAmount: "", quantity: "", alsoParty: false };
 }
 
 const QUANTITY_EMPTY_ERROR = "Scrivi la quantità, ad esempio 30.";
@@ -222,11 +233,14 @@ export function parseCosts(state: CostsFormState): CostsParse {
     items.push(
       row.kind === "per_unit"
         ? { ...base, kind: "per_unit", childAmountCents: null, quantity: quantity as number }
-        : {
-            ...base,
-            kind: row.kind as "per_person" | "one_off",
-            childAmountCents: child as number | null,
-          },
+        : row.kind === "per_person"
+          ? {
+              ...base,
+              kind: "per_person",
+              childAmountCents: child as number | null,
+              ...(row.alsoParty ? { alsoParty: true as const } : {}),
+            }
+          : { ...base, kind: "one_off", childAmountCents: null },
     );
   }
 
@@ -267,11 +281,16 @@ export function lenientCosts(state: CostsFormState): {
       items.push({ ...base, kind: "per_unit", childAmountCents: null, quantity });
       continue;
     }
-    items.push({
-      ...base,
-      kind: row.kind,
-      childAmountCents: row.kind === "per_person" ? value(row.childAmount) : null,
-    });
+    items.push(
+      row.kind === "per_person"
+        ? {
+            ...base,
+            kind: "per_person",
+            childAmountCents: value(row.childAmount),
+            ...(row.alsoParty ? { alsoParty: true as const } : {}),
+          }
+        : { ...base, kind: "one_off", childAmountCents: null },
+    );
   }
   return {
     prices: {

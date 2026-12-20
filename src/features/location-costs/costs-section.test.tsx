@@ -29,6 +29,8 @@ import {
   parseCosts,
   newCostRow,
   newUuid,
+  costsToFormState,
+  lenientCosts,
   EMPTY_COSTS,
   type CostsFormState,
 } from "./cost-form";
@@ -165,6 +167,7 @@ describe("parseCosts", () => {
           childAmount: "5",
           quantity: "",
           included: true,
+          alsoParty: false,
         },
         {
           id: ID_2,
@@ -174,6 +177,7 @@ describe("parseCosts", () => {
           childAmount: "7",
           quantity: "",
           included: false,
+          alsoParty: false,
         },
       ],
     });
@@ -202,6 +206,7 @@ describe("parseCosts", () => {
           childAmount: "",
           quantity: "",
           included: true,
+          alsoParty: false,
         },
       ],
     });
@@ -226,6 +231,7 @@ describe("parseCosts", () => {
         childAmount: "9",
         quantity,
         included: true,
+        alsoParty: false,
       },
     ],
   });
@@ -785,7 +791,7 @@ describe("OptionFormSheet costs", () => {
   it("cost_items_outdated: alert in the costs section, focused, sheet open, text kept (DES-2)", async () => {
     const user = userEvent.setup();
     const message =
-      "Questa location ha costi «A quantità» che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.";
+      "Questa location ha costi che questa pagina non conosce, quindi non è stata salvata. I costi sono al sicuro: ricarica la pagina e riprova.";
     const updateOption = vi
       .fn()
       .mockResolvedValue({ ok: false, code: "cost_items_outdated", message });
@@ -1244,7 +1250,6 @@ function OpsHarness({
 }
 
 describe("CostsSection operator price (AC1, AC6, AC7)", () => {
-
   it("shows the field after the party price, with its accessible name and help", () => {
     render(<OpsHarness initial={EMPTY_COSTS} partyReady partyPeople={30} />);
     const field = screen.getByRole("textbox", { name: "Prezzo operatori, a persona" });
@@ -1446,5 +1451,346 @@ describe("OptionFormSheet with the operator price", () => {
     expect(text).toContain("Prezzo operatori");
     expect(text).toContain("€ 45");
     expect(text).toContain("€ 35");
+  });
+});
+
+// FEAT-2026-017 (R-17): the switch "Conta anche chi viene solo al party" on the "A persona" costs.
+const COUNTS_PARTY_CONTEXT: EstimateContext = { ...PARTY_CONTEXT, partyCostsReady: true };
+const SWITCH_NAME = /^Conta anche chi viene solo al party/;
+const GROUP_SENTENCE =
+  "I costi a persona che contano anche chi viene solo al party si sommano al prezzo party.";
+const TYPE_HELP_NEW =
+  "Conta adulti e bambini, non i neonati. Conta chi viene a tutto; con l'interruttore anche chi viene solo al party.";
+
+function PartyCostsHarness({
+  initial,
+  partyReady = true,
+  partyCostsReady = true,
+  partyPeople = 30,
+}: {
+  initial: CostsFormState;
+  partyReady?: boolean;
+  partyCostsReady?: boolean;
+  partyPeople?: number;
+}) {
+  const [state, setState] = useState(initial);
+  return (
+    <CostsSection
+      state={state}
+      onChange={setState}
+      errors={{ prices: {}, rows: {} }}
+      partyReady={partyReady}
+      partyCostsReady={partyCostsReady}
+      partyPeople={partyPeople}
+      renderTotal={() => <p>totale</p>}
+      liveText={() => "totale"}
+    />
+  );
+}
+
+const personRows = (...names: string[]): CostsFormState => ({
+  ...EMPTY_COSTS,
+  rows: names.map((name) => ({
+    ...newCostRow(),
+    name,
+    kind: "per_person" as const,
+    amount: "5",
+  })),
+});
+
+describe("CostsSection switch 'Conta anche chi viene solo al party' (R-17, AC1)", () => {
+  it("is off by default, named per row, described by its help, and works from the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<PartyCostsHarness initial={personRows("Confettata", "")} />);
+    const first = screen.getByRole("switch", {
+      name: "Conta anche chi viene solo al party: Confettata",
+    });
+    const second = screen.getByRole("switch", {
+      name: "Conta anche chi viene solo al party: costo 2",
+    });
+    expect(first.getAttribute("aria-checked")).toBe("false");
+    expect(second.getAttribute("aria-checked")).toBe("false");
+    const help = screen.getAllByText("Stesso importo, anche per i bambini. Neonati mai.")[0]!;
+    expect(first.getAttribute("aria-describedby")).toBe(help.id);
+    first.focus();
+    await user.keyboard(" ");
+    expect(first.getAttribute("aria-checked")).toBe("true");
+    expect(second.getAttribute("aria-checked")).toBe("false");
+    await user.keyboard(" ");
+    expect(first.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("sits on its own row above 'Contalo nel totale' and only on 'A persona'", () => {
+    render(
+      <PartyCostsHarness
+        initial={{
+          ...personRows("Confettata"),
+          rows: [
+            ...personRows("Confettata").rows,
+            { ...newCostRow(), name: "Sala", kind: "one_off", amount: "9" },
+            { ...newCostRow(), name: "Navetta", kind: "per_unit", amount: "9", quantity: "2" },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getAllByRole("switch", { name: SWITCH_NAME })).toHaveLength(1);
+    const item = screen.getByRole("listitem", { name: "Costo 1: Confettata" });
+    const switches = within(item).getAllByRole("switch");
+    expect(
+      switches.map((s) => s.getAttribute("aria-label")?.startsWith("Conta anche") ?? false),
+    ).toEqual([true, false]);
+    const all = Array.from(item.querySelectorAll("[role=switch]"));
+    expect(
+      all[0]!.compareDocumentPosition(all[1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("changing the type drops it: back on 'A persona' it is off", async () => {
+    const user = userEvent.setup();
+    render(<PartyCostsHarness initial={personRows("Confettata")} />);
+    await user.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    await user.click(screen.getByRole("radio", { name: "Una volta sola" }));
+    expect(screen.queryByRole("switch", { name: SWITCH_NAME })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "A persona" }));
+    expect(screen.getByRole("switch", { name: SWITCH_NAME }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+  });
+
+  it("is there with 0 party people (PO-21) and absent below partyCostsReady", () => {
+    const { unmount } = render(
+      <PartyCostsHarness initial={personRows("Confettata")} partyPeople={0} />,
+    );
+    expect(screen.getByRole("switch", { name: SWITCH_NAME })).toBeTruthy();
+    unmount();
+    render(<PartyCostsHarness initial={personRows("Confettata")} partyCostsReady={false} />);
+    expect(screen.queryByRole("switch", { name: SWITCH_NAME })).toBeNull();
+  });
+
+  it("the help of the type has three states: new, today's with partyReady only, plain without", () => {
+    const { unmount } = render(<PartyCostsHarness initial={personRows("Confettata")} />);
+    expect(screen.getByText(TYPE_HELP_NEW)).toBeTruthy();
+    unmount();
+    const second = render(
+      <PartyCostsHarness initial={personRows("Confettata")} partyCostsReady={false} />,
+    );
+    expect(
+      screen.getByText("Conta adulti e bambini, non i neonati. Conta solo chi viene a tutto."),
+    ).toBeTruthy();
+    second.unmount();
+    render(
+      <PartyCostsHarness
+        initial={personRows("Confettata")}
+        partyCostsReady={false}
+        partyReady={false}
+      />,
+    );
+    expect(screen.getByText("Conta adulti e bambini, non i neonati.")).toBeTruthy();
+  });
+
+  it("the party group says the costs add up to the party price only with the probe (DES-22)", () => {
+    const { unmount } = render(<PartyCostsHarness initial={EMPTY_COSTS} />);
+    const group = screen.getByRole("group", { name: "Prezzo party a persona" });
+    expect(group.textContent).toContain(
+      `0 se il party non costa; vuoto se non lo so. ${GROUP_SENTENCE}`,
+    );
+    unmount();
+    render(<PartyCostsHarness initial={EMPTY_COSTS} partyCostsReady={false} />);
+    expect(screen.queryByText(new RegExp(GROUP_SENTENCE))).toBeNull();
+  });
+
+  it("'scrivi 0' appears with a lit cost and the empty party price, and goes away live", async () => {
+    const user = userEvent.setup();
+    render(<PartyCostsHarness initial={personRows("Confettata")} />);
+    const plain = "Manca il prezzo party: senza, il totale è incompleto.";
+    const zero = "Manca il prezzo party. Se è già tutto nei costi, scrivi 0.";
+    expect(screen.getByText(plain)).toBeTruthy();
+    await user.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    expect(screen.getByText(zero)).toBeTruthy();
+    expect(screen.queryByText(plain)).toBeNull();
+    await user.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    expect(screen.getByText(plain)).toBeTruthy();
+    await user.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    await user.type(screen.getByRole("textbox", { name: "Prezzo party, adulti" }), "0");
+    expect(screen.queryByText(zero)).toBeNull();
+  });
+});
+
+describe("parseCosts and lenientCosts with the switch (R-17)", () => {
+  const lit = (
+    kind: "per_person" | "one_off" | "per_unit",
+    alsoParty: boolean,
+  ): CostsFormState => ({
+    ...EMPTY_COSTS,
+    rows: [
+      {
+        id: ID_1,
+        name: "Confettata",
+        kind,
+        amount: "5",
+        childAmount: "",
+        quantity: kind === "per_unit" ? "3" : "",
+        included: true,
+        alsoParty,
+      },
+    ],
+  });
+
+  it("a lit 'A persona' cost is stored with alsoParty: true, an off one has no key", () => {
+    const on = parseCosts(lit("per_person", true));
+    const off = parseCosts(lit("per_person", false));
+    expect(on.ok && JSON.stringify(on.items[0])).toBe(
+      `{"id":"${ID_1}","name":"Confettata","kind":"per_person","amountCents":500,"childAmountCents":null,"included":true,"alsoParty":true}`,
+    );
+    expect(off.ok && "alsoParty" in off.items[0]!).toBe(false);
+  });
+
+  it("a stray flag on another kind is never stored", () => {
+    for (const kind of ["one_off", "per_unit"] as const) {
+      const parsed = parseCosts(lit(kind, true));
+      expect(parsed.ok && "alsoParty" in parsed.items[0]!).toBe(false);
+    }
+  });
+
+  it("the live total sees the flag", () => {
+    expect(lenientCosts(lit("per_person", true)).items[0]).toMatchObject({ alsoParty: true });
+    expect(lenientCosts(lit("per_person", false)).items[0]).not.toHaveProperty("alsoParty");
+  });
+
+  it("costsToFormState reads the flag back, off for the others", () => {
+    const state = costsToFormState({ adultCents: null, childCents: null, infantCents: null }, [
+      {
+        id: ID_1,
+        name: "A",
+        kind: "per_person",
+        amountCents: 1,
+        childAmountCents: null,
+        included: true,
+        alsoParty: true,
+      },
+      {
+        id: ID_2,
+        name: "B",
+        kind: "per_person",
+        amountCents: 1,
+        childAmountCents: null,
+        included: true,
+      },
+    ]);
+    expect(state.rows.map((r) => r.alsoParty)).toEqual([true, false]);
+  });
+});
+
+describe("OptionFormSheet with the switch (R-17)", () => {
+  const litItem = {
+    id: ID_1,
+    name: "Confettata",
+    kind: "per_person" as const,
+    amountCents: 500,
+    childAmountCents: 300,
+    included: true,
+    alsoParty: true as const,
+  };
+
+  it("saves the key and the unit/party handshake follows what the sheet saw", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({
+      option: option({ costItems: [{ ...litItem, alsoParty: undefined } as never] }),
+      costContext: COUNTS_PARTY_CONTEXT,
+    });
+    await user.click(screen.getByRole("switch", { name: SWITCH_NAME }));
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.updateOption).mock.calls[0]![0];
+    expect(sent.option.costItems[0]).toMatchObject({ alsoParty: true });
+    // Nothing lit was in the list the sheet started from: no level 3.
+    expect(sent.partyCostsSeen).toBe(false);
+  });
+
+  it("a lit cost in the start list sends partyCostsSeen, and turning it off is sent as such", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({
+      option: option({ costItems: [litItem] }),
+      costContext: COUNTS_PARTY_CONTEXT,
+    });
+    const toggle = screen.getByRole("switch", { name: SWITCH_NAME });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.updateOption).mock.calls[0]![0];
+    expect(sent.partyCostsSeen).toBe(true);
+    expect(sent.option.costItems[0]).not.toHaveProperty("alsoParty");
+  });
+
+  it("an 'A quantità' cost alone does not claim level 3", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({
+      option: option({
+        costItems: [
+          ...option().costItems,
+          {
+            id: "44444444-4444-4444-8444-444444444444",
+            name: "Navetta",
+            kind: "per_unit",
+            amountCents: 4000,
+            childAmountCents: null,
+            quantity: 30,
+            included: true,
+          },
+        ],
+      }),
+      costContext: COUNTS_PARTY_CONTEXT,
+    });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(props.api.updateOption).mock.calls[0]![0];
+    expect(sent).toMatchObject({ unitCostsSeen: true, partyCostsSeen: false });
+  });
+
+  it("below the probe there is no switch and the sheet saves as before", async () => {
+    const user = userEvent.setup();
+    const props = renderSheet({ costContext: PARTY_CONTEXT });
+    expect(screen.queryByRole("switch", { name: SWITCH_NAME })).toBeNull();
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(props.api.updateOption).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(props.api.updateOption).mock.calls[0]![0].partyCostsSeen).toBe(false);
+  });
+
+  it("conflict: the row reads '(bambini € 3, anche solo al party)' and 'Salva comunque' sends partyCostsSeen", async () => {
+    const user = userEvent.setup();
+    const updateOption = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "conflict",
+        message: "conflitto",
+        conflict: {
+          current: {
+            title: "Villa X",
+            pricePerPerson: { adultCents: 9500, childCents: null, infantCents: 0 },
+            costItems: [litItem, { ...litItem, id: ID_2, childAmountCents: null, included: false }],
+            version: 7,
+          },
+          changedByName: "Jolanda",
+          changedAt: new Date().toISOString(),
+        },
+      })
+      .mockResolvedValue({ ok: true, data: { version: 8 } });
+    renderSheet({ api: api({ updateOption }), costContext: COUNTS_PARTY_CONTEXT });
+    await user.type(screen.getAllByLabelText("Nome")[0]!, " 2");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByText("Vedi cosa è cambiato"));
+    const text = (dialog.textContent ?? "").replaceAll(NBSP, " ");
+    expect(text).toContain(
+      "2 costi: Confettata € 5 a persona (bambini € 3, anche solo al party), Confettata € 5 a persona (anche solo al party) (solo se lo vuoi)",
+    );
+    expect(updateOption.mock.calls[0]![0].partyCostsSeen).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: /Salva comunque/ }));
+    await waitFor(() => expect(updateOption).toHaveBeenCalledTimes(2));
+    expect(updateOption.mock.calls[1]![0]).toMatchObject({ version: 7, partyCostsSeen: true });
   });
 });

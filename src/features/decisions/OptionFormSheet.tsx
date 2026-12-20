@@ -80,6 +80,8 @@ export interface OptionFormApi {
     option: OptionInput;
     /** True when the list the sheet started from (or the conflict row) has an "A quantità" cost. */
     unitCostsSeen?: boolean;
+    /** True when the list the sheet started from (or the conflict row) has a cost "also party" (R-17). */
+    partyCostsSeen?: boolean;
   }): Promise<VersionedResult>;
   updateScenario(input: {
     scenarioId: string;
@@ -96,6 +98,7 @@ type Step =
       version: number;
       option: OptionInput;
       unitCostsSeen: boolean;
+      partyCostsSeen: boolean;
     }
   | {
       entity: "scenario";
@@ -153,6 +156,11 @@ const NO_COST_ERRORS: CostsErrors = { prices: {}, rows: {} };
 const hasUnitCost = (items: unknown): boolean =>
   Array.isArray(items) &&
   items.some((item) => (item as { kind?: unknown } | null)?.kind === "per_unit");
+
+/** A cost that counts the party-only people (`alsoParty: true`), in the sheet's list or a raw row. */
+const hasPartyCost = (items: unknown): boolean =>
+  Array.isArray(items) &&
+  items.some((item) => (item as { alsoParty?: unknown } | null)?.alsoParty === true);
 
 function sameScenario(option: OptionView, input: ScenarioInput): boolean {
   const s = option.scenario;
@@ -216,6 +224,8 @@ export function OptionFormSheet({
   const writesReady = costContext?.writesReady ?? true;
   // The party price exists only with the party columns; below it the sheet is as it was.
   const partyReady = writesReady && costContext?.partyReady === true;
+  // The switch "Conta anche chi viene solo al party" needs its own probe (R-17).
+  const partyCostsReady = writesReady && costContext?.partyCostsReady === true;
   const partyPeople = partyReady
     ? headCount(
         resolvePeople(costContext?.setting ?? null, costContext?.counts ?? null, costContext?.band)
@@ -265,6 +275,7 @@ export function OptionFormSheet({
           version: step.version,
           option: step.option,
           unitCostsSeen: step.unitCostsSeen,
+          partyCostsSeen: step.partyCostsSeen,
         })
       : api.updateScenario({
           scenarioId: step.scenarioId,
@@ -397,6 +408,7 @@ export function OptionFormSheet({
         version: option.version,
         option: nextOption,
         unitCostsSeen: hasUnitCost(option.costItems),
+        partyCostsSeen: hasPartyCost(option.costItems),
       });
     }
     if (isDate && option.scenario && scenarioInput && !sameScenario(option, scenarioInput)) {
@@ -654,6 +666,7 @@ export function OptionFormSheet({
                         : costErrors
                     }
                     partyReady={partyReady}
+                    partyCostsReady={partyCostsReady}
                     partyPeople={partyPeople}
                     operatorsReady={operatorsReady}
                     operators={operatorCount}
@@ -767,9 +780,16 @@ export function OptionFormSheet({
             setConflict(null);
             const current = conflict.info.current ?? {};
             const seen = hasUnitCost(current["costItems"]) || hasUnitCost(current["cost_items"]);
+            const partySeen =
+              hasPartyCost(current["costItems"]) || hasPartyCost(current["cost_items"]);
             const forced: Step =
               first.entity === "option"
-                ? { ...first, version: currentVersion, unitCostsSeen: first.unitCostsSeen || seen }
+                ? {
+                    ...first,
+                    version: currentVersion,
+                    unitCostsSeen: first.unitCostsSeen || seen,
+                    partyCostsSeen: first.partyCostsSeen || partySeen,
+                  }
                 : { ...first, version: currentVersion };
             void run([forced, ...rest]);
           }}
