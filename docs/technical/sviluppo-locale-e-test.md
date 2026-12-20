@@ -241,3 +241,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-12 | FEAT-2026-014 | Logo e icone: `npm run gen:icons`, file generati da committare, test di `scripts/icons.test.ts` e `brand` |
 | 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed) |
 | 2026-12-20 | FEAT-2026-018 | Suite di importazione ed esportazione tolte (R-18): `guests_import.test.sql`, `export.data.test.ts`, `csv-import`, `csv-export`, `ExportPanel` e `import.test.tsx`; il resto dei test resta |
+| 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |

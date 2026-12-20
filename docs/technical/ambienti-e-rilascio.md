@@ -183,7 +183,7 @@ Le migrazioni stanno in `supabase/migrations/` e si applicano da GitHub Actions 
 
 Regole:
 
-- **Migrazioni solo additive.** Nessuna colonna rimossa, nessun tipo cambiato, nessuna tabella eliminata in un colpo solo. Un cambio distruttivo richiede un piano separato e revisionato. Unica eccezione: la migrazione `20261220200000_drop_export_import.sql` (R-18) che toglie tre funzioni, vedi [Rilascio R-18](#rilascio-r-18-feat-2026-018).
+- **Migrazioni solo additive.** Nessuna colonna rimossa, nessun tipo cambiato, nessuna tabella eliminata in un colpo solo. Un cambio distruttivo richiede un piano separato e revisionato. Eccezioni una tantum: la migrazione `20261220200000_drop_export_import.sql` (R-18) che toglie tre funzioni, vedi [Rilascio R-18](#rilascio-r-18-feat-2026-018); la migrazione `20261220300000_drop_export_import_columns.sql` (FEAT-2026-019) che toglie tre colonne con i loro indici, vedi [Rilascio FEAT-2026-019](#rilascio-feat-2026-019).
 - **Compatibili con il codice precedente.** Il deploy di Vercel e la migrazione partono in parallelo: per un breve periodo può girare il codice nuovo sullo schema vecchio. Una migrazione che rompe il codice precedente non si fa.
 - **Non esiste un rollback di migrazione.** Si rimedia in avanti, con una nuova migrazione additiva.
 - **Mai `supabase db reset --linked`.** Mai `--include-seed` su un progetto remoto.
@@ -577,6 +577,22 @@ Dopo il deploy:
 
 **Rollback.** Codice: `vercel promote` del deploy precedente, dallo sviluppatore. Con il codice vecchio, l'esportazione funziona senza la data di ultimo export, mentre importazione e annullamento mostrano il loro errore senza scrivere nulla. Per riavere le tre funzioni serve una migrazione nuova che le ricrea con i loro grant; non c'è nessun dato da ripristinare.
 
+### Rilascio FEAT-2026-019
+
+Checklist di FEAT-2026-019, una PR. Ha **una migrazione**, `20261220300000_drop_export_import_columns.sql`: elimina le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro due indici parziali, e toglie il ramo `export` di `private.touch_state` e l'argomento `import_batch_id` dei trigger `guests_guard` e `guest_groups_guard`. È la **seconda eccezione una tantum** alla regola "migrazioni solo additive", decisa dallo sviluppatore (2026-12-20). Nessun codice usa più le colonne, e tutti i loro valori erano vuoti (B1). Nessun flag, nessun servizio nuovo.
+
+- [ ] Prima del merge, lo sviluppatore conta in sola lettura (`begin read only;` … `rollback;`), solo aggregati e con l'ora annotata. Le ultime tre voci devono essere 0, altrimenti ci si ferma. Le query sono nella sezione Release di `plan.md` di FEAT-2026-019.
+- [ ] Il catalogo dà 3 colonne, 2 indici, 1 funzione e 2 trigger con l'argomento prima del merge.
+- [ ] La preview ha lo schema vecchio: lì il codice nuovo non usa le colonne. È atteso.
+
+Dopo il deploy:
+
+1. `migrate` è verde.
+2. Il catalogo dà 0 per tutte e quattro le voci, e i conteggi sono uguali a quelli annotati (le differenze devono spiegarsi con righe create o eliminate dopo l'ora annotata).
+3. Nei log di Vercel nessun errore nuovo; prova dello sviluppatore su Home (Novità come prima) e Invitati.
+
+**Rollback.** Codice: `vercel promote` dallo sviluppatore, **solo verso un deploy R-18 o successivo** (`dpl_FmGoveoaEh2U8qfvVkfkCzHMsg1H` o dopo): i deploy precedenti leggono `last_export_at`. Schema: una migrazione nuova può ridare colonne nullable, indici, argomento dei trigger e ramo di `touch_state`; i valori non tornano, erano tutti vuoti.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -632,3 +648,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
 | 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |
 | 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |
+| 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi |
