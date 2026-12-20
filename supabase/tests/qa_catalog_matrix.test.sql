@@ -124,6 +124,7 @@ insert into qa_functions (name, klass) values
   ('rsvp_set_deadline', 'user'), ('rsvp_dismiss_date_notice', 'user'),
   ('location_estimate_counts', 'user'),  -- FEAT-2026-006 (counts only, null without guests/read)
   ('location_operator_count', 'user'), ('create_other_cost_with_operators', 'user'),  -- FEAT-2026-015
+  ('location_cost_items_level', 'user'),  -- FEAT-2026-017 (the probe: constant 3, INVOKER)
   ('gifts_set_visible', 'user'), ('gift_reservations_list', 'user'),  -- FEAT-2026-016 (couple side)
   ('gift_reservation_remove', 'user'), ('gift_reservation_restore', 'user'),
   ('rsvp_gift_choose', 'service'),  -- FEAT-2026-016 (public surface: service_role only, never authenticated)

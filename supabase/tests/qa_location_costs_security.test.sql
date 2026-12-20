@@ -6,7 +6,7 @@
 -- Every refusal that is part of the contract is checked on the FULL error (sqlstate, message, detail, hint),
 -- so "the same error for everything" is proven by equality, not assumed. All names are FAKE.
 begin;
-select plan(204);
+select plan(215);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -142,6 +142,22 @@ from (values
   ('other', 'select private.convert_cost_cents()')) v (w, s);
 select is(pg_temp.x('partner', 'select public.location_estimate_counts(''{w2}''::uuid)'), 'ERR 42883',
   'the counts RPC takes no argument: a caller cannot name another wedding');
+-- FEAT-2026-017: the probe location_cost_items_level() (constant 3, INVOKER) and the redefined validator
+select is(pg_temp.q(w, 'select public.location_cost_items_level()'), e, w || ': the probe answer')
+from (values ('partner', '3'), ('fam', '3'), ('other', '3'), ('pl0', '3'), ('anon', 'ERR 42501')) v (w, e);
+select is(pg_temp.x('partner', 'select public.location_cost_items_level(''{w2}''::uuid)'), 'ERR 42883', 'the probe takes no argument');
+select is((select (not prosecdef)::text || '/' || proconfig::text || '/' || provolatile::text
+  from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure),
+  'true/{"search_path=pg_catalog, pg_temp"}/i', 'the probe is INVOKER, search_path fixed, immutable');
+select is((select proacl::text ~ '(^\{|,)=' from pg_proc where oid = 'public.location_cost_items_level()'::regprocedure), false,
+  'the probe has no PUBLIC execute entry in its ACL');
+select is((select array[has_function_privilege('anon', 'public.location_cost_items_level()', 'execute')::text,
+  has_function_privilege('authenticated', 'public.location_cost_items_level()', 'execute')::text]),
+  array['false', 'true'], 'the probe: execute for authenticated, not anon');
+select is((select array[prosecdef::text, proconfig::text] from pg_proc where oid = 'private.cost_item_ok(jsonb)'::regprocedure),
+  array['true', '{"search_path=pg_catalog, pg_temp"}'], 'the redefined cost_item_ok keeps DEFINER and its fixed search_path');
+select is((select array[prosecdef::text, proconfig::text] from pg_proc where oid = 'private.options_before_write()'::regprocedure),
+  array['true', '{"search_path=pg_catalog, pg_temp"}'], 'the redefined options_before_write keeps DEFINER and its fixed search_path');
 
 -- B. decision_options: reading prices and costs ----------------------------------------------------------
 select is(pg_temp.q(w, $q$select count(*) from public.decision_options where id = '{oc}' and price_adult_cents = 11100
