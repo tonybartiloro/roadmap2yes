@@ -24,3 +24,5 @@
 - Verifica completa: 2 e2e falliti (R-10 cercava il vecchio aiuto "Conta solo chi viene a tutto."; testo cambiato di proposito dal design di R-17). Allineato il test (una riga), 2/2 pass. Rilancio verifica.
 - Verifica finale pass (contenuto 9eddb3294afe): lint, typecheck, unit, build, e2e 716 pass / 35 skipped / 0 falliti; db:test 4427 pass. F4: documentazione già fatta in T7 (4816fc5, eb8b384). Tappa pronto al rilascio. Seguito: QA-7 Confronta 2 scorre di 20 px a 320 px (preesistente).
 - F5: push e PR (coperti dal Gate B).
+- PR #26 aperta. Gate C 2026-12-20: lo sviluppatore approva il merge su main se la CI è verde ("Si").
+- CI PR #26 rossa (job db): matrice TS senza la sonda (606ecd4) e anon con 200 sulla sonda: `language sql immutable` piegata a costante su uno statement preparato da un utente autenticato, controllo EXECUTE saltato. Fix approvato dal coordinatore e comunicato allo sviluppatore: sonda plpgsql stable (390fca4), guardia pgTAP deterministica che fallisce sulla vecchia definizione (41c1be3). Review "CI fix" approvata. Locale: db:test 4431, test:integration 65/65 file (1532 pass). Altre funzioni sql immutable solo in `private`, non esposte.
