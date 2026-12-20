@@ -12,3 +12,4 @@
 ## F1 — 2026-12-20
 - Brief (product-owner), challenge architetto (ARC-1..8: 1 blocking sul ritorno alla versione precedente, accettato) e designer (DES-1..9, tutti accettati). Risposte nei file di challenge. 13 AC, 7 decisioni proposte D1-D7. Esempio di design.md corretto (€ 586).
 - Tappa requisiti (voce di roadmap: domande con risposte proposte + riassunto del brief in una sola tappa).
+- Correzione dello sviluppatore alla tappa: non un importo separato ma un interruttore sul costo "A persona" della location ("anche chi viene solo al party", stesso importo). Brief riscritto: 12 AC, 6 decisioni proposte; Costi stimati del Budget fuori (seguito possibile).

@@ -57,3 +57,11 @@ Il campo è un `MoneyInput` come gli altri: etichetta visibile, `inputMode` deci
 - DES-9 → accettata: AC1, senza numero leggibile "Vuoto: chi viene solo al party non conta".
 - Q7-Q9 → confluite in D2, D6, D4 del brief.
 - Nota: nell'esempio di `design.md` "80 × € 5 + 12 × € 3 + 30 × € 5" il totale è € 586, non € 670 (AC4).
+
+**Aggiornamento dopo la correzione dello sviluppatore (2026-12-20, D0):** interruttore sì/no sui soli costi della location, stesso importo.
+- DES-1 → resta: una parentesi, "(bambini € 3, anche solo al party)" (AC5).
+- DES-2 → superata: niente campo importo; etichetta "Conta anche chi viene solo al party" (D2).
+- DES-3 → resta: aiuto breve per riga, frase sulla somma una volta sola nel gruppo prezzo party (AC1, AC4).
+- DES-4, DES-9 → non più applicabili: niente campo vuoto; interruttore spento = come oggi, detto nell'aiuto del tipo.
+- DES-5 → superata: i bambini solo al party usano l'importo bambini (BR1); la riga li separa ("5 bambini party × € 3", AC3).
+- DES-6, DES-7, DES-8 → restano (AC4, AC3, AC1).

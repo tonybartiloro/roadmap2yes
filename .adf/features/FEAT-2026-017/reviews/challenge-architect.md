@@ -42,3 +42,10 @@ One additive migration (column + CHECK + grants, `create or replace` of `cost_it
 - ARC-5 (should) → accettata: AC4 e BR1, la parte conta adulti + bambini solo al party, stesso numero in testa e nella parte, neonati mai nella riga.
 - ARC-6 (should) → accettata: AC11.
 - ARC-7, ARC-8 (note) → prese in carico.
+
+**Aggiornamento dopo la correzione dello sviluppatore (2026-12-20, D0):** scelta sì/no sui soli costi della location, niente importo e niente colonna nei Costi stimati.
+- ARC-1 → resta accettata: chiave scritta solo se accesa (assente = spento, altro valore rifiutato), stessa guardia `cost_items_outdated` (AC10-AC11, D6).
+- ARC-2 → non più applicabile: i Costi stimati restano fuori (D1).
+- ARC-3 → ridotta alla sola chiave della location (`cost_item_ok`); nessuna colonna, RPC o select nuova nei Costi stimati.
+- ARC-5 → resta: "30 solo al party" = adulti + bambini party, neonati mai (AC3).
+- ARC-6 → AC9: solo i costi della location, chiave presente solo se accesa.

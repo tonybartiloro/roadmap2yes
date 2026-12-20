@@ -1,5 +1,7 @@
 # FEAT-2026-017 — Design (BOZZA F1, da chiudere in F2)
 
+> **Superata** dalla correzione del 2026-12-20 nel brief (D0): niente "Importo solo al party", ma un interruttore sì/no sul costo "A persona" della location, allo stesso importo. Da rifare in F2 su `brief.md`.
+
 Brief: `brief.md`. Obiezioni: `reviews/challenge-designer.md` (DES-1..9). I testi segnati (Q7/Q8/Q9) dipendono dalle risposte dello sviluppatore.
 
 ## Posizione dei campi
