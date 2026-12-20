@@ -108,3 +108,6 @@
 | 2026-12-20 | Gate B: niente redirect da `/altro/esporta`, nessuna modifica a `next.config.ts`; e2e su 404 da loggati e login da non loggati; rotta tolta dagli elenchi; controllo visivo 2 tolto da `design.md` | la funzione non è mai stata usata (D2 cambiata) | sviluppatore |
 
 ## Outcome
+- **In produzione il 2026-12-20**: PR #27 (squash 74ea29e); CI verde al primo giro. Migrate ok; le 3 funzioni non esistono più; i conteggi in sola lettura prima e dopo il rilascio sono identici (AC8). Deploy dpl_FmGoveoaEh2U8qfvVkfkCzHMsg1H READY, nessun errore runtime.
+- **Modifiche rispetto al piano iniziale**: al Gate B lo sviluppatore ha tolto il redirect di `/altro/esporta` (funzione mai usata): ora l'indirizzo risponde 404.
+- **Seguiti**: le colonne `import_batch_id` e `last_export_at` e il ramo `'export'` di `private.touch_state` restano inutilizzati; si possono togliere in una pulizia futura, che sarebbe irreversibile. Lo stato vuoto di Persone non è stato visto nel browser: è coperto dai test.

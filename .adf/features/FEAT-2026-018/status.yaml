@@ -3,7 +3,7 @@ id: FEAT-2026-018
 title: "Togliere esportazione e importazione"
 type: change
 size: M
-phase: F5
+phase: done
 branch: feature/FEAT-2026-018-togli-export-import
 ticket: ""
 roadmap: R-18
@@ -12,12 +12,12 @@ updated: 2026-12-20
 gates:
   a_requirements: "approved 2026-12-20 via roadmap R-18"
   b_plan: "approved 2026-12-20 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-20 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-20"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/27"
   brief: ""
   plan: ""
   docs_functional: docs/functional/README.md

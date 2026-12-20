@@ -921,15 +921,18 @@ describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC
  * QA T1 (FEAT-2026-018 R-18, AC7): the code of before R-18 on the schema WITHOUT the export and import
  * functions. For the minutes between the migration and a rolled-back deploy, the old client may still call
  * the three dropped functions: each fails with PGRST202 (function not found, the stable "absent" code) and
- * writes nothing. Counts of guests and groups and the `last_export_at` stamp stay the same.
+ * writes nothing. Counts of guests, groups and state rows stay the same.
  */
 describe("the pre-R-18 client on the schema without export and import (AC7)", () => {
   let c: World;
   const state = async () => {
     const count = async (table: "guests" | "guest_groups") =>
       (await c.db.from(table).select("id", { count: "exact", head: true }).eq("wedding_id", c.wedding.weddingId)).count;
-    const stamp = await c.db.from("user_wedding_state").select("last_export_at").eq("wedding_id", c.wedding.weddingId);
-    return { guests: await count("guests"), groups: await count("guest_groups"), stamp: stamp.data };
+    const states = await c.db
+      .from("user_wedding_state")
+      .select("user_id", { count: "exact", head: true })
+      .eq("wedding_id", c.wedding.weddingId);
+    return { guests: await count("guests"), groups: await count("guest_groups"), states: states.count };
   };
 
   beforeAll(async () => {
@@ -955,69 +958,47 @@ describe("the pre-R-18 client on the schema without export and import (AC7)", ()
 });
 
 /**
- * QA T1 (FEAT-2026-018 R-18, AC9): a row that came from the old import (it carries an `import_batch_id`) is an
- * ordinary row. The batch id is the only trace of the import left, and nothing reads it: the person can be
- * edited, deleted, restored, seated, linked, can answer through the link and the group can choose a gift
- * with the link's token. The fixture is written with the secret key (no function creates a batch any more).
+ * FEAT-2026-019 (AC6): the R-18 client (current production code) on the schema WITHOUT the export/import columns.
+ * It reads the 3 state columns Home needs, the state RPCs answer with exactly 3 keys, and a guest and a group can
+ * be edited, deleted and restored as before. (The old AC9 block is gone: the batch id column no longer exists.)
  */
-describe("a row with an import_batch_id is like any other (AC9)", () => {
-  it("edit, delete, restore, table, link, answer and 'Lo regalo io' all work, and the batch id never moves", async () => {
-    const x = await world();
-    const batch = randomUUID();
-    const group = await newGroup(x.wedding, "Famiglia Importata");
-    const inserted = await x.db
-      .from("guests")
-      .insert({
-        wedding_id: x.wedding.weddingId,
-        first_name: "Importata",
-        last_name: "Prova",
-        category: "adult",
-        group_id: group,
-        import_batch_id: batch,
-      })
-      .select("id")
-      .single();
-    expect(inserted.error).toBeNull();
-    const id = inserted.data!.id;
-    const row = async () =>
-      (await x.db.from("guests").select("import_batch_id,last_name,deleted_at,table_id").eq("id", id).single()).data!;
+describe("the R-18 client on the schema without the export and import columns (AC6)", () => {
+  const STATE_COLUMNS = "last_seen_at, previous_seen_at, welcome_dismissed_at";
+  const THREE_KEYS = ["last_seen_at", "previous_seen_at", "welcome_dismissed_at"];
 
-    // edit
-    expect((await x.a.from("guests").update({ last_name: "Modificata" }).eq("id", id)).error).toBeNull();
-    expect((await row()).last_name).toBe("Modificata");
-    // delete (soft) and restore
-    expect((await x.a.from("guests").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error).toBeNull();
-    expect((await row()).deleted_at).not.toBeNull();
-    expect((await x.a.from("guests").update({ deleted_at: null }).eq("id", id)).error).toBeNull();
-    expect((await row()).deleted_at).toBeNull();
-    // table
-    const table = await makeTable(x, "Importati", 4);
-    expect((await x.a.from("guests").update({ table_id: table }).eq("id", id)).error).toBeNull();
-    expect((await row()).table_id).toBe(table);
-    // link and answer through the link
-    const link = await newLink(x.wedding, { groupId: group });
-    expect((await submitRpc(link.hash, [{ id, status: "yes", diet: ["vegan"] }])).data).toMatchObject({ ok: true });
-    const answer = await x.db.from("rsvp_responses").select("status").eq("id", id).single();
-    expect(answer.data).toEqual({ status: "yes" });
-    // "Lo regalo io" with the link's token (PO-1)
-    expect((await x.a.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
-    const gift = await x.a
-      .from("gift_items")
-      .insert({ wedding_id: x.wedding.weddingId, kind: "item", name: "Regalo finto", amount_cents: 5_000 })
-      .select("id")
-      .single();
-    expect(gift.error).toBeNull();
-    const chosen = await x.db.rpc("rsvp_gift_choose", {
-      p_token_hash: link.hash,
-      p_ip_key: null as never,
-      p_item_id: gift.data!.id,
-      p_op: "reserve",
-      p_kind: "item",
-    });
-    expect(chosen.data).toMatchObject({ ok: true, outcome: "reserved" });
-    // the batch id is untouched by all of it, and still not writable by the user
-    expect((await row()).import_batch_id).toBe(batch);
-    expect((await x.a.from("guests").update({ import_batch_id: randomUUID() }).eq("id", id)).error).not.toBeNull();
-    expect((await row()).import_batch_id).toBe(batch);
+  it("reads STATE_COLUMNS, and record_seen / dismiss_welcome answer with the 3 keys", async () => {
+    const x = await world();
+    const seen = await x.a.rpc("record_seen");
+    expect(seen.error).toBeNull();
+    expect(Object.keys(seen.data as object).sort()).toEqual(THREE_KEYS);
+    const dismissed = await x.a.rpc("dismiss_welcome");
+    expect(dismissed.error).toBeNull();
+    expect(Object.keys(dismissed.data as object).sort()).toEqual(THREE_KEYS);
+    const read = await x.a.from("user_wedding_state").select(STATE_COLUMNS).eq("wedding_id", x.wedding.weddingId).single();
+    expect(read.error).toBeNull();
+    expect(Object.keys(read.data!).sort()).toEqual(THREE_KEYS);
+    expect(read.data!.welcome_dismissed_at).not.toBeNull();
+  }, 60_000);
+
+  it("edit, delete and restore of a guest and of a group keep working", async () => {
+    const x = await world();
+    const group = await newGroup(x.wedding, "Famiglia Prova");
+    const person = await newPerson(x.wedding, "Prova", group);
+    const guest = async () => (await x.db.from("guests").select("last_name,deleted_at").eq("id", person).single()).data!;
+    const grp = async () => (await x.db.from("guest_groups").select("name,deleted_at").eq("id", group).single()).data!;
+
+    expect((await x.a.from("guests").update({ last_name: "Modificata" }).eq("id", person)).error).toBeNull();
+    expect((await guest()).last_name).toBe("Modificata");
+    expect((await x.a.from("guests").update({ deleted_at: new Date().toISOString() }).eq("id", person)).error).toBeNull();
+    expect((await guest()).deleted_at).not.toBeNull();
+    expect((await x.a.from("guests").update({ deleted_at: null }).eq("id", person)).error).toBeNull();
+    expect((await guest()).deleted_at).toBeNull();
+
+    expect((await x.a.from("guest_groups").update({ name: "Famiglia Nuova" }).eq("id", group)).error).toBeNull();
+    expect((await grp()).name).toBe("Famiglia Nuova");
+    expect((await x.a.from("guest_groups").update({ deleted_at: new Date().toISOString() }).eq("id", group)).error).toBeNull();
+    expect((await grp()).deleted_at).not.toBeNull();
+    expect((await x.a.from("guest_groups").update({ deleted_at: null }).eq("id", group)).error).toBeNull();
+    expect((await grp()).deleted_at).toBeNull();
   }, 60_000);
 });

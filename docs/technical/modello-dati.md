@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventuno al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
+Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventidue al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
 
 | File | Contenuto |
 |---|---|
@@ -19,6 +19,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261210400000_other_costs_budget_link.sql` | `budget_items.other_cost_id` con indice unico parziale, guardia `budget_item_guard_cost` e check "una sola fonte" (FEAT-2026-013, R-11) |
 | `20261220100000_location_costs_also_party.sql` | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17) |
 | `20261220200000_drop_export_import.sql` | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
+| `20261220300000_drop_export_import_columns.sql` | Tolte le colonne `import_batch_id` (`guests`, `guest_groups`) e `last_export_at` (`user_wedding_state`) con i loro indici; `touch_state` senza il ramo export (FEAT-2026-019): seconda eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -49,7 +50,7 @@ Stato sugli ambienti remoti: da confermare. Non risulta che la migrazione `core`
 | `memberships` | Chi appartiene a quale spazio | PK `(wedding_id, user_id)` e `unique(wedding_id, partner_slot)`: al massimo due partner |
 | `invitations` | L'invito del partner B | `method` `code` o `email`; `token_hash` solo per `email`, non leggibile; `expires_at`, `revoked_at`, `accepted_at`, `send_count`. Un solo invito in sospeso |
 | `account_events` | Eventi visibili all'altro partner | Solo inserimenti, `forbid_mutation`. Tipi: creazione del partner, codice temporaneo, cambio codice, cambio email, invito revocato. Mai il codice |
-| `user_wedding_state` | Ultimo accesso, accesso precedente, ultimo export, benvenuto chiuso | Serve alle Novità. `last_export_at` non è più scritta (R-18) e resta in tabella, inutilizzata |
+| `user_wedding_state` | Ultimo accesso, accesso precedente, benvenuto chiuso | Serve alle Novità |
 | `audit_log` | Storico generale di tabelle di dominio | Trigger `audit_row`; solo inserimenti |
 | `heartbeats` | Battiti dei job e del keep-alive | `source`, `ran_at`, `details` |
 
@@ -93,7 +94,7 @@ Dati personali di terzi. Le regole sono in [Sicurezza](sicurezza.md#dati-persona
 
 | Tabella | Scopo | Note |
 |---|---|---|
-| `guests` | Una riga per persona | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). `import_batch_id` lega le righe di un'importazione tolta con R-18: la colonna resta, non più scritta |
+| `guests` | Una riga per persona | `first_name` 1-80 non vuoto dopo il trim, `last_name` fino a 80, `category` `adult`/`child`/`infant` (default `adult`, `check` estendibile), `side` `A`/`B`/`both`/null, `phone` con regex `^[0-9+()./ -]{6,20}$`, `email` citext, `notes` fino a 500. `group_id` e `table_id` sono FK composte con `on delete set null` (PG ≥ 15). |
 | `guest_groups` | Famiglie e gruppi, solo etichetta | `name` 1-80. Nessun capofamiglia. Eliminare un gruppo non tocca i suoi membri: il puntatore resta |
 | `guest_tables` | Tavoli facoltativi | `name` 1-60, `capacity` 1-50 o null, `shape` `round`/`rect` (default `round`), `pos_x`/`pos_y` null. Forma e posizione sono riservate a R-06 e non usate dalla UI |
 
@@ -568,3 +569,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-12-12 | FEAT-2026-015 | Migrazione `20261212100000_operators` (tabella `other_cost_operators` in area `budget`, guardia con `supplier_deleted` e limite 99, `location_operator_count()`, RPC `create_other_cost_with_operators`, colonna `decision_options.operator_price_cents`); additiva, nessun `DELETE`; ADR-0007 |
 | 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva |
 | 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export |
+| 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |

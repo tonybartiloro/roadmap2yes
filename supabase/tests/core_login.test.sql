@@ -1,7 +1,7 @@
 -- T2: login limiter (AC54, R23), Auth lookup, heartbeat and per-user state RPCs.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(30);
+select plan(32);
 
 select * from tests.make_wedding('l1') \gset w1_
 select tests.make_user('l.someone@example.test') as someone \gset
@@ -78,7 +78,12 @@ select is(public.record_seen() ->> 'previous_seen_at', null, 'first visit: previ
 select isnt(public.record_seen() ->> 'previous_seen_at', null, 'second visit moves last_seen_at into previous_seen_at');
 select isnt(public.dismiss_welcome() ->> 'welcome_dismissed_at', null, 'dismiss_welcome');
 select is((select count(*)::int from public.user_wedding_state), 1, 'own state row readable');
-select throws_ok($$update public.user_wedding_state set last_export_at = null$$, '42501', null, 'state not directly writable');
+select throws_ok($$update public.user_wedding_state set welcome_dismissed_at = null$$, '42501', null, 'state not directly writable');
+-- FEAT-2026-019 (AC3): the state RPCs answer with exactly 3 keys (last_export_at is gone).
+select is((select array_agg(k order by k) from jsonb_object_keys(public.record_seen()) k),
+  array['last_seen_at', 'previous_seen_at', 'welcome_dismissed_at']::text[], 'record_seen returns exactly the 3 state keys');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.dismiss_welcome()) k),
+  array['last_seen_at', 'previous_seen_at', 'welcome_dismissed_at']::text[], 'dismiss_welcome returns exactly the 3 state keys');
 
 select * from finish();
 rollback;
