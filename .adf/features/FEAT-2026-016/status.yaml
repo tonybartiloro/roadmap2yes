@@ -3,7 +3,7 @@ id: FEAT-2026-016
 title: "Lista nozze sulla pagina degli invitati (Lo regalo io)"
 type: feature
 size: L
-phase: F5
+phase: done
 branch: feature/FEAT-2026-016-lista-nozze-invitati
 ticket: ""
 roadmap: R-15
@@ -12,12 +12,12 @@ updated: 2026-12-20
 gates:
   a_requirements: "approved 2026-12-19 via roadmap R-15"
   b_plan: "approved 2026-12-19 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-20 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-20"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/25"
   brief: ""
   plan: ""
   docs_functional: docs/functional/lista-nozze.md

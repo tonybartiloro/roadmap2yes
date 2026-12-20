@@ -188,3 +188,6 @@ Contratti (tutte `search_path = pg_catalog, pg_temp`; errori di business `P0001`
 | 2026-12-20 | Interruttore **acceso** all'inizio: nessuna riga in `gift_settings` = lista visibile (default `true`, `coalesce(..., true)` nelle funzioni pubbliche, vista coppia ed esportazione allineate). Niente più rilascio "al buio"; spegnere e riaccendere (con conferma) restano uguali | l'app non è ancora distribuita agli invitati: non serve partire spenti | sviluppatore, 2026-12-20 |
 
 ## Outcome
+- **In produzione il 2026-12-20**: PR #25, squash 7cad1eb. CI della PR verde (checks, db, e2e-mobile, secrets). Migrate prod ok (db push 34s, ultima migrazione 20261219100000). Deploy Vercel dpl_9VCZHTAmZKjxeyeqtfWaN4pYRfxP READY.
+- **Modifiche rispetto al piano**: `p_kind` in `rsvp_gift_choose` (pagina vecchia → `gone`, mai una Quota in silenzio). Interruttore acceso di default (decisione dello sviluppatore, 2026-12-20): niente rilascio al buio.
+- **Limiti noti e seguiti**: residuo del link inoltrato, Quote comprese (ADR-0008). Nome fino a 80 caratteri contro i 100 del design. Anteprima "Come la vede un invitato" rimandata. Prova manuale su Safari iOS e nel browser di WhatsApp a carico dello sviluppatore.
