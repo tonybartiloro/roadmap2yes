@@ -52,6 +52,9 @@ export interface People {
   readonly infants: number;
 }
 
+/** Everyone in a group, infants included. */
+export const sizeOf = (p: People): number => p.adults + p.children + p.infants;
+
 /**
  * The numbers behind an estimate (FEAT-2026-012): `main` = people who come to everything,
  * `party` = people who come only to the party. Spouses are always `main`.

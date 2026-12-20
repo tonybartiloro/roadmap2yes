@@ -1,6 +1,13 @@
 import { formatEuroNb, formatEuroBig, groupThousands } from "@/lib/money";
 import type { Estimate, Line, LinePart } from "./estimate";
-import type { CostItem, EstimateSource, Headcount, People, PerPersonPrices } from "./types";
+import {
+  sizeOf,
+  type CostItem,
+  type EstimateSource,
+  type Headcount,
+  type People,
+  type PerPersonPrices,
+} from "./types";
 
 const plural = (n: number, one: string, many: string): string =>
   `${groupThousands(String(n))} ${n === 1 ? one : many}`;
@@ -26,7 +33,8 @@ const PART_WORDS: Record<
 export const unitsText = (quantity: number, unitCents: number): string =>
   `${groupThousands(String(quantity))} × ${formatEuroNb(unitCents)}`;
 
-const partText = (p: LinePart): string => {
+/** `inCost`: a part of a cost row says "25 adulti party × € 5"; "Party" rows keep "30 adulti × € 40". */
+const partText = (p: LinePart, inCost = false): string => {
   if (p.who === "units") return unitsText(p.count, p.unitCents);
   // Operators: "5 × € 35", or "5 × gratis" at € 0.
   if (p.who === "operators") {
@@ -35,7 +43,8 @@ const partText = (p: LinePart): string => {
   // A party infant row exists even with no price: "2 neonati × gratis".
   const unit =
     p.who === "party_infants" && p.unitCents === 0 ? "gratis" : formatEuroNb(p.unitCents);
-  return `${plural(p.count, ...PART_WORDS[p.who])} × ${unit}`;
+  const party = inCost && (p.who === "party_adults" || p.who === "party_children") ? " party" : "";
+  return `${plural(p.count, ...PART_WORDS[p.who])}${party} × ${unit}`;
 };
 
 const isHeadcount = (p: People | Headcount): p is Headcount => "main" in p;
@@ -96,8 +105,6 @@ const countsText = (p: People): string =>
     plural(p.infants, ...WHO.infants),
   ].join(", ");
 
-const sizeOf = (p: People): number => p.adults + p.children + p.infants;
-
 /**
  * "80 adulti, 10 bambini, 2 neonati"; with a `Headcount` that has party people:
  * "80 adulti, 10 bambini, 2 neonati + 30 adulti, 0 bambini, 0 neonati solo al party".
@@ -141,11 +148,7 @@ export const compositionText = (p: People | Headcount, source: EstimateSource): 
 export function lineText(line: Line): string {
   const total = formatEuroBig(line.cents);
   // In a cost row the party parts say "25 adulti party × € 5"; the "Party" rows keep their own form.
-  const text = (p: LinePart) =>
-    line.kind === "per_person" && (p.who === "party_adults" || p.who === "party_children")
-      ? partText(p).replace(" × ", " party × ")
-      : partText(p);
-  const calc = `${line.parts.map(text).join(" + ")} = ${total}`;
+  const calc = `${line.parts.map((p) => partText(p, line.kind === "per_person")).join(" + ")} = ${total}`;
   if (line.kind === "price") return calc;
   if (line.kind === "party") return `Party · ${calc}`;
   if (line.kind === "operators") return `Operatori · ${calc}`;

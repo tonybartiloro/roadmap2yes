@@ -1,5 +1,6 @@
 import {
   NO_OPERATORS,
+  sizeOf,
   type CostItem,
   type Headcount,
   type OperatorsInput,
@@ -139,8 +140,6 @@ function priceLines(prices: PerPersonPrices, people: People): Line[] {
   }));
 }
 
-const sizeOf = (p: People): number => p.adults + p.children + p.infants;
-
 /**
  * One cost as a row. `main` = people at everything, `party` = people only at the party. A
  * per-person cost with `alsoParty` on also charges party adults and children (never infants, D6).
@@ -226,7 +225,7 @@ export function estimate(
   if (headcount === null) return { ...NONE, state: "unavailable", missing: null };
   const { main, party } = headcount;
   const mainCount = main.adults + main.children + main.infants;
-  const partyCount = party.adults + party.children + party.infants;
+  const partyPeople = sizeOf(party);
 
   const itemLines = items.map((item) => ({ item, line: itemLine(item, main, party) }));
   const lines = [
@@ -238,12 +237,12 @@ export function estimate(
   const excluded = itemLines.filter((x) => !x.item.included).map((x) => x.line);
   const total = sum(lines);
   const lacksMain = mainCount > 0 && prices.adultCents === null;
-  const lacksParty = partyCount > 0 && partyPrices.adultCents === null;
+  const lacksParty = partyPeople > 0 && partyPrices.adultCents === null;
   const missing: Estimate["missing"] =
     lacksMain && lacksParty ? "both" : lacksMain ? "main" : lacksParty ? "party" : null;
   const missingOperators = operators.count > 0 && operators.priceCents === null;
   const state: EstimateState =
-    mainCount + partyCount === 0
+    mainCount + partyPeople === 0
       ? "no_people"
       : missing !== null || missingOperators
         ? "incomplete"
