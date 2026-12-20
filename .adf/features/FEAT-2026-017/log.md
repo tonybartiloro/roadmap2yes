@@ -16,3 +16,5 @@
 - Gate A 2026-12-20 via roadmap R-17: lo sviluppatore conferma D1-D6 ("Sì, confermo"). F2: piano all'architetto.
 - F2: piano (architetto), challenge QA-1..6, PO-20..22, DES-20..25: accettati tranne la parte facoltativa di DES-24 (fuori perimetro). P3 coordinatore: intestazione della riga conta le persone (neonati compresi) in entrambe le parti, parti di prezzo mai neonati. Niente PR separata T0 (proposta al Gate B). Brief AC3/AC5 allineati. Tappa architettura (Gate B).
 - Gate B 2026-12-20: lo sviluppatore approva il piano, senza PR separata (P5: testo neutro dentro R-17). F3 S1: T1 ∥ T2.
+- S1: T1 403d700 (dorato con persone solo al party), T2 5b7f714 + 27590c8 (migrazione, pgTAP, allowlist di core_schema: estensione dei file approvata dal coordinatore), T3 b5a04cf (itemLine con party, testi, nuovo codice `also_party`). db:test 4427 pass; src/domain 722 pass. Avvio review S1 (codice + attenzione sicurezza sulla migrazione).
+- Review S1 code-1 approvata (0 blocking/should), nit REV-1..3 sistemati in 1c8f552; domanda: neonati soli al party senza "+ M" nell'intestazione = voluto (design.md).
