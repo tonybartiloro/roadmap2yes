@@ -218,7 +218,7 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 3. Ricaricate l'app: se risponde, l'heartbeat successivo riporta il controllo al verde.
 4. Verificate il controllo settimanale o lanciate `keepalive.yml` a mano.
 
-**Da verificare:** una nota di architettura segnala che un progetto gratuito fermo da più di 90 giorni potrebbe non essere più ripristinabile dal pannello. Dal rilascio R-18 l'app non esporta più i dati, quindi questo controllo non ha più uno strumento nell'app. Da decidere: To be confirmed (come conservare una copia dei dati fuori dall'app).
+**Da verificare:** una nota di architettura segnala che un progetto gratuito fermo da più di 90 giorni potrebbe non essere più ripristinabile dal pannello. Dal rilascio R-18 l'app non esporta più i dati, quindi questo controllo non ha più uno strumento nell'app. Lo sviluppatore ha deciso di non tenere una copia dei dati fuori dall'app (FEAT-2026-018, D1, 2026-12-20): il rischio resta e si evita usando il progetto almeno una volta ogni 90 giorni.
 
 ## Reimpostare un codice dimenticato dal pannello
 
@@ -581,7 +581,7 @@ Dopo il deploy:
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
 - **Email**: rimuovere `EMAIL_TRANSPORT` e rifare il deploy spegne tutte le email.
-- **Dati**: dal rilascio R-18 non c'è più un export dell'app da chiedere prima di un cambio rischioso. Da decidere: To be confirmed. Il piano gratuito non offre backup scaricabili.
+- **Dati**: dal rilascio R-18 non c'è più un export dell'app da chiedere prima di un cambio rischioso. Lo sviluppatore ha deciso di non tenere una copia (FEAT-2026-018, D1, 2026-12-20): prima di un cambio rischioso si controlla che la migrazione non tocchi dati. Il piano gratuito non offre backup scaricabili.
 - **Migrazione sbagliata**: si corregge con una migrazione additiva nuova. Non si cancella quella vecchia.
 
 ## Rotazione dei segreti
