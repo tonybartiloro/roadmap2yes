@@ -1,7 +1,7 @@
 /**
  * QA T6 (FEAT-2026-005 PR1, projects `mobile` 360 px and `desktop` 1280 px, plus a 320 px block): the
- * couple's RSVP tools in Invitati: the Presenze card, the "Risposte" filters, the dietary summary, the
- * CSV and its reimport, and the "Invia i link" queue. The numbers and the rules are proved by unit and
+ * couple's RSVP tools in Invitati: the Presenze card, the "Risposte" filters, the dietary summary
+ * and the "Invia i link" queue. The numbers and the rules are proved by unit and
  * component tests; here only what needs a real browser, a real database and the real server actions.
  * Answers come from `seed.ts` (the secret-key RPC, as the public page would save them). Invented data.
  *
@@ -11,8 +11,6 @@
  *         unchanged under other filters, "No 0" is text
  *  - AC3  "Risposte" section of the filters: Presenza, preferences, Link; chips; "Mostra N"
  *  - AC8  dietary summary: closed, never remembered, nested names, the note in full, "Mostra nell'elenco"
- *  - AC12 CSV: description, 10 columns, no network request carries a note, reimport ignores the two
- *         columns and leaves `rsvp_responses` as it was (also without a header)
  *  - AC13 queue: step 1, copy / WhatsApp / Condividi mark and move on, Salta / Ricomincia, singular,
  *         Annulla, the "Appena segnato" strip survives a refresh but not a reload, focus
  * Not here: the read-only user (only the partner role holds `guests` permissions, so no member can read

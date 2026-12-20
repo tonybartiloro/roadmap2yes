@@ -425,7 +425,7 @@ test("12 themes x light/dark: a toast with an action is readable and clears the 
       await page.waitForLoadState("networkidle");
       // delete the person: the sheet closes and the toast with its "Annulla" button appears
       // (R-18: the import toast, the only one with a description, is gone)
-      await page.getByTestId("guest-row").first().click();
+      await page.getByTestId("guest-row").filter({ hasText: "Prova Esempio" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Elimina", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const toast = page.locator("li[data-sonner-toast]").first();
