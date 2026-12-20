@@ -51,3 +51,6 @@
 - S4 chiuso: code-4 approvato al round 2 (REV-30..37), security-2 S4 (p_kind) approvato senza rilievi. Ritocchi c94cb0d, 1aced04. Avvio integrazione: `adf verify --with-e2e`, poi QA piano completo una volta (12 temi) e controllo visivo del designer.
 - Integrazione: `adf verify --with-e2e` pass (702 e2e). QA qa-2 (8774938): 12 temi axe, progetti time/degraded/email-off 46, db:test 4367, integrazione 1509, nessun errore; nota QA-10 (db:reset prima di db:test dopo e2e). Designer design-1 round 1-4: DES-30/31/32/36 chiusi (94a6c35, f1d83c2, 49cf931): esito in un riquadro sospeso dopo il titolo, 0 px di spostamento, la riga scelta mai coperta. Review fix (e370d1f) approvata; REV-40..43 2791100, REV-41 f046045. Avvio verifica finale.
 - Verifica finale pass (contenuto 503e7d170ada; e2e 710 pass, 35 skipped, 0 falliti). F4: documentazione già aggiornata in T9 (2feb061, 91e07eb, b9638a1; ADR 2031ccc, 54b2122). Tappa pronto al rilascio.
+
+## F4 → modifica — 2026-12-20
+- Tappa pronto al rilascio: lo sviluppatore vuole l'interruttore **acceso** all'inizio (app non ancora distribuita agli invitati) e il via a push e PR. Nessuna riga = lista visibile; brief AC1/D4 e change log del piano aggiornati. Avvio developer (migrazione in place, vista coppia, export, test, docs), poi review e `adf verify --with-e2e`.
