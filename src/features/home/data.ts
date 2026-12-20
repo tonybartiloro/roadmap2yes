@@ -7,7 +7,6 @@ import {
   type Payment,
   type PaymentKind,
 } from "@/domain/budget";
-import { lastExport } from "@/domain/export";
 import { countdown, type OpenDecision, type PendingPayment } from "@/domain/home";
 import {
   buildNews,
@@ -83,7 +82,7 @@ async function section<T>(load: () => Promise<T>): Promise<Section<T>> {
 const NEWS_LIMIT = 5;
 const PAYMENT_WINDOW_DAYS = 14;
 const PAYMENT_LIMIT = 5;
-const STATE_COLUMNS = "last_seen_at, previous_seen_at, last_export_at, welcome_dismissed_at";
+const STATE_COLUMNS = "last_seen_at, previous_seen_at, welcome_dismissed_at";
 
 // ---------------------------------------------------------------------------------------------
 // Visit
@@ -100,19 +99,11 @@ function parseStateRow(value: unknown): StateRow | null {
   const v = value as Record<string, unknown>;
   const last = strOrNull(v["last_seen_at"]);
   const previous = strOrNull(v["previous_seen_at"]);
-  const exported = strOrNull(v["last_export_at"]);
   const welcome = strOrNull(v["welcome_dismissed_at"]);
-  if (
-    last === undefined ||
-    previous === undefined ||
-    exported === undefined ||
-    welcome === undefined
-  )
-    return null;
+  if (last === undefined || previous === undefined || welcome === undefined) return null;
   return {
     last_seen_at: last,
     previous_seen_at: previous,
-    last_export_at: exported,
     welcome_dismissed_at: welcome,
   };
 }
@@ -543,6 +534,5 @@ export async function loadHomeData(
     steps,
     payments,
     news,
-    lastExport: lastExport(visit.lastExportAt, today),
   };
 }

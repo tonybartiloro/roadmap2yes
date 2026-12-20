@@ -18,7 +18,7 @@ async function partnerNames(
     const row = rows.data?.find((p) => p.slot === slot);
     return displayName(row ? { firstName: row.first_name, label: row.label } : null, fallback);
   };
-  // The CSV `lato` column uses a real name only: no fallback text such as "Partner A".
+  // The WhatsApp message uses a real name only: no fallback text such as "Partner A".
   const real = (slot: string) => nameOf(slot, "") || null;
   return {
     shown: { a: nameOf("A", "Partner A"), b: nameOf("B", "Partner B") },
@@ -68,7 +68,6 @@ export default async function GuestsRoute({
       canWrite={canWrite}
       initialVista={initialVista}
       partners={names.shown}
-      importNames={names.real}
       {...(rsvp ? { rsvp } : {})}
     />
   );

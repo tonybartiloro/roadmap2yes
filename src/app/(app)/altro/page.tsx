@@ -4,7 +4,6 @@ import {
   Bell,
   BookOpen,
   ChevronRight,
-  Download,
   Info,
   KeyRound,
   MailPlus,
@@ -60,12 +59,6 @@ const LINKS: ReadonlyArray<{
     label: "Promemoria email",
     description: "Scegli quali email ricevere.",
     icon: Bell,
-  },
-  {
-    href: "/altro/esporta",
-    label: "Esportazione",
-    description: "Scarica tutti i dati del matrimonio.",
-    icon: Download,
   },
   {
     href: "/altro/info",

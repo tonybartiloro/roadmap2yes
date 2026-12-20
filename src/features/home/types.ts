@@ -1,5 +1,4 @@
 import type { Countdown, NextSteps, OpenDecision } from "@/domain/home";
-import type { LastExport } from "@/domain/export";
 import type { UpcomingPayment } from "@/domain/budget";
 import type { NewsItem } from "@/domain/news";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -24,7 +23,6 @@ export interface Person {
 export interface VisitState {
   /** Start of the previous session: "Novità" are the changes after it. `null` = first visit. */
   readonly previousSeenAt: string | null;
-  readonly lastExportAt: string | null;
   readonly welcomeDismissedAt: string | null;
 }
 
@@ -66,7 +64,6 @@ export interface HomeData {
   readonly payments: Section<PaymentsData>;
   /** `null` = first visit (no "Novità": the welcome card or nothing). */
   readonly news: Section<readonly NewsItem[] | null>;
-  readonly lastExport: LastExport;
 }
 
 export type ActionResult = { ok: true } | { ok: false; code: string; message: string };

@@ -78,11 +78,11 @@ interface SectionDef {
   scope: Exclude<EmptyScope, "all">;
   title: string;
   items: Item[];
-  after: string;
+  after?: string;
 }
 
 /** What happens to the members of ONE group or table that is deleted for good (a number, not a vague line). */
-function purgeConsequence(section: SectionDef, item: Item): string {
+function purgeConsequence(section: SectionDef, item: Item): string | undefined {
   if (item.kind === "guest") return section.after;
   const without = item.kind === "table" ? "senza tavolo" : "senza gruppo";
   if (item.members === 0) return "Nessuna persona ne fa parte.";
@@ -128,7 +128,6 @@ export function RecentlyDeleted({
     {
       scope: "guests",
       title: "Persone",
-      after: "Spariscono anche dalle esportazioni.",
       items: guests
         .filter((g) => g.deletedAt)
         .map((g) => ({
@@ -197,7 +196,7 @@ export function RecentlyDeleted({
   function askPurge(section: SectionDef, item: Item) {
     setConfirm({
       title: `Elimini definitivamente «${item.name}»?`,
-      description: `${NO_RETURN} ${purgeConsequence(section, item)}`,
+      description: [NO_RETURN, purgeConsequence(section, item)].filter(Boolean).join(" "),
       confirmLabel: "Elimina definitivamente",
       onConfirm: () => onPurge({ kind: item.kind, id: item.id }),
     });
@@ -208,7 +207,7 @@ export function RecentlyDeleted({
     const what = picked.map((s) => noun(s.scope, s.items.length));
     setConfirm({
       title: `Elimini definitivamente ${what.join(", ")}?`,
-      description: `${NO_RETURN} ${picked.map((s) => s.after).join(" ")}`,
+      description: [NO_RETURN, ...picked.map((s) => s.after)].filter(Boolean).join(" "),
       confirmLabel: "Elimina definitivamente",
       onConfirm: () => onEmpty(scope),
     });

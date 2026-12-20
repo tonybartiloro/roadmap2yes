@@ -16,7 +16,7 @@ import { WelcomeCard } from "./WelcomeCard";
 
 /**
  * The Home (design §3.3), top to bottom: greeting, countdown, "Prossimo passo", payments,
- * "Novità" (or the welcome card), last export. A server component: every block already knows if it
+ * "Novità" (or the welcome card). A server component: every block already knows if it
  * loaded; a failed one shows its own error card and the others stay.
  */
 export function HomeScreen({ data }: { data: HomeData }) {
@@ -74,22 +74,6 @@ export function HomeScreen({ data }: { data: HomeData }) {
             <SectionError title="Non riesco a mostrarti le novità" />
           )}
         </div>
-
-        <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm md:col-span-2">
-          <span>{data.lastExport.label}</span>
-          {data.lastExport.reminder ? (
-            <>
-              <span>
-                {data.lastExport.days === null
-                  ? "Una copia di sicurezza ti fa dormire più tranquillo."
-                  : "È passato un po': scarica una copia aggiornata."}
-              </span>
-              <Button asChild variant="link" className="h-11 px-0">
-                <Link href="/altro/esporta">Esporta i dati</Link>
-              </Button>
-            </>
-          ) : null}
-        </p>
       </div>
     </div>
   );

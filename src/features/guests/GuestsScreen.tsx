@@ -11,7 +11,6 @@ import {
   Plus,
   Send,
   TriangleAlert,
-  Upload,
   UserPlus,
   UsersRound,
 } from "lucide-react";
@@ -88,8 +87,6 @@ import {
   type MoveRequest,
 } from "./RoomView";
 import { SelectionBar } from "./SelectionBar";
-import { exportMenuAction } from "./ExportButton";
-import { ImportSheet } from "./ImportSheet";
 import { Summary } from "./Summary";
 import { TablesTab } from "./TablesTab";
 import { TableSheet } from "./TableSheet";
@@ -133,7 +130,6 @@ type Sheet_ =
   | { kind: "add" }
   | { kind: "deleted" }
   | { kind: "table"; table: TableView | null; fromRoom?: boolean }
-  | { kind: "import" }
   | { kind: "link"; recipient: { kind: "group" | "guest"; id: string } }
   | { kind: "mode"; groupId: string }
   | { kind: "createAll" }
@@ -156,13 +152,11 @@ export interface RsvpProps {
 /**
  * Persone (design §2.1): header with "Aiuto", summary and "Per lato", search, filters with chips,
  * the list by groups (flat while filtering), multiple selection and "Eliminati di recente".
- * "Importa" and "Esporta CSV" are in the Altro menu (and "Importa" in the empty state); `menuActions`
- * and `emptyExtra` stay as extension points.
+ * `menuActions` and `emptyExtra` are extension points of the Altro menu and the empty state.
  */
 export function GuestsScreen({
   snapshot,
   partners,
-  importNames,
   menuActions = [],
   emptyExtra,
   rsvp,
@@ -176,13 +170,10 @@ export function GuestsScreen({
   initialVista?: "lista" | "sala";
   rsvp?: RsvpProps;
   partners: PartnerNames;
-  /** Real first names (`null` = not set) for the `lato` column of the import and export. */
-  importNames?: { a: string | null; b: string | null };
   menuActions?: readonly MenuAction[];
   emptyExtra?: React.ReactNode;
 }) {
   const router = useRouter();
-  const names = importNames ?? partners;
   const actions = useGuestActions();
   const filtersButton = useRef<HTMLButtonElement>(null);
   const presenceTitleRef = useRef<HTMLHeadingElement>(null);
@@ -269,19 +260,6 @@ export function GuestsScreen({
         recipient.memberIds.map((id) => byId.get(id)).filter((n): n is string => n !== undefined),
     };
   }, [queueOpen, model, live, groups]);
-  // The CSV carries presence and preferences only when the RSVP data was read (P10).
-  const csvRsvp = useMemo(
-    () =>
-      rsvp
-        ? new Map(
-            rsvp.snapshot.responses.map((r) => [
-              r.guestId,
-              { status: r.status, diet: r.diet, dietNote: r.dietNote },
-            ]),
-          )
-        : undefined,
-    [rsvp],
-  );
   const filtering = hasActiveFilters(effective, rsvp !== undefined);
   const total = useMemo(() => countGuests(live), [live]);
   const shownCounts = useMemo(() => countGuests(filtered), [filtered]);
@@ -422,12 +400,6 @@ export function GuestsScreen({
       icon: <History aria-hidden />,
       onSelect: () => setSheet({ kind: "deleted" }),
     },
-    {
-      label: "Importa",
-      icon: <Upload aria-hidden />,
-      onSelect: () => setSheet({ kind: "import" }),
-    },
-    exportMenuAction(live, groups, names, csvRsvp),
     ...(rsvp?.canWrite && createAll
       ? [
           {
@@ -646,7 +618,7 @@ export function GuestsScreen({
             <EmptyState
               icon={<UsersRound className="size-8" />}
               title="Ancora nessun invitato"
-              description="Aggiungili uno a uno o incolla la tua lista."
+              description="Aggiungili uno alla volta."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button
@@ -654,13 +626,6 @@ export function GuestsScreen({
                     onClick={() => setSheet({ kind: "guest", guest: null, groupId: null })}
                   >
                     Aggiungi invitato
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setSheet({ kind: "import" })}
-                  >
-                    Importa
                   </Button>
                   {emptyExtra}
                 </div>
@@ -1020,16 +985,6 @@ export function GuestsScreen({
           onTableSaved={(id) => {
             sayTouching(touchTracker.current.saved(id));
           }}
-        />
-      ) : null}
-      {sheet?.kind === "import" ? (
-        <ImportSheet
-          onClose={() => setSheet(null)}
-          names={names}
-          groups={groups}
-          guests={live}
-          partyReady={partyReady}
-          onStale={stale}
         />
       ) : null}
       {linkSheet ? (

@@ -44,11 +44,6 @@ const rsvpActions = vi.hoisted(() => ({
   setGroupModeAction: vi.fn(),
 }));
 vi.mock("@/features/rsvp/actions", () => rsvpActions);
-const importActions = vi.hoisted(() => ({
-  importGuestsAction: vi.fn(),
-  undoGuestImportAction: vi.fn(),
-}));
-vi.mock("./import-actions", () => importActions);
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
@@ -145,6 +140,26 @@ describe("summary and empty state (AC1, AC8)", () => {
     expect(screen.getByRole("heading", { name: "Ancora nessun invitato" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Aggiungi invitato" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Aiuto" })).toBeTruthy();
+  });
+
+  it("the empty state says 'Aggiungili uno alla volta.' with one single button (AC5)", () => {
+    renderScreen();
+    expect(screen.getByText("Aggiungili uno alla volta.")).toBeTruthy();
+    const region = screen.getByRole("heading", { name: "Ancora nessun invitato" }).parentElement!;
+    expect(within(region).getAllByRole("button").length).toBe(1);
+    expect(screen.queryByRole("button", { name: /import/i })).toBeNull();
+  });
+
+  it("the empty state is the same with only the two spouses (AC5)", () => {
+    renderScreen({
+      guests: [
+        guest({ firstName: "Tito", spouse: "A" }),
+        guest({ firstName: "Jolanda", spouse: "B" }),
+      ],
+    });
+    expect(screen.getByRole("heading", { name: "Ancora nessun invitato" })).toBeTruthy();
+    expect(screen.getByText("Aggiungili uno alla volta.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /import/i })).toBeNull();
   });
 
   it("counts infants in the total, never counts deleted, and splits by side", async () => {
@@ -616,10 +631,40 @@ describe("Eliminati di recente (AC10, AC11)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Svuota persone" }));
     const confirm = screen.getByRole("alertdialog");
     expect(within(confirm).getByText("Elimini definitivamente 2 persone?")).toBeTruthy();
-    expect(within(confirm).getByText(/Non si può annullare/)).toBeTruthy();
+    expect(within(confirm).getByText("Non si può annullare.")).toBeTruthy();
     expect(actions.emptyDeletedAction).not.toHaveBeenCalled();
     await userEvent.click(within(confirm).getByRole("button", { name: "Elimina definitivamente" }));
     expect(actions.emptyDeletedAction).toHaveBeenCalledWith({ scope: "guests" });
+  });
+
+  it("a person has no note and the confirmation is exact; groups and tables keep theirs (AC6)", async () => {
+    const tables: TableView[] = [
+      { id: "t1", name: "Tavolo 1", capacity: 8, deletedAt: deleted, version: 1 },
+    ];
+    await openDeleted({
+      guests: [guest({ groupId: "g1" }), guest({ firstName: "Gone", deletedAt: deleted })],
+      groups: [group("g1", "Famiglia Rossi", deleted)],
+      tables,
+    });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByText(/esport/i)).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Svuota persone" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("Non si può annullare.");
+    expect(screen.getByRole("alertdialog").textContent).not.toMatch(/Non si può annullare\. /);
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Annulla" }),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Svuota gruppi" }));
+    expect(
+      screen.getByText("Non si può annullare. Le persone del gruppo restano, senza gruppo."),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Annulla" }),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Svuota tavoli" }));
+    expect(
+      screen.getByText("Non si può annullare. Le persone del tavolo restano, senza tavolo."),
+    ).toBeTruthy();
   });
 
   it("deletes one person for good after the confirmation", async () => {
@@ -629,6 +674,7 @@ describe("Eliminati di recente (AC10, AC11)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Elimina definitivamente Gone Rossi" }),
     );
+    expect(screen.getByText("Non si può annullare.")).toBeTruthy();
     await userEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
         name: "Elimina definitivamente",
@@ -1378,34 +1424,33 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       expect(screen.queryByRole("button", { name: /^Invia i link/ })).toBeNull();
     });
 
-    it("the export says what the file holds, by whether the RSVP data was read (AC12)", async () => {
-      renderRsvp(fixture(), {});
+    async function menuLabels() {
       await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-      expect(screen.getByText(/Include presenze e preferenze alimentari/)).toBeTruthy();
-      cleanup();
-      renderRsvp(fixture());
-      await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-      expect(screen.getByText(/Presenze non disponibili ora/)).toBeTruthy();
-    });
-  });
+      const dialog = screen.getByRole("dialog", { name: "Altro" });
+      return within(dialog)
+        .getAllByRole("button")
+        .map((b) => b.textContent ?? "")
+        .filter((label) => !/chiudi|close/i.test(label));
+    }
 
-  it("'Annulla importazione' says how many people stay (DES-28)", async () => {
-    importActions.importGuestsAction.mockResolvedValue(ok({ batchId: "b1", guests: 3, groups: 0 }));
-    importActions.undoGuestImportAction.mockResolvedValue(ok({ guests: 1, groups: 0, skipped: 2 }));
-    renderScreen({ guests: [guest()] });
-    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-    await userEvent.click(screen.getByRole("button", { name: "Importa" }));
-    await userEvent.click(screen.getByRole("textbox", { name: "Una persona per riga" }));
-    await userEvent.paste("Mario Bianchi\nLuca Bianchi\nSara Verdi");
-    await userEvent.click(screen.getByRole("button", { name: "Vedi l'anteprima" }));
-    await userEvent.click(screen.getByRole("button", { name: "Importa 3 invitati" }));
-    await waitFor(() => expect(importActions.importGuestsAction).toHaveBeenCalled());
-    await userEvent.click(await screen.findByRole("button", { name: "Annulla importazione" }));
-    await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith(
-        "Ho annullato 1 persona; 2 restano perché hanno già risposto, hanno un link o hanno scelto un regalo.",
-      ),
-    );
+    it("the Altro menu has no import or export, in order, for a writer with answers (AC4)", async () => {
+      renderRsvp(fixture(), {});
+      const labels = await menuLabels();
+      expect(labels.map((l) => l.replace(/ \(\d+\)$/, ""))).toEqual([
+        "Seleziona",
+        "Eliminati di recente",
+        "Crea link per tutti",
+        "Invia i link",
+      ]);
+    });
+
+    it("the Altro menu has two entries without answers and read only (AC4)", async () => {
+      renderRsvp(fixture());
+      expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
+      cleanup();
+      renderRsvp(fixture(), { canWrite: false });
+      expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
+    });
   });
 });
 
