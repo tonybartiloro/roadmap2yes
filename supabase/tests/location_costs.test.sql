@@ -7,7 +7,7 @@
 -- FEAT-2026-007 / T1 (section 11 and the per_unit cases): per_unit shape, BR2 guard G1-G10 (QA-1), the
 -- cost_items_writer grant, the R-08 validator refusing a per_unit (23514).
 begin;
-select plan(361);
+select plan(364);
 
 -- Helpers ---------------------------------------------------------------------------------------
 create temp table ctx (k text primary key, v text);
@@ -1005,6 +1005,20 @@ select ok(has_function_privilege('authenticated', 'public.location_cost_items_le
   and not has_function_privilege('anon', 'public.location_cost_items_level()', 'execute')
   and not has_function_privilege('public', 'public.location_cost_items_level()', 'execute'),
   'probe: execute for authenticated only (not anon, not PUBLIC)');
+
+-- CI regression (REV-20): a prepared statement warmed as `authenticated` (past the generic-plan switch after 5 custom plans)
+-- must still be refused to `anon`: an IMMUTABLE SQL probe was folded and skipped the EXECUTE check.
+create function pg_temp.warm_probe() returns void language plpgsql as $$
+begin
+  perform pg_temp.login_as('f');
+  prepare probe_warm as select public.location_cost_items_level();
+  for i in 1..8 loop execute 'execute probe_warm'; end loop;
+end $$;
+select lives_ok($t$select pg_temp.warm_probe()$t$, 'probe: prepared and executed 8 times as authenticated');
+select pg_temp.login_as('anon');
+select throws_ok($t$execute probe_warm$t$, '42501', null, 'probe: the warmed prepared statement is refused to anon');
+select throws_ok($t$select public.location_cost_items_level()$t$, '42501', null, 'probe: a direct call is refused to anon after the warm-up');
+reset role;
 
 select * from finish();
 rollback;

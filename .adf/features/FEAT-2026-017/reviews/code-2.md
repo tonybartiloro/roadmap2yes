@@ -39,3 +39,27 @@ AC1 ✅ (component tests, e2e keyboard/44 px/help) · AC4 ✅ (hint, group sente
 - REV-13: fixed in `eb8b384`. The switch is folded into the "A persona" bullet, the party-price paragraph comes after the list; the help reads "Il suo aiuto dice ...". Anchors unchanged.
 - REV-14: fixed in `eb8b384`, sentence shortened.
 - Guide tests after the fix: `npx vitest run src/features/guide`, 5 files, 76 tests passed.
+
+## CI fix
+
+Scope: `606ecd4` (matrix entry) and `390fca4` (probe `plpgsql stable`, pgTAP, regression test). Read by diff; suite not run.
+
+Verdict: approved (0 blocking; 1 should, 1 nit).
+
+| ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|---|
+| REV-20 | should | `tests/acceptance/location-costs.test.ts:864-872` | The warm-pool test is probabilistic: it depends on PostgREST/pooler reusing a connection and on a generic plan being reached (5 custom plans first). 20 parallel calls may well never hit the same prepared statement, so it can pass on the old immutable probe (the report says so). The deterministic, cheap guard is a same-session pgTAP case: `set local role authenticated; prepare p as select public.location_cost_items_level(); execute p` (6+ times, to pass the generic-plan switch), then `set local role anon; select throws_ok('execute p', '42501')`. That fails on `language sql immutable` by construction. | The regression is the exact defect that reached CI; a guard that may stay green on the bug is weak, and the full-suite order is luck, not a guard. | Add that pgTAP case in `location_costs.test.sql` (plan 362). Keep the HTTP test as the end-to-end check, but its comment should say it is best-effort. | | |
+| REV-21 | nit | `plan.md:13` | Still says the probe is "immutabile". `docs/technical/architettura.md` and `modello-dati.md` do not mention volatility (grep: no "immutable"/"immutabile"), so they stay accurate. | Plan vs shipped design drift. | Reword plan.md:13 to "stabile, plpgsql (mai inlined né ripiegata in costante)", or note the change in the log. | | |
+
+Checked and correct:
+- **Fix is minimal and right**: only language/volatility/body change; `security invoker`, `set search_path = pg_catalog, pg_temp`, returns 3 unchanged. A STABLE plpgsql function cannot be inlined or constant-folded, so the EXECUTE check runs at every call.
+- **Grants unchanged**: `revoke all ... from public, anon, authenticated; grant execute ... to authenticated` untouched (context lines of the diff); pgTAP privilege asserts untouched.
+- **pgTAP**: volatility assert now `s/integer/0`, new assert pins `plpgsql`; plan 360 to 361 matches the one added assertion; the QA security test is updated to `/s`. No assertion weakened or removed.
+- **Matrix** `matrix.ts:536` `user`, consistent with `qa_catalog_matrix.test.sql:127`.
+- **HTTP test**: asserts 200 x20 for signed-in, then 401 + `42501` x20 for anon (the correct PostgREST mapping for anon); stricter than the neighbouring `[401,403,404]` test. Slightly more brittle if PostgREST changes the mapping; acceptable.
+- Migration not applied anywhere: in-place edit is fine.
+
+## Risposte (CI fix)
+
+- REV-20: fixed. pgTAP guard in `supabase/tests/location_costs.test.sql` (plan 364: 3 asserts, not 1): as authenticated, PREPARE the probe and EXECUTE it 8 times, then as anon the prepared statement and a direct call must raise 42501. Checked on the old `language sql immutable` probe (local only): the prepared-statement assert fails (no exception), so it is deterministic; on the new probe it passes. The HTTP test comment now says it is best-effort.
+- REV-21: fixed. `plan.md:13` now says stable, plpgsql, never inlined nor folded.
