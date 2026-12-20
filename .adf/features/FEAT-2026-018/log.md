@@ -9,3 +9,4 @@
 - Size: M — rimozione trasversale (Opzioni, Invitati, Home/promemoria export, Guida, test, eventuale migrazione che toglie funzioni), nessuna funzione nuova.
 - Team: product-owner, architect, designer (menu e stati vuoti), developer, qa-engineer, reviewer, technical-writer.
 - F1: brief (product-owner) e challenge di architect (ARC-1..6) e designer (DES-1..10, design.md bozza); tutte le obiezioni accettate (DES-2 in parte: redirect invece di una pagina 404). Proposte D2-D5 nel brief; D1 (nessuna copia di sicurezza) già decisa dallo sviluppatore. Stop requisiti (voce di roadmap).
+- Gate A (voce di roadmap) 2026-12-20: lo sviluppatore conferma D2-D5 e i requisiti ("Sì, confermo").

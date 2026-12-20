@@ -3,14 +3,14 @@ id: FEAT-2026-018
 title: "Togliere esportazione e importazione"
 type: change
 size: M
-phase: F1
+phase: F2
 branch: feature/FEAT-2026-018-togli-export-import
 ticket: ""
 roadmap: R-18
 created: 2026-12-20
 updated: 2026-12-20
 gates:
-  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
+  a_requirements: "approved 2026-12-20 via roadmap R-18"
   b_plan: pending
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:

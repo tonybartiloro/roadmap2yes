@@ -62,10 +62,10 @@ Nessun cambiamento: i due partner perdono le stesse funzioni. Gli invitati (pagi
 | # | Domanda | Risposta | Data |
 |---|---|---|---|
 | D1 | Teniamo il JSON come copia di sicurezza? | No, si toglie tutto ("non serve copia di sicurezza"). | 2026-12-20 |
-| D2 | (Q1) Cosa succede a `/altro/esporta`? | **Proposta:** redirect permanente a `/altro`, con una sola voce in `next.config`. Non si crea una pagina "non trovata" nuova. | da confermare |
-| D3 | (Q2) Cosa mostra lo stato vuoto di Persone? | **Proposta:** solo "Aggiungi invitato", con il testo "Aggiungili uno alla volta." (DES-1). | da confermare |
-| D4 | (Q3) Cosa cambia nel database? | **Proposta:** una sola migrazione con `drop function if exists` sulle 3 firme esatte. Restano colonne, indici, trigger e `private.touch_state`. È un'eccezione, una volta sola, alla regola delle migrazioni additive: il motivo è in B5 e va scritto nel piano. | da confermare |
-| D5 | (Q4) Eliminati di recente: cosa resta al posto della frase sulle esportazioni? | **Proposta:** niente, la frase si toglie senza sostituta. Il campo `after` diventa opzionale (DES-3). | da confermare |
+| D2 | (Q1) Cosa succede a `/altro/esporta`? | redirect permanente a `/altro`, con una sola voce in `next.config`. Non si crea una pagina "non trovata" nuova. | 2026-12-20, confermata |
+| D3 | (Q2) Cosa mostra lo stato vuoto di Persone? | solo "Aggiungi invitato", con il testo "Aggiungili uno alla volta." (DES-1). | 2026-12-20, confermata |
+| D4 | (Q3) Cosa cambia nel database? | una sola migrazione con `drop function if exists` sulle 3 firme esatte. Restano colonne, indici, trigger e `private.touch_state`. È un'eccezione, una volta sola, alla regola delle migrazioni additive: il motivo è in B5 e va scritto nel piano. | 2026-12-20, confermata |
+| D5 | (Q4) Eliminati di recente: cosa resta al posto della frase sulle esportazioni? | niente, la frase si toglie senza sostituta. Il campo `after` diventa opzionale (DES-3). | 2026-12-20, confermata |
 
 ## Obiezioni
 | # | Esito | Motivo |
@@ -88,4 +88,4 @@ Nessun cambiamento: i due partner perdono le stesse funzioni. Gli invitati (pagi
 | DES-10 | accettata | Nel piano: cercare nel codice prima di eliminare. |
 
 ## Domande aperte
-- Nessuna oltre alla conferma delle proposte D2–D5 al Gate A.
+- Nessuna: D2–D5 confermate dallo sviluppatore al Gate A (2026-12-20).
