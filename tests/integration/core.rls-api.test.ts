@@ -244,7 +244,6 @@ describe("core DB through the API", () => {
       const second = await b1.client.rpc("record_seen");
       expect((second.data as { previous_seen_at: string | null }).previous_seen_at).not.toBeNull();
       expect(((await b1.client.rpc("dismiss_welcome")).data as { welcome_dismissed_at: string | null }).welcome_dismissed_at).not.toBeNull();
-      expect((await b1.client.rpc("record_export")).error).toBeNull();
       const { data } = await b1.client.from("user_wedding_state").select("user_id");
       expect(data).toEqual([{ user_id: b1.user.id }]);
     });

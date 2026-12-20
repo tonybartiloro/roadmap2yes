@@ -183,7 +183,7 @@ Le migrazioni stanno in `supabase/migrations/` e si applicano da GitHub Actions 
 
 Regole:
 
-- **Migrazioni solo additive.** Nessuna colonna rimossa, nessun tipo cambiato, nessuna tabella eliminata in un colpo solo. Un cambio distruttivo richiede un piano separato e revisionato.
+- **Migrazioni solo additive.** Nessuna colonna rimossa, nessun tipo cambiato, nessuna tabella eliminata in un colpo solo. Un cambio distruttivo richiede un piano separato e revisionato. Unica eccezione: la migrazione `20261220200000_drop_export_import.sql` (R-18) che toglie tre funzioni, vedi [Rilascio R-18](#rilascio-r-18-feat-2026-018).
 - **Compatibili con il codice precedente.** Il deploy di Vercel e la migrazione partono in parallelo: per un breve periodo può girare il codice nuovo sullo schema vecchio. Una migrazione che rompe il codice precedente non si fa.
 - **Non esiste un rollback di migrazione.** Si rimedia in avanti, con una nuova migrazione additiva.
 - **Mai `supabase db reset --linked`.** Mai `--include-seed` su un progetto remoto.
@@ -218,7 +218,7 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 3. Ricaricate l'app: se risponde, l'heartbeat successivo riporta il controllo al verde.
 4. Verificate il controllo settimanale o lanciate `keepalive.yml` a mano.
 
-**Da verificare:** una nota di architettura segnala che un progetto gratuito fermo da più di 90 giorni potrebbe non essere più ripristinabile dal pannello. Per questo vanno controllati gli export degli utenti periodicamente (vedi [Esportazione](../functional/esportazione.md)).
+**Da verificare:** una nota di architettura segnala che un progetto gratuito fermo da più di 90 giorni potrebbe non essere più ripristinabile dal pannello. Dal rilascio R-18 l'app non esporta più i dati, quindi questo controllo non ha più uno strumento nell'app. Lo sviluppatore ha deciso di non tenere una copia dei dati fuori dall'app (FEAT-2026-018, D1, 2026-12-20): il rischio resta e si evita usando il progetto almeno una volta ogni 90 giorni.
 
 ## Reimpostare un codice dimenticato dal pannello
 
@@ -560,11 +560,28 @@ Segna come sposi le due righe che la coppia ha già in lista. Non è automatica:
 - **Schema**: solo in avanti, con una migrazione nuova. Il codice vecchio sullo schema nuovo è provato dal test di contratto `old-client`.
 - **Dati dell'una tantum**: si annulla con `admin_unmark_spouse`, non con il rollback del codice.
 
+### Rilascio R-18 (FEAT-2026-018)
+
+Checklist di FEAT-2026-018, una PR. Ha **una migrazione**, `20261220200000_drop_export_import.sql`: tre `drop function if exists` con le firme esatte, senza `cascade`, per `import_guests`, `undo_guest_import` e `record_export`. È l'**eccezione unica** alla regola "migrazioni solo additive", decisa dallo sviluppatore (P1, 2026-12-20): il codice nuovo non chiama più le tre funzioni, e la finestra di rilascio resta senza errori per gli utenti (B5). Restano colonne (`guests.import_batch_id`, `user_wedding_state.last_export_at`), indici, trigger e `private.touch_state`: nessuna tabella, colonna o dato viene cancellato. Nessun flag, nessun servizio nuovo.
+
+- [ ] Prima del merge, lo sviluppatore conta in sola lettura (`begin read only;` … `rollback;`), solo aggregati e con l'ora annotata. Le query sono nella sezione Release di `plan.md` di FEAT-2026-018.
+- [ ] Il catalogo delle tre funzioni dà 3 righe prima del merge.
+- [ ] La preview ha lo schema vecchio: lì il codice nuovo non chiama le funzioni tolte. È atteso.
+
+Dopo il deploy:
+
+1. `migrate` è verde.
+2. Il catalogo delle tre funzioni dà 0 righe, e i conteggi sono uguali a quelli annotati (le differenze devono spiegarsi con righe create o eliminate dopo l'ora annotata).
+3. `/altro/esporta` risponde 404 a chi è loggato e va al login a chi non lo è. Non c'è nessun redirect (D2).
+4. Nei log di Vercel nessun errore nuovo; prova dello sviluppatore su Opzioni, Home e Invitati.
+
+**Rollback.** Codice: `vercel promote` del deploy precedente, dallo sviluppatore. Con il codice vecchio, l'esportazione funziona senza la data di ultimo export, mentre importazione e annullamento mostrano il loro errore senza scrivere nulla. Per riavere le tre funzioni serve una migrazione nuova che le ricrea con i loro grant; non c'è nessun dato da ripristinare.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
 - **Email**: rimuovere `EMAIL_TRANSPORT` e rifare il deploy spegne tutte le email.
-- **Dati**: prima di un cambio rischioso, chiedete agli utenti di scaricare un export. Il piano gratuito non offre backup scaricabili.
+- **Dati**: dal rilascio R-18 non c'è più un export dell'app da chiedere prima di un cambio rischioso. Lo sviluppatore ha deciso di non tenere una copia (FEAT-2026-018, D1, 2026-12-20): prima di un cambio rischioso si controlla che la migrazione non tocchi dati. Il piano gratuito non offre backup scaricabili.
 - **Migrazione sbagliata**: si corregge con una migrazione additiva nuova. Non si cancella quella vecchia.
 
 ## Rotazione dei segreti
@@ -614,3 +631,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR1 (controlli 27-33): `e2e-full`, nessuna migrazione, rollback (T8) |
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
 | 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |
+| 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |

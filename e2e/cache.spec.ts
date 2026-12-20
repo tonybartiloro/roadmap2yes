@@ -22,7 +22,6 @@ const PRIVATE_PAGES = [
   "/altro",
   "/altro/account",
   "/altro/profili",
-  "/altro/esporta",
   "/altro/info",
   "/guida",
   "/guida/budget",

@@ -139,11 +139,3 @@ export function formatEuroBig(cents: bigint): string {
   const sign = negative ? "-" : "";
   return `€${NBSP}${sign}${euros}${remainder === 0 ? "" : `,${String(remainder).padStart(2, "0")}`}`;
 }
-
-/** "1500,00": no thousands separator, for CSV cells that spreadsheets must read as numbers. */
-export function formatCentsPlain(cents: Cents): string {
-  assertCents(cents);
-  const sign = cents < 0 ? "-" : "";
-  const abs = Math.abs(cents);
-  return `${sign}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
-}

@@ -10,7 +10,7 @@ export const DISPLAY_ORDER: Readonly<Record<DisplayState, number>> = {
 
 /**
  * The state the couple's row shows (AC8): Ricevuto, Prenotato, Promesso, Da regalare. Only a Regalo is
- * "reserved" (a Quota has participants, not a state). `itemState` stays as is: summary and CSV unchanged.
+ * "reserved" (a Quota has participants, not a state). `itemState` stays as is: the summary is unchanged.
  */
 export function displayState(
   item: GiftItem,

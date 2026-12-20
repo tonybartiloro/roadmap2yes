@@ -5,7 +5,7 @@
 -- The public RPC keys are in rsvp_public.test.sql, the anon grants in rsvp_rls.test.sql.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(82);
+select plan(78);
 
 select * from tests.make_wedding('po1') \gset w1_
 select * from tests.make_wedding('po2') \gset w2_
@@ -181,7 +181,7 @@ select tests.login(:'w1_founder'::uuid);
 select is((public.set_seat_witnesses(:'t1'::uuid, false) ->> 'changed'), '1', 'witnesses OFF works with a party witness around');
 :su
 
--- ===== create_guest_family and import_guests ==========================================================
+-- ===== create_guest_family ==========================================================
 select tests.login(:'w1_founder'::uuid);
 select public.create_guest_family('Famiglia Test', 'A', '[{"first_name":"Anna","last_name":"Rossi","party_only":true},{"first_name":"Luca","party_only":false},{"first_name":"Gigi"},{"first_name":"Neo","party_only":null}]') as f \gset fam_
 :su
@@ -192,16 +192,6 @@ select throws_ok($$select public.create_guest_family('Famiglia Rotta', 'A', '[{"
 select throws_ok($$select public.create_guest_family('Famiglia Rotta', 'A', '[{"first_name":"Bad","party_only":1}]')$$, 'P0001', 'invalid_row', 'family: a number is not a boolean: invalid_row');
 :su
 select is((select count(*)::int from public.guest_groups where name = 'Famiglia Rotta') + (select count(*)::int from public.guests where first_name in ('Ok', 'Bad')), 0, 'family: a bad row rolls back the whole family');
-select tests.login(:'w1_founder'::uuid);
-select public.import_guests('[{"first_name":"Sara","last_name":"Gialli","party_only":true,"group":"Importati"},{"first_name":"Tino","last_name":"Gialli","group":"Importati"},{"first_name":"Ugo","last_name":"Verdi","party_only":false}]') as i \gset imp_
-:su
-select is((select string_agg(first_name || ':' || party_only::text, ',' order by first_name) from public.guests where import_batch_id = (:'imp_i'::jsonb ->> 'batch_id')::uuid),
-  'Sara:true,Tino:false,Ugo:false', 'import: party_only true / absent / false');
-select tests.login(:'w1_founder'::uuid);
-select throws_ok($$select public.import_guests('[{"first_name":"Bad","party_only":"maybe"}]')$$, 'P0001', 'invalid_row', 'import: a value that is not a boolean is invalid_row');
-select throws_ok($$select public.import_guests('[{"first_name":"Bad","party_only":"true"}]')$$, 'P0001', 'invalid_row', 'import: the string "true" is not a boolean either');
-:su
-select is((select count(*)::int from public.guests where first_name = 'Bad'), 0, 'import: nothing saved for a bad row');
 
 -- ===== Read-only and other-wedding callers change nothing =================================================
 select tests.login(:'fam'::uuid);

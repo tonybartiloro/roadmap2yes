@@ -181,7 +181,7 @@ test.describe("reading at 320 px (AC2, AC6)", () => {
   }) => {
     await enter(page);
     await page.setViewportSize({ width: 320, height: 800 });
-    for (const slug of ["budget", "temi-e-aspetto", "onboarding", "esportazione"]) {
+    for (const slug of ["budget", "temi-e-aspetto", "onboarding"]) {
       await page.goto(`/guida/${slug}`);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

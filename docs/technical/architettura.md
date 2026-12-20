@@ -21,8 +21,8 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 | Cartella | Contenuto |
 |---|---|
 | `src/app` | Route: pagine pubbliche `(public)`, onboarding, area `(app)`, route API del cron |
-| `src/features` | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `location-costs`, `budget`, `home`, `notifications`, `export`, `jobs`, `guide` |
-| `src/domain` | Funzioni pure del dominio (Percorso, budget, costi delle location, promemoria, esportazione), con `today` e `now` come parametri |
+| `src/features` | Logica per funzione: `auth`, `accounts`, `invitations`, `onboarding`, `timeline`, `decisions`, `location-costs`, `budget`, `home`, `notifications`, `jobs`, `guide` |
+| `src/domain` | Funzioni pure del dominio (Percorso, budget, costi delle location, promemoria), con `today` e `now` come parametri |
 | `src/lib` | Infrastruttura: client Supabase (`lib/supabase`), email (`lib/email`), configurazione (`app-config.ts`), orologio (`clock.ts`) |
 | `src/content` | Contenuti: catalogo delle tappe, categorie di budget, frasi di stile, codici deboli |
 | `supabase/migrations` | Migrazioni SQL, additive |
@@ -80,17 +80,14 @@ Costruito come budget e Percorso, senza dipendenze nuove. Le regole sui dati per
 
 | Parte | Dove | Cosa fa |
 |---|---|---|
-| Dominio puro | `src/domain/guests` | Conteggi per categoria e lato, filtri, duplicati, validazioni, `bandOf`, occupazione dei tavoli, parser CSV (`csv-import.ts`), CSV di export (`csv-export.ts`). Nessuna chiamata di rete |
+| Dominio puro | `src/domain/guests` | Conteggi per categoria e lato, filtri, duplicati, validazioni, `bandOf`, occupazione dei tavoli. Nessuna chiamata di rete |
 | Letture | `src/features/guests/data.ts`, `tables-data.ts` | Gruppi, tavoli e invitati (anche eliminati) con `all-pages.ts`, ordinati per `id`, senza tetto. Una tabella non ancora migrata dà `not_migrated` |
-| Scritture | `actions.ts`, `tables-actions.ts`, `import-actions.ts` | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota" |
-| Importazione | `import-actions.ts` più `import_guests` | Il file si legge nel browser. La server action rivalida le righe con lo stesso schema e chiama la RPC |
-| Esportazione | `src/domain/guests/csv-export.ts`, `src/features/export` | CSV dei vivi generato nel client; nel JSON completo `guests`, `guestGroups`, `guestTables` |
+| Scritture | `actions.ts`, `tables-actions.ts` | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota" |
 | Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sette voci, con Regali (vedi [Lista nozze](#lista-nozze-gifts)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
 
 Limiti per non rompere il rendering e il body delle server action:
 
 - liste a 100 righe per volta, con "Mostra altre 100"; i gruppi grandi sono chiusi;
-- importazione: 500 righe, payload sotto 900 KB (il body delle server action è 1 MB);
 - `guests_bulk`: 1000 id per chiamata, e il client lavora a lotti; la selezione totale ha un tetto di 5000 id.
 
 Gli errori mostrano codici e messaggi fissi. Né il database né il server restituiscono `message` o `details` di Postgres, perché possono contenere la riga.
@@ -101,11 +98,10 @@ Costruito come il modulo invitati: dominio puro, letture e scritture con server 
 
 | Parte | Dove | Cosa fa |
 |---|---|---|
-| Dominio puro | `src/domain/gifts` | `state.ts` (stato di un regalo), `fund.ts` (progresso di una quota, percentuale per difetto), `summary.ts` (riepilogo, eliminati esclusi), `received.ts` (fuori lista, ordine, da ringraziare, voci idonee), `validation.ts` (limiti e regole usati da zod e dai test), `csv-export.ts`. Nessuna chiamata di rete |
+| Dominio puro | `src/domain/gifts` | `state.ts` (stato di un regalo), `fund.ts` (progresso di una quota, percentuale per difetto), `summary.ts` (riepilogo, eliminati esclusi), `received.ts` (fuori lista, ordine, da ringraziare, voci idonee), `validation.ts` (limiti e regole usati da zod e dai test). Nessuna chiamata di rete |
 | Letture | `src/features/gifts/data.ts` | `loadGifts` legge voci e ricevuti, eliminati compresi, con `allPages` e dedup per id, senza tetto. `loadGiverSuggestions` legge i nomi di invitati vivi e gruppi solo con `guests/read`; qualsiasi errore dà `[]`. Tabella assente: `not_migrated` |
 | Scritture | `actions.ts`, `schemas.ts`, `field-labels.ts` | Server action con zod. Modifiche con `versioned()` e `ConflictDialog` (valori leggibili da `field-labels.ts`); `mapGiftsError` traduce i codici stabili in messaggi fissi. "Oggi" da `getNow()` e `todayInRome`; `revalidatePath('/regali')` |
 | Interfaccia | `src/app/(app)/regali/` (`page`, `loading`, `error`), `src/features/gifts/` | `GiftsScreen` con riepilogo, schede "Lista" e "Ricevuti" (due colonne da 1024 px), pannelli, fogli e dialoghi |
-| Esportazione | `src/features/export/data.ts`, `src/domain/gifts/csv-export.ts`, `ExportPanel` | `gatherGifts` legge a pagine; su tabella assente o `42501` dà `[]`. Il CSV dei ricevuti vivi ha il suo pulsante e il nome `roadmap2yes-regali-<data>.csv` |
 | Navigazione | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts` | Settima voce "Regali" (`GIFTS_HREF` = `/regali`), nascosta con `hiddenHrefs` (vedi sotto) |
 
 Regole del modulo:
@@ -118,7 +114,7 @@ Regole del modulo:
 
 **Barra.** `NAV_ITEMS` contiene "Regali" con l'icona `Gift`, tra "Invitati" e "Opzioni". `AppNav({hiddenHrefs})` nasconde le voci senza permesso. `navVisibility(db)` fa due `has_permission` in parallelo (`guests`, `gifts`), ciascuna per sé, con un tempo massimo di 1,5 s. È fail-open: solo un "no" esplicito nasconde una voce (P6). La regola di larghezza della barra (DES-9) è: `li` con `flex-auto min-w-11`, etichetta `whitespace-nowrap`, testo a 11 px sotto 360 px e 12 px da 360 px. A 320 px, nel caso peggiore (Work Sans), le voci occupano circa 315 px; misura da riverificare in F3.
 
-**Compatibilità.** Codice nuovo su schema vecchio: `has_permission('gifts')` è falso, quindi la voce non compare; l'URL diretto mostra `not_migrated`; l'esportazione dà array vuoti. Codice vecchio su schema nuovo: le tabelle e le righe dei permessi vengono ignorate.
+**Compatibilità.** Codice nuovo su schema vecchio: `has_permission('gifts')` è falso, quindi la voce non compare; l'URL diretto mostra `not_migrated`. Codice vecchio su schema nuovo: le tabelle e le righe dei permessi vengono ignorate.
 
 **Guida.** Il pulsante Aiuto della pagina deve puntare a `/guida/lista-nozze`. La voce `/regali` in `HELP_PAGES` (`src/components/HelpLink.tsx`) è da aggiungere: To be confirmed in F3.
 
@@ -140,7 +136,6 @@ Il link personale è l'unica area pubblica con dati di terzi. Le regole di acces
 | Bordo pubblico | `src/proxy.ts`, `public-rpc.ts`, `limiter.ts` | Il proxy chiama `rsvp_gate` con timeout di 3 secondi, fail-open. Un blocco dà 429 con `Retry-After`; un link che non funziona dà la 404 neutra scritta a mano (`neutral-html.ts`). Il proxy imposta `x-r2y-theme` con il tema del matrimonio e toglie quella del client |
 | Pagina pubblica | `src/app/(public)/rsvp/[token]/`, `src/features/rsvp/public/` | Pagina senza JavaScript obbligatorio, con `RsvpShell` e il modulo con `submitRsvp`. `not-found` non esiste: la neutra è del proxy, e la pagina mostra `LinkUnavailable` in 200 se il gate scade, se un invio arriva su un link morto o revocato durante la compilazione (ADR-0003, Arbitrato S3) |
 | Lato coppia | `src/features/rsvp/actions.ts`, `data.ts`, `view.ts`, `LinkSheet.tsx` | Azioni sui link (crea, copia, rigenera, revoca, "Condiviso il"), stati calcolati in `view.ts`, lettura di `rsvp_status` |
-| Esportazione | `src/features/export/data.ts` | `rsvpResponses` e `rsvpLinks` nel JSON, mai il token né l'hash |
 
 Scritture della coppia (PR2, ADR-0004): risposta a mano, Segna presenza, Annulla, scadenza e avviso data passano dalle RPC `rsvp_set_response`, `rsvp_mark_presence`, `rsvp_restore_responses`, `rsvp_set_deadline`, `rsvp_dismiss_date_notice`. Le azioni sono in `src/features/rsvp/actions.ts` e `data.ts`. La UI sta in `src/features/guests/GuestSheet.tsx` (sezione Presenza), `SelectionBar.tsx` e in `src/features/rsvp/` (`ResponseFields.tsx`, `ResponseConflict.tsx`, `MarkPresenceDialog.tsx`, `use-presence-actions.ts`, `DeadlineSheet.tsx`, `DateNotice.tsx`). `loadRsvp` legge la chiave `responses_until`: senza di lei (schema vecchio) le scritture sono nascoste (`writesReady` falso). La pagina pubblica mostra la sola lettura quando la scadenza è passata (`rsvp_page` con `deadline`), e `rsvp_submit` rifiuta l'invio tardivo prima di scrivere.
 
@@ -167,8 +162,7 @@ Regole del modulo:
 
 Compatibilità nei due sensi (ARC-1):
 
-- **Codice nuovo su schema vecchio.** La sonda su `location_estimates` dà `writesReady = false` solo per "tabella assente" (`PGRST205` o `42P01`): ogni altro errore resta un errore di caricamento. Le scritture sono nascoste, `cost_cents` diventa un costo virtuale "Costo indicativo" di sola lettura, e senza la RPC il numero è "Numero non disponibile". L'esportazione legge le tabelle nuove con un ripiego (`gatherLocationCosts`): se la tabella o la colonna non ci sono, le chiavi restano nel file con `null` e `[]`. Ogni altro errore fa fallire l'esportazione con il suo messaggio, senza file parziale.
-- **Interruttore "Conta anche chi viene solo al party" (FEAT-2026-017).** `loadEstimateContext` fa in più la sonda RPC `location_cost_items_level` nello stesso `Promise.all`: il risultato è `partyCostsReady`. Solo `PGRST202` o `42883` (funzione assente) danno `false` e nascondono l'interruttore; ogni altro errore è un errore di caricamento. Il dominio resta puro: `estimate.ts` e `text.ts` contano le persone solo al party e scrivono le righe, senza salvare nulla. Il client manda `cost_items_writer = 3` quando il foglio (o la riga del conflitto) mostra un costo acceso; 2 se mostra solo un `per_unit` (`src/features/decisions/data.ts`); lo schema lo accetta con la guardia di livello 3 (vedi [Modello dati](modello-dati.md#chi-viene-solo-al-party-feat-2026-017)). Con lo schema vecchio l'interruttore è nascosto, il totale è quello di prima e nessun costo acceso può essere creato.
+- **Codice nuovo su schema vecchio.** La sonda su `location_estimates` dà `writesReady = false` solo per "tabella assente" (`PGRST205` o `42P01`): ogni altro errore resta un errore di caricamento. Le scritture sono nascoste, `cost_cents` diventa un costo virtuale "Costo indicativo" di sola lettura, e senza la RPC il numero è "Numero non disponibile".- **Interruttore "Conta anche chi viene solo al party" (FEAT-2026-017).** `loadEstimateContext` fa in più la sonda RPC `location_cost_items_level` nello stesso `Promise.all`: il risultato è `partyCostsReady`. Solo `PGRST202` o `42883` (funzione assente) danno `false` e nascondono l'interruttore; ogni altro errore è un errore di caricamento. Il dominio resta puro: `estimate.ts` e `text.ts` contano le persone solo al party e scrivono le righe, senza salvare nulla. Il client manda `cost_items_writer = 3` quando il foglio (o la riga del conflitto) mostra un costo acceso; 2 se mostra solo un `per_unit` (`src/features/decisions/data.ts`); lo schema lo accetta con la guardia di livello 3 (vedi [Modello dati](modello-dati.md#chi-viene-solo-al-party-feat-2026-017)). Con lo schema vecchio l'interruttore è nascosto, il totale è quello di prima e nessun costo acceso può essere creato.
 - **Codice vecchio su schema nuovo.** `cost_cents` resta leggibile e scrivibile, le colonne nuove hanno un default, `budget_items` è letto con `select *` e inserito senza collegamento. Un rollback dell'app mostra i costi che c'erano prima. Lo schema non torna indietro.
 - **Rilascio.** Migrazione e deploy partono insieme al merge. Nei minuti di differenza valgono le regole sopra.
 
@@ -230,3 +224,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: dominio puro, controllo delle sovrapposizioni sul server, ritento su `40P01`, lettura a tre livelli (`m2`, `m1`, `r03`), vista `?vista=sala`, stampa solo CSS |
 | 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007 |
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
+| 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |

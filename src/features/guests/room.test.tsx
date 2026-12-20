@@ -57,7 +57,6 @@ vi.mock("@/features/rsvp/actions", () =>
     "setGroupModeAction",
   ),
 );
-vi.mock("./import-actions", () => fns("importGuestsAction", "undoGuestImportAction"));
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(

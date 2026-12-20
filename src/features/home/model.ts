@@ -25,7 +25,6 @@ export const SESSION_GAP_MS = 30 * 60 * 1000;
 export interface StateRow {
   readonly last_seen_at: string | null;
   readonly previous_seen_at: string | null;
-  readonly last_export_at: string | null;
   readonly welcome_dismissed_at: string | null;
 }
 
@@ -50,7 +49,6 @@ export function reconcileVisit(before: StateRow | null, after: StateRow): VisitS
     : expected;
   return {
     previousSeenAt,
-    lastExportAt: after.last_export_at,
     welcomeDismissedAt: after.welcome_dismissed_at,
   };
 }
@@ -58,7 +56,6 @@ export function reconcileVisit(before: StateRow | null, after: StateRow): VisitS
 export function visitFromRow(row: StateRow | null): VisitState {
   return {
     previousSeenAt: row?.previous_seen_at ?? null,
-    lastExportAt: row?.last_export_at ?? null,
     welcomeDismissedAt: row?.welcome_dismissed_at ?? null,
   };
 }

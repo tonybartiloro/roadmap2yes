@@ -6,7 +6,7 @@
 -- "-" means the neutral page. Labels: g/h = group link, a/l = personal link of A/L. All data is FAKE.
 -- Rows cover BR1-BR5, P2, P6, AC5, AC7, AC9, AC12.
 begin;
-select plan(80);
+select plan(78);
 
 create temp sequence lc_seq;
 create temp table lc_w (wedding uuid primary key, founder uuid not null);
@@ -86,16 +86,9 @@ begin
     pg_temp.lc_lid(p_w, p_old), gen_random_uuid(), '\x' || encode(pg_temp.lc_th(p_w, p_new), 'hex')));
 end;
 $$;
-create function pg_temp.lc_imp(p_w uuid, p_rows text, p_undo boolean default false) returns void language plpgsql as $$
-declare
-  v_batch text;
-begin
-  v_batch := pg_temp.lc_fnd(p_w, format('select public.import_guests(%L::jsonb) ->> %L', p_rows, 'batch_id'));
-  if p_undo then
-    perform pg_temp.lc_fnd(p_w, format('select public.undo_guest_import(%L::uuid)', v_batch));
-  end if;
-end;
-$$;
+-- Adds one person to a group (R-18: a plain insert, what the import used to do through its RPC).
+create function pg_temp.lc_add(p_w uuid, p_name text, p_group text) returns void language sql as
+  $$ insert into public.guests (wedding_id, first_name, category, group_id) values (p_w, p_name, 'adult', pg_temp.lc_grp(p_w, p_group)) $$;
 -- Chooses the date through the real RPCs, then moves the scenario to the wanted day (open decision only).
 create function pg_temp.lc_set_date(p_w uuid, p_date date) returns void language plpgsql as $$
 declare
@@ -231,12 +224,9 @@ insert into lc_cases (n, name, mode, setup, action, p_now, expect) values
 (17, 'together: a group without live members: neutral page', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
   $a$update public.guests set deleted_at = now() where wedding_id = %1$L and first_name in ('A', 'B', 'C')$a$, null, 'g1=- R:-'),
-(18, 'together: import adds E to the group: covered by the group link', 'together',
+(18, 'together: a new person E added to the group: covered by the group link', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
-  $a$select pg_temp.lc_imp(%1$L, '[{"first_name":"E","group":"G"}]')$a$, null, 'g1=A,B,C,E R:-'),
-(19, 'together: import then "Annulla importazione": back to the three', 'together',
-  $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', true)$a$,
-  $a$select pg_temp.lc_imp(%1$L, '[{"first_name":"E","group":"G"}]', true)$a$, null, 'g1=A,B,C R:-'),
+  $a$select pg_temp.lc_add(%1$L, 'E', 'G')$a$, null, 'g1=A,B,C,E R:-'),
 (20, 'together: a link never shared has no snapshot: A leaving is not "Da rimandare"', 'together',
   $a$select pg_temp.lc_mk(%1$L, 'g1', 'group', 'G', false)$a$,
   $a$update public.guests set group_id = null where id = pg_temp.lc_gid(%1$L, 'A')$a$, null, 'g1=B,C R:-'),
@@ -316,12 +306,9 @@ insert into lc_cases (n, name, mode, setup, action, p_now, expect) values
 (45, 'separate: "Nuovo link" on a personal link', 'separate',
   $a$select pg_temp.lc_mk(%1$L, 'a1', 'guest', 'A', true); select pg_temp.lc_mk(%1$L, 'l1', 'guest', 'L', true)$a$,
   $a$select pg_temp.lc_rotate(%1$L, 'a1', 'a2')$a$, null, 'a1=- a2=A l1=L R:-'),
-(46, 'separate: an import into the separate group adds a recipient without a link, nothing to resend', 'separate',
+(46, 'separate: a new person added to the separate group is a recipient without a link, nothing to resend', 'separate',
   $a$select pg_temp.lc_mk(%1$L, 'a1', 'guest', 'A', true); select pg_temp.lc_mk(%1$L, 'l1', 'guest', 'L', true)$a$,
-  $a$select pg_temp.lc_imp(%1$L, '[{"first_name":"E","group":"G"}]')$a$, null, 'a1=A l1=L R:-'),
-(47, 'separate: import then undo: unchanged', 'separate',
-  $a$select pg_temp.lc_mk(%1$L, 'a1', 'guest', 'A', true); select pg_temp.lc_mk(%1$L, 'l1', 'guest', 'L', true)$a$,
-  $a$select pg_temp.lc_imp(%1$L, '[{"first_name":"E","group":"G"}]', true)$a$, null, 'a1=A l1=L R:-'),
+  $a$select pg_temp.lc_add(%1$L, 'E', 'G')$a$, null, 'a1=A l1=L R:-'),
 (48, 'separate: A leaves the group (no group): still a recipient', 'separate',
   $a$select pg_temp.lc_mk(%1$L, 'a1', 'guest', 'A', true); select pg_temp.lc_mk(%1$L, 'l1', 'guest', 'L', true)$a$,
   $a$update public.guests set group_id = null where id = pg_temp.lc_gid(%1$L, 'A')$a$, null, 'a1=A l1=L R:-'),
@@ -353,8 +340,8 @@ select pg_temp.lc_new('together') as wa \gset
 select pg_temp.lc_new('together') as wb \gset
 select pg_temp.lc_mk(:'wa'::uuid, 'g1', 'group', 'G', true);
 select pg_temp.lc_mk(:'wb'::uuid, 'g1', 'group', 'G', true);
-select pg_temp.lc_imp(:'wa'::uuid, '[{"first_name":"E","group":"G"}]');
-select is(pg_temp.lc_obs(:'wa'::uuid, null), 'g1=A,B,C,E R:-', 'two weddings with the same names: W-A got the imported person in ITS group');
+select pg_temp.lc_add(:'wa'::uuid, 'E', 'G');
+select is(pg_temp.lc_obs(:'wa'::uuid, null), 'g1=A,B,C,E R:-', 'two weddings with the same names: W-A got the added person in ITS group');
 select is(pg_temp.lc_obs(:'wb'::uuid, null), 'g1=A,B,C R:-', 'and W-B is untouched (no crossing)');
 select is((select count(*)::int from private.rsvp_cover(:'wa'::uuid, null, null) c join public.guests g on g.id = c.guest_id where g.wedding_id <> :'wa'::uuid), 0, 'the cover of a wedding never contains people of another');
 select is((select count(*)::int from private.rsvp_cover(:'wa'::uuid, pg_temp.lc_lid(:'wb'::uuid, 'g1'), null)), 0, 'asking the cover of a wedding for a link of another wedding gives nothing');
@@ -406,7 +393,7 @@ select is((select revoked_at is null from public.rsvp_links where id = pg_temp.l
 select format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2027-04-10 00:00:00 Europe/Rome') as sql_me \gset
 select throws_ok(format($$select pg_temp.lc_fnd(%L, %L)$$, :'we', :'sql_me'), 'P0001', 'link_not_working', 'mark_shared evaluates "works" with p_now: an expired link cannot be marked');
 select is(pg_temp.lc_fnd(:'we'::uuid, format('select public.rsvp_mark_shared(%L, %L::timestamptz)', pg_temp.lc_lid(:'we'::uuid, 'l1'), '2027-04-09 23:59:59 Europe/Rome'))::jsonb -> 'previous' ->> 'shared_at', null, 'and the same call before the expiry works');
-select is((select count(*)::int from lc_cases), 54, 'the matrix has 54 rows (adding one changes the plan on purpose)');
+select is((select count(*)::int from lc_cases), 52, 'the matrix has 52 rows (adding one changes the plan on purpose)');
 
 select * from finish();
 rollback;

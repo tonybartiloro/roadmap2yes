@@ -17,7 +17,6 @@ const NOW = Date.parse("2026-11-24T10:00:00Z");
 const row = (over: Partial<StateRow> = {}): StateRow => ({
   last_seen_at: null,
   previous_seen_at: null,
-  last_export_at: null,
   welcome_dismissed_at: null,
   ...over,
 });
@@ -80,7 +79,7 @@ describe("visit registration (AC41)", () => {
   });
 
   it("the welcome card is for partner B on a first visit, until closed", () => {
-    const first = { previousSeenAt: null, lastExportAt: null, welcomeDismissedAt: null };
+    const first = { previousSeenAt: null, welcomeDismissedAt: null };
     expect(showWelcome(first, "B")).toBe(true);
     expect(showWelcome(first, "A")).toBe(false);
     expect(showWelcome({ ...first, welcomeDismissedAt: "2026-11-24T10:00:00Z" }, "B")).toBe(false);

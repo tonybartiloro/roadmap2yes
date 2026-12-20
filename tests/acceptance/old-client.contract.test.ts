@@ -334,20 +334,16 @@ describe("the pre-R-10 client on the schema with party_only (BR8)", () => {
     expect(undo.error).toBeNull();
   });
 
-  it("old create_guest_family and import_guests rows (no `party_only`) are `Tutto`", async () => {
+  it("old create_guest_family rows (no `party_only`) are `Tutto`", async () => {
     const fam = await rpc("create_guest_family", {
       p_name: "Famiglia Antica",
       p_side: "A",
       p_rows: [{ first_name: "Nonna", last_name: "Prova", category: "adult" }, { first_name: "Nipote", category: "child" }],
     });
     expect(fam.error).toBeNull();
-    const imported = await rpc("import_guests", { p_rows: [{ first_name: "Importata", last_name: "Prova", side: "B" }] });
-    expect(imported.error).toBeNull();
     const ids = [...(fam.data!["guest_ids"] as string[])];
     const rows = await w.db.from("guests").select("party_only").in("id", ids);
     expect(rows.data!.every((g) => g.party_only === false)).toBe(true);
-    const imp = await w.db.from("guests").select("party_only").eq("import_batch_id", imported.data!["batch_id"] as string);
-    expect(imp.data).toEqual([{ party_only: false }]);
   });
 
   it("the old restore of a deleted party person comes back at the party with no table", async () => {
@@ -919,4 +915,109 @@ describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC
     const person = (await g.db.from("guests").select("id").eq("group_id", groupId).limit(1).single()).data!.id;
     expect((await submitRpc(hash, [{ id: person, status: "yes" }])).data).toMatchObject({ ok: true });
   });
+});
+
+/**
+ * QA T1 (FEAT-2026-018 R-18, AC7): the code of before R-18 on the schema WITHOUT the export and import
+ * functions. For the minutes between the migration and a rolled-back deploy, the old client may still call
+ * the three dropped functions: each fails with PGRST202 (function not found, the stable "absent" code) and
+ * writes nothing. Counts of guests and groups and the `last_export_at` stamp stay the same.
+ */
+describe("the pre-R-18 client on the schema without export and import (AC7)", () => {
+  let c: World;
+  const state = async () => {
+    const count = async (table: "guests" | "guest_groups") =>
+      (await c.db.from(table).select("id", { count: "exact", head: true }).eq("wedding_id", c.wedding.weddingId)).count;
+    const stamp = await c.db.from("user_wedding_state").select("last_export_at").eq("wedding_id", c.wedding.weddingId);
+    return { guests: await count("guests"), groups: await count("guest_groups"), stamp: stamp.data };
+  };
+
+  beforeAll(async () => {
+    c = await world();
+    await makePeople(c, 3, "Pre18");
+  }, 60_000);
+
+  it("import_guests, undo_guest_import and record_export all answer PGRST202 and change nothing", async () => {
+    const before = await state();
+    expect(before.guests).toBeGreaterThanOrEqual(3);
+    const calls: [string, Record<string, unknown>][] = [
+      ["import_guests", { p_rows: [{ first_name: "Importata", last_name: "Prova", side: "B" }] }],
+      ["undo_guest_import", { p_batch_id: randomUUID() }],
+      ["record_export", {}],
+    ];
+    for (const [name, args] of calls) {
+      const r = await c.a.rpc(name as never, args as never);
+      expect(r.error?.code, name).toBe("PGRST202");
+      expect(r.data, name).toBeNull();
+    }
+    expect(await state()).toEqual(before);
+  });
+});
+
+/**
+ * QA T1 (FEAT-2026-018 R-18, AC9): a row that came from the old import (it carries an `import_batch_id`) is an
+ * ordinary row. The batch id is the only trace of the import left, and nothing reads it: the person can be
+ * edited, deleted, restored, seated, linked, can answer through the link and the group can choose a gift
+ * with the link's token. The fixture is written with the secret key (no function creates a batch any more).
+ */
+describe("a row with an import_batch_id is like any other (AC9)", () => {
+  it("edit, delete, restore, table, link, answer and 'Lo regalo io' all work, and the batch id never moves", async () => {
+    const x = await world();
+    const batch = randomUUID();
+    const group = await newGroup(x.wedding, "Famiglia Importata");
+    const inserted = await x.db
+      .from("guests")
+      .insert({
+        wedding_id: x.wedding.weddingId,
+        first_name: "Importata",
+        last_name: "Prova",
+        category: "adult",
+        group_id: group,
+        import_batch_id: batch,
+      })
+      .select("id")
+      .single();
+    expect(inserted.error).toBeNull();
+    const id = inserted.data!.id;
+    const row = async () =>
+      (await x.db.from("guests").select("import_batch_id,last_name,deleted_at,table_id").eq("id", id).single()).data!;
+
+    // edit
+    expect((await x.a.from("guests").update({ last_name: "Modificata" }).eq("id", id)).error).toBeNull();
+    expect((await row()).last_name).toBe("Modificata");
+    // delete (soft) and restore
+    expect((await x.a.from("guests").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error).toBeNull();
+    expect((await row()).deleted_at).not.toBeNull();
+    expect((await x.a.from("guests").update({ deleted_at: null }).eq("id", id)).error).toBeNull();
+    expect((await row()).deleted_at).toBeNull();
+    // table
+    const table = await makeTable(x, "Importati", 4);
+    expect((await x.a.from("guests").update({ table_id: table }).eq("id", id)).error).toBeNull();
+    expect((await row()).table_id).toBe(table);
+    // link and answer through the link
+    const link = await newLink(x.wedding, { groupId: group });
+    expect((await submitRpc(link.hash, [{ id, status: "yes", diet: ["vegan"] }])).data).toMatchObject({ ok: true });
+    const answer = await x.db.from("rsvp_responses").select("status").eq("id", id).single();
+    expect(answer.data).toEqual({ status: "yes" });
+    // "Lo regalo io" with the link's token (PO-1)
+    expect((await x.a.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
+    const gift = await x.a
+      .from("gift_items")
+      .insert({ wedding_id: x.wedding.weddingId, kind: "item", name: "Regalo finto", amount_cents: 5_000 })
+      .select("id")
+      .single();
+    expect(gift.error).toBeNull();
+    const chosen = await x.db.rpc("rsvp_gift_choose", {
+      p_token_hash: link.hash,
+      p_ip_key: null as never,
+      p_item_id: gift.data!.id,
+      p_op: "reserve",
+      p_kind: "item",
+    });
+    expect(chosen.data).toMatchObject({ ok: true, outcome: "reserved" });
+    // the batch id is untouched by all of it, and still not writable by the user
+    expect((await row()).import_batch_id).toBe(batch);
+    expect((await x.a.from("guests").update({ import_batch_id: randomUUID() }).eq("id", id)).error).not.toBeNull();
+    expect((await row()).import_batch_id).toBe(batch);
+  }, 60_000);
 });

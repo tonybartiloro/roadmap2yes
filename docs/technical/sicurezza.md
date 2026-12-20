@@ -232,7 +232,6 @@ Sono i primi dati di persone che non usano l'app: nomi, telefoni, email, note (a
 - **Cancellazione vera.** Il `DELETE` è permesso dalla RLS solo su righe già eliminate logicamente e con `guests/delete`. Le chiavi esterne dei membri si azzerano (`on delete set null`).
 - **Audit senza dati personali.** `audit_row` esclude `first_name`, `last_name`, `phone`, `email` e `notes` di `guests`, e `name` di gruppi e tavoli. Il test pgTAP controlla `audit_log.old_data` e `new_data` dopo insert, update, delete e svuota. Le tabelle non entrano in "Novità". Da FEAT-2026-010 l'audit registra anche posizione, forma, posto, testimone e sposo: sono dati strutturali, come tavolo e gruppo.
 - **Nessun valore nei log né negli errori.** Le server action restituiscono codici e messaggi fissi, mai `message` o `details` di Postgres. Le RPC sollevano codici stabili (`invalid_row`, `too_many_rows`, `payload_too_large`, `group_deleted`, `table_deleted`) e `42501` per i dinieghi. Un test di integrazione spia `console` e non trova valori.
-- **Il file non lascia il browser prima della conferma.** L'importazione legge il CSV nel client. La server action rivalida le righe e le scrive con `import_guests`; il file intero non viene mai inviato.
 - **Nessun dato reale nel repository.** Il seed `supabase/seeds/04_guests.sql` usa nomi inventati, telefoni finti ed email `@example.test`. Una guardia Vitest (`tests/unit/guests-seed.test.ts`) e `check:test-emails` lo verificano.
 - **Residui accettati.**
   - REV-8: se una scrittura diretta viola un vincolo, Postgres scrive nei propri log la riga ("Failing row contains (...)"). L'app non lo restituisce né lo registra, ma i log del fornitore lo conservano fino alla rotazione.
@@ -307,7 +306,6 @@ La lista nozze contiene nomi di chi regala e importi: sono dati di terzi, come g
 - **Nessun dato verso la pagina pubblica: superata da FEAT-2026-016.** Dalla pagina pubblica ora esce una parte della lista, solo con l'interruttore acceso: vedi [Lista nozze sulla pagina pubblica](#lista-nozze-sulla-pagina-pubblica-feat-2026-016). Resta vero che `anon` non legge né scrive le tabelle della lista.
 - **Nessuna richiesta verso i link.** Il link inserito è solo testo. Si apre con `<a target="_blank" rel="noopener noreferrer">` e non con `next/link`, quindi niente prefetch. Il server non fa richieste verso l'indirizzo (né anteprime, né controlli).
 - **Nessun valore nei log.** Le server action restituiscono codici e messaggi fissi, come per gli invitati; `mapGiftsError` non mostra mai `message` o `details` di Postgres.
-- **Dati di terzi nell'esportazione.** Il JSON e il CSV dei regali contengono nomi e importi; l'avviso è in [Esportazione](../functional/esportazione.md). Un file già scaricato resta sul dispositivo finché non lo cancellate.
 - **Residuo.** Chi regala è testo libero, senza legame con gli invitati: un invitato rinominato o eliminato non cambia i regali (BR6).
 
 ## Lista nozze sulla pagina pubblica (FEAT-2026-016)
@@ -378,3 +376,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-19 | FEAT-2026-016 | Lista nozze sulla pagina pubblica (ADR-0008): quarta RPC pubblica `rsvp_gift_choose`, insieme di chiavi chiuso, invariante di privacy che sostituisce AC14 di FEAT-2026-009, contatore separato, ordine dei lock, PRG senza JavaScript, residuo del link inoltrato |
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: guardie degli sposi nel database (anche contro il `DELETE`), flag di transazione validi solo fuori dai ruoli dell'app, funzioni admin senza grant, `guests_a_seat` e il lock (SEC-6), audit strutturale, residuo di `wedding_partners` (SEC-11) |
 | 2026-12-12 | FEAT-2026-015 | Operatori dei costi: `location_operator_count()` DEFINER con `decisions/read` (solo intero, ADR-0007), guardia con `supplier_deleted` e limite 99, ruolo in audit (SEC-5), limite come tetto di coerenza (SEC-4) |
+| 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): tre funzioni `SECURITY DEFINER` in meno (`import_guests`, `undo_guest_import`, `record_export`); nessuna eccezione alle regole di ADR-0002; resta il residuo dei file già scaricati |

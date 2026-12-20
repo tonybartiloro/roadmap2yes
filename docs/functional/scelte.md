@@ -108,7 +108,7 @@ Il totale può essere in uno di questi stati:
 
 ## Operatori nel totale
 
-Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi stimati](budget.md#operatori) del Budget) entrano nel totale di ogni location con il prezzo operatori. Non sono invitati: non cambiano né il numero per le stime né le presenze, né la lista invitati, la Sala o il CSV degli invitati.
+Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi stimati](budget.md#operatori) del Budget) entrano nel totale di ogni location con il prezzo operatori. Non sono invitati: non cambiano né il numero per le stime né le presenze, né la lista invitati, la Sala o la lista degli invitati.
 
 - **Numero**: sulla riga delle persone trovate, in sola lettura, "per 92 persone · 5 operatori", anche nella card della location. Conta gli operatori dei fornitori vivi e contati: quelli di un costo "Solo se lo vuoi" non contano. Senza operatori contati la riga non c'è.
 - **Elenco**: con il permesso di leggere il Budget, in **Costi a confronto** vedete anche il dettaglio per fornitore, per esempio "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", e il link **Modifica nei Costi stimati**. Per ogni fornitore compaiono i primi 3 ruoli e poi "e altri N"; dopo 5 fornitori leggete "e altri N fornitori". Senza quel permesso vedete solo il numero.
@@ -157,4 +157,5 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |
 | 2026-12-10 | FEAT-2026-013 | Link "Altri costi della coppia" dal riepilogo della location scelta alla pagina Costi stimati del Budget |
 | 2026-12-12 | FEAT-2026-015 | Location: Prezzo operatori (a persona, facoltativo) nel foglio; riga Operatori nel totale; stato "Incompleta: manca il prezzo operatori"; "· 5 operatori" e riepilogo per fornitore; avviso di doppio conteggio con i costi "A quantità" e passaggio da "Pasti operatori"; Prezzo operatori in Costi a confronto |
+| 2026-12-20 | FEAT-2026-018 | Rimando al CSV degli invitati tolto (R-18) |
 | 2026-12-20 | FEAT-2026-017 | Costi a persona: interruttore "Conta anche chi viene solo al party" (stesso importo, bambini con Importo bambini, neonati mai, spento per predefinito); riga di calcolo e Confronta 2 con "anche solo al party"; "Se è già tutto nei costi, scrivi 0."; messaggio di pagina non aggiornata senza il testo "A quantità" |

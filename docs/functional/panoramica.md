@@ -14,7 +14,7 @@ Dalla barra in basso (su tablet e PC, a sinistra), sette voci:
 - **Budget**: il totale, le categorie, le voci e i pagamenti.
 - **Invitati**: le persone che invitate, con gruppi, lato e conteggi. Vedi [Invitati](invitati.md).
 - **Regali**: la lista dei regali e delle quote che desiderate, quelli che arrivano (anche le buste), cosa è promesso e chi dovete ancora ringraziare. Vedi [Lista nozze](lista-nozze.md).
-- **Opzioni** (l'icona a ingranaggio): in cima la **Guida**, cioè queste stesse pagine, lette dentro l'app; poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, esportazione, informazioni ed Esci.
+- **Opzioni** (l'icona a ingranaggio): in cima la **Guida**, cioè queste stesse pagine, lette dentro l'app; poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
 
 In cima a ogni sezione c'è il link **Aiuto**: apre la pagina della Guida su quella sezione. Se non sai dove trovare qualcosa, parti dalla Guida in Opzioni.
 
@@ -26,7 +26,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della sala, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli, importazione ed esportazione CSV. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della sala, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 

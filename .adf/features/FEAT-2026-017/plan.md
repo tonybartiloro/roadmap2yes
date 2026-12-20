@@ -120,3 +120,6 @@
 | 2026-12-20 | Round F2: T0 tolta (testo neutro in T4/T7, effetto noto nel Release plan); P3 con i neonati nell'intestazione; nessuna riga "sì/no" nel conflitto; sonda con politica d'errore; test aggiunti (QA-1..5, PO-21, DES-22..25); niente matrice dei 12 temi | `reviews/plan-qa.md`, `plan-po.md`, `plan-designer.md` | architect |
 
 ## Outcome
+- **In produzione il 2026-12-20**: PR #26, squash 07002f6. La prima CI è fallita sul job db: alla matrice TS mancava la sonda, e la sonda `language sql immutable` rispondeva ad anon perché veniva piegata a costante su uno statement preparato. Corretta con una sonda plpgsql stable e una guardia pgTAP deterministica (390fca4, 41c1be3); la seconda CI è verde. Migrate prod ok: sonda plpgsql/stable/invoker, anon senza execute. Deploy Vercel dpl_B6mNWDtuUhC6hiG6GtiTsJjDpJje READY.
+- **Modifiche rispetto alla richiesta iniziale**: al Gate A lo sviluppatore ha chiesto un interruttore sul costo, non un importo separato; i Costi stimati restano fuori. Niente PR separata per il testo neutro (P5).
+- **Seguiti**: QA-7, Confronta 2 scorre di 20 px a 320 px (preesistente su main); i Costi stimati con l'interruttore, se servirà.

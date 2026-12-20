@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
 import { countdown } from "@/domain/home";
-import { lastExport } from "@/domain/export";
 import type { HomeData, StepsData } from "./types";
 import { buildSteps } from "./model";
 
@@ -60,12 +59,11 @@ function makeHome(over: Partial<HomeData> = {}): HomeData {
     myName: "Marco",
     partnerName: "Giulia",
     today: TODAY,
-    visit: { previousSeenAt: "2026-11-20T08:00:00Z", lastExportAt: null, welcomeDismissedAt: null },
+    visit: { previousSeenAt: "2026-11-20T08:00:00Z", welcomeDismissedAt: null },
     reference: reference("provisional"),
     steps: { ok: true, data: steps() },
     payments: { ok: true, data: { upcoming: [], budgetDefined: true } },
     news: { ok: true, data: [] },
-    lastExport: lastExport(null, TODAY),
     ...over,
   };
 }
@@ -259,7 +257,7 @@ describe("Home screen", () => {
       mySlot: "B",
       myName: "Giulia",
       partnerName: "Marco",
-      visit: { previousSeenAt: null, lastExportAt: null, welcomeDismissedAt: null },
+      visit: { previousSeenAt: null, welcomeDismissedAt: null },
       news: { ok: true, data: null },
     });
     const user = userEvent.setup();
@@ -291,7 +289,7 @@ describe("Home screen", () => {
     });
     const home = makeHome({
       mySlot: "B",
-      visit: { previousSeenAt: null, lastExportAt: null, welcomeDismissedAt: null },
+      visit: { previousSeenAt: null, welcomeDismissedAt: null },
       news: { ok: true, data: null },
     });
     const user = userEvent.setup();
@@ -309,20 +307,10 @@ describe("Home screen", () => {
     );
   });
 
-  it("the last export line reminds after 30 days or when there never was one (AC42)", () => {
-    const { rerender } = render(
-      <HomeScreen data={makeHome({ lastExport: lastExport("2026-11-20T10:00:00Z", TODAY) })} />,
-    );
-    expect(screen.getByText("ultimo export: 4 giorni fa")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Esporta i dati" })).toBeNull();
-
-    rerender(
-      <HomeScreen data={makeHome({ lastExport: lastExport("2026-10-01T10:00:00Z", TODAY) })} />,
-    );
-    expect(screen.getByText("ultimo export: 54 giorni fa")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Esporta i dati" }).getAttribute("href")).toBe(
-      "/altro/esporta",
-    );
+  it("the Home has no line about a data copy (R-18)", () => {
+    render(<HomeScreen data={makeHome()} />);
+    expect(screen.queryByText(/export|copia/i)).toBeNull();
+    expect(screen.queryByRole("link", { name: /esport/i })).toBeNull();
   });
 
   it("a failed block shows its own error card with 'Riprova' and the others stay", async () => {

@@ -5,11 +5,11 @@
  * AC map
  *  - AC26  the countdown changes at Europe/Rome midnight (23:30 UTC the evening before is already
  *          the next day), also across the DST change of 28 Mar 2027
- *  - AC42  the "ultimo export" reminder appears after 30 days
+ *  - FEAT-2026-018 AC3  no "ultimo export" line whatever `last_export_at` holds (null, today, 60 days ago)
  */
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
-import { expect, test, uniqueIp } from "./support/fixtures";
+import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { seedWedding } from "./support/seed";
 
 test.describe.configure({ mode: "serial", timeout: 60_000 });
@@ -90,22 +90,31 @@ test("on the day itself the countdown says so; after it, it says how long ago (A
   );
 });
 
-test("the export reminder appears after 30 days (AC42)", async ({ page, context, baseURL }) => {
+test("the Home shows no export line, reminder or link whatever last_export_at holds (FEAT-2026-018 AC3)", async ({
+  page,
+}) => {
   const w = await seedWedding();
-  expect((await w.wedding.founderClient.rpc("record_export")).error).toBeNull();
+  const day = 86_400_000;
+  const states: Array<[string, string | null]> = [
+    ["null", null],
+    ["today", new Date().toISOString()],
+    ["60 days ago", new Date(Date.now() - 60 * day).toISOString()],
+  ];
   await loginAs(page, w.wedding.founder, uniqueIp());
-  await page.goto("/");
-  await expect(page.getByText("ultimo export: oggi")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Esporta i dati" })).toHaveCount(0);
-
-  const plus = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-  await setNow(context, baseURL!, plus(29));
-  await page.goto("/");
-  await expect(page.getByText("ultimo export: 29 giorni fa")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Esporta i dati" })).toHaveCount(0);
-
-  await setNow(context, baseURL!, plus(30));
-  await page.goto("/");
-  await expect(page.getByText(/ultimo export: 30 giorni fa/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Esporta i dati" })).toBeVisible();
+  for (const [label, value] of states) {
+    // the column stays in the table (R-18 drops nothing): written straight with the service role
+    const saved = await serviceClient()
+      .from("user_wedding_state")
+      .upsert(
+        { user_id: w.wedding.founder.id, wedding_id: w.weddingId, last_export_at: value },
+        { onConflict: "user_id,wedding_id" },
+      );
+    expect(saved.error, label).toBeNull();
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: "Conto alla rovescia" }), label).toBeVisible();
+    await expect(page.getByText(/ultimo export/i), label).toHaveCount(0);
+    await expect(page.getByText(/esport/i), label).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Esporta i dati" }), label).toHaveCount(0);
+    await expect(page.locator('a[href="/altro/esporta"]'), label).toHaveCount(0);
+  }
 });

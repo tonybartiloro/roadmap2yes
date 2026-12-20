@@ -1,7 +1,7 @@
 /**
  * QA T6 (FEAT-2026-005 PR1, projects `mobile` 360 px and `desktop` 1280 px, plus a 320 px block): the
- * couple's RSVP tools in Invitati: the Presenze card, the "Risposte" filters, the dietary summary, the
- * CSV and its reimport, and the "Invia i link" queue. The numbers and the rules are proved by unit and
+ * couple's RSVP tools in Invitati: the Presenze card, the "Risposte" filters, the dietary summary
+ * and the "Invia i link" queue. The numbers and the rules are proved by unit and
  * component tests; here only what needs a real browser, a real database and the real server actions.
  * Answers come from `seed.ts` (the secret-key RPC, as the public page would save them). Invented data.
  *
@@ -11,8 +11,6 @@
  *         unchanged under other filters, "No 0" is text
  *  - AC3  "Risposte" section of the filters: Presenza, preferences, Link; chips; "Mostra N"
  *  - AC8  dietary summary: closed, never remembered, nested names, the note in full, "Mostra nell'elenco"
- *  - AC12 CSV: description, 10 columns, no network request carries a note, reimport ignores the two
- *         columns and leaves `rsvp_responses` as it was (also without a header)
  *  - AC13 queue: step 1, copy / WhatsApp / Condividi mark and move on, Salta / Ricomincia, singular,
  *         Annulla, the "Appena segnato" strip survives a refresh but not a reload, focus
  * Not here: the read-only user (only the partner role holds `guests` permissions, so no member can read
@@ -64,8 +62,6 @@ async function openFilters(page: Page) {
   await expect(dialog(page).getByRole("heading", { name: "Filtri" })).toBeVisible();
 }
 const diet = (page: Page) => page.getByRole("button", { name: "Riepilogo alimentare" });
-const answersOf = async (w: SeededWedding) =>
-  (await db().from("rsvp_responses").select("*").eq("wedding_id", w.weddingId).order("id")).data;
 
 // ----------------------------------------------------------------------------- the queue's bits
 const queue = (page: Page) => page.getByRole("dialog", { name: "Invia i link" });
@@ -358,116 +354,6 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await page.reload();
   await expect(diet(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
-});
-
-test("CSV: the menu says what it holds, the file has 11 columns, no request carries a note; the reimport ignores them and changes no answer (AC12)", async ({
-  page,
-}) => {
-  const w = await start();
-  await seedRsvpTools(w);
-  await open(page, w);
-
-  await altro(page).click();
-  const entry = dialog(page).getByRole("button", { name: /^Esporta CSV/ });
-  await expect(
-    dialog(page).getByText("Include presenze e preferenze alimentari: custodiscilo con cura."),
-  ).toBeVisible();
-  const requests: string[] = [];
-  page.on("request", (r) => requests.push(`${r.method()} ${r.url()} ${r.postData() ?? ""}`));
-  const waiting = page.waitForEvent("download");
-  await entry.click();
-  const file = await waiting;
-  const chunks: Buffer[] = [];
-  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-  const csv = Buffer.concat(chunks).toString("utf8");
-  await expect(
-    page.getByText(/^File salvato: roadmap2yes-invitati-\d{4}-\d{2}-\d{2}\.csv$/),
-  ).toBeVisible();
-
-  expect(csv.charCodeAt(0)).toBe(0xfeff);
-  const lines = csv.slice(1).split("\r\n").filter(Boolean);
-  expect(lines).toHaveLength(43);
-  expect(lines[0]).toBe(
-    "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza;preferenze alimentari",
-  );
-  const of = (name: string) => lines.find((l) => l.startsWith(`${name};`))!;
-  expect(of("Prova1;Esempio1")).toMatch(/;sì;Vegetariano$/);
-  expect(of("Prova2;Esempio2")).toContain(`;sì;"Vegano; Allergia alle noci ${RSVP_CANARY}"`);
-  expect(of("Prova3;Esempio3")).toMatch(/;sì;Intollerante al nichel$/);
-  expect(of("Prova4;Esempio4")).toMatch(/;sì;$/); // a Sì with no preference
-  expect(of("Prova11;Esempio11")).toMatch(/;no;$/);
-  expect(of("Prova30;Esempio30")).toMatch(/;;$/); // in attesa: both cells empty
-  expect(of("Libera;Uno")).toMatch(/;;$/);
-  // the file is made in the browser: nothing was sent anywhere with a note in it
-  expect(requests.filter((r) => r.includes(RSVP_CANARY) || /preferenze|allergi/i.test(r))).toEqual(
-    [],
-  );
-
-  // reimport: the two columns are ignored and said so, and not one answer moves
-  const before = await answersOf(w);
-  expect(before).toHaveLength(17 + SPOUSES); // the 17 answers plus the spouses' two "Sì" (not in the CSV)
-  await openMenu(page, "Importa");
-  await page.getByLabel("File CSV").setInputFiles({
-    name: "invitati.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(csv, "utf8"),
-  });
-  await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
-  await expect(
-    dialog(page).getByRole("note").filter({
-      hasText:
-        "Le colonne «presenza» e «preferenze alimentari» vengono ignorate: le risposte si cambiano dall'app.",
-    }),
-  ).toBeVisible();
-  await expect(dialog(page).getByText(/Da correggere 0/)).toBeVisible();
-  await dialog(page)
-    .getByRole("button", { name: /^Importa 42 invitati/ })
-    .click();
-  await expect(page.getByText("42 invitati importati.", { exact: true })).toBeVisible();
-  await expect
-    .poll(
-      async () =>
-        (
-          await db()
-            .from("guests")
-            .select("id", { count: "exact", head: true })
-            .eq("wedding_id", w.weddingId)
-        ).count,
-    )
-    .toBe(84 + SPOUSES); // 42 + 42 imported, plus the spouses (never in the CSV, so never twice)
-  expect(await answersOf(w)).toEqual(before);
-
-  // without a header (ten columns) the same sentence, and the new person has no answer
-  await page.keyboard.press("Escape");
-  await openMenu(page, "Importa");
-  await dialog(page).getByLabel("Una persona per riga").fill("Nuova;Persona;adulto;;;;;;;sì;Vegano");
-  await dialog(page).getByRole("button", { name: "Vedi l'anteprima" }).click();
-  await expect(
-    dialog(page).getByRole("note").filter({ hasText: "vengono ignorate" }),
-  ).toBeVisible();
-  await dialog(page)
-    .getByRole("button", { name: /^Importa 1 invitato/ })
-    .click();
-  await expect(page.getByText("1 invitato importato.", { exact: true })).toBeVisible();
-  expect(await answersOf(w)).toEqual(before);
-});
-
-test("CSV with nobody answered: still 11 columns, both cells empty (AC12)", async ({ page }) => {
-  // (The 8-column file and the "Presenze non disponibili ora" wording need a schema without RSVP:
-  // unit and component tests.)
-  const w = await start();
-  await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
-  await open(page, w);
-  await altro(page).click();
-  const waiting = page.waitForEvent("download");
-  await dialog(page)
-    .getByRole("button", { name: /^Esporta CSV/ })
-    .click();
-  const chunks: Buffer[] = [];
-  for await (const chunk of await (await waiting).createReadStream()) chunks.push(chunk as Buffer);
-  const lines = Buffer.concat(chunks).toString("utf8").slice(1).split("\r\n").filter(Boolean);
-  expect(lines[0]).toMatch(/;presenza;preferenze alimentari$/);
-  expect(lines[1]).toMatch(/^Mario;Verdi;adulto;.*;tutto;;$/);
 });
 
 // ------------------------------------------------------------------------------------- the queue

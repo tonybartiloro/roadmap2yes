@@ -15,7 +15,6 @@ import { catalogFromOpenApi, fetchOpenApi } from "./support/matrix";
 import { sql } from "./support/sql";
 import { costItemsFromJson } from "@/domain/location-costs";
 import { countPeople } from "@/domain/guests";
-import { guestsToCsv } from "@/domain/guests/csv-export";
 import { loadGuests, type Db as GuestsDb } from "@/features/guests/data";
 import { computeEstimate, loadEstimateContext, setEstimate, type Db as CostsDb } from "@/features/location-costs/data";
 import { presenceCounts, type RsvpIndex, type RsvpIndexEntry } from "@/features/rsvp/summary";
@@ -1008,12 +1007,12 @@ describe("party counts and the estimate with two prices (BR10, AC11, AC13, AC14)
 
 /**
  * QA T9 (FEAT-2026-015, AC9-AC11, QA-5): the operators change the location total and nothing else. With N > 0
- * operators and an operator price, the guest CSV, the guest rows and the people counts (the numbers Invitati,
+ * operators and an operator price, the guest rows and the people counts (the numbers Invitati,
  * Presenze, Sala and the public page read) are byte-identical to before; the total is the same one for
  * every reader (the real RPC through `loadEstimateContext`), and an optional supplier takes its operators out.
  */
 describe("operators change the total and no head count (AC9, AC10, AC11, QA-5)", () => {
-  it("guest CSV, guest rows and counts are byte-identical before and after adding operators and a price", async () => {
+  it("guest rows and counts are byte-identical before and after adding operators and a price", async () => {
     const x = await world();
     const svc = serviceClient();
     const g = await svc
@@ -1035,14 +1034,12 @@ describe("operators change the total and no head count (AC9, AC10, AC11, QA-5)",
     expect(g.error).toBeNull();
     const snap = async () => {
       const guests = await loadGuests(x.w.founderClient as unknown as GuestsDb);
-      const live = guests.guests.filter((v) => !v.deletedAt);
-      const csv = guestsToCsv(live as never, guests.groups as never, { a: "Anna", b: "Bruno" });
       const rows = JSON.stringify(
         (await svc.from("guests").select("*").eq("wedding_id", x.w.weddingId).order("id")).data,
       );
       const counts = JSON.stringify((await x.w.founderClient.rpc("location_estimate_counts")).data);
       const people = JSON.stringify(countPeople(guests.guests));
-      return { csv, rows, counts, people };
+      return { rows, counts, people };
     };
     const before = await snap();
     const cat = (
@@ -1065,11 +1062,10 @@ describe("operators change the total and no head count (AC9, AC10, AC11, QA-5)",
     expect(cost.error).toBeNull();
     await addOption(x, "Con operatori", { operator_price_cents: 2500 });
     const after = await snap();
-    expect(after.csv).toBe(before.csv);
     expect(after.rows).toBe(before.rows);
     expect(after.counts).toBe(before.counts);
     expect(after.people).toBe(before.people);
-    expect(after.csv).not.toMatch(/Cantante|Chitarrista|Fonico/);
+    expect(after.rows).not.toMatch(/Cantante|Chitarrista|Fonico/);
   });
 
   it("the total is people x price + N x operator price for every reader, and 'Solo se lo vuoi' takes it out", async () => {

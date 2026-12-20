@@ -1,6 +1,6 @@
 -- T2: structure, RLS everywhere, EXECUTE allowlist, grants, private schema.
 begin;
-select plan(18);
+select plan(21);
 
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -21,9 +21,9 @@ select is(
     'gift_reservation_remove(uuid)', 'gift_reservation_restore(uuid,uuid,uuid)', 'gift_reservations_list()',
     'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
-    'has_permission(uuid,text,text)', 'import_guests(jsonb)', 'insert_template_tasks(jsonb)',
+    'has_permission(uuid,text,text)', 'insert_template_tasks(jsonb)',
     'last_heartbeat(text)', 'location_cost_items_level()', 'location_estimate_counts()', 'location_operator_count()',
-    'move_budget_items(uuid,uuid)', 'record_export()', 'record_seen()',
+    'move_budget_items(uuid,uuid)', 'record_seen()',
     'reopen_decision(uuid,text,integer)', 'revoke_invitation(uuid)',
     'rotate_invitation(uuid,bytea)',
     'rsvp_create_links(jsonb,timestamp with time zone)', 'rsvp_dismiss_date_notice(timestamp with time zone)',
@@ -33,9 +33,14 @@ select is(
     'rsvp_set_deadline(date,integer,timestamp with time zone)',
     'rsvp_set_response(uuid,text,text[],text,timestamp with time zone)',
     'rsvp_status(timestamp with time zone)', 'rsvp_unmark_shared(uuid,jsonb)',
-    'set_reference_scenario(uuid)', 'set_seat_witnesses(uuid,boolean,uuid[])', 'sync_my_email()', 'undo_guest_import(uuid)', 'update_partner_email(text,text)',
+    'set_reference_scenario(uuid)', 'set_seat_witnesses(uuid,boolean,uuid[])', 'sync_my_email()', 'update_partner_email(text,text)',
     'upsert_partner_b(text,text,text,text)'
   ]::text[], 'authenticated can execute exactly the allowlist (T8/T9 extend it)');
+
+-- R-18: export/import are gone, the functions with them (a leftover would also fail the allowlist above).
+select hasnt_function('public', 'import_guests', array['jsonb'], 'import_guests(jsonb) is dropped');
+select hasnt_function('public', 'undo_guest_import', array['uuid'], 'undo_guest_import(uuid) is dropped');
+select hasnt_function('public', 'record_export', array[]::text[], 'record_export() is dropped');
 
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace

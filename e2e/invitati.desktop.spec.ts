@@ -7,7 +7,6 @@
  *          "Annulla" keeps the partner's version; nothing is overwritten silently
  *  - AC12  1200 guests (500, then +700 in the same wedding): all counted, one beyond the first
  *          thousand is searchable, nothing is cut without "Mostra altre"
- *  - AC22  the complete export holds the 1200 (JSON marks the deleted one; the guests CSV has the live ones)
  *  - NFR   500 guests: list ready < 1 s measured in the page (median of 3 loads); 1200: search and
  *          "Mostra altre" stay responsive (REV-27)
  *  - AC13  the partner's Home ("Novita") shows nothing of the guest that was edited
@@ -258,34 +257,5 @@ test.describe.serial("scale: 500, then 1200 guests in one wedding", () => {
     await expect(page.getByTestId("guest-row")).toHaveCount(100);
     await page.getByRole("button", { name: new RegExp(`^Mostra altre ${Math.min(100, matches - 100)} \\(ne restano ${matches - 100}\\)`) }).click();
     await expect(page.getByTestId("guest-row")).toHaveCount(Math.min(200, matches));
-  });
-
-  test("the complete export holds all 1200: JSON marks the deleted one, the guests CSV has only the live ones (AC12, AC21, AC22)", async ({
-    page,
-  }) => {
-    await addGuest(w, { firstName: "Eliminata", lastName: "Prova", deleted: true });
-    await loginAs(page, w.wedding.founder, uniqueIp());
-    await page.goto("/altro/esporta");
-    const download = async (which: string) => {
-      const waiting = page.waitForEvent("download");
-      await page.getByTestId(`export-${which}`).click();
-      const file = await waiting;
-      const chunks: Buffer[] = [];
-      for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-      return Buffer.concat(chunks).toString("utf8");
-    };
-    const parsed = JSON.parse(await download("json")) as {
-      guests: { firstName: string; deleted: boolean }[];
-      guestGroups: unknown[];
-      guestTables: unknown[];
-    };
-    expect(parsed.guests).toHaveLength(1201 + SPOUSES); // the JSON holds the spouses too (AC14)
-    expect(parsed.guests.filter((g) => g.deleted).map((g) => g.firstName)).toEqual(["Eliminata"]);
-    expect(Array.isArray(parsed.guestGroups) && Array.isArray(parsed.guestTables)).toBe(true);
-
-    const lines = (await download("guestsCsv")).replace(/^﻿/, "").split("\r\n").filter(Boolean);
-    expect(lines).toHaveLength(1201); // header + 1200 live guests: the CSV leaves out the spouses
-    const names = lines.slice(1).map((line) => line.split(";")[0]);
-    expect(new Set(names)).toEqual(new Set(seeded.flatMap((s) => s.firstNames)));
   });
 });

@@ -11,11 +11,10 @@
  *  - AC5  Presenze "Sì N, di cui M solo al party" and "Posti a tavola"
  *  - AC6  Sala: not among the candidates, "Senza tavolo", seated person leaves the table, Annulla puts them back
  *  - AC7  public page of a mixed link and of an all-party link, with and without JavaScript
- *  - AC8  CSV export (`invito` after `note`) and import back, ` Party ` / `TUTTO` / wrong value
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
-import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { openRoom, ROOM_URL, tableById } from "./support/sala";
 import {
   addGuest,
@@ -386,66 +385,6 @@ test.describe("long flow at 320 px", () => {
     await expect(plainPage.getByTestId(`rsvp-invite-${fabio}`)).toContainText("Invito: solo al party");
     await expect(plainPage.getByTestId(`rsvp-invite-${eva}`)).toHaveText("Invito: tutto");
     await bare.close();
-  });
-
-  test("CSV: the export has `invito` after `note`, imports back in a second wedding, and ' Party ', 'TUTTO', empty and a wrong value are read as said (AC8)", async ({
-    page,
-    browser,
-  }, testInfo) => {
-    const w = await start();
-    const verdi = await addGuestGroup(w, "Famiglia Verdi");
-    const anna = await addGuest(w, { firstName: "Anna", lastName: "Esempio", side: "A", groupId: verdi, notes: "Nota finta" });
-    await addGuest(w, { firstName: "Bruno", lastName: "Esempio", side: "B", groupId: verdi });
-    await addGuest(w, { firstName: "Carla", lastName: "Prova", category: "child" });
-    await markParty([anna]);
-    await open(page, w, 320);
-    await page.getByRole("button", { name: "Altro", exact: true }).click();
-    const waiting = page.waitForEvent("download");
-    await sheet(page).getByRole("button", { name: "Esporta CSV" }).click();
-    const file = await waiting;
-    const chunks: Buffer[] = [];
-    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-    const bytes = Buffer.concat(chunks);
-    const lines = bytes.toString("utf8").replace(/^﻿/, "").split("\r\n").filter(Boolean);
-    // `invito` sits right after `note` and before the answer columns
-    expect(lines[0]).toMatch(/^nome;cognome;tipo;lato;gruppo;telefono;email;note;invito;presenza/);
-    expect(lines.filter((l) => /^[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;party;/.test(l))).toHaveLength(1);
-    expect(lines.filter((l) => /^[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;tutto;/.test(l))).toHaveLength(2);
-
-    // into a second wedding with the same partner names: same people, same signs
-    const w2 = await start();
-    const b = await newSession(browser, testInfo);
-    await open(b.page, w2, 320);
-    await b.page.getByRole("button", { name: "Importa", exact: true }).click();
-    await b.page.getByLabel("File CSV").setInputFiles({ name: "invitati.csv", mimeType: "text/csv", buffer: bytes });
-    await sheet(b.page).getByRole("button", { name: "Vedi l'anteprima" }).click();
-    await expect(sheet(b.page).getByText("Pronte 3 · Da correggere 0 · Avvisi 0")).toBeVisible();
-    await expect(sheet(b.page).getByText(/Adulto · solo al party/)).toHaveCount(1); // the preview shows the sign
-    await sheet(b.page).getByRole("button", { name: "Importa 3 invitati" }).click();
-    await expect(b.page.getByTestId("guests-count")).toContainText(`${3 + SPOUSES} persone, di cui 1 solo al party`);
-    const shape = (m: Awaited<ReturnType<typeof stateOf>>) => [...m.values()].map((g) => [g.first_name, g.party_only]).sort();
-    expect(shape(await stateOf(w2))).toEqual(shape(await stateOf(w)));
-
-    // the words of the column, from pasted text (header named: any case, spaces around, empty = tutto)
-    const text = [
-      "nome;cognome;tipo;lato;gruppo;telefono;email;note;invito",
-      "Ada;Prova;adulto;;;;;; Party ",
-      "Bea;Prova;adulto;;;;;;TUTTO",
-      "Cleo;Prova;adulto;;;;;;",
-      "Dora;Prova;adulto;;;;;;forse",
-    ].join("\n");
-    await b.page.getByRole("button", { name: "Altro", exact: true }).click();
-    await sheet(b.page).getByRole("button", { name: "Importa" }).click();
-    await sheet(b.page).getByLabel("Una persona per riga").fill(text);
-    await sheet(b.page).getByRole("button", { name: "Vedi l'anteprima" }).click();
-    await expect(sheet(b.page).getByText("Pronte 3 · Da correggere 1 · Avvisi 0")).toBeVisible();
-    await expect(sheet(b.page).getByText("Riga 5: «invito» deve essere «tutto» o «party»")).toBeVisible();
-    await sheet(b.page).getByRole("button", { name: "Importa 3 invitati" }).click();
-    await expect.poll(async () => (await stateOf(w2)).get("Ada")?.party_only).toBe(true);
-    expect((await stateOf(w2)).get("Bea")?.party_only).toBe(false);
-    expect((await stateOf(w2)).get("Cleo")?.party_only).toBe(false);
-    expect((await stateOf(w2)).has("Dora")).toBe(false);
-    await b.context.close();
   });
 });
 

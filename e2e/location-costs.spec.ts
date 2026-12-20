@@ -1065,7 +1065,7 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     expect(fields).toEqual(expect.arrayContaining(["per_person_prices", "cost_items"]));
   });
 
-  test("the JSON export carries prices, costs, the number and the link; costCents keeps its old value (AC16)", async ({
+  test("the stored option keeps prices, costs and costCents; six keys on the old kinds, seven on per_unit (AC16)", async ({
     page,
   }) => {
     const w = await fresh(page);
@@ -1080,58 +1080,21 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
     await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
     await chooseLocationOption(w, rosaId);
     await bringLocation(w, rosaId, "Villa Rosa", 1_090_000);
-    await page.goto("/altro/esporta");
-    const waiting = page.waitForEvent("download");
-    await page.getByTestId("export-json").click();
-    const file = await waiting;
-    const chunks: Buffer[] = [];
-    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-    const doc = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(doc["schemaVersion"]).toBe(1);
-    const option = doc["decisionOptions"].find(
-      (o: Record<string, unknown>) => o["title"] === "Villa Rosa",
-    );
-    expect(option["pricePerPerson"]).toEqual({
-      adultCents: 9500,
-      childCents: 4500,
-      infantCents: null,
-    });
-    expect(
-      option["costItems"].map((c: Record<string, unknown>) => [
-        c["name"],
-        c["kind"],
-        c["amountCents"],
-        c["childAmountCents"],
-        c["included"],
-        c["quantity"], // AC9: null on the old kinds, the integer on per_unit
-      ]),
-    ).toEqual([
-      ["Open bar", "per_person", 1000, 500, true, null],
-      ["Affitto sala", "one_off", 200_000, null, true, null],
-      ["Fuochi", "one_off", 150_000, null, false, null],
-      ["Torta", "per_unit", 4000, null, true, 30],
-    ]);
-    // storage keeps six keys on the old kinds (R-08 readers) and seven on per_unit
     const stored = await serviceClient()
       .from("decision_options")
-      .select("cost_items")
+      .select("cost_items,cost_cents,price_adult_cents,price_child_cents,price_infant_cents")
       .eq("id", rosaId)
       .single();
+    expect(stored.data).toMatchObject({
+      price_adult_cents: 9500,
+      price_child_cents: 4500,
+      price_infant_cents: null,
+      cost_cents: 450_000, // costCents keeps its old value
+    });
+    // storage keeps six keys on the old kinds (R-08 readers) and seven on per_unit
     expect(
       (stored.data!.cost_items as Record<string, unknown>[]).map((c) => Object.keys(c).length),
     ).toEqual([6, 6, 6, 7]);
-    expect(option["costCents"]).toBe(450_000);
-    expect(doc["locationEstimate"]).toMatchObject({ source: "manual" });
-    expect(JSON.stringify(doc["locationEstimate"])).toContain("80");
-    expect(
-      doc["budget"]["items"].find(
-        (i: Record<string, unknown>) => i["description"] === "Location: Villa Rosa",
-      )["locationOptionId"],
-    ).toBe(rosaId);
-    // computed totals are never exported (BR2)
-    expect(JSON.stringify([doc["decisionOptions"], doc["locationEstimate"]])).not.toMatch(
-      /total|1090000|1240000/i,
-    );
   });
 });
 

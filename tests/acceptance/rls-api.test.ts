@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildExportJson, type ExportInput } from "@/domain/export";
 import {
   addPartnerB,
   anonClient,
@@ -805,44 +804,6 @@ describe("catalog matrix through the API (AC1, AC10, AC11, AC21)", () => {
       expect(text).not.toContain(HASH_HEX);
     });
 
-    it("the export built from what a partner can read has no token_hash, not even from a poisoned event payload", async () => {
-      // A hostile/buggy writer puts a token_hash in an event payload: the export must still drop it.
-      await serviceClient()
-        .from("decision_events")
-        .insert({
-          decision_id: ids1.decision,
-          wedding_id: w1.weddingId,
-          kind: "note",
-          payload: { token_hash: HASH_HEX, note: "ok" },
-        });
-      const read = async (table: string) =>
-        rows(
-          await loose(b1.client)
-            .from(table)
-            .select(readable(table))
-            .eq(TABLES[table]!.key, w1.weddingId),
-        );
-      const input: ExportInput = {
-        wedding: (await read("weddings"))[0]!,
-        partners: await read("wedding_partners"),
-        decisions: await read("decisions"),
-        decisionOptions: [],
-        decisionEvents: await read("decision_events"),
-        dateScenarios: [],
-        tasks: [],
-        budgetVersions: [],
-        budgetCategories: [],
-        budgetItems: [],
-        payments: [],
-        guests: [],
-        guestGroups: [],
-        guestTables: [],
-      };
-      const json = buildExportJson(input, new Date("2026-11-25T10:00:00Z"));
-      expect(json).not.toMatch(/token_hash/i);
-      expect(json).not.toContain(HASH_HEX);
-      expect(json).toContain('"note": "ok"'); // the rest of the payload survives
-    });
   });
 
   describe("guests: hard DELETE only on soft-deleted rows, with guests/delete (ADR-0002, AC11, AC13)", () => {

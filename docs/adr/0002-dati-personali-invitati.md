@@ -98,3 +98,7 @@ Nota di follow-up, senza modificare le decisioni sopra:
 - Le preferenze alimentari le scrive ora anche la coppia, dal foglio e da "Segna presenza", sempre tramite RPC con `guests/write` (ADR-0004). Restano minime e si danno solo con Sì.
 - Restano fuori da audit, "Novità" e log. Il CSV degli invitati le contiene e il menu avvisa "custodiscilo con cura" (PR1).
 - L'unica eccezione alla regola sull'origine è il ripristino di Annulla (ADR-0004, D7).
+
+## Nota datata: 2026-12-20
+
+Superata in parte da R-18 (2026-12-20): esportazione (JSON e CSV) e importazione sono tolte dall'app, quindi non ci sono più file con nomi e preferenze alimentari da custodire, e le funzioni `import_guests`, `undo_guest_import` e `record_export` non esistono più. Restano valide le altre regole di questo ADR (RLS, permessi, audit senza dati personali, nessun valore nei log). I file già scaricati prima del rilascio restano sul dispositivo di chi li ha scaricati.

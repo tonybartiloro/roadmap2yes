@@ -1,4 +1,4 @@
-/** Diet choices of the RSVP answer (public page, couple screens, CSV): one source in the domain. */
+/** Diet choices of the RSVP answer (public page, couple screens): one source in the domain. */
 export const DIET_OPTIONS = [
   { value: "vegetarian", label: "Vegetariano" },
   { value: "vegan", label: "Vegano" },
