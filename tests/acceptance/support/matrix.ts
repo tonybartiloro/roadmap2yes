@@ -533,6 +533,7 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   rsvp_dismiss_date_notice: "user",
   location_estimate_counts: "user",
   location_operator_count: "user", // FEAT-2026-015
+  location_cost_items_level: "user", // FEAT-2026-017
   create_other_cost_with_operators: "user", // FEAT-2026-015
   gifts_set_visible: "user", // FEAT-2026-016
   gift_reservations_list: "user", // FEAT-2026-016
