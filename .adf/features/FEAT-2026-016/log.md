@@ -55,3 +55,4 @@
 ## F4 → modifica — 2026-12-20
 - Tappa pronto al rilascio: lo sviluppatore vuole l'interruttore **acceso** all'inizio (app non ancora distribuita agli invitati) e il via a push e PR. Nessuna riga = lista visibile; brief AC1/D4 e change log del piano aggiornati. Avvio developer (migrazione in place, vista coppia, export, test, docs), poi review e `adf verify --with-e2e`.
 - ea24fd3 (developer): default acceso, test e docs. Review code-5 approvata (0 blocking); REV-50/52/53/54 sistemati dal coordinatore, REV-51 chiuso: la migrazione non è mai stata applicata in produzione (ultima 20261212100000). Avvio `adf verify --with-e2e`.
+- Verifica pass (contenuto 09d420a0eb91; e2e 710 pass, 35 skipped, 0 falliti). F5: push e PR (coperti dal Gate B).
