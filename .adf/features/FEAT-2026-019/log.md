@@ -13,3 +13,4 @@
 - Gate A+B 2026-12-20 (S): lo sviluppatore approva requisiti e piano ("Sì, approvo"); Q1 decisa: nessuna copia.
 - F3: T1 b0d936a (migrazione, tipi, pgTAP, contratto; 13 asserzioni rosse prima della migrazione), T2 bb69959 (e2e), review code-1 approvata (3 note), T3 docs 1617dd5, T4 QA qa-1 1e234bb (nessun finding). adf verify --with-e2e pass (contenuto e8e577ff6827): e2e 690 pass. Pronto al rilascio; B1 da controllare in prod prima del merge.
 - Gate C 2026-12-20: lo sviluppatore approva PR e merge su main se la CI è verde ("Sì, PR e merge"), con il controllo B1 prima del merge.
+- CI PR #28: job db fallito 2 volte (anche al re-run) su tests/acceptance/gift-reservations.test.ts: tutti i 25 test passano, scade l'afterAll (30 s) che faceva una `docker exec psql` per ogni chiave. Già visto al primo giro di R-17. Il coordinatore raggruppa le delete in una sola chiamata (cleanupAttempts e afterAll dei regali); i 6 file che lo usano passano in locale (126).

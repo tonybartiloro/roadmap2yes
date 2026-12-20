@@ -44,8 +44,10 @@ type Reply = { data: unknown; error: { code?: string; message: string } | null; 
 
 const linkIds: string[] = [];
 afterAll(() => {
-  for (const id of linkIds) {
-    sql(`delete from private.rsvp_attempts where key_hash = extensions.digest('gifts:${id}','sha256')`);
+  // One psql call for all the gift keys (one per link timed out the hook in CI), then the link keys.
+  if (linkIds.length > 0) {
+    const keys = linkIds.map((id) => `extensions.digest('gifts:${id}','sha256')`).join(", ");
+    sql(`delete from private.rsvp_attempts where key_hash in (${keys})`);
   }
   cleanupAttempts([], linkIds);
 });

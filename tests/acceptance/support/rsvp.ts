@@ -67,12 +67,10 @@ export function linkAttempt(linkId: string): AttemptRow | null {
 
 /** Deletes the limiter rows a test made (QA-2): its synthetic IPs and its link keys. */
 export function cleanupAttempts(ips: readonly string[], linkIds: readonly string[] = []): void {
-  for (const ip of ips) {
-    sql(`delete from private.rsvp_attempts where key_hash = ${ipKeyLiteral(ip)}`);
-  }
-  for (const id of linkIds) {
-    sql(`delete from private.rsvp_attempts where key_hash = ${linkKeyLiteral(id)}`);
-  }
+  // One psql call for all the keys: one `docker exec` per key made long cleanups time out in CI.
+  const keys = [...ips.map(ipKeyLiteral), ...linkIds.map(linkKeyLiteral)];
+  if (keys.length === 0) return;
+  sql(`delete from private.rsvp_attempts where key_hash in (${keys.join(", ")})`);
 }
 
 // ------------------------------------------------------------------------------------ data
