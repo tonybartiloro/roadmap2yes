@@ -111,18 +111,32 @@ describe("generateAccessCode", () => {
     expect(new Set(Array.from({ length: 500 }, () => generateAccessCode())).size).toBe(500);
   });
 
-  it("is uniform over the alphabet (loose chi-square)", () => {
+  it("is uniform within letters and within digits (seeded, so it cannot flake)", () => {
+    // A fixed-seed source makes the run deterministic: the check is on our byte-to-symbol mapping,
+    // not on the platform's random generator. Letters and digits are compared within their own
+    // class because a code must hold both, which lifts digits by about 3% over a flat 1/31 share
+    // (the old single-class check sat at ~4 sd and failed now and then).
+    let state = 0x9e3779b9;
+    const random = (a: Uint8Array) =>
+      a.map(() => {
+        state ^= state << 13;
+        state ^= state >>> 17;
+        state ^= state << 5;
+        return (state >>> 0) & 0xff;
+      });
     const counts = new Map<string, number>();
-    let total = 0;
-    for (let i = 0; i < 2000; i++) {
-      for (const ch of generateAccessCode().replaceAll("-", "")) {
+    for (let i = 0; i < 4000; i++) {
+      for (const ch of generateAccessCode({ random }).replaceAll("-", "")) {
         counts.set(ch, (counts.get(ch) ?? 0) + 1);
-        total++;
       }
     }
-    const expected = total / ACCESS_CODE_ALPHABET.length;
-    for (const ch of ACCESS_CODE_ALPHABET) {
-      expect(Math.abs((counts.get(ch) ?? 0) - expected) / expected).toBeLessThan(0.15);
+    for (const kind of [/[a-z]/, /[2-9]/]) {
+      const symbols = [...ACCESS_CODE_ALPHABET].filter((ch) => kind.test(ch));
+      const total = symbols.reduce((sum, ch) => sum + (counts.get(ch) ?? 0), 0);
+      const expected = total / symbols.length;
+      for (const ch of symbols) {
+        expect(Math.abs((counts.get(ch) ?? 0) - expected) / expected, ch).toBeLessThan(0.12);
+      }
     }
   });
 

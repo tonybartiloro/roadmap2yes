@@ -107,3 +107,6 @@
 |---|---|---|---|
 
 ## Outcome
+- **In produzione il 2026-12-20**: PR #28 (squash 77ef442). Prima del merge il controllo B1 era 0/0/0. Dopo: le colonne, gli indici e i riferimenti nelle funzioni non ci sono più e i conteggi sono identici. Deploy dpl_F8zMENNLVHELZGUfDUnkWaHB5ZH5 READY.
+- **Fuori piano**: il job db della CI è fallito due volte su `gift-reservations` perché l'afterAll lanciava una `docker exec` per ogni chiave e superava i 30 s. Ora la pulizia usa una sola chiamata (378b54d).
+- **Seguito**: `src/lib/access-code.test.ts` "is uniform over the alphabet (loose chi-square)" è instabile: una volta in locale ha dato 0.1535 contro una soglia di 0.15.
