@@ -31,7 +31,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-12 | Logo e favicon (più proposte di logo tra cui scegliere) | M | R-01 | done | FEAT-2026-014 |
 | R-14 | Location: operatori (fotografo, DJ, …) nel totale con prezzo agevolato, senza essere invitati | S | R-09, R-11 | done | FEAT-2026-015 |
 | R-15 | Lista nozze sulla pagina degli invitati ("Lo regalo io") | M | R-04, R-05 | done | FEAT-2026-016 |
-| R-17 | Costi "a persona" anche per chi viene solo al party (confettata, open bar, …) | M | R-10, R-11 | in-progress | FEAT-2026-017 |
+| R-17 | Costi "a persona" anche per chi viene solo al party (confettata, open bar, …) | M | R-10, R-11 | done | FEAT-2026-017 |
 | R-18 | Togliere le funzioni di esportazione e importazione che non servono | M | — | todo | |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | todo | |
 
