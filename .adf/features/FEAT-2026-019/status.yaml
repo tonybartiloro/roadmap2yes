@@ -3,7 +3,7 @@ id: FEAT-2026-019
 title: "Togliere le colonne di export e import"
 type: change
 size: S
-phase: F5
+phase: done
 branch: change/FEAT-2026-019-togli-colonne-export-import
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
@@ -14,8 +14,8 @@ gates:
   b_plan: "approved 2026-12-20 by tonybartiloro"
   c_production: "approved 2026-12-20 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-20"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/28"
   brief: ""
