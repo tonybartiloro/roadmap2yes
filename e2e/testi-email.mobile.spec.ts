@@ -332,3 +332,38 @@ test("an expired session keeps the draft: save and preview say so, and saving wo
     ).data?.subject,
   ).toBe(mine);
 });
+
+test("text typed before the page is ready is kept: counter, unsaved notice, preview, tab change and Salva all see it (hydration, FEAT-2026-020)", async ({
+  page,
+}) => {
+  // The JS is held back so the order is certain (a slow phone, or the browser restoring a field after Back/reload):
+  // the text lives only in the DOM until React takes over. Found by a CI flake in WebKit, where the preview showed the default.
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/chunks\/.*\.js(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/altro/testi-email/invito", { waitUntil: "commit" });
+  const typed = "Scritto presto, {nome}!";
+  await textbox(page, "Oggetto").fill(typed);
+  release();
+  await page.waitForFunction(() => {
+    const field = document.querySelector("input");
+    return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+  });
+
+  await expect(textbox(page, "Oggetto")).toHaveValue(typed);
+  await expect(page.getByText(`${[...typed].length}/100`)).toBeVisible(); // the counter counts it
+  await expect(page.getByText(FORM_COPY.unsavedChanges)).toBeVisible();
+  await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
+  await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
+  await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toHaveText("Scritto presto, Anna!");
+  await page.getByRole("tab", { name: FORM_COPY.tabText }).click();
+  await expect(textbox(page, "Oggetto")).toHaveValue(typed); // the tab change keeps it
+  await saveButton(page).click();
+  await expect(toast(page, FORM_COPY.savedToast)).toBeVisible();
+  expect((await savedInvite(w.weddingId))?.subject).toBe(typed);
+});

@@ -462,6 +462,11 @@ test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized 
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro/testi-email/invito");
+  // the tab click below does nothing before React has taken over: wait for that, not for a delay
+  await page.waitForFunction(() => {
+    const field = document.querySelector("input");
+    return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+  });
   await page.getByRole("textbox", { name: "Oggetto", exact: true }).fill("{partner} vi aspetta, {nome}!");
   await page.getByRole("textbox", { name: "Testo", exact: true }).fill("Prima riga.\nSeconda riga <b>no</b>.");
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
