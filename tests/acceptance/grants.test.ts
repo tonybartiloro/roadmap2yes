@@ -51,6 +51,13 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
     ...catalog.args[name],
     // the only function that writes a row on its own: keep it harmless and identifiable
     ...(name === "record_heartbeat" ? { p_source: "qa-grants" } : {}),
+    // recovery_take writes one row per accepted call: fresh random keys, so reruns never hit the limits
+    ...(name === "recovery_take"
+      ? {
+          p_email_key: `\\x${randomBytes(32).toString("hex")}`,
+          p_ip_key: `\\x${randomBytes(32).toString("hex")}`,
+        }
+      : {}),
   });
 
   it("every function in public has a matrix entry, and every entry exists (a new one fails CI)", () => {
@@ -123,7 +130,7 @@ describe("the private schema is not exposed", () => {
     ["anon", () => anonClient()],
     ["secret key", () => serviceClient()],
   ])("%s: .schema('private') is refused (PGRST106)", async (_who, make) => {
-    for (const table of ["login_attempts", "role_permissions"]) {
+    for (const table of ["login_attempts", "role_permissions", "recovery_attempts"]) {
       const { error } = await loose(make()).schema("private").from(table).select("*");
       expect(error?.code, table).toBe("PGRST106");
     }

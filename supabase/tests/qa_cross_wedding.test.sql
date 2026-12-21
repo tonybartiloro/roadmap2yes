@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(491);  -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(506); -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -87,6 +87,11 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('other_cost_operators', 'wedding_id', 'wedding_id', true, 'role', false,
     $q$insert into public.other_cost_operators (wedding_id, other_cost_id, role) values (%1$L, %2$L, 'Extra')$q$, 'cost');
+-- FEAT-2026-020 (QA, from the brief AC15 and ADR-0009): editable email texts (partner area, no delete). The fixture holds the
+-- 'invite' row, so the sanity insert uses another kind ('digest'), unique per (wedding, kind).
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('email_texts', 'wedding_id', 'wedding_id', true, 'subject', false,
+    $q$insert into public.email_texts (wedding_id, kind, subject) values (%1$L, 'digest', 'Oggetto di prova')$q$, null);
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -110,6 +115,9 @@ declare
   v_date text := (private.rome_today() + 200)::text;  -- computed as the owner, before switching role
 begin
   perform tests.login(p_founder);
+  -- the texts can only be written by a partner (no direct write by the owner or the secret key): insert as the founder
+  insert into public.email_texts (wedding_id, kind, subject, greeting, body)
+    values (p_wedding, 'invite', 'Oggetto di prova', 'Ciao {nome}', 'Testo di prova');
   perform public.complete_onboarding(
     jsonb_build_array(jsonb_build_object('kind', 'fixed', 'date_from', v_date, 'label', 'Settembre')),
     jsonb_build_array(jsonb_build_object('template_key', 'scegli-data-e-location', 'template_version', 1, 'title', 'Scegliere data e location', 'offset', null)));

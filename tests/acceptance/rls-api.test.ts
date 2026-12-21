@@ -70,6 +70,8 @@ const INSERT_ROWS: Record<string, (w: string, p: Ids, user: string) => Record<st
     amount_cents: 1,
   }),
   notification_preferences: (w, _p, u) => ({ user_id: u, wedding_id: w }),
+  // the seed holds the 'invite' row; the valid payload uses another kind (unique per wedding and kind)
+  email_texts: (w) => ({ wedding_id: w, kind: "digest", subject: "Oggetto finto" }),
   guest_groups: (w) => ({ wedding_id: w, name: "Extra" }),
   guest_tables: (w) => ({ wedding_id: w, name: "Extra" }),
   guests: (w) => ({ wedding_id: w, first_name: "Extra" }),
@@ -282,6 +284,16 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     group_id: group,
   });
   if (choice.error) throw new Error(`seed gift_reservations: ${choice.error.message}`);
+  // FEAT-2026-020: one edited e-mail of the wedding (fake text)
+  // (only a partner writes the texts, so the founder inserts it, as the app does)
+  const text = await loose(w.founderClient).from("email_texts").insert({
+    wedding_id: w.weddingId,
+    kind: "invite",
+    subject: "Oggetto finto",
+    greeting: "Ciao {nome}",
+    body: "Testo finto",
+  });
+  if (text.error) throw new Error(`seed email_texts: ${text.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -777,6 +789,112 @@ describe("catalog matrix through the API (AC1, AC10, AC11, AC21)", () => {
       expect(
         (await family.client.rpc("upsert_partner_b", { p_email: "qa.family@example.test" })).error,
       ).not.toBeNull();
+    });
+  });
+
+  describe("email_texts: only the two partners read and write their own texts (FEAT-2026-020, AC15, B6)", () => {
+    const SENTINEL = `QA-SENTINEL-${randomBytes(6).toString("hex")}`;
+    let planner: { client: TestClient; id: string };
+
+    beforeAll(async () => {
+      const user = await createUser();
+      const { error } = await serviceClient()
+        .from("memberships")
+        .insert({ wedding_id: w1.weddingId, user_id: user.id, role: "planner" });
+      if (error) throw new Error(`planner membership: ${error.message}`);
+      planner = { client: await signInAs(user), id: user.id };
+    });
+
+    it.each([
+      ["founder", () => w1.founderClient],
+      ["partner B", () => b1.client],
+    ])("%s reads the texts of the own wedding, and only those", async (_who, client) => {
+      const result = await loose(client()).from("email_texts").select("wedding_id,kind,subject");
+      expect(result.error).toBeNull();
+      const got = rows(result);
+      expect(got.length).toBeGreaterThan(0);
+      expect(got.every((r) => r["wedding_id"] === w1.weddingId)).toBe(true);
+    });
+
+    it.each([
+      ["a `planner` member of W1", () => planner],
+      ["a `family` member of W1", () => family],
+      ["a signed-in user with no membership", () => stranger],
+    ])("%s reads and writes nothing, whichever way", async (_who, actor) => {
+      const client = loose(actor().client);
+      expect(rows(await client.from("email_texts").select("kind"))).toEqual([]);
+      const update = await client
+        .from("email_texts")
+        .update({ subject: "Hacked" })
+        .eq("wedding_id", w1.weddingId)
+        .select();
+      expect(update.error).toBeNull();
+      expect(rows(update)).toEqual([]);
+      const insert = await client
+        .from("email_texts")
+        .insert({ wedding_id: w1.weddingId, kind: "reminder", subject: "Hacked" });
+      expect(insert.error?.code).toBe("42501");
+      const del = await client.from("email_texts").delete().eq("wedding_id", w1.weddingId);
+      expect(del.error?.code).toBe("42501");
+    });
+
+    it("anon reads and writes nothing (42501)", async () => {
+      const anon = loose(anonClient());
+      expect((await anon.from("email_texts").select("kind")).error?.code).toBe("42501");
+      expect(
+        (await anon.from("email_texts").insert({ wedding_id: w1.weddingId, kind: "reminder" })).error
+          ?.code,
+      ).toBe("42501");
+    });
+
+    it("both partners edit the three texts; version and audit columns move; restore empties the fields; kind and wedding are immutable", async () => {
+      const edit = await loose(b1.client)
+        .from("email_texts")
+        .update({ subject: "Oggetto nuovo", greeting: "Ciao {nome}", body: SENTINEL })
+        .eq("wedding_id", w1.weddingId)
+        .eq("kind", "invite")
+        .select("version,updated_by,subject,body");
+      expect(edit.error).toBeNull();
+      expect(rows(edit)).toHaveLength(1);
+      expect(rows(edit)[0]).toMatchObject({ subject: "Oggetto nuovo", updated_by: b1.user.id });
+      const first = rows(edit)[0]!["version"] as number;
+      const restore = await loose(w1.founderClient)
+        .from("email_texts")
+        .update({ subject: null, greeting: null, body: null })
+        .eq("wedding_id", w1.weddingId)
+        .eq("kind", "invite")
+        .select("version,subject,greeting,body");
+      expect(restore.error).toBeNull();
+      expect(rows(restore)[0]).toMatchObject({ subject: null, greeting: null, body: null });
+      expect(rows(restore)[0]!["version"]).toBe(first + 1);
+      for (const patch of [{ kind: "digest" }, { wedding_id: w2.weddingId }]) {
+        const moved = await loose(w1.founderClient)
+          .from("email_texts")
+          .update(patch)
+          .eq("wedding_id", w1.weddingId);
+        expect(moved.error?.code, JSON.stringify(patch)).toBe("42501");
+      }
+      const kept = rows(
+        await loose(serviceClient())
+          .from("email_texts")
+          .select("kind")
+          .eq("wedding_id", w1.weddingId)
+          .eq("kind", "invite"),
+      );
+      expect(kept).toHaveLength(1);
+    });
+
+    it("the audit says who, when and which email, never the text (B6)", async () => {
+      const audit = rows(
+        await loose(serviceClient())
+          .from("audit_log")
+          .select("*")
+          .eq("wedding_id", w1.weddingId)
+          .eq("table_name", "email_texts"),
+      );
+      expect(audit.length).toBeGreaterThan(0); // control: the table is audited
+      expect(JSON.stringify(audit)).not.toContain(SENTINEL);
+      expect(JSON.stringify(audit)).not.toContain("Oggetto nuovo");
     });
   });
 
