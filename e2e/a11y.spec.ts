@@ -1371,7 +1371,7 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       await check("conflict dialog, changes shown stacked");
       await dialog.getByRole("button", { name: "Annulla" }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByText(/La tua bozza/)).toBeVisible();
+      await expect(page.locator("summary", { hasText: "La tua bozza" })).toBeVisible(); // not the toast, which says it too
       await check("form with the readable draft");
 
       await page.goto("/altro/testi-email/codice-temporaneo");
