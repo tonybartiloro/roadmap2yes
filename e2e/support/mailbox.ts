@@ -1,10 +1,10 @@
 /**
  * Mailpit API helper for e2e/QA (plan §2, §12). Test-only: no secrets, no `server-only`.
  *
- * - App emails (invite, notices, reminders) go to the app's own Mailpit (`MAILPIT_API_URL`,
- *   default http://127.0.0.1:54426).
- * - Supabase Auth recovery emails go to the CLI Mailpit (default http://127.0.0.1:54424);
- *   use `CLI_MAILPIT_URL` as `baseUrl` for those.
+ * - Every email goes to the app's own Mailpit (`MAILPIT_API_URL`, default http://127.0.0.1:54426):
+ *   invite, notices, reminders and, since ADR-0009, the recovery email too (the app sends it).
+ * - The CLI Mailpit (default http://127.0.0.1:54424) is Supabase Auth's catcher. It must stay empty
+ *   now (no template, no custom SMTP): use `CLI_MAILPIT_URL` as `baseUrl` only to prove that.
  */
 export const APP_MAILPIT_URL = process.env["MAILPIT_API_URL"] ?? "http://127.0.0.1:54426";
 export const CLI_MAILPIT_URL = process.env["CLI_MAILPIT_API_URL"] ?? "http://127.0.0.1:54424";
