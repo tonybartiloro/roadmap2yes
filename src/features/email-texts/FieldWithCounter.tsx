@@ -92,6 +92,11 @@ export function FieldWithCounter({
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{FIELD_LABELS[field]}</Label>
       {multiline ? <Textarea {...common} rows={6} /> : <Input {...common} type="text" />}
+      {error ? (
+        <p id={errorId} className="text-destructive text-sm break-words">
+          {error}
+        </p>
+      ) : null}
       <p
         id={counterId}
         className={cn(
@@ -102,7 +107,7 @@ export function FieldWithCounter({
         {over ? <AlertCircle aria-hidden className="size-4 shrink-0" /> : null}
         <span>
           {charCounter(used, field)}
-          {over ? ` · ${overLimit(used, field)}` : ""}
+          {over && !error ? ` · ${overLimit(used, field)}` : ""}
         </span>
       </p>
       <span role="status" className="sr-only">
@@ -128,11 +133,6 @@ export function FieldWithCounter({
       {empty ? (
         <p id={emptyId} className="text-muted-foreground text-sm">
           {FORM_COPY.emptyHelp}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={errorId} className="text-destructive text-sm break-words">
-          {error}
         </p>
       ) : null}
     </div>

@@ -42,6 +42,7 @@ vi.stubGlobal(
   },
 );
 HTMLElement.prototype.scrollIntoView = () => {};
+HTMLElement.prototype.setPointerCapture = () => {};
 
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -219,6 +220,16 @@ describe("errors", () => {
     expect(field("Oggetto").getAttribute("aria-invalid")).toBeNull();
   });
 
+  it("the error sits right under the field and the excess is not said twice", async () => {
+    const user = setup();
+    set("Oggetto", "a".repeat(103));
+    expect(screen.getByText(/103\/100 · 3 caratteri di troppo/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    const message = screen.getByText("3 caratteri di troppo: il massimo è 100.");
+    expect(field("Oggetto").nextElementSibling).toBe(message);
+    expect(screen.getByText("103/100").textContent).not.toContain("troppo");
+  });
+
   it("a rejected save from the server keeps the draft and shows its errors", async () => {
     actions.saveEmailTextAction.mockResolvedValue({
       ok: false,
@@ -235,7 +246,9 @@ describe("errors", () => {
   });
 
   it("a lost session or a dead network keeps the draft", async () => {
-    actions.saveEmailTextAction.mockRejectedValueOnce(new Error("redirect"));
+    actions.saveEmailTextAction.mockRejectedValueOnce(
+      new Error("An unexpected response was received from the server."),
+    );
     const user = setup();
     set("Saluto", "Ciao a tutti");
     await user.click(screen.getByRole("button", { name: "Salva" }));
@@ -247,6 +260,21 @@ describe("errors", () => {
     await user.click(screen.getByRole("button", { name: "Salva" }));
     await screen.findByText(/Non riesco a raggiungere il servizio/);
     expect(field("Saluto").value).toBe("Ciao a tutti");
+  });
+});
+
+describe("while a call is running (R3-1)", () => {
+  it("text typed after Salva is kept as an unsaved change, not replaced by the answer", async () => {
+    let answer: (value: unknown) => void = () => {};
+    actions.saveEmailTextAction.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const user = setup();
+    set("Saluto", "Prima");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    set("Saluto", "Prima e dopo");
+    await act(async () => answer(saved(4, { ...DEFAULT_TEXTS.invite, greeting: "Prima" })));
+    await screen.findByText("Testo salvato.");
+    expect(field("Saluto").value).toBe("Prima e dopo");
+    expect(screen.getByText("Modifiche non salvate")).toBeTruthy();
   });
 });
 
@@ -411,6 +439,68 @@ describe("restore and Undo", () => {
   });
 });
 
+describe("failures that are not a field (R3-2, R3-3)", () => {
+  it("a service error is not told as a lost session", async () => {
+    actions.saveEmailTextAction.mockRejectedValueOnce(new Error("boom"));
+    const user = setup();
+    set("Saluto", "Ciao a tutti");
+    await user.click(screen.getByRole("button", { name: "Salva" }));
+    await screen.findByText("Non sono riuscito a salvare. Riprova tra un attimo.");
+    expect(screen.queryByText(/La sessione è scaduta/)).toBeNull();
+  });
+
+  const restored = () => {
+    actions.saveEmailTextAction.mockResolvedValueOnce(saved(4, { ...DEFAULT_TEXTS.invite }));
+  };
+
+  it("a lost session on Undo is visible from the Anteprima tab", async () => {
+    restored();
+    actions.saveEmailTextAction.mockRejectedValueOnce(
+      new Error("An unexpected response was received from the server."),
+    );
+    const user = setup({ item: item({ texts: SAVED_TEXTS, modified: true }) });
+    await user.click(screen.getByRole("button", { name: "Torna al testo predefinito" }));
+    await screen.findByText("Testo predefinito ripristinato.");
+    await user.click(screen.getByRole("tab", { name: "Anteprima" }));
+    await user.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(await screen.findByText(/La sessione è scaduta/)).toBeTruthy();
+  });
+
+  it("a conflict on Undo after leaving the page ends in a toast, not in silence", async () => {
+    restored();
+    actions.saveEmailTextAction.mockResolvedValueOnce({
+      ok: false,
+      code: "conflict",
+      message: "c",
+      conflict: { current: { ...SAVED_TEXTS, version: 9 }, changedByName: "Luca", changedAt: null },
+    });
+    const user = userEvent.setup();
+    const form = (
+      <EmailTextForm
+        kind="invite"
+        item={item({ texts: SAVED_TEXTS, modified: true })}
+        ready
+        partnerJoined={false}
+        partnerName="Luca"
+        emailEnabled
+      />
+    );
+    const { rerender } = render(
+      <>
+        <Toaster />
+        {form}
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Torna al testo predefinito" }));
+    await screen.findByText("Testo predefinito ripristinato.");
+    const undo = screen.getByRole("button", { name: "Annulla" });
+    // The form goes away (another page); the toaster stays, as in the app layout.
+    rerender(<Toaster />);
+    await user.click(undo);
+    expect(await screen.findByText(/Nel frattempo i testi sono stati cambiati/)).toBeTruthy();
+  });
+});
+
 describe("conflict", () => {
   const theirs = { subject: "Dell'altro", greeting: "Ciao", body: "L".repeat(300), version: 9 };
   const conflict = {
@@ -426,16 +516,35 @@ describe("conflict", () => {
     set("Testo", "La mia bozza");
     await user.click(screen.getByRole("button", { name: "Salva" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/Luca ha modificato questo elemento/)).toBeTruthy();
+    expect(within(dialog).getByText(/Luca ha modificato questo testo/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Vedi cosa è cambiato" }));
     expect(within(dialog).queryByRole("table")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Annulla" }));
     await waitFor(() => expect(field("Oggetto").value).toBe("Dell'altro"));
     expect(actions.saveEmailTextAction).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByText("La tua bozza (puoi copiarla)"));
+    // The draft is open and its summary has the focus; a toast says the other version is loaded.
+    await waitFor(() => expect(focused()?.textContent).toBe("La tua bozza (puoi copiarla)"));
+    expect(document.querySelector("details")?.open).toBe(true);
+    expect(
+      screen.getByText("Ho caricato la versione di Luca. La tua bozza è qui sotto."),
+    ).toBeTruthy();
     const copy = screen.getByLabelText("Tua bozza: Testo") as HTMLTextAreaElement;
     expect(copy.readOnly).toBe(true);
     expect(copy.value).toBe("La mia bozza");
+  });
+
+  it("after Annulla on the conflict of an Undo the texts it wanted stay copyable", async () => {
+    actions.saveEmailTextAction
+      .mockResolvedValueOnce(saved(4, { ...DEFAULT_TEXTS.invite }))
+      .mockResolvedValueOnce(conflict);
+    const user = setup({ item: item({ texts: SAVED_TEXTS, modified: true }) });
+    await user.click(screen.getByRole("button", { name: "Torna al testo predefinito" }));
+    await screen.findByText("Testo predefinito ripristinato.");
+    await user.click(screen.getByRole("button", { name: "Annulla" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    const copy = (await screen.findByLabelText("Tua bozza: Testo")) as HTMLTextAreaElement;
+    expect(copy.value).toBe(SAVED_TEXTS.body);
   });
 
   it("Salva comunque retries with the version the other partner left", async () => {

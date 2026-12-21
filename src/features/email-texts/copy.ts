@@ -1,4 +1,10 @@
-import { FIELD_LIMITS, PLACEHOLDERS, type EmailField, type EmailKind, type TextReason } from "@/domain/email-texts";
+import {
+  FIELD_LIMITS,
+  PLACEHOLDERS,
+  type EmailField,
+  type EmailKind,
+  type TextReason,
+} from "@/domain/email-texts";
 import { PARTNER_FALLBACK_NAME } from "@/lib/display-name";
 import { EMAIL_TEXT_FIELD_LABELS } from "./field-labels";
 import type { PreviewKind } from "./types";
@@ -20,12 +26,48 @@ export type EmailEntry = {
 };
 
 export const EMAIL_ENTRIES: readonly EmailEntry[] = [
-  { slug: "invito", kind: "invite", name: "Invito al partner", when: "Quando inviti il partner o rimandi l'invito.", group: "editable" },
-  { slug: "promemoria", kind: "reminder", name: "Promemoria", when: "7 giorni prima di una scadenza e il giorno stesso.", group: "editable" },
-  { slug: "riepilogo", kind: "digest", name: "Riepilogo del lunedì", when: "Ogni lunedì, se c'è qualcosa da dire.", group: "editable" },
-  { slug: "recupero-codice", kind: "recovery", name: "Recupero del codice", when: "Quando qualcuno tocca \"Hai dimenticato il codice?\".", group: "editable" },
-  { slug: "codice-temporaneo", kind: "temp_code", name: "Codice temporaneo", when: "Quando un partner imposta un codice temporaneo per l'altro. Arriva a chi lo riceve.", group: "fixed" },
-  { slug: "email-cambiata", kind: "email_changed", name: "Email di accesso cambiata", when: "Quando un partner cambia l'email con cui entra. Arriva al vecchio indirizzo.", group: "fixed" },
+  {
+    slug: "invito",
+    kind: "invite",
+    name: "Invito al partner",
+    when: "Quando inviti il partner o rimandi l'invito.",
+    group: "editable",
+  },
+  {
+    slug: "promemoria",
+    kind: "reminder",
+    name: "Promemoria",
+    when: "7 giorni prima di una scadenza e il giorno stesso.",
+    group: "editable",
+  },
+  {
+    slug: "riepilogo",
+    kind: "digest",
+    name: "Riepilogo del lunedì",
+    when: "Ogni lunedì, se c'è qualcosa da dire.",
+    group: "editable",
+  },
+  {
+    slug: "recupero-codice",
+    kind: "recovery",
+    name: "Recupero del codice",
+    when: 'Quando qualcuno tocca "Hai dimenticato il codice?".',
+    group: "editable",
+  },
+  {
+    slug: "codice-temporaneo",
+    kind: "temp_code",
+    name: "Codice temporaneo",
+    when: "Quando un partner imposta un codice temporaneo per l'altro. Arriva a chi lo riceve.",
+    group: "fixed",
+  },
+  {
+    slug: "email-cambiata",
+    kind: "email_changed",
+    name: "Email di accesso cambiata",
+    when: "Quando un partner cambia l'email con cui entra. Arriva al vecchio indirizzo.",
+    group: "fixed",
+  },
 ];
 
 export function entryOfSlug(slug: string): EmailEntry | null {
@@ -44,10 +86,18 @@ export const LIST_COPY = {
   groupEditable: "Le puoi riscrivere",
   groupFixed: "Restano come sono",
   statusDefault: "Predefinito",
+  intro:
+    "Qui cambi le parole delle email che manda l'app. I testi valgono per tutti e due: in Anteprima vedi come arrivano.",
+  errorTitle: "Non riesco a mostrarti i testi delle email",
+  errorDescription: "Quello che hai scritto non è andato perso. Riprova.",
 } as const;
 
 /** "Modificato da te il 3 dic" / "Modificato da Luca il 3 dic". `date` is already formatted (`d MMM`). */
-export function modifiedLabel(updatedBy: "me" | "partner" | null, partnerName: string | null, date: string): string {
+export function modifiedLabel(
+  updatedBy: "me" | "partner" | null,
+  partnerName: string | null,
+  date: string,
+): string {
   const named = partnerName && partnerName.trim() ? `da ${partnerName.trim()}` : "dal tuo partner";
   return `Modificato ${updatedBy === "me" ? "da te" : named} il ${date}`;
 }
@@ -83,7 +133,9 @@ export function inviteUsedNotice(partnerName: string | null): string {
   return `${partnerLabel(partnerName, true)} è già entrato: questa email non partirà più. Puoi cambiare il testo lo stesso.`;
 }
 
-export const SECURITY_COPY: Readonly<Record<"temp_code" | "email_changed", { reason: string; example?: string }>> = {
+export const SECURITY_COPY: Readonly<
+  Record<"temp_code" | "email_changed", { reason: string; example?: string }>
+> = {
   temp_code: {
     reason:
       "Questa email non si può riscrivere. Arriva a chi riceve un codice temporaneo e lo avvisa che il suo accesso è stato cambiato. Se si potesse svuotare, chi entra con l'account di un partner potrebbe nascondere proprio l'avviso.",
@@ -135,9 +187,9 @@ export const FIXED_BLOCKS: Readonly<Record<EmailKind, FixedBlock>> = {
   invite: {
     title: FORM_COPY.fixedBlockTitle,
     lines: [
-      "Pulsante «Entra nello spazio» e il suo link.",
       "«Il link vale 7 giorni (fino al …) ed è solo per questo indirizzo: lì scegli il tuo codice d'accesso.»",
       "«Se non te l'aspettavi, ignora questa email: non succede niente.»",
+      "Pulsante «Entra nello spazio» e il suo link.",
       `${FIXED_FOOTER} «Questa email non si può disattivare perché è un invito.»`,
     ],
   },
@@ -196,7 +248,10 @@ export function reasonMessage(
       return "Qui non si possono scrivere indirizzi web (niente «://» né «www.»). Toglilo.";
     case "unknown_placeholder": {
       const allowed = PLACEHOLDERS[ctx.kind];
-      const list = allowed.length === 1 ? `Puoi usare solo ${allowed[0]}.` : `Puoi usare: ${allowed.join(", ")}.`;
+      const list =
+        allowed.length === 1
+          ? `Puoi usare solo ${allowed[0]}.`
+          : `Puoi usare: ${allowed.join(", ")}.`;
       return `«${shownToken(ctx.token)}» non si può usare in questa email. ${list}`;
     }
     case "not_editable":
@@ -217,18 +272,24 @@ export const ERROR_COPY = {
   /** Server action failure on an old schema. */
   notReady: NOT_READY_COPY.saveReason,
   /** The session is gone (also used when the call fails and cannot be told from a lost session). */
-  session: "La sessione è scaduta. Apri «Accesso» in un'altra scheda e poi riprova: quello che hai scritto qui non si perde.",
+  session:
+    "La sessione è scaduta. Apri «Accesso» in un'altra scheda e poi riprova: quello che hai scritto qui non si perde.",
   /** The network is down. */
-  network: "Non riesco a raggiungere il servizio. Controlla la connessione e riprova: quello che hai scritto qui non si perde.",
+  network:
+    "Non riesco a raggiungere il servizio. Controlla la connessione e riprova: quello che hai scritto qui non si perde.",
   unreachable: "Non riesco a raggiungere il servizio. Controlla la connessione e riprova.",
   paused: "L'app è in pausa: riprova più tardi.",
+  /** Undo answered after the page was left and the texts had changed in the meantime. */
+  undoConflict:
+    "Nel frattempo i testi sono stati cambiati: non li ho rimessi com'erano. Riapri la pagina per vedere la versione attuale.",
 } as const;
 
 // --- Preview (1.5) -------------------------------------------------------------------------------------------
 
 export const PREVIEW_COPY = {
   subjectLabel: "Oggetto:",
-  sampleNote: "Nomi, date e compiti di esempio (Anna, Luca). Link e pulsanti qui non portano da nessuna parte.",
+  sampleNote:
+    "Nomi, date e compiti di esempio (Anna, Luca). Link e pulsanti qui non portano da nessuna parte.",
   refresh: "Aggiorna anteprima",
   loading: "Preparo l'anteprima…",
   updated: "Anteprima aggiornata.",
@@ -264,6 +325,10 @@ export const RESTORE_COPY = {
 export const CONFLICT_COPY = {
   draftSummary: "La tua bozza (puoi copiarla)",
   draftAria: (field: EmailField) => `Tua bozza: ${FIELD_LABELS[field]}`,
+  /** Title of the dialog: "{partner} ha modificato {thing} {n} fa". */
+  thing: "questo testo",
+  /** Toast after "Annulla" in the dialog. */
+  reloaded: (partner: string) => `Ho caricato la versione di ${partner}. La tua bozza è qui sotto.`,
 } as const;
 
 /** What the dialog shows for a value: the resolved text, an empty string stays empty. */

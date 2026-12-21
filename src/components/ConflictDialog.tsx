@@ -74,6 +74,8 @@ export interface ConflictDialogProps {
    * under the other, for long texts on a narrow screen.
    */
   layout?: "table" | "stacked";
+  /** What was changed, in the title: "{partner} ha modificato {subject} {n} fa". */
+  subject?: string;
 }
 
 /**
@@ -94,6 +96,7 @@ export function ConflictDialog({
   onCancel,
   saving = false,
   layout = "table",
+  subject = "questo elemento",
 }: ConflictDialogProps) {
   const [expanded, setExpanded] = useState(false);
   const descriptionId = useId();
@@ -111,7 +114,7 @@ export function ConflictDialog({
       <AlertDialogContent aria-describedby={descriptionId}>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {partnerName} ha modificato questo elemento {elapsed} fa
+            {partnerName} ha modificato {subject} {elapsed} fa
           </AlertDialogTitle>
           <AlertDialogDescription id={descriptionId}>
             Se salvi comunque, la tua versione sostituisce la sua. Se annulli, vedi la sua e la tua

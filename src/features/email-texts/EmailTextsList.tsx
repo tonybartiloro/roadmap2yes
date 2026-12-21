@@ -96,6 +96,7 @@ export function EmailTextsList({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      <p className="text-muted-foreground text-lg">{LIST_COPY.intro}</p>
       {snapshot.ready ? null : (
         <Alert role="status" data-testid="email-texts-not-ready">
           <Info aria-hidden className="size-5" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loader2, Lock, MailX } from "lucide-react";
 import { toast } from "sonner";
 import { ConflictDialog } from "@/components/ConflictDialog";
@@ -42,6 +42,10 @@ import type { Draft, EmailTextItem, InvalidField, PreviewResult, SaveResult } fr
 type Mode = "save" | "restore" | "undo";
 type Control = HTMLInputElement | HTMLTextAreaElement;
 type Pending = { mode: Mode; values: Draft; before: Draft; draft: Draft; info: ConflictInfo };
+
+function sameDraft(a: Draft, b: Draft): boolean {
+  return EMAIL_FIELDS.every((field) => (a[field] ?? "") === (b[field] ?? ""));
+}
 
 /** The texts a conflict carries (`current`), as a draft; anything missing is the default. */
 function draftOfCurrent(kind: EmailKind, current: Record<string, unknown> | null): Draft {
@@ -101,6 +105,16 @@ export function EmailTextForm({
     latest.current = draft;
   });
   const undoToast = useRef<string | number | null>(null);
+  // Undo is a toast action that can outlive the form: its answer must still be told (R3-3).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const summaryRef = useRef<HTMLElement>(null);
+  const [draftOpen, setDraftOpen] = useState(false);
   const [focusNext, setFocusNext] = useState<EmailField | null>(null);
 
   const allowed = PLACEHOLDERS[kind];
@@ -137,12 +151,17 @@ export function EmailTextForm({
     mode: Mode,
     data: { version: number | null; written: boolean; texts: Draft },
     before: Draft,
+    startedWith: Draft,
   ) {
     if (undoToast.current !== null) toast.dismiss(undoToast.current);
     undoToast.current = null;
     setSaved({ version: data.version, texts: data.texts, modified: isModified(kind, data.texts) });
-    setDraft(data.texts);
-    setErrors([]);
+    // Text typed while the call was running is not thrown away: it stays in the field as an unsaved change (R3-1).
+    const typedMeanwhile = !sameDraft(latest.current, startedWith);
+    if (!typedMeanwhile) {
+      setDraft(data.texts);
+      setErrors([]);
+    }
     setSummary(null);
     setSessionLost(false);
     setLostDraft(null);
@@ -155,13 +174,13 @@ export function EmailTextForm({
         duration: UNDO_TOAST_MS,
         action: {
           label: RESTORE_COPY.undo,
-          onClick: () => void run("undo", before, data.version, before, draft),
+          onClick: () => void run("undo", before, data.version, before),
         },
       });
     } else {
       toast(RESTORE_COPY.done);
     }
-    if (mode === "restore") setFocusNext(fields[0] ?? null);
+    if (mode === "restore" && !typedMeanwhile) setFocusNext(fields[0] ?? null);
   }
 
   function handle(
@@ -171,13 +190,17 @@ export function EmailTextForm({
     atStart: Draft,
     call: ActionCall<SaveResult>,
   ) {
+    // Away from the page the alert and the dialog are not there: say it with a toast instead.
+    const away = !mounted.current;
+    const lostSession = () => (away ? toast.error(ERROR_COPY.session) : setSessionLost(true));
     if (!call.ok) {
-      if (call.reason === "session") setSessionLost(true);
-      else toast.error(ERROR_COPY.network);
+      const reason: string = call.reason;
+      if (reason === "session") lostSession();
+      else toast.error(reason === "network" ? ERROR_COPY.network : ERROR_COPY.generic);
       return;
     }
     const result = call.result;
-    if (result.ok) return applySaved(mode, result.data, before);
+    if (result.ok) return applySaved(mode, result.data, before, atStart);
     if (result.code === "invalid" && "invalid" in result) {
       setErrors(result.invalid);
       setSummary(result.invalid.length);
@@ -185,20 +208,16 @@ export function EmailTextForm({
       return;
     }
     if (result.code === "conflict" && "conflict" in result) {
-      setPending({ mode, values, before, draft: atStart, info: result.conflict });
+      if (away) toast.error(ERROR_COPY.undoConflict);
+      else setPending({ mode, values, before, draft: atStart, info: result.conflict });
       return;
     }
-    if (result.code === "session") return setSessionLost(true);
+    if (result.code === "session") return lostSession();
     toast.error(result.message);
   }
 
-  async function run(
-    mode: Mode,
-    values: Draft,
-    version: number | null,
-    before: Draft,
-    atStart: Draft,
-  ) {
+  async function run(mode: Mode, values: Draft, version: number | null, before: Draft) {
+    const atStart = latest.current;
     setBusy(true);
     const call = await send(values, version);
     setBusy(false);
@@ -220,13 +239,13 @@ export function EmailTextForm({
       toast(FORM_COPY.nothingToSave);
       return;
     }
-    void run("save", draft, saved.version, saved.texts, draft);
+    void run("save", draft, saved.version, saved.texts);
   }
 
   function restore() {
     if (!ready || busy) return;
     const defaults: Draft = { subject: null, greeting: "", body: "" };
-    void run("restore", defaults, saved.version, saved.texts, draft);
+    void run("restore", defaults, saved.version, saved.texts);
   }
 
   async function forceSave(current: Pending) {
@@ -253,8 +272,14 @@ export function EmailTextForm({
     });
     setDraft(theirs);
     setErrors([]);
-    if (current.mode !== "undo" && !sameTexts(settleDraft(kind, current.draft).texts, theirs)) {
-      setLostDraft(current.draft);
+    // What the user wanted stays copyable: the draft, or for an Undo the texts it would have put back.
+    const wanted = current.mode === "undo" ? current.values : current.draft;
+    if (!sameTexts(settleDraft(kind, wanted).texts, theirs)) {
+      setLostDraft(wanted);
+      setDraftOpen(true);
+      toast(CONFLICT_COPY.reloaded(current.info.changedByName ?? partnerLabel(partnerName)));
+      // Radix gives the focus back to the button after the dialog closes: wait for it, then move to the draft.
+      window.setTimeout(() => summaryRef.current?.focus(), 100);
     }
   }
 
@@ -295,32 +320,28 @@ export function EmailTextForm({
         </Alert>
       ) : null}
 
+      {sessionLost ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            {ERROR_COPY.session}{" "}
+            <a href="/accesso" target="_blank" rel="noopener" className="font-semibold underline">
+              {PREVIEW_COPY.sessionLink}
+              <span className="sr-only"> {PREVIEW_COPY.newTab}</span>
+            </a>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="text">{FORM_COPY.tabText}</TabsTrigger>
           <TabsTrigger value="preview">{FORM_COPY.tabPreview}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="text" className="mt-2 flex min-w-0 flex-col gap-4">
+        <TabsContent value="text" className="mt-2 flex min-w-0 flex-col gap-4 p-1">
           {summary !== null && errors.length > 0 ? (
             <Alert variant="destructive" role="alert">
               <AlertTitle>{invalidSummary(errors.length)}</AlertTitle>
-            </Alert>
-          ) : null}
-          {sessionLost ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>
-                {ERROR_COPY.session}{" "}
-                <a
-                  href="/accesso"
-                  target="_blank"
-                  rel="noopener"
-                  className="font-semibold underline"
-                >
-                  {PREVIEW_COPY.sessionLink}
-                  <span className="sr-only"> {PREVIEW_COPY.newTab}</span>
-                </a>
-              </AlertDescription>
             </Alert>
           ) : null}
 
@@ -411,8 +432,12 @@ export function EmailTextForm({
           ) : null}
 
           {lostDraft ? (
-            <details className="border-border rounded-md border p-3">
-              <summary className="cursor-pointer font-semibold">
+            <details
+              open={draftOpen}
+              onToggle={(event) => setDraftOpen(event.currentTarget.open)}
+              className="border-border rounded-md border p-3"
+            >
+              <summary ref={summaryRef} className="cursor-pointer font-semibold">
                 {CONFLICT_COPY.draftSummary}
               </summary>
               <div className="mt-3 flex flex-col gap-3">
@@ -433,7 +458,7 @@ export function EmailTextForm({
           ) : null}
         </TabsContent>
 
-        <TabsContent value="preview" className="mt-2">
+        <TabsContent value="preview" className="mt-2 p-1">
           <EmailPreview
             kind={kind}
             getDraft={() => latest.current}
@@ -447,6 +472,7 @@ export function EmailTextForm({
         <ConflictDialog
           open
           layout="stacked"
+          subject={CONFLICT_COPY.thing}
           partnerName={pending.info.changedByName ?? partnerLabel(partnerName, true)}
           changedAt={pending.info.changedAt ? new Date(pending.info.changedAt) : new Date()}
           labels={FIELD_LABELS}

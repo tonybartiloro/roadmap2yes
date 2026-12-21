@@ -201,6 +201,11 @@ describe("ConflictDialog", () => {
     expect(table.textContent).not.toContain("version");
   });
 
+  it("the title names what changed through the optional subject prop", () => {
+    setup({ subject: "questo testo" });
+    expect(screen.getByText("Jolanda ha modificato questo testo 2 minuti fa")).toBeTruthy();
+  });
+
   it("stacked layout: one section per field, no table, long text kept as written", async () => {
     const user = userEvent.setup();
     const long = `${"a".repeat(300)}\nsecond line`;

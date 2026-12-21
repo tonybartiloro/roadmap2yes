@@ -66,6 +66,14 @@ describe("EmailTextsList (AC1)", () => {
     expect(out.slice(0, fixedStart)).not.toContain("/altro/testi-email/codice-temporaneo");
   });
 
+  it("one intro line comes before the groups (DV-1)", () => {
+    const out = html(snapshot());
+    const intro =
+      "Qui cambi le parole delle email che manda l&#x27;app. I testi valgono per tutti e due: in Anteprima vedi come arrivano.";
+    expect(out).toContain(intro);
+    expect(out.indexOf(intro)).toBeLessThan(out.indexOf("Le puoi riscrivere"));
+  });
+
   it("the four editable emails say 'Predefinito' and the security ones carry no status", () => {
     const out = html(snapshot());
     expect(out.match(/Predefinito/g)).toHaveLength(4);
