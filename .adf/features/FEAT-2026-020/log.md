@@ -1,0 +1,10 @@
+# FEAT-2026-020 — decision log
+
+<!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
+
+## F0 intake — 2026-12-21
+- Request: roadmap R-16 (sviluppatore 2026-12-12: "i template delle mail dovrebbe gestirli l'app e non supabase (possono modificarli gli sposi che sono come degli admin)"); all'avvio: "Parti con r-16".
+- Contesto: l'app compone già 5 email in codice (`src/lib/email/templates/`: invito, codice temporaneo, email cambiata, promemoria, riepilogo del lunedì). Solo il recupero del codice è di Supabase Auth (`supabase/templates/recovery.html`, `resetPasswordForEmail` in `src/features/auth/actions.ts:133`, conferma con `verifyOtp` a riga 158). Mittenti: `src/lib/email/{index,resend,smtp}.ts`. Interruttore unico `emailEnabled()`.
+- Produzione: nomi delle variabili Vercel letti il 2026-12-21, senza `EMAIL_TRANSPORT`, `RESEND_API_KEY` né `EMAIL_FROM`: le email sono spente finché non c'è un dominio con Resend. L'attivazione è un passo a parte (`docs/technical/ambienti-e-rilascio.md` → Attivare Resend).
+- Size: L — accesso (recupero del codice), testi scritti dagli utenti dentro email, nuova tabella con RLS, nuova pagina in Opzioni.
+- Team: product-owner, architect, designer, developer, qa-engineer, reviewer (più un giro di sicurezza), technical-writer.
