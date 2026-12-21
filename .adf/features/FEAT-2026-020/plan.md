@@ -210,7 +210,7 @@ Regole per i test: indirizzi `@example.test`, IP e chiavi del limitatore sempre 
 | P7 | Nessun nuovo tentativo automatico del recupero | architect | 2026-12-21 |
 | P8 | Una sola PR | architect | 2026-12-21 |
 | P9 | Un salvataggio senza differenze non scrive; Annulla solo se il ripristino ha scritto | architect (PO-6) | 2026-12-21 |
-| D-1 | Frase del recupero | **aperta**: sviluppatore al Gate B | — |
+| D-1 | Frase del recupero: approvata la proposta | sviluppatore (Gate B) | 2026-12-21 |
 
 ## Change log
 | Date | Change | Why | Approved by |
