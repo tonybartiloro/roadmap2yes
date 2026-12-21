@@ -263,6 +263,46 @@ describe("errors", () => {
   });
 });
 
+describe("text typed before hydration", () => {
+  it("is adopted as the draft: unsaved change, preview and Salva see it", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { hydrateRoot } = await import("react-dom/client");
+    const form = (
+      <EmailTextForm
+        kind="invite"
+        item={item()}
+        ready
+        partnerJoined={false}
+        partnerName="Luca"
+        emailEnabled
+      />
+    );
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    container.innerHTML = renderToString(form);
+    // The person types while the scripts are still loading: only the DOM knows.
+    const typed = container.querySelector<HTMLInputElement>("input[type=text]")!;
+    typed.value = "Scritto prima";
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, form);
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    expect(within(container).getByText("Modifiche non salvate")).toBeTruthy();
+    expect(within(container).getByText("13/100")).toBeTruthy();
+    await userEvent.setup().click(within(container).getByRole("tab", { name: "Anteprima" }));
+    expect(preview.props?.getDraft?.()?.["subject"]).toBe("Scritto prima");
+    await userEvent.setup().click(within(container).getByRole("tab", { name: "Testo" }));
+    expect(
+      (within(container).getByRole("textbox", { name: "Oggetto" }) as HTMLInputElement).value,
+    ).toBe("Scritto prima");
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
 describe("while a call is running (R3-1)", () => {
   it("text typed after Salva is kept as an unsaved change, not replaced by the answer", async () => {
     let answer: (value: unknown) => void = () => {};
