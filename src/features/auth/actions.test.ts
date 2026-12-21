@@ -46,7 +46,19 @@ vi.mock("@/lib/email", () => ({ emailEnabled, getEmailSender: () => ({ send }) }
 const getActiveThemeId = vi.fn(async () => "giardino");
 vi.mock("@/themes/server", () => ({ getActiveThemeId }));
 
-const { signOutAction, changeCodeAction, changeEmailAction } = await import("./actions");
+// `after` stores the callback and never runs it: the test decides when (QA-11).
+const afterCallbacks: Array<() => unknown> = [];
+const after = vi.fn((callback: () => unknown) => {
+  afterCallbacks.push(callback);
+});
+vi.mock("next/server", () => ({ after }));
+const sendRecovery = vi.fn(async (input: { email: string; ip: string | null }) => {
+  void input;
+});
+vi.mock("./recovery", () => ({ sendRecovery }));
+
+const { signOutAction, changeCodeAction, changeEmailAction, requestRecoveryAction } =
+  await import("./actions");
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -57,7 +69,13 @@ const IDLE = { status: "idle" } as const;
 
 beforeEach(() => {
   deleted.length = 0;
+  afterCallbacks.length = 0;
   vi.clearAllMocks();
+  emailEnabled.mockReturnValue(false);
+  after.mockImplementation((callback) => {
+    afterCallbacks.push(callback);
+  });
+  sendRecovery.mockImplementation(async () => undefined);
   auth.getClaims.mockResolvedValue({ data: { claims: { sub: "u1", email: "a@example.test" } } });
   auth.signOut.mockResolvedValue({ error: null });
   auth.signInWithPassword.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
@@ -83,6 +101,75 @@ describe("signOutAction (AC62, REV-3, REV-12)", () => {
     auth.signOut.mockRejectedValue(new TypeError("fetch failed"));
     await expect(signOutAction()).rejects.toMatchObject({ to: "/accesso" });
     expect(deleted).toHaveLength(2);
+  });
+});
+
+describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
+  const APPROVED =
+    "Se questo indirizzo può entrare, ti scriviamo a breve un link per scegliere un nuovo codice. Può metterci qualche minuto: guarda anche tra la posta indesiderata.";
+  const ask = (email: string) => requestRecoveryAction(IDLE, form({ email }));
+
+  it("registers the work once, does not run it, and answers the approved text", async () => {
+    emailEnabled.mockReturnValue(true);
+    let order = "";
+    after.mockImplementation((callback) => {
+      order += "registered;";
+      afterCallbacks.push(callback);
+    });
+    const state = await ask("someone@example.test");
+    order += "answered;";
+    expect(order).toBe("registered;answered;");
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(sendRecovery).not.toHaveBeenCalled(); // not before the action returned
+    expect(state).toEqual({ status: "success", message: APPROVED });
+
+    await afterCallbacks[0]!();
+    expect(sendRecovery).toHaveBeenCalledWith({ email: "someone@example.test", ip: "203.0.113.7" });
+  });
+
+  it("answers the same for existing, unknown, error and limit: the outcome is invisible to it", async () => {
+    emailEnabled.mockReturnValue(true);
+    const answers = [];
+    for (const outcome of ["resolves", "rejects", "throws"] as const) {
+      sendRecovery.mockImplementationOnce(async () => {
+        if (outcome === "rejects") throw new Error("boom");
+        if (outcome === "throws") throw new TypeError("limit");
+      });
+      answers.push(await ask("x@example.test"));
+      await Promise.resolve(afterCallbacks.at(-1)!()).catch(() => undefined);
+    }
+    answers.push(await ask("not an address"));
+    for (const answer of answers) expect(answer).toEqual({ status: "success", message: APPROVED });
+  });
+
+  it("a malformed address answers the same and registers nothing", async () => {
+    emailEnabled.mockReturnValue(true);
+    const state = await ask("not an address");
+    expect(state).toEqual({ status: "success", message: APPROVED });
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it("answers even when the stored work never finishes", async () => {
+    emailEnabled.mockReturnValue(true);
+    sendRecovery.mockImplementation(() => new Promise<undefined>(() => undefined));
+    const state = await ask("x@example.test");
+    void afterCallbacks[0]!(); // started and left hanging, like a send that never ends
+    expect(state.status).toBe("success");
+  });
+
+  it("answers even when `after` is unavailable", async () => {
+    emailEnabled.mockReturnValue(true);
+    after.mockImplementationOnce(() => {
+      throw new Error("outside a request");
+    });
+    expect(await ask("x@example.test")).toEqual({ status: "success", message: APPROVED });
+  });
+
+  it("with emails off: the old failure, `after` not registered", async () => {
+    emailEnabled.mockReturnValue(false);
+    const state = await ask("x@example.test");
+    expect(state).toMatchObject({ status: "error" });
+    expect(after).not.toHaveBeenCalled();
   });
 });
 

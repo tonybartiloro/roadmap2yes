@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, emailLimiterKey, ipLimiterKey, limiterKey } from "./limiter-keys";
+import { createHmac } from "node:crypto";
+import {
+  clientIp,
+  emailLimiterKey,
+  ipLimiterKey,
+  limiterKey,
+  recoveryEmailKey,
+  recoveryIpKey,
+} from "./limiter-keys";
 
 const SECRET = "test-secret-not-real";
 const headers = (values: Record<string, string>) => ({
@@ -31,6 +39,32 @@ describe("limiter keys", () => {
   it("has no ip key when the ip is unknown", () => {
     expect(ipLimiterKey(SECRET, null)).toBeNull();
     expect(ipLimiterKey(SECRET, "203.0.113.7")).toMatch(/^\\x[0-9a-f]{64}$/);
+  });
+});
+
+describe("recovery keys (ADR-0009)", () => {
+  it("are 32-byte bytea literals, apart from the login keys", () => {
+    const key = recoveryEmailKey(SECRET, "a@example.test");
+    expect(key).toMatch(/^\\x[0-9a-f]{64}$/);
+    expect(key).not.toBe(emailLimiterKey(SECRET, "a@example.test"));
+    expect(recoveryIpKey(SECRET, "203.0.113.7")).not.toBe(ipLimiterKey(SECRET, "203.0.113.7"));
+    expect(recoveryEmailKey(SECRET, "10.0.0.1")).not.toBe(recoveryIpKey(SECRET, "10.0.0.1"));
+  });
+
+  it("have the r2y-recovery prefix in the MAC input", () => {
+    const digest = createHmac("sha256", SECRET).update("r2y-recovery:email:a@example.test").digest("hex");
+    expect(recoveryEmailKey(SECRET, " A@Example.test ")).toBe(`\\x${digest}`);
+  });
+
+  it("bucket IPv6 to its /64 and leave IPv4 as is", () => {
+    expect(recoveryIpKey(SECRET, "2001:db8:1:2:aaaa::1")).toBe(
+      recoveryIpKey(SECRET, "2001:db8:1:2:bbbb::9"),
+    );
+    expect(recoveryIpKey(SECRET, "2001:db8:1:3::1")).not.toBe(
+      recoveryIpKey(SECRET, "2001:db8:1:2::1"),
+    );
+    expect(recoveryIpKey(SECRET, "203.0.113.7")).not.toBe(recoveryIpKey(SECRET, "203.0.113.8"));
+    expect(recoveryIpKey(SECRET, null)).toBeNull();
   });
 });
 
