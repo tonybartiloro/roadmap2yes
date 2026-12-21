@@ -4,7 +4,14 @@ import type { PlainDate } from "@/lib/dates/plain-date";
 import { escapeHtml, safeUrl, singleLine } from "../escape";
 import type { RenderedEmail } from "../types";
 import { formatLongDate, limitRows } from "./format";
+import { multilineHtml } from "./invite";
 import { paragraph, renderLayout, type EmailPalette } from "./layout";
+import {
+  DEFAULT_TEXTS,
+  fillWithFallback,
+  resolveTexts,
+  type StoredTexts,
+} from "@/domain/email-texts";
 
 export interface ReminderTask {
   title: string;
@@ -53,6 +60,8 @@ export interface ReminderEmailInput {
   palette?: EmailPalette;
   /** Wedding theme id (logo only). */
   themeId?: string;
+  /** Stored couple texts (greeting, body); the subject is always written by the app. */
+  texts?: StoredTexts | null;
 }
 
 function reminderSubject(
@@ -90,12 +99,15 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
     const { shown, more } = limitRows(input.today);
     blocks.push({ heading: "Oggi", rows: shown.map(taskLine), more });
   }
-  const intro =
-    "Ecco cosa scade. Se è già fatto, segnalalo nell'app con un tocco; se non ce la fai, puoi spostare la scadenza dal compito.";
+  const defaults = DEFAULT_TEXTS.reminder;
+  const resolved = resolveTexts("reminder", input.texts);
+  const values = { nome: name };
+  const greeting = fillWithFallback(resolved.greeting, defaults.greeting, values);
+  const intro = fillWithFallback(resolved.body, defaults.body, values);
   const footer = "Non vuoi più questi promemoria? Disattivali con un tocco:";
   const bodyHtml = [
-    paragraph(escapeHtml(`Ciao ${name},`)),
-    paragraph(escapeHtml(intro)),
+    paragraph(multilineHtml(greeting)),
+    paragraph(multilineHtml(intro)),
     ...blocks.map(
       (b) =>
         `<h2 style="margin:0 0 8px;font-size:17px">${escapeHtml(b.heading)}</h2>${listHtml(b.rows, b.more)}`,
@@ -111,7 +123,7 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
     footerHtml: `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}">disattiva i promemoria</a>`,
   });
   const text = [
-    `Ciao ${name},`,
+    greeting,
     "",
     intro,
     "",
@@ -151,6 +163,8 @@ export interface DigestEmailInput {
   palette?: EmailPalette;
   /** Wedding theme id (logo only). */
   themeId?: string;
+  /** Stored couple texts (subject, greeting, body). */
+  texts?: StoredTexts | null;
 }
 
 const MAX_NEWS = 3;
@@ -158,7 +172,6 @@ const MAX_NEWS = 3;
 /** Monday digest. Returns `null` when there is nothing to report: we do not write (AC51). */
 export function renderDigestEmail(input: DigestEmailInput): RenderedEmail | null {
   if (input.todo.length + input.payments.length + input.news.length === 0) return null;
-  const subject = "Il tuo riepilogo della settimana";
   const name = singleLine(input.recipientName);
   const partner = singleLine(input.partnerName);
   const sections: { heading: string; rows: string[]; more: number }[] = [];
@@ -187,12 +200,17 @@ export function renderDigestEmail(input: DigestEmailInput): RenderedEmail | null
     const { shown, more } = limitRows(input.news, MAX_NEWS);
     sections.push({ heading: `Novità di ${partner}`, rows: shown.map(singleLine), more });
   }
-  const intro = "Ecco cosa ti aspetta questa settimana.";
+  const defaults = DEFAULT_TEXTS.digest;
+  const resolved = resolveTexts("digest", input.texts);
+  const values = { nome: name, partner };
+  const greeting = fillWithFallback(resolved.greeting, defaults.greeting, values);
+  const intro = fillWithFallback(resolved.body, defaults.body, values);
+  const subject = singleLine(fillWithFallback(resolved.subject ?? "", defaults.subject!, values));
   const footer = "Non vuoi più il riepilogo del lunedì? Disattivalo con un tocco:";
   const change = "Cambi idea? Puoi riattivarlo da Opzioni > Promemoria:";
   const bodyHtml = [
-    paragraph(escapeHtml(`Ciao ${name},`)),
-    paragraph(escapeHtml(intro)),
+    paragraph(multilineHtml(greeting)),
+    paragraph(multilineHtml(intro)),
     ...sections.map(
       (s) =>
         `<h2 style="margin:0 0 8px;font-size:17px">${escapeHtml(s.heading)}</h2>${listHtml(s.rows, s.more)}`,
@@ -208,7 +226,7 @@ export function renderDigestEmail(input: DigestEmailInput): RenderedEmail | null
     footerHtml: `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}">disattiva il riepilogo</a><br>${escapeHtml(change)} <a href="${escapeHtml(safeUrl(input.preferencesUrl))}">Promemoria</a>`,
   });
   const text = [
-    `Ciao ${name},`,
+    greeting,
     "",
     intro,
     "",

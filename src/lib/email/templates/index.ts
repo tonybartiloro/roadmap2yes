@@ -1,5 +1,6 @@
 export { DEFAULT_PALETTE, type EmailPalette } from "./layout";
 export { renderInviteEmail, type InviteEmailInput } from "./invite";
+export { renderRecoveryEmail, type RecoveryEmailInput } from "./recovery";
 export {
   renderTempCodeNotice,
   renderEmailChangedNotice,
