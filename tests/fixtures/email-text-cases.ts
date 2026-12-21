@@ -206,4 +206,9 @@ add("web address beats placeholder (reversed)", "invite", "body", "www.a {x}", n
 add("body with LF and web address", "invite", "body", "riga\nhttps://x", no("web_address"));
 add("body with LF is not multi line even with placeholder", "invite", "body", "{nome}\n{x}", no("unknown_placeholder", "{x}"));
 
+// --- Very long inputs (about 200k): the rules must stay linear ---------------------------------------------
+add("200k spaces then a (trim is linear)", "invite", "body", `${" ".repeat(200000)}a`, ok("a"));
+add("200k spaces inside and at the edge", "invite", "body", `${" ".repeat(100000)}a${" ".repeat(100000)}b${" ".repeat(100000)}`, no("too_long"));
+add("200k plain characters too long", "invite", "body", "a".repeat(200000), no("too_long"));
+
 export const EMAIL_TEXT_CASES: readonly EmailTextCase[] = cases;

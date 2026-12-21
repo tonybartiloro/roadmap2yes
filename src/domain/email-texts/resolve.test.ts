@@ -55,7 +55,13 @@ describe("fillPlaceholders", () => {
     expect(fillPlaceholders("Ciao {nome},", { nome: "" })).toBe("Ciao,");
     expect(fillPlaceholders("Ciao {nome},", {})).toBe("Ciao,");
     expect(fillPlaceholders("Ciao {nome},", { nome: null })).toBe("Ciao,");
-    expect(fillPlaceholders("{partner} ti ha invitato", { partner: "" })).toBe(" ti ha invitato");
+    expect(fillPlaceholders("{partner} ti ha invitato", { partner: "" })).toBe("ti ha invitato");
+    expect(fillPlaceholders("{nome} {partner} x", { nome: "", partner: "Anna" })).toBe("Anna x");
+    expect(fillPlaceholders("{nome} ciao", { nome: " Lu" })).toBe(" Lu ciao");
+  });
+
+  it("does not touch punctuation: the couple's own text stays as written", () => {
+    expect(fillPlaceholders("{nome}, ciao", {})).toBe(", ciao");
   });
 
   it("fills every occurrence and leaves text without placeholders alone", () => {

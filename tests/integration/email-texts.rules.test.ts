@@ -26,6 +26,13 @@ describe("email text rules in the database (shared case table)", () => {
   it.each(EMAIL_TEXT_CASES.map((c, i) => [c.name, c, i] as const))("%s", async (_name, c, index) => {
     // Alternate the two partners: both must get the same answer.
     const client = index % 2 === 0 ? wedding.founderClient : partnerB.client;
+    const previous = await client
+      .from("email_texts")
+      .select("subject, greeting, body")
+      .eq("wedding_id", wedding.weddingId)
+      .eq("kind", c.kind)
+      .single();
+    expect(previous.error).toBeNull();
     const { data, error } = await client
       .from("email_texts")
       .update({
@@ -43,6 +50,14 @@ describe("email text rules in the database (shared case table)", () => {
       expect(error).not.toBeNull();
       expect(error?.message).not.toBe("invalid_text");
       expect(error?.code).not.toBe("P0001");
+      // Nothing was stored: the row is still all null (every case starts by writing all three fields).
+      const after = await client
+        .from("email_texts")
+        .select("subject, greeting, body")
+        .eq("wedding_id", wedding.weddingId)
+        .eq("kind", c.kind)
+        .single();
+      expect(after.data).toEqual(previous.data);
       return;
     }
     if ("reason" in c.expected) {

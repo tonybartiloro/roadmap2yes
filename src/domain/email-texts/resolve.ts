@@ -49,10 +49,14 @@ export type PlaceholderValues = Readonly<{ nome?: string | null; partner?: strin
  * value removes the placeholder and the single space before it (B1: "Ciao {nome}," becomes "Ciao,").
  */
 export function fillPlaceholders(template: string, values: PlaceholderValues): string {
-  return template.replace(/( ?)\{(nome|partner)\}/g, (_match, space: string, name: "nome" | "partner") => {
+  const filled = template.replace(/( ?)\{(nome|partner)\}/g, (_match, space: string, name: "nome" | "partner") => {
     const value = values[name];
     return value ? space + value : "";
   });
+  // An emptied placeholder at the very START also takes the space after it (no leading space is left).
+  // Punctuation is NOT touched: "{nome}, ciao" without a name stays ", ciao" (the couple's own text).
+  const first = /^\{(nome|partner)\}/.exec(template);
+  return first && !values[first[1] as "nome" | "partner"] && filled.startsWith(" ") ? filled.slice(1) : filled;
 }
 
 /** Fills `template`; if nothing is left (subject `{nome}` without a name) fills `fallback` instead. */
