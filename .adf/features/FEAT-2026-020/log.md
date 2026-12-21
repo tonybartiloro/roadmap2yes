@@ -23,3 +23,5 @@
 - Gate B 2026-12-21: lo sviluppatore approva architettura, ADR-0009 e la frase D-1 ("Si approvo"). Copre commit, push del branch e PR; il merge (produzione) resta al Gate C.
 
 ## F3 build — 2026-12-21
+- S1 (T1 67044a5, T2 ca89501, T3 3125c25, T4 c2e55a3): H1-H6 confermate su GoTrue v2.198.0 locale. db:test 4619, test:integration 1720 pass e 2 saltati. Review code-1 approvata (0 bloccanti): CR-1, CR-2, CR-5 corretti in 3865f94; CR-3, CR-4, CR-6 in e624960; CR-7 a T12 e T13.
+- S2 (T5 584a0c2, T6 a16d1e2, T8 43195fe, T7 2048e32 e 81b5efb): dopo i fix db:test 4621, i 5 file di integrazione toccati 266/266, e2e del recupero 1/1. Giro di sicurezza 1 in corso (code-2-security.md).
