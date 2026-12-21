@@ -39,7 +39,8 @@
 --     is clock_timestamp() taken AFTER the locks (waiting for a lock can take time; now() is the transaction
 --     start). Accepts when the email has < 5 rows in 15 minutes and < 10 in 24 hours and the network (if any)
 --     has < 20 in 15 minutes: ROLLING windows (a row counts while at > clock - window). A refusal writes
---     NOTHING (it does not even clean up), so it never extends a block. Independent from login and RSVP limiters.
+--     NEW ROW (it only deletes rows older than 24 h, which no window reads), so it never extends a block. Every
+--     call, accepted or refused, starts by deleting those rows (skip locked); with no calls they stay until the next one. Independent from login and RSVP limiters.
 --   * Errors of recovery_take: P0001 `invalid_key` (a key that is not 32 bytes, or a null email key: a server bug).
 
 -- ---------------------------------------------------------------------------------------------
@@ -206,6 +207,15 @@ begin
   -- After the locks: waiting for them can take time.
   v_now := clock_timestamp();
 
+  -- Retention (24 h, ADR-0009): clean at the START of every call, accepted or refused, never waiting for a
+  -- concurrent cleanup. Deleting rows older than the longest window cannot extend any block: no window reads them.
+  delete from private.recovery_attempts a
+  where a.id in (
+    select x.id from private.recovery_attempts x
+    where x.at <= v_now - interval '24 hours'
+    for update skip locked
+  );
+
   select count(*) filter (where a.at > v_now - interval '15 minutes'), count(*)
     into v_email_15, v_email_24
   from private.recovery_attempts a
@@ -224,13 +234,7 @@ begin
     end if;
   end if;
 
-  -- Accepted: clean what is older than the longest window (never waiting for a concurrent cleanup), then count it.
-  delete from private.recovery_attempts a
-  where a.id in (
-    select x.id from private.recovery_attempts x
-    where x.at <= v_now - interval '24 hours'
-    for update skip locked
-  );
+  -- Accepted: count it.
   insert into private.recovery_attempts (email_key, ip_key, at) values (p_email_key, p_ip_key, v_now);
   return jsonb_build_object('allowed', true);
 end;

@@ -131,6 +131,11 @@ describe("H1: generateLink recovery returns the hashed token and the user, and s
     // Controls: the same query finds a message that really arrives, on both catchers.
     await sendControl(AUTH_CATCHER, user.email);
     await sendControl(APP_CATCHER, user.email);
+    // A late mail must not slip past the count: wait until the controls are visible on both catchers,
+    // then a further 2 s (Auth hands mail to SMTP asynchronously), and only then assert.
+    await expect.poll(() => messagesTo(AUTH_CATCHER, user.email), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => messagesTo(APP_CATCHER, user.email), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
     expect(await messagesTo(AUTH_CATCHER, user.email)).toBe(1); // control only
     expect(await messagesTo(APP_CATCHER, user.email)).toBe(1); // control only
   });

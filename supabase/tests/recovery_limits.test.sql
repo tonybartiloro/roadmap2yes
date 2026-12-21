@@ -5,7 +5,7 @@
 -- purpose. recovery_take stamps `at` with clock_timestamp(), NOT now() (now() is frozen in this transaction).
 -- Keys are fresh per test (HMAC-like digests of fixed labels: this transaction is rolled back). Fake data only.
 begin;
-select plan(80);
+select plan(82);
 
 create function pg_temp.k(p text) returns bytea language sql as $$ select extensions.digest('rl-' || p, 'sha256') $$;
 create function pg_temp.take(p_email text, p_ip text default null) returns boolean language sql as
@@ -124,7 +124,7 @@ select is(pg_temp.q($q$select count(*) from private.recovery_attempts a where a.
 select is(pg_temp.q($q$select count(distinct a.at) from private.recovery_attempts a where a.email_key in (pg_temp.k('c1'), pg_temp.k('c2'))$q$), 2,
   'and with two different instants');
 
--- ===== Cleanup: only on an accepted call ============================================================
+-- ===== Cleanup: at the start of every call, accepted or refused =============================================================
 select is(pg_temp.take('g_old'), true, 'g_old accepted');
 select pg_temp.shift_email('g_old', interval '25 hours');
 select is((select count(*)::int from generate_series(1, 5) where pg_temp.take('g1')), 5, 'g1: five accepted');
@@ -132,9 +132,12 @@ select is(pg_temp.rows_email('g_old'), 0, 'the 25h-old row was already deleted b
 select is(pg_temp.take('g_old'), true, 'g_old again: accepted');
 select pg_temp.shift_email('g_old', interval '25 hours');
 select is(pg_temp.take('g1'), false, 'g1: refused');
-select is(pg_temp.rows_email('g_old'), 1, 'a refused call does not even clean up (it writes nothing)');
-select is(pg_temp.take('g2'), true, 'g2 accepted (cleans)');
-select is(pg_temp.rows_email('g_old'), 0, 'an accepted call deleted the old row');
+select is(pg_temp.rows_email('g_old'), 0, 'a refused call also deletes rows older than 24 h (CR-1)');
+select is(pg_temp.rows_email('g1'), 5, 'and writes no new row: g1 still has its five');
+select is(pg_temp.take('g_old'), true, 'g_old: a refused call elsewhere did not block it');
+select pg_temp.shift_email('g_old', interval '25 hours');
+select is(pg_temp.take('g2'), true, 'g2 accepted');
+select is(pg_temp.rows_email('g_old'), 0, 'an accepted call deletes the old row too');
 
 -- ===== Independent from the login and RSVP limiters (B7) ============================================
 select pg_temp.n('private.login_attempts') as la0, pg_temp.n('private.rsvp_attempts') as ra0 \gset

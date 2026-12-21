@@ -123,7 +123,7 @@ select is(pg_temp.x('pa', $$insert into public.email_texts (wedding_id, kind, ve
 
 -- 7. Restore = empty the fields (null is the default), allowed to the partner, and the row stays.
 select is(pg_temp.x('pb', $$update public.email_texts set subject = null, greeting = null, body = null where wedding_id = '{w1}' and kind = 'invite'$$), 'ok:1', 'restore: partner empties the three fields');
-select is((select subject || greeting || body from public.email_texts where wedding_id = :'w1_wedding'::uuid and kind = 'invite'), null, 'restore: the three fields are null again');
+select is((select (subject is null and greeting is null and body is null) from public.email_texts where wedding_id = :'w1_wedding'::uuid and kind = 'invite'), true, 'restore: the three fields are null again');
 select is((select count(*)::int from public.email_texts where wedding_id = :'w1_wedding'::uuid and kind = 'invite'), 1, 'restore: the row is still there');
 
 -- 8. Audit (B6): who, when and which e-mail, never the text.
