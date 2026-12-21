@@ -18,7 +18,7 @@
 | **Tornare indietro** | oggi senza effetti sulle email, che sono spente | con Resend acceso, il codice di prima **spegne il recupero via email** (vuole modello e SMTP di Supabase): resta il codice temporaneo impostato dall'altro partner | sì, con questo limite |
 | Rilascio | **una sola PR**, un solo Gate C (motivo in "Release plan") | in produzione le email sono spente: cambia solo la pagina nuova | sì |
 
-**Domanda per lo sviluppatore (unica, D-1).** Ora l'email parte dopo la risposta, quindi "ti abbiamo mandato un link" non è più esatto. Proposta: *"Se questo indirizzo può entrare, ti scriviamo a breve un link per scegliere un nuovo codice. Può metterci qualche minuto: guarda anche tra la posta indesiderata."* Uguale in tutti i casi (AC13). Se no, resta la frase di oggi.
+**Domanda per lo sviluppatore (unica, D-1).** Ora l'email parte dopo la risposta, quindi "ti abbiamo mandato un link" non è più esatto. Proposta: *"Se questo indirizzo può entrare, ti scriviamo a breve un link per scegliere un nuovo codice. Può metterci qualche minuto: guarda anche tra la posta indesiderata."* Uguale in tutti i casi (AC13). **Approvata dallo sviluppatore il 2026-12-21.**
 
 B8 e B9 (rischi residui) sono già accettati al Gate A.
 

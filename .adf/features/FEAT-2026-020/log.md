@@ -20,3 +20,6 @@
 - Piano e ADR-0009 (architect); challenge di QA (QA-1..24, 5 bloccanti sui test), designer (PD-1..10, design.md finale) e product owner (PO-1..7). Nessun bloccante rifiutato; in parte QA-1, QA-3, QA-6, QA-7, QA-13, QA-21. Risposte in `reviews/f2-*.md`.
 - Scelte: `generateLink` + `EmailSender` dopo la risposta con `after()`, sesto ambito della chiave segreta; tabella `email_texts`, limitatore proprio; una sola PR (ARC-10 ritirata).
 - In attesa del Gate B, con la domanda D-1 (frase dopo la richiesta di recupero).
+- Gate B 2026-12-21: lo sviluppatore approva architettura, ADR-0009 e la frase D-1 ("Si approvo"). Copre commit, push del branch e PR; il merge (produzione) resta al Gate C.
+
+## F3 build — 2026-12-21

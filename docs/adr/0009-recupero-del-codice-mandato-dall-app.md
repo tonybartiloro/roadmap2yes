@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed | 2026-12-21 | architect (proposta); sviluppatore (Gate B) | FEAT-2026-020 (`.adf/features/FEAT-2026-020/plan.md`) | — (estende ADR-0001 e ADR-0003 sugli ambiti di `admin.ts`) |
+| accepted | 2026-12-21 | architect (proposta); sviluppatore (Gate B, 2026-12-21) | FEAT-2026-020 (`.adf/features/FEAT-2026-020/plan.md`) | — (estende ADR-0001 e ADR-0003 sugli ambiti di `admin.ts`) |
 
 ## Context
 - L'email "Hai dimenticato il codice?" è l'unica che non compone l'app: la manda Supabase Auth, con un modello copiato a mano nella dashboard e, a email accese, un SMTP configurato lì. Non ha il logo e non può usare i testi della coppia.
