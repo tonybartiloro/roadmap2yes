@@ -28,3 +28,7 @@
 - S2 chiuso: giro di sicurezza 1 approvato (code-2-security.md, 0 bloccanti); SR-1..SR-5 corretti in ff743ba e chiusi dal revisore. `maxDuration = 60` su `/accesso`, valore già in uso in produzione dal cron. Da scrivere nel runbook (T13).
 - S3 (T9 7af3879, T10 d90bd45 3e258e5 9bcee1a, T11 e2bc614 f7871f2): review e giro di sicurezza 2 (code-3.md, 0 bloccanti, 5 should) e controllo visivo (design-1.md, nessun problema grave). Corretti in aa4b7fd e 0bccb06; review approvata. Non corretti con motivo: DV-2, DV-7, DV-9, DV-10, DV-11, R3-8. Residuo: una pagina 502/504 della piattaforma si legge come sessione scaduta, la bozza resta. CSP ok per l'anteprima (build di produzione, Chromium).
 - S4: T13 docs 9e66afd (commento della migrazione corretto in 603ad31). T12 in corso.
+- T12 (17f2b45, bb622c7): qa-1.md, nessun difetto. 20 `recovery_take` in parallelo → 5 accettate, e senza i lock ne passano di più (copia in schema temporaneo). E2e nuovi 6/6, ripetuti 3 volte 18/18; axe, email spente, WebKit, altro, guida e recupero verdi. Non automatizzati: lettore di schermo vero, `multi_line` dal browser, pannelli schema vecchio e permesso negato nel browser.
+
+## F4 — 2026-12-21
+- Documentazione in 9e66afd. Verifica completa in corso su database ricreato.
