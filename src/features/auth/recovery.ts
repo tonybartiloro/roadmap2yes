@@ -122,7 +122,8 @@ async function run(input: { email: string; ip: string | null }, deps: RecoveryDe
   if (!sent.ok) logCode(gate, `send:${safeCode(sent.error)}`);
 }
 
-/** Never throws; gives up after `deps.timeoutMs` (a late result sends and logs nothing). */
+/** Never throws; gives up after `deps.timeoutMs`: no new step starts and nothing more is logged
+ * (a send already started is not cancelled and may still finish; its failure is silent). */
 export async function sendRecovery(
   input: { email: string; ip: string | null },
   deps?: RecoveryDeps,

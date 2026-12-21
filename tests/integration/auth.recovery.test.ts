@@ -173,6 +173,45 @@ describe("a member asks for the link (AC12)", () => {
     expect(printed()).toBe("");
   });
 
+  it("reads only the user Auth returned and only that wedding (SR-1): two weddings, both ways", async () => {
+    const otherTheme = APPROVED_THEME_IDS.find((t) => t !== "giardino" && t !== THEME)!;
+    const a = await member({ texts: { subject: "SOGGETTO-A {nome}", body: "CORPO-A" } });
+    const b = await member({ texts: { subject: "SOGGETTO-B {nome}", body: "CORPO-B" } });
+    const db = serviceClient();
+    for (const [w, name, theme] of [
+      [a, "Alessia", THEME],
+      [b, "Barnaba", otherTheme],
+    ] as const) {
+      const done = await Promise.all([
+        db.from("wedding_partners").update({ first_name: name }).eq("user_id", w.founder.id),
+        db.from("weddings").update({ theme_id: theme }).eq("id", w.weddingId),
+      ]);
+      for (const r of done) expect(r.error).toBeNull();
+    }
+
+    const read = async (who: typeof a) => {
+      await call(who.founder.email);
+      const found = await messagesTo(APP_CATCHER, who.founder.email);
+      expect(found).toHaveLength(1);
+      return fullMessage(found[0]!.ID);
+    };
+    const mailA = await read(a);
+    const mailB = await read(b);
+
+    expect(mailA.Subject).toBe("SOGGETTO-A Alessia");
+    expect(mailA.Text).toContain("CORPO-A");
+    expect(mailA.HTML).toContain(`/brand/email/logo-${THEME}.png`);
+    for (const foreign of ["Barnaba", "SOGGETTO-B", "CORPO-B", `logo-${otherTheme}.png`]) {
+      expect(mailA.Subject + mailA.Text + mailA.HTML).not.toContain(foreign);
+    }
+    expect(mailB.Subject).toBe("SOGGETTO-B Barnaba");
+    expect(mailB.Text).toContain("CORPO-B");
+    expect(mailB.HTML).toContain(`/brand/email/logo-${otherTheme}.png`);
+    for (const foreign of ["Alessia", "SOGGETTO-A", "CORPO-A", `logo-${THEME}.png`]) {
+      expect(mailB.Subject + mailB.Text + mailB.HTML).not.toContain(foreign);
+    }
+  });
+
   it("a new request cancels the previous link", async () => {
     const w = await member();
     await call(w.founder.email);

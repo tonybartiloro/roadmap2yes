@@ -43,6 +43,14 @@ function setup(o: Opts = {}) {
       }
     );
   });
+  // Every filter the code applies is recorded, so a missing or swapped `.eq` makes a test fail (SR-1).
+  const eqs: Array<[string, string, unknown]> = [];
+  const eqOf =
+    <T extends object>(table: string, next: T) =>
+    (column: string, value: unknown): T => {
+      eqs.push([table, column, value]);
+      return next;
+    };
   const from = vi.fn((table: string) => {
     if (table === "wedding_partners") {
       const result = async () => {
@@ -54,17 +62,17 @@ function setup(o: Opts = {}) {
           }
         );
       };
-      return { select: () => ({ eq: () => ({ limit: result }) }) };
+      return { select: () => ({ eq: eqOf(table, { limit: result }) }) };
     }
     if (table === "weddings") {
       const result = async () => {
         if (o.theme === "throw") throw new Error("down");
         return { data: { theme_id: o.theme === undefined ? THEME : o.theme }, error: null };
       };
-      return { select: () => ({ eq: () => ({ maybeSingle: result }) }) };
+      return { select: () => ({ eq: eqOf(table, { maybeSingle: result }) }) };
     }
     const result = async () => o.texts ?? { data: [], error: null };
-    return { select: () => ({ eq: () => ({ in: result }) }) };
+    return { select: () => ({ eq: eqOf(table, { in: result }) }) };
   });
   const sent: Array<{ to: string; subject: string; html: string; text: string }> = [];
   const sender = {
@@ -82,7 +90,7 @@ function setup(o: Opts = {}) {
     siteUrl: SITE,
     timeoutMs: RECOVERY_TIMEOUT_MS,
   };
-  return { deps, rpc, from, generateLink, sender, sent };
+  return { deps, rpc, from, generateLink, sender, sent, eqs };
 }
 
 let logged: string[];
@@ -143,7 +151,12 @@ describe("sendRecovery: happy path", () => {
     });
     await run(s.deps);
     expect(s.sent[0]!.subject).toBe("Oggetto nostro");
-    expect(s.from).toHaveBeenCalledWith("wedding_partners");
+    // Only the user Auth returned, and only that wedding (ADR-0009 decision 3).
+    expect(s.eqs).toEqual([
+      ["wedding_partners", "user_id", "user-1"],
+      ["weddings", "id", "w1"],
+      ["email_texts", "wedding_id", "w1"],
+    ]);
   });
 
   it("without an IP, only the email key is sent", async () => {
@@ -170,9 +183,15 @@ describe("sendRecovery: happy path", () => {
   it("a hostile name cannot touch the recipient or the subject", async () => {
     const s = setup({
       partner: { data: [{ wedding_id: "w1", first_name: "A\r\nBcc: x@example.test", label: null }], error: null },
+      texts: {
+        data: [{ kind: "recovery", subject: "per {nome}", greeting: "Ciao {nome},", body: null }],
+        error: null,
+      },
     });
     await run(s.deps);
+    expect(s.sent[0]!.text).toContain("Ciao A"); // control: the name is really placed
     expect(s.sent[0]!.to).toBe(EMAIL);
+    expect(s.sent[0]!.subject).toMatch(/^per A/);
     expect(s.sent[0]!.subject).not.toMatch(/[\r\n]/);
   });
 });
@@ -266,7 +285,7 @@ describe("sendRecovery: nothing is sent", () => {
 });
 
 describe("sendRecovery: 20 s overall limit", () => {
-  it("a send that never ends is abandoned with one code; a late result writes nothing", async () => {
+  it("a send that never ends is abandoned with one code; a late failure logs nothing", async () => {
     vi.useFakeTimers();
     let release: (value: unknown) => void = () => undefined;
     const s = setup({ send: () => new Promise((resolve) => (release = resolve)) });
