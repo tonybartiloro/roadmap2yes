@@ -36,3 +36,5 @@
 
 ## F5 — 2026-12-21
 - PR aperta con etichetta `e2e-full`: push e PR coperti dal Gate B. Merge solo con il sì dello sviluppatore (Gate C).
+- PR #30. CI 1 (run 50915232045, solo e2e-full: l'etichetta aveva annullato la prima esecuzione): 698 pass, 1 fallito (locatore ambiguo in a11y, corretto in dd23744), 3 instabili. L'instabile di WebKit era un difetto vero (QA-3): il testo scritto prima dell'idratazione si perdeva. Corretto in 1907ff5, regressione e2e in cc4532f. `rsvp.lista.spec:531` e `themes.spec:699` instabili, non legati a questa feature.
+- Seguito da valutare: stesso schema in altri moduli già in produzione (`RsvpForm` per primo, poi `SettingsForm`, `AccountForms`, `RecoveryConfirmForm`, `TaskForm`, `PersonForm`, `PartnerEmailForm`, `LinkSheet`), non ancora verificati.

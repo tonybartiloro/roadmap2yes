@@ -33,3 +33,8 @@ Scratch schema copies of `recovery_take` built from `pg_get_functiondef`, differ
 None against the product. Test-side notes:
 - QA-1 (info): axe hangs on a page with the sandboxed preview frame (no script is allowed in it, by design). The spec leaves the frame out and checks the email as its own document (its `srcdoc`), so the email's contrast is covered.
 - QA-2 (info): `networkidle` never settles on the preview tab (the email's logo is requested from the configured site address, B11): the spec does not wait for it there.
+
+## QA-3 (high, fixed in `1907ff5`): text typed before hydration was lost
+Found by a CI flake of the WebKit preview test (CI run of PR 30): the preview showed the default subject instead of the filled draft. Reproduced locally by holding back the JS chunks, typing in "Oggetto", then releasing them: the field kept showing the text, but the form's state held the defaults, so the preview rendered the default, a tab change wiped the field and Salva wrote nothing ("nulla da salvare"). A person on a slow phone (or a browser restoring a field after Back/reload) would lose what they typed, silently. Fix: `EmailTextForm` adopts the DOM values at mount.
+Regression: `testi-email.mobile.spec.ts` "text typed before the page is ready is kept" (held scripts; counter, "Modifiche non salvate", preview, tab change and Salva). Red with the adoption disabled (temporary, restored, `git diff` empty), green with it. The WebKit test now also waits for hydration before clicking the tab.
+Results after the fix: `testi-email.mobile.spec.ts` 7 tests x5 = 35/35; WebKit preview x5 = 5/5; a11y block 2/2.
