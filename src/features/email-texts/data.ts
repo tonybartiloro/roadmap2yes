@@ -188,8 +188,18 @@ function okResult(kind: EmailKind, row: Row | null, written: boolean): SaveResul
   };
 }
 
+/** Failures by code, with the texts of this page (never the guests wording of `failure`). */
 function toFailure(error: { code?: string; message?: string } | null): SaveResult {
-  return failure(error, ERROR_COPY.generic) as SaveResult;
+  const infra = classifyDbError(error);
+  if (infra === "paused") return { ok: false, code: "unreachable", message: ERROR_COPY.paused };
+  if (infra === "unreachable") return { ok: false, code: "unreachable", message: ERROR_COPY.unreachable };
+  const code = failure(error, ERROR_COPY.generic);
+  const mapped = !code.ok ? code.code : "unknown";
+  if (mapped === "forbidden") return { ok: false, code: "forbidden", message: ERROR_COPY.forbidden };
+  if (mapped === "not_migrated" || mapped === "not_ready") {
+    return { ok: false, code: "not_ready", message: ERROR_COPY.notReady };
+  }
+  return { ok: false, code: mapped === "busy" ? "busy" : "unknown", message: ERROR_COPY.generic };
 }
 
 /**
@@ -211,6 +221,15 @@ export async function saveEmailText(db: Db, userId: string, input: SaveInput): P
     if (wedding.error) return toFailure(wedding.error);
     if (!wedding.data) return toFailure({ code: "42501" });
     const weddingId = wedding.data.id;
+
+    // The permission is checked BEFORE the "no difference" shortcut: a non-partner never gets "saved".
+    const allowed = await db.rpc("has_permission", {
+      p_wedding_id: weddingId,
+      p_area: "email_texts",
+      p_action: "write",
+    });
+    if (allowed.error) return toFailure(allowed.error);
+    if (allowed.data !== true) return toFailure({ code: "42501" });
 
     const current = await readRow(db, weddingId, input.kind);
     if (current.error) return toFailure(current.error);

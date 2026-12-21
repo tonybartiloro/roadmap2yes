@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEXTS } from "@/domain/email-texts";
+import { ERROR_COPY } from "./copy";
 import { loadEmailTexts, saveEmailText, type Db } from "./data";
 import type { SaveResult } from "./types";
 
@@ -220,6 +221,30 @@ describe("saveEmailText", () => {
   it("a row that is gone at update time is a conflict with no current row", async () => {
     const { db } = fake({});
     expect(conflictOf(await saveEmailText(db, "me", input({ version: 2 })))).toMatchObject({ current: null });
+  });
+
+  it("without the write permission nothing is 'saved', not even an all-default payload", async () => {
+    const { db, state } = fake({ allowed: false });
+    const defaults = input({ subject: null, greeting: "", body: "" });
+    for (const i of [defaults, input()]) {
+      expect(await saveEmailText(db, "me", i)).toMatchObject({
+        ok: false, code: "forbidden", message: "Non hai il permesso di cambiare questi testi.",
+      });
+    }
+    expect(state.writes).toBe(0);
+  });
+
+  it("failures use this page's texts by code, never the guests wording", async () => {
+    const message = async (code: string) => {
+      const { db } = fake({ tableError: { code, message: "x" } });
+      return saveEmailText(db, "me", input());
+    };
+    expect(await message("42501")).toMatchObject({ code: "forbidden", message: ERROR_COPY.forbidden });
+    for (const code of ["PGRST205", "42P01", "PGRST202"]) {
+      expect(await message(code)).toMatchObject({ code: "not_ready", message: ERROR_COPY.notReady });
+    }
+    expect(await message("PGRST000")).toMatchObject({ code: "unreachable", message: ERROR_COPY.unreachable });
+    expect(await message("XX000")).toMatchObject({ code: "unknown", message: ERROR_COPY.generic });
   });
 
   it("zero rows at the same version is 'forbidden' (RLS), not a conflict", async () => {

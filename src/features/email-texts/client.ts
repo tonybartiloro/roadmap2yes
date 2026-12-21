@@ -14,24 +14,37 @@ import type { Draft, InvalidField } from "./types";
  * Client-side helpers of "Testi delle email" (no React, no server code: usable in components and unit tests).
  */
 
-export type ActionCall<T> = { ok: true; result: T } | { ok: false; reason: "session" | "network" };
+export type ActionCall<T> = { ok: true; result: T } | { ok: false; reason: "session" | "network" | "error" };
 
 const NETWORK_ERROR = /failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out/i;
 
 /**
+ * The message Next's client reducer throws when the action's reply is not an RSC payload: what the browser
+ * gets when the proxy redirects the POST to `/accesso` (an HTML page). Read from
+ * `next/dist/client/components/router-reducer/reducers/server-action-reducer.js`; a test reads the installed
+ * Next so an upgrade that changes it turns red. A 4xx/5xx with `text/plain` throws the server's own text instead.
+ */
+export const NEXT_UNEXPECTED_RESPONSE = "An unexpected response was received from the server.";
+
+/** The ONE place that matches Next's message: true when the error is the redirect-to-login signature. */
+export function isLostSessionError(error: unknown): boolean {
+  return error instanceof Error && error.message === NEXT_UNEXPECTED_RESPONSE;
+}
+
+/**
  * Calls a server action and never throws. A lost session usually does not come back as an answer: the proxy
  * redirects the action's POST to `/accesso` and the browser fails to read an HTML page as the action's reply
- * (guards.ts). The draft lives in the component state, so it is kept either way. Tells a lost session from a
- * network failure when it can (offline, or a fetch-level error = network); anything else counts as the session.
- * Callers may show the session message for both: it is true of both.
+ * (guards.ts). The draft lives in the component state, so it is kept either way. Reasons: `session` only for that
+ * signature, `network` when offline or a fetch-level error, `error` for anything else (a 500, a timeout).
  */
 export async function callEmailTextAction<T>(call: () => Promise<T>): Promise<ActionCall<T>> {
   try {
     return { ok: true, result: await call() };
   } catch (error) {
+    if (isLostSessionError(error)) return { ok: false, reason: "session" };
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     const network = error instanceof TypeError && NETWORK_ERROR.test(error.message);
-    return { ok: false, reason: offline || network ? "network" : "session" };
+    return { ok: false, reason: offline || network ? "network" : "error" };
   }
 }
 

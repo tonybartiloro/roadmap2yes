@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TEXTS } from "@/domain/email-texts";
-import { callEmailTextAction, countChars, sameTexts, settleDraft } from "./client";
+import { callEmailTextAction, countChars, isLostSessionError, NEXT_UNEXPECTED_RESPONSE, sameTexts, settleDraft } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,7 +26,22 @@ describe("callEmailTextAction", () => {
   });
 
   it("never throws, even for a non-Error rejection", async () => {
-    expect(await callEmailTextAction(() => Promise.reject("boom"))).toEqual({ ok: false, reason: "session" });
+    expect(await callEmailTextAction(() => Promise.reject("boom"))).toEqual({ ok: false, reason: "error" });
+  });
+
+  it("a 500 or a timeout (the server's own text, or any other error) is 'error', not the session", async () => {
+    expect(await callEmailTextAction(() => Promise.reject(new Error("Body exceeded 1 MB limit")))).toEqual({ ok: false, reason: "error" });
+    expect(await callEmailTextAction(() => Promise.reject(new Error("FUNCTION_INVOCATION_TIMEOUT")))).toEqual({ ok: false, reason: "error" });
+  });
+
+  it("the session message is the one the INSTALLED Next throws for a non-RSC reply", () => {
+    const reducer = readFileSync(
+      "node_modules/next/dist/client/components/router-reducer/reducers/server-action-reducer.js",
+      "utf8",
+    );
+    expect(reducer).toContain(`'${NEXT_UNEXPECTED_RESPONSE}'`);
+    expect(isLostSessionError(new Error(NEXT_UNEXPECTED_RESPONSE))).toBe(true);
+    expect(isLostSessionError(new Error("x"))).toBe(false);
   });
 });
 

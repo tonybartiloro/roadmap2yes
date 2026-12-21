@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_TEXTS } from "@/domain/email-texts";
 import { loadEmailTexts, saveEmailText, type Db } from "@/features/email-texts/data";
 import type { SaveInput, SaveResult } from "@/features/email-texts/types";
-import { addPartnerB, createUser, createWedding, signInAs, type TestPartnerB, type TestWedding } from "../support/supabase";
+import { addPartnerB, createUser, createWedding, serviceClient, signInAs, type TestPartnerB, type TestWedding } from "../support/supabase";
 
 /**
  * FEAT-2026-020 T9 against the real database: the page's data and the save/restore/undo/conflict rules,
@@ -94,8 +94,11 @@ describe("email texts: data, save, restore, undo, conflicts", () => {
     const same = await saveEmailText(bDb, b.user.id, text({ kind: "digest", version: 1, subject: " Settimana nostra ", greeting: "", body: "" }));
     expect(same).toMatchObject({ ok: true, data: { version: 1, written: false } });
     expect(await rowOf(a, w.weddingId, "digest")).toEqual(before);
-    // A stale version with the very same texts is also "saved", not a conflict.
-    expect(await saveEmailText(bDb, b.user.id, text({ kind: "digest", version: 1, subject: "Settimana nostra", greeting: "", body: "" }))).toMatchObject({ ok: true, data: { written: false } });
+    // A STALE version with the very same texts is also "saved", not a conflict: move the row to version 3 first.
+    const v2 = await saveEmailText(a, w.founder.id, text({ kind: "digest", version: 1, subject: "Altro", greeting: "", body: "" }));
+    const v3 = await saveEmailText(a, w.founder.id, text({ kind: "digest", version: versionOf(v2), subject: "Settimana nostra", greeting: "", body: "" }));
+    expect(versionOf(v3)).toBe(3);
+    expect(await saveEmailText(bDb, b.user.id, text({ kind: "digest", version: 1, subject: "Settimana nostra", greeting: "", body: "" }))).toMatchObject({ ok: true, data: { version: 3, written: false } });
   });
 
   it("restore, the other writes, Undo is a conflict; Undo without a newer write puts the texts back", async () => {
@@ -155,6 +158,21 @@ describe("email texts: data, save, restore, undo, conflicts", () => {
       { field: "greeting", reason: "too_long" },
     ] });
     expect(await rowOf(a, w.weddingId, "digest")).toEqual(before);
+  });
+
+  it.each(["family", "planner"] as const)("a %s member is refused, also with an all-default payload (permission first)", async (role) => {
+    const user = await createUser();
+    const { error } = await serviceClient().from("memberships").insert({ wedding_id: w.weddingId, user_id: user.id, role });
+    expect(error).toBeNull();
+    const client = await signInAs(user);
+    const before = await rowOf(a, w.weddingId, "digest");
+    const defaults = { kind: "recovery" as const, version: null, subject: null, greeting: "", body: "" };
+    for (const input of [defaults, text({ kind: "digest", version: before!.version, subject: "Intruso" })]) {
+      const r = await saveEmailText(client, user.id, input);
+      expect(r).toMatchObject({ ok: false, code: "forbidden", message: "Non hai il permesso di cambiare questi testi." });
+    }
+    expect(await rowOf(a, w.weddingId, "digest")).toEqual(before);
+    expect(await loadEmailTexts(client, user.id)).toMatchObject({ ready: true, allowed: false });
   });
 
   it("an old schema (the table is missing) gives ready: false with the defaults", async () => {
