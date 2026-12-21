@@ -14,3 +14,6 @@
 - Meccanismo preferito per il recupero (scelta finale in F2): `auth.admin.generateLink` più `EmailSender`, senza hook, modello né SMTP in Supabase.
 - Tolto il campo "Chiusura" (DES-12). 15 AC. Q1-Q6 con risposta proposta, in attesa dello sviluppatore (stop requisiti, voce di roadmap).
 - Per F2 in design.md: campi precompilati con il testo in uso (AC3), testi corretti sulle due notifiche di sicurezza, via Chiusura.
+- Gate A (voce di roadmap) 2026-12-21: lo sviluppatore conferma Q1-Q6 e i requisiti ("Confermo").
+
+## F2 piano — 2026-12-21

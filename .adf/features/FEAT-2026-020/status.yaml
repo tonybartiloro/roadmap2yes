@@ -3,14 +3,14 @@ id: FEAT-2026-020
 title: "Email gestite dall'app con modelli modificabili"
 type: feature
 size: L
-phase: F1
+phase: F2
 branch: feature/FEAT-2026-020-email-modelli
 ticket: ""
 roadmap: R-16
 created: 2026-12-21
 updated: 2026-12-21
 gates:
-  a_requirements: pending    # pending | approved <date> by <name> | approved <date> via roadmap R-NN | skipped
+  a_requirements: "approved 2026-12-21 via roadmap R-16"
   b_plan: pending
   c_production: pending      # pending | approved <date> by <name> | not-needed
 environments:

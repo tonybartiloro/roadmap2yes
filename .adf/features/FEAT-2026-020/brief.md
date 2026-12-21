@@ -2,7 +2,7 @@
 
 | Richiesta | Ticket | Size | Stato |
 |---|---|---|---|
-| "i template delle mail dovrebbe gestirli l'app e non supabase (possono modificarli gli sposi che sono come degli admin)" (2026-12-12); all'avvio: "Parti con r-16" | roadmap R-16 | L | in discussione (obiezioni F1 risposte; Q1-Q6 da confermare) |
+| "i template delle mail dovrebbe gestirli l'app e non supabase (possono modificarli gli sposi che sono come degli admin)" (2026-12-12); all'avvio: "Parti con r-16" | roadmap R-16 | L | approvato (Gate A, 2026-12-21) |
 
 ## Goal
 Tutte le email le compone e le manda l'app, compreso il recupero del codice, che oggi dipende da un modello copiato a mano nella dashboard di Supabase e non ha il logo. I due sposi possono riscrivere i testi con parole loro, vedendo prima il risultato. Un testo sbagliato non può mai rompere un link, nascondere un avviso di sicurezza o bloccare un'email.
@@ -108,19 +108,19 @@ Tre campi: **Oggetto** (è anche il titolo dentro l'email), **Saluto**, **Testo*
 | Dopo l'attivazione di Resend | arrivo reale delle email, recupero compreso, con le verifiche del runbook |
 
 ## Decisioni
-**Proposte, non ancora confermate:** il brief è scritto secondo queste risposte. Tutte `question-for-developer`.
+Confermate dallo sviluppatore il 2026-12-21 ("Confermo").
 
-| # | Domanda | Risposta proposta e perché | Data |
+| # | Domanda | Risposta e perché | Data |
 |---|---|---|---|
-| Q1 | Quali email si possono modificare? | Invito, promemoria, riepilogo e recupero. Le due notifiche di sicurezza (codice temporaneo, email cambiata) restano fisse: altrimenti chi entra con l'account di un partner potrebbe svuotare proprio l'avviso che protegge l'altro. | da confermare |
-| Q2 | Quali parti? | Oggetto, saluto e testo. Restano fissi l'oggetto dei promemoria (dice cosa scade), la scritta del pulsante (dice dove porta), link, scadenze, avvisi ed elenchi. | da confermare |
-| Q3 | Con che formato? | Solo testo con gli a capo, senza grassetti né link: è il modo più semplice per non rompere l'email né inserire link ingannevoli. | da confermare |
-| Q4 | La pagina si vede anche con le email spente? | Sì, con un avviso: potete preparare i testi ora. | da confermare |
-| Q5 | Serve "Mandami una prova"? | No, per ora: basta l'anteprima, e con le email spente non funzionerebbe. Si può aggiungere dopo l'attivazione di Resend. | da confermare |
-| Q6 | Quante richieste di recupero si accettano? | 5 per indirizzo e 20 per rete ogni 15 minuti, e al massimo 10 per indirizzo in 24 ore. Senza il limite giornaliero un estraneo che conosce il vostro indirizzo potrebbe consumare le 100 email al giorno gratuite di Resend, fermando anche promemoria e inviti. In cambio, può bloccarvi il recupero via email per un giorno: in quel caso l'altro partner vi imposta un codice temporaneo. | da confermare |
+| Q1 | Quali email si possono modificare? | Invito, promemoria, riepilogo e recupero. Le due notifiche di sicurezza (codice temporaneo, email cambiata) restano fisse: altrimenti chi entra con l'account di un partner potrebbe svuotare proprio l'avviso che protegge l'altro. | 2026-12-21 |
+| Q2 | Quali parti? | Oggetto, saluto e testo. Restano fissi l'oggetto dei promemoria (dice cosa scade), la scritta del pulsante (dice dove porta), link, scadenze, avvisi ed elenchi. | 2026-12-21 |
+| Q3 | Con che formato? | Solo testo con gli a capo, senza grassetti né link: è il modo più semplice per non rompere l'email né inserire link ingannevoli. | 2026-12-21 |
+| Q4 | La pagina si vede anche con le email spente? | Sì, con un avviso: potete preparare i testi ora. | 2026-12-21 |
+| Q5 | Serve "Mandami una prova"? | No, per ora: basta l'anteprima, e con le email spente non funzionerebbe. Si può aggiungere dopo l'attivazione di Resend. | 2026-12-21 |
+| Q6 | Quante richieste di recupero si accettano? | 5 per indirizzo e 20 per rete ogni 15 minuti, e al massimo 10 per indirizzo in 24 ore. Senza il limite giornaliero un estraneo che conosce il vostro indirizzo potrebbe consumare le 100 email al giorno gratuite di Resend, fermando anche promemoria e inviti. In cambio, può bloccarvi il recupero via email per un giorno: in quel caso l'altro partner vi imposta un codice temporaneo. | 2026-12-21 |
 
 ## Obiezioni
 Risposte una per una in `reviews/f1-architect.md` e `reviews/f1-designer.md` → "Risposte F1".
 
 ## Domande aperte
-- Q1-Q6: in attesa dello sviluppatore (Gate A).
+Nessuna.
