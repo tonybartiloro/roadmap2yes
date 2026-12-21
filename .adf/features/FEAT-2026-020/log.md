@@ -8,3 +8,9 @@
 - Produzione: nomi delle variabili Vercel letti il 2026-12-21, senza `EMAIL_TRANSPORT`, `RESEND_API_KEY` né `EMAIL_FROM`: le email sono spente finché non c'è un dominio con Resend. L'attivazione è un passo a parte (`docs/technical/ambienti-e-rilascio.md` → Attivare Resend).
 - Size: L — accesso (recupero del codice), testi scritti dagli utenti dentro email, nuova tabella con RLS, nuova pagina in Opzioni.
 - Team: product-owner, architect, designer, developer, qa-engineer, reviewer (più un giro di sicurezza), technical-writer.
+
+## F1 definizione — 2026-12-21
+- Brief del product-owner; challenge di architect (ARC-1..11, 2 bloccanti) e designer (DES-1..14, 2 bloccanti). Nessuna rifiutata; in parte DES-1, DES-2, DES-11; ARC-10 (una o due PR) rinviata a F2. Risposte in `reviews/f1-*.md`.
+- Meccanismo preferito per il recupero (scelta finale in F2): `auth.admin.generateLink` più `EmailSender`, senza hook, modello né SMTP in Supabase.
+- Tolto il campo "Chiusura" (DES-12). 15 AC. Q1-Q6 con risposta proposta, in attesa dello sviluppatore (stop requisiti, voce di roadmap).
+- Per F2 in design.md: campi precompilati con il testo in uso (AC3), testi corretti sulle due notifiche di sicurezza, via Chiusura.
