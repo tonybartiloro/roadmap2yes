@@ -69,6 +69,11 @@ export interface ConflictDialogProps {
   /** "Annulla": close and reload the other version (the draft stays copyable). */
   onCancel: () => void;
   saving?: boolean;
+  /**
+   * `table` (default): three columns. `stacked`: one section per field, "Tu" and the partner one
+   * under the other, for long texts on a narrow screen.
+   */
+  layout?: "table" | "stacked";
 }
 
 /**
@@ -88,6 +93,7 @@ export function ConflictDialog({
   onForceSave,
   onCancel,
   saving = false,
+  layout = "table",
 }: ConflictDialogProps) {
   const [expanded, setExpanded] = useState(false);
   const descriptionId = useId();
@@ -114,7 +120,7 @@ export function ConflictDialog({
         </AlertDialogHeader>
 
         {rows.length > 0 ? (
-          <div>
+          <div className="min-w-0">
             <Button
               type="button"
               variant="outline"
@@ -124,7 +130,29 @@ export function ConflictDialog({
             >
               Vedi cosa è cambiato
             </Button>
-            {expanded ? (
+            {expanded && layout === "stacked" ? (
+              <div id={changesId} className="mt-3 flex flex-col gap-4">
+                {rows.map((row) => (
+                  <section
+                    key={row.field}
+                    aria-label={row.label}
+                    className="flex min-w-0 flex-col gap-2"
+                  >
+                    <h3 className="font-semibold">{row.label}</h3>
+                    {[
+                      ["Tu", row.mine],
+                      [partnerName, row.theirs],
+                    ].map(([who, value]) => (
+                      <div key={who} className="border-border min-w-0 rounded-md border p-3">
+                        <p className="text-muted-foreground text-sm">{who}</p>
+                        <p className="break-words whitespace-pre-line">{value}</p>
+                      </div>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            ) : null}
+            {expanded && layout === "table" ? (
               <table id={changesId} className="mt-3 w-full text-left text-base">
                 <caption className="sr-only">Cosa è cambiato</caption>
                 <thead>
