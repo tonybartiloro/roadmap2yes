@@ -32,3 +32,7 @@
 
 ## F4 — 2026-12-21
 - Documentazione in 9e66afd. Verifica completa in corso su database ricreato.
+- Verifica su database ricreato: db:test 4621, test:integration 1763 pass e 2 saltati, `adf verify --with-e2e` pass (contenuto ee949977841f).
+
+## F5 — 2026-12-21
+- PR aperta con etichetta `e2e-full`: push e PR coperti dal Gate B. Merge solo con il sì dello sviluppatore (Gate C).

@@ -3,7 +3,7 @@ id: FEAT-2026-020
 title: "Email gestite dall'app con modelli modificabili"
 type: feature
 size: L
-phase: F4
+phase: F5
 branch: feature/FEAT-2026-020-email-modelli
 ticket: ""
 roadmap: R-16
