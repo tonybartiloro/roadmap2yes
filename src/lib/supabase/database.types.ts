@@ -233,6 +233,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"email_texts": {
+                  Row: {
+                    "body": string | null,"created_at": string,"created_by": string | null,"greeting": string | null,"id": string,"kind": string,"subject": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"created_by"?: string | null,"greeting"?: string | null,"id"?: string,"kind": string,"subject"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"created_by"?: string | null,"greeting"?: string | null,"id"?: string,"kind"?: string,"subject"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "email_texts_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"gift_items": {
                   Row: {
                     "amount_cents": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"kind": string,"name": string,"notes": string | null,"promised": boolean,"promised_by": string | null,"updated_at": string,"updated_by": string | null,"url": string | null,"version": number,"wedding_id": string
@@ -963,6 +983,9 @@ isOneToOne: false
                            },
 "record_seen":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"recovery_take":
+{ Args: { "p_email_key": string,"p_ip_key"?: string }; Returns: Json
                            },
 "reopen_decision":
 { Args: { "p_decision_id": string,"p_expected_version"?: number,"p_reason": string }; Returns: Json

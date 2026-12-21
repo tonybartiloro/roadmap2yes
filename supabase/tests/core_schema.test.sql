@@ -54,7 +54,7 @@ select is(
      and not has_function_privilege('authenticated', p.oid, 'execute')),
   array['auth_user_id_by_email', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
     'job_mark_notification_sent', 'job_quota_status', 'job_recipients', 'job_sent_item_keys',
-    'job_unsubscribe', 'login_gate', 'login_record', 'record_heartbeat', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
+    'job_unsubscribe', 'login_gate', 'login_record', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
 
@@ -114,6 +114,7 @@ select is(
     'decision_options.price_adult_cents', 'decision_options.price_child_cents', 'decision_options.price_infant_cents',
     'decision_options.pros', 'decision_options.title',
     'decisions.question',
+    'email_texts.body', 'email_texts.greeting', 'email_texts.subject',  -- FEAT-2026-020: `kind` is not updatable
     'gift_items.amount_cents', 'gift_items.deleted_at', 'gift_items.kind', 'gift_items.name', 'gift_items.notes',
     'gift_items.promised', 'gift_items.promised_by', 'gift_items.url',
     'gifts_received.amount_cents', 'gifts_received.deleted_at', 'gifts_received.giver', 'gifts_received.item_id',
@@ -162,6 +163,7 @@ select is(
     'decision_options.party_price_infant_cents',
     'decision_options.price_adult_cents', 'decision_options.price_child_cents', 'decision_options.price_infant_cents',
     'decision_options.pros', 'decision_options.title', 'decision_options.wedding_id',
+    'email_texts.body', 'email_texts.greeting', 'email_texts.kind', 'email_texts.subject', 'email_texts.wedding_id',
     'gift_items.amount_cents', 'gift_items.kind', 'gift_items.name', 'gift_items.notes', 'gift_items.promised',
     'gift_items.promised_by', 'gift_items.url', 'gift_items.wedding_id',
     'gifts_received.amount_cents', 'gifts_received.giver', 'gifts_received.item_id', 'gifts_received.notes',
