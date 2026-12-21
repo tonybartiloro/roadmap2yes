@@ -10,10 +10,12 @@
  *  - AC57  "Hai dimenticato il codice?" explains the temporary code of the partner
  *  - AC7   an invite or recovery link found anyway is just "not valid"
  */
+import { EMAIL_OFF_COPY, FORM_COPY, PREVIEW_COPY, RESTORE_COPY } from "@/features/email-texts/copy";
 import { loginAs, openLogin } from "./support/auth";
-import { expect, newFounder, newSession, test, uniqueIp } from "./support/fixtures";
+import { expect, newFounder, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { listMessagesTo } from "./support/mailbox";
 import { seedWedding } from "./support/seed";
+import { toast } from "./support/toast";
 import { uniqueEmail } from "../tests/support/supabase";
 
 test.describe.configure({ timeout: 60_000 });
@@ -79,6 +81,57 @@ test("onboarding step 2 hides the email invite and says why", async ({ page }) =
   await expect(page.getByTestId("partner-mode-email")).toHaveCount(0);
   await expect(page.getByTestId("partner-mode-code")).toBeVisible();
   await expect(page.getByTestId("partner-mode-later")).toBeVisible();
+});
+
+/**
+ * FEAT-2026-020 AC2: with the emails off "Testi delle email" works in full (edit, preview of the draft, save, restore)
+ * and a notice says the texts will serve when the emails are switched on. Nothing is mailed. The recovery form is
+ * absent here (first test) and the other screens are unchanged (the tests above).
+ */
+test("Testi delle email with the emails off: the page works in full and says the texts will serve later (FEAT-2026-020 AC2)", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+
+  await page.goto("/altro/testi-email");
+  await expect(page.getByTestId("email-off-explanation")).toContainText(EMAIL_OFF_COPY.title);
+  await expect(page.getByTestId("email-off-explanation")).toContainText(EMAIL_OFF_COPY.long);
+  await expect(
+    page.getByRole("region", { name: "Le puoi riscrivere" }).getByRole("link"),
+  ).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "Restano come sono" }).getByRole("link")).toHaveCount(2);
+
+  await page.goto("/altro/testi-email/invito");
+  await expect(page.getByText(EMAIL_OFF_COPY.short)).toBeVisible();
+  const subject = page.getByRole("textbox", { name: "Oggetto", exact: true });
+  await subject.fill("{partner} vi aspetta, {nome}!");
+  await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
+  await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
+  await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toHaveText(
+    "Luca vi aspetta, Anna!",
+  );
+  await page.getByRole("tab", { name: FORM_COPY.tabText }).click();
+  await page.getByRole("button", { name: FORM_COPY.save, exact: true }).click();
+  await expect(toast(page, FORM_COPY.savedToast)).toBeVisible();
+  const stored = () =>
+    serviceClient()
+      .from("email_texts")
+      .select("subject")
+      .eq("wedding_id", w.weddingId)
+      .eq("kind", "invite")
+      .single();
+  expect((await stored()).data?.subject).toBe("{partner} vi aspetta, {nome}!");
+
+  await page.getByRole("button", { name: RESTORE_COPY.button }).click();
+  await expect(toast(page, RESTORE_COPY.done)).toBeVisible();
+  expect((await stored()).data?.subject).toBeNull();
+
+  // the two security emails open as a preview with the reason, and carry the same notice
+  await page.goto("/altro/testi-email/codice-temporaneo");
+  await expect(page.getByText(EMAIL_OFF_COPY.short)).toBeVisible();
+  await expect(page.getByTestId("security-reason")).toBeVisible();
+  expect(await listMessagesTo(w.wedding.founder.email)).toHaveLength(0);
 });
 
 test("an invite link or a recovery link has no effect without emails (AC7)", async ({ page }) => {
