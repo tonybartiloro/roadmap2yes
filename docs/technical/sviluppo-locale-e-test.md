@@ -198,6 +198,16 @@ Ogni matrimonio nuovo ha ora due sposi e un Tavolo degli sposi, quindi i contegg
 - **Proxy dello schema vecchio** (`e2e/support/stub-supabase.ts`): oggi ha i modi `location` e `gifts`. I modi `sala` e `sposi` (Sala "non ancora pronta" sullo schema vecchio, `newColumnWrites = 0`) sono previsti dal piano e saranno nel proxy con i test e2e di QA. To be confirmed: non ancora presenti nel repository.
 - **E2E della Sala** (`e2e/invitati.sala.desktop.spec.ts`, `e2e/invitati.sala.mobile.spec.ts`): previsti dal piano, da confermare alla chiusura di S5.
 
+## Testi delle email e recupero del codice (FEAT-2026-020)
+
+- **Unit**: `src/domain/email-texts/*.test.ts` (regole e ripiego), `src/features/email-texts/*.test.*`, `src/features/auth/recovery.test.ts`, `src/lib/email/templates/texts.test.ts`, `tests/unit/email-golden/` (le cinque email di prima, confrontate byte per byte con i file salvati: non si rigenerano), `tests/unit/recovery-scope.test.ts` e `tests/unit/no-supabase-template.test.ts`.
+- **Casi condivisi**: `tests/fixtures/email-text-cases.ts` è usato dal test unit e da `tests/integration/email-texts.rules.test.ts`, che scrive gli stessi input via PostgREST come partner. Così il server e il database applicano le stesse regole.
+- **Integration**: `tests/integration/auth.recovery-link.test.ts` prova le ipotesi di Supabase Auth (H1-H6). Va eseguito per primo: se H1-H4 falliscono, il piano di recupero si ferma. `tests/integration/auth.recovery.test.ts` prova `sendRecovery` con Mailpit, e `email-texts.data.test.ts` la pagina dei testi.
+- **pgTAP**: `supabase/tests/email_texts.test.sql`, `recovery_limits.test.sql` (finestre mobili, rifiuto che non scrive, 20 richieste in parallelo) e `qa_email_texts_security.test.sql`.
+- **Dove arriva il recupero in locale**: l'email di recupero la manda l'app, quindi finisce nella casella dell'app, su `http://127.0.0.1:54426`, non in quella di Auth (`54424`). Il link si apre da lì.
+- **Configurazione**: `supabase/config.toml` non ha più template né SMTP per il recupero, e `otp_expiry = 3600`. Dopo una modifica al file lo stack locale va riavviato (`npm run db:stop`, poi `npm run db:start`).
+- **E2E**: il recupero dal modulo all'accesso è provato in `e2e/partner.spec.ts`, con un'attesa di 20 secondi per l'email. Prima di ogni e2e locale, `npm run build`. Su questa macchina usate `E2E_PORT=3300`.
+
 ## Icone e logo (FEAT-2026-014)
 
 - **Fonte unica**: il disegno sta in `src/components/brand/geometry.ts` (`LOGO` 206×48, `MARK` 64×64, solo `currentColor`). `Logo`/`Mark` lo rendono in React; `svgString()` in `src/components/brand/svg.ts` lo rende come stringa per le pagine HTML statiche e per lo script.
@@ -242,3 +252,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-09 | FEAT-2026-010 | Sala e sposi: `SPOUSES`, `existingWedding()`, `romeToday()`, test per livello, concorrenza della sala e dei posti; modi `sala` e `sposi` del proxy previsti (to be confirmed) |
 | 2026-12-20 | FEAT-2026-018 | Suite di importazione ed esportazione tolte (R-18): `guests_import.test.sql`, `export.data.test.ts`, `csv-import`, `csv-export`, `ExportPanel` e `import.test.tsx`; il resto dei test resta |
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
+| 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |

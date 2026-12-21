@@ -17,10 +17,8 @@ Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato per
 
 - `EmailSender` ha due implementazioni reali: `smtp` (con nodemailer) e `resend`.
 - Escape HTML di ogni testo scritto dagli utenti, rimozione di `\r\n` da oggetti e intestazioni, firme esplicite, nota "data provvisoria" quando serve, `APP_NAME = "roadmap2yes"`.
-- Template dell'app: invito con link, notifica di codice temporaneo impostato, notifica di email cambiata, promemoria raggruppato, riepilogo settimanale. Il testo che vede chi riceve è descritto in [Promemoria email](../functional/promemoria-email.md).
-- Template di Supabase Auth: **solo il recupero del codice** (`supabase/templates/recovery.html`). Nessun template di magic link o OTP.
-
-Con le email accese, in produzione Supabase Auth usa il SMTP personalizzato di Resend **solo per il recupero**.
+- Template dell'app (`src/lib/email/templates/`): invito con link, promemoria raggruppato, riepilogo settimanale, recupero del codice (`recovery.ts`), notifica di codice temporaneo (`renderTempCodeNotice`) e notifica di email cambiata (`renderEmailChangedNotice`). Il testo che vede chi riceve è descritto in [Promemoria email](../functional/promemoria-email.md).
+- **Nessun template e nessun SMTP in Supabase Auth.** Il recupero del codice è composto e inviato dall'app (ADR-0009). Supabase crea solo il link (`auth.admin.generateLink`). Il template `supabase/templates/recovery.html` è stato eliminato.
 
 ## Logo nelle email (FEAT-2026-014)
 
@@ -33,7 +31,41 @@ Con le email accese, in produzione Supabase Auth usa il SMTP personalizzato di R
 - **Nessun cambiamento** a schema, migrazioni, RLS o variabili d'ambiente.
 - **Ambienti**: `siteUrl` viene dalla configurazione dell'URL del sito. In preview è `VERCEL_BRANCH_URL` e in locale `localhost:3000`: lì il PNG può non caricarsi, e resta l'`alt`. Le immagini sono servite da `public/brand/email/`, generate con `npm run gen:icons`.
 - **Privacy**: l'immagine è una richiesta remota dal client di chi apre l'email. IP e ora finiscono nei log di Vercel. L'URL è statico per tema, senza token, e non identifica nessuno. `src/proxy.ts` non intercetta `.png` e la CSP non cambia.
-- **Fuori dal perimetro**: i template di Supabase Auth (`supabase/templates/recovery.html`) non cambiano e non hanno logo fino a R-16.
+- **Recupero del codice**: dal FEAT-2026-020 (R-16) l'email di recupero passa da `renderLayout` come le altre e ha il logo. Il vecchio modello di Supabase non esiste più.
+
+## Testi salvati dalla coppia (FEAT-2026-020)
+
+Le quattro email modificabili (invito, promemoria, riepilogo, recupero) leggono i testi salvati con `readStoredTexts` (`src/features/email-texts/read.ts`), che riceve il client e non lancia mai:
+
+- **Chi legge**: `invitations/service.ts` (invito), `supabase-job-db.ts` (promemoria e riepilogo, dentro `WeddingJobData.texts`), `auth/recovery.ts` (recupero, con il matrimonio letto dall'id che Auth restituisce).
+- **Ripiego**: tabella mancante, errore o campo non valido → `null` per quella riga o quel campo. Il renderer usa `resolveTexts` (`src/domain/email-texts`), campo per campo, quindi il predefinito è sempre presente. Per il promemoria, l'oggetto è scritto dall'app e non si legge.
+- **Log**: solo un codice, mai il testo. Esempi: `[email-texts] read:PGRST205` (tabella assente) e `[email-texts] invalid:digest.subject:too_long`.
+- **Regole**: stesse regole in TypeScript (`src/domain/email-texts`) e nel trigger SQL `email_texts_0_check`; i casi condivisi in `tests/fixtures/email-text-cases.ts` provano che coincidano. Ogni renderer chiama comunque `resolveTexts`, quindi un campo non valido arrivato in lettura torna al predefinito.
+- **Segnaposto e HTML**: i valori (nomi, tema, testi) passano da `escapeHtml`; il testo composto ha `\n` → `<br>` solo nell'HTML; nei testi sostituiti i segnaposto non si rileggono.
+
+## Notifiche di sicurezza (chi riceve)
+
+| Email | Chi la riceve | Da dove parte | Modificabile |
+|---|---|---|---|
+| Codice temporaneo | il partner per cui è stato impostato il codice (`set.targetEmail` in `invitations/service.ts`) | `setTemporaryCode`, dopo il cambio | no, solo anteprima |
+| Email di accesso cambiata | il vecchio indirizzo (`changed.oldEmail` in `auth/actions.ts`), non il nuovo | `changeOwnEmail` | no, solo anteprima |
+
+Entrambe sono "best effort": un errore di invio non annulla il cambio. Non usano `texts`.
+
+## Recupero del codice (FEAT-2026-020, ADR-0009)
+
+- **Azione** (`requestRecoveryAction`, `src/features/auth/actions.ts`): se le email sono spente risponde come prima e non registra nulla. Altrimenti valida l'indirizzo, legge l'IP e registra `after(() => sendRecovery(...))`. La risposta è sempre la stessa, e non aspetta né i limiti né la ricerca né l'invio.
+- **`after()`**: gira dopo la risposta, dentro la durata della funzione. La route `/accesso` ha `maxDuration = 60` (`src/app/(public)/accesso/page.tsx`). `sendRecovery` ha un tempo massimo totale di 20 secondi (`RECOVERY_TIMEOUT_MS`): oltre, nessun passo nuovo e nessun altro log.
+- **Passi di `sendRecovery`** (`src/features/auth/recovery.ts`, il sesto ambito di `admin.ts`):
+  1. `recovery_take(email_key, ip_key)` (solo `service_role`): se non è `allowed` non parte nulla;
+  2. `auth.admin.generateLink({ type: 'recovery', email })`: un indirizzo sconosciuto (`user_not_found`) finisce qui senza log;
+  3. nomi, tema e testi del membro (`wedding_partners` per `user_id`; se manca: predefiniti e tema Giardino, B3);
+  4. un solo invio con `EmailSender` a `{sito}/auth/conferma?token_hash=…&type=recovery`, all'indirizzo restituito da Auth.
+- **Chiavi del limitatore**: HMAC-SHA256 con la chiave segreta e prefisso `r2y-recovery:`, così non collidono con login e RSVP. L'IPv6 si riduce al /64 con `ipBucket`.
+- **Nessun nuovo tentativo.** Un invio fallito non si ripete: si richiede un nuovo link.
+- **Log**: solo `[recovery] <codice>`, per esempio `limiter:<sqlstate>`, `link:<codice>`, `link:no_token`, `send:<codice del mittente>`, `timeout`, `unexpected`. Mai indirizzo, link, token o l'oggetto di `generateLink` (contiene `action_link` ed `email_otp`). Limite raggiunto e indirizzo sconosciuto non lasciano log.
+- **Email spente**: il modulo di recupero non viene caricato e `after` non è registrato.
+- **Durata del link**: `otp_expiry = 3600` in `supabase/config.toml` (locale) e nel pannello per l'ambiente remoto (vedi [runbook](ambienti-e-rilascio.md#checklist-auth-remota)). L'email dice "un'ora": i due valori cambiano insieme.
 
 ## Job giornaliero
 
@@ -81,3 +113,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
+| 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |

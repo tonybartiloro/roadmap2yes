@@ -50,7 +50,7 @@ L'app è su `http://127.0.0.1:3000`. Per fermare lo stack: `npm run db:stop`.
 | `54426` | Interfaccia web e API di Mailpit (usata dagli e2e) |
 | `3000` | App (`npm run dev`) |
 
-Ci sono **due catcher di email** in locale: quello di Auth (`54424`), per le email che Supabase manda, e quello dell'app (`54425`/`54426`), per promemoria e inviti. Le email dell'app si leggono su `http://127.0.0.1:54426`.
+Ci sono **due catcher di email** in locale: quello di Auth (`54424`), per le poche email che Supabase Auth ancora manda, e quello dell'app (`54425`/`54426`), per promemoria, inviti, notifiche e **recupero del codice**. Le email dell'app si leggono su `http://127.0.0.1:54426`.
 
 ### Se la porta 3000 è occupata
 
@@ -167,8 +167,9 @@ Da rifare su **entrambi** i progetti, e da rivedere a ogni rilascio:
 - [ ] Limiti di frequenza del login lasciati ai valori predefiniti (circa 30 richieste ogni 5 minuti per IP).
 - [ ] **Site URL**: l'URL pubblico dell'ambiente (produzione per il progetto di produzione, l'URL di staging per quello di staging).
 - [ ] **Redirect URL**: solo gli URL dell'app. Con le email spente non servono, ma è bene averli corretti.
-- [ ] **Template di recupero**: il contenuto di `supabase/templates/recovery.html`. Il link deve passare dal `token_hash` verso `/auth/conferma`.
-- [ ] **SMTP personalizzato**: spento in staging. In produzione spento finché non c'è il dominio, poi Resend (vedi [Attivare Resend](#attivare-resend)).
+- [ ] **Nessun template di recupero da copiare**: l'email di recupero la compone e la manda l'app (ADR-0009). Il file `supabase/templates/recovery.html` non esiste più. Se nel pannello c'è ancora un modello di "Reset password" di prima, l'app non lo usa più: si può lasciare com'è.
+- [ ] **SMTP personalizzato: sempre spento**, in staging e in produzione, **anche dopo l'attivazione di Resend**. Resend lo usa l'app, non Supabase: se Supabase mandasse email agli utenti, si perderebbe il controllo di testi e limiti (vedi B9 in [Sicurezza](sicurezza.md#residui-del-recupero-b8-e-b9)).
+- [ ] **Durata del link di recupero (OTP expiry): 3600 secondi**, come `otp_expiry` in `config.toml`. L'email dice "un'ora": i due valori si cambiano insieme.
 - [ ] Scadenza del JWT a 3600 secondi e rotazione dei refresh token attiva, come in `config.toml`.
 
 Dopo ogni modifica, annotate la data e chi l'ha fatta nel log del rilascio (non nel repository).
@@ -186,6 +187,7 @@ Regole:
 - **Migrazioni solo additive.** Nessuna colonna rimossa, nessun tipo cambiato, nessuna tabella eliminata in un colpo solo. Un cambio distruttivo richiede un piano separato e revisionato. Eccezioni una tantum: la migrazione `20261220200000_drop_export_import.sql` (R-18) che toglie tre funzioni, vedi [Rilascio R-18](#rilascio-r-18-feat-2026-018); la migrazione `20261220300000_drop_export_import_columns.sql` (FEAT-2026-019) che toglie tre colonne con i loro indici, vedi [Rilascio FEAT-2026-019](#rilascio-feat-2026-019).
 - **Compatibili con il codice precedente.** Il deploy di Vercel e la migrazione partono in parallelo: per un breve periodo può girare il codice nuovo sullo schema vecchio. Una migrazione che rompe il codice precedente non si fa.
 - **Non esiste un rollback di migrazione.** Si rimedia in avanti, con una nuova migrazione additiva.
+- **Migrazioni di proprietario su `email_texts`.** Il trigger `email_texts_0_check` rifiuta ogni scrittura senza un partner collegato (`42501`), anche quella del proprietario o di `service_role`. Una migrazione che deve scrivere quella tabella lo disattiva e lo riattiva **nella stessa transazione** (`alter table public.email_texts disable trigger email_texts_0_check;` … `enable trigger …;`). Senza, fallisce; se la riattivazione manca, le scritture future restano bloccate.
 - **Mai `supabase db reset --linked`.** Mai `--include-seed` su un progetto remoto.
 - I seed (`supabase/seeds/`) servono solo in locale e in CI. Contengono account di prova con codici noti.
 - Dopo ogni migrazione che cambia lo schema, `npm run db:types` rigenera `database.types.ts`. La CI controlla che il file committato sia aggiornato.
@@ -238,11 +240,17 @@ Le email si accendono quando l'app ha un fornitore e un dominio. È un **cambio 
 1. Creare l'account Resend (piano gratuito) e acquistare il dominio.
 2. In Resend aggiungere il dominio e copiare i record DNS: SPF, DKIM e DMARC. Inserirli presso il registrar, e attendere la verifica.
 3. In Vercel, **ambiente Production**, impostare `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` (Sensitive) e `EMAIL_FROM` con un indirizzo del dominio verificato.
-4. In Supabase, **progetto di produzione**, impostare il **SMTP personalizzato** con i dati forniti da Resend. Le credenziali restano in Supabase, non nel repository. Il mittente è lo stesso di `EMAIL_FROM`.
+4. **Non impostare nessun SMTP in Supabase**: resta spento (vedi [Checklist Auth](#checklist-auth-remota)). Il recupero del codice passa da Resend senza altri passi nel pannello.
 5. Fare un nuovo deploy di produzione. Le variabili si leggono a runtime, ma serve una build nuova perché il valore sia applicato (**da confermare** con una prova su staging, se si decide di accendere anche lo staging).
-6. Verificare in produzione, una cosa alla volta: promemoria e riepilogo arrivano una sola volta; il link di disattivazione funziona; il recupero del codice arriva; l'invito via email arriva; l'avviso "email spente" è sparito.
+6. **Prova end-to-end del recupero**, in produzione, con un indirizzo di prova di un partner: "Hai dimenticato il codice?" → email ricevuta con logo e testi della coppia → link aperto → nuovo codice scelto → il link una seconda volta non funziona più. Un altro link chiesto nel frattempo deve rendere il primo inutilizzabile.
+7. Verificare in produzione, una cosa alla volta: promemoria e riepilogo arrivano una sola volta; il link di disattivazione funziona; il recupero del codice arriva; l'invito via email arriva; l'avviso "email spente" è sparito.
+8. Nei log di Vercel si cercano solo i codici: `[recovery]` e `[email-texts]` compaiono solo con un guasto, mai con un indirizzo, un link o un testo.
 
 Per tornare indietro: rimuovete `EMAIL_TRANSPORT` e fate un nuovo deploy. Tutte le email si fermano.
+
+**Attenzione al rollback con Resend acceso.** Il codice precedente a FEAT-2026-020 vuole il modello e l'SMTP di Supabase per il recupero: con Resend acceso, tornare a quel codice **spegne il recupero via email**. Resta il codice temporaneo impostato dall'altro partner. Non serve intervenire sul database.
+
+**Controllo della durata.** La route `/accesso` ha `maxDuration = 60`, perché l'invio del recupero gira dopo la risposta (`after()`). Dopo il deploy si controlla nei log che non ci siano interruzioni per tempo (`[recovery] timeout`, codice a 20 secondi).
 
 Le email di staging restano spente finché non c'è una decisione esplicita di accenderle.
 
@@ -593,6 +601,14 @@ Dopo il deploy:
 
 **Rollback.** Codice: `vercel promote` dallo sviluppatore, **solo verso un deploy R-18 o successivo** (`dpl_FmGoveoaEh2U8qfvVkfkCzHMsg1H` o dopo): i deploy precedenti leggono `last_export_at`. Schema: una migrazione nuova può ridare colonne nullable, indici, argomento dei trigger e ramo di `touch_state`; i valori non tornano, erano tutti vuoti.
 
+### Rilascio FEAT-2026-020 (R-16: testi delle email e recupero)
+
+- [ ] Migrazione `20261221100000_email_texts_and_recovery.sql`: additiva (due tabelle, una funzione pubblica, tre private), nessuna eccezione alla regola additiva. Il job `migrate` è verde.
+- [ ] Prima del merge: CI verde con l'etichetta `e2e-full`; `npm run test:integration` e `npm run db:test` lanciati a mano, perché `adf verify` non li esegue.
+- [ ] Dopo il deploy, **sola lettura**: `/accesso` si apre e, con le email spente, non mostra "Hai dimenticato il codice?"; i log di Vercel non contengono `[recovery]` né `[email-texts]`; il giorno dopo l'heartbeat del job è regolare.
+- [ ] Prova dello sviluppatore: Opzioni > Testi delle email mostra quattro "Predefinito" e due email in sola anteprima; si modifica e si salva un testo; si apre l'anteprima; si ripristina con "Torna al testo predefinito". **Nessuna email parte.**
+- [ ] Rollback: `vercel promote` del deploy precedente, dallo sviluppatore. Tabelle e testi restano. Con Resend acceso, il recupero via email si spegne (vedi sopra). Nessun intervento a mano sul database.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -649,3 +665,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |
 | 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |
 | 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi |
+| 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |

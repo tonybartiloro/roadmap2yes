@@ -41,7 +41,16 @@ Finché il partner invitato non è mai entrato, l'altro partner può correggerne
 Ci sono due strade.
 
 - **Il partner imposta un codice temporaneo (sempre disponibile).** Il partner che è dentro l'app va in **Opzioni > Invito** e imposta un codice temporaneo per l'altro. Lo consegna di persona. Al primo accesso chi l'ha dimenticato deve scegliere subito un codice nuovo. Il partner riceve nell'app la novità "codice temporaneo impostato da ...", così la cosa resta visibile a entrambi.
-- **Link di recupero via email (solo con le email accese).** Dalla pagina di accesso, "Hai dimenticato il codice?" manda un link. Il link vale una volta e porta a una pagina dove scegliete il nuovo codice. Con le email spente questa voce non compare e la pagina spiega di chiedere al partner.
+- **Link di recupero via email (solo con le email accese).** Dalla pagina di accesso, "Hai dimenticato il codice?" manda un link all'email che scrivi. Il link:
+  - vale **un'ora** e si usa **una sola volta**; porta a una pagina dove scegliete il nuovo codice;
+  - vale solo l'ultimo che avete chiesto: uno più vecchio non funziona più;
+  - può metterci qualche minuto ad arrivare: guarda anche tra la posta indesiderata. La risposta sulla pagina è sempre la stessa, anche se l'indirizzo non è nell'app: "Se questo indirizzo può entrare, ti scriviamo a breve un link per scegliere un nuovo codice."
+
+**Limiti del recupero**: per la stessa email puoi chiedere il link al massimo **5 volte ogni 15 minuti** e **10 volte in 24 ore**. Dalla stessa rete (per esempio lo stesso Wi-Fi) le richieste sono al massimo **20 ogni 15 minuti**, per tutte le email insieme. Oltre questi limiti la risposta non cambia, ma l'email non parte.
+
+**Se il recupero via email è bloccato**. Chi conosce il vostro indirizzo può far scattare il limite apposta, e il blocco dura al massimo 24 ore. In quel caso l'altro partner, da dentro l'app, va in **Opzioni > Invito** e imposta un codice temporaneo per voi, come descritto sopra. Il codice temporaneo funziona anche quando le email sono spente.
+
+Con le email spente la voce "Hai dimenticato il codice?" non compare e la pagina spiega di chiedere al partner. Per ora, in produzione, le email sono spente.
 
 Se nessuno dei due ricorda il codice e le email sono spente, serve un intervento di chi gestisce l'app.
 
@@ -75,3 +84,4 @@ Quando il link si apre, la pagina mostra solo il nome di chi vi invita. Se il li
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura con il modello email + codice d'accesso (F4, T18). Sostituisce la versione con link magico e codice a 6 cifre. |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" nei percorsi; rimando tecnico tolto dalla fine della pagina |
+| 2026-12-21 | FEAT-2026-020 | Recupero via email: link di un'ora e uno solo alla volta; limiti (5 ogni 15 minuti e 10 in 24 ore per email, 20 ogni 15 minuti per rete); cosa fare se bloccato (codice temporaneo dall'altro partner) |

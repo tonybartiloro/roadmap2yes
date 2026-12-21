@@ -49,7 +49,7 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 `SUPABASE_SECRET_KEY` bypassa la RLS. Per questo:
 
 - è letta solo in `src/lib/supabase/admin.ts`, marcato `server-only`;
-- una regola ESLint permette di importare `admin.ts` solo da cinque ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le RPC pubbliche della pagina, incluso `rsvp_gift_choose` da FEAT-2026-016);
+- una regola ESLint permette di importare `admin.ts` solo da sei ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le RPC pubbliche della pagina, incluso `rsvp_gift_choose` da FEAT-2026-016); recupero del codice (`features/auth/recovery.ts`, FEAT-2026-020, ADR-0009: solo `recovery_take`, `generateLink` di tipo recovery, la riga del membro e tema e testi del suo matrimonio);
 - la stessa chiave è anche la chiave HMAC del limitatore di login (vedi [Sicurezza](sicurezza.md#r27--residui-del-limitatore-e-del-bootstrap)).
 
 ## Configurazione
@@ -69,6 +69,8 @@ Le variabili e i loro valori per ambiente sono nel [runbook](ambienti-e-rilascio
 ## Email
 
 Tutto passa da `EmailSender`. `emailEnabled()` è l'unico interruttore: è vero solo per `resend` con chiave e mittente, o per `smtp` con un host. Con `EMAIL_TRANSPORT` assente o `none` le email sono spente e si usa `NullSender`. `smtp` è rifiutato in `VERCEL_ENV=production`. Dettagli in [Email e job](email-e-job.md).
+
+Il recupero del codice fa eccezione dal FEAT-2026-020 (R-16): Supabase Auth crea solo il link (`auth.admin.generateLink`), e l'email la compone e la manda l'app dopo la risposta (`after()`), con i limiti di `recovery_take`. Nessun template e nessun SMTP in Supabase (ADR-0009).
 
 ## Stati di servizio
 
@@ -225,3 +227,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-12 | FEAT-2026-015 | Operatori nel totale: `countedOperators` nel dominio, `location_operator_count()` con `decisions/read`, RPC di creazione atomica, sezione Operatori nel foglio del costo, `operatorsReady`; ADR-0007 |
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
+| 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |

@@ -7,7 +7,7 @@ Il repository è **pubblico**: niente dati reali di invitati, niente segreti, ni
 ## Modello in breve
 
 - La **RLS** e i privilegi di colonna sono l'unico confine di autorizzazione. Vedi [Architettura](architettura.md#autorizzazione).
-- La **chiave segreta** di Supabase è usata solo in quattro ambiti server-only. Vedi [Architettura](architettura.md#la-chiave-segreta).
+- La **chiave segreta** di Supabase è usata solo in sei ambiti server-only (il sesto è il recupero del codice, FEAT-2026-020). Vedi [Architettura](architettura.md#la-chiave-segreta).
 - I **cookie di sessione** sono `httpOnly`. Vedi [Cookie](#cookie).
 - Le intestazioni di risposta limitano indicizzazione, framing e referrer. Vedi [Intestazioni](#intestazioni).
 
@@ -126,6 +126,16 @@ Le chiavi sono HMAC-SHA256 (non l'email in chiaro, non l'IP in chiaro). Non c'è
 
 **IP del client.** Si legge `x-vercel-forwarded-for`, poi `x-forwarded-for` (primo valore), poi `x-real-ip`. Il valore deve essere un IP valido, altrimenti è `null`. Vedi i residui R27.
 
+## Recupero del codice e testi della coppia (FEAT-2026-020, ADR-0009)
+
+- **Sesto ambito della chiave segreta**: solo `src/features/auth/recovery.ts`. Fa quattro cose: chiama `recovery_take`, chiama `generateLink` di tipo `recovery`, legge la riga `wedding_partners` dell'utente restituito da Auth, legge tema e testi di quel matrimonio. Non scrive su nessuna tabella e non accetta id dal chiamante. Lo tengono la regola ESLint (`ADMIN_ALLOWED_SCOPES`) e `tests/unit/recovery-scope.test.ts`.
+- **Risposta uguale**: l'azione risponde sempre con la stessa frase e non aspetta limiti, ricerca o invio (`after()`). Il tempo di risposta non rivela se l'account esiste.
+- **Limiti propri** (`recovery_take`, solo `service_role`): 5 per indirizzo e 20 per rete in 15 minuti; 10 per indirizzo in 24 ore; finestre mobili. Contano anche gli indirizzi sconosciuti. Riceve solo impronte HMAC-SHA256 (chiave segreta, prefisso `r2y-recovery:`, IPv6 al /64). Un rifiuto non scrive nulla, quindi non allunga il blocco. Se la funzione non risponde, non parte nulla.
+- **Conservazione**: le righe contano 24 ore. Ogni chiamata, accettata o rifiutata, cancella per prima le righe più vecchie di 24 ore. Senza nuove chiamate restano, inutilizzate.
+- **Token e link**: il link `/auth/conferma?token_hash=…&type=recovery` esiste solo nell'email. Non va mai in log, audit o risposte. I log contengono solo codici; l'oggetto di `generateLink` (con `action_link` ed `email_otp`) non viene registrato.
+- **Testi della coppia**: il trigger `email_texts_0_check` rifiuta ogni scrittura senza partner collegato (`42501`) e applica le regole dei testi (B10) anche alle scritture dirette. Permesso `email_texts` solo per `partner`, nessun `DELETE`. L'audit registra chi, quando e quale email, mai i testi (B6). Un testo non può togliere parti fisse, link o avvisi. Una lettura che fallisce dà il predefinito e un log con il solo codice.
+- **Giro di sicurezza**: ogni modifica a `recovery.ts` o a `recovery_take` si controlla contro ADR-0009.
+
 ## Residui accettati (R26 e R27)
 
 ### R26 — sessione rubata e cambio diretto
@@ -161,6 +171,11 @@ Il limite per **email** non dipende dall'IP e resta valido. In più: IPv6 è pi�
 - **Token dell'invito nel percorso.** Vedi [Token di invito](#token-di-invito-nel-percorso).
 - **Lettura con la chiave segreta in `peekInviteToken`.** Vedi [Lettura con la chiave segreta](#lettura-con-la-chiave-segreta-in-peekinvitetoken).
 - **Limiti dei piani gratuiti.** Nessun blocco degli account, nessun CAPTCHA, nessun backup scaricabile. Il piano gratuito non è verificato di nuovo a ogni release: va riletto alla creazione di servizi nuovi.
+
+### Residui del recupero (B8 e B9)
+
+- **B8 — blocco per un giorno.** Chi conosce il vostro indirizzo può esaurire il limite di 10 richieste in 24 ore e bloccare il recupero via email per un giorno. Rischio accettato (Q6): resta il codice temporaneo impostato dall'altro partner. Il limite protegge anche le email gratuite di Resend (100 al giorno), che servono a promemoria e inviti.
+- **B9 — endpoint pubblico di Supabase.** `/auth/v1/recover` di Supabase resta raggiungibile e non si può spegnere. Chi lo chiama direttamente, senza passare dall'app, può capire se un account esiste: succede già oggi e questa modifica non lo peggiora. Perché da lì non partano email agli utenti, l'SMTP personalizzato di Supabase resta spento anche con Resend acceso (ADR-0009). Accettato.
 
 ## Bootstrap del primo utente
 
@@ -377,3 +392,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-09 | FEAT-2026-010 | Sala, posti e sposi: guardie degli sposi nel database (anche contro il `DELETE`), flag di transazione validi solo fuori dai ruoli dell'app, funzioni admin senza grant, `guests_a_seat` e il lock (SEC-6), audit strutturale, residuo di `wedding_partners` (SEC-11) |
 | 2026-12-12 | FEAT-2026-015 | Operatori dei costi: `location_operator_count()` DEFINER con `decisions/read` (solo intero, ADR-0007), guardia con `supplier_deleted` e limite 99, ruolo in audit (SEC-5), limite come tetto di coerenza (SEC-4) |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): tre funzioni `SECURITY DEFINER` in meno (`import_guests`, `undo_guest_import`, `record_export`); nessuna eccezione alle regole di ADR-0002; resta il residuo dei file già scaricati |
+| 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
