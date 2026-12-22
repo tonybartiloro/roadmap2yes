@@ -1,0 +1,106 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * FEAT-2026-022. In production `service_role` reads only the tables granted by a migration; locally it reads them
+ * all, so a missing grant is invisible to every other test. This one compares the code with the migrations.
+ */
+const root = path.resolve(import.meta.dirname, "../..");
+const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+
+function sources(dir: string): string[] {
+  return readdirSync(path.join(root, dir)).flatMap((name) => {
+    const file = path.join(dir, name);
+    if (statSync(path.join(root, file)).isDirectory()) return sources(file);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [file] : [];
+  });
+}
+
+/** Files that receive an already built secret-key client, so they do not import it. */
+const RECEIVE_THE_CLIENT = ["src/features/email-texts/read.ts"];
+const files = [
+  ...new Set([
+    ...sources("src").filter((file) => /@\/lib\/supabase\/admin"/.test(read(file))),
+    ...sources("src/features/jobs"),
+    ...sources("scripts").filter((file) => /SUPABASE_SECRET_KEY/.test(read(file))),
+    ...RECEIVE_THE_CLIENT,
+  ]),
+];
+const code = files
+  .map(read)
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/^\s*\/\/.*$/gm, "");
+const readTables = [
+  ...new Set([...code.matchAll(/\.from\(\s*["'`](\w+)["'`]/g)].map((match) => match[1]!)),
+].sort();
+
+const migrations = readdirSync(path.join(root, "supabase/migrations"))
+  .sort()
+  .map((name) => read(`supabase/migrations/${name}`).replace(/--.*$/gm, ""))
+  .join("\n");
+const grants = [
+  ...migrations.matchAll(
+    /grant\s+select\s*(\([^)]*\))?\s+on\s+(public\.[^;]*?)\s+to\s+service_role\s*;/gi,
+  ),
+];
+const grantedTables = [
+  ...new Set(
+    grants.flatMap((match) => [...match[2]!.matchAll(/public\.(\w+)/g)].map((m) => m[1]!)),
+  ),
+].sort();
+
+describe("tables read with the secret key", () => {
+  it("the scan sees the code (control)", () => {
+    expect(files).toContain("src/features/accounts/admin-ops.ts");
+    expect(files).toContain("src/features/auth/recovery.ts");
+    expect(readTables).toContain("heartbeats");
+  });
+
+  it("each one has a grant in a migration, and no grant is left without a reader", () => {
+    expect(grantedTables).toEqual(readTables);
+  });
+
+  it("a grant by columns exists only for `invitations`, and covers what the code selects and filters", () => {
+    const byColumns = grants.filter((match) => match[1]);
+    expect(byColumns.map((match) => match[2])).toEqual(["public.invitations"]);
+    const granted = byColumns[0]![1]!.match(/\w+/g)!;
+    const calls = [...code.matchAll(/\.from\("invitations"\)([\s\S]*?);/g)].map((m) => m[1]!);
+    expect(calls).toHaveLength(1);
+    const used = calls.flatMap((call) => [
+      ...call.match(/\.select\("([^"]*)"\)/)![1]!.split(/,\s*/),
+      ...[...call.matchAll(/\.(?:eq|is|in|order)\("(\w+)"/g)].map((m) => m[1]!),
+    ]);
+    expect(granted.sort()).toEqual([...new Set(used)].sort());
+  });
+
+  it("no select embeds another table or takes every column", () => {
+    const selects = [...code.matchAll(/\.select\(\s*(["'`])([\s\S]*?)\1/g)].map((m) => m[2]!);
+    expect(selects.length).toBeGreaterThan(5);
+    for (const select of selects) expect(select).not.toMatch(/[(*]/);
+  });
+
+  it("no table is named by a variable and none is written directly", () => {
+    const calls = [...code.matchAll(/(\w+)?\s*\.from\(\s*([^\s)])/g)];
+    const named = calls.filter((m) => !["Buffer", "Array"].includes(m[1] ?? ""));
+    expect(named.every((m) => /["'`]/.test(m[2]!))).toBe(true);
+    for (const write of [/\.insert\(/, /\.update\(\s*\{/, /\.upsert\(/, /\.delete\(\)/]) {
+      expect(code).not.toMatch(write);
+    }
+  });
+
+  it("no migration gives service_role a direct write, every table at once, or default privileges", () => {
+    const toService = migrations
+      .split(";")
+      .filter((statement) => /\bto\s+[^;]*\bservice_role\b/i.test(statement));
+    expect(toService.length).toBeGreaterThan(5);
+    for (const statement of toService) {
+      expect(statement).not.toMatch(/alter\s+default\s+privileges/i);
+      expect(statement).not.toMatch(/\bon\s+all\s+tables\b/i);
+      expect(statement).not.toMatch(
+        /^\s*grant\s+(all|[^;]*\b(insert|update|delete|truncate)\b)[^;]*\bon\s+(table\s+)?public\./i,
+      );
+    }
+  });
+});

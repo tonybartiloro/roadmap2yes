@@ -212,7 +212,7 @@ Il link d'invito è `/invito/[token]`: il token sta nel **percorso dell'URL**.
 
 La pagina `/invito/[token]` mostra solo il nome di chi invita e un'email mascherata. Per farlo, `peekInviteToken` in `features/accounts/admin-ops.ts` legge `invitations` e `wedding_partners` con la chiave segreta, usando id che il database ha restituito.
 
-**Residuo (code-16 REV-7):** è una lettura di tabelle con il client che bypassa la RLS, più ampia di "chiamata admin + un RPC". Gli id non vengono dall'utente, quindi il rischio è basso. Miglioria possibile: un RPC solo-chiave che restituisce nome e email mascherata. Accettato per R1.
+**Residuo (code-16 REV-7):** è una lettura di tabelle con il client che bypassa la RLS, più ampia di "chiamata admin + un RPC". Gli id non vengono dall'utente, quindi il rischio è basso. Miglioria possibile: un RPC solo-chiave che restituisce nome e email mascherata. Accettato per R1. Da FEAT-2026-022 il permesso su `invitations` copre solo `id`, `wedding_id` ed `email`: l'impronta del token non è leggibile.
 
 ## Token di disattivazione delle email
 
@@ -393,3 +393,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-12 | FEAT-2026-015 | Operatori dei costi: `location_operator_count()` DEFINER con `decisions/read` (solo intero, ADR-0007), guardia con `supplier_deleted` e limite 99, ruolo in audit (SEC-5), limite come tetto di coerenza (SEC-4) |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): tre funzioni `SECURITY DEFINER` in meno (`import_guests`, `undo_guest_import`, `record_export`); nessuna eccezione alle regole di ADR-0002; resta il residuo dei file già scaricati |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
+| 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |

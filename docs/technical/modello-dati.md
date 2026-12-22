@@ -21,6 +21,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261220200000_drop_export_import.sql` | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 | `20261220300000_drop_export_import_columns.sql` | Tolte le colonne `import_batch_id` (`guests`, `guest_groups`) e `last_export_at` (`user_wedding_state`) con i loro indici; `touch_state` senza il ramo export (FEAT-2026-019): seconda eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 | `20261221100000_email_texts_and_recovery.sql` | Testi delle email della coppia (`email_texts`, area `email_texts`), limitatore del recupero (`private.recovery_attempts`, `public.recovery_take`): solo additiva (FEAT-2026-020, R-16, ADR-0009) |
+| `20261222100000_service_role_reads.sql` | Sola lettura di `service_role` sulle tabelle che il server legge direttamente (FEAT-2026-022) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -583,6 +584,17 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 
 Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, `recovery_take` (FEAT-2026-020), e le funzioni `job_*`.
 
+## Letture della chiave segreta (FEAT-2026-022)
+
+Bypassare la RLS non basta: serve anche il permesso sulla tabella. Il progetto di **produzione** non dà a `service_role` lettura né scrittura sulle tabelle nuove; lo stack **locale** le dà tutte. Un permesso mancante quindi non si vede in locale: in produzione dà `42501`.
+
+La migrazione additiva `20261222100000_service_role_reads.sql` concede solo `SELECT`:
+
+- tabelle intere: `audit_log`, `budget_items`, `decision_events`, `decision_options`, `decisions`, `email_texts`, `heartbeats`, `memberships`, `notification_log`, `payments`, `tasks`, `wedding_partners`, `weddings`;
+- `invitations`: solo `id`, `wedding_id`, `email`, mai `token_hash`.
+
+Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura diretta richiede il suo `grant select` in una nuova migrazione: `tests/unit/service-role-grants.test.ts` confronta il codice con le migrazioni, e `tests/integration/service-role-grants.test.ts` prova i permessi nelle condizioni della produzione.
+
 ## Regole non negoziabili
 
 - Una migrazione è **additiva**. Una modifica distruttiva richiede un piano separato e revisionato (vedi [runbook](ambienti-e-rilascio.md#migrazioni)).
@@ -609,3 +621,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export |
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
 | 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |
+| 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash` |

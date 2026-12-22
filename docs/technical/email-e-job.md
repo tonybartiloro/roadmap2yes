@@ -98,10 +98,7 @@ Il job è idempotente: per ogni elemento c'è una riga in `notification_log`, qu
 
 ## Controllo del servizio
 
-Il workflow `keepalive.yml` (lunedì alle 06:17 UTC) gira con `scripts/keepalive-check.ts`:
-
-- in **staging** scrive e rilegge un heartbeat `keepalive`, così il progetto gratuito non va in pausa;
-- in **produzione** controlla che gli heartbeat `daily_job` degli ultimi 8 giorni siano recenti (non più vecchi di 36 ore, senza buchi di 36 ore) e che nessun run riporti un errore o un superamento della quota.
+Il workflow `keepalive.yml` (lunedì alle 06:17 UTC) gira con `scripts/keepalive-check.ts`. In **produzione** controlla che gli heartbeat `daily_job` degli ultimi 8 giorni siano recenti (non più vecchi di 36 ore, senza buchi di 36 ore) e che nessun run riporti un errore o un superamento della quota.
 
 Il controllo fallisce, e GitHub avvisa il proprietario del repository. Il controllo non stampa indirizzi, segreti né errori grezzi del database.
 
@@ -114,3 +111,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
+| 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |

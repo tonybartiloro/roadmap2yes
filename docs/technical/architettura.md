@@ -50,6 +50,7 @@ Nessuno storage di file: R1 non carica file. Lo storage, quando servirà (R6), s
 
 - è letta solo in `src/lib/supabase/admin.ts`, marcato `server-only`;
 - una regola ESLint permette di importare `admin.ts` solo da sei ambiti: login e bootstrap (`features/auth/{login,bootstrap}.ts`), operazioni sugli account (`features/accounts/admin-ops.ts`), job (`features/jobs/**`), disattivazione email (`app/(public)/email/**`), pagina pubblica RSVP (`features/rsvp/public-rpc.ts`, solo le RPC pubbliche della pagina, incluso `rsvp_gift_choose` da FEAT-2026-016); recupero del codice (`features/auth/recovery.ts`, FEAT-2026-020, ADR-0009: solo `recovery_take`, `generateLink` di tipo recovery, la riga del membro e tema e testi del suo matrimonio);
+- in produzione legge **solo** le tabelle con un `grant select` esplicito e non ne scrive nessuna: vedi [Modello dati](modello-dati.md#letture-della-chiave-segreta-feat-2026-022);
 - la stessa chiave è anche la chiave HMAC del limitatore di login (vedi [Sicurezza](sicurezza.md#r27--residui-del-limitatore-e-del-bootstrap)).
 
 ## Configurazione
@@ -228,3 +229,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |
+| 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |
