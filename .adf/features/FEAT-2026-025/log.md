@@ -10,3 +10,6 @@
 - Con le variabili assenti non cambia niente: le email restano spente finché lo sviluppatore non le imposta su Vercel.
 - Controllato dal computer locale: `smtp.gmail.com:465` risponde con certificato valido. Da Vercel si verifica all'attivazione.
 - Review code-1: 2 bloccanti e 4 should, corretti. B1 (nodemailer segnala ogni caduta come `CONN`: la guardia non scattava) e B2 (il job ripeteva comunque) ora provati con nodemailer vero contro un server finto e con un test del job. S1 non è un errore: "Mandami una prova" arriva con FEAT-2026-023.
+
+## F5 — 2026-12-22
+- Gate C: lo sviluppatore approva il merge a CI verde ("si vai").

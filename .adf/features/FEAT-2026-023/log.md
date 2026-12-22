@@ -12,3 +12,4 @@
 
 ## F5 — 2026-12-22
 - Gate C: "per le migliorie vai pure con pr e merge a ci verde".
+- PR #35 unita (4cfaf78) con la CI tutta verde.
