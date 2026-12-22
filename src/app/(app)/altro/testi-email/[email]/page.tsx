@@ -65,7 +65,7 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
               <AlertDescription>{EMAIL_OFF_COPY.short}</AlertDescription>
             </Alert>
           ) : null}
-          <SecurityEmailView kind={entry.kind} />
+          <SecurityEmailView kind={entry.kind} emailEnabled={emailEnabled} />
         </>
       ) : item ? (
         <EmailTextForm

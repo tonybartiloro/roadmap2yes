@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getNow } from "@/lib/clock";
+import { getEmailSender } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { ERROR_COPY } from "./copy";
 import { saveEmailText, type Db } from "./data";
 import { previewEmailText } from "./preview";
-import type { PreviewResult, SaveResult } from "./types";
+import { sendTestEmail } from "./send-test";
+import type { PreviewResult, SaveResult, SendTestResult } from "./types";
 
 /**
  * Server actions of "Testi delle email": session from the cookies, shape check, then the data function with the
@@ -47,4 +49,11 @@ export async function previewEmailTextAction(input: unknown): Promise<PreviewRes
   if (!parsed.success) return { ok: false, reason: "error" };
   const db = (await createClient()) as unknown as Db;
   return previewEmailText(db, parsed.data.kind, parsed.data.draft, await getNow());
+}
+
+export async function sendTestEmailAction(input: unknown): Promise<SendTestResult> {
+  const parsed = previewSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "error" };
+  const db = (await createClient()) as unknown as Db;
+  return sendTestEmail(db, getEmailSender(), parsed.data.kind, parsed.data.draft, await getNow());
 }

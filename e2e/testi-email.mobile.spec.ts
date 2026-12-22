@@ -30,6 +30,7 @@ import {
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { waitForMessage } from "./support/mailbox";
 import { seedWedding } from "./support/seed";
 import { toast } from "./support/toast";
 
@@ -367,4 +368,20 @@ test("text typed before the page is ready is kept: counter, unsaved notice, prev
   await saveButton(page).click();
   await expect(toast(page, FORM_COPY.savedToast)).toBeVisible();
   expect((await savedInvite(w.weddingId))?.subject).toBe(typed);
+});
+
+test("Mandami una prova: the unsaved draft arrives at the signed-in address only, marked as a test (FEAT-2026-023)", async ({ page }) => {
+  const w = await seedWedding({ templateTasks: false });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro/testi-email/invito");
+  await textbox(page, "Oggetto").fill("Vieni con noi, {nome}?");
+  await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
+  await page.getByRole("button", { name: PREVIEW_COPY.sendTest }).click();
+  await expect(page.getByTestId("send-test-outcome")).toContainText(`Prova inviata a ${w.wedding.founder.email}.`, {
+    timeout: 15_000, // a real SMTP send
+  });
+  const mail = await waitForMessage(w.wedding.founder.email);
+  expect(mail.Subject).toBe("[Prova] Vieni con noi, Anna?");
+  expect(mail.HTML).not.toMatch(/\shref=/i);
+  expect(await savedInvite(w.weddingId)).toBeNull(); // sending saves nothing
 });

@@ -464,6 +464,7 @@ export function EmailTextForm({
             getDraft={() => latest.current}
             onResult={onPreview}
             onGoToFields={goToFields}
+            emailEnabled={emailEnabled}
           />
         </TabsContent>
       </Tabs>

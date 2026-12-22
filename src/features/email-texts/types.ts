@@ -64,6 +64,11 @@ export type SaveResult =
   | { ok: false; code: "conflict"; message: string; conflict: ConflictInfo }
   | ActionFailure;
 
+/** "Mandami una prova": `to` is the signed-in person's own address, the only possible recipient. */
+export type SendTestResult =
+  | { ok: true; to: string; invalid: InvalidField[] }
+  | { ok: false; reason: "session" | "off" | "forbidden" | "error" };
+
 export type PreviewResult =
   | { ok: true; subject: string; html: string; invalid: InvalidField[] }
   | { ok: false; reason: "session" | "error" };

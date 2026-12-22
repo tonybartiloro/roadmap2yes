@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
+import { Eye } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -104,6 +106,13 @@ export function VisibilitySwitch({
           : "Spento: la pagina degli invitati non mostra la lista."}{" "}
         Le prenotazioni restano salvate anche da spento.
       </p>
+      <Link
+        href="/regali/anteprima"
+        className="text-primary inline-flex min-h-11 items-center gap-2 self-start font-semibold underline underline-offset-4"
+      >
+        <Eye aria-hidden className="size-5 shrink-0" />
+        Guarda come la vede un invitato
+      </Link>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>

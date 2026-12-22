@@ -70,6 +70,7 @@ export function GiftSection({
   esito: esitoFromUrl,
   closed: closedOnLoad,
   warnUnsaved,
+  preview = false,
 }: {
   action: GiftAction;
   couple: [string | null, string | null];
@@ -79,6 +80,8 @@ export function GiftSection({
   closed: boolean;
   /** The RSVP form is there and editable: without JS a choice reloads the page. */
   warnUnsaved: boolean;
+  /** The couple's preview (`/regali/anteprima`): same look, commands off. */
+  preview?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(action, GIFT_IDLE);
   const [view, setView] = useState<{ state: GiftFormState; gifts: PublicGifts | null }>({
@@ -152,6 +155,7 @@ export function GiftSection({
     pendingId: isPending ? activeId : null,
     anyPending: isPending,
     limitReached: gifts?.limit_reached ?? false,
+    preview,
     names: sposi(couple),
     onStart: setActiveId,
   };
@@ -251,6 +255,7 @@ type RowProps = {
   pendingId: string | null;
   anyPending: boolean;
   limitReached: boolean;
+  preview: boolean;
   names: string;
   onStart: (id: string) => void;
 };
@@ -262,6 +267,7 @@ function GiftRow({
   pendingId,
   anyPending,
   limitReached,
+  preview,
   names,
   onStart,
 }: RowProps) {
@@ -337,11 +343,12 @@ function GiftRow({
           <input type="hidden" name="kind" value={item.kind} />
           <input type="hidden" name="js" value={hydrated ? "1" : "0"} />
           <Button
-            type="submit"
+            // Not a submit in the preview: it works (does nothing) without JavaScript too.
+            type={preview ? "button" : "submit"}
             variant={mine || blocked ? "outline" : "default"}
             className="h-auto min-h-11 w-full whitespace-normal"
             aria-label={`${label}: ${item.name}`}
-            aria-disabled={busy || blocked ? "true" : undefined}
+            aria-disabled={busy || blocked || preview ? "true" : undefined}
             aria-describedby={blocked ? reasonId : undefined}
             onClick={onClick}
           >

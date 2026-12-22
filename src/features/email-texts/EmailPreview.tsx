@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, Send } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { previewEmailTextAction } from "./actions";
+import { previewEmailTextAction, sendTestEmailAction } from "./actions";
 import { callEmailTextAction } from "./client";
-import { PREVIEW_COPY, entryOfKind, fieldNames } from "./copy";
+import { ERROR_COPY, PREVIEW_COPY, entryOfKind, fieldNames } from "./copy";
 import type { Draft, InvalidField, PreviewKind, PreviewResult } from "./types";
 
 const MIN_HEIGHT = 320;
@@ -22,7 +22,12 @@ export type EmailPreviewProps = {
   onResult?: (result: PreviewResult) => void;
   /** Shown as "Vai ai campi" when a field was not valid; the form opens its tab and focuses the first one. */
   onGoToFields?: () => void;
+  /** The emails are on: "Mandami una prova" works. Off: a line says when it will. */
+  emailEnabled?: boolean;
 };
+
+type TestState = { sending: boolean; message: string | null; failed: boolean };
+const TEST_IDLE: TestState = { sending: false, message: null, failed: false };
 
 /** The "Accesso" word of the session text becomes a link that opens in a new tab. */
 function SessionText() {
@@ -57,7 +62,14 @@ function SessionText() {
  * The sample email in a sandboxed iframe (AC4, B11): no script, no `href` (the server strips them), same-origin
  * only so the height can follow the content (no second scroll). Loaded when it opens and on "Aggiorna anteprima".
  */
-export function EmailPreview({ kind, getDraft, onResult, onGoToFields }: EmailPreviewProps) {
+export function EmailPreview({
+  kind,
+  getDraft,
+  onResult,
+  onGoToFields,
+  emailEnabled = false,
+}: EmailPreviewProps) {
+  const [test, setTest] = useState<TestState>(TEST_IDLE);
   const [status, setStatus] = useState<Status>("loading");
   const [good, setGood] = useState<Good | null>(null);
   const [height, setHeight] = useState(MIN_HEIGHT);
@@ -100,6 +112,37 @@ export function EmailPreview({ kind, getDraft, onResult, onGoToFields }: EmailPr
     void load();
   };
 
+  /** Sends what the form holds now, to the signed-in person's own address (the server decides it). */
+  const sendTest = async () => {
+    if (test.sending) return;
+    setTest({ ...TEST_IDLE, sending: true });
+    const draft = live.current.getDraft?.();
+    const call = await callEmailTextAction(() =>
+      sendTestEmailAction(draft ? { kind, draft } : { kind }),
+    );
+    if (call.ok && call.result.ok) {
+      const { to, invalid } = call.result;
+      const defaults =
+        invalid.length > 0
+          ? ` ${PREVIEW_COPY.testUsedDefaults(fieldNames(invalid.map((item) => item.field)))}`
+          : "";
+      setTest({ sending: false, message: PREVIEW_COPY.sentTest(to) + defaults, failed: false });
+      return;
+    }
+    const reason = !call.ok ? call.reason : call.result.ok ? "error" : call.result.reason;
+    const message =
+      reason === "session"
+        ? ERROR_COPY.session
+        : reason === "network"
+          ? ERROR_COPY.network
+          : reason === "forbidden"
+            ? ERROR_COPY.forbidden
+            : reason === "off"
+              ? PREVIEW_COPY.sendTestOff
+              : PREVIEW_COPY.sendTestFailed;
+    setTest({ sending: false, message, failed: true });
+  };
+
   const html = good?.html;
   useEffect(() => {
     const frame = frameRef.current;
@@ -139,7 +182,7 @@ export function EmailPreview({ kind, getDraft, onResult, onGoToFields }: EmailPr
         </p>
       ) : null}
       <p className="text-muted-foreground text-sm">{PREVIEW_COPY.sampleNote}</p>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
@@ -155,7 +198,33 @@ export function EmailPreview({ kind, getDraft, onResult, onGoToFields }: EmailPr
           )}
           {PREVIEW_COPY.refresh}
         </Button>
+        {emailEnabled ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-disabled={test.sending}
+            onClick={() => void sendTest()}
+          >
+            {test.sending ? (
+              <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Send aria-hidden />
+            )}
+            {test.sending ? PREVIEW_COPY.sendingTest : PREVIEW_COPY.sendTest}
+          </Button>
+        ) : null}
       </div>
+      {emailEnabled ? (
+        <div role="status" data-testid="send-test-outcome">
+          {test.message ? (
+            <Alert role="presentation" variant={test.failed ? "destructive" : "success"}>
+              <AlertDescription className="break-words">{test.message}</AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">{PREVIEW_COPY.sendTestOff}</p>
+      )}
       <div role="status" className="text-muted-foreground text-sm">
         {loading ? PREVIEW_COPY.loading : status === "ok" ? PREVIEW_COPY.updated : null}
       </div>
