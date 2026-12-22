@@ -48,6 +48,7 @@ import { deadlineRowLabel, deadlineRowText, PresenceCard } from "@/features/rsvp
 import { QueueSheet } from "@/features/rsvp/QueueSheet";
 import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
 import { todayInRome } from "@/lib/dates/plain-date";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import {
   createAllTargets,
   dateNoticeCount,
@@ -178,6 +179,9 @@ export function GuestsScreen({
   const filtersButton = useRef<HTMLButtonElement>(null);
   const presenceTitleRef = useRef<HTMLHeadingElement>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
+  useEarlyInput("guest-search", filters.query, (query) =>
+    setFiltersState((current) => ({ ...current, query })),
+  );
   const [list, setList] = useState<ListState>({ shown: {}, open: {} });
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

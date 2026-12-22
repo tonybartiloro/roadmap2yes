@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FIELD_LIMITS, type EmailField } from "@/domain/email-texts";
 import { Textarea } from "@/features/decisions/form-bits";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { cn } from "@/lib/utils";
 import { countChars } from "./client";
 import { FIELD_LABELS, FORM_COPY, charCounter, insertPlaceholderLabel, overLimit } from "./copy";
@@ -35,6 +36,7 @@ export function FieldWithCounter({
   inputRef?: (el: Control | null) => void;
 }) {
   const id = useId();
+  useEarlyInput(id, value, onChange);
   const control = useRef<Control | null>(null);
   const hadFocus = useRef(false);
   const caret = useRef<number | null>(null);
@@ -76,6 +78,8 @@ export function FieldWithCounter({
   const common = {
     id,
     value,
+    // No browser restore on reload: an old text would come back over a newer one of the partner.
+    autoComplete: "off",
     "aria-describedby": describedBy,
     "aria-invalid": error ? (true as const) : undefined,
     onFocus: () => {

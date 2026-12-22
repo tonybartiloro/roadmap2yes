@@ -57,6 +57,9 @@ import { ResponseFields } from "@/features/rsvp/ResponseFields";
 import type { ResponseRow, RsvpResponse } from "@/features/rsvp/view";
 import type { GuestView } from "./data";
 import { GuestSheet, type GuestSheetRsvp } from "./GuestSheet";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const GUEST: GuestView = {

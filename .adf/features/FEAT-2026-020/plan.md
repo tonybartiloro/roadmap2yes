@@ -219,3 +219,7 @@ Regole per i test: indirizzi `@example.test`, IP e chiavi del limitatore sempre 
 | 2026-12-21 | Risposte F2 (QA-1..24, PD-1..10, PO-1..7) nelle rispettive review: punti critici completati, D-1 al Gate B, salvataggio senza differenze, contratti di T9, sessione scaduta, dialogo impilato, ordine T1 → T3 → T4 e uno stack alla volta, prove riviste | challenge F2 | in attesa del Gate B |
 
 ## Outcome
+- **In produzione il 2026-12-22**: PR #30 (squash 1a8b03a), deploy dpl_2zhKus2WVmkyFFyFyjTShLzRqyY8 READY, migrazione `20261221100000` applicata. Conteggi di tutte le tabelle identici prima e dopo; `email_texts` e `private.recovery_attempts` con RLS, `recovery_take` eseguibile solo da `service_role`. Smoke: `/accesso` 200 senza modulo di recupero (email spente), `/altro/testi-email` rimanda all'accesso, link RSVP finto 404, nessun errore a runtime.
+- **Fuori piano**: il testo scritto prima dell'idratazione si perdeva nel modulo dei testi (QA-3, corretto in 1907ff5); eccezione in `.gitleaks.toml` per un token finto dei test.
+- **Non verificato**: recupero del codice in produzione e Supabase Auth ospitato (serve Resend), lettore di schermo vero, controlli da utente collegato.
+- **Seguito**: stesso difetto di idratazione da controllare negli altri moduli (`RsvpForm` per primo); `keepalive.yml` fallisce dal 2026-11-30 (in produzione `service_role` non può leggere `heartbeats`, codice 42501; staging non raggiungibile); `rsvp.lista.spec.ts:531` e `themes.spec.ts:699` instabili.

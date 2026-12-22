@@ -208,6 +208,15 @@ Ogni matrimonio nuovo ha ora due sposi e un Tavolo degli sposi, quindi i contegg
 - **Configurazione**: `supabase/config.toml` non ha più template né SMTP per il recupero, e `otp_expiry = 3600`. Dopo una modifica al file lo stack locale va riavviato (`npm run db:stop`, poi `npm run db:start`).
 - **E2E**: il recupero dal modulo all'accesso è provato in `e2e/partner.spec.ts`, con un'attesa di 20 secondi per l'email. Prima di ogni e2e locale, `npm run build`. Su questa macchina usate `E2E_PORT=3300`.
 
+## Campi compilati prima del caricamento (FEAT-2026-021)
+
+Su un telefono lento si può scrivere prima che React prenda il controllo della pagina. In un campo controllato (`value` + `onChange`) quel testo esiste solo nel DOM e il primo render lo cancella.
+
+- Un campo controllato presente nell'HTML del server usa `useEarlyInput(id, value, onChange)` (`src/lib/hooks/use-early-input.ts`). `AccessCodeField`, il `TextField` degli inviti e `FieldWithCounter` lo fanno già.
+- Non serve ai campi che si montano dopo: fogli, dialoghi e moduli con `useFormDraft`.
+- La pagina RSVP adotta in blocco scelte, preferenze e nota (`PeopleForm`).
+- Nelle prove, `beforeHydration` (`e2e/support/hydration.ts`) trattiene gli script finché il test non ha scritto. Casi in `e2e/early-typing.mobile.spec.ts`.
+
 ## Icone e logo (FEAT-2026-014)
 
 - **Fonte unica**: il disegno sta in `src/components/brand/geometry.ts` (`LOGO` 206×48, `MARK` 64×64, solo `currentColor`). `Logo`/`Mark` lo rendono in React; `svgString()` in `src/components/brand/svg.ts` lo rende come stringa per le pagine HTML statiche e per lo script.
@@ -253,3 +262,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-20 | FEAT-2026-018 | Suite di importazione ed esportazione tolte (R-18): `guests_import.test.sql`, `export.data.test.ts`, `csv-import`, `csv-export`, `ExportPanel` e `import.test.tsx`; il resto dei test resta |
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
 | 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
+| 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |

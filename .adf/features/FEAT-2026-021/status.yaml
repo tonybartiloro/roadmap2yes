@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-021
+title: "Testo scritto prima del caricamento"
+type: bugfix
+size: S
+phase: F5
+branch: fix/FEAT-2026-021-testo-prima-del-caricamento
+ticket: ""
+roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
+created: 2026-12-22
+updated: 2026-12-22
+gates:
+  a_requirements: "skipped 2026-12-22"
+  b_plan: "skipped 2026-12-22"
+  c_production: "approved 2026-12-22 by tonybartiloro"
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/31"
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: docs/technical/sviluppo-locale-e-test.md

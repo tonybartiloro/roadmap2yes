@@ -13,6 +13,7 @@ import { FORM_COPY, PREVIEW_COPY } from "@/features/email-texts/copy";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { beforeHydration } from "./support/hydration";
 import {
   addGiftItem,
   addGuest,
@@ -498,4 +499,20 @@ test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized 
   // the preview wrote nothing
   const rows = await serviceClient().from("email_texts").select("id").eq("wedding_id", w.weddingId);
   expect(rows.data).toEqual([]);
+});
+
+test("RSVP: answers given while the page is still loading are kept (FEAT-2026-021)", async ({ page }) => {
+  const w = await seedWedding({ templateTasks: false });
+  const anna = await addGuest(w, { firstName: "Anna" });
+  const link = await addRsvpLink(w, { guestId: anna });
+  const card = page.getByTestId(`rsvp-person-${anna}`);
+  await beforeHydration(page, link.path, async () => {
+    await card.getByText("Sì, ci sono").click();
+    await card.getByLabel("Vegetariano").check();
+    await card.getByLabel(/Allergie o altro/).fill("Nota finta");
+  });
+  await expect(page.getByText("Solo se vieni")).toHaveCount(0); // React is in charge
+  await expect(card.getByRole("radio", { name: "Sì, ci sono" })).toBeChecked();
+  await expect(card.getByLabel("Vegetariano")).toBeChecked();
+  await expect(card.getByLabel(/Allergie o altro/)).toHaveValue("Nota finta");
 });

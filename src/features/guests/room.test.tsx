@@ -101,6 +101,9 @@ import type { GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
 import { accessibleName, bodyFit } from "./MapTable";
 import { buildItems, createTouchTracker, RoomView } from "./RoomView";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const table = (id: string, name: string, extra: Partial<TableView> = {}): TableView => ({

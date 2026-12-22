@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { generateAccessCode, validateAccessCode, type AccessCodeSubject } from "@/lib/access-code";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { cn } from "@/lib/utils";
 
 export interface PolicyCheck {
@@ -59,6 +60,7 @@ export function AccessCodeField({
 }: AccessCodeFieldProps) {
   const generated = useId();
   const inputId = id ?? generated;
+  useEarlyInput(inputId, value, onChange);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const isNew = mode === "new";

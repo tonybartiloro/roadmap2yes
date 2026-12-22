@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { describeEvent, formatEventTime, NOTE_MAX } from "./model";
 import { Textarea } from "./form-bits";
 import type { ActionResult, DecisionEventKind, EventView } from "./types";
@@ -36,6 +37,7 @@ function AddNoteForm({ onAddNote }: { onAddNote: (note: string) => Promise<Actio
   const errorId = useId();
   const counterId = useId();
   const fieldId = useId();
+  useEarlyInput(fieldId, note, setNote);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

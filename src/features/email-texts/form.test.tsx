@@ -50,6 +50,9 @@ import { DEFAULT_TEXTS } from "@/domain/email-texts";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { EmailTextForm } from "./EmailTextForm";
 import type { EmailTextItem } from "./types";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 const focused = () => document.activeElement;
 const field = (name: string) =>

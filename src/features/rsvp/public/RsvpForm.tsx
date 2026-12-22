@@ -1,15 +1,24 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useActionState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { FormEvent, ReactNode, Ref } from "react";
 import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useHydrating } from "@/lib/hooks/use-early-input";
 import { LinkUnavailable } from "./LinkUnavailable";
 import { RsvpPersonCard } from "./RsvpPersonCard";
 import { RsvpSummary } from "./RsvpSummary";
 import { RsvpClosed } from "./RsvpClosed";
 import { RsvpFooter, RsvpHeader } from "./RsvpHeader";
+import { parseAnswers } from "./answers";
 import { coupleNames, deadlineDayText, withArticle } from "./format";
 import {
   IDLE,
@@ -217,11 +226,27 @@ function PeopleForm({
   errorRef: Ref<HTMLParagraphElement>;
 }) {
   const [values, setValues] = useState<FormValues>(initial);
+  const hydrating = useHydrating();
+  const formRef = useRef<HTMLFormElement>(null);
+  // Answers given while the scripts were still loading (a slow phone) live only in the DOM: the next
+  // render would clear them. Adopt them in the hydration commit, before the preferences collapse.
+  useLayoutEffect(() => {
+    if (!hydrating || !formRef.current) return;
+    const typed = parseAnswers(new FormData(formRef.current)).values;
+    for (const answer of Object.values(typed)) {
+      // Like choosing "No" by hand: it carries no preferences.
+      if (answer.status === "no") Object.assign(answer, { diet: [], note: "" });
+    }
+    setValues((current) => ({ ...current, ...typed }));
+    // Mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const many = people.length > 1;
   const chosen = people.filter((p) => values[p.id]?.status != null).length;
 
   return (
     <form
+      ref={formRef}
       action={formAction}
       onSubmit={onSubmit}
       autoComplete="off"

@@ -311,7 +311,8 @@ test("an expired session keeps the draft: save and preview say so, and saving wo
   ).toBeNull();
 
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
-  await expect(page.getByText(PREVIEW_COPY.session.slice(0, 22))).toBeVisible();
+  // The form's own alert is still there with the same first words: only the preview says "tocca Aggiorna".
+  await expect(page.getByText("e poi tocca Aggiorna")).toBeVisible();
   await page.getByRole("tab", { name: FORM_COPY.tabText }).click();
   await expect(textbox(page, "Oggetto")).toHaveValue(mine);
 

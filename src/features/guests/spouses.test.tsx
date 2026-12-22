@@ -66,6 +66,9 @@ import { witnessesText, WitnessesSwitch } from "./WitnessesSwitch";
 import { useGuestActions } from "./use-guest-actions";
 import { SelectionBar } from "./SelectionBar";
 import { renderHook } from "@testing-library/react";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 const base: GuestView = {
   id: "00000000-0000-4000-8000-000000000001",
