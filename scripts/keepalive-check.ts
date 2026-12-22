@@ -1,15 +1,11 @@
 /**
- * Weekly keep-alive and health check (plan §7, §12, AC44), run by `.github/workflows/keepalive.yml`
- * with the secret key of ONE remote project (GitHub environment secrets). Never prints a secret,
- * an address or the raw database error.
+ * Weekly health check (plan §7, §12, AC44), run by `.github/workflows/keepalive.yml` with the secret
+ * key of the PRODUCTION project (GitHub environment secret). Never prints a secret, an address or
+ * the raw database error.
  *
- * Modes (`KEEPALIVE_MODE`):
- *   - `ping`  (staging: nobody runs the daily job there): writes a `keepalive` heartbeat through
- *             `record_heartbeat` and reads it back. A real write + read keeps the free Supabase
- *             project from being paused (~7 days of inactivity).
- *   - `check` (production): over the `daily_job` heartbeats of the last 8 days, the newest must be
- *             at most 36 hours old, no gap may exceed 36 hours, and no run may report a failure or
- *             an exceeded email quota (a bad Tuesday is not hidden by a good Saturday).
+ * Over the `daily_job` heartbeats of the last 8 days, the newest must be at most 36 hours old, no gap
+ * may exceed 36 hours, and no run may report a failure or an exceeded email quota (a bad Tuesday is
+ * not hidden by a good Saturday). The daily job itself keeps the free project from being paused.
  * Exit code 1 on any problem, so the workflow turns red and GitHub notifies the owner.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -75,29 +71,10 @@ function fail(message: string): never {
 async function main(): Promise<void> {
   const url = process.env["NEXT_PUBLIC_SUPABASE_URL"];
   const key = process.env["SUPABASE_SECRET_KEY"];
-  const mode = process.env["KEEPALIVE_MODE"] ?? "check";
   if (!url || !key) fail("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY are required");
-  if (mode !== "ping" && mode !== "check") fail("KEEPALIVE_MODE must be `ping` or `check`");
   const client = createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-
-  if (mode === "ping") {
-    const { error } = await client.rpc("record_heartbeat", {
-      p_source: "keepalive",
-      p_details: { from: "github-actions" },
-    });
-    if (error) fail(`could not write the heartbeat (${error.code ?? "error"})`);
-    const read = await client
-      .from("heartbeats")
-      .select("ran_at")
-      .eq("source", "keepalive")
-      .order("ran_at", { ascending: false })
-      .limit(1);
-    if (read.error || !read.data?.length) fail("could not read the heartbeat back");
-    console.log("keepalive: ping ok");
-    return;
-  }
 
   const { data, error } = await client
     .from("heartbeats")

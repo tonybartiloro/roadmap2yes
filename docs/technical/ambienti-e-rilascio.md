@@ -120,7 +120,7 @@ Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 | `EMAIL_LINK_SECRET` | Finto (almeno 32 caratteri) | Casuale, almeno 32 caratteri. **Sensitive** | Casuale, almeno 32 caratteri. **Sensitive** | Firma i link di disattivazione. Generazione: `openssl rand -base64 32` |
 | `RSVP_LINK_SECRET` | Finto, solo locale (almeno 32 caratteri); in `.env.example` e in CI come valore finto | Casuale, almeno 32 caratteri, diverso da Production. **Sensitive** | Casuale, almeno 32 caratteri, diverso da Preview. **Sensitive** | Firma i token dei link RSVP (ADR-0003). Lo legge solo il foglio della coppia. Generazione: `openssl rand -base64 48`. Vedi [Link RSVP](#link-rsvp-segreto-e-revoca-totale) |
 | `E2E_CLOCK` | `1` solo per gli e2e | **Mai** | **Mai** | Abilita il cookie `r2y-test-now`. Con `VERCEL` definita è ignorata, ma non va mai impostata su Vercel |
-| `E2E_PORT`, `E2E_DEGRADED_PORT`, `E2E_EMAIL_OFF_PORT`, `E2E_DEGRADED_SUPABASE_URL`, `E2E_ALL_SERVERS`, `E2E_AXE_MATRIX`, `HEADERS_REQUIRED`, `KEEPALIVE_MODE` | Solo strumenti | Mai | Mai | Strumenti di test e di controllo. Predefiniti in `playwright.config.ts` e negli script |
+| `E2E_PORT`, `E2E_DEGRADED_PORT`, `E2E_EMAIL_OFF_PORT`, `E2E_DEGRADED_SUPABASE_URL`, `E2E_ALL_SERVERS`, `E2E_AXE_MATRIX`, `HEADERS_REQUIRED` | Solo strumenti | Mai | Mai | Strumenti di test e di controllo. Predefiniti in `playwright.config.ts` e negli script |
 
 Impostate da Vercel, mai da noi: `VERCEL`, `VERCEL_ENV`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`.
 
@@ -137,7 +137,7 @@ Il repository è pubblico. Le CI di pull request non usano alcun segreto (il wor
 | Environment | Usato da | Segreti (Secrets) | Variabili (Variables, non segrete) | Reviewer richiesti |
 |---|---|---|---|---|
 | `production` | `migrate.yml` (push su `main`, solo se ci sono migrazioni) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | `SUPABASE_PROJECT_REF` | No (verificato il 2026-11-29: solo la regola dei branch). Il Gate C si dà prima del merge: il merge **è** la produzione |
-| `staging` | `migrate.yml` (avvio manuale), `keepalive.yml` (ping settimanale) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY` | `SUPABASE_PROJECT_REF`, `NEXT_PUBLIC_SUPABASE_URL` | No |
+| `staging` | `migrate.yml` (avvio manuale) | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`. `SUPABASE_SECRET_KEY` non serve più da FEAT-2026-022 | `SUPABASE_PROJECT_REF` | No |
 | `production-keepalive` | `keepalive.yml` (controllo settimanale) | `SUPABASE_SECRET_KEY` | `NEXT_PUBLIC_SUPABASE_URL` | No, di proposito: il controllo settimanale non deve aspettare un'approvazione |
 
 I workflow leggono `SUPABASE_PROJECT_REF` e `NEXT_PUBLIC_SUPABASE_URL` da `vars.*`, gli altri da `secrets.*`.
@@ -197,10 +197,9 @@ Regole:
 Il progetto Supabase gratuito va in pausa dopo circa 7 giorni senza attività nel database. Per evitarlo ci sono tre meccanismi.
 
 - **Cron giornaliero di Vercel** (`vercel.json`, `0 5 * * *` UTC) chiama `/api/cron/daily`. Il job scrive sempre un heartbeat, e manda le email solo se sono accese. Vercel Hobby esegue i cron al massimo una volta al giorno, in un orario approssimato entro l'ora.
-- **Workflow `keepalive.yml`** (lunedì alle 06:17 UTC):
-  - in **staging** scrive e rilegge un heartbeat;
-  - in **produzione** controlla che gli heartbeat del job giornaliero degli ultimi 8 giorni siano recenti (non più vecchi di 36 ore) e che nessun run abbia fallito o superato la quota.
+- **Workflow `keepalive.yml`** (lunedì alle 06:17 UTC) controlla che gli heartbeat del job giornaliero di **produzione** degli ultimi 8 giorni siano recenti (non più vecchi di 36 ore) e che nessun run abbia fallito o superato la quota.
   Se il controllo fallisce, il run diventa rosso e GitHub avvisa il proprietario del repository.
+  Lo **staging** non è più controllato (FEAT-2026-022): il progetto è in pausa (visto il 2026-12-22) e nessun job lo tiene attivo. Finché resta in pausa, le preview delle PR mostrano "L'app è in pausa". Il job di produzione falliva a ogni run dal 2026-11-30 perché `service_role` non poteva leggere `heartbeats`.
 - **Controllo dall'app**: in **Opzioni > Info** c'è l'ultimo controllo del servizio.
 
 Se il controllo settimanale è rosso:
@@ -666,3 +665,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |
 | 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi |
 | 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
+| 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
