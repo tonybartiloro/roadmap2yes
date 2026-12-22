@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * axe for the accessibility specs: WCAG 2.2 AA (A + AA tags of 2.0, 2.1, 2.2). The two rules the
@@ -40,4 +40,16 @@ export function describeFindings(findings: AxeFinding[]): string {
   return findings.length === 0
     ? "no axe violations"
     : findings.map((f) => `${f.id} (${f.impact}): ${f.nodes.join(" | ")}`).join("\n");
+}
+
+/**
+ * Waits until the page shows its final colours: call it before axe after any change (theme, light/dark, a dialog).
+ * Right after `emulateMedia` the page has no animation YET: the new style, and the colour transitions it starts,
+ * come with the next frame. Without the two frames the wait ends at once and axe reads half-changed colours.
+ */
+export async function animationsDone(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 }

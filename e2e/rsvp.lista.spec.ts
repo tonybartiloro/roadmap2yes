@@ -510,7 +510,11 @@ test.describe("without JavaScript", () => {
  */
 async function geometry(page: Page, ids: string[], boxId: "gift-status" | "gift-alert") {
   return page.evaluate(
-    ({ ids, boxId }) => {
+    async ({ ids, boxId }) => {
+      // At the load event the page can still show the fallback font, and on Linux a text above then takes one more
+      // line (24 px). Reading the layout first makes sure the fonts in use are the ones waited for.
+      document.body.getBoundingClientRect();
+      await document.fonts.ready;
       const abs = (el: Element | null) => (el ? el.getBoundingClientRect().top + window.scrollY : NaN);
       const box = document.querySelector(`[data-testid="${boxId}"]`);
       return {

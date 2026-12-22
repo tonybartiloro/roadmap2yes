@@ -116,6 +116,11 @@ In CI la matrice completa gira solo nel job notturno (`e2e-full` con `schedule`)
 
 In CI ogni test ha un tentativo in più (`retries: 1`). Un test che passa solo al secondo tentativo viene **segnalato come instabile**: è un bug da correggere, non un verde silenzioso.
 
+Due attese da non scrivere a mano:
+
+- **Colori prima di axe**: usate `animationsDone(page)` (`e2e/support/axe.ts`). Subito dopo `emulateMedia` le animazioni sono ancora zero e i colori ancora i vecchi: la funzione lascia passare due fotogrammi, poi aspetta la fine delle transizioni.
+- **Posizioni in pixel**: prima di misurare aspettate `document.fonts.ready`. All'evento `load` la pagina può mostrare ancora il carattere di ripiego, che su Linux va a capo in modo diverso.
+
 ## Limiti noti in locale
 
 - **WebKit non è Safari.** Il progetto `webkit-smoke` usa il motore WebKit di Playwright, con un profilo di dispositivo, e copre solo login, onboarding e Percorso. Non verifica Safari su iPhone, né il comportamento dei cookie e dei download di Safari reale. Il lancio di WebKit in locale dipende da Playwright e dal sistema: un fallimento locale non è una prova su Safari. In CI WebKit gira nel job `e2e-full`. Una verifica sul WebKit reale in CI è un punto aperto del rilascio.

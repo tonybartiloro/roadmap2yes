@@ -21,3 +21,4 @@
 
 ## F5 — 2026-12-22
 - Gate C: "Si entrambe" (PR e merge in produzione a CI verde).
+- CI verde, merge ceab9cf (PR #32), migrazione e deploy dpl_22U1atcFoEhAzoepEKiNe4CWP1ve a posto. In produzione: 13 tabelle leggibili più 3 colonne di `invitations`, nessuna scrivibile, `token_hash` illeggibile, conteggi invariati. `keepalive.yml` lanciato a mano (run 51019183061): verde.

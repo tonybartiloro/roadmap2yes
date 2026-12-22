@@ -14,7 +14,7 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
-import { axeFindings, describeFindings } from "./support/axe";
+import { animationsDone, axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGiftItem,
@@ -241,7 +241,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
   const failures: string[] = [];
   const check = async (label: string) => {
     await page.waitForLoadState("networkidle");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await animationsDone(page);
     const findings = await axeFindings(page);
     if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
   };
@@ -307,7 +307,7 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
   const failures: string[] = [];
   const check = async (label: string) => {
     await page.waitForLoadState("networkidle");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await animationsDone(page);
     const findings = await axeFindings(page);
     if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
   };
@@ -373,7 +373,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
   const failures: string[] = [];
   const check = async (label: string) => {
     await page.waitForLoadState("networkidle");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await animationsDone(page);
     const findings = await axeFindings(page);
     if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
   };
@@ -430,7 +430,7 @@ test("12 themes x light/dark: a toast with an action is readable and clears the 
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const toast = page.locator("li[data-sonner-toast]").first();
       await expect(toast.locator("button[data-action]")).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const findings = await axeFindings(page, { include: "[data-sonner-toaster]" });
       if (findings.length) {
         failures.push(`${theme} / ${scheme}\n${describeFindings(findings)}`);
@@ -538,7 +538,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("data-theme", themeId);
     await page.waitForLoadState("networkidle");
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await animationsDone(page);
   };
 
   test("AC2: 12 themes x light/dark, the page with data (both tabs): axe finds nothing, no amount is cut", async ({
@@ -592,7 +592,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       await setTheme(page, w.weddingId, theme);
       const failures: string[] = [];
       const check = async (label: string) => {
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page);
         if (findings.length) failures.push(`${theme} / ${scheme} / ${label}\n${describeFindings(findings)}`);
       };
@@ -703,7 +703,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     const failures: string[] = [];
     const check = async (label: string) => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const findings = await axeFindings(page);
       if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
     };
