@@ -112,6 +112,22 @@ I server `degraded` ed `email-off` si avviano solo quando il loro progetto è se
 
 In CI la matrice completa gira solo nel job notturno (`e2e-full` con `schedule`). Su una PR va lanciata a mano con il flag.
 
+### Cosa gira in CI
+
+Il job `plan` (`scripts/ci-plan.ts`) decide che cosa serve, così niente si prova due volte.
+
+| Evento | Girano |
+|---|---|
+| Pull request | `checks`, `db`, `e2e-mobile`; con l'etichetta `e2e-full` anche `e2e-full` |
+| Etichetta `e2e-full` aggiunta | Solo `e2e-full`, senza annullare la corsa già partita |
+| Merge su `main` | Solo ciò che non era verde sulla PR **per gli stessi identici file** (stesso tree di git) |
+| Notte | `e2e-full` con tutti i progetti e la matrice dei temi |
+
+- `e2e-full` è diviso in due metà in parallelo. Fuori dalla notte non ripete il progetto `mobile`, che gira in `e2e-mobile`.
+- Se cambiano solo documenti (`.adf/`, `docs/technical/`, `docs/adr/`, i `.md` in radice) non girano database e browser. `docs/functional/` non è fra questi: è la Guida dell'app.
+- La ricerca di segreti gira sempre. In caso di dubbio o di errore gira tutto.
+- Se `main` è andato avanti dopo l'ultima corsa della PR, i file non coincidono e su `main` gira tutto.
+
 ### Retry e test instabili
 
 In CI ogni test ha un tentativo in più (`retries: 1`). Un test che passa solo al secondo tentativo viene **segnalato come instabile**: è un bug da correggere, non un verde silenzioso.
@@ -153,7 +169,7 @@ Dove stanno i test del modulo, per livello:
 - **E2E** (`npm run e2e`, dopo `npm run build`; porta da `E2E_PORT`, per esempio `E2E_PORT=3300`): `e2e/rsvp.public.spec.ts` (pagina a 320 px e senza JavaScript, invio parziale, conferma, revoca durante la compilazione, offline), `e2e/rsvp.invitati.spec.ts` (lato coppia: crea, copia, WhatsApp, revoca), `e2e/rsvp.time.spec.ts` (scadenza con l'orologio di test, progetto `time`, seriale). `e2e/a11y.spec.ts` ha il blocco axe della pagina pubblica (modulo, riepilogo, neutra, 429) e `e2e/cross-browser.spec.ts` due test RSVP nel progetto `webkit-smoke`.
 - **Server e output**: `playwright.config.ts` copia l'output del server principale in un file temporaneo (`E2E_SERVER_LOG`, con `tee`). `rsvp.public.spec.ts` verifica che il token di prova non compaia in quel file. Lo scrive solo un server avviato da Playwright, non uno riusato.
 - **Link morti e IP**: i test dei link morti mandano un proprio `x-forwarded-for`. `next start` dà a tutte le richieste locali lo stesso indirizzo se nessuno lo indica, e il limite per IP si accumulerebbe tra un test e l'altro. Gli e2e non puliscono `rsvp_attempts`: le righe restano alla pulizia del limitatore.
-- **WebKit smoke**: i due test RSVP di `cross-browser.spec.ts` girano in CI solo nel job `e2e-full` (push su main, notturno o PR con l'etichetta `e2e-full`).
+- **WebKit smoke**: i due test RSVP di `cross-browser.spec.ts` girano in CI solo nel job `e2e-full` (notturno, PR con l'etichetta `e2e-full`, o `main` se la PR non l'aveva).
 - **Limiti in locale**: `x-forwarded-for` non è affidabile fuori da Vercel, quindi i test che provano i limiti usano un IP sintetico. Solo i test di acceptance puliscono `rsvp_attempts`. Un link aperto da WhatsApp su iPhone e Android, e Condividi da iPhone, si provano solo su dispositivo vero (Gate C); WebKit in locale non lo sostituisce.
 
 ## Scritture della coppia (FEAT-2026-005, PR2)
@@ -268,3 +284,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
 | 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
 | 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |
+| 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |
