@@ -1,0 +1,30 @@
+import type { Page } from "@playwright/test";
+
+const CHUNKS = /\/_next\/static\/chunks\/.*\.js(\?.*)?$/;
+
+/**
+ * Opens a page with its scripts held back (a slow phone), lets `act` use the server HTML, then lets
+ * React take over. Resolves once every field that was on the page belongs to React.
+ */
+export async function beforeHydration(
+  page: Page,
+  path: string,
+  act: () => Promise<void>,
+): Promise<void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(CHUNKS, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  await act();
+  release();
+  await page.waitForFunction(() => {
+    const field = document.querySelector(
+      "main input:not([type=hidden]), main textarea, form input:not([type=hidden])",
+    );
+    return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+  });
+  await page.unroute(CHUNKS);
+}

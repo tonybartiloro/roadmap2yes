@@ -5,6 +5,7 @@ import { AccessCodeField } from "@/components/AccessCodeField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AccessCodeSubject } from "@/lib/access-code";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { changeCodeAction, changeEmailAction } from "./actions";
 import { IDLE, type FormState } from "./form-state";
 import { FormFeedback, SubmitButton, fieldError } from "./form-parts";
@@ -84,6 +85,8 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
 
+  useEarlyInput("new-email", email, setEmail);
+  useEarlyInput("new-email-confirm", confirm, setConfirm);
   useClearOnSuccess(state, () => {
     setEmail("");
     setConfirm("");

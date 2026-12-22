@@ -104,22 +104,6 @@ export function EmailTextForm({
   useLayoutEffect(() => {
     latest.current = draft;
   });
-  // Text typed (or restored by the browser on Back/reload) before hydration lives only in the DOM: the state still
-  // holds the server texts, so the preview, the tab change and Salva would not see it. Adopt it in the hydration
-  // commit, before any input event (same approach as `LoginForm`). It then shows as an unsaved change; the version
-  // used to save stays the loaded one.
-  useLayoutEffect(() => {
-    const typed: Partial<Record<EmailField, string>> = {};
-    for (const field of EMAIL_FIELDS) {
-      const value = refs.current[field]?.value;
-      if (value !== undefined && value !== (draft[field] ?? "")) typed[field] = value;
-    }
-    // The DOM is the external system being read here, once, in the hydration commit.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (Object.keys(typed).length > 0) setDraft((current) => ({ ...current, ...typed }));
-    // Mount only: `draft` is the initial state here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const undoToast = useRef<string | number | null>(null);
   // Undo is a toast action that can outlive the form: its answer must still be told (R3-3).
   const mounted = useRef(true);

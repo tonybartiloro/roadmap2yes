@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RsvpForm, type RsvpAction } from "./RsvpForm";
@@ -311,5 +312,43 @@ describe("LinkUnavailable and format", () => {
     expect(locationText(null)).toBe("Luogo da confermare");
     expect(coupleTitle(["A", null])).toBe("A si sposa");
     expect(coupleTitle([null, null])).toBe("Un matrimonio");
+  });
+});
+
+describe("answers given before the scripts are ready (FEAT-2026-021)", () => {
+  it("are adopted: the choice, the preferences and the note; a No drops its preferences", async () => {
+    const ui = (
+      <RsvpForm
+        action={never}
+        couple={["Giulia", "Marco"]}
+        dateLabel="sabato 3 settembre 2027"
+        locationLabel="Villa Aurora, Tivoli"
+        people={[MARIO, ANNA, LUCA]}
+      />
+    );
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(ui);
+    const field = (name: string, value?: string) =>
+      container.querySelector<HTMLInputElement>(
+        `[name="${name}"]${value ? `[value="${value}"]` : ""}`,
+      )!;
+    field(`status:${MARIO.id}`, "yes").checked = true;
+    field(`diet:${MARIO.id}`, "vegetarian").checked = true;
+    field(`note:${MARIO.id}`).value = "Nota finta";
+    field(`status:${ANNA.id}`, "no").checked = true;
+    field(`note:${ANNA.id}`).value = "da scartare";
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, ui);
+    });
+    expect(screen.getByText("Hai scelto per 2 di 3 persone")).toBeTruthy();
+    expect(field(`status:${MARIO.id}`, "yes").checked).toBe(true);
+    expect(field(`diet:${MARIO.id}`, "vegetarian").checked).toBe(true);
+    expect(field(`note:${MARIO.id}`).value).toBe("Nota finta");
+    expect(field(`status:${ANNA.id}`, "no").checked).toBe(true);
+    await userEvent.setup().click(field(`status:${ANNA.id}`, "yes"));
+    expect(field(`note:${ANNA.id}`).value).toBe("");
+    act(() => root.unmount());
+    container.remove();
   });
 });

@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormFeedback, SubmitButton, fieldError } from "@/features/auth/form-parts";
 import { IDLE } from "@/features/auth/form-state";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import {
   changePendingEmailAction,
   createPartnerWithCodeAction,
@@ -67,6 +68,7 @@ function TextField({
   type = "text",
   autoComplete = "off",
 }: TextFieldProps) {
+  useEarlyInput(id, value, onChange);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>

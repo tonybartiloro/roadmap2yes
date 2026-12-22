@@ -1,0 +1,15 @@
+# FEAT-2026-021 — decision log
+
+## F0 intake — 2026-12-22
+- Richiesta: seguito di FEAT-2026-020 (QA-3). Lo sviluppatore, alla domanda se cominciare dai moduli o dal controllo settimanale: "Entrambi". Il controllo settimanale è un lavoro a parte.
+- Tipo bugfix, taglia S: nessuna migrazione, nessuna dipendenza, nessuna scelta di prodotto. Team: coordinatore (sviluppo), revisore.
+
+## Causa e misura
+- Prova temporanea su 27 pagine con gli script trattenuti: per ogni campo dell'HTML del server, confronto fra testo scritto e stato di React.
+- Colpiti: RSVP (scelte, preferenze e nota sparivano del tutto), accesso del partner e inviti, `/invito/[token]`, `/auth/conferma`, account, nota nello storico di una scelta, ricerca invitati, e la textarea dei testi delle email (la correzione di FEAT-2026-020 non bastava: React riporta al testo del server una `<textarea>` che ne ha uno).
+- Non colpiti, montati dopo il caricamento: `SettingsForm`, `PersonForm` e onboarding (`Drafted`), `TaskForm`, `LinkSheet` e gli altri fogli e dialoghi.
+- Lasciato: un tocco su "Elenco/Sala" prima del caricamento torna indietro. Non si perde nessun dato.
+
+## F3 build — 2026-12-22
+- Hook comune `useEarlyInput`; `PeopleForm` riusa `parseAnswers`. Tolte le due copie locali in `LoginForm` ed `EmailTextForm`.
+- Regressioni e2e rosse 5/5 sulla build precedente, verdi 15/15 con la correzione.
