@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-025
+title: "Email con Gmail, senza dominio"
+type: feature
+size: S
+phase: F5
+branch: feature/FEAT-2026-025-email-con-gmail
+ticket: ""
+roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
+created: 2026-12-22
+updated: 2026-12-22
+gates:
+  a_requirements: "approved 2026-12-22 by tonybartiloro"
+  b_plan: "approved 2026-12-22 by tonybartiloro"
+  c_production: "approved 2026-12-22 by tonybartiloro"
+environments:
+  staging: not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: docs/technical/ambienti-e-rilascio.md

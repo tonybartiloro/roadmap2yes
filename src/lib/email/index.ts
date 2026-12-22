@@ -1,5 +1,6 @@
 import "server-only";
 import { readEmailConfig, type EmailConfig, type Env } from "@/lib/app-config";
+import { createGmailSender } from "./gmail";
 import { createSmtpSender } from "./smtp";
 import { ResendSender } from "./resend";
 import type { EmailSender, EmailSendResult } from "./types";
@@ -13,7 +14,8 @@ export type {
 } from "./types";
 
 /**
- * The single email switch (plan §7, AC59): true only for `resend` with key and sender, or `smtp`
+ * The single email switch (plan §7, AC59): true only for `resend` with key and sender, `gmail` with
+ * mailbox and app password, or `smtp`
  * (local/CI) with a host. Absent / `none` / incomplete means NO email. Never throws.
  */
 export function emailEnabled(env: Env = process.env): boolean {
@@ -45,6 +47,8 @@ export function getEmailSender(env: Env = process.env): EmailSender {
   switch (config.transport) {
     case "resend":
       return new ResendSender(config.apiKey, config.from);
+    case "gmail":
+      return createGmailSender(config);
     case "smtp":
       return createSmtpSender(config, env["EMAIL_FROM"]?.trim() || LOCAL_FROM);
     default:

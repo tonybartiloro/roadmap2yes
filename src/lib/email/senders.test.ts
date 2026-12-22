@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { createServer, type AddressInfo, type Server } from "node:net";
+import nodemailer from "nodemailer";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailEnabled, getEmailSender, NullSender } from "./index";
+import { readEmailConfig } from "@/lib/app-config";
+import { GMAIL_SERVER, GmailSender } from "./gmail";
 import { ResendSender } from "./resend";
-import { SmtpSender } from "./smtp";
+import { SmtpSender, type MailTransport } from "./smtp";
 
 const message = {
   to: "jolanda@example.test",
@@ -162,4 +166,140 @@ describe("ResendSender", () => {
     const result = await new ResendSender(key, "n@example.test", doFetch).send(message);
     expect(result).toEqual({ ok: false, error: "resend_network_error", retryable: true });
   });
+});
+
+// Gmail refuses names shorter than 6 characters: this mailbox cannot exist.
+const BOX = ["finti", "gmail.com"].join("@");
+
+describe("gmail configuration", () => {
+  const PASSWORD = "abcdefghijklmnop";
+  const env = { EMAIL_TRANSPORT: "gmail", GMAIL_USER: BOX, GMAIL_APP_PASSWORD: PASSWORD };
+
+  it("works in production, with the spaces Google shows and a chosen name", () => {
+    const config = readEmailConfig({
+      ...env, GMAIL_USER: ` ${BOX.toUpperCase()} `, GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop", EMAIL_FROM_NAME: "Tito e Jolanda",
+    }); // prettier-ignore
+    expect(config).toEqual({
+      transport: "gmail", enabled: true, user: BOX, appPassword: PASSWORD,
+      from: `"Tito e Jolanda" <${BOX}>`,
+    }); // prettier-ignore
+    expect(emailEnabled({ ...env, VERCEL_ENV: "production" })).toBe(true);
+    expect(getEmailSender(env).transport).toBe("gmail");
+  });
+
+  it("the name cannot add a header or another address", () => {
+    const config = readEmailConfig({ ...env, EMAIL_FROM_NAME: 'x" <other>\r\nBcc: y' });
+    expect(config).toMatchObject({ from: `"x otherBcc: y" <${BOX}>` });
+  });
+
+  it.each([
+    ["no mailbox", { GMAIL_USER: "" }, "GMAIL_USER missing"],
+    ["another provider", { GMAIL_USER: "a@example.test" }, "GMAIL_USER must be a gmail.com address"],
+    ["no password", { GMAIL_APP_PASSWORD: "" }, "GMAIL_APP_PASSWORD missing"],
+    ["the account's own password", { GMAIL_APP_PASSWORD: "La-mia-password1" }, "GMAIL_APP_PASSWORD is not an app password"],
+  ])("%s: emails stay off, with a reason and no value", (_label, change, reason) => {
+    expect(readEmailConfig({ ...env, ...change })).toEqual({ transport: "none", enabled: false, reason });
+  });
+});
+
+describe("GmailSender", () => {
+  const send = (sendMail: ReturnType<typeof vi.fn>, to = message.to) =>
+    new GmailSender({ sendMail: sendMail as unknown as MailTransport["sendMail"] }, `"App" <${BOX}>`).send({ ...message, to });
+
+  it("sends one message with clean subject and headers", async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "g1" });
+    expect(await send(sendMail)).toEqual({ ok: true, id: "g1" });
+    expect(sendMail.mock.calls[0]![0]).toMatchObject({
+      from: `"App" <${BOX}>`,
+      to: "jolanda@example.test",
+      subject: "Ciao Bcc: x@example.test",
+      headers: { "List-Unsubscribe": "<https://a.example.test/u> X: y" },
+    });
+  });
+
+  it("refuses more than one recipient", async () => {
+    const sendMail = vi.fn();
+    expect(await send(sendMail, "a@example.test,b@example.test")).toMatchObject({ error: "invalid_recipient" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["wrong app password", { code: "EAUTH", responseCode: 535 }, "gmail_auth_failed", false],
+    ["Google asks to wait", { code: "EAUTH", responseCode: 454 }, "gmail_auth_failed", true],
+    ["temporary refusal", { code: "EENVELOPE", responseCode: 421 }, "gmail_smtp_421", true],
+    ["daily limit or refusal", { code: "EMESSAGE", responseCode: 550 }, "gmail_smtp_550", false],
+  ])("%s", async (_label, fields, error, retryable) => {
+    const thrown = Object.assign(new Error(`535 ${BOX} abcdefghijklmnop`), fields);
+    expect(await send(vi.fn().mockRejectedValue(thrown))).toEqual({ ok: false, error, retryable });
+  });
+
+  it("gives up after its own limit: the outcome is unknown", async () => {
+    const sender = new GmailSender({ sendMail: () => new Promise(() => undefined) }, "x", 20);
+    expect(await sender.send(message)).toEqual(UNKNOWN);
+  });
+
+  it("talks to Google over verified TLS only", () => {
+    expect(GMAIL_SERVER).toMatchObject({ host: "smtp.gmail.com", port: 465, secure: true });
+    expect(GMAIL_SERVER.greetingTimeout).toBeLessThan(GMAIL_SERVER.socketTimeout);
+    expect(GMAIL_SERVER).not.toHaveProperty("tls");
+    expect(GMAIL_SERVER).not.toHaveProperty("ignoreTLS");
+  });
+});
+
+const UNKNOWN = { ok: false, error: "gmail_outcome_unknown", retryable: false, uncertain: true };
+
+/** The real nodemailer against a fake server on this machine: the shape of its errors is not guessed. */
+describe("GmailSender with real connections", () => {
+  type Step = "silent" | "cut-after-text" | "silent-after-text" | "cut-before-text" | "accept";
+  const servers: Server[] = [];
+  afterEach(() => servers.splice(0).forEach((server) => server.close()));
+
+  async function attempt(step: Step | "closed-port") {
+    let port = 1;
+    if (step !== "closed-port") {
+      const server = createServer((socket) => {
+        socket.on("error", () => undefined);
+        if (step === "silent") return;
+        socket.write("220 finto\r\n");
+        let text = false;
+        socket.on("data", (chunk) => {
+          const line = chunk.toString();
+          if (text) {
+            if (!line.includes("\r\n.\r\n")) return;
+            if (step === "cut-after-text") socket.destroy();
+            if (step === "accept") socket.write("250 ok\r\n");
+            text = false;
+          } else if (/^DATA/i.test(line)) {
+            if (step === "cut-before-text") return socket.destroy();
+            text = true;
+            socket.write("354 go\r\n");
+          } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
+          else socket.write("250 ok\r\n");
+        });
+      });
+      servers.push(server);
+      await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+      port = (server.address() as AddressInfo).port;
+    }
+    const mail = nodemailer.createTransport({
+      host: "127.0.0.1", port, secure: false, ignoreTLS: true,
+      connectionTimeout: 250, greetingTimeout: 250, socketTimeout: 700, // as in GMAIL_SERVER: the last is the longest
+    }); // prettier-ignore
+    return new GmailSender(mail, "a@example.test").send(message);
+  }
+
+  it("accepted", async () => {
+    expect(await attempt("accept")).toMatchObject({ ok: true });
+  });
+
+  it.each(["closed-port", "silent"] as const)("%s: nothing left, it can be tried again", async (step) => {
+    expect(await attempt(step)).toEqual({ ok: false, error: "gmail_network_error", retryable: true });
+  });
+
+  it.each(["cut-after-text", "silent-after-text", "cut-before-text"] as const)(
+    "%s: the outcome is unknown, never repeated",
+    async (step) => {
+      expect(await attempt(step)).toEqual(UNKNOWN);
+    },
+  );
 });

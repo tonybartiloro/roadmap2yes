@@ -9,7 +9,7 @@ Questo documento descrive come è costruita l'app. Le decisioni che la fissano s
 | Framework | Next.js 16 (App Router), React 19, TypeScript in modalità strict | Server components e server actions. Il proxy è in `src/proxy.ts` |
 | UI | Tailwind CSS v4, shadcn/ui (Radix), react-hook-form, zod 4 | Mobile first. Temi come variabili CSS su `[data-theme]` |
 | Dati e accesso | Supabase: Postgres, Auth (password), RLS | `@supabase/ssr` per le sessioni nei cookie, `supabase-js` per le chiamate |
-| Email | `EmailSender` con tre trasporti: `none`, `smtp` (solo locale e CI), `resend` | Resend è l'unico fornitore in produzione, quando esiste il dominio |
+| Email | `EmailSender` con quattro trasporti: `none`, `smtp` (solo locale e CI), `gmail`, `resend` | In produzione uno solo: `gmail` senza dominio, `resend` con il dominio |
 | Hosting | Vercel Hobby, regione `dub1` (Dublino); un solo progetto con ambienti Preview e Production | Il cron giornaliero è in `vercel.json` |
 | Database | Supabase free, regione `eu-west-1` (Irlanda); un progetto di produzione e uno di staging | Il progetto di staging contiene solo dati finti |
 | Test | Vitest, pgTAP, Playwright, axe | Vedi [Sviluppo locale e test](sviluppo-locale-e-test.md) |
@@ -231,3 +231,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |
 | 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |
 | 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota |
+| 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` (nodemailer, TLS 465): senza chiave di idempotenza, un invio dall'esito incerto non si ripete |

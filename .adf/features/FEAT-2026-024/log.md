@@ -9,3 +9,4 @@
 - La ricerca di segreti gira sempre. In caso di errore o dubbio gira tutto.
 - `e2e-full` in due metà parallele; il notturno resta completo.
 - Provato rigiocando i merge veri delle PR #32 e #34 e un evento sbagliato.
+- PR #36 unita (481ab5e): "si vai". Sul primo merge `main` ha eseguito solo `plan` e `secrets`, in circa un minuto.

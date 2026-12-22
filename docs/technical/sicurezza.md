@@ -370,7 +370,7 @@ Decisione: [ADR-0007](../adr/0007-operatori-conteggio-fra-aree.md). Un conteggio
 
 | Dove | Cosa | Regola |
 |---|---|---|
-| Vercel | `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET`, `RESEND_API_KEY`, `RSVP_LINK_SECRET` | Marcati *Sensitive*. Non stampati, non nei log. `RSVP_LINK_SECRET` ha valori diversi fra Production e Preview |
+| Vercel | `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET`, `RESEND_API_KEY`, `GMAIL_APP_PASSWORD`, `RSVP_LINK_SECRET` | Marcati *Sensitive*. Non stampati, non nei log. `RSVP_LINK_SECRET` ha valori diversi fra Production e Preview |
 | GitHub | Secret di ambiente (`production`, `staging`, `production-keepalive`) | Solo per i job su `main`. Elenco nel runbook |
 | Repository | Nessun segreto. `.env*` è ignorato dal git | gitleaks sull'intera cronologia in CI |
 | Dati | Nessuna email reale, nessun codice reale, nessun dato di invitati | Ogni email di test è `@example.test`: lo verifica `npm run check:test-emails` |
@@ -394,3 +394,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): tre funzioni `SECURITY DEFINER` in meno (`import_guests`, `undo_guest_import`, `record_export`); nessuna eccezione alle regole di ADR-0002; resta il residuo dei file già scaricati |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
 | 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |
+| 2026-12-22 | FEAT-2026-025 | `GMAIL_APP_PASSWORD`: casella dedicata, la password dell'account è rifiutata, errori solo come codici |

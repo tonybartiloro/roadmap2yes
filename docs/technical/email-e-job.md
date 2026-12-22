@@ -5,6 +5,7 @@
 `emailEnabled()` (`src/lib/email/index.ts`, solo server) decide se le email sono accese. È vero solo se:
 
 - `EMAIL_TRANSPORT=resend`, con `RESEND_API_KEY` ed `EMAIL_FROM` presenti; oppure
+- `EMAIL_TRANSPORT=gmail`, con `GMAIL_USER` e `GMAIL_APP_PASSWORD` presenti; oppure
 - `EMAIL_TRANSPORT=smtp`, con `SMTP_HOST` presente. È il trasporto locale e di CI, verso il mail catcher.
 
 Con `EMAIL_TRANSPORT` assente, `none` o incompleto le email sono **spente**. La funzione non lancia mai eccezioni: il login non dipende dalle email.
@@ -15,7 +16,8 @@ Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato per
 
 ## Trasporti e template
 
-- `EmailSender` ha due implementazioni reali: `smtp` (con nodemailer) e `resend`.
+- `EmailSender` ha tre implementazioni reali: `smtp` (nodemailer, solo locale e CI), `gmail` (nodemailer, TLS 465) e `resend`.
+- **Gmail non ha una chiave di idempotenza.** Se la connessione cade quando il testo potrebbe essere già partito, il risultato è `uncertain`: il job chiude la voce e non la ripete, quindi un promemoria può mancare ma non arrivare doppio. Resta un caso raro: se il processo muore fra l'invio e la registrazione, il giro dopo ripete.
 - Escape HTML di ogni testo scritto dagli utenti, rimozione di `\r\n` da oggetti e intestazioni, firme esplicite, nota "data provvisoria" quando serve, `APP_NAME = "roadmap2yes"`.
 - Template dell'app (`src/lib/email/templates/`): invito con link, promemoria raggruppato, riepilogo settimanale, recupero del codice (`recovery.ts`), notifica di codice temporaneo (`renderTempCodeNotice`) e notifica di email cambiata (`renderEmailChangedNotice`). Il testo che vede chi riceve è descritto in [Promemoria email](../functional/promemoria-email.md).
 - **Nessun template e nessun SMTP in Supabase Auth.** Il recupero del codice è composto e inviato dall'app (ADR-0009). Supabase crea solo il link (`auth.admin.generateLink`). Il template `supabase/templates/recovery.html` è stato eliminato.
@@ -112,3 +114,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |
+| 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` |

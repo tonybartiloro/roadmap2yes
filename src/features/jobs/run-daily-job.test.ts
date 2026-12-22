@@ -344,6 +344,17 @@ describe("runDailyJob: idempotency (AC53)", () => {
     ]);
   });
 
+  it("an unknown outcome (Gmail, no idempotency key) is closed: the next run does not send it again", async () => {
+    const db = new FakeDb([recipient("A")], { tasks: dueSoon });
+    const sender = new FakeSender();
+    sender.outcomes = [{ ok: false, error: "gmail_outcome_unknown", retryable: false, uncertain: true }];
+    const first = await run(db, sender);
+    expect(first.reminders).toMatchObject({ sent: 0, failed: 1 });
+    expect(db.rows[0]?.status).toBe("sent");
+    await run(db, sender);
+    expect(sender.attempts).toHaveLength(1);
+  });
+
   it("a sender that throws is treated as a failed send", async () => {
     const db = new FakeDb([recipient("A")], { tasks: dueSoon });
     const sender = new FakeSender();
