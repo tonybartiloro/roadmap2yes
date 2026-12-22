@@ -257,7 +257,7 @@ Le email di staging restano spente finché non c'è una decisione esplicita di a
 
 Il percorso è:
 
-1. Pull request: la CI deve essere verde (lint, typecheck, unit, build, pgTAP, integration, e2e mobile, gitleaks).
+1. Pull request: la CI deve essere verde (lint, typecheck, unit, build, pgTAP, integration, e2e mobile, gitleaks). Su `main` non si ripete ciò che la PR ha già superato sugli stessi file: vedi [Cosa gira in CI](sviluppo-locale-e-test.md#cosa-gira-in-ci).
 2. Vercel crea la **preview**, collegata al progetto Supabase di staging, con le email spente. Il preview è protetto da Deployment Protection. Prima del merge si controlla anche la Guida: `/guida` e `/guida/budget` (vedi punto 12 dei controlli post-deploy).
 3. **Gate C**: approvazione del proprietario, dopo aver provato la preview.
 4. **Merge su `main`**: parte il deploy di produzione di Vercel e, in parallelo, `migrate.yml` in produzione (se ci sono migrazioni; nessuna approvazione da dare, parte da sola).
@@ -666,3 +666,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi |
 | 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
+| 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |

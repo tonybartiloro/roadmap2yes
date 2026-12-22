@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-024
+title: "CI senza test doppi"
+type: change
+size: XS
+phase: F5
+branch: chore/ci-senza-doppioni
+ticket: ""
+roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
+created: 2026-12-22
+updated: 2026-12-22
+gates:
+  a_requirements: "skipped 2026-12-22"
+  b_plan: "skipped 2026-12-22"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: docs/technical/sviluppo-locale-e-test.md
