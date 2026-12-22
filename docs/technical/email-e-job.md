@@ -16,7 +16,8 @@ Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato per
 
 ## Trasporti e template
 
-- `EmailSender` ha due implementazioni reali: `smtp` (con nodemailer) e `resend`.
+- `EmailSender` ha tre implementazioni reali: `smtp` (nodemailer, solo locale e CI), `gmail` (nodemailer, TLS 465) e `resend`.
+- **Gmail non ha una chiave di idempotenza.** Se la connessione cade quando il testo potrebbe essere già partito, il risultato è `uncertain`: il job chiude la voce e non la ripete, quindi un promemoria può mancare ma non arrivare doppio. Resta un caso raro: se il processo muore fra l'invio e la registrazione, il giro dopo ripete.
 - Escape HTML di ogni testo scritto dagli utenti, rimozione di `\r\n` da oggetti e intestazioni, firme esplicite, nota "data provvisoria" quando serve, `APP_NAME = "roadmap2yes"`.
 - Template dell'app (`src/lib/email/templates/`): invito con link, promemoria raggruppato, riepilogo settimanale, recupero del codice (`recovery.ts`), notifica di codice temporaneo (`renderTempCodeNotice`) e notifica di email cambiata (`renderEmailChangedNotice`). Il testo che vede chi riceve è descritto in [Promemoria email](../functional/promemoria-email.md).
 - **Nessun template e nessun SMTP in Supabase Auth.** Il recupero del codice è composto e inviato dall'app (ADR-0009). Supabase crea solo il link (`auth.admin.generateLink`). Il template `supabase/templates/recovery.html` è stato eliminato.

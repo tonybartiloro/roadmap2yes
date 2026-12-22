@@ -245,7 +245,7 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 4. Fare un nuovo deploy di produzione.
 5. Provare **Opzioni > Testi delle email > Anteprima > Mandami una prova**, poi il recupero del codice.
 
-Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error`. Per spegnere: togliere `EMAIL_TRANSPORT`.
+Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error` (niente è partito), `gmail_outcome_unknown` (forse è partita: non si ripete). Per spegnere: togliere `EMAIL_TRANSPORT`.
 
 **Da verificare** alla prima attivazione: la connessione da Vercel a `smtp.gmail.com` sulla porta 465.
 

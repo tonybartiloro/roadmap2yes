@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { createServer, type AddressInfo, type Server } from "node:net";
+import nodemailer from "nodemailer";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailEnabled, getEmailSender, NullSender } from "./index";
 import { readEmailConfig } from "@/lib/app-config";
-import { GmailSender } from "./gmail";
+import { GMAIL_SERVER, GmailSender } from "./gmail";
 import { ResendSender } from "./resend";
 import { SmtpSender, type MailTransport } from "./smtp";
 
@@ -223,12 +225,80 @@ describe("GmailSender", () => {
 
   it.each([
     ["wrong app password", { code: "EAUTH", responseCode: 535 }, "gmail_auth_failed", false],
+    ["Google asks to wait", { code: "EAUTH", responseCode: 454 }, "gmail_auth_failed", true],
     ["temporary refusal", { code: "EENVELOPE", responseCode: 421 }, "gmail_smtp_421", true],
     ["daily limit or refusal", { code: "EMESSAGE", responseCode: 550 }, "gmail_smtp_550", false],
-    ["no connection", { code: "ETIMEDOUT", command: "CONN" }, "gmail_network_error", true],
-    ["connection lost after the text: maybe sent, never twice", { code: "ETIMEDOUT", command: "DATA" }, "gmail_network_error", false],
   ])("%s", async (_label, fields, error, retryable) => {
     const thrown = Object.assign(new Error(`535 ${BOX} abcdefghijklmnop`), fields);
     expect(await send(vi.fn().mockRejectedValue(thrown))).toEqual({ ok: false, error, retryable });
   });
+
+  it("gives up after its own limit: the outcome is unknown", async () => {
+    const sender = new GmailSender({ sendMail: () => new Promise(() => undefined) }, "x", 20);
+    expect(await sender.send(message)).toEqual(UNKNOWN);
+  });
+
+  it("talks to Google over verified TLS only", () => {
+    expect(GMAIL_SERVER).toMatchObject({ host: "smtp.gmail.com", port: 465, secure: true });
+    expect(GMAIL_SERVER).not.toHaveProperty("tls");
+    expect(GMAIL_SERVER).not.toHaveProperty("ignoreTLS");
+  });
+});
+
+const UNKNOWN = { ok: false, error: "gmail_outcome_unknown", retryable: false, uncertain: true };
+
+/** The real nodemailer against a fake server on this machine: the shape of its errors is not guessed. */
+describe("GmailSender with real connections", () => {
+  type Step = "silent" | "cut-after-text" | "silent-after-text" | "cut-before-text" | "accept";
+  const servers: Server[] = [];
+  afterEach(() => servers.splice(0).forEach((server) => server.close()));
+
+  async function attempt(step: Step | "closed-port") {
+    let port = 1;
+    if (step !== "closed-port") {
+      const server = createServer((socket) => {
+        socket.on("error", () => undefined);
+        if (step === "silent") return;
+        socket.write("220 finto\r\n");
+        let text = false;
+        socket.on("data", (chunk) => {
+          const line = chunk.toString();
+          if (text) {
+            if (!line.includes("\r\n.\r\n")) return;
+            if (step === "cut-after-text") socket.destroy();
+            if (step === "accept") socket.write("250 ok\r\n");
+            text = false;
+          } else if (/^DATA/i.test(line)) {
+            if (step === "cut-before-text") return socket.destroy();
+            text = true;
+            socket.write("354 go\r\n");
+          } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
+          else socket.write("250 ok\r\n");
+        });
+      });
+      servers.push(server);
+      await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+      port = (server.address() as AddressInfo).port;
+    }
+    const mail = nodemailer.createTransport({
+      host: "127.0.0.1", port, secure: false, ignoreTLS: true,
+      connectionTimeout: 300, greetingTimeout: 300, socketTimeout: 300,
+    }); // prettier-ignore
+    return new GmailSender(mail, "a@example.test").send(message);
+  }
+
+  it("accepted", async () => {
+    expect(await attempt("accept")).toMatchObject({ ok: true });
+  });
+
+  it.each(["closed-port", "silent"] as const)("%s: nothing left, it can be tried again", async (step) => {
+    expect(await attempt(step)).toEqual({ ok: false, error: "gmail_network_error", retryable: true });
+  });
+
+  it.each(["cut-after-text", "silent-after-text", "cut-before-text"] as const)(
+    "%s: the outcome is unknown, never repeated",
+    async (step) => {
+      expect(await attempt(step)).toEqual(UNKNOWN);
+    },
+  );
 });

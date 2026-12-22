@@ -29,7 +29,7 @@ Comandi principali: `npm run lint`, `npm run typecheck`, `npm test`, `npm run te
 
 ## Stack
 
-Next.js 16 (App Router) con React 19 e TypeScript su Vercel; Supabase per Postgres, Auth e RLS; Tailwind CSS e shadcn/ui. Email con Resend solo quando esiste un dominio: senza, l'app funziona e mostra un avviso.
+Next.js 16 (App Router) con React 19 e TypeScript su Vercel; Supabase per Postgres, Auth e RLS; Tailwind CSS e shadcn/ui. Email con Resend, se c'è un dominio, o con una casella Gmail dedicata: senza nessuno dei due l'app funziona e mostra un avviso.
 
 ## Storico delle modifiche
 

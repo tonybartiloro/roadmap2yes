@@ -313,7 +313,7 @@ interface Delivery {
  *   - error before the claim: nothing consumed;
  *   - the send fails: the claim is marked `failed` and the next run resumes with the same key;
  *   - the process dies between send and `sent`: the claim expires (15 min) and is resumed with the
- *     same key, which is also the provider `Idempotency-Key`.
+ *     same key, which is also the provider `Idempotency-Key` (Resend only: with Gmail that rare case can repeat).
  */
 async function deliver(ctx: SendContext, counters: BatchCounters, d: Delivery): Promise<void> {
   const { db, sender, caps, now } = ctx;
@@ -362,7 +362,7 @@ async function deliver(ctx: SendContext, counters: BatchCounters, d: Delivery): 
     result = { ok: false, error: describe(error), retryable: true };
   }
 
-  if (!result.ok) {
+  if (!result.ok && !result.uncertain) {
     counters.failed += 1;
     try {
       await db.fail(claim.id, result.error.slice(0, 100));
@@ -372,7 +372,13 @@ async function deliver(ctx: SendContext, counters: BatchCounters, d: Delivery): 
     return;
   }
 
-  counters.sent += 1;
+  // Unknown outcome without an idempotency key (Gmail): closed as sent, because a failed claim is resumed and
+  // the same reminder could arrive again.
+  if (result.ok) counters.sent += 1;
+  else {
+    console.error(`[daily-job] outcome unknown, not repeated: ${result.error.slice(0, 100)}`);
+    counters.failed += 1;
+  }
   try {
     await db.markSent(claim.id, now);
   } catch (error) {

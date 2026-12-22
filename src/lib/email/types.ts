@@ -18,7 +18,13 @@ export interface EmailMessage {
 export type EmailSendResult =
   | { ok: true; id?: string }
   /** `retryable`: a later attempt may succeed (network, 429, 5xx). Never contains secrets. */
-  | { ok: false; error: string; retryable: boolean };
+  | {
+      ok: false;
+      error: string;
+      retryable: boolean;
+      /** The email may have left: only from a sender without idempotency keys. Never send it again. */
+      uncertain?: true;
+    };
 
 /** The single sending interface. `send` never throws: failures come back as a result. */
 export interface EmailSender {
