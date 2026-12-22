@@ -16,8 +16,12 @@ export function guestView(
     ...received.filter((r) => r.deletedAt === null && r.itemId !== null).map((r) => r.itemId!),
     ...reservations.map((r) => r.itemId),
   ]);
+  // `Date` stops at milliseconds, the database orders by microseconds: compare the text too.
+  const order = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
   const byAge = (a: GiftItem, b: GiftItem) =>
-    Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1);
+    Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+    order(a.createdAt, b.createdAt) ||
+    order(a.id, b.id);
   return (
     pickGifts({
       limit_reached: false,

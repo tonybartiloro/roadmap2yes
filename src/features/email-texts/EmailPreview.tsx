@@ -215,9 +215,9 @@ export function EmailPreview({
         ) : null}
       </div>
       {emailEnabled ? (
-        <div aria-live="polite" data-testid="send-test-outcome">
+        <div role="status" data-testid="send-test-outcome">
           {test.message ? (
-            <Alert variant={test.failed ? "destructive" : "success"}>
+            <Alert role="presentation" variant={test.failed ? "destructive" : "success"}>
               <AlertDescription className="break-words">{test.message}</AlertDescription>
             </Alert>
           ) : null}

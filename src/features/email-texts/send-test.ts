@@ -1,15 +1,15 @@
 import type { EmailSender } from "@/lib/email";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { composeSample } from "./preview";
+import { PREVIEW_SAMPLE, composeSample } from "./preview";
 import type { Draft, PreviewKind, SendTestResult } from "./types";
 
 type Db = SupabaseClient<Database>;
 
 /**
  * "Mandami una prova": the same sample email as the preview (sample names, no link works), sent to the
- * signed-in person's own address and nobody else: the address comes from the session, never from the
- * request. Only who can write the texts. Never throws; nothing of the text or the address is logged.
+ * signed-in person's own address and nobody else: the address comes from the account, never from the
+ * request. Only who can write the texts. Never throws; a failure logs a fixed code, no text or address.
  */
 export async function sendTestEmail(
   db: Db,
@@ -19,11 +19,10 @@ export async function sendTestEmail(
   now: Date,
 ): Promise<SendTestResult> {
   try {
-    const { data } = await db.auth.getClaims();
-    const to = data?.claims?.email;
-    if (!data?.claims?.sub || typeof to !== "string" || to === "") {
-      return { ok: false, reason: "session" };
-    }
+    // `getUser`, not the token's claims: after a change of address those keep the old one for a while.
+    const { data } = await db.auth.getUser();
+    const to = data.user?.email;
+    if (!to) return { ok: false, reason: "session" };
     if (sender.transport === "none") return { ok: false, reason: "off" };
     const wedding = await db.from("weddings").select("id, theme_id").limit(1).maybeSingle();
     if (wedding.error || !wedding.data) return { ok: false, reason: "error" };
@@ -41,10 +40,13 @@ export async function sendTestEmail(
       to,
       subject: `[Prova] ${sample.subject}`,
       html: sample.html,
-      text: sample.text,
+      text: sample.text.replaceAll(PREVIEW_SAMPLE.url, "(link di prova)"),
     });
-    return sent.ok ? { ok: true, to, invalid: sample.invalid } : { ok: false, reason: "error" };
+    if (sent.ok) return { ok: true, to, invalid: sample.invalid };
+    console.error("[email-texts] test:not_sent");
+    return { ok: false, reason: "error" };
   } catch {
+    console.error("[email-texts] test:failed");
     return { ok: false, reason: "error" };
   }
 }

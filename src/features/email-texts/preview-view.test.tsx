@@ -3,8 +3,11 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ preview: vi.fn() }));
-vi.mock("./actions", () => ({ previewEmailTextAction: mocks.preview }));
+const mocks = vi.hoisted(() => ({ preview: vi.fn(), send: vi.fn() }));
+vi.mock("./actions", () => ({
+  previewEmailTextAction: mocks.preview,
+  sendTestEmailAction: mocks.send,
+}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal(
   "ResizeObserver",
@@ -177,5 +180,48 @@ describe("SecurityEmailView", () => {
     render(<SecurityEmailView kind="email_changed" />);
     expect(screen.getByText(SECURITY_COPY.email_changed.reason)).toBeTruthy();
     await screen.findByTitle("Anteprima: Email di accesso cambiata");
+  });
+});
+
+describe("Mandami una prova", () => {
+  const button = () => screen.getByRole("button", { name: PREVIEW_COPY.sendTest });
+  const outcome = () => screen.getByTestId("send-test-outcome").textContent;
+
+  it("emails off: a line instead of the button", async () => {
+    render(<EmailPreview kind="invite" />);
+    await settled();
+    expect(screen.queryByRole("button", { name: PREVIEW_COPY.sendTest })).toBeNull();
+    expect(screen.getByText(PREVIEW_COPY.sendTestOff)).toBeTruthy();
+  });
+
+  it("sends the draft once, even with a double click, and says where it went", async () => {
+    const draft = { subject: "Vieni?", greeting: "Ciao", body: "Testo" };
+    let answer: (value: unknown) => void = () => {};
+    mocks.send.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(<EmailPreview kind="invite" getDraft={() => draft} emailEnabled />);
+    await settled();
+    const user = userEvent.setup();
+    await user.click(button());
+    await user.click(screen.getByRole("button", { name: PREVIEW_COPY.sendingTest }));
+    expect(mocks.send.mock.calls).toEqual([[{ kind: "invite", draft }]]);
+    await act(async () =>
+      answer({
+        ok: true,
+        to: "anna@example.test",
+        invalid: [{ field: "subject", reason: "too_long" }],
+      }),
+    );
+    expect(outcome()).toBe(
+      `${PREVIEW_COPY.sentTest("anna@example.test")} ${PREVIEW_COPY.testUsedDefaults("Oggetto")}`,
+    );
+  });
+
+  it("a failure says so and the button works again", async () => {
+    mocks.send.mockResolvedValue({ ok: false, reason: "error" });
+    render(<EmailPreview kind="digest" emailEnabled />);
+    await settled();
+    await userEvent.setup().click(button());
+    await waitFor(() => expect(outcome()).toBe(PREVIEW_COPY.sendTestFailed));
+    expect(button().getAttribute("aria-disabled")).toBe("false");
   });
 });

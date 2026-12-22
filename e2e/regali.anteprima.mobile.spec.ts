@@ -7,7 +7,7 @@ import { loginAs } from "./support/auth";
 import { axeFindings, animationsDone, describeFindings } from "./support/axe";
 import { expect, test, uniqueIp } from "./support/fixtures";
 import {
-  addGiftItem, addGuest, addRsvpLink, giftChoose, giftReservationsOf, seedGiftsRich, seedWedding, setGiftsVisible,
+  addFamilyMember, addGiftItem, addGuest, addRsvpLink, giftChoose, giftReservationsOf, seedGiftsRich, seedWedding, setGiftsVisible,
 } from "./support/seed"; // prettier-ignore
 
 test.describe.configure({ timeout: 90_000 });
@@ -63,4 +63,14 @@ test("without gifts it says the section does not appear", async ({ page }) => {
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/regali/anteprima");
   await expect(page.getByTestId("guest-preview-empty")).toBeVisible();
+});
+
+test("who cannot read the gift list never gets the preview: back to the 'su invito' page", async ({ page }) => {
+  const w = await seedWedding({ templateTasks: false });
+  await addGiftItem(w, { name: "Vaso riservato" });
+  const member = await addFamilyMember(w);
+  await loginAs(page, member.user, uniqueIp());
+  await page.goto("/regali/anteprima");
+  await expect(page.getByTestId("gifts-invite-only")).toBeVisible();
+  await expect(page.getByText("Vaso riservato")).toHaveCount(0);
 });

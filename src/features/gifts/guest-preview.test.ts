@@ -60,6 +60,18 @@ describe("guestView", () => {
     expect(JSON.stringify(view)).not.toMatch(/Segreta|nota privata|Anna/);
   });
 
+  it("two items of the same millisecond keep the database order", () => {
+    const view = guestView(
+      [
+        item("a", { createdAt: "2026-12-01T10:00:00.123456+00:00" }),
+        item("b", { createdAt: "2026-12-01T10:00:00.1234+00:00" }),
+      ],
+      [],
+      [],
+    );
+    expect(view!.items.map((i) => i.id)).toEqual(["b", "a"]);
+  });
+
   it("no live item: no section", () => {
     expect(guestView([], [], [])).toBeNull();
     expect(guestView([item("x", { deletedAt: "2026-12-04T00:00:00Z" })], [], [])).toBeNull();
