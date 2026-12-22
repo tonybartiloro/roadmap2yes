@@ -275,7 +275,8 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   );
   await confirmDialog(page).getByRole("button", { name: "Passa a ognuno per sé" }).click();
   await expect(toasts(page).getByText("Ora risponde ognuno per sé.")).toBeVisible();
-  await expect(page.getByText("Risponde ognuno per sé")).toBeVisible();
+  // in the list: the toast "Ora risponde ognuno per sé." is still on screen and contains the same words
+  await expect(page.getByTestId("guest-list").getByText("Risponde ognuno per sé")).toBeVisible();
   expect(await statusOf(page, shared.path)).toBe(404);
   // each person is a recipient on their own and the old shared link is gone: "Da rimandare"
   await expect(row(page, "Anna Rossi")).toContainText("Da rimandare");
