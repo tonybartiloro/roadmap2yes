@@ -4,7 +4,7 @@ const CHUNKS = /\/_next\/static\/chunks\/.*\.js(\?.*)?$/;
 
 /**
  * Opens a page with its scripts held back (a slow phone), lets `act` use the server HTML, then lets
- * React take over. Resolves once every field that was on the page belongs to React.
+ * React take over. Resolves once every field on the page belongs to React.
  */
 export async function beforeHydration(
   page: Page,
@@ -21,10 +21,11 @@ export async function beforeHydration(
   await act();
   release();
   await page.waitForFunction(() => {
-    const field = document.querySelector(
-      "main input:not([type=hidden]), main textarea, form input:not([type=hidden])",
+    const fields = [...document.querySelectorAll("main input:not([type=hidden]), main textarea")];
+    return (
+      fields.length > 0 &&
+      fields.every((field) => Object.keys(field).some((key) => key.startsWith("__reactProps")))
     );
-    return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
   });
   await page.unroute(CHUNKS);
 }

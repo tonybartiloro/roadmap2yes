@@ -78,6 +78,8 @@ export function FieldWithCounter({
   const common = {
     id,
     value,
+    // No browser restore on reload: an old text would come back over a newer one of the partner.
+    autoComplete: "off",
     "aria-describedby": describedBy,
     "aria-invalid": error ? (true as const) : undefined,
     onFocus: () => {

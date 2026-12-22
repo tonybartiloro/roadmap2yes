@@ -13,9 +13,15 @@ export function useHydrating(): boolean {
   );
 }
 
-const valueOf = (id: string): string | null => {
+const field = (id: string): HTMLInputElement | HTMLTextAreaElement | null => {
   const el = document.getElementById(id);
-  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : null;
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el : null;
+};
+
+/** Only a textarea: an `<input>` needs no early copy, so an access code is never kept here. */
+const textareaValue = (id: string): string | null => {
+  const el = field(id);
+  return el instanceof HTMLTextAreaElement ? el.value : null;
 };
 
 /**
@@ -33,11 +39,11 @@ const valueOf = (id: string): string | null => {
 export function useEarlyInput(id: string, value: string, adopt: (typed: string) => void): void {
   const hydrating = useHydrating();
   const [atRender] = useState(() =>
-    hydrating && typeof document !== "undefined" ? valueOf(id) : null,
+    hydrating && typeof document !== "undefined" ? textareaValue(id) : null,
   );
   useLayoutEffect(() => {
     if (!hydrating) return;
-    const now = valueOf(id);
+    const now = field(id)?.value ?? null;
     const typed = now !== null && now !== value ? now : atRender;
     if (typed !== null && typed !== value) adopt(typed);
     // The hydration commit only: `value` is the server value here.
