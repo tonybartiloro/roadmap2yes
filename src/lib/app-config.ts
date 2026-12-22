@@ -46,11 +46,13 @@ export function readSupabaseSecretKey(env: Env = process.env): string {
 export type EmailConfig =
   | { transport: "none"; enabled: false; reason?: string }
   | { transport: "smtp"; enabled: true; host: string; port: number }
-  | { transport: "resend"; enabled: true; apiKey: string; from: string };
+  | { transport: "resend"; enabled: true; apiKey: string; from: string }
+  | { transport: "gmail"; enabled: true; user: string; appPassword: string; from: string };
 
 /**
  * Inputs of the single email switch `emailEnabled()` (T6, plan §7): enabled only for
- * `resend` with `RESEND_API_KEY` and `EMAIL_FROM`, or `smtp` with `SMTP_HOST`.
+ * `resend` with `RESEND_API_KEY` and `EMAIL_FROM`, `gmail` with `GMAIL_USER` and `GMAIL_APP_PASSWORD`
+ * (sender name in `EMAIL_FROM_NAME`), or `smtp` with `SMTP_HOST`.
  * Absent / `none` / unknown / incomplete means NO email (never an exception: login must work).
  */
 export function readEmailConfig(env: Env = process.env): EmailConfig {
@@ -79,6 +81,27 @@ export function readEmailConfig(env: Env = process.env): EmailConfig {
       };
     }
     return { transport: "resend", enabled: true, apiKey, from };
+  }
+
+  if (transport === "gmail") {
+    const user = clean(env["GMAIL_USER"])?.toLowerCase();
+    // Google shows the 16 letters in groups of four: the spaces are not part of the password.
+    const appPassword = clean(env["GMAIL_APP_PASSWORD"])?.replace(/\s+/g, "");
+    const problem = !user
+      ? "GMAIL_USER missing"
+      : !/^[a-z0-9.]+@gmail\.com$/.test(user)
+        ? "GMAIL_USER must be a gmail.com address"
+        : !appPassword
+          ? "GMAIL_APP_PASSWORD missing"
+          : !/^[a-z]{16}$/i.test(appPassword)
+            ? "GMAIL_APP_PASSWORD is not an app password" // never the account's own password
+            : null;
+    if (problem || !user || !appPassword) {
+      return { transport: "none", enabled: false, reason: problem ?? "gmail incomplete" };
+    }
+    // Gmail always sends from its own mailbox: only the name can be chosen.
+    const name = (clean(env["EMAIL_FROM_NAME"]) ?? "roadmap2yes").replace(/["\\<>\r\n]/g, "").trim();
+    return { transport: "gmail", enabled: true, user, appPassword, from: `"${name}" <${user}>` };
   }
 
   return { transport: "none", enabled: false, reason: "EMAIL_TRANSPORT unknown" };

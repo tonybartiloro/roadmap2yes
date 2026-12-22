@@ -5,6 +5,7 @@
 `emailEnabled()` (`src/lib/email/index.ts`, solo server) decide se le email sono accese. È vero solo se:
 
 - `EMAIL_TRANSPORT=resend`, con `RESEND_API_KEY` ed `EMAIL_FROM` presenti; oppure
+- `EMAIL_TRANSPORT=gmail`, con `GMAIL_USER` e `GMAIL_APP_PASSWORD` presenti; oppure
 - `EMAIL_TRANSPORT=smtp`, con `SMTP_HOST` presente. È il trasporto locale e di CI, verso il mail catcher.
 
 Con `EMAIL_TRANSPORT` assente, `none` o incompleto le email sono **spente**. La funzione non lancia mai eccezioni: il login non dipende dalle email.
@@ -112,3 +113,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |
+| 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` |

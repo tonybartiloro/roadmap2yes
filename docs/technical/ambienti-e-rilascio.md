@@ -114,6 +114,9 @@ Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 | `MAILPIT_API_URL` | `http://127.0.0.1:54426` | Non usata | Non usata | Solo locale e CI, per gli e2e |
 | `RESEND_API_KEY` | Non usata | Non usata finché le email non sono accese per lo staging. **Sensitive** | Dopo il dominio. **Sensitive** | Un solo fornitore email |
 | `EMAIL_FROM` | Facoltativa | Come produzione, se si accendono le email | Mittente sul dominio verificato, per esempio `roadmap2yes <noreply@DOMINIO>` | Richiesta insieme a `RESEND_API_KEY` |
+| `GMAIL_USER` | Non usata | Non usata | Casella Gmail creata apposta, se `EMAIL_TRANSPORT=gmail` | Solo `@gmail.com` |
+| `GMAIL_APP_PASSWORD` | Non usata | Non usata | "Password per le app" di Google (16 lettere). **Sensitive** | Mai la password dell'account: l'app la rifiuta |
+| `EMAIL_FROM_NAME` | Non usata | Non usata | Nome del mittente con Gmail, per esempio i nomi degli sposi | Facoltativa, predefinito `roadmap2yes` |
 | `EMAIL_DAILY_CAP` | Facoltativa (50) | Facoltativa (50) | Facoltativa (50) | Tetto di email al giorno, solo app |
 | `EMAIL_MONTHLY_CAP` | Facoltativa (1500) | Facoltativa (1500) | Facoltativa (1500) | Tetto di email al mese, solo app |
 | `CRON_SECRET` | Finto | Casuale. **Sensitive** | Casuale. **Sensitive** | Vercel Cron lo invia da solo come `Authorization: Bearer` |
@@ -231,6 +234,20 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 4. Consegnate il codice temporaneo di persona. Non scriverlo in nessun file o messaggio.
 5. Non toccate `r2y_founder`, né il ruolo.
 6. Il cambio dal pannello **non crea un evento** in Novità: avvisate l'altro partner.
+
+## Attivare Gmail (senza dominio)
+
+È la strada gratuita: le email partono da una casella Gmail creata apposta. Google blocca l'invio oltre 500 email al giorno; il tetto dell'app (`EMAIL_DAILY_CAP`, 50) resta molto sotto.
+
+1. Creare la casella Gmail. Non usare quella personale: la password per le app dà accesso alla posta.
+2. Nell'account Google attivare la **verifica in due passaggi**, poi creare una **password per le app**.
+3. In Vercel, **ambiente Production**, impostare `EMAIL_TRANSPORT=gmail`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Sensitive) e, se volete, `EMAIL_FROM_NAME`. I valori non vanno scritti in chat, nei file o nei log.
+4. Fare un nuovo deploy di produzione.
+5. Provare **Opzioni > Testi delle email > Anteprima > Mandami una prova**, poi il recupero del codice.
+
+Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error`. Per spegnere: togliere `EMAIL_TRANSPORT`.
+
+**Da verificare** alla prima attivazione: la connessione da Vercel a `smtp.gmail.com` sulla porta 465.
 
 ## Attivare Resend
 
@@ -624,6 +641,7 @@ Dopo il deploy:
 | `CRON_SECRET` | Vercel Cron usa il nuovo valore dal run successivo | Vercel |
 | `R2Y_BOOTSTRAP_ACCESS_CODE` | Nessun effetto sugli account esistenti (il bootstrap è create-only) | Togliere da Vercel dopo il primo accesso |
 | `RESEND_API_KEY` | Le email smettono di partire fino all'aggiornamento | Resend, Vercel Production |
+| `GMAIL_APP_PASSWORD` | Le email smettono di partire fino all'aggiornamento | Account Google, Vercel Production |
 | `RSVP_LINK_SECRET` | Ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati |
 
 ## Link RSVP: segreto e revoca totale
@@ -667,3 +685,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
+| 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |

@@ -22,7 +22,7 @@ export type EmailSendResult =
 
 /** The single sending interface. `send` never throws: failures come back as a result. */
 export interface EmailSender {
-  readonly transport: "smtp" | "resend" | "none";
+  readonly transport: "smtp" | "resend" | "gmail" | "none";
   send(message: EmailMessage): Promise<EmailSendResult>;
 }
 

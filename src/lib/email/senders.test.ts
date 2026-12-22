@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { emailEnabled, getEmailSender, NullSender } from "./index";
+import { readEmailConfig } from "@/lib/app-config";
+import { GmailSender } from "./gmail";
 import { ResendSender } from "./resend";
-import { SmtpSender } from "./smtp";
+import { SmtpSender, type MailTransport } from "./smtp";
 
 const message = {
   to: "jolanda@example.test",
@@ -161,5 +163,72 @@ describe("ResendSender", () => {
     const doFetch = vi.fn().mockRejectedValue(new Error(`boom ${key}`));
     const result = await new ResendSender(key, "n@example.test", doFetch).send(message);
     expect(result).toEqual({ ok: false, error: "resend_network_error", retryable: true });
+  });
+});
+
+// Gmail refuses names shorter than 6 characters: this mailbox cannot exist.
+const BOX = ["finti", "gmail.com"].join("@");
+
+describe("gmail configuration", () => {
+  const PASSWORD = "abcdefghijklmnop";
+  const env = { EMAIL_TRANSPORT: "gmail", GMAIL_USER: BOX, GMAIL_APP_PASSWORD: PASSWORD };
+
+  it("works in production, with the spaces Google shows and a chosen name", () => {
+    const config = readEmailConfig({
+      ...env, GMAIL_USER: ` ${BOX.toUpperCase()} `, GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop", EMAIL_FROM_NAME: "Tito e Jolanda",
+    }); // prettier-ignore
+    expect(config).toEqual({
+      transport: "gmail", enabled: true, user: BOX, appPassword: PASSWORD,
+      from: `"Tito e Jolanda" <${BOX}>`,
+    }); // prettier-ignore
+    expect(emailEnabled({ ...env, VERCEL_ENV: "production" })).toBe(true);
+    expect(getEmailSender(env).transport).toBe("gmail");
+  });
+
+  it("the name cannot add a header or another address", () => {
+    const config = readEmailConfig({ ...env, EMAIL_FROM_NAME: 'x" <other>\r\nBcc: y' });
+    expect(config).toMatchObject({ from: `"x otherBcc: y" <${BOX}>` });
+  });
+
+  it.each([
+    ["no mailbox", { GMAIL_USER: "" }, "GMAIL_USER missing"],
+    ["another provider", { GMAIL_USER: "a@example.test" }, "GMAIL_USER must be a gmail.com address"],
+    ["no password", { GMAIL_APP_PASSWORD: "" }, "GMAIL_APP_PASSWORD missing"],
+    ["the account's own password", { GMAIL_APP_PASSWORD: "La-mia-password1" }, "GMAIL_APP_PASSWORD is not an app password"],
+  ])("%s: emails stay off, with a reason and no value", (_label, change, reason) => {
+    expect(readEmailConfig({ ...env, ...change })).toEqual({ transport: "none", enabled: false, reason });
+  });
+});
+
+describe("GmailSender", () => {
+  const send = (sendMail: ReturnType<typeof vi.fn>, to = message.to) =>
+    new GmailSender({ sendMail: sendMail as unknown as MailTransport["sendMail"] }, `"App" <${BOX}>`).send({ ...message, to });
+
+  it("sends one message with clean subject and headers", async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "g1" });
+    expect(await send(sendMail)).toEqual({ ok: true, id: "g1" });
+    expect(sendMail.mock.calls[0]![0]).toMatchObject({
+      from: `"App" <${BOX}>`,
+      to: "jolanda@example.test",
+      subject: "Ciao Bcc: x@example.test",
+      headers: { "List-Unsubscribe": "<https://a.example.test/u> X: y" },
+    });
+  });
+
+  it("refuses more than one recipient", async () => {
+    const sendMail = vi.fn();
+    expect(await send(sendMail, "a@example.test,b@example.test")).toMatchObject({ error: "invalid_recipient" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["wrong app password", { code: "EAUTH", responseCode: 535 }, "gmail_auth_failed", false],
+    ["temporary refusal", { code: "EENVELOPE", responseCode: 421 }, "gmail_smtp_421", true],
+    ["daily limit or refusal", { code: "EMESSAGE", responseCode: 550 }, "gmail_smtp_550", false],
+    ["no connection", { code: "ETIMEDOUT", command: "CONN" }, "gmail_network_error", true],
+    ["connection lost after the text: maybe sent, never twice", { code: "ETIMEDOUT", command: "DATA" }, "gmail_network_error", false],
+  ])("%s", async (_label, fields, error, retryable) => {
+    const thrown = Object.assign(new Error(`535 ${BOX} abcdefghijklmnop`), fields);
+    expect(await send(vi.fn().mockRejectedValue(thrown))).toEqual({ ok: false, error, retryable });
   });
 });
