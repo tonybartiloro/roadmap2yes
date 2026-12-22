@@ -12,7 +12,7 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
-import { axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
+import { animationsDone, axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   addGiftItem,
@@ -254,7 +254,7 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
       const failures: string[] = [];
       const check = async (label: string) => {
         await page.waitForLoadState("networkidle");
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page);
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
       };
@@ -368,7 +368,7 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
       const failures: string[] = [];
       const check = async (label: string) => {
         await page.waitForLoadState("networkidle");
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page);
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
       };
@@ -437,7 +437,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
       const failures: string[] = [];
       const check = async (label: string) => {
         await page.waitForLoadState("networkidle");
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page);
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
       };
@@ -529,7 +529,7 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
       const failures: string[] = [];
       const check = async (label: string) => {
         await page.waitForLoadState("networkidle");
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page);
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
       };
@@ -627,7 +627,7 @@ test.describe("axe on a lit alsoParty cost (FEAT-2026-017, AC12)", () => {
     const failures: string[] = [];
     const check = async (label: string) => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const findings = await axeFindings(page);
       if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
     };
@@ -898,7 +898,7 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     const link = await addRsvpLink(w, { groupId: group }, { shared: true });
     await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
     const settled = async () => {
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const found = await axeFindings(page);
       expect(found, describeFindings(found)).toEqual([]);
     };
@@ -985,7 +985,7 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     await page.setViewportSize({ width: 320, height: 760 });
     const settled = async () => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const found = await axeFindings(page);
       expect(found, describeFindings(found)).toEqual([]);
     };
@@ -1082,7 +1082,7 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
     await page.setViewportSize({ width: 320, height: 760 });
     const settled = async () => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const found = await axeFindings(page);
       expect(found, describeFindings(found)).toEqual([]);
     };
@@ -1172,7 +1172,7 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
     await page.setViewportSize({ width: 320, height: 760 });
     const settled = async () => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const found = await axeFindings(page);
       expect(found, describeFindings(found)).toEqual([]);
     };
@@ -1241,7 +1241,7 @@ test.describe("axe on the operators surfaces (FEAT-2026-015, 320 px)", () => {
     await page.setViewportSize({ width: 320, height: 760 });
     const settled = async () => {
       await page.waitForLoadState("networkidle");
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await animationsDone(page);
       const found = await axeFindings(page);
       expect(found, describeFindings(found)).toEqual([]);
     };
@@ -1313,7 +1313,7 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       // is not served on the test port and never settles; the frame's own content is waited for explicitly.
       const check = async (label: string, idle = true, exclude: string[] = []) => {
         if (idle) await page.waitForLoadState("networkidle");
-        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        await animationsDone(page);
         const findings = await axeFindings(page, { exclude });
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
         expect(await noScroll(page), `${label}: 320 px`).toBeLessThanOrEqual(0);
