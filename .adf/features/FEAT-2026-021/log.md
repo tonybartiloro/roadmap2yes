@@ -14,3 +14,8 @@
 - Hook comune `useEarlyInput`; `PeopleForm` riusa `parseAnswers`. Tolte le due copie locali in `LoginForm` ed `EmailTextForm`.
 - Regressioni e2e rosse 5/5 sulla build precedente, verdi 15/15 con la correzione.
 - Review code-1 approvata (0 bloccanti). Corretti: `autoComplete="off"` sui testi delle email (un ripristino del browser poteva coprire il testo più recente del partner), copia anticipata solo per le textarea (mai un codice di accesso), attesa di tutti i campi in `beforeHydration`. Non aggiunti i test per confini Suspense in ritardo ed errore senza JavaScript: casi rari, nessun difetto trovato.
+
+- Verifica: e2e completa 709 pass e 36 saltati prima delle correzioni di review; dopo, rilanciati i file toccati (62) e WebKit (13), `adf verify` pass su cf9242f. PR e merge in attesa del sì dello sviluppatore.
+
+## F5 — 2026-12-22
+- Gate C: lo sviluppatore approva PR e merge in produzione a CI verde ("Si entrambe").
