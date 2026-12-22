@@ -3,6 +3,9 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "./sonner";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal("matchMedia", (query: string) => ({

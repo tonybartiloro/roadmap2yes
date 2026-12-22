@@ -75,6 +75,9 @@ import { GroupHeader } from "./GroupHeader";
 import { GuestsScreen, type RsvpProps } from "./GuestsScreen";
 import { SelectionBar } from "./SelectionBar";
 import { SELECTION_TOO_LARGE } from "./schemas";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 const PARTNERS = { a: "Tito", b: "Jolanda" };
 const ok = <T,>(data: T) => ({ ok: true as const, data });

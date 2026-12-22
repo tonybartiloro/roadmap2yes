@@ -19,3 +19,4 @@
 
 ## F5 — 2026-12-22
 - Gate C: lo sviluppatore approva PR e merge in produzione a CI verde ("Si entrambe").
+- CI 1 (run 50999950532): `checks` rosso senza test falliti: un timer di sonner (200 ms) scattava dopo la chiusura di jsdom in `form.test.tsx`. Riprodotto; `waitForToastTimers` nei 7 file con `<Toaster />`.

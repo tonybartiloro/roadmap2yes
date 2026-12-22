@@ -32,6 +32,9 @@ const actions = vi.hoisted(() => ({
 vi.mock("./actions", () => actions);
 
 import { PercorsoScreen } from "./PercorsoScreen";
+import { waitForToastTimers } from "../../../tests/support/toasts";
+
+waitForToastTimers();
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 // Radix (switch, checkbox) measures its elements; jsdom has no ResizeObserver.
