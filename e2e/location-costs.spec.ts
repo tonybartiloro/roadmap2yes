@@ -1677,3 +1677,23 @@ test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () =
     await expect(sheet.getByRole("switch", { name: OPEN_BAR_SWITCH })).not.toBeChecked();
   });
 });
+
+test("Confronta 2 at 320 px: the page does not scroll sideways, only the table does (QA-7, FEAT-2026-023)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const w = await seedWedding({ templateTasks: false });
+  await addLocation(w, "Villa Rosa");
+  await addLocation(w, "Castello Alto");
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/scelte/location");
+  await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
+  await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
+  await page.getByRole("button", { name: "Confronta 2" }).click();
+  await expect(page.getByRole("button", { name: "Chiudi il confronto" })).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+});

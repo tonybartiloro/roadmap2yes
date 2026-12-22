@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-023
+title: "Piccole migliorie: confronto a 320 px, anteprima lista nozze, email di prova"
+type: change
+size: S
+phase: F3
+branch: feature/FEAT-2026-023-piccole-migliorie
+ticket: ""
+roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
+created: 2026-12-22
+updated: 2026-12-22
+gates:
+  a_requirements: "approved 2026-12-22 by tonybartiloro"
+  b_plan: "approved 2026-12-22 by tonybartiloro"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: ""

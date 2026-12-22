@@ -132,6 +132,10 @@ Quando lo riaccendete, la lista compare alla prossima apertura della pagina dell
 - Un regalo promesso da voi, prenotato da un altro invitato o già ricevuto appare allo stesso modo: **Già preso**. Non si può capire quale dei tre sia.
 - Ogni gruppo può prenotare al massimo 5 regali. Le quote non contano nel limite.
 
+### Come la vede un invitato
+
+Sotto l'interruttore c'è **Guarda come la vede un invitato**. Apre la stessa sezione che vedono gli invitati, con le vostre voci, per chi non ha ancora scelto niente. I pulsanti sono spenti: dall'anteprima non si prenota nulla. Se la lista è spenta, la pagina lo dice.
+
 ### Prenotato da
 
 Quando un invitato sceglie un regalo, la voce diventa **Prenotato da {nome}**, in testo e con un'icona, distinto da **Promesso** e **Ricevuto**. L'ordine di priorità è: Ricevuto, Prenotato, Promesso, Da regalare.
@@ -192,3 +196,4 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
 | 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |
 | 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |
+| 2026-12-22 | FEAT-2026-023 | Anteprima "Come la vede un invitato" |

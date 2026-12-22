@@ -300,6 +300,12 @@ export const PREVIEW_COPY = {
   sessionLink: "Accesso",
   newTab: "(si apre in una nuova scheda)",
   goToFields: "Vai ai campi",
+  sendTest: "Mandami una prova",
+  sendingTest: "Invio in corso…",
+  sentTest: (to: string) => `Prova inviata a ${to}. Se non la vedi, guarda nello spam.`,
+  testUsedDefaults: (fields: string) => `Ho usato il testo predefinito per: ${fields}.`,
+  sendTestOff: "Quando le email saranno accese, da qui potrai mandartene una di prova.",
+  sendTestFailed: "Non sono riuscito a mandare la prova. Riprova tra un attimo.",
   iframeTitle: (emailName: string) => `Anteprima: ${emailName}`,
   /** `fields` = labels, e.g. "Oggetto, Saluto". */
   usedDefaults: (fields: string) =>

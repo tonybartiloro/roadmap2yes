@@ -61,6 +61,8 @@ Non tutti valgono ovunque: nell'invito e nel riepilogo puoi usare `{nome}` e `{p
 
 **Anteprima**. La scheda **Anteprima** mostra l'email con nomi, date e compiti di esempio (Anna, Luca). **Aggiorna anteprima** la rifà con quello che hai scritto, anche se non l'hai ancora salvato. Link e pulsanti nell'anteprima non portano da nessuna parte.
 
+**Mandami una prova**. Nella scheda **Anteprima**, con le email accese, il pulsante manda quell'email di esempio al tuo indirizzo di accesso, con "[Prova]" nell'oggetto. Usa quello che hai scritto anche se non l'hai salvato, e non salva niente. Non si può mandare a un altro indirizzo. Con le email spente al posto del pulsante c'è una riga che lo spiega.
+
 **Salvare e tornare al predefinito**:
 
 - **Salva** rende il testo valido per tutto il matrimonio: l'altro partner lo vede al prossimo caricamento, e la prossima email di quel tipo lo usa. Le email già partite non cambiano.
@@ -95,3 +97,4 @@ Anche l'email per recuperare il codice ha il logo e usa i testi che la coppia ha
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni"; la nota per chi gestisce l'app esce dalla pagina (resta nelle docs tecniche) |
 | 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes in cima alle email, nel colore del tema; con le immagini bloccate si legge il nome |
 | 2026-12-21 | FEAT-2026-020 | Testi delle email modificabili (quattro email, due fisse in sola anteprima); chi riceve le notifiche di sicurezza (codice temporaneo a chi lo riceve, cambio email al vecchio indirizzo); email di recupero con logo e testi della coppia; in produzione le email restano spente |
+| 2026-12-22 | FEAT-2026-023 | "Mandami una prova" nella scheda Anteprima |

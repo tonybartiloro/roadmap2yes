@@ -49,12 +49,12 @@ export function draftToStored(kind: EmailKind, draft: Draft): { texts: StoredTex
   return { texts: fields, invalid };
 }
 
-/** Pure: renders the sample email. `now` only places the sample dates. */
-export function renderPreview(
+/** Pure: composes the sample email. `now` only places the sample dates. */
+export function composeSample(
   kind: PreviewKind,
   draft: Draft | undefined,
   options: { now: Date; themeId?: string },
-): PreviewResult {
+): { subject: string; html: string; text: string; invalid: InvalidField[] } | null {
   const { recipient, partner, url } = PREVIEW_SAMPLE;
   const theme = options.themeId ? { themeId: options.themeId } : {};
   const editable = kind !== "temp_code" && kind !== "email_changed";
@@ -109,8 +109,18 @@ export function renderPreview(
       rendered = renderEmailChangedNotice({ recipientName: recipient, loginUrl: url, ...theme });
       break;
   }
-  if (!rendered) return { ok: false, reason: "error" };
-  return { ok: true, subject: rendered.subject, html: stripHrefs(rendered.html), invalid };
+  if (!rendered) return null;
+  return { subject: rendered.subject, html: stripHrefs(rendered.html), text: rendered.text, invalid };
+}
+
+export function renderPreview(
+  kind: PreviewKind,
+  draft: Draft | undefined,
+  options: { now: Date; themeId?: string },
+): PreviewResult {
+  const sample = composeSample(kind, draft, options);
+  if (!sample) return { ok: false, reason: "error" };
+  return { ok: true, subject: sample.subject, html: sample.html, invalid: sample.invalid };
 }
 
 /**

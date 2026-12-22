@@ -108,6 +108,8 @@ test("Testi delle email with the emails off: the page works in full and says the
   await subject.fill("{partner} vi aspetta, {nome}!");
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
   await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
+  await expect(page.getByText(PREVIEW_COPY.sendTestOff)).toBeVisible(); // no "Mandami una prova" yet
+  await expect(page.getByRole("button", { name: PREVIEW_COPY.sendTest })).toHaveCount(0);
   await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toHaveText(
     "Luca vi aspetta, Anna!",
   );
