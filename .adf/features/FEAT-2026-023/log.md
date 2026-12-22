@@ -9,3 +9,6 @@
 - Anteprima: stessa `GiftSection` degli invitati con `preview`; pulsanti `aria-disabled` e non di invio.
 - Prova: destinatario solo dalla sessione, serve `email_texts/write`, nessun link attivo, prefisso "[Prova]". Riapre Q5 di FEAT-2026-020. Nessun limite proprio: la usano solo i due partner.
 - Review code-1 (0 bloccanti, 3 should): corretti S1 e S2, S3 accettato con motivo. e2e completa 714 pass e 36 saltati prima dei ritocchi; dopo, rilanciati i file toccati.
+
+## F5 — 2026-12-22
+- Gate C: "per le migliorie vai pure con pr e merge a ci verde".
