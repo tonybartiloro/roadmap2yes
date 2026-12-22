@@ -32,6 +32,7 @@ test("the index lists every area and 'Esci'", async ({ page }) => {
     "Invito al partner",
     "Aspetto",
     "Promemoria email",
+    "Testi delle email",
     "Info",
   ]) {
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
@@ -55,12 +56,34 @@ test("Opzioni: no 'Esportazione' and the items come in the agreed order (FEAT-20
     main.getByRole("link", { name: /Invito al partner/ }),
     main.getByRole("link", { name: /Aspetto/ }),
     main.getByRole("link", { name: /Promemoria email/ }),
+    main.getByRole("link", { name: /Testi delle email/ }),
     main.getByRole("link", { name: /Info/ }),
     page.getByTestId("sign-out"),
   ];
   const tops: number[] = [];
   for (const item of order) tops.push((await item.boundingBox())!.y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
+});
+
+test("Testi delle email: from Opzioni, two groups and six emails, the editable four 'Predefinito' (FEAT-2026-020 AC1)", async ({
+  page,
+}) => {
+  const w = await seedWedding();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Testi delle email/ })
+    .click();
+  await expect(page).toHaveURL(/\/altro\/testi-email$/);
+  await expect(page.locator("h1")).toHaveText("Testi delle email");
+  const editable = page.getByRole("region", { name: "Le puoi riscrivere" });
+  const fixed = page.getByRole("region", { name: "Restano come sono" });
+  await expect(editable.getByRole("link")).toHaveCount(4);
+  await expect(fixed.getByRole("link")).toHaveCount(2);
+  await expect(editable.getByText("Predefinito")).toHaveCount(4);
+  await expect(fixed.getByRole("link", { name: /Codice temporaneo/ })).toBeVisible();
+  await expect(fixed.getByRole("link", { name: /Email di accesso cambiata/ })).toBeVisible();
 });
 
 test("/altro/esporta is gone: 404 when signed in, the login redirect when signed out (FEAT-2026-018 AC2)", async ({

@@ -59,6 +59,12 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/app/(app)/altro/account/actions.ts",
     "src/features/auth/guards.ts",
     "src/features/auth/post-login.ts",
+    // ADR-0009: only recovery.ts, not its neighbours in features/auth.
+    "src/features/auth/actions.ts",
+    "src/features/auth/recovery.test.ts",
+    "src/features/auth/recovery-helpers.ts",
+    "src/features/auth/limiter-keys.ts",
+    "src/features/auth/messages.ts",
     "src/features/settings/actions.ts",
     "src/features/accounts/other.ts",
     "src/lib/email/index.ts",
@@ -79,6 +85,8 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/features/jobs/nested/deeper.ts",
     "src/app/(public)/email/disattiva/actions.ts",
     "src/features/rsvp/public-rpc.ts",
+    // ADR-0009: the sixth scope is this one file.
+    "src/features/auth/recovery.ts",
   ];
 
   it.each([

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { readStoredTexts } from "@/features/email-texts/read";
 import { allPages, chunk } from "@/lib/supabase/all-pages";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { AuditEntry, DecisionEventEntry, DecisionEventKind } from "@/domain/news";
@@ -185,65 +186,75 @@ async function loadWeddingData(
 ): Promise<WeddingJobData> {
   const since = new Date(now.getTime() - AUDIT_DAYS * DAY_MS).toISOString();
 
-  const [taskRows, paymentRows, decisionRows, partnerRows, auditRows, eventRows, weddingRow] =
-    await Promise.all([
-      // Every list below is read page by page with a unique ORDER BY (`max_rows` truncates).
-      allPages((from, to) =>
-        client
-          .from("tasks")
-          .select("id, title, due_date, status, assignee, reminders_enabled, deleted_at")
-          .eq("wedding_id", weddingId)
-          .is("deleted_at", null)
-          .eq("status", "todo")
-          .not("due_date", "is", null)
-          .order("id")
-          .range(from, to),
-      ),
-      allPages((from, to) =>
-        client
-          .from("payments")
-          .select("id, item_id, amount_cents, due_date, paid, deleted_at")
-          .eq("wedding_id", weddingId)
-          .is("deleted_at", null)
-          .eq("paid", false)
-          .not("due_date", "is", null)
-          .order("id")
-          .range(from, to),
-      ),
+  const [
+    taskRows,
+    paymentRows,
+    decisionRows,
+    partnerRows,
+    auditRows,
+    eventRows,
+    weddingRow,
+    storedTexts,
+  ] = await Promise.all([
+    // Every list below is read page by page with a unique ORDER BY (`max_rows` truncates).
+    allPages((from, to) =>
       client
-        .from("decisions")
-        .select("status")
+        .from("tasks")
+        .select("id, title, due_date, status, assignee, reminders_enabled, deleted_at")
         .eq("wedding_id", weddingId)
-        .eq("key", "date")
-        .maybeSingle(),
+        .is("deleted_at", null)
+        .eq("status", "todo")
+        .not("due_date", "is", null)
+        .order("id")
+        .range(from, to),
+    ),
+    allPages((from, to) =>
       client
-        .from("wedding_partners")
-        .select("user_id, first_name, last_name, label")
-        .eq("wedding_id", weddingId),
-      allPages((from, to) =>
-        client
-          .from("audit_log")
-          .select("id, at, actor_id, table_name, op, old_data, new_data")
-          .eq("wedding_id", weddingId)
-          .in("table_name", [...AUDIT_TABLES])
-          .gte("at", since)
-          .order("at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to),
-      ),
-      allPages((from, to) =>
-        client
-          .from("decision_events")
-          .select("id, at, kind, actor_id, decision_id, option_id, payload")
-          .eq("wedding_id", weddingId)
-          .gte("at", since)
-          .order("at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to),
-      ),
-      // Theme of the wedding for the logo colours in the emails (read in parallel with the rest).
-      client.from("weddings").select("theme_id").eq("id", weddingId).maybeSingle(),
-    ]);
+        .from("payments")
+        .select("id, item_id, amount_cents, due_date, paid, deleted_at")
+        .eq("wedding_id", weddingId)
+        .is("deleted_at", null)
+        .eq("paid", false)
+        .not("due_date", "is", null)
+        .order("id")
+        .range(from, to),
+    ),
+    client
+      .from("decisions")
+      .select("status")
+      .eq("wedding_id", weddingId)
+      .eq("key", "date")
+      .maybeSingle(),
+    client
+      .from("wedding_partners")
+      .select("user_id, first_name, last_name, label")
+      .eq("wedding_id", weddingId),
+    allPages((from, to) =>
+      client
+        .from("audit_log")
+        .select("id, at, actor_id, table_name, op, old_data, new_data")
+        .eq("wedding_id", weddingId)
+        .in("table_name", [...AUDIT_TABLES])
+        .gte("at", since)
+        .order("at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    allPages((from, to) =>
+      client
+        .from("decision_events")
+        .select("id, at, kind, actor_id, decision_id, option_id, payload")
+        .eq("wedding_id", weddingId)
+        .gte("at", since)
+        .order("at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    // Theme of the wedding for the logo colours in the emails (read in parallel with the rest).
+    client.from("weddings").select("theme_id").eq("id", weddingId).maybeSingle(),
+    // Saved texts: never throws, a failed read gives the defaults and is not a job error.
+    readStoredTexts(client, weddingId, ["reminder", "digest"]),
+  ]);
 
   const tasks = taskRows.map((t): PlanTask => ({
     id: t.id,
@@ -313,6 +324,7 @@ async function loadWeddingData(
     tasks,
     payments,
     themeId,
+    texts: { reminder: storedTexts.reminder ?? null, digest: storedTexts.digest ?? null },
     dateDecided,
     dueChangedOn: dueChanges(audit),
     people,

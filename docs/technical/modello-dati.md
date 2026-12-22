@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventidue al 2026-12-20; l'elenco aggiornato è nella cartella stessa):
+Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ordine di data (ventitré al 2026-12-21; l'elenco aggiornato è nella cartella stessa):
 
 | File | Contenuto |
 |---|---|
@@ -20,6 +20,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261220100000_location_costs_also_party.sql` | Chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`) e sonda `location_cost_items_level()` (FEAT-2026-017, R-17) |
 | `20261220200000_drop_export_import.sql` | Tolte `import_guests`, `undo_guest_import` e `record_export` (FEAT-2026-018, R-18): eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 | `20261220300000_drop_export_import_columns.sql` | Tolte le colonne `import_batch_id` (`guests`, `guest_groups`) e `last_export_at` (`user_wedding_state`) con i loro indici; `touch_state` senza il ramo export (FEAT-2026-019): seconda eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
+| `20261221100000_email_texts_and_recovery.sql` | Testi delle email della coppia (`email_texts`, area `email_texts`), limitatore del recupero (`private.recovery_attempts`, `public.recovery_take`): solo additiva (FEAT-2026-020, R-16, ADR-0009) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -518,6 +519,42 @@ Colonna `bigint`, nullable, `check` tra 0 e 1e11 (BR1). `null` vuol dire campo v
 
 pgTAP `supabase/tests/operators.test.sql` (limite, `supplier_deleted`, nessuna riscrittura al ripristino, audit) e `supabase/tests/qa_operators_security.test.sql` (matrice ruolo × operazione, `execute` revocato a `public` e `anon`, altro matrimonio, numero intero e `null`). Anche `qa_catalog_matrix.test.sql` e `qa_cross_wedding.test.sql` toccano le tabelle nuove.
 
+## Testi delle email e recupero del codice (FEAT-2026-020)
+
+Migrazione **additiva** `20261221100000_email_texts_and_recovery.sql`: due tabelle, una funzione pubblica per `service_role`, tre funzioni private, un'area di permesso. Nessuna colonna esistente cambia.
+
+### `email_texts` (tabella)
+
+Una riga per matrimonio ed email modificata. Un campo `null` vuol dire "testo predefinito": il predefinito sta nel codice (`src/domain/email-texts`), mai nel database.
+
+| Colonna | Regola |
+|---|---|
+| `id`, `wedding_id` | Chiave e matrimonio. Unico `(wedding_id, kind)` |
+| `kind` | `invite`, `reminder`, `digest` o `recovery`. Immutabile (`guard_row('kind')`) |
+| `subject`, `greeting`, `body` | Testo o `null`. Oggetto e Saluto su una riga; Testo fino a 1000 caratteri |
+| `version`, colonne di audit | `version` cresce a ogni update (`bump_version`) |
+
+- **Permessi**: area `email_texts`, `read` e `write` solo per `partner`. RLS con `has_permission` in lettura e scrittura.
+- **Grant**: `select`; `insert (wedding_id, kind, subject, greeting, body)`; `update (subject, greeting, body)`. **Nessun `DELETE`**: il ripristino svuota i campi.
+- **`email_texts_0_check`** (`BEFORE INSERT OR UPDATE`, `SECURITY DEFINER`): prima controlla `has_permission(…, 'email_texts', 'write')` (`42501`), poi normalizza e valida ogni campo con le regole B10 (le stesse del TypeScript). Errore `P0001 invalid_text`, dettaglio `{campo}:{motivo}`. Vale per ogni scrittura, anche diretta. Il nome inizia con `0` perché Postgres esegue i trigger BEFORE in ordine di nome.
+  - **Attenzione**: il trigger rifiuta ogni scrittura senza un partner collegato, anche quella del proprietario o di `service_role`. Una migrazione futura di proprietario su `email_texts` deve disattivarlo e riattivarlo **nella stessa transazione** (regola nel [runbook](ambienti-e-rilascio.md#migrazioni)).
+- **Audit**: `email_texts_audit` registra chi, quando e quale email; mai `subject`, `greeting` o `body` (B6).
+- Altri trigger: `email_texts_set_audit_cols` (insert), `email_texts_bump_version` e `email_texts_guard` (update).
+
+### `private.recovery_attempts` (tabella)
+
+Una riga per ogni richiesta di recupero **accettata**: `email_key`, `ip_key` (nullo se l'IP non c'è), `at`. Chiavi HMAC-SHA256 di 32 byte fatte dal server; in chiaro non c'è né l'indirizzo né l'IP. RLS attiva, nessun grant.
+
+**Conservazione**: ogni chiamata di `recovery_take`, accettata o rifiutata, cancella per prima le righe più vecchie di 24 ore (`for update skip locked`). Quindi le righe restano fino alla chiamata successiva. Non c'è nessuna pulizia periodica.
+
+### `public.recovery_take(p_email_key bytea, p_ip_key bytea default null) → jsonb { allowed }`
+
+- Solo `service_role`. `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`.
+- Lock consultivi di transazione: prima la chiave dell'indirizzo, poi quella della rete, sempre in questo ordine (niente deadlock). Il tempo è `clock_timestamp()`, preso dopo i lock.
+- Accetta se: meno di 5 richieste per indirizzo in 15 minuti, meno di 10 in 24 ore, e (se c'è l'IP) meno di 20 per rete in 15 minuti. Finestre mobili.
+- Un rifiuto **non scrive nulla**, quindi non allunga il blocco. Un'accettazione scrive una riga.
+- Errore `P0001 invalid_key` se una chiave non è di 32 byte o l'indirizzo manca. Indipendente dai limitatori di login e RSVP.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -541,9 +578,10 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
+| `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
-Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, e le funzioni `job_*`.
+Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_wedding`, `complete_onboarding`, `accept_pending_invitation`, `create_invitation`, `rotate_invitation`, `revoke_invitation`, `upsert_partner_b`, `update_partner_email`, `sync_my_email`, `authorize_account_op`, `choose_option`, `reopen_decision`, `set_reference_scenario`, `insert_template_tasks`, `record_seen`, `dismiss_welcome`, `last_heartbeat`, `location_estimate_counts`. Solo con la chiave segreta: `record_heartbeat`, `login_gate`, `login_record`, `auth_user_id_by_email` (solo bootstrap), `invitation_by_token`, `recovery_take` (FEAT-2026-020), e le funzioni `job_*`.
 
 ## Regole non negoziabili
 
@@ -570,3 +608,4 @@ Le funzioni eseguibili da `authenticated` includono, tra le altre: `create_weddi
 | 2026-12-20 | FEAT-2026-017 | Migrazione `20261220100000_location_costs_also_party`: chiave `alsoParty` nei costi "a persona", guardia di livello 3 (`cost_items_outdated`), `cost_items_writer = 3`, funzione `location_cost_items_level()`; additiva |
 | 2026-12-20 | FEAT-2026-018 | Migrazione `20261220200000_drop_export_import`: tolte `import_guests`, `undo_guest_import` e `record_export` (eccezione una tantum alla regola additiva); colonne `guests.import_batch_id` e `user_wedding_state.last_export_at` restano, non più scritte; `touch_state` non riceve più l'export |
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
+| 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |

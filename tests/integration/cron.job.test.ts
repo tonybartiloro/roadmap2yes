@@ -6,6 +6,7 @@ import { APPROVED_THEME_IDS } from "@/themes/approved";
 import { runDailyJob } from "@/features/jobs/run-daily-job";
 import { createSupabaseJobDb } from "@/features/jobs/supabase-job-db";
 import type { JobDb } from "@/features/jobs/types";
+import { sql } from "../acceptance/support/sql";
 import {
   addPartnerB,
   createUser,
@@ -518,4 +519,112 @@ describe("daily job: Monday digest (AC51, D41)", () => {
     await job(monday.now, sender, scopedDb([w.weddingId]));
     expect(sender.attempts).toHaveLength(0);
   });
+});
+
+describe("daily job: the wedding's saved texts (AC3, AC11, AC14)", () => {
+  const unique = () => `Marker${Math.random().toString(36).slice(2, 10)}`;
+  const loggedErrors = () => vi.mocked(console.error).mock.calls.flat().join("\n");
+  const digestOf = (sender: CaptureSender) =>
+    sender.sent.find((m) => m.idempotencyKey?.startsWith("digest:"));
+  const reminderOf = (sender: CaptureSender) =>
+    sender.sent.find((m) => m.idempotencyKey?.startsWith("reminder:"));
+
+  /** A Monday with one overdue task (digest) and one due soon (reminder). */
+  async function mondayWedding(w: TestWedding) {
+    const monday = freshDay([1]);
+    await addTask(w.weddingId, "In ritardo", addDays(monday.today, -5));
+    await addTask(w.weddingId, "In arrivo", addDays(monday.today, 3));
+    return monday;
+  }
+
+  /** The job over a service client whose `email_texts` read fails, or throws. */
+  function brokenTextsDb(weddingId: string, mode: "error" | "throws"): JobDb {
+    const client = new Proxy(service, {
+      get(target, prop) {
+        if (prop === "from") {
+          return (table: string) => {
+            if (table !== "email_texts") return target.from(table as "tasks");
+            const chain: Record<string, unknown> = {};
+            chain["select"] = () => chain;
+            chain["eq"] = () => chain;
+            chain["in"] = () =>
+              mode === "throws"
+                ? Promise.reject(new Error("down"))
+                : Promise.resolve({ data: null, error: { code: "PGRST205", message: "none" } });
+            return chain;
+          };
+        }
+        const value = Reflect.get(target, prop, target) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const base = createSupabaseJobDb(client);
+    return {
+      ...base,
+      recipients: async () => (await base.recipients()).filter((r) => r.weddingId === weddingId),
+    };
+  }
+
+  it("reminder and digest use the saved texts", async () => {
+    const w = await createWedding();
+    const marker = unique();
+    for (const row of [
+      { kind: "reminder", greeting: `Ehi {nome} ${marker}`, body: `Corpo promemoria ${marker}` },
+      { kind: "digest", subject: `Oggetto ${marker}`, body: `Corpo riepilogo ${marker}` },
+    ]) {
+      const saved = await w.founderClient
+        .from("email_texts")
+        .insert({ wedding_id: w.weddingId, ...row });
+      expect(saved.error).toBeNull();
+    }
+    const monday = await mondayWedding(w);
+    const sender = new CaptureSender();
+    const summary = await job(monday.now, sender, scopedDb([w.weddingId]));
+    expect(summary).toMatchObject({ ok: true, errors: 0 });
+    expect(reminderOf(sender)?.html).toContain(`Corpo promemoria ${marker}`);
+    expect(reminderOf(sender)?.html).toContain(marker);
+    expect(digestOf(sender)?.subject).toBe(`Oggetto ${marker}`);
+    expect(digestOf(sender)?.html).toContain(`Corpo riepilogo ${marker}`);
+  });
+
+  it("an invalid stored field gives the default, counts no error and never reaches the logs", async () => {
+    const w = await createWedding();
+    const sentinel = unique();
+    vi.mocked(console.error).mockClear();
+    sql(
+      `begin; alter table public.email_texts disable trigger email_texts_0_check; ` +
+        `insert into public.email_texts (wedding_id, kind, subject, body) values ` +
+        `('${w.weddingId}', 'digest', '${sentinel}${"x".repeat(120)}', 'Corpo valido'), ` +
+        `('${w.weddingId}', 'reminder', null, '${sentinel}{ignoto}'); ` +
+        `alter table public.email_texts enable trigger email_texts_0_check; commit;`,
+    );
+    const monday = await mondayWedding(w);
+    const sender = new CaptureSender();
+    const summary = await job(monday.now, sender, scopedDb([w.weddingId]));
+    expect(summary).toMatchObject({ ok: true, errors: 0 });
+    expect(summary.reminders.failed + summary.digests.failed).toBe(0);
+    expect(digestOf(sender)?.subject).toBe("Il tuo riepilogo della settimana");
+    expect(digestOf(sender)?.html).toContain("Corpo valido");
+    expect(reminderOf(sender)?.html).toContain("Ecco cosa scade.");
+    expect(reminderOf(sender)?.html).not.toContain(sentinel);
+    // Positive control: the log is seen, and it carries codes only.
+    expect(loggedErrors()).toContain("[email-texts] invalid:digest.subject:too_long");
+    expect(loggedErrors()).toContain("[email-texts] invalid:reminder.body:unknown_placeholder");
+    expect(loggedErrors()).not.toContain(sentinel);
+  });
+
+  it.each(["error", "throws"] as const)(
+    "a read that fails (%s) sends the defaults and is not a job error",
+    async (mode) => {
+      const w = await createWedding();
+      const monday = await mondayWedding(w);
+      const sender = new CaptureSender();
+      const summary = await job(monday.now, sender, brokenTextsDb(w.weddingId, mode));
+      expect(summary).toMatchObject({ ok: true, errors: 0 });
+      expect(summary.reminders).toMatchObject({ sent: 1, failed: 0 });
+      expect(summary.digests).toMatchObject({ sent: 1, failed: 0 });
+      expect(digestOf(sender)?.subject).toBe("Il tuo riepilogo della settimana");
+      expect(reminderOf(sender)?.html).toContain("Ecco cosa scade.");
+    },
+  );
 });

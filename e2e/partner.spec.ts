@@ -16,6 +16,7 @@
  * Pending-B accounts are NEVER signed in before the revoke / email-change steps (a real sign-in
  * makes them non-reusable).
  */
+import { existsSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { LOGIN_TEXTS, loginAs, openLogin, signOut, submitLogin } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -427,11 +428,27 @@ test.describe("forgot the code, with emails on (AC57, D52)", () => {
       "Se questo indirizzo può entrare",
     );
 
-    const mail = await waitForMessage(b0.user.email, { baseUrl: CLI_MAILPIT_URL });
+    // The app composes and sends it (ADR-0009), after the answer: 20 s. This proves delivery only;
+    // the order (answer first) is proved by the unit test of the action.
+    const mail = await waitForMessage(b0.user.email, { timeoutMs: 20_000 });
     const link = extractLinks(mail).find((l) => l.includes("token_hash"));
-    expect(link, "recovery link in the Supabase Auth mail").toBeTruthy();
+    expect(link, "recovery link in the app mail").toBeTruthy();
     const url = new URL(link!);
     const target = `/auth/conferma${url.search}`;
+    expect(url.pathname).toBe("/auth/conferma");
+    expect(mail.HTML).toContain("/brand/email/logo-");
+    // Supabase Auth sent nothing (same query on the other catcher; the app one just found it).
+    expect(await listMessagesTo(b0.user.email, { baseUrl: CLI_MAILPIT_URL })).toHaveLength(0);
+    // The server output carries no address, token_hash or link (when Playwright started the server).
+    const serverLog = process.env["E2E_SERVER_LOG"];
+    if (serverLog && existsSync(serverLog)) {
+      const read = () => readFileSync(serverLog, "utf8");
+      await expect.poll(() => read().length).toBeGreaterThan(0); // the capture works
+      const output = read();
+      expect(output).not.toContain(b0.user.email);
+      expect(output).not.toContain("token_hash");
+      expect(output).not.toContain(url.searchParams.get("token_hash")!);
+    }
 
     const b = await newSession(browser, testInfo);
     await b.page.goto(target);

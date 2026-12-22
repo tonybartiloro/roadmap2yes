@@ -201,6 +201,30 @@ describe("ConflictDialog", () => {
     expect(table.textContent).not.toContain("version");
   });
 
+  it("the title names what changed through the optional subject prop", () => {
+    setup({ subject: "questo testo" });
+    expect(screen.getByText("Jolanda ha modificato questo testo 2 minuti fa")).toBeTruthy();
+  });
+
+  it("stacked layout: one section per field, no table, long text kept as written", async () => {
+    const user = userEvent.setup();
+    const long = `${"a".repeat(300)}\nsecond line`;
+    setup({
+      layout: "stacked",
+      labels: { body: "Testo" },
+      mine: { body: long },
+      theirs: { body: "Altro testo" },
+    });
+    await user.click(screen.getByRole("button", { name: "Vedi cosa è cambiato" }));
+    expect(screen.queryByRole("table")).toBeNull();
+    const section = screen.getByRole("region", { name: "Testo" });
+    expect(section.textContent).toContain("Tu");
+    expect(section.textContent).toContain("Jolanda");
+    expect(section.textContent).toContain("Altro testo");
+    expect(section.textContent).toContain("second line");
+    expect(section.querySelector("p.whitespace-pre-line.break-words")).toBeTruthy();
+  });
+
   it("Salva comunque and Annulla call their handlers; Escape means Annulla", async () => {
     const user = userEvent.setup();
     const { onForceSave, onCancel } = setup();
@@ -301,7 +325,9 @@ describe("AppNav", () => {
       const last = links[6]!;
       expect(last.textContent).toBe(OPTIONS_SECTION_LABEL);
       expect(last.getAttribute("aria-current")).toBe("page");
-      expect(screen.getByRole("link", { name: "Percorso" }).getAttribute("aria-current")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Percorso" }).getAttribute("aria-current"),
+      ).toBeNull();
     } finally {
       mockPathname = "/percorso/oggi";
     }

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Info,
   KeyRound,
+  Mail,
   MailPlus,
   Palette,
   SlidersHorizontal,
@@ -15,6 +16,7 @@ import {
 import { HelpLink } from "@/components/HelpLink";
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
 import { SignOutButton } from "@/features/auth/SignOutButton";
+import { LIST_COPY } from "@/features/email-texts/copy";
 
 export const metadata: Metadata = { title: OPTIONS_SECTION_LABEL };
 
@@ -61,6 +63,12 @@ const LINKS: ReadonlyArray<{
     icon: Bell,
   },
   {
+    href: "/altro/testi-email",
+    label: LIST_COPY.menuTitle,
+    description: LIST_COPY.menuDescription,
+    icon: Mail,
+  },
+  {
     href: "/altro/info",
     label: "Info",
     description: "Versione e stato del servizio.",
@@ -83,7 +91,9 @@ export default function AltroPage() {
         <BookOpen aria-hidden className="text-primary size-6 shrink-0" />
         <span className="flex flex-1 flex-col">
           <span className="font-semibold">Guida</span>
-          <span className="text-muted-foreground text-sm">Come si usa roadmap2yes, passo passo</span>
+          <span className="text-muted-foreground text-sm">
+            Come si usa roadmap2yes, passo passo
+          </span>
         </span>
         <ChevronRight aria-hidden className="text-muted-foreground size-5 shrink-0" />
       </Link>

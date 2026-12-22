@@ -2,6 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { validateAccessCode } from "@/lib/access-code";
 import { readSiteUrl } from "@/lib/app-config";
 import { displayName } from "@/lib/display-name";
@@ -14,12 +15,7 @@ import { changeOwnCode, changeOwnEmail } from "@/features/accounts/admin-ops";
 import { ensureBootstrapUser, isBootstrapEmail } from "./bootstrap";
 import type { FormState } from "./form-state";
 import { clientIp } from "./limiter-keys";
-import {
-  limitedPasswordLogin,
-  createThrowawayClient,
-  verifyCurrentCode,
-  type LoginOutcome,
-} from "./login";
+import { limitedPasswordLogin, verifyCurrentCode, type LoginOutcome } from "./login";
 import {
   EMAILS_DIFFER,
   EMAIL_NOT_USABLE,
@@ -34,6 +30,7 @@ import {
   tooManyAttempts,
 } from "./messages";
 import { HOME_PATH, resolvePostLogin, type PostLoginUser } from "./post-login";
+import { sendRecovery } from "./recovery";
 import {
   changeCodeSchema,
   changeEmailSchema,
@@ -120,21 +117,26 @@ export async function signOutAction(): Promise<void> {
 
 // ---------------------------------------------------------------------------------- recovery
 
-/** "Hai dimenticato il codice?" (only with emails on). Always the same answer: no enumeration. */
+/**
+ * "Hai dimenticato il codice?" (only with emails on). Always the same answer: no enumeration, and
+ * the answer never waits for the limits, the lookup or the send (ADR-0009): they run in `after()`.
+ */
 export async function requestRecoveryAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   if (!emailEnabled()) return error(GENERIC_FAILURE);
+  const answer: FormState = { status: "success", message: RECOVERY_SENT };
   const parsed = recoveryRequestSchema.safeParse(formFields(formData));
-  if (!parsed.success) return { status: "success", message: RECOVERY_SENT };
+  if (!parsed.success) return answer;
   try {
-    // Throwaway client: this request must never create or touch a session cookie.
-    await createThrowawayClient().auth.resetPasswordForEmail(parsed.data.email);
+    const ip = clientIp(await headers());
+    const { email } = parsed.data;
+    after(() => sendRecovery({ email, ip }));
   } catch {
-    // Same answer whatever happens.
+    // Same answer whatever happens (headers unreadable, `after` unavailable).
   }
-  return { status: "success", message: RECOVERY_SENT };
+  return answer;
 }
 
 /**

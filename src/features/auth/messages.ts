@@ -18,5 +18,5 @@ export const SAME_EMAIL = "Questa è già la tua email di accesso.";
 export const EMAILS_DIFFER = "Le due email non coincidono.";
 export const SESSION_EXPIRED = "La sessione è scaduta. Entra di nuovo.";
 export const RECOVERY_SENT =
-  "Se questo indirizzo può entrare, ti abbiamo mandato un link per scegliere un nuovo codice.";
+  "Se questo indirizzo può entrare, ti scriviamo a breve un link per scegliere un nuovo codice. Può metterci qualche minuto: guarda anche tra la posta indesiderata.";
 export const RECOVERY_LINK_INVALID = "Il link è scaduto o è già stato usato. Chiedine uno nuovo.";

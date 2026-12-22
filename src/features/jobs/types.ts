@@ -1,3 +1,4 @@
+import type { StoredTexts } from "@/domain/email-texts";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { AuditEntry, DecisionEventEntry, NewsPerson } from "@/domain/news";
 import type { PlanPayment, PlanRecipient, PlanTask } from "@/domain/reminders";
@@ -48,6 +49,8 @@ export interface WeddingJobData {
   readonly payments: readonly PlanPayment[];
   /** The wedding's theme id (logo colours in the emails); absent when unreadable. */
   readonly themeId?: string;
+  /** The couple's saved reminder and digest texts; absent or `null` entries mean the defaults. */
+  readonly texts?: { readonly reminder?: StoredTexts | null; readonly digest?: StoredTexts | null };
   /** The "date" decision is taken: reference dates are definitive, otherwise "data provvisoria". */
   readonly dateDecided: boolean;
   /** Rome date of the last due-date change per task (D38). */

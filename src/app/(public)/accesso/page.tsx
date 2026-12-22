@@ -10,6 +10,16 @@ export const metadata: Metadata = {
 };
 
 /**
+ * The recovery action (`requestRecoveryAction`) hosts here and runs its limits, lookup and send in
+ * `after()` (ADR-0009), which lives as long as the function: its own limit is 20 s. A server action
+ * takes the `maxDuration` of the page that uses it (Next docs, `maxDuration.md`: "set the maxDuration
+ * at the page level to change the default timeout of all Server Actions used on the page"), so it is
+ * set here, as in the cron route. 60 s is the same value the cron route already uses and the highest
+ * a non-Fluid Hobby function may have (Vercel limits: not in the Next docs, confirm in the runbook).
+ */
+export const maxDuration = 60;
+
+/**
  * Login (design §3.1, AC54): email + access code, works without any email provider. Whether emails
  * are on is read per request (runtime configuration), so "Hai dimenticato il codice?" is right.
  */

@@ -9,6 +9,8 @@ import {
   updatePendingPartnerEmail,
   type AccountOpError,
 } from "@/features/accounts/admin-ops";
+import type { StoredTexts } from "@/domain/email-texts";
+import { readStoredTexts, type TextsClient } from "@/features/email-texts/read";
 import { validateAccessCode } from "@/lib/access-code";
 import { displayName } from "@/lib/display-name";
 import type { EmailSender } from "@/lib/email";
@@ -64,6 +66,7 @@ const fail = (error: AccountOpError): ServiceFailure => ({
 });
 
 type PartnerRow = {
+  wedding_id?: string;
   slot: string;
   email: string;
   first_name: string | null;
@@ -75,7 +78,7 @@ type PartnerRow = {
 async function readPartners(db: SupabaseClient): Promise<PartnerRow[]> {
   const { data } = await db
     .from("wedding_partners")
-    .select("slot,email,first_name,last_name,label,user_id");
+    .select("wedding_id,slot,email,first_name,last_name,label,user_id");
   return (data as PartnerRow[] | null) ?? [];
 }
 
@@ -149,11 +152,18 @@ export type EmailInviteResult =
 
 async function inviterAndInvitee(
   db: SupabaseClient,
-): Promise<{ inviter: string; invitee: string | null }> {
+): Promise<{ inviter: string; invitee: string | null; texts: StoredTexts | null }> {
   const rows = await readPartners(db);
   const a = rows.find((row) => row.slot === "A");
   const b = rows.find((row) => row.slot === "B");
+  // Saved texts of this wedding (never throws: a failed read means the defaults).
+  const stored = await readStoredTexts(
+    db as TextsClient,
+    rows.find((row) => row.wedding_id)?.wedding_id ?? null,
+    ["invite"],
+  );
   return {
+    texts: stored.invite ?? null,
     inviter: displayName(a ? { firstName: a.first_name, label: a.label } : null, "Il tuo partner"),
     invitee: b ? displayName({ firstName: b.first_name, label: b.label }, "") || null : null,
   };
@@ -167,8 +177,9 @@ async function deliverInvite(
   expiresAt: string | null,
 ): Promise<"sent" | "not_sent"> {
   try {
-    const { inviter, invitee } = await inviterAndInvitee(db);
+    const { inviter, invitee, texts } = await inviterAndInvitee(db);
     const rendered = renderInviteEmail({
+      texts,
       inviteeName: invitee,
       inviterName: inviter,
       url: inviteUrl(deps.siteUrl, token),

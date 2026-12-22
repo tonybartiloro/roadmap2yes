@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql as sqlRun } from "../acceptance/support/sql";
 import {
   consumeInviteToken,
   inviteGate,
@@ -559,4 +560,100 @@ describe("IP gate of the invite POST (code-16 REV-3)", () => {
     }
     expect(await inviteGate(address)).toBe("open"); // the 3 earlier failures were cleared
   });
+});
+
+describe("the invite uses the wedding's saved texts (AC3, AC11, AC14)", () => {
+  const unique = () => `Marker${Math.random().toString(36).slice(2, 10)}`;
+
+  /** Writes one row with the check trigger OFF (and back ON) in ONE transaction: an invalid stored text. */
+  const storeInvalid = (weddingId: string, kind: string, fields: Record<string, string>) => {
+    const cols = Object.keys(fields);
+    const values = cols.map((c) => `'${fields[c]}'`);
+    sqlRun(
+      `begin; alter table public.email_texts disable trigger email_texts_0_check; ` +
+        `insert into public.email_texts (wedding_id, kind, ${cols.join(", ")}) ` +
+        `values ('${weddingId}', '${kind}', ${values.join(", ")}); ` +
+        `alter table public.email_texts enable trigger email_texts_0_check; commit;`,
+    );
+  };
+  const loggedErrors = () => vi.mocked(console.error).mock.calls.flat().join("\n");
+  beforeAll(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("a saved text is used for subject, greeting and body", async () => {
+    const w = await createWedding();
+    const marker = unique();
+    const saved = await w.founderClient.from("email_texts").insert({
+      wedding_id: w.weddingId,
+      kind: "invite",
+      subject: `${marker} da {partner}`,
+      greeting: `Ehi {nome} ${marker}`,
+      body: `Corpo ${marker}`,
+    });
+    expect(saved.error).toBeNull();
+    const mail = capture();
+    const result = await inviteByEmail(asDb(w.founderClient), depsWith(mail.sender), {
+      email: uniqueEmail("testo"),
+      firstName: "Giulia",
+    });
+    expect(result).toMatchObject({ ok: true, delivery: "sent" });
+    expect(mail.sent[0]?.subject).toContain(marker);
+    expect(mail.sent[0]?.subject).toContain(" da ");
+    expect(mail.sent[0]?.html).toContain(`Ehi Giulia ${marker}`);
+    expect(mail.sent[0]?.html).toContain(`Corpo ${marker}`);
+  });
+
+  it("an invalid stored field gives the default for that field only, and the text never reaches the logs", async () => {
+    const w = await createWedding();
+    const sentinel = unique();
+    vi.mocked(console.error).mockClear();
+    storeInvalid(w.weddingId, "invite", {
+      subject: `${sentinel}${"x".repeat(120)}`,
+      body: "Corpo valido salvato",
+    });
+    const mail = capture();
+    const result = await inviteByEmail(asDb(w.founderClient), depsWith(mail.sender), {
+      email: uniqueEmail("invalido"),
+    });
+    expect(result).toMatchObject({ ok: true, delivery: "sent" });
+    expect(mail.sent[0]?.subject).toContain("ti ha invitato su roadmap2yes");
+    expect(mail.sent[0]?.subject).not.toContain(sentinel);
+    expect(mail.sent[0]?.html).toContain("Corpo valido salvato");
+    // Positive control: the log is seen, and it carries the code only.
+    expect(loggedErrors()).toContain("[email-texts] invalid:invite.subject:too_long");
+    expect(loggedErrors()).not.toContain(sentinel);
+  });
+
+  it.each(["error", "throws"] as const)(
+    "a read that fails (%s) still sends the default email",
+    async (mode) => {
+      const w = await createWedding();
+      const real = asDb(w.founderClient);
+      const broken = {
+        rpc: real.rpc.bind(real),
+        from: (table: string) => {
+          if (table !== "email_texts") return real.from(table);
+          const chain: Record<string, unknown> = {};
+          chain["select"] = () => chain;
+          chain["eq"] = () => chain;
+          chain["in"] = () =>
+            mode === "throws"
+              ? Promise.reject(new Error("down"))
+              : Promise.resolve({ data: null, error: { code: "PGRST205", message: "no table" } });
+          return chain;
+        },
+      } as unknown as SupabaseClient;
+      const mail = capture();
+      const result = await inviteByEmail(broken, depsWith(mail.sender), {
+        email: uniqueEmail("lettura"),
+      });
+      expect(result).toMatchObject({ ok: true, delivery: "sent" });
+      expect(mail.sent[0]?.subject).toContain("ti ha invitato su roadmap2yes");
+      expect(mail.sent[0]?.html).toContain("ha iniziato a organizzare il vostro matrimonio");
+    },
+  );
 });

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { normalizeEmail } from "@/lib/app-config";
+import { ipBucket } from "@/features/rsvp/limiter";
 
 /**
  * Keys of the login limiter (plan §4.3): the DB only ever sees keyed digests (HMAC-SHA256 with a
@@ -42,6 +43,23 @@ export function clientIp(headers: HeaderReader): string | null {
     ?.trim();
   const candidate = forwarded || headers.get("x-real-ip")?.trim();
   return candidate && IP_SHAPE.test(candidate) ? candidate.toLowerCase() : null;
+}
+
+/**
+ * Keys of the recovery limiter (ADR-0009): own prefix, so they never collide with login or RSVP
+ * keys. The IP is reduced with `ipBucket` (an IPv6 rotates freely inside its /64).
+ */
+function recoveryKey(secret: string, kind: KeyKind, value: string): string {
+  const digest = createHmac("sha256", secret).update(`r2y-recovery:${kind}:${value}`).digest("hex");
+  return `\\x${digest}`;
+}
+
+export function recoveryEmailKey(secret: string, email: string): string {
+  return recoveryKey(secret, "email", normalizeEmail(email));
+}
+
+export function recoveryIpKey(secret: string, ip: string | null): string | null {
+  return ip === null ? null : recoveryKey(secret, "ip", ipBucket(ip));
 }
 
 export function ipLimiterKey(secret: string, ip: string | null): string | null {

@@ -512,6 +512,50 @@ describe("runDailyJob: Monday digest (AC51, D41)", () => {
   });
 });
 
+describe("runDailyJob: saved texts (AC3, AC11)", () => {
+  const stored = (extra: { subject?: string; greeting?: string; body?: string }) => ({
+    subject: null,
+    greeting: null,
+    body: null,
+    ...extra,
+  });
+
+  it("reminder and digest use the saved texts of the wedding", async () => {
+    const db = new FakeDb([recipient("A")], {
+      tasks: [task("late", "2027-03-01"), ...dueSoon],
+      texts: {
+        reminder: stored({ greeting: "Salve {nome} dal promemoria", body: "Testo promemoria" }),
+        digest: stored({ subject: "Oggetto riepilogo {nome}", body: "Testo riepilogo" }),
+      },
+    });
+    const sender = new FakeSender();
+    const summary = await run(db, sender, at(MON));
+    expect(summary).toMatchObject({ ok: true, errors: 0 });
+    const reminder = sender.sent.find((m) => m.idempotencyKey?.startsWith("reminder:"))!;
+    const digest = sender.sent.find((m) => m.idempotencyKey?.startsWith("digest:"))!;
+    expect(reminder.html).toContain("Salve Anna dal promemoria");
+    expect(reminder.html).toContain("Testo promemoria");
+    expect(digest.subject).toBe("Oggetto riepilogo Anna");
+    expect(digest.html).toContain("Testo riepilogo");
+  });
+
+  it("missing or all-null texts give the defaults, with the same counters", async () => {
+    const plain = new FakeDb([recipient("A")], { tasks: [task("late", "2027-03-01"), ...dueSoon] });
+    const nulls = new FakeDb([recipient("A")], {
+      tasks: [task("late", "2027-03-01"), ...dueSoon],
+      texts: { reminder: stored({}), digest: null },
+    });
+    const a = new FakeSender();
+    const b = new FakeSender();
+    const sumA = await run(plain, a, at(MON));
+    const sumB = await run(nulls, b, at(MON));
+    expect(sumB).toMatchObject({ ok: true, errors: 0 });
+    expect(sumB.reminders).toEqual(sumA.reminders);
+    expect(sumB.digests).toEqual(sumA.digests);
+    expect(b.sent.map((m) => [m.subject, m.html])).toEqual(a.sent.map((m) => [m.subject, m.html]));
+  });
+});
+
 describe("runDailyJob: heartbeat", () => {
   it("is recorded even when the timeline sync fails, and the failure is rethrown", async () => {
     const db = new FakeDb([recipient("A")]);

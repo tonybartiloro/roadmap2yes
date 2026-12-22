@@ -1,6 +1,6 @@
 # Opzioni
 
-Opzioni (l'icona a ingranaggio) raccoglie la Guida, profili, impostazioni, account, aspetto e promemoria.
+Opzioni (l'icona a ingranaggio) raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria e testi delle email.
 
 Ogni sezione dell'app ha in alto il link **Aiuto**: apre la pagina della Guida di quella sezione. Nelle pagine di Opzioni il link c'è solo dove esiste una pagina della Guida dedicata.
 
@@ -36,6 +36,17 @@ Il tema (uno dei 12) e il modo chiaro, scuro o di sistema. Vedi [Temi e aspetto]
 
 Gli interruttori per le email di promemoria e per il riepilogo del lunedì. Con le email spente la pagina spiega perché gli interruttori non ci sono. Vedi [Promemoria email](promemoria-email.md).
 
+## Testi delle email
+
+Sotto **Promemoria** c'è **Testi delle email**: qui riscrivi le email che manda l'app. La pagina ha due gruppi:
+
+- **Le puoi riscrivere**: Invito al partner, Promemoria, Riepilogo del lunedì, Recupero del codice.
+- **Restano come sono**: Codice temporaneo ed Email di accesso cambiata. Si leggono soltanto, in anteprima.
+
+Ogni email dice quando parte e il suo stato: **Predefinito**, oppure "Modificato da te" o "Modificato da {partner}", con la data.
+
+Aprendo un'email trovi le schede **Testo** (i tre campi da cambiare) e **Anteprima**. Il pulsante **Salva** salva; **Aggiorna anteprima** rifà l'anteprima con quello che hai scritto. Per tornare al testo di partenza c'è **Torna al testo predefinito**, con **Annulla** per 10 secondi. Limiti, segnaposto e conflitti sono spiegati in [Promemoria email](promemoria-email.md#testi-delle-email).
+
 ## Info
 
 La versione dell'app e quando il servizio ha controllato l'ultima volta che tutto funziona ("Ultimo controllo del servizio: oggi alle 06:12"). Serve a capire se qualcosa si è fermato.
@@ -53,3 +64,4 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista |
 | 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi |
 | 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app |
+| 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla |

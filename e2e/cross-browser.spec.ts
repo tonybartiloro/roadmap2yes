@@ -9,6 +9,7 @@
  *              cover the last content (safe-area padding), `100dvh`-based shell
  * Real Safari / iOS stays a manual check (reviews/qa-a11y-checklist.md).
  */
+import { FORM_COPY, PREVIEW_COPY } from "@/features/email-texts/copy";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -448,4 +449,53 @@ test("Location costs: a total beyond 2^53 is exact, the sheet and the live total
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(0);
+});
+
+/**
+ * FEAT-2026-020 (AC4, B11) on the engine of an iPhone: the preview is an `<iframe srcdoc sandbox="allow-same-origin">`
+ * whose height follows the email (ResizeObserver). WebKit decides whether the srcdoc loads under the sandbox, whether
+ * the frame can be measured, and whether the draft (not saved) is what is shown. Nothing is written.
+ */
+test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized to its content, no link, no sideways scroll", async ({
+  page,
+}) => {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/altro/testi-email/invito");
+  // the tab click below does nothing before React has taken over: wait for that, not for a delay
+  await page.waitForFunction(() => {
+    const field = document.querySelector("input");
+    return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+  });
+  await page.getByRole("textbox", { name: "Oggetto", exact: true }).fill("{partner} vi aspetta, {nome}!");
+  await page.getByRole("textbox", { name: "Testo", exact: true }).fill("Prima riga.\nSeconda riga <b>no</b>.");
+  await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
+  await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
+
+  const iframe = page.locator('iframe[title^="Anteprima"]');
+  await expect(iframe).toHaveAttribute("sandbox", "allow-same-origin");
+  const frame = page.frameLocator('iframe[title^="Anteprima"]');
+  await expect(frame.locator("h1")).toHaveText("Luca vi aspetta, Anna!");
+  await expect(frame.locator("body")).toContainText("Seconda riga <b>no</b>.");
+  await expect(frame.locator("b")).toHaveCount(0);
+  await expect(frame.locator("[href]")).toHaveCount(0);
+
+  // the height follows the content: no second scrollbar inside the frame, never below the 320 px floor
+  await expect
+    .poll(async () => {
+      const box = await iframe.boundingBox();
+      const content = await frame.locator("html").evaluate((el) => el.scrollHeight);
+      return box !== null && box.height >= 320 && box.height + 1 >= content;
+    })
+    .toBe(true);
+  expect(await frame.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  // the preview wrote nothing
+  const rows = await serviceClient().from("email_texts").select("id").eq("wedding_id", w.weddingId);
+  expect(rows.data).toEqual([]);
 });

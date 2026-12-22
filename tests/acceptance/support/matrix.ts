@@ -481,6 +481,18 @@ export const TABLES: Record<string, TableSpec> = {
     insert: [],
     update: [],
   },
+  // FEAT-2026-020 (T4, written by QA from brief "Utenti e permessi"/AC15 and ADR-0009): the editable e-mail texts.
+  // Partner area; direct writes by column grant (the three texts; kind and wedding_id on insert only); NO delete
+  // (restoring the defaults empties the fields).
+  email_texts: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: ["body", "greeting", "kind", "subject", "wedding_id"],
+    update: ["body", "greeting", "subject"],
+    patch: { subject: "Hacked" },
+  },
 };
 
 /**
@@ -537,6 +549,7 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   gift_reservation_remove: "user", // FEAT-2026-016
   gift_reservation_restore: "user", // FEAT-2026-016
   rsvp_gift_choose: "service", // FEAT-2026-016: service_role only, never authenticated
+  recovery_take: "service", // FEAT-2026-020 (ADR-0009): recovery limiter, secret key only
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

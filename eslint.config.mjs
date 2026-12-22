@@ -100,7 +100,7 @@ const r2yPlugin = {
 // Integration/acceptance tests do NOT import admin.ts (it is `server-only`): their helper builds a
 // service client directly with `createClient` from `@supabase/supabase-js` (tests/ only), so no
 // extra scope is needed for them.
-// 3. Scopes allowed to import the secret-key client (plan §1, ADR-0001; the fifth is ADR-0003).
+// 3. Scopes allowed to import the secret-key client (plan §1, ADR-0001; the fifth is ADR-0003, the sixth ADR-0009).
 export const ADMIN_ALLOWED_SCOPES = [
   "src/features/auth/login.ts",
   "src/features/auth/bootstrap.ts",
@@ -108,6 +108,8 @@ export const ADMIN_ALLOWED_SCOPES = [
   "src/features/jobs/**",
   "src/app/(public)/email/**",
   "src/features/rsvp/public-rpc.ts",
+  // Sixth (ADR-0009): only recovery.ts, not the rest of features/auth.
+  "src/features/auth/recovery.ts",
 ];
 
 const CACHE_PATHS = [
@@ -145,7 +147,7 @@ export default defineConfig([
     },
   },
   {
-    // The 5 allowed scopes may import admin.ts (the cache ban still applies).
+    // The 6 allowed scopes may import admin.ts (the cache ban still applies).
     files: ADMIN_ALLOWED_SCOPES,
     rules: {
       "r2y/no-admin-dynamic-import": "off",

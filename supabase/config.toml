@@ -95,10 +95,9 @@ max_frequency = "1s"
 otp_length = 6
 otp_expiry = 3600
 
-# Recovery link (only offered when emails are on): confirmed by POST on /auth/conferma.
-[auth.email.template.recovery]
-subject = "Il tuo accesso a roadmap2yes"
-content_path = "./supabase/templates/recovery.html"
+# No Auth email template and no custom SMTP: the recovery email is composed and sent by the app
+# (ADR-0009). The link, from `generateLink`, is confirmed by POST on /auth/conferma. `otp_expiry`
+# above (3600 s) is the "un'ora" written in that email: change them together.
 
 [auth.sms]
 enabled = false

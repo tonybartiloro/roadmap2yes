@@ -1284,3 +1284,104 @@ test.describe("axe on the operators surfaces (FEAT-2026-015, 320 px)", () => {
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
   });
 });
+
+/**
+ * FEAT-2026-020 T12 (AC15, design V16): axe on "Testi delle email" only, the default theme, light and dark, 320 px,
+ * mobile project. The 12 themes are `themes.spec.ts`'s (no new colour here). Surfaces: the list (one email modified),
+ * the form with its restore command, the form with errors (summary, errors tied to fields), the preview (the email in
+ * its frame), the stacked conflict dialog expanded and the readable draft after "Annulla", a security email. The screen
+ * reader itself is a manual check (design V16): axe cannot prove it.
+ */
+test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: list, form, errors, preview, conflict dialog, draft, security email`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, "one pass at 320 px on the mobile project");
+      test.setTimeout(150_000);
+      const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+      const saved = await w.wedding.founderClient
+        .from("email_texts")
+        .insert({ wedding_id: w.weddingId, kind: "invite", subject: "Un oggetto mio", greeting: null, body: null });
+      expect(saved.error).toBeNull();
+      await page.emulateMedia({ colorScheme: scheme });
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.setViewportSize({ width: 320, height: 760 });
+      const failures: string[] = [];
+      // `idle: false` for the preview: its email loads the logo from the configured site address (B11), which
+      // is not served on the test port and never settles; the frame's own content is waited for explicitly.
+      const check = async (label: string, idle = true, exclude: string[] = []) => {
+        if (idle) await page.waitForLoadState("networkidle");
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const findings = await axeFindings(page, { exclude });
+        if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
+        expect(await noScroll(page), `${label}: 320 px`).toBeLessThanOrEqual(0);
+      };
+      const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+      const emailDocument = async (label: string) => {
+        const srcdoc = await page.locator('iframe[title^="Anteprima"]').getAttribute("srcdoc");
+        expect(srcdoc).toContain("<html");
+        const sample = await page.context().newPage();
+        await sample.setViewportSize({ width: 320, height: 760 });
+        await sample.emulateMedia({ colorScheme: scheme });
+        await sample.setContent(srcdoc!);
+        const found = await axeFindings(sample);
+        if (found.length) failures.push(`${scheme} / the email of the ${label}\n${describeFindings(found)}`);
+        await sample.close();
+      };
+
+      await page.goto("/altro/testi-email");
+      await expect(page.getByRole("region", { name: "Le puoi riscrivere" })).toBeVisible();
+      await check("list");
+
+      await page.goto("/altro/testi-email/invito");
+      await expect(field("Oggetto")).toHaveValue("Un oggetto mio");
+      await expect(page.getByRole("button", { name: "Torna al testo predefinito" })).toBeVisible();
+      await check("form with the restore command");
+
+      await field("Testo").fill("Scrivi su www.sito.test");
+      await page.getByRole("button", { name: "Salva", exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "Controlla 1 campo" })).toBeVisible();
+      await check("form with an error");
+      await field("Testo").fill("Un testo corretto");
+
+      await page.getByRole("tab", { name: "Anteprima" }).click();
+      await expect(page.getByText("Anteprima aggiornata.")).toBeVisible();
+      await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toBeVisible();
+      // axe cannot enter the sandboxed frame (no script allowed: the run hangs), which is the point of the sandbox. So the
+      // page is checked with the frame left out, and the email itself is checked as a document of its own (its srcdoc).
+      await emailDocument("preview");
+      await check("preview page", false, ['iframe[title^="Anteprima"]']);
+      await page.getByRole("tab", { name: "Testo" }).click();
+
+      // the conflict: the other partner saves first, then I press Salva
+      const theirs = await w.partnerB!.client
+        .from("email_texts")
+        .update({ subject: "Oggetto di Jolanda" })
+        .eq("wedding_id", w.weddingId)
+        .eq("kind", "invite");
+      expect(theirs.error).toBeNull();
+      await field("Oggetto").fill("Oggetto di Tito");
+      await page.getByRole("button", { name: "Salva", exact: true }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      await check("conflict dialog");
+      await dialog.getByRole("button", { name: /cosa è cambiato/i }).click();
+      await check("conflict dialog, changes shown stacked");
+      await dialog.getByRole("button", { name: "Annulla" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator("summary", { hasText: "La tua bozza" })).toBeVisible(); // not the toast, which says it too
+      await check("form with the readable draft");
+
+      await page.goto("/altro/testi-email/codice-temporaneo");
+      // (while the page streams in, React keeps a hidden twin of the server HTML: take the visible one)
+      await expect(page.getByTestId("security-reason").filter({ visible: true })).toBeVisible();
+      await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toBeVisible();
+      await emailDocument("security email");
+      await check("security email, preview only", false, ['iframe[title^="Anteprima"]']);
+
+      expect(failures, failures.join("\n\n")).toEqual([]);
+    });
+  }
+});
