@@ -16,3 +16,8 @@
 ## F3 build
 - Riprodotto in locale in una transazione annullata: senza grant `42501`, con i grant le letture passano, `token_hash` e scritture restano rifiutati.
 - Guardia: il test unit confronta le tabelle lette dal codice con i grant delle migrazioni.
+- Review code-1 con giro di sicurezza: approvata, 0 bloccanti; 3 osservazioni sulla guardia corrette. db:test 4621, test:integration 1769 pass e 2 saltati.
+- Con i permessi della produzione simulati in locale: le letture del job e del controllo settimanale falliscono senza la migrazione e riescono con la migrazione.
+
+## F5 — 2026-12-22
+- Gate C: "Si entrambe" (PR e merge in produzione a CI verde).
