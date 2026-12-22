@@ -240,6 +240,7 @@ describe("GmailSender", () => {
 
   it("talks to Google over verified TLS only", () => {
     expect(GMAIL_SERVER).toMatchObject({ host: "smtp.gmail.com", port: 465, secure: true });
+    expect(GMAIL_SERVER.greetingTimeout).toBeLessThan(GMAIL_SERVER.socketTimeout);
     expect(GMAIL_SERVER).not.toHaveProperty("tls");
     expect(GMAIL_SERVER).not.toHaveProperty("ignoreTLS");
   });
@@ -282,7 +283,7 @@ describe("GmailSender with real connections", () => {
     }
     const mail = nodemailer.createTransport({
       host: "127.0.0.1", port, secure: false, ignoreTLS: true,
-      connectionTimeout: 300, greetingTimeout: 300, socketTimeout: 300,
+      connectionTimeout: 250, greetingTimeout: 250, socketTimeout: 700, // as in GMAIL_SERVER: the last is the longest
     }); // prettier-ignore
     return new GmailSender(mail, "a@example.test").send(message);
   }
