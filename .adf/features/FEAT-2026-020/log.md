@@ -40,3 +40,4 @@
 - Seguito da valutare: stesso schema in altri moduli già in produzione (`RsvpForm` per primo, poi `SettingsForm`, `AccountForms`, `RecoveryConfirmForm`, `TaskForm`, `PersonForm`, `PartnerEmailForm`, `LinkSheet`), non ancora verificati.
 - CI 2 (run 50923362932): tutto verde tranne il controllo dei segreti, falso allarme sul token finto `newToken` in due test. Eccezione limitata a quella riga in `.gitleaks.toml`; scansione locale di tutta la storia pulita, un token diverso resta segnalato.
 - Gate C 2026-12-22: lo sviluppatore approva l'eccezione e il merge in produzione a CI verde ("Si è poi merge").
+- CI 3 (run 50985824572) tutta verde. Merge 1a8b03a e deploy in produzione il 2026-12-22, controlli dopo il rilascio a posto. Feature chiusa.
