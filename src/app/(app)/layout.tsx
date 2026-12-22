@@ -3,14 +3,15 @@ import { AppHeader } from "@/components/AppHeader";
 import { AppNav } from "@/components/AppNav";
 import { EmailStatusProvider } from "@/components/EmailOffBanner";
 import { GIFTS_HREF, GUESTS_HREF } from "@/components/nav-routes";
+import { emailHasFault, emailNotOff } from "@/components/email-status";
 import { navVisibility } from "@/components/nav-visibility";
-import { readEmailConfig } from "@/lib/app-config";
+import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 /**
  * Shell of the signed-in area: skip link, navigation (bottom bar / rail) and the content column.
- * Access control is NOT here: the proxy guards and RLS own it. The "are emails on?" flag is
- * computed on the server at request time and handed to `EmailOffBanner` through a provider.
+ * Access control is NOT here: the proxy guards and RLS own it. The email state (`loadEmailState()`,
+ * once per request) is handed to `EmailOffBanner` through a provider; `unknown` is never "off".
  *
  * "Invitati" and "Regali" in the bar depend on the `guests` / `gifts` read permissions
  * (`navVisibility`: the reads share one 1.5 s abort signal, run in parallel, fail-open).
@@ -18,14 +19,16 @@ import { createClient } from "@/lib/supabase/server";
  * so a permission change shows only after a reload.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const emailEnabled = readEmailConfig().enabled;
-  const visibility = await navVisibility(await createClient());
+  const [service, visibility] = await Promise.all([
+    loadEmailState(),
+    createClient().then(navVisibility),
+  ]);
   const hiddenHrefs = [
     ...(visibility.guests ? [] : [GUESTS_HREF]),
     ...(visibility.gifts ? [] : [GIFTS_HREF]),
   ];
   return (
-    <EmailStatusProvider emailEnabled={emailEnabled}>
+    <EmailStatusProvider emailEnabled={emailNotOff(service)} emailFault={emailHasFault(service)}>
       <a
         href="#contenuto"
         className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

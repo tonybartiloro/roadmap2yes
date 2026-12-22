@@ -37,14 +37,17 @@ vi.mock("@/lib/email", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/email")>();
   return {
     ...original,
-    emailEnabled: () => state.emailOn,
-    getEmailSender: () => ({
-      transport: "smtp" as const,
-      async send(message: EmailMessage) {
-        state.sent.push(message);
-        return state.sendOk
-          ? { ok: true as const }
-          : { ok: false as const, error: "refused", retryable: false };
+    loadEmailState: async () => ({ state: state.emailOn ? "on" : "off" }),
+    loadEmailService: async () => ({
+      state: state.emailOn ? "on" : "off",
+      sender: {
+        transport: "smtp" as const,
+        async send(message: EmailMessage) {
+          state.sent.push(message);
+          return state.sendOk
+            ? { ok: true as const }
+            : { ok: false as const, error: "refused", retryable: false };
+        },
       },
     }),
   };

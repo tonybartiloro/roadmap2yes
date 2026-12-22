@@ -84,3 +84,52 @@ export function renderEmailChangedNotice(input: EmailChangedNoticeInput): Render
     input.themeId,
   );
 }
+
+export type EmailServiceChange = "credentials" | "on" | "off" | "cleared";
+
+export interface EmailServiceNoticeInput {
+  recipientName: string;
+  /** Display name of the partner who made the change. */
+  actorName: string;
+  change: EmailServiceChange;
+  /** "Gmail" or "Resend": the name of the service, never an address or a secret. */
+  serviceLabel: string;
+  /** Link to the page "Servizio email". */
+  pageUrl: string;
+  palette?: EmailPalette;
+  themeId?: string;
+}
+
+/** Sent to both partners when the email service changes (ADR-0010). Says what changed, never the values. */
+export function renderEmailServiceNotice(input: EmailServiceNoticeInput): RenderedEmail {
+  const actor = singleLine(input.actorName);
+  const service = singleLine(input.serviceLabel);
+  const what: Record<EmailServiceChange, { subject: string; line: string }> = {
+    credentials: {
+      subject: "Sono cambiati i dati del servizio email",
+      line: `${actor} ha cambiato la password, la chiave o gli indirizzi del servizio email (${service}).`,
+    },
+    on: {
+      subject: "Hanno acceso le email dell'app",
+      line: `${actor} ha acceso le email dell'app: da ora partono da ${service}.`,
+    },
+    off: {
+      subject: "Hanno spento le email dell'app",
+      line: `${actor} ha spento le email dell'app (partivano da ${service}): finché non si riaccendono non partono promemoria né link per il codice.`,
+    },
+    cleared: {
+      subject: "Hanno tolto la password del servizio email",
+      line: `${actor} ha tolto la password o la chiave di ${service} dall'app.`,
+    },
+  };
+  const { subject, line } = what[input.change];
+  return render(
+    subject,
+    line,
+    `Ciao ${singleLine(input.recipientName)},`,
+    [line, "Se non siete stati voi, cambia subito il codice dall'app e guarda il servizio email."],
+    { label: "Apri Servizio email", url: input.pageUrl },
+    input.palette,
+    input.themeId,
+  );
+}

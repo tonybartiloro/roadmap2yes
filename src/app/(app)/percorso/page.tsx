@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EmptyState } from "@/components/EmptyState";
-import { readEmailConfig } from "@/lib/app-config";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { getNow } from "@/lib/clock";
 import { todayInRome } from "@/lib/dates/plain-date";
 import type { Database } from "@/lib/supabase/database.types";
@@ -51,7 +52,7 @@ export default async function PercorsoPage({ searchParams }: { searchParams: Sea
       data={data}
       today={today}
       previewId={previewId}
-      emailEnabled={readEmailConfig().enabled}
+      emailEnabled={emailNotOff(await loadEmailState())}
     />
   );
 }

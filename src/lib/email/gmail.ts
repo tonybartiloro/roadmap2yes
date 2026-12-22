@@ -30,6 +30,7 @@ export class GmailSender implements EmailSender {
     private readonly mail: MailTransport,
     private readonly from: string,
     private readonly limitMs: number = SEND_LIMIT_MS,
+    private readonly replyTo?: string,
   ) {}
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
@@ -45,6 +46,7 @@ export class GmailSender implements EmailSender {
         html: message.html,
         text: message.text,
         headers: cleanHeaders(message.headers),
+        ...(this.replyTo ? { replyTo: singleLine(this.replyTo) } : {}),
       });
       const tooLong = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject({ code: "ELIMIT" } satisfies SmtpError), this.limitMs);
@@ -67,7 +69,12 @@ function failure(error: SmtpError | null): EmailSendResult {
   const status = typeof error?.responseCode === "number" ? error.responseCode : null;
   // 4xx = try later; 5xx = refused (Google's daily limit too, far above our own EMAIL_DAILY_CAP).
   const later = status !== null && status >= 400 && status < 500;
-  if (error?.code === "EAUTH") return { ok: false, error: "gmail_auth_failed", retryable: later };
+  // Only 534/535 say the password was refused. A temporary 4xx ("too many login attempts") or an
+  // EAUTH with no code says nothing about the password: never mark a good one as refused.
+  if (error?.code === "EAUTH" && (status === 534 || status === 535)) {
+    return { ok: false, error: "gmail_auth_failed", retryable: false };
+  }
+  if (error?.code === "EAUTH" && status === null) return { ok: false, error: "gmail_auth_unclear", retryable: true };
   if (status !== null) return { ok: false, error: `gmail_smtp_${status}`, retryable: later };
   const notSent =
     error?.code === "EDNS" ||
@@ -93,10 +100,11 @@ export function createGmailSender(config: {
   user: string;
   appPassword: string;
   from: string;
+  replyTo?: string;
 }): GmailSender {
   const mail = nodemailer.createTransport({
     ...GMAIL_SERVER,
     auth: { user: config.user, pass: config.appPassword },
   });
-  return new GmailSender(mail, config.from);
+  return new GmailSender(mail, config.from, undefined, config.replyTo);
 }

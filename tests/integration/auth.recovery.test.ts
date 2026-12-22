@@ -2,7 +2,8 @@ import { randomInt } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "../acceptance/support/sql";
 import { RECOVERY_TIMEOUT_MS, sendRecovery, type RecoveryDeps } from "@/features/auth/recovery";
-import { getEmailSender, type EmailMessage, type EmailSender } from "@/lib/email";
+import type { EmailMessage, EmailSender } from "@/lib/email";
+import { createSmtpSender } from "@/lib/email/smtp";
 import { APPROVED_THEME_IDS } from "@/themes/approved";
 import {
   anonClient,
@@ -46,7 +47,7 @@ afterAll(() => {
 });
 
 const smtp = () =>
-  getEmailSender({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1", SMTP_PORT: "54425" });
+  createSmtpSender({ host: "127.0.0.1", port: 54425 }, "roadmap2yes <noreply@example.test>");
 
 const uniqueIp = () => `198.51.${randomInt(1, 254)}.${randomInt(1, 254)}`;
 

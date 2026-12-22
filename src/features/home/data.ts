@@ -333,6 +333,11 @@ const ACCOUNT_KINDS: readonly string[] = [
   "code_changed",
   "email_changed",
   "invite_revoked",
+  "email_service_secret",
+  "email_service_address",
+  "email_service_on",
+  "email_service_off",
+  "email_service_removed",
 ];
 const DECISION_KINDS: readonly string[] = [
   "option_added",

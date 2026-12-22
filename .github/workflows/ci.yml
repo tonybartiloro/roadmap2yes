@@ -271,7 +271,7 @@ jobs:
     env:
       CI: "true"
       E2E_CLOCK: "1"
-      E2E_ALL_SERVERS: "1" # also starts the `degraded` and `email-off` servers
+      E2E_ALL_SERVERS: "1" # also starts the `degraded`, `email-off` and `email-app` servers (and the mail stand-in)
       # The 12 themes x light/dark x 3 screens axe matrix runs only in the nightly job.
       E2E_AXE_MATRIX: ${{ github.event_name == 'schedule' && '1' || '0' }}
       EMAIL_TRANSPORT: smtp
@@ -323,7 +323,7 @@ jobs:
       - name: e2e (every project; without `mobile` outside the nightly run)
         run: npx playwright test $PROJECTS --shard=${{ matrix.shard }}/2
         env:
-          PROJECTS: ${{ github.event_name != 'schedule' && '--project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off' || '' }}
+          PROJECTS: ${{ github.event_name != 'schedule' && '--project=desktop --project=webkit-smoke --project=time --project=degraded --project=email-off --project=email-app' || '' }}
       - name: Report flaky tests (passed only on retry)
         if: ${{ always() && hashFiles('test-results/report.json') != '' }}
         run: |

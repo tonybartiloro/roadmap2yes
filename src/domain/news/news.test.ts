@@ -300,6 +300,43 @@ describe("news (AC41, plan §9)", () => {
     ]);
   });
 
+  it("email service events: sentences without values, a link to the page, unknown kinds ignored", () => {
+    const kinds = [
+      "email_service_secret",
+      "email_service_address",
+      "email_service_on",
+      "email_service_off",
+      "email_service_removed",
+    ] as const;
+    const items = buildNews({
+      ...base,
+      accountEvents: [
+        ...kinds.map((kind, index) => ({
+          id: index + 1,
+          at: `2026-11-21T1${index}:00:00Z`,
+          kind,
+          actorId: "jola",
+          targetUserId: null,
+        })),
+        {
+          id: 99,
+          at: "2026-11-21T19:00:00Z",
+          kind: "from_the_future" as never,
+          actorId: "jola",
+          targetUserId: null,
+        },
+      ],
+    });
+    expect(items.map((i) => i.text)).toEqual([
+      "Jolanda ha tolto i dati del servizio email.",
+      "Jolanda ha spento le email dell'app.",
+      "Jolanda ha acceso le email dell'app.",
+      "Jolanda ha cambiato l'indirizzo del servizio email.",
+      "Jolanda ha cambiato la password del servizio email.",
+    ]);
+    expect(items.every((i) => i.href === "/altro/servizio-email")).toBe(true);
+  });
+
   it("sorts newest first across sources and honours the limit", () => {
     const items = buildNews({
       ...base,

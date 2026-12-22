@@ -12,7 +12,7 @@ import { escapeHtml } from "@/lib/email/escape";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/email", () => ({ getEmailSender: vi.fn() }));
+vi.mock("@/lib/email", () => ({ loadEmailService: vi.fn() }));
 const { sendRecovery } = await import("@/features/auth/recovery");
 
 /**

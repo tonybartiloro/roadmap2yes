@@ -493,6 +493,17 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["body", "greeting", "subject"],
     patch: { subject: "Hacked" },
   },
+  // FEAT-2026-026 (E1, ADR-0010): the e-mail service chosen in the app. SELECT-only (writes through RPCs);
+  // the encrypted password/key is readable by nobody (only email_service_read, secret key).
+  email_services: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["secret_box"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -550,6 +561,12 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   gift_reservation_restore: "user", // FEAT-2026-016
   rsvp_gift_choose: "service", // FEAT-2026-016: service_role only, never authenticated
   recovery_take: "service", // FEAT-2026-020 (ADR-0009): recovery limiter, secret key only
+  email_service_save: "service", // FEAT-2026-026 (ADR-0010): secret key only, the server checks code and test first
+  email_service_test_take: "service", // FEAT-2026-026: test-mail limiter, secret key only
+  email_service_activate: "user", // FEAT-2026-026
+  email_service_clear: "user", // FEAT-2026-026
+  email_service_read: "service", // FEAT-2026-026: the only door to secret_box, secret key only
+  email_service_report: "service", // FEAT-2026-026: marks a refused access, secret key only
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

@@ -47,6 +47,10 @@ Ogni email dice quando parte e il suo stato: **Predefinito**, oppure "Modificato
 
 Aprendo un'email trovi le schede **Testo** (i tre campi da cambiare) e **Anteprima**. Il pulsante **Salva** salva; **Aggiorna anteprima** rifà l'anteprima con quello che hai scritto. Per tornare al testo di partenza c'è **Torna al testo predefinito**, con **Annulla** per 10 secondi. Limiti, segnaposto e conflitti sono spiegati in [Promemoria email](promemoria-email.md#testi-delle-email).
 
+## Servizio email
+
+Sotto **Testi delle email**: qui scegliete da dove partono le email (Gmail o Resend con un dominio vostro), fate la prova e le accendete o spegnete. Le guide passo passo sono in [Servizio email](servizio-email.md).
+
 ## Info
 
 La versione dell'app e quando il servizio ha controllato l'ultima volta che tutto funziona ("Ultimo controllo del servizio: oggi alle 06:12"). Serve a capire se qualcosa si è fermato.
@@ -64,4 +68,5 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-11-25 | FEAT-2026-003 | Carta Guida in cima, al posto della voce in barra; link Aiuto nelle sezioni; fascia di invitati calcolata dalla lista |
 | 2026-12-09 | FEAT-2026-010 | Fascia di invitati: lista vuota con i soli sposi |
 | 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app |
+| 2026-12-22 | FEAT-2026-026 | Nuova voce "Servizio email" sotto "Testi delle email" |
 | 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla |

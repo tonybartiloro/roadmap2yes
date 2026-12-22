@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getNow } from "@/lib/clock";
-import { getEmailSender } from "@/lib/email";
+import { loadEmailService } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { ERROR_COPY } from "./copy";
 import { saveEmailText, type Db } from "./data";
@@ -54,6 +54,9 @@ export async function previewEmailTextAction(input: unknown): Promise<PreviewRes
 export async function sendTestEmailAction(input: unknown): Promise<SendTestResult> {
   const parsed = previewSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "error" };
+  const service = await loadEmailService();
+  // `unknown` (database slow) is a plain error, not "off": the person is not told the emails are off.
+  if (service.state === "unknown") return { ok: false, reason: "error" };
   const db = (await createClient()) as unknown as Db;
-  return sendTestEmail(db, getEmailSender(), parsed.data.kind, parsed.data.draft, await getNow());
+  return sendTestEmail(db, service.sender, parsed.data.kind, parsed.data.draft, await getNow());
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as cron } from "@/app/api/cron/daily/route";
-import { emailEnabled, getEmailSender } from "@/lib/email";
+import { loadEmailServiceWith } from "@/lib/email";
 import { createWedding, serviceClient, stackEnv } from "../support/supabase";
 import { romeToday } from "./support/dates";
 import { listMessagesTo } from "../../e2e/support/mailbox";
@@ -11,8 +11,8 @@ import { listMessagesTo } from "../../e2e/support/mailbox";
  * `email-off` project; this file proves the SERVER side: nothing is ever sent or claimed.
  *
  * AC map
- *  - AC59  emailEnabled() for {absent, none, resend without key, resend complete, smtp}; with the
- *          emails off the sender is the null sender: it never sends
+ *  - AC59  the state for {absent, none, unknown value, smtp, database down}; with the emails off
+ *          the sender is the off sender: it never sends
  *  - AC44  the daily job still runs a real query and records the heartbeat with the emails off
  *  - AC59/AC53  with the emails off: zero claims in the ledger, zero mails; switching the emails on
  *          later does NOT replay what was skipped
@@ -25,36 +25,41 @@ const SECRET = "qa-cron-secret-0123456789";
 // the job plans by the Europe/Rome calendar day, not the UTC one (they differ 00:00-02:00 Rome)
 const today = romeToday();
 
-describe("emailEnabled() and the sender (AC59)", () => {
-  const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+describe("loadEmailService() and the sender (AC59, ADR-0010)", () => {
+  // Nothing stored in the app: `EMAIL_TRANSPORT` alone decides (the database is not read for the env cases).
+  const state = async (env: Record<string, string>, stored: null | "down" = null) =>
+    (
+      await loadEmailServiceWith({
+        env,
+        read: async () => {
+          if (stored === "down") throw new Error("database down");
+          return null;
+        },
+      })
+    ).state;
   it.each([
-    ["absent", {}, false],
-    ["none", { EMAIL_TRANSPORT: "none" }, false],
-    ["unknown value", { EMAIL_TRANSPORT: "carrier-pigeon" }, false],
-    ["resend without a key", { EMAIL_TRANSPORT: "resend", EMAIL_FROM: "a@example.test" }, false],
-    ["resend without a sender", { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "re_test" }, false],
-    [
-      "resend complete",
-      { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "re_test", EMAIL_FROM: "App <a@example.test>" },
-      true,
-    ],
-    [
-      "smtp with a host",
-      { EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1", SMTP_PORT: "54425" },
-      true,
-    ],
-    ["smtp without a host", { EMAIL_TRANSPORT: "smtp" }, false],
+    ["absent, nothing saved in the app", {}, "off"],
+    ["none", { EMAIL_TRANSPORT: "none" }, "off"],
+    ["unknown value, nothing saved in the app", { EMAIL_TRANSPORT: "carrier-pigeon" }, "off"],
+    ["smtp with a host", { EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1", SMTP_PORT: "54425" }, "on"],
+    ["smtp without a host", { EMAIL_TRANSPORT: "smtp" }, "off"],
     [
       "smtp on Vercel production (clear text is refused there)",
       { EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1", VERCEL_ENV: "production" },
-      false,
+      "off",
     ],
-  ])("%s -> %s", (_label, input, expected) => {
-    expect(emailEnabled(env(input))).toBe(expected);
+  ])("%s -> %s", async (_label, input, expected) => {
+    expect(await state(input)).toBe(expected);
+  });
+
+  it("the database down is `unknown`, never `off`; `none` and smtp do not need the database", async () => {
+    expect(await state({}, "down")).toBe("unknown");
+    expect(await state({ EMAIL_TRANSPORT: "none" }, "down")).toBe("off");
+    expect(await state({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1" }, "down")).toBe("on");
   });
 
   it("with the emails off the sender never sends", async () => {
-    const sender = getEmailSender(env({}));
+    const { sender } = await loadEmailServiceWith({ env: {}, read: async () => null });
     const result = await sender.send({
       to: "nobody@example.test",
       subject: "x",
@@ -73,7 +78,7 @@ describe("the daily job with the emails off (AC44, AC59)", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", stack.secretKey);
     vi.stubEnv("CRON_SECRET", SECRET);
     vi.stubEnv("EMAIL_LINK_SECRET", "qa-email-link-secret-0123456789-abcdef");
-    vi.stubEnv("EMAIL_TRANSPORT", "");
+    vi.stubEnv("EMAIL_TRANSPORT", "none");
     vi.stubEnv("EMAIL_DAILY_CAP", "100000");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);

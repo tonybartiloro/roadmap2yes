@@ -233,6 +233,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"email_services": {
+                  Row: {
+                    "address": string | null,"created_at": string,"created_by": string | null,"failed_at": string | null,"failed_code": string | null,"guest_daily_cap": number | null,"id": string,"is_active": boolean,"reply_to": string | null,"secret_box": string | null,"secret_saved_at": string | null,"secret_saved_by": string | null,"sender_name": string | null,"service": string,"tested_at": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"created_at"?: string,"created_by"?: string | null,"failed_at"?: string | null,"failed_code"?: string | null,"guest_daily_cap"?: number | null,"id"?: string,"is_active"?: boolean,"reply_to"?: string | null,"secret_box"?: string | null,"secret_saved_at"?: string | null,"secret_saved_by"?: string | null,"sender_name"?: string | null,"service": string,"tested_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "address"?: string | null,"created_at"?: string,"created_by"?: string | null,"failed_at"?: string | null,"failed_code"?: string | null,"guest_daily_cap"?: number | null,"id"?: string,"is_active"?: boolean,"reply_to"?: string | null,"secret_box"?: string | null,"secret_saved_at"?: string | null,"secret_saved_by"?: string | null,"sender_name"?: string | null,"service"?: string,"tested_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "email_services_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"email_texts": {
                   Row: {
                     "body": string | null,"created_at": string,"created_by": string | null,"greeting": string | null,"id": string,"kind": string,"subject": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
@@ -898,6 +918,24 @@ isOneToOne: false
                            },
 "dismiss_welcome":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"email_service_activate":
+{ Args: { "p_expected_active": string,"p_service": string }; Returns: Json
+                           },
+"email_service_clear":
+{ Args: { "p_expected_version": number,"p_service": string }; Returns: Json
+                           },
+"email_service_read":
+{ Args: { "p_service"?: string,"p_wedding_id"?: string,"p_with_secret"?: boolean }; Returns: Json
+                           },
+"email_service_report":
+{ Args: { "p_code": string,"p_id": string,"p_version": number }; Returns: boolean
+                           },
+"email_service_save":
+{ Args: { "p_actor": string,"p_expected_version": number,"p_fields": Json,"p_secret": string,"p_service": string,"p_tested": boolean }; Returns: Json
+                           },
+"email_service_test_take":
+{ Args: { "p_actor": string }; Returns: boolean
                            },
 "gift_reservation_remove":
 { Args: { "p_id": string }; Returns: Json

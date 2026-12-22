@@ -16,6 +16,10 @@ import path from "node:path";
  *                                 across instants (expiry, deadline boundaries) stay in `*.time.spec.ts`.
  *   e2e/degraded.spec.ts       -> `degraded` only: second `next start` whose backend is unreachable
  *   e2e/email-off.spec.ts      -> `email-off` only: third `next start` WITHOUT EMAIL_TRANSPORT
+ *   e2e/email-app.spec.ts      -> `email-app` only: fourth `next start`, EMAIL_TRANSPORT empty, so the email service is
+ *                                 the one chosen in the app (FEAT-2026-026, ADR-0010). Its Gmail and Resend are diverted
+ *                                 to a local stub that hands good mail to the Mailpit (`e2e/support/mail-divert*`): no
+ *                                 production code knows about it, and it only works with E2E_CLOCK=1, never on Vercel.
  *
  * CI runs `--project=mobile` on every PR (job `e2e-mobile`) and all projects in `e2e-full`.
  * The app must be built first (`npm run build`) with the local Supabase env (`npm run db:env`).
@@ -27,6 +31,12 @@ const host = "127.0.0.1";
 const PORT_MAIN = Number(process.env.E2E_PORT ?? 3000);
 const PORT_DEGRADED = Number(process.env.E2E_DEGRADED_PORT ?? 3201);
 const PORT_EMAIL_OFF = Number(process.env.E2E_EMAIL_OFF_PORT ?? 3202);
+const PORT_EMAIL_APP = Number(process.env.E2E_EMAIL_APP_PORT ?? 3203);
+/** The stand-in for Gmail (TLS SMTP) and Resend (HTTP) of the fourth server; see `e2e/support/mail-divert*`. */
+const PORT_DIVERT_SMTP = Number(process.env.E2E_MAIL_DIVERT_SMTP ?? 3204);
+const PORT_DIVERT_HTTP = Number(process.env.E2E_MAIL_DIVERT_HTTP ?? 3205);
+process.env.E2E_MAIL_DIVERT_SMTP = String(PORT_DIVERT_SMTP);
+process.env.E2E_MAIL_DIVERT_HTTP = String(PORT_DIVERT_HTTP);
 /** Closed port by default; QA's `stub-supabase` can listen here to answer 540 ("paused"). */
 const DEGRADED_BACKEND_URL = process.env.E2E_DEGRADED_SUPABASE_URL ?? "http://127.0.0.1:54499";
 
@@ -37,6 +47,7 @@ const SPECIAL = {
   time: /\.time\.spec\.ts$/,
   degraded: /degraded\.spec\.ts$/,
   emailOff: /email-off\.spec\.ts$/,
+  emailApp: /email-app\.spec\.ts$/,
 };
 const standardIgnore = Object.values(SPECIAL);
 
@@ -60,6 +71,13 @@ const SERVER_LOG = path.join(
   `r2y-e2e-server-${process.env.E2E_PORT ?? 3000}-${process.env.E2E_RUN_ID}.log`,
 );
 process.env.E2E_SERVER_LOG = SERVER_LOG;
+/** Same for the fourth server: `email-app.spec.ts` proves the password never reaches its output. */
+const EMAIL_APP_LOG = path.join(
+  os.tmpdir(),
+  `r2y-e2e-server-email-app-${PORT_EMAIL_APP}-${process.env.E2E_RUN_ID}.log`,
+);
+process.env.E2E_EMAIL_APP_LOG = EMAIL_APP_LOG;
+const DIVERT_PRELOAD = path.join(process.cwd(), "e2e", "support", "mail-divert.cjs");
 
 function server(port: number, env: Record<string, string>, log?: string) {
   const start = `npx next start -H ${host} -p ${port}`;
@@ -147,10 +165,20 @@ export default defineConfig({
         baseURL: url(PORT_EMAIL_OFF),
       },
     },
+    {
+      name: "email-app",
+      testMatch: SPECIAL.emailApp,
+      fullyParallel: false,
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 360, height: 740 },
+        baseURL: url(PORT_EMAIL_APP),
+      },
+    },
   ],
 
-  // Servers start on demand: the main one always, the other two only when their project is
-  // selected (`--project=degraded` / `--project=email-off`) or E2E_ALL_SERVERS=1 (e2e-full).
+  // Servers start on demand: the main one always, the others only when their project is selected
+  // (`--project=degraded` / `email-off` / `email-app`) or E2E_ALL_SERVERS=1 (e2e-full).
   webServer: [
     server(PORT_MAIN, {}, SERVER_LOG),
     ...(process.env.E2E_ALL_SERVERS === "1" || process.argv.some((a) => a.includes("degraded"))
@@ -158,6 +186,33 @@ export default defineConfig({
       : []),
     ...(process.env.E2E_ALL_SERVERS === "1" || process.argv.some((a) => a.includes("email-off"))
       ? [server(PORT_EMAIL_OFF, { EMAIL_TRANSPORT: "none" })]
+      : []),
+    ...(process.env.E2E_ALL_SERVERS === "1" || process.argv.some((a) => a.includes("email-app"))
+      ? [
+          // The stand-in for Gmail and Resend first (it must be listening before the server's first send).
+          {
+            command: "node e2e/support/mail-divert-server.mjs",
+            url: `http://${host}:${PORT_DIVERT_HTTP}/health`,
+            reuseExistingServer: !CI,
+            timeout: 30_000,
+            env: {
+              E2E_CLOCK: "1",
+              E2E_MAIL_DIVERT_SMTP: String(PORT_DIVERT_SMTP),
+              E2E_MAIL_DIVERT_HTTP: String(PORT_DIVERT_HTTP),
+            },
+          },
+          // EMPTY (not absent): the value from `.env.local` must not come back. The app is then the one that decides.
+          server(
+            PORT_EMAIL_APP,
+            {
+              EMAIL_TRANSPORT: "",
+              E2E_MAIL_DIVERT_SMTP: String(PORT_DIVERT_SMTP),
+              E2E_MAIL_DIVERT_HTTP: String(PORT_DIVERT_HTTP),
+              NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ${DIVERT_PRELOAD}`.trim(),
+            },
+            EMAIL_APP_LOG,
+          ),
+        ]
       : []),
   ],
 });

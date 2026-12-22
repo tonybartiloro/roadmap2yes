@@ -13,7 +13,9 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${to}`);
   },
 }));
-vi.mock("@/lib/app-config", () => ({ readEmailConfig: () => ({ enabled: mocks.enabled }) }));
+vi.mock("@/lib/email", () => ({
+  loadEmailState: async () => ({ state: mocks.enabled ? "on" : "off" }),
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getClaims: mocks.claims } }),
 }));

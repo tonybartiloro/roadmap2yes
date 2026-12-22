@@ -273,6 +273,19 @@ describe("OfflineBanner and EmailOffBanner", () => {
     );
     expect(screen.queryByText(/Le email sono spente/)).toBeNull();
   });
+
+  it("EmailOffBanner on a fault says the emails do not leave and links to the service page", () => {
+    render(
+      <EmailStatusProvider emailEnabled emailFault>
+        <EmailOffBanner />
+      </EmailStatusProvider>,
+    );
+    expect(screen.getByText(/Le email non partono/)).toBeTruthy();
+    expect(screen.queryByText(/Le email sono spente/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Controlla" }).getAttribute("href")).toBe(
+      "/altro/servizio-email",
+    );
+  });
 });
 
 describe("ServiceDownPage", () => {

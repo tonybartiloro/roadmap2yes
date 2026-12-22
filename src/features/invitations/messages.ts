@@ -6,6 +6,8 @@ import { EMAIL_NOT_USABLE, SESSION_EXPIRED, UNAVAILABLE } from "@/features/auth/
 export const PARTNER_FAILED = "Non è riuscito: riprova.";
 export const EMAIL_OFF_INVITE =
   "Le email sono disattivate: l'invito per email non c'è. Dai tu il codice di persona.";
+export const EMAIL_UNKNOWN_INVITE =
+  "Adesso non riesco a controllare le email. Riprova tra poco, oppure dai tu il codice di persona.";
 export const CODE_CREATED =
   "Fatto: l'accesso è pronto. Consegna il codice di persona: qui non lo rivedrai.";
 export const TEMP_CODE_SET =

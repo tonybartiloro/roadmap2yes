@@ -4,7 +4,7 @@ Le email dell'app servono a ricordare le scadenze e a dire cosa è cambiato. Non
 
 ## Email accese o spente
 
-Le email sono **accese** solo se chi gestisce l'app le ha attivate. Finché non c'è un fornitore configurato sono **spente**, e l'app lo dice chiaramente. Per ora, in produzione, le email sono **spente**: puoi preparare i testi adesso, e serviranno quando si accenderanno.
+Le email sono **accese** solo se gli sposi le accendono da **Opzioni > Servizio email** (vedi [Servizio email](servizio-email.md)). Finché non c'è un servizio acceso sono **spente**, e l'app lo dice chiaramente. Puoi preparare i testi adesso, e serviranno quando si accenderanno.
 
 **Con le email spente:**
 
@@ -97,4 +97,5 @@ Anche l'email per recuperare il codice ha il logo e usa i testi che la coppia ha
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni"; la nota per chi gestisce l'app esce dalla pagina (resta nelle docs tecniche) |
 | 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes in cima alle email, nel colore del tema; con le immagini bloccate si legge il nome |
 | 2026-12-21 | FEAT-2026-020 | Testi delle email modificabili (quattro email, due fisse in sola anteprima); chi riceve le notifiche di sicurezza (codice temporaneo a chi lo riceve, cambio email al vecchio indirizzo); email di recupero con logo e testi della coppia; in produzione le email restano spente |
+| 2026-12-22 | FEAT-2026-026 | Le email si accendono dal Servizio email, non più da chi installa l'app |
 | 2026-12-22 | FEAT-2026-023 | "Mandami una prova" nella scheda Anteprima |

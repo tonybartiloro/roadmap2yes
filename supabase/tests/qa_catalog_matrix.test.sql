@@ -100,7 +100,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 -- FEAT-2026-020 (written by QA from the brief "Utenti e permessi"/AC15 and ADR-0009, not from the migration): the editable
 -- email texts. Direct writes by column grant (the three texts; kind and wedding_id on insert only), NO delete (restore = empty fields).
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
-  ('email_texts', 'wedding', '{}', '{body,greeting,kind,subject,wedding_id}', '{body,greeting,subject}', false);
+  ('email_texts', 'wedding', '{}', '{body,greeting,kind,subject,wedding_id}', '{body,greeting,subject}', false),
+  ('email_services', 'wedding', '{secret_box}', '{}', '{}', false);  -- FEAT-2026-026: SELECT-only, secret_box readable by nobody
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -132,6 +133,9 @@ insert into qa_functions (name, klass) values
   ('gift_reservation_remove', 'user'), ('gift_reservation_restore', 'user'),
   ('rsvp_gift_choose', 'service'),  -- FEAT-2026-016 (public surface: service_role only, never authenticated)
   ('recovery_take', 'service'),     -- FEAT-2026-020 (ADR-0009: recovery limiter, secret key only)
+  ('email_service_activate', 'user'), ('email_service_clear', 'user'),  -- FEAT-2026-026 (partner area)
+  ('email_service_save', 'service'), ('email_service_read', 'service'), ('email_service_report', 'service'),  -- FEAT-2026-026 (secret key only)
+  ('email_service_test_take', 'service'),
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

@@ -294,6 +294,17 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     body: "Testo finto",
   });
   if (text.error) throw new Error(`seed email_texts: ${text.error.message}`);
+  // FEAT-2026-026: one e-mail service row (saved, never activated: one active per installation); fake data
+  // (saving is the secret key's alone: the server acts for the founder)
+  const emailService = await loose(serviceClient()).rpc("email_service_save", {
+    p_actor: w.founder.id,
+    p_service: "gmail",
+    p_expected_version: null,
+    p_fields: { address: "finto@example.test" },
+    p_secret: `\\x${"ab".repeat(40)}`,
+    p_tested: true,
+  });
+  if (emailService.error) throw new Error(`seed email_services: ${emailService.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],

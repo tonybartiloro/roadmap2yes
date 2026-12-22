@@ -12,7 +12,7 @@ vi.mock("@/features/onboarding/server", () => ({
 }));
 vi.mock("@/features/onboarding/data", () => ({ loadOnboarding: mocks.loadOnboarding }));
 vi.mock("@/features/onboarding/OnboardingWizard", () => ({ OnboardingWizard: () => null }));
-vi.mock("@/lib/email", () => ({ emailEnabled: () => false }));
+vi.mock("@/lib/email", () => ({ loadEmailState: async () => ({ state: "off" }) }));
 
 import OnboardingPage from "./page";
 

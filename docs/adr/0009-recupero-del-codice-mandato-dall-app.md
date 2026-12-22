@@ -45,6 +45,9 @@
 ## Da confermare
 Il comportamento di `generateLink` è stato letto nel sorgente pubblico di Supabase Auth (`internal/api/{mail,recover,verify}.go`, `internal/models/one_time_token.go`, ramo `master`, 2026-12-21), non ancora provato. Le ipotesi H1-H6 del piano si provano per prime, con `tests/integration/auth.recovery-link.test.ts`. Se H1-H4 non reggono ci si ferma, questo ADR si riapre con lo sviluppatore e la riserva è il Send Email Hook. In produzione le email sono spente: sul servizio ospitato il recupero si può provare solo all'attivazione di Resend.
 
+## Nota (2026-12-22, FEAT-2026-026, ADR-0010)
+Il servizio che manda il recupero non è più fisso da variabili: `sendRecovery` chiede `loadEmailService()`. Con `off` non parte nulla. Con `unknown` (database lento o fermo) non parte nulla, il codice resta nei log e la risposta all'utente è la stessa per ogni indirizzo. Se si ruota `RSVP_LINK_SECRET` il segreto salvato non si legge più e il recupero si ferma con le altre email: resta il codice temporaneo dell'altro partner. Un servizio che rifiuta la password o la chiave spegne di fatto il recupero. Il recupero non cambia l'ambito `recovery.ts`: il servizio email è un ambito a parte (`service-store.ts`).
+
 ## Compliance
 - `tests/integration/auth.recovery-link.test.ts`: ipotesi H1-H6.
 - Unit: la risposta arriva con ricerca e invio bloccati, uguale in tutti i casi; con le email spente non parte nulla.

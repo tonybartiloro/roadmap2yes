@@ -1,4 +1,3 @@
-import { emailEnabled as readEmailEnabled } from "@/lib/email";
 import type { EmailSender, RenderedEmail } from "@/lib/email";
 import { buildUnsubscribeUrl } from "@/lib/email/unsubscribe-token";
 import { renderDigestEmail, renderReminderEmail } from "@/lib/email/templates";
@@ -37,8 +36,19 @@ export interface RunDailyJobInput {
   sender: EmailSender;
   db: JobDb;
   caps: JobCaps;
-  /** Default: `emailEnabled()` of the runtime configuration. Injectable for tests. */
-  emailEnabled?: boolean;
+  /** The email service is `on` (from `loadEmailService()`). */
+  emailEnabled: boolean;
+  /**
+   * The service state could not be read at the start (database slow or down): not the same as off. No
+   * email step runs and nothing is claimed; the run counts as failed so the scheduler reports it.
+   */
+  emailUnknown?: boolean;
+  /**
+   * Fresh state of the service, asked before each wedding. Anything but `on` stops the email steps
+   * cleanly: claims already finished stay as they are, the rest is not touched and the next run
+   * resumes it (existing claim rules). `unknown` (or a failing check) counts as an error, `off` does not.
+   */
+  checkService?: () => Promise<"on" | "off" | "unknown">;
   /** Default: `readSiteUrl()`. Injectable for tests. */
   siteUrl?: string;
 }
@@ -83,7 +93,7 @@ export async function runDailyJob(input: RunDailyJobInput): Promise<JobSummary> 
   const { clock, sender, db } = input;
   const now = clock.now();
   const today = todayInRome(now);
-  const emailOn = (input.emailEnabled ?? readEmailEnabled()) && sender.transport !== "none";
+  const emailOn = input.emailEnabled && !input.emailUnknown && sender.transport !== "none";
 
   const summary: JobSummary = {
     ranAt: now.toISOString(),
@@ -101,6 +111,10 @@ export async function runDailyJob(input: RunDailyJobInput): Promise<JobSummary> 
   let failure: unknown;
   try {
     summary.weddingsSynced = await db.syncTimeline();
+    if (input.emailUnknown) {
+      summary.errors += 1;
+      console.error("[daily-job] email service unknown: no email step, nothing claimed");
+    }
     if (emailOn) {
       const siteUrl = input.siteUrl ?? readSiteUrl();
       await sendEmails({ ...input, now, siteUrl }, summary);
@@ -154,6 +168,14 @@ async function sendEmails(ctx: SendContext, summary: JobSummary): Promise<void> 
     byWedding.set(r.weddingId, [...(byWedding.get(r.weddingId) ?? []), r]);
 
   for (const [weddingId, members] of byWedding) {
+    if (ctx.checkService) {
+      const state = await ctx.checkService().catch(() => "unknown" as const);
+      if (state !== "on") {
+        if (state === "unknown") summary.errors += 1;
+        console.error(`[daily-job] email service ${state}: stopped before the next wedding`);
+        return;
+      }
+    }
     let data: WeddingJobData;
     try {
       data = await ctx.db.loadWeddingData(weddingId, ctx.now);

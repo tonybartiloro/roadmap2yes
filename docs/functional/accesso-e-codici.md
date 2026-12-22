@@ -50,7 +50,7 @@ Ci sono due strade.
 
 **Se il recupero via email è bloccato**. Chi conosce il vostro indirizzo può far scattare il limite apposta, e il blocco dura al massimo 24 ore. In quel caso l'altro partner, da dentro l'app, va in **Opzioni > Invito** e imposta un codice temporaneo per voi, come descritto sopra. Il codice temporaneo funziona anche quando le email sono spente.
 
-Con le email spente la voce "Hai dimenticato il codice?" non compare e la pagina spiega di chiedere al partner. Per ora, in produzione, le email sono spente.
+Con le email spente la voce "Hai dimenticato il codice?" non compare e la pagina spiega di chiedere al partner. Le email si accendono da **Opzioni > Servizio email** (vedi [Servizio email](servizio-email.md)). Se l'app non riesce a leggere le impostazioni per un momento, la voce resta e, se non parte nulla, la risposta è la stessa per ogni indirizzo: riprovate dopo qualche minuto o chiedete il codice temporaneo al partner.
 
 Se nessuno dei due ricorda il codice e le email sono spente, serve un intervento di chi gestisce l'app.
 
@@ -84,4 +84,5 @@ Quando il link si apre, la pagina mostra solo il nome di chi vi invita. Se il li
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura con il modello email + codice d'accesso (F4, T18). Sostituisce la versione con link magico e codice a 6 cifre. |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" nei percorsi; rimando tecnico tolto dalla fine della pagina |
+| 2026-12-22 | FEAT-2026-026 | Le email si accendono dal Servizio email; recupero con il servizio che non risponde |
 | 2026-12-21 | FEAT-2026-020 | Recupero via email: link di un'ora e uno solo alla volta; limiti (5 ogni 15 minuti e 10 in 24 ore per email, 20 ogni 15 minuti per rete); cosa fare se bloccato (codice temporaneo dall'altro partner) |

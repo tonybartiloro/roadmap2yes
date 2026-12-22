@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { PublicShell } from "@/components/PublicShell";
-import { emailEnabled } from "@/lib/email";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { LoginForm } from "@/features/auth/LoginForm";
 
 export const metadata: Metadata = {
@@ -20,15 +21,16 @@ export const metadata: Metadata = {
 export const maxDuration = 60;
 
 /**
- * Login (design §3.1, AC54): email + access code, works without any email provider. Whether emails
- * are on is read per request (runtime configuration), so "Hai dimenticato il codice?" is right.
+ * Login (design §3.1, AC54): email + access code, works without any email provider. The email state is
+ * read per request (`loadEmailState()`), so "Hai dimenticato il codice?" is right. Only a real `off`
+ * hides it: with the database slow or down (`unknown`) it stays, and the action asks to try again.
  */
 export default async function AccessPage() {
   await connection();
   return (
     <PublicShell>
       <h1 className="font-heading mb-6 text-[28px] leading-9">Entra in roadmap2yes</h1>
-      <LoginForm emailEnabled={emailEnabled()} />
+      <LoginForm emailEnabled={emailNotOff(await loadEmailState())} />
     </PublicShell>
   );
 }

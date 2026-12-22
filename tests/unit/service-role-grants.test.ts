@@ -59,12 +59,21 @@ describe("tables read with the secret key", () => {
   });
 
   it("each one has a grant in a migration, and no grant is left without a reader", () => {
-    expect(grantedTables).toEqual(readTables);
+    // `email_services` is the one grant with no reader in the code, on purpose: (id, wedding_id) only, so that the
+    // acceptance harnesses, which list the tables through what the secret key can see, still see the table. The
+    // server reads it through the RPC email_service_read, never with `.from`.
+    expect(grantedTables).toEqual([...readTables, "email_services"].sort());
+    expect(readTables).not.toContain("email_services");
   });
 
-  it("a grant by columns exists only for `invitations`, and covers what the code selects and filters", () => {
+  it("the grant on `email_services` is the two identifiers and nothing personal or secret", () => {
+    const grant = grants.find((match) => /public\.email_services\b/.test(match[2]!));
+    expect(grant?.[1]?.match(/\w+/g)).toEqual(["id", "wedding_id"]);
+  });
+
+  it("a grant by columns exists only for `invitations` (and the identifiers of `email_services`), and covers what the code selects and filters", () => {
     const byColumns = grants.filter((match) => match[1]);
-    expect(byColumns.map((match) => match[2])).toEqual(["public.invitations"]);
+    expect(byColumns.map((match) => match[2])).toEqual(["public.invitations", "public.email_services"]);
     const granted = byColumns[0]![1]!.match(/\w+/g)!;
     const calls = [...code.matchAll(/\.from\("invitations"\)([\s\S]*?);/g)].map((m) => m[1]!);
     expect(calls).toHaveLength(1);

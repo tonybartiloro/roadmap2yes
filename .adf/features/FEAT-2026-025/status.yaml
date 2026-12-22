@@ -3,7 +3,7 @@ id: FEAT-2026-025
 title: "Email con Gmail, senza dominio"
 type: feature
 size: S
-phase: F5
+phase: done
 branch: feature/FEAT-2026-025-email-con-gmail
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
@@ -15,9 +15,9 @@ gates:
   c_production: "approved 2026-12-22 by tonybartiloro"
 environments:
   staging: not-applicable
-  production: pending
+  production: "deployed 2026-12-22"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/37"
   brief: ""
   plan: ""
   docs_functional: ""

@@ -13,7 +13,16 @@ export interface AuditEntry {
 }
 
 export type AccountEventKind =
-  "partner_account_created" | "temp_code_set" | "code_changed" | "email_changed" | "invite_revoked";
+  | "partner_account_created"
+  | "temp_code_set"
+  | "code_changed"
+  | "email_changed"
+  | "invite_revoked"
+  | "email_service_secret"
+  | "email_service_address"
+  | "email_service_on"
+  | "email_service_off"
+  | "email_service_removed";
 
 export interface AccountEventEntry {
   readonly id: string | number;
@@ -70,4 +79,6 @@ export interface NewsItem {
   readonly source: "audit" | "account" | "decision";
   /** Full sentence, "Jolanda ha scelto la location". */
   readonly text: string;
+  /** Where the entry leads (partners only), e.g. the email service page. */
+  readonly href?: string;
 }
