@@ -65,12 +65,13 @@ test("without gifts it says the section does not appear", async ({ page }) => {
   await expect(page.getByTestId("guest-preview-empty")).toBeVisible();
 });
 
-test("who cannot read the gift list never gets the preview: back to the 'su invito' page", async ({ page }) => {
+test("who cannot read the gift list never gets the preview: 'Questo spazio è su invito'", async ({ page }) => {
   const w = await seedWedding({ templateTasks: false });
   await addGiftItem(w, { name: "Vaso riservato" });
   const member = await addFamilyMember(w);
   await loginAs(page, member.user, uniqueIp());
   await page.goto("/regali/anteprima");
-  await expect(page.getByTestId("gifts-invite-only")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Questo spazio è su invito");
+  await expect(page.getByTestId("guest-preview")).toHaveCount(0);
   await expect(page.getByText("Vaso riservato")).toHaveCount(0);
 });
