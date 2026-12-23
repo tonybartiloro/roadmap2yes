@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed (completa; uscita 4 costruita, in revisione) | 2026-12-23 | architect (proposta, T17 e T26); sviluppatore (Gate A e Gate B, 2026-12-22: ogni invito si rivede com'era, senza file e senza scadenza) | FEAT-2026-026 (`.adf/features/FEAT-2026-026/plan.md`, §1, §4 e §5) | — (estende ADR-0002, ADR-0011 e ADR-0012) |
+| accepted | 2026-12-23 | architect (proposta, T17 e T26); sviluppatore (Gate A e Gate B, 2026-12-22: ogni invito si rivede com'era, senza file e senza scadenza) | FEAT-2026-026 (`.adf/features/FEAT-2026-026/plan.md`, §1, §4 e §5) | — (estende ADR-0002, ADR-0011 e ADR-0012) |
 
 ## Context
 - La coppia manda l'invito in chat, come video o solo messaggio, e dall'uscita 4 per email. Vuole rivedere ogni invio **com'era**, anche se dopo sono cambiati nomi, data, luogo o stile, e sapere a chi va rimandato.

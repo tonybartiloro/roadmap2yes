@@ -141,3 +141,8 @@ Page in `.adf/state/inviti-prototype/phone/` (local): makes a real MP4 (`mp4-mux
 
 ## Release 4 ready — 2026-12-23
 - Complete run on the final code: pgTAP 6050, integration and acceptance 2391, e2e 830 (0 failed), 108/108 with software rendering on the sending screens. Security approved, code approved (4 rounds). PR next; the merge needs the user's own yes.
+- PR 41 opened (one clean commit on main). Closing records of the feature go on the local branch `chore/close-FEAT-2026-026`.
+
+## Release 4 live, feature closed — 2026-12-23
+- PR 41 green at the first run on 264e849. User's yes: "Si". Merged (squash b60cce3), deploy dpl_2fvhUKSkYpxzaS5nSiDrqkiigztt, migration 20261225100000 applied. Checks: `/accesso` 200, protected pages 307, fake link 404, `/api/inviti/email` 401 without a session, no function for `anon` or `service_role`, nothing readable on `private.invite_email_slots`, no email sent yet, Gmail on, no runtime errors.
+- R-19 done, ADR-0013 accepted. These records are on the local branch `chore/close-FEAT-2026-026`: the next feature brings them to main.

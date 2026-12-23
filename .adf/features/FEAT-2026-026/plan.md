@@ -316,4 +316,7 @@ Regole comuni: `wedding_id` in ogni tabella nuova, RLS attiva; `authenticated` h
 | 2026-12-23 | **Da correggere, §0 resta com'è:** anche il 403 di Resend segna il guasto. Oggi lo fa solo il 401 (dall'uscita 1). 403 `restricted_api_key` e `suspended_api_key` = chiave rifiutata, gli altri 403 = dominio | senza, il recupero del codice si ferma e Home non avvisa; il testo per il dominio esiste ma non compare mai | architect; sviluppo: autore di T26 |
 
 ## Outcome
-<!-- F5. -->
+- **In produzione il 2026-12-23**, in quattro uscite: PR #38 (5047fa1, servizio email nell'app), #39 (5a40008, pagina dell'invito), #40 (40a0731, video in chat e archivio), #41 (b60cce3, email agli invitati, deploy dpl_2fvhUKSkYpxzaS5nSiDrqkiigztt). Cinque migrazioni, solo aggiunte, dalla `20261222200000` alla `20261225100000`. Dopo ogni uscita: pagine, privilegi ed errori controllati.
+- **Fuori piano:** divisione dei gruppi e ordine dei nomi con regole proprie (ADR-0011); chiave usa e getta e conteggio separato per le email (SEC4-1, SEC4-4); solo ciò che era sullo schermo parte (REV4-6); pulsanti che dicono quando aspettano (QA4-1, QA5-1, QA5-2, trovati dopo l'uscita 3).
+- **Non verificato:** telefoni veri, browser di WhatsApp, programmi di posta, invio di un invito dal Gmail della coppia (`manual-checks.md`).
+- **Seguito:** `mp4-muxer` è superato da Mediabunny e `gifenc` non è più mantenuto: versioni fissate, da cambiare solo se serve; senza i nomi degli sposi "Manda solo il messaggio" scrive "Condiviso" anche nel dubbio; l'anteprima della coda ha un titolo dello stesso livello del destinatario (h3).
