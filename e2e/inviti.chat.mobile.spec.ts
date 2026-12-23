@@ -15,7 +15,6 @@ import {
   answerWith,
   archiveOf,
   clipboard,
-  expect,
   expectVideo,
   guestSees,
   inviteSheet,
@@ -28,7 +27,7 @@ import {
   release,
   videoReady,
 } from "./support/chat";
-import { createUser, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { createUser, expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
 import {
   chooseLook,
   noSidewaysScroll,
@@ -41,7 +40,7 @@ import {
 import { withPlannerReads } from "./support/reader";
 import { addGuest, addRsvpLink, currentRsvpLink, moveDate, type SeededLink } from "./support/seed";
 
-test.describe.configure({ timeout: 180_000 });
+test.describe.configure({ timeout: 90_000 });
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const GROUP = "Famiglia Esempio";
@@ -360,7 +359,7 @@ test("while the video is being made: percentage, Tieni aperta questa pagina, Ann
   await expect(bar).toBeVisible();
   await expect(sheet).toContainText("Tieni aperta questa pagina.");
   await expect
-    .poll(async () => Number(await bar.getAttribute("aria-valuenow")), { timeout: 60_000 })
+    .poll(async () => Number(await bar.getAttribute("aria-valuenow")), { timeout: 30_000 })
     .toBeGreaterThan(5);
   await expect(sheet).toContainText(/Preparo il video… \d+%/);
   await expect(big(sheet)).toBeDisabled();
@@ -494,7 +493,7 @@ test("over 12 names: the sheet proposes to divide the group before sending, and 
     .filter({ hasText: "Qui ci sono 13 nomi: nell'invito saranno piccoli." });
   await expect(notice).toBeVisible();
   await expect(alone(sheet)).toBeDisabled();
-  await expect(sheet.getByText("Video pronto", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(sheet.getByText("Video pronto", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(big(sheet)).toBeDisabled(); // ready, and still waiting for the answer
   await notice.getByRole("button", { name: "Dividi il gruppo" }).click();
   const split = page.getByRole("dialog", { name: "Dividi il gruppo" });

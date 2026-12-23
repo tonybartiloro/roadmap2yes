@@ -10,6 +10,7 @@ import type { Page } from "@playwright/test";
 import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
+import { phone } from "./support/chat";
 import { withPlannerReads } from "./support/reader";
 import {
   chooseLook,
@@ -23,7 +24,6 @@ import {
   sendInvite,
   smallTargets,
   watchProblems,
-  withoutShare,
   type InvitedFamily,
 } from "./support/inviti";
 import { currentRsvpLink, seedWedding } from "./support/seed";
@@ -777,7 +777,8 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
   context,
 }, info) => {
   await stillPreview(page);
-  await page.addInitScript(withoutShare); // then the message leaves through WhatsApp
+  // no share panel: the message leaves through WhatsApp. The queue makes the videos too, which are not looked at here
+  await phone(page, { share: "none" });
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   // a second recipient, a person on their own, with a link not sent
@@ -813,6 +814,7 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
   const strip = queue.getByText(/^Appena segnato: /);
   await expect(strip).toBeVisible({ timeout: 20_000 });
   const guest = await guestSession(browser, info);
+  await stillPreview(guest.page); // which page opens, not how it moves
   await guest.page.goto(sentPath);
   await hydratedLayer(guest.page);
   await guest.page.goto(otherPath);

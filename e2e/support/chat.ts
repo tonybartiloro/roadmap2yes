@@ -1,13 +1,6 @@
 import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
-import { expect as standard } from "./fixtures";
+import { expect } from "./fixtures";
 import { guestSession, layerOf, queueTitle, type InvitedFamily } from "./inviti";
-
-/**
- * Without a graphics card (CI) preparing the scene of a video holds the page's only thread for about 5 s, right after the
- * sheet or the next person of the queue appears: nothing can be read meanwhile, whatever is on screen. Every wait here is
- * for a state of the page, only the limit is longer.
- */
-export const expect = standard.configure({ timeout: 30_000 });
 
 /**
  * A phone that can send the invitation in chat (FEAT-2026-026, T23). The browser of the tests has no H.264 encoder and no
@@ -118,8 +111,10 @@ export async function phone(
         writable: true,
         value: FakeEncoder,
       });
-      // The pictures are not looked at here, and without a graphics card (CI) painting and copying the 370 of a video
-      // takes minutes: the scene is prepared and run frame by frame, only the painting and the copy do nothing.
+      // The pictures are not looked at here. The real scene is built and really runs through the 370 frames of a video;
+      // only the calls that move pixels do nothing. Without a graphics card (CI) they are nearly all the time of a video:
+      // `blitFramebuffer` alone, once or more per frame, 4 s out of 5, and the page freezes at the end until it is over.
+      // The pixels are looked at by `inviti.scene.desktop.spec.ts` and `scripts/check-invite-files.ts`.
       class FakeFrame {
         timestamp: number;
         duration: number | null;
@@ -140,6 +135,10 @@ export async function phone(
         "drawElements",
         "drawArraysInstanced",
         "drawElementsInstanced",
+        "blitFramebuffer",
+        "generateMipmap",
+        "texImage2D",
+        "texSubImage2D",
       ]) {
         Object.defineProperty(WebGL2RenderingContext.prototype, name, {
           configurable: true,
@@ -208,7 +207,8 @@ export function expectVideo(share: Shared): void {
     ftyp: true,
     indexFirst: true,
   });
-  expect(file!.size).toBeGreaterThan(100_000);
+  // 1500 bytes a frame from the stand-in encoder: the scene went through all of its 12 seconds, 30 frames each
+  expect(file!.size).toBeGreaterThan(12 * 30 * 1500);
   expect(file!.size).toBeLessThanOrEqual(8_000_000);
 }
 
@@ -267,7 +267,7 @@ export async function openInviteSheet(page: Page, name: string): Promise<Locator
 
 /** The video is there and can leave. Making it is the longest thing of these tests. */
 export async function videoReady(root: Locator, button = "Manda l'invito"): Promise<void> {
-  await expect(root.getByText("Video pronto", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(root.getByText("Video pronto", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(root.getByRole("button", { name: button, exact: true })).toBeEnabled();
 }
 
