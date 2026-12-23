@@ -325,11 +325,15 @@ test.describe("axe on the public RSVP page (WCAG 2.2 AA)", () => {
         await gifts.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
         await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
         await check(`${theme} / lista, status line and a chosen Regalo`);
-        await gifts.getByRole("button", { name: "Partecipo alla quota: Viaggio di nozze finto" }).click();
+        await gifts
+          .getByRole("button", { name: "Partecipo alla quota: Viaggio di nozze finto" })
+          .click();
         await expect(page.getByTestId("gift-status")).toContainText("Fatto: partecipi.");
         await check(`${theme} / lista, a joined Quota`);
         await deleteGiftItem(w, quota);
-        await gifts.getByRole("button", { name: "Non partecipo più: Viaggio di nozze finto" }).click();
+        await gifts
+          .getByRole("button", { name: "Non partecipo più: Viaggio di nozze finto" })
+          .click();
         await expect(page.getByTestId("gift-alert")).toContainText("Questa voce non c'è più.");
         await check(`${theme} / lista, alert line`);
       }
@@ -364,7 +368,8 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
       const d = await seedRsvpTools(w);
       await seedQueueRecipients(w, { missing: true });
       await loginAs(page, w.wedding.founder, uniqueIp());
-      await page.emulateMedia({ colorScheme: scheme });
+      // the queue shows the invitation: axe reads its still card, and a machine with no GPU is not kept busy drawing it
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       const failures: string[] = [];
       const check = async (label: string) => {
         await page.waitForLoadState("networkidle");
@@ -450,7 +455,10 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await check(`${theme} / card, deadline row, date notice`);
 
         await page.getByRole("button", { name: "Altro", exact: true }).click();
-        await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Scadenza delle risposte" })
+          .click();
         await expect(page.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
         await check(`${theme} / deadline sheet`);
         await page.keyboard.press("Escape");
@@ -461,7 +469,10 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await page.getByRole("button", { name: /^Seleziona tutti i 5/ }).click();
         await expect(page.getByTestId("selection-bar")).toContainText("5 selezionati");
         await check(`${theme} / selection bar with 4 buttons`);
-        await page.getByTestId("selection-bar").getByRole("button", { name: "Segna presenza" }).click();
+        await page
+          .getByTestId("selection-bar")
+          .getByRole("button", { name: "Segna presenza" })
+          .click();
         await page.getByRole("alertdialog").getByRole("radio", { name: "No" }).click();
         await expect(page.getByText("Segno No per 2 persone.")).toBeVisible();
         await check(`${theme} / Segna presenza`);
@@ -469,10 +480,19 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
 
         await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
-        await expect(page.getByRole("dialog").getByRole("group", { name: "Presenza" })).toBeVisible();
+        await expect(
+          page.getByRole("dialog").getByRole("group", { name: "Presenza" }),
+        ).toBeVisible();
         await check(`${theme} / guest sheet, manual answer`);
-        await page.getByRole("dialog").getByRole("group", { name: "Presenza" }).locator("label").filter({ hasText: /^No$/ }).click();
-        await expect(page.getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
+        await page
+          .getByRole("dialog")
+          .getByRole("group", { name: "Presenza" })
+          .locator("label")
+          .filter({ hasText: /^No$/ })
+          .click();
+        await expect(
+          page.getByText("Le preferenze di Anna Rossi verranno cancellate."),
+        ).toBeVisible();
         await check(`${theme} / guest sheet, preferences warning`);
         await page.keyboard.press("Escape");
       }
@@ -483,7 +503,9 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.context().setExtraHTTPHeaders({ "x-forwarded-for": uniqueIp() });
         await page.goto(t.link.path);
-        await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toBeVisible();
+        await expect(
+          page.getByTestId("rsvp-closed-banner").filter({ visible: true }),
+        ).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await check(`${theme} / closed guest page`);
       }
@@ -534,7 +556,11 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         if (findings.length) failures.push(`${scheme} / ${label}\n${describeFindings(findings)}`);
       };
       const rosaCard = () =>
-        page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+        page
+          .locator("[data-testid^='option-']")
+          .filter({ hasText: "Villa Rosa" })
+          .filter({ visible: true })
+          .first();
 
       for (const theme of ["giardino", "velluto"]) {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
@@ -592,7 +618,10 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toBeVisible();
         await check(`${theme} / Budget category with the notice`);
         // the next round starts without the item
-        const removed = await w.wedding.founderClient.from("budget_items").update({ deleted_at: new Date().toISOString() }).eq("id", itemId);
+        const removed = await w.wedding.founderClient
+          .from("budget_items")
+          .update({ deleted_at: new Date().toISOString() })
+          .eq("id", itemId);
         expect(removed.error).toBeNull();
       }
       expect(failures, failures.join("\n\n")).toEqual([]);
@@ -602,10 +631,15 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
 
 /** FEAT-2026-017 T6 (AC12): axe once, default theme, on a sheet with a lit cost (the 12 themes run in F4 only if a colour is new). */
 test.describe("axe on a lit alsoParty cost (FEAT-2026-017, AC12)", () => {
-  test("the sheet with the switch on, the line with the party part and the card", async ({ page }) => {
+  test("the sheet with the switch on, the line with the party part and the card", async ({
+    page,
+  }) => {
     const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     const guests = await seedGuests(w, 12);
-    const party = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never);
+    const party = await w.wedding.founderClient.rpc("guests_bulk", {
+      p_ids: guests.ids.slice(0, 4),
+      p_op: "party_on",
+    } as never);
     expect(party.error).toBeNull();
     await setEstimateNumber(w, { source: "guest_list" });
     const id = await addLocation(w, "Villa Rosa", {
@@ -615,15 +649,26 @@ test.describe("axe on a lit alsoParty cost (FEAT-2026-017, AC12)", () => {
         { name: "Open bar", kind: "per_person", amountCents: 800 },
       ],
     });
-    const priced = await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000 }).eq("id", id);
+    const priced = await w.wedding.founderClient
+      .from("decision_options")
+      .update({ party_price_adult_cents: 4000 })
+      .eq("id", id);
     expect(priced.error).toBeNull();
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/scelte/location");
-    const rosa = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+    const rosa = page
+      .locator("[data-testid^='option-']")
+      .filter({ hasText: "Villa Rosa" })
+      .filter({ visible: true })
+      .first();
     await rosa.getByRole("button", { name: "Modifica", exact: true }).click();
     const sheet = page.getByRole("dialog");
-    await sheet.getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" }).click();
-    await expect(sheet.getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" })).toBeChecked();
+    await sheet
+      .getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" })
+      .click();
+    await expect(
+      sheet.getByRole("switch", { name: "Conta anche chi viene solo al party: Confettata" }),
+    ).toBeChecked();
     const failures: string[] = [];
     const check = async (label: string) => {
       await page.waitForLoadState("networkidle");
@@ -798,7 +843,9 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
     // every Regalo row says its state in words, every Quota says its amount in words
     for (const row of await page.getByTestId("item-row").all()) {
       const text = await row.innerText();
-      expect(text, text).toMatch(/Da regalare|Promesso|Ricevuto da|raccolt|Nessun contributo|Obiettivo raggiunto/);
+      expect(text, text).toMatch(
+        /Da regalare|Promesso|Ricevuto da|raccolt|Nessun contributo|Obiettivo raggiunto/,
+      );
     }
     const bars = page.getByRole("progressbar");
     expect(await bars.count()).toBeGreaterThan(0);
@@ -806,7 +853,9 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
       await expect(bar).toHaveAttribute("aria-valuetext", /\d+ per cento/);
       await expect(bar).toHaveAccessibleName("Raccolto rispetto all'obiettivo");
     }
-    await expect(page.getByTestId("item-row").filter({ hasText: "Viaggio di nozze finto" })).toContainText("40%");
+    await expect(
+      page.getByTestId("item-row").filter({ hasText: "Viaggio di nozze finto" }),
+    ).toContainText("40%");
   });
 
   test("AC3, AC6: errors are tied to their field (aria-invalid, described), the focus goes to the first one, every field has a name", async ({
@@ -839,7 +888,11 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
     await expect(page.getByRole("button", { name: "Aggiungi un regalo" })).toBeFocused();
 
     // the received form: the error summary is announced, the first invalid field takes the focus
-    await page.getByTestId("item-row").filter({ hasText: "Lampada finta" }).getByRole("button", { name: /^Segna ricevuto/ }).click();
+    await page
+      .getByTestId("item-row")
+      .filter({ hasText: "Lampada finta" })
+      .getByRole("button", { name: /^Segna ricevuto/ })
+      .click();
     const got = page.getByRole("dialog");
     await got.getByRole("button", { name: "Salva" }).click();
     await expect(got.getByRole("alert")).toContainText("Controlla i campi segnati");
@@ -862,14 +915,20 @@ test.describe("Lista nozze: accessibility (FEAT-2026-009)", () => {
     await expect(row).toBeVisible();
   });
 
-  test("AC2: below 1024 px the sections are a tablist moved with the arrow keys", async ({ page, baseURL }) => {
+  test("AC2: below 1024 px the sections are a tablist moved with the arrow keys", async ({
+    page,
+    baseURL,
+  }) => {
     await regali(page, baseURL!);
     test.skip((page.viewportSize()?.width ?? 0) >= 1024, "two columns, no tabs");
     const lista = page.getByRole("tab", { name: "Lista" });
     await expect(lista).toHaveAttribute("aria-selected", "true");
     await lista.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Ricevuti" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Ricevuti" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(page.getByRole("tabpanel")).toBeVisible();
   });
 });
@@ -913,7 +972,10 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
 
     await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
-    await dialog.getByRole("group", { name: "Viene a" }).getByText("Solo al party", { exact: true }).click();
+    await dialog
+      .getByRole("group", { name: "Viene a" })
+      .getByText("Solo al party", { exact: true })
+      .click();
     await settled(); // person sheet with the segment on "Solo al party" and the hint in place of "Tavolo"
     await page.keyboard.press("Escape");
 
@@ -924,7 +986,10 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     await page.keyboard.press("Escape");
 
     await page.getByTestId("filters-button").click();
-    await dialog.getByRole("radiogroup", { name: "Viene a" }).getByRole("radio", { name: "Solo al party" }).click();
+    await dialog
+      .getByRole("radiogroup", { name: "Viene a" })
+      .getByRole("radio", { name: "Solo al party" })
+      .click();
     await settled(); // filters with "Viene a"
     await dialog.getByRole("button", { name: /^Mostra/ }).click();
     await settled(); // chip "Viene a: solo al party" and "2 di N"
@@ -948,7 +1013,9 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     await guest.setViewportSize({ width: 320, height: 760 });
     await guest.goto(link.path);
     await guest.getByText("Modifica", { exact: true }).click(); // Bruno has answered: the form is behind "Modifica"
-    await expect(guest.getByTestId(`rsvp-invite-${carla}`).filter({ visible: true })).toContainText("Invito: solo al party");
+    await expect(guest.getByTestId(`rsvp-invite-${carla}`).filter({ visible: true })).toContainText(
+      "Invito: solo al party",
+    );
     const publicFindings = await axeFindings(guest);
     expect(publicFindings, describeFindings(publicFindings)).toEqual([]); // public card, mixed link
   });
@@ -968,7 +1035,10 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     test.skip(!isMobile, "one pass at 320 px on the mobile project");
     const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
     const guests = await seedGuests(w, 12);
-    const marked = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never);
+    const marked = await w.wedding.founderClient.rpc("guests_bulk", {
+      p_ids: guests.ids.slice(0, 4),
+      p_op: "party_on",
+    } as never);
     expect(marked.error).toBeNull();
     await setEstimateNumber(w, { source: "guest_list" });
     const rosa = await addLocation(w, "Villa Rosa", {
@@ -979,7 +1049,10 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
         { name: "Ospiti al party", kind: "per_unit", amountCents: 4000, quantity: 4 },
       ],
     });
-    await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000, party_price_infant_cents: 0 }).eq("id", rosa);
+    await w.wedding.founderClient
+      .from("decision_options")
+      .update({ party_price_adult_cents: 4000, party_price_infant_cents: 0 })
+      .eq("id", rosa);
     await addLocation(w, "Castello Alto", { prices: { adult: 12000 } }); // the party price is missing: "Incompleta"
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.setViewportSize({ width: 320, height: 760 });
@@ -990,13 +1063,21 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
       expect(found, describeFindings(found)).toEqual([]);
     };
     const rosaCard = () =>
-      page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      page
+        .locator("[data-testid^='option-']")
+        .filter({ hasText: "Villa Rosa" })
+        .filter({ visible: true })
+        .first();
 
     await page.goto("/scelte/location");
-    await expect(page.getByTestId("cost-compare").filter({ visible: true })).toContainText("Prezzo party € 40");
+    await expect(page.getByTestId("cost-compare").filter({ visible: true })).toContainText(
+      "Prezzo party € 40",
+    );
     await settled(); // "Costi a confronto" with the party price and the "Incompleta" group
     await rosaCard().getByText("Mostra il calcolo").click();
-    await expect(rosaCard().getByText("Party · 4 adulti × € 40 = € 160", { exact: true })).toBeVisible();
+    await expect(
+      rosaCard().getByText("Party · 4 adulti × € 40 = € 160", { exact: true }),
+    ).toBeVisible();
     await settled(); // the card with the party rows and "N persone a tutto"
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
 
@@ -1013,11 +1094,18 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     await expect(sheet.getByRole("group", { name: "Prezzo party a persona" })).toBeVisible();
     await settled(); // the sheet: party price, "Conta solo chi viene a tutto." and the double-counting notice
     await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("");
-    await expect(sheet.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toBeVisible();
+    await expect(
+      sheet.getByText("Manca il prezzo party: senza, il totale è incompleto."),
+    ).toBeVisible();
     await settled(); // the missing-price hint
     // the live total follows after a pause; opening "Per quante persone?" before it lands closes it again
-    await expect(sheet.getByTestId("live-total")).toContainText("Incompleta: manca il prezzo party", { timeout: 10_000 });
-    await expect(sheet.getByTestId("total-view").getByText("Incompleta: manca il prezzo party")).toBeVisible();
+    await expect(sheet.getByTestId("live-total")).toContainText(
+      "Incompleta: manca il prezzo party",
+      { timeout: 10_000 },
+    );
+    await expect(
+      sheet.getByTestId("total-view").getByText("Incompleta: manca il prezzo party"),
+    ).toBeVisible();
     await sheet.getByRole("button", { name: /^Cambia/ }).click();
     const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
     await expect(dialog).toBeVisible();
@@ -1036,7 +1124,9 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     await chooseLocationOption(w, rosa);
     await page.reload();
     await rosaCard().getByRole("button", { name: "Porta nel Budget" }).click();
-    await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toContainText("solo al party");
+    await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toContainText(
+      "solo al party",
+    );
     await settled(); // Porta nel Budget with "per 10 persone + 4 solo al party"
     await page.keyboard.press("Escape");
     await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
@@ -1047,7 +1137,10 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
 });
 
 test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () => {
-  test("the Budget card (empty, with a total) has no WCAG 2.2 AA findings", async ({ page, isMobile }) => {
+  test("the Budget card (empty, with a total) has no WCAG 2.2 AA findings", async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!isMobile, "one pass at 320 px on the mobile project");
     const w = await seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
     await loginAs(page, w.wedding.founder, uniqueIp());
@@ -1095,10 +1188,33 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
     const foto = await budgetCategoryId(empty, "foto-video");
     const fiori = await budgetCategoryId(empty, "fiori-allestimento");
     await addLocation(empty, "Villa Rosa", { prices: { adult: 9500, child: 4500 } });
-    const fotografo = await addOtherCost(empty, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
-    await addOtherCost(empty, { name: "Bomboniere", categoryId: fiori, kind: "per_person", amountCents: 600, childAmountCents: 400 });
-    await addOtherCost(empty, { name: "Fiori ai tavoli", categoryId: fiori, kind: "per_unit", amountCents: 4000, quantity: 12 });
-    await addOtherCost(empty, { name: "Drone", categoryId: foto, kind: "one_off", amountCents: 80_000, included: false });
+    const fotografo = await addOtherCost(empty, {
+      name: "Fotografo",
+      categoryId: foto,
+      kind: "one_off",
+      amountCents: 250_000,
+    });
+    await addOtherCost(empty, {
+      name: "Bomboniere",
+      categoryId: fiori,
+      kind: "per_person",
+      amountCents: 600,
+      childAmountCents: 400,
+    });
+    await addOtherCost(empty, {
+      name: "Fiori ai tavoli",
+      categoryId: fiori,
+      kind: "per_unit",
+      amountCents: 4000,
+      quantity: 12,
+    });
+    await addOtherCost(empty, {
+      name: "Drone",
+      categoryId: foto,
+      kind: "one_off",
+      amountCents: 80_000,
+      included: false,
+    });
     await page.reload();
     await expect(page.getByTestId(`cost-${fotografo}`)).toBeVisible();
     await settled(); // the full page with candidates, groups and the optional text
@@ -1123,12 +1239,20 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
     await page.keyboard.press("Escape");
 
     // the conflict dialog (the other partner saved first)
-    const theirs = await empty.partnerB!.client.from("other_costs").update({ amount_cents: 300_000 }).eq("id", fotografo);
+    const theirs = await empty
+      .partnerB!.client.from("other_costs")
+      .update({ amount_cents: 300_000 })
+      .eq("id", fotografo);
     expect(theirs.error).toBeNull();
     await page.getByRole("dialog").getByLabel("Importo", { exact: true }).fill("2800");
     await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
-    await expect(page.getByRole("alertdialog")).toContainText("Jolanda ha modificato questo elemento");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Vedi cosa è cambiato" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "Jolanda ha modificato questo elemento",
+    );
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Vedi cosa è cambiato" })
+      .click();
     await settled(); // the conflict dialog with the table
     await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
     await page.keyboard.press("Escape");
@@ -1136,7 +1260,9 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
     // BR5: deleting a Budget category with costs asks first
     await page.goto(`/budget/${fiori}`);
     await page.getByTestId("category-delete").click();
-    await expect(page.getByRole("alertdialog")).toContainText("2 costi stimati andranno in Senza categoria.");
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "2 costi stimati andranno in Senza categoria.",
+    );
     await settled(); // the BR5 confirmation
     await page.keyboard.press("Escape");
 
@@ -1161,7 +1287,13 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
     const w = await seedWedding({ templateTasks: false, budgetCents: 2_000_000 });
     await setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
     const fiori = await budgetCategoryId(w, "fiori-allestimento");
-    const cost = await addOtherCost(w, { name: "Bomboniere", categoryId: fiori, kind: "per_person", amountCents: 600, childAmountCents: 400 });
+    const cost = await addOtherCost(w, {
+      name: "Bomboniere",
+      categoryId: fiori,
+      kind: "per_person",
+      amountCents: 600,
+      childAmountCents: 400,
+    });
     await w.wedding.founderClient.from("budget_items").insert({
       wedding_id: w.weddingId,
       category_id: fiori,
@@ -1183,7 +1315,9 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
     await expect(dialog.getByTestId("bring-existing")).toBeVisible();
     await settled(); // the dialog with the category's items
     await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
-    await expect(page.getByTestId(`cost-${cost}`).getByTestId("budget-link")).toContainText("È nel Budget");
+    await expect(page.getByTestId(`cost-${cost}`).getByTestId("budget-link")).toContainText(
+      "È nel Budget",
+    );
     await settled(); // the linked row
 
     await setEstimateNumber(w, { source: "manual", adults: 100, children: 10, infants: 2 });
@@ -1303,7 +1437,13 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
       const saved = await w.wedding.founderClient
         .from("email_texts")
-        .insert({ wedding_id: w.weddingId, kind: "invite", subject: "Un oggetto mio", greeting: null, body: null });
+        .insert({
+          wedding_id: w.weddingId,
+          kind: "invite",
+          subject: "Un oggetto mio",
+          greeting: null,
+          body: null,
+        });
       expect(saved.error).toBeNull();
       await page.emulateMedia({ colorScheme: scheme });
       await loginAs(page, w.wedding.founder, uniqueIp());
@@ -1327,7 +1467,8 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
         await sample.emulateMedia({ colorScheme: scheme });
         await sample.setContent(srcdoc!);
         const found = await axeFindings(sample);
-        if (found.length) failures.push(`${scheme} / the email of the ${label}\n${describeFindings(found)}`);
+        if (found.length)
+          failures.push(`${scheme} / the email of the ${label}\n${describeFindings(found)}`);
         await sample.close();
       };
 
@@ -1356,8 +1497,8 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       await page.getByRole("tab", { name: "Testo" }).click();
 
       // the conflict: the other partner saves first, then I press Salva
-      const theirs = await w.partnerB!.client
-        .from("email_texts")
+      const theirs = await w
+        .partnerB!.client.from("email_texts")
         .update({ subject: "Oggetto di Jolanda" })
         .eq("wedding_id", w.weddingId)
         .eq("kind", "invite");

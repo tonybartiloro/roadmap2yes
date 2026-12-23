@@ -6,7 +6,8 @@
  * the stats say something was drawn, the readable text is the invitation's (names, phrase, couple, date, place), there is
  * no console error, and after the layer is closed the textures are back to zero.
  *
- * The quality governor is never in play: `freeze` stops the loop at once, and the instant is the test's. An animation
+ * The quality governor is never in play: `holdQuality` fixes one quality (a CI machine with no GPU would otherwise give
+ * up, as designed, before the first `freeze`), and the instant is the test's. An animation
  * that plays by itself to the end is in `inviti.public.mobile.spec.ts` (it accepts the still card when a software
  * renderer is too slow); here the hooks make the result the same on every machine.
  */
@@ -43,6 +44,15 @@ const stats = (page: Page) =>
 const freeze = (page: Page, t: number) =>
   page.evaluate((at) => (window as unknown as { r2yInvite: Hooks }).r2yInvite.freeze(at), t);
 
+/** Before the page opens: one quality, never lowered and never given up. */
+const holdQuality = (page: Page) =>
+  page.addInitScript(() => {
+    (window as unknown as { r2yInviteQuality: object }).r2yInviteQuality = {
+      density: 1,
+      bloom: true,
+    };
+  });
+
 const SCENES = [
   { event: "wedding", style: "ceralacca", label: "Ceralacca", palette: 1 },
   { event: "wedding", style: "fioritura", label: "Fioritura", palette: 2 },
@@ -69,6 +79,7 @@ for (const scene of SCENES) {
         : { party_style: scene.style, party_palette: scene.palette, party_time: "21:30" },
     );
     const problems = watchProblems(page);
+    await holdQuality(page);
     await openAsGuest(page, f.link.path);
     const layer = await hydratedLayer(page);
     await expect(layer).toHaveAttribute("data-style", scene.style);
@@ -93,14 +104,7 @@ for (const scene of SCENES) {
       expect(s!.textures, `no texture at t=${t}`).toBeGreaterThan(0);
       drawn.push(s!.drawCalls);
     }
-    // the quality tier depends on how fast the machine drew the first frames (the governor lowers it on a busy one,
-    // as designed): it is recorded, not asserted
-    test
-      .info()
-      .annotations.push({
-        type: "quality",
-        description: JSON.stringify((await stats(page))!.quality),
-      });
+    expect((await stats(page))!.quality).toEqual({ density: 1, bloom: true });
 
     // the readable text of the invitation, the same the still card has
     const card = layer.locator('[data-part="card"]');
@@ -136,6 +140,7 @@ test("showing the second invitation of a mixed family frees the first: textures 
     partyOnly: ["Marta", "Paolo"],
   });
   const problems = watchProblems(page);
+  await holdQuality(page);
   await openAsGuest(page, f.link.path);
   const layer = await hydratedLayer(page);
   await expect(layer).toHaveAttribute("data-invite", "ready", { timeout: 60_000 });
@@ -149,7 +154,7 @@ test("showing the second invitation of a mixed family frees the first: textures 
   const also = layer.getByRole("link", { name: "Vedi anche l'invito al party" });
   await also.click();
   await expect(layer.locator('[data-part="names"]').first()).toHaveText("Marta e Paolo");
-  await expect(layer).toHaveAttribute("data-invite", /^(ready|off)$/);
+  await expect(layer).toHaveAttribute("data-invite", /^(ready|off)$/, { timeout: 60_000 });
   if ((await layer.getAttribute("data-invite")) === "ready") {
     await expect.poll(async () => (await stats(page))?.drawCalls ?? 0).toBeGreaterThan(0);
     const two = await stats(page);

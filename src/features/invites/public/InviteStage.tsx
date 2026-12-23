@@ -20,6 +20,7 @@ import { inviteFonts } from "../fonts";
 import { Answered, useReportAnswered } from "./answered";
 import { InviteCard, InviteClosed } from "./InviteCard";
 import { EARLY_SCRIPT, NO_SCRIPT_CSS, readEarly } from "./early";
+import type { QualityStep } from "../scene/quality";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "./player";
 import { START_LIMIT_MS, initialState, layerReducer, type LayerEvent, type LayerState } from "./state";
 import { toneCssVariables } from "./tones";
@@ -235,6 +236,7 @@ function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks
     if (!running || !host.current) return;
     const mine = createInvitePlayer(host.current, {
       fonts: inviteFonts,
+      quality: testHooks ? (window as { r2yInviteQuality?: QualityStep }).r2yInviteQuality : undefined,
       onReady: () => dispatch({ type: "ready" }),
       onReadable: () => dispatch({ type: "readable" }),
       onFail: () => dispatch({ type: "failed" }),

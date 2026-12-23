@@ -1,5 +1,6 @@
 import type { InviteContent } from "@/domain/invites";
 import type { FontFamilies } from "../scene/text";
+import type { QualityStep } from "../scene/quality";
 import type { Stage, StageStats } from "../scene/stage";
 
 /**
@@ -26,6 +27,8 @@ export type PlayerOptions = Readonly<{
   onEnd?: () => void;
   /** No WebGL, context lost, too slow, download failed. Called once; the player has already disposed itself. */
   onFail?: () => void;
+  /** Only for the tests: this quality and no other, so a slow machine neither lowers it nor gives up. */
+  quality?: QualityStep;
   /** Only for the tests. */
   engine?: () => Promise<Pick<typeof import("../scene/stage"), "createStage">>;
 }>;
@@ -117,7 +120,7 @@ export function createInvitePlayer(host: HTMLElement, options: PlayerOptions): I
     canvas = document.createElement("canvas");
     canvas.style.cssText = "display:block;width:100%;height:100%";
     host.append(canvas);
-    stage = createStage(canvas, { fonts: options.fonts, onFallback: fail });
+    stage = createStage(canvas, { fonts: options.fonts, onFallback: fail, quality: options.quality });
     resizer?.observe(host);
   });
   booted.catch(fail);
