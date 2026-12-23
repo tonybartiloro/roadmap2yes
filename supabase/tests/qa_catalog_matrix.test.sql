@@ -102,11 +102,19 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('email_texts', 'wedding', '{}', '{body,greeting,kind,subject,wedding_id}', '{body,greeting,subject}', false),
   ('email_services', 'wedding', '{secret_box}', '{}', '{}', false);  -- FEAT-2026-026: SELECT-only, secret_box readable by nobody
+-- FEAT-2026-026 (T1, ADR-0011): invitations of a group, who is in them, order of the names. SELECT-only (writes through RPCs).
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('rsvp_splits', 'wedding', '{}', '{}', '{}', false),
+  ('rsvp_split_people', 'wedding', '{}', '{}', '{}', false),
+  ('rsvp_name_order', 'wedding', '{}', '{}', '{}', false),
+  ('invite_settings', 'wedding', '{}', '{}', '{}', false),  -- T2: the choices and the texts of the invitations
+  ('invite_texts', 'wedding', '{}', '{}', '{}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
 -- has_permission is used by every RLS policy, move_budget_items is the P5 "Sposta in..." RPC).
 -- 'service' = EXECUTE for the secret key only.
+-- 'session' = EXECUTE for authenticated and NOT for the secret key (FEAT-2026-026, M1-M4: service_role gets nothing new).
 create temp table qa_functions (name text primary key, klass text not null);
 insert into qa_functions (name, klass) values
   ('create_wedding', 'user'), ('complete_onboarding', 'user'), ('accept_pending_invitation', 'user'),
@@ -136,6 +144,8 @@ insert into qa_functions (name, klass) values
   ('email_service_activate', 'user'), ('email_service_clear', 'user'),  -- FEAT-2026-026 (partner area)
   ('email_service_save', 'service'), ('email_service_read', 'service'), ('email_service_report', 'service'),  -- FEAT-2026-026 (secret key only)
   ('email_service_test_take', 'service'),
+  ('rsvp_set_split', 'session'), ('rsvp_set_name_order', 'session'),  -- FEAT-2026-026 (T1)
+  ('invite_settings_save', 'session'), ('invite_text_save', 'session'), ('rsvp_open_invite', 'session'),  -- FEAT-2026-026 (T2)
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),
@@ -319,13 +329,13 @@ select is(
   (select coalesce(array_agg(p.proname::text order by p.proname::text collate "C"), '{}')
    from pg_proc p join qa_functions f on f.name = p.proname::text
    where p.pronamespace = 'public'::regnamespace
-     and has_function_privilege('authenticated', p.oid, 'execute') is distinct from (f.klass = 'user')),
-  '{}'::text[], 'authenticated can execute exactly the functions classed "user"; service-class ones are refused');
+     and has_function_privilege('authenticated', p.oid, 'execute') is distinct from (f.klass in ('user', 'session'))),
+  '{}'::text[], 'authenticated can execute exactly the functions classed "user" or "session"; service-class ones are refused');
 select is(
   (select coalesce(array_agg(p.proname::text order by p.proname::text collate "C"), '{}')
    from pg_proc p join qa_functions f on f.name = p.proname::text
-   where p.pronamespace = 'public'::regnamespace and not has_function_privilege('service_role', p.oid, 'execute')),
-  '{}'::text[], 'the secret key (service_role) can execute every function');
+   where p.pronamespace = 'public'::regnamespace and has_function_privilege('service_role', p.oid, 'execute') is distinct from (f.klass <> 'session')),
+  '{}'::text[], 'the secret key (service_role) can execute every function but the "session" ones, which it cannot');
 select is(
   (select coalesce(array_agg(p.proname::text order by p.proname::text collate "C"), '{}')
    from pg_proc p where p.pronamespace = 'public'::regnamespace

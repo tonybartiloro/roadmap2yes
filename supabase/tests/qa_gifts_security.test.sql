@@ -6,7 +6,7 @@
 -- All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(108);
+select plan(109);
 
 create temp table ctx (k text primary key, v text);
 create function pg_temp.sub(p text) returns text language plpgsql as $$
@@ -137,7 +137,9 @@ select is((select array_agg(p.proname::text order by p.proname::text) from pg_pr
 select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%'
       and p.prosrc ~* 'gift'),
-  array['rsvp_gift_choose', 'rsvp_page'], 'AC12 (ADR-0008): among the rsvp_* functions only rsvp_page and rsvp_gift_choose touch gift data');
+  array['rsvp_gift_choose', 'rsvp_page', 'rsvp_set_split'], 'AC12 (ADR-0008): among the rsvp_* functions only rsvp_page and rsvp_gift_choose touch gift data, and the couple''s rsvp_set_split (ADR-0011: the choices stay with the invitation)');
+select ok(not has_function_privilege('service_role', 'public.rsvp_set_split(uuid,integer,text,jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.rsvp_set_split(uuid,integer,text,jsonb)', 'execute'), 'rsvp_set_split is not part of the public surface');
 select is((select array_agg(p.proname::text order by p.proname::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.proname like 'rsvp\_%' and p.proname <> 'rsvp_gift_choose'
       and p.prosrc ~* 'gift_items|gifts_received|gift_reservations|gift_settings'), null,

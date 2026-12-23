@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatLongDate } from "@/components/format";
@@ -26,17 +26,29 @@ import {
   rotateLinkAction,
   unmarkSharedAction,
 } from "./actions";
+import { LINK_ERROR, RSVP_STALE_CODES, SHARE_ERROR, STALE_MESSAGE } from "./constants";
 import {
-  LINK_ERROR,
-  RSVP_STALE_CODES,
-  SHARE_ERROR,
-  STALE_MESSAGE,
-  type SharedPrevious,
-} from "./constants";
-import { ANSWERS_CLOSED, DATE_NOT_CHOSEN, deadlineLine, ShareActions } from "./ShareActions";
+  COPY_COUNTS,
+  askMark,
+  inviteMessage,
+  MARK_UNSURE,
+  planSend,
+  type MarkReply,
+  type InviteSendSource,
+  type SharedWhole,
+} from "./invite-send";
+import { SendNotes, SendPreview } from "./SendPanel";
+import {
+  ANSWERS_CLOSED,
+  DATE_NOT_CHOSEN,
+  deadlineLine,
+  ShareActions,
+  type SendHandle,
+} from "./ShareActions";
 import {
   formatSharedDay,
   linkStateText,
+  linkTargetOf,
   whatsappText,
   type LinkState,
   type Recipient,
@@ -51,7 +63,13 @@ type UrlResult = {
   kind: "generic" | "hash" | "refresh";
 };
 type Confirm = "rotate" | "revoke";
-type Undo = { linkId: string; previous: SharedPrevious; how: string; day: string; until: number };
+type Undo = { linkId: string; previous: SharedWhole; how: string; day: string; until: number };
+
+/** The mark of an invitation did not get written: the link still opens the page of today (BR16). */
+const INVITE_MARK_ERROR =
+  "Non sono riuscito a segnare l'invito come mandato: il link apre ancora la pagina di prima. Riprova.";
+const NOT_RESTORED =
+  "Non sono riuscito a rimettere le cose come prima: il link potrebbe già aprire l'invito. Riprova da qui.";
 
 /**
  * The title keeps the id Radix gave it (the dialog's `aria-labelledby` points to it, DES-59), so
@@ -63,7 +81,10 @@ const focusTitle = () =>
 /**
  * "Link di {destinatario}" (design §1.2). The URL loads when the sheet opens, so Copia, Condividi
  * and WhatsApp work with one tap. "Condiviso il" is written only after a copy, a completed share
- * or the WhatsApp tap (never on AbortError or a refused clipboard). While the sheet is open its
+ * or the WhatsApp tap (never on AbortError or a refused clipboard). With `invite` (the choices, the texts
+ * and the people) a send is an INVITATION (AC19): the exact preview first, the couple's message with the
+ * link added by the app, and the mark written in the same tap BEFORE the share opens (BR16), taken back
+ * if the share is cancelled. Without a partner's name, or without `invite`, it is today's send. While the sheet is open its
  * "Annulla" is a line INSIDE the sheet (a modal sheet blocks the toaster, DES-45); if the sheet
  * closes inside the window the same Annulla moves to a toast. Mount it when open (with a `key`);
  * the lists refresh through `router.refresh()`.
@@ -88,8 +109,14 @@ export function LinkSheet({
   closed = false,
   now: nowProp,
   canWrite,
+  invite,
+  onMoveNames,
   onOpenChange,
 }: {
+  /** "Sposta i nomi" of the invitation (two or more people); the caller swaps this sheet for it. */
+  onMoveNames?: () => void;
+  /** The invitation's choices and the live people; absent while the schema has no invitations. */
+  invite?: InviteSendSource;
   recipient: Recipient;
   link: RsvpLink | null;
   hadLink?: boolean;
@@ -123,6 +150,13 @@ export function LinkSheet({
   const [reload, setReload] = useState(0);
   const [undo, setUndo] = useState<Undo | null>(null);
   const undoRef = useRef<Undo | null>(null);
+  const sending = useRef(false);
+  /** The answer of the mark of an invitation is lost (SEC2-4): the link may already open it. */
+  const [uncertain, setUncertain] = useState<{ linkId: string; how: string } | null>(null);
+  const plan = useMemo(
+    () => (invite ? planSend(invite, recipient.memberIds) : null),
+    [invite, recipient.memberIds],
+  );
 
   const expired = state.kind === "expired";
   // A link we just revoked or replaced is dead: never offered, even before the refresh arrives.
@@ -182,7 +216,14 @@ export function LinkSheet({
   const current = fetched && fetched.linkId === linkId ? fetched : null;
   const loading = (showActions && current === null) || (retiring && canWrite);
   const url = current?.url ?? null;
-  const message = edited ?? (url ? whatsappText({ firstNames, couple, url, deadline, now }) : "");
+  const sendsInvite = plan?.kind === "invite";
+  // The text of an invitation starts from Messaggi and may be edited for this send; the link is always the app's.
+  const body = plan?.kind === "invite" ? (edited ?? plan.chat) : "";
+  const message = !url
+    ? ""
+    : plan?.kind === "invite"
+      ? inviteMessage(body, url, deadline, now)
+      : (edited ?? whatsappText({ firstNames, couple, url, deadline, now }));
 
   function failed(result: { code: string; message: string }) {
     setError(result.code === "invalid" ? LINK_ERROR : result.message);
@@ -203,24 +244,29 @@ export function LinkSheet({
     router.refresh();
   }
 
-  async function mark(how: string) {
-    if (!linkId) return;
-    let result;
-    try {
-      result = await markSharedAction({ linkId });
-    } catch {
-      setError(SHARE_ERROR);
-      return;
-    }
-    if (!result.ok) {
-      setError(SHARE_ERROR);
-      if (RSVP_STALE_CODES.has(result.code)) router.refresh();
-      return;
-    }
+  /** One request of the mark; `null` = it did not get written (a lost answer counts as refused). */
+  function request(
+    id: string,
+    withInvite: boolean,
+    onLate: (previous: SharedWhole) => void = () => router.refresh(),
+  ): Promise<MarkReply> {
+    return askMark(
+      () => markSharedAction(withInvite ? { linkId: id, invite: true } : { linkId: id }),
+      (code) => RSVP_STALE_CODES.has(code),
+      onLate,
+    ).then((reply) => {
+      if (reply.kind === "refused" && reply.gone) router.refresh();
+      return reply;
+    });
+  }
+
+  /** The send counts: "Condiviso il …" with its Annulla (also when the answer came late). */
+  function countSend(id: string, previous: SharedWhole, how: string) {
     setError(null);
+    setUncertain(null);
     const open: Undo = {
-      linkId,
-      previous: result.data.previous,
+      linkId: id,
+      previous,
       how,
       day: formatSharedDay(new Date().toISOString()),
       until: Date.now() + UNDO_TOAST_MS,
@@ -228,6 +274,80 @@ export function LinkSheet({
     undoRef.current = open;
     setUndo(open);
     router.refresh();
+  }
+
+  /** "Riprova" after a lost answer: ask for the mark again. */
+  async function retryMark() {
+    if (!uncertain || sending.current) return;
+    sending.current = true;
+    const { linkId: id, how } = uncertain;
+    const reply = await request(id, true, (previous) => countSend(id, previous, how));
+    sending.current = false;
+    if (reply.kind === "ok") countSend(id, reply.previous, how);
+    else if (reply.kind === "refused") {
+      setUncertain(null);
+      setError(INVITE_MARK_ERROR);
+      router.refresh();
+    } else router.refresh();
+  }
+
+  /**
+   * Starts a send from the tap (`ShareActions`). An invitation writes its mark NOW, in the same tap and without
+   * waiting, so the guest who opens the link right away already sees it (BR16): the share goes out next to it and
+   * its outcome decides (`done` keeps the mark, `cancel` takes it back). Today's send marks only in `done`.
+   * A second tap while one runs is ignored, so a double tap writes one mark.
+   */
+  function begin(how: string): SendHandle | null {
+    if (!linkId || sending.current) return null;
+    sending.current = true;
+    setUncertain(null);
+    const id = linkId;
+    let cancelled = false;
+    const undoMark = async (previous: SharedWhole) => {
+      try {
+        return (await unmarkSharedAction({ linkId: id, previous })).ok;
+      } catch {
+        return false;
+      }
+    };
+    // an answer that comes after the wait: kept if the send went through, taken back if it was cancelled
+    const late = (previous: SharedWhole) => {
+      if (cancelled) void undoMark(previous).then(() => router.refresh());
+      else countSend(id, previous, how);
+    };
+    const early = sendsInvite ? request(id, true, late) : null;
+    return {
+      async done() {
+        let reply = await (early ?? request(id, false));
+        // the mark of an invitation that did not come is tried once more now that the share is closed (plan §4)
+        if (reply.kind !== "ok" && !(reply.kind === "refused" && reply.gone) && early) {
+          reply = await request(id, true, late);
+        }
+        sending.current = false;
+        if (reply.kind === "ok") {
+          countSend(id, reply.previous, how);
+        } else if (reply.kind === "lost" && early) {
+          // the mark may be written: say it, offer Riprova, and let the row show the real state
+          setError(null);
+          setUncertain({ linkId: id, how });
+          router.refresh();
+        } else {
+          setError(early ? INVITE_MARK_ERROR : SHARE_ERROR);
+        }
+      },
+      async cancel() {
+        cancelled = true;
+        const reply = early ? await early : null;
+        if (reply?.kind === "ok") {
+          if (!(await undoMark(reply.previous))) setError(NOT_RESTORED);
+          router.refresh();
+        } else if (reply?.kind === "lost") {
+          setError(NOT_RESTORED); // it may be written and nobody can take it back from here
+          router.refresh();
+        }
+        sending.current = false;
+      },
+    };
   }
 
   async function run(work: () => Promise<{ ok: boolean; code?: string; message?: string }>) {
@@ -245,8 +365,7 @@ export function LinkSheet({
   }
 
   async function create() {
-    const target =
-      recipient.kind === "group" ? { groupId: recipient.id } : { guestId: recipient.id };
+    const target = linkTargetOf(recipient);
     if (await run(() => createLinksAction({ targets: [target] }))) {
       setRevokedId(null);
       router.refresh();
@@ -307,6 +426,16 @@ export function LinkSheet({
             </SheetDescription>
           </SheetHeader>
 
+          {canWrite && onMoveNames && recipient.memberIds.length > 1 ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 self-start"
+              onClick={onMoveNames}
+            >
+              Sposta i nomi
+            </Button>
+          ) : null}
           {closed ? (
             <p role="note" className="border-border rounded-md border p-3 text-base">
               {ANSWERS_CLOSED}
@@ -318,6 +447,12 @@ export function LinkSheet({
             <p role="note" className="border-border rounded-md border p-3 text-base">
               {DATE_NOT_CHOSEN}
             </p>
+          ) : null}
+          {showActions && plan ? (
+            <SendNotes
+              plan={plan}
+              oldLink={state.kind === "shared" && state.withoutInvite === true}
+            />
           ) : null}
           {state.kind === "resend" ? (
             <p className="text-base">
@@ -378,28 +513,80 @@ export function LinkSheet({
             </div>
           ) : null}
 
-          {showActions && url ? (
+          {showActions && plan ? <SendPreview plan={plan} /> : null}
+
+          {showActions && url && plan?.kind !== "blocked" ? (
             <div className="flex flex-col gap-3">
-              <label htmlFor="link-message" className="text-base font-medium">
-                Messaggio
-              </label>
-              <textarea
-                id="link-message"
-                aria-describedby="link-message-help"
-                value={message}
-                rows={4}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) => setEdited(event.target.value)}
-                className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+              {sendsInvite ? (
+                <>
+                  <label htmlFor="link-message" className="text-base font-medium">
+                    Messaggio
+                  </label>
+                  <textarea
+                    id="link-message"
+                    aria-describedby="link-message-help"
+                    value={body}
+                    rows={4}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(event) => setEdited(event.target.value)}
+                    className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+                  />
+                  <p
+                    data-testid="invite-link-line"
+                    className="text-muted-foreground text-sm break-all"
+                  >
+                    {`Dopo il testo l'app aggiunge il link: ${url}`}
+                  </p>
+                  <p id="link-message-help" className="text-muted-foreground text-sm">
+                    {`Qui lo cambi solo per questo invio; il testo di tutti si cambia in Messaggi. ${COPY_COUNTS}`}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label htmlFor="link-message" className="text-base font-medium">
+                    Messaggio
+                  </label>
+                  <textarea
+                    id="link-message"
+                    aria-describedby="link-message-help"
+                    value={message}
+                    rows={4}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(event) => setEdited(event.target.value)}
+                    className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
+                  />
+                  <p id="link-message-help" className="text-muted-foreground text-sm">
+                    Copia link copia solo il link. Il messaggio parte con Condividi e WhatsApp.
+                  </p>
+                </>
+              )}
+              <ShareActions
+                url={url}
+                message={message}
+                onSend={begin}
+                onError={setError}
+                copyFirst={sendsInvite}
               />
-              <p id="link-message-help" className="text-muted-foreground text-sm">
-                Copia link copia solo il link. Il messaggio parte con Condividi e WhatsApp.
-              </p>
-              <ShareActions url={url} message={message} onShared={mark} onError={setError} />
             </div>
           ) : null}
 
+          {uncertain ? (
+            <div className="flex flex-col gap-2">
+              <p role="alert" className="text-destructive text-base">
+                {MARK_UNSURE}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 self-start"
+                onClick={() => void retryMark()}
+              >
+                Riprova
+              </Button>
+            </div>
+          ) : null}
           {error ? (
             <p role="alert" className="text-destructive text-base">
               {error}

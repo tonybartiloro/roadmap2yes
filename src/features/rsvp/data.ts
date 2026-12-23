@@ -5,7 +5,9 @@ import { addDays, isPlainDate, todayInRome } from "@/lib/dates/plain-date";
 import { allPages, chunk, PageReadError } from "@/lib/supabase/all-pages";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import { LINK_ERROR, SHARE_ERROR, STALE_MESSAGE, type SharedPrevious } from "./constants";
+import type { SplitItem } from "./division";
+import { LINK_ERROR, SHARE_ERROR, STALE_MESSAGE } from "./constants";
+import type { SharedWhole } from "./invite-send";
 import { deriveRsvpToken, hashRsvpToken, rsvpUrl } from "./token";
 import {
   restoreItemsOf,
@@ -14,8 +16,10 @@ import {
   type ResponseRow,
   type RestoreItem,
   type RsvpLink,
+  type LinkTarget,
   type RsvpResponse,
   type RsvpSnapshot,
+  type RsvpSplit,
 } from "./view";
 
 /**
@@ -57,10 +61,32 @@ function toLink(raw: unknown): RsvpLink | null {
     id: l["id"],
     groupId: asString(l["group_id"]),
     guestId: asString(l["guest_id"]),
+    splitId: asString(l["split_id"]),
     working: l["working"] === true,
     revokedAt: asString(l["revoked_at"]),
     sharedAt: asString(l["shared_at"]),
+    // the key is there from M2 on; without it the database has no invitations yet
+    ...("invite_at" in l ? { inviteAt: asString(l["invite_at"]) } : {}),
     createdAt: asString(l["created_at"]) ?? "",
+  };
+}
+
+const isUuid = (v: unknown): v is string =>
+  typeof v === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** An invitation as `rsvp_status` / `rsvp_set_split` return it; malformed = left out, never half used. */
+function toSplit(raw: unknown): RsvpSplit | null {
+  const s = raw as Record<string, unknown> | null;
+  if (!s || !isUuid(s["id"]) || !isUuid(s["group_id"]) || !Array.isArray(s["guest_ids"]))
+    return null;
+  const origin = s["origin_guest_id"];
+  if (!(origin === null || origin === undefined || isUuid(origin))) return null;
+  return {
+    id: s["id"],
+    groupId: s["group_id"],
+    originGuestId: origin ?? null,
+    guestIds: s["guest_ids"].filter(isUuid),
   };
 }
 
@@ -122,6 +148,14 @@ export async function loadRsvp(db: Db, now: Date): Promise<RsvpSnapshot | null> 
     links: links.flatMap((l) => toLink(l) ?? []),
     resendGuestIds: resendIds.filter((id): id is string => typeof id === "string"),
     responses,
+    // Absent before M1: no division, the names stay in the order of the list. The keys stay ABSENT
+    // (not empty) so the screens can tell an old schema: no "Scegli tu", no "Sposta i nomi" (QA2-2).
+    ...(Array.isArray(body["splits"])
+      ? { splits: body["splits"].flatMap((s) => toSplit(s) ?? []) }
+      : {}),
+    ...(Array.isArray(body["people_order"])
+      ? { peopleOrder: body["people_order"].filter(isUuid) }
+      : {}),
     writesReady,
     responsesUntil: writesReady ? asString(body["responses_until"]) : null,
     deadlineClosed: writesReady && body["deadline_closed"] === true,
@@ -149,7 +183,14 @@ const MESSAGES: Readonly<Record<string, string>> = {
   deadline_past: "Questa data è già passata. Scegline una da oggi in poi.",
   deadline_changed: "Il tuo partner ha appena cambiato la scadenza. Controlla e salva di nuovo.",
   date_changed: "La data è cambiata nel frattempo. Ho ricaricato la pagina.",
+  group_changed: "Il tuo partner ha appena cambiato questo gruppo. Ho ricaricato la pagina.",
+  invalid_split: "La divisione non è valida: ogni persona deve stare in un solo invito.",
+  order_changed: "L'ordine dei nomi è cambiato nel frattempo. Ho ricaricato la pagina.",
+  invalid_order: "L'ordine dei nomi non è valido. Ricarica la pagina.",
 };
+
+export const SPLIT_ERROR = "Non sono riuscito a salvare la divisione. Riprova.";
+export const ORDER_ERROR = "Non sono riuscito a spostare il nome. Riprova.";
 
 export const PRESENCE_ERROR = "Non sono riuscito a salvare la presenza. Riprova.";
 const DEADLINE_ERROR = "Non sono riuscito a salvare la scadenza. Riprova.";
@@ -168,8 +209,7 @@ function failure(
 
 // ---------------------------------------------------------------- links
 
-/** What a link is for: exactly one of the two. */
-export type LinkTarget = { groupId: string } | { guestId: string };
+export type { LinkTarget };
 
 /** The RPC takes at most 1000 items per call. */
 export const CREATE_BATCH = 1000;
@@ -191,7 +231,11 @@ export async function createLinks(
       return {
         link_id: linkId,
         token_hash: hashRsvpToken(deriveRsvpToken(input.secret, linkId)),
-        ...("groupId" in target ? { group_id: target.groupId } : { guest_id: target.guestId }),
+        ...("groupId" in target
+          ? { group_id: target.groupId }
+          : "splitId" in target
+            ? { split_id: target.splitId }
+            : { guest_id: target.guestId }),
       };
     });
     const result = await db.rpc("rsvp_create_links", {
@@ -261,36 +305,44 @@ export async function revokeLink(
   return { ok: true, data: { linkId: body.link_id } };
 }
 
-/** "Condiviso il": stamps the link and snapshots the people it covers (AC8). */
+/**
+ * "Condiviso il": stamps the link and snapshots the people it covers (AC8). With `invite` it also opens the
+ * invitation to the guest (BR16); the answer says whether it did (`invited` false = no partner has a name, BR4).
+ * `previous` is kept WHOLE: with the mark it also has `invite_at` and `invite_mark`, and Annulla needs both.
+ */
 export async function markShared(
   db: Db,
-  input: { linkId: string; now: Date },
-): Promise<ActionResult<{ previous: SharedPrevious }>> {
+  input: { linkId: string; now: Date; invite?: boolean },
+): Promise<ActionResult<{ previous: SharedWhole; invited: boolean }>> {
   const result = await db.rpc("rsvp_mark_shared", {
     p_link_id: input.linkId,
     p_now: input.now.toISOString(),
+    ...(input.invite ? { p_invite: true } : {}),
   });
-  const body = result.data as { previous?: Partial<SharedPrevious> } | null;
+  const body = result.data as { previous?: Record<string, unknown>; invited?: unknown } | null;
   const prev = body?.previous;
-  if (result.error || !prev || !Array.isArray(prev.people)) {
+  if (result.error || !prev || !Array.isArray(prev["people"])) {
     return failure(result.error, SHARE_ERROR);
   }
   return {
     ok: true,
     data: {
       previous: {
-        shared_at: asString(prev.shared_at),
-        shared_by: asString(prev.shared_by),
-        people: prev.people.filter((id): id is string => typeof id === "string"),
+        shared_at: asString(prev["shared_at"]),
+        shared_by: asString(prev["shared_by"]),
+        people: prev["people"].filter((id): id is string => typeof id === "string"),
+        ...("invite_at" in prev ? { invite_at: asString(prev["invite_at"]) } : {}),
+        ...(typeof prev["invite_mark"] === "string" ? { invite_mark: prev["invite_mark"] } : {}),
       },
+      invited: body?.invited === true,
     },
   };
 }
 
-/** Annulla of "Condiviso il": puts back the previous stamp and snapshot. */
+/** Annulla of "Condiviso il": puts back the previous stamp, snapshot and mark. */
 export async function unmarkShared(
   db: Db,
-  input: { linkId: string; previous: SharedPrevious },
+  input: { linkId: string; previous: SharedWhole },
 ): Promise<ActionResult<{ linkId: string }>> {
   const result = await db.rpc("rsvp_unmark_shared", {
     p_link_id: input.linkId,
@@ -309,7 +361,7 @@ export async function unmarkShared(
 export function setGroupMode(
   db: Db,
   userId: string,
-  input: { groupId: string; version: number; mode: RsvpMode },
+  input: { groupId: string; version: number; mode: Exclude<RsvpMode, "custom"> },
 ): Promise<VersionedResult> {
   return versioned(
     db,
@@ -320,6 +372,105 @@ export function setGroupMode(
     { rsvp_mode: input.mode },
     (row) => ({ name: row.name, rsvpMode: row.rsvp_mode, version: row.version }),
   );
+}
+
+// ---------------------------------------------------------------- division and order of the names
+
+const MAX_INVITATIONS = 200;
+const MAX_PEOPLE = 1000;
+
+const unique = (ids: readonly string[]): boolean => new Set(ids).size === ids.length;
+
+/** Same shape rules as `rsvp_set_split`, checked first so the answer is the fixed text of the code. */
+function validSplits(mode: RsvpMode, splits: readonly SplitItem[]): boolean {
+  if (mode !== "custom") return splits.length === 0;
+  const everyone = splits.flatMap((s) => s.guestIds);
+  const ids = splits.flatMap((s) => (s.id === null ? [] : [s.id]));
+  return (
+    splits.length <= MAX_INVITATIONS &&
+    everyone.length <= MAX_PEOPLE &&
+    everyone.every(isUuid) &&
+    ids.every(isUuid) &&
+    unique(everyone) &&
+    unique(ids) &&
+    splits.every(
+      (s) =>
+        s.guestIds.length > 0 &&
+        (s.originGuestId === null ||
+          (isUuid(s.originGuestId) && (s.id !== null || s.guestIds.includes(s.originGuestId)))),
+    )
+  );
+}
+
+/**
+ * "Come rispondono" with the division (`rsvp_set_split`, `guests/write`): `splits` null/absent keeps the
+ * saved one, `[]` removes it; only `custom` takes items. Every call moves the group's version. Codes:
+ * `group_changed` (the partner wrote first, or a person left: reload), `invalid_split`.
+ */
+export async function setSplit(
+  db: Db,
+  input: {
+    groupId: string;
+    version: number;
+    mode: RsvpMode;
+    splits?: readonly SplitItem[] | null;
+  },
+): Promise<ActionResult<{ version: number; splits: RsvpSplit[] }>> {
+  if (input.splits && !validSplits(input.mode, input.splits)) {
+    return failure({ code: "P0001", message: "invalid_split" }, SPLIT_ERROR);
+  }
+  const result = await db.rpc("rsvp_set_split", {
+    p_group_id: input.groupId,
+    p_expected_version: input.version,
+    p_mode: input.mode,
+    ...(input.splits
+      ? {
+          p_splits: input.splits.map((s) => ({
+            id: s.id,
+            origin_guest_id: s.originGuestId,
+            guest_ids: s.guestIds,
+          })) as unknown as Json,
+        }
+      : {}),
+  });
+  const body = result.data as { version?: unknown; splits?: unknown } | null;
+  if (result.error || !body || typeof body.version !== "number" || !Array.isArray(body.splits)) {
+    return failure(result.error, SPLIT_ERROR);
+  }
+  return {
+    ok: true,
+    data: { version: body.version, splits: body.splits.flatMap((s) => toSplit(s) ?? []) },
+  };
+}
+
+/**
+ * Moves names inside ONE invitation (`rsvp_set_name_order`): `expected` = the order the person saw,
+ * `order` = the one wanted (same people). A different stored order is `order_changed`.
+ */
+export async function setNameOrder(
+  db: Db,
+  input: { expected: readonly string[]; order: readonly string[] },
+): Promise<ActionResult<{ order: string[] }>> {
+  const same =
+    input.order.length === input.expected.length &&
+    input.order.every((id) => input.expected.includes(id));
+  if (
+    input.order.length === 0 ||
+    input.order.length > MAX_PEOPLE ||
+    !input.order.every(isUuid) ||
+    !unique(input.order) ||
+    !same
+  ) {
+    return failure({ code: "P0001", message: "invalid_order" }, ORDER_ERROR);
+  }
+  const result = await db.rpc("rsvp_set_name_order", {
+    p_expected: [...input.expected],
+    p_order: [...input.order],
+  });
+  const body = result.data as { order?: unknown } | null;
+  if (result.error || !body || !Array.isArray(body.order))
+    return failure(result.error, ORDER_ERROR);
+  return { ok: true, data: { order: body.order.filter(isStr) } };
 }
 
 // ---------------------------------------------------------------- answers written by the couple

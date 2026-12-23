@@ -65,7 +65,7 @@ export interface ReservationsSnapshot {
   ready: boolean;
   /** The "Mostra la lista agli invitati" switch; false when not ready, true when never set. */
   visible: boolean;
-  rows: GiftReservation[];
+  rows: GiftChoice[];
 }
 
 /** What a removal returns: the target, for the "Annulla" that restores it (null = already removed). */
@@ -74,7 +74,15 @@ export interface RemovedReservation {
   kind: ItemKind;
   groupId: string | null;
   guestId: string | null;
+  /** The invitation of a divided group the choice belongs to (then group and guest are null). */
+  splitId?: string | null;
 }
+
+/**
+ * A choice as the couple's page reads it: `splitId` set = it belongs to one invitation of a divided
+ * group and `label` is the names of that invitation (BR15). A plain `GiftReservation` still fits.
+ */
+export type GiftChoice = GiftReservation;
 
 /** Context that changes a message: a restore (toast text) or the gift date (thanked check). */
 export interface ErrorContext {

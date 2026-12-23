@@ -7,8 +7,9 @@ import { GENERIC_ERROR, type Db } from "@/features/guests/data";
 import { readRsvpLinkSecret, readSiteUrl } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
 import { createClient } from "@/lib/supabase/server";
-import { LINK_ERROR, type SharedPrevious } from "./constants";
+import { LINK_ERROR } from "./constants";
 import * as data from "./data";
+import type { SharedWhole } from "./invite-send";
 
 /**
  * Server actions of the couple side of RSVP. Each one: session from the cookies (never a token
@@ -48,18 +49,27 @@ function refreshed<T extends { ok: boolean }>(result: T): T {
 }
 
 const id = z.string().uuid();
-const target = z.union([z.object({ groupId: id }).strict(), z.object({ guestId: id }).strict()]);
+const target = z.union([
+  z.object({ groupId: id }).strict(),
+  z.object({ guestId: id }).strict(),
+  z.object({ splitId: id }).strict(),
+]);
 const schemas = {
   create: z.object({ targets: z.array(target).min(1).max(5000) }).strict(),
   link: z.object({ linkId: id }).strict(),
+  /** `invite`: this send also opens the invitation to the guest (BR16). */
+  mark: z.object({ linkId: id, invite: z.boolean().optional() }).strict(),
   previous: z
     .object({
       linkId: id,
+      // handed back WHOLE: with the mark it also carries `invite_at` and `invite_mark`
       previous: z
         .object({
           shared_at: z.string().nullable(),
           shared_by: z.string().nullable(),
           people: z.array(id).max(1000),
+          invite_at: z.string().nullable().optional(),
+          invite_mark: z.string().optional(),
         })
         .strict(),
     })
@@ -70,6 +80,29 @@ const schemas = {
       version: z.number().int().positive(),
       mode: z.enum(["together", "separate"]),
     })
+    .strict(),
+  split: z
+    .object({
+      groupId: id,
+      version: z.number().int().positive(),
+      mode: z.enum(["together", "separate", "custom"]),
+      splits: z
+        .array(
+          z
+            .object({
+              id: id.nullable(),
+              originGuestId: id.nullable(),
+              guestIds: z.array(id).min(1).max(1000),
+            })
+            .strict(),
+        )
+        .max(200)
+        .nullable()
+        .optional(),
+    })
+    .strict(),
+  order: z
+    .object({ expected: z.array(id).min(1).max(1000), order: z.array(id).min(1).max(1000) })
     .strict(),
 };
 
@@ -125,16 +158,23 @@ export async function revokeLinkAction(input: unknown): Promise<ActionResult<{ l
   return refreshed(await data.revokeLink(ctx.db, { linkId: parsed.data.linkId }));
 }
 
-/** After a successful copy or share only (QA-12); the result holds what Annulla needs. */
+/**
+ * Without `invite`: after a successful copy or share only (QA-12). With `invite` (the send of an invitation, BR16):
+ * BEFORE the share leaves, and taken back if it does not. The result holds what Annulla needs, whole.
+ */
 export async function markSharedAction(
   input: unknown,
-): Promise<ActionResult<{ previous: SharedPrevious }>> {
-  const parsed = schemas.link.safeParse(input);
+): Promise<ActionResult<{ previous: SharedWhole; invited: boolean }>> {
+  const parsed = schemas.mark.safeParse(input);
   if (!parsed.success) return invalid;
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(
-    await data.markShared(ctx.db, { linkId: parsed.data.linkId, now: await getNow() }),
+    await data.markShared(ctx.db, {
+      linkId: parsed.data.linkId,
+      now: await getNow(),
+      ...(parsed.data.invite ? { invite: true } : {}),
+    }),
   );
 }
 
@@ -261,4 +301,22 @@ export async function setGroupModeAction(input: unknown): Promise<VersionedResul
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await data.setGroupMode(ctx.db, ctx.userId, parsed.data));
+}
+
+/** "Come rispondono" with the division of "Scegli tu"; `splits` null keeps the saved one. */
+export async function setSplitAction(input: unknown) {
+  const parsed = schemas.split.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.setSplit(ctx.db, parsed.data));
+}
+
+/** "Sposta su / giù": the new order of the people of ONE invitation, with the order that was seen. */
+export async function setNameOrderAction(input: unknown) {
+  const parsed = schemas.order.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  return refreshed(await data.setNameOrder(ctx.db, parsed.data));
 }

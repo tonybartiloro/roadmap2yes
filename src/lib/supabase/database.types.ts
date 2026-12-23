@@ -295,14 +295,14 @@ isOneToOne: false
                   ]
                 },"gift_reservations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"group_id": string | null,"guest_id": string | null,"id": string,"item_id": string,"kind": string,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"group_id": string | null,"guest_id": string | null,"id": string,"item_id": string,"kind": string,"split_id": string | null,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id": string,"kind": string,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id": string,"kind": string,"split_id"?: string | null,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id"?: string,"kind"?: string,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"item_id"?: string,"kind"?: string,"split_id"?: string | null,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -323,6 +323,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "gift_items"
       referencedColumns: ["id","wedding_id","kind"]
+    },{
+      foreignKeyName: "gift_reservations_split_id_fkey"
+      columns: ["split_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "rsvp_splits"
+      referencedColumns: ["id","wedding_id"]
     },{
       foreignKeyName: "gift_reservations_wedding_id_fkey"
       columns: ["wedding_id"]
@@ -477,6 +483,46 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "invitations_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invite_settings": {
+                  Row: {
+                    "ceremony_time": string | null,"created_at": string,"created_by": string | null,"first_partner": number,"party_palette": number,"party_style": string,"party_time": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string,"wedding_palette": number,"wedding_style": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner": number,"party_palette": number,"party_style": string,"party_time"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string,"wedding_palette": number,"wedding_style": string
+                  }
+                  Update: {
+                    "ceremony_time"?: string | null,"created_at"?: string,"created_by"?: string | null,"first_partner"?: number,"party_palette"?: number,"party_style"?: string,"party_time"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string,"wedding_palette"?: number,"wedding_style"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invite_settings_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invite_texts": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"event": string,"field": string,"id": string,"updated_at": string,"updated_by": string | null,"value": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"event": string,"field": string,"id"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"event"?: string,"field"?: string,"id"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invite_texts_wedding_id_fkey"
       columns: ["wedding_id"]
 isOneToOne: false
       referencedRelation: "weddings"
@@ -701,14 +747,14 @@ isOneToOne: false
                   ]
                 },"rsvp_links": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"group_id": string | null,"guest_id": string | null,"id": string,"revoked_at": string | null,"revoked_by": string | null,"shared_at": string | null,"shared_by": string | null,"token_hash": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "created_at": string,"created_by": string | null,"group_id": string | null,"guest_id": string | null,"id": string,"invite_at": string | null,"invite_marks": (string)[],"revoked_at": string | null,"revoked_by": string | null,"shared_at": string | null,"shared_by": string | null,"split_id": string | null,"token_hash": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id": string,"revoked_at"?: string | null,"revoked_by"?: string | null,"shared_at"?: string | null,"shared_by"?: string | null,"token_hash": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id": string,"invite_at"?: string | null,"invite_marks"?: (string)[],"revoked_at"?: string | null,"revoked_by"?: string | null,"shared_at"?: string | null,"shared_by"?: string | null,"split_id"?: string | null,"token_hash": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"shared_at"?: string | null,"shared_by"?: string | null,"token_hash"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string | null,"guest_id"?: string | null,"id"?: string,"invite_at"?: string | null,"invite_marks"?: (string)[],"revoked_at"?: string | null,"revoked_by"?: string | null,"shared_at"?: string | null,"shared_by"?: string | null,"split_id"?: string | null,"token_hash"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -724,7 +770,39 @@ isOneToOne: false
       referencedRelation: "guests"
       referencedColumns: ["id","wedding_id"]
     },{
+      foreignKeyName: "rsvp_links_split_id_fkey"
+      columns: ["split_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "rsvp_splits"
+      referencedColumns: ["id","wedding_id"]
+    },{
       foreignKeyName: "rsvp_links_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rsvp_name_order": {
+                  Row: {
+                    "guest_id": string,"position": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "guest_id": string,"position": number,"wedding_id": string
+                  }
+                  Update: {
+                    "guest_id"?: string,"position"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvp_name_order_guest_id_wedding_id_fkey"
+      columns: ["guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "rsvp_name_order_wedding_id_fkey"
       columns: ["wedding_id"]
 isOneToOne: false
       referencedRelation: "weddings"
@@ -773,6 +851,70 @@ isOneToOne: false
       foreignKeyName: "rsvp_settings_wedding_id_fkey"
       columns: ["wedding_id"]
 isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rsvp_split_people": {
+                  Row: {
+                    "guest_id": string,"split_id": string,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "guest_id": string,"split_id": string,"wedding_id": string
+                  }
+                  Update: {
+                    "guest_id"?: string,"split_id"?: string,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvp_split_people_guest_id_wedding_id_fkey"
+      columns: ["guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "rsvp_split_people_split_id_wedding_id_fkey"
+      columns: ["split_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "rsvp_splits"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "rsvp_split_people_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rsvp_splits": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"group_id": string,"id": string,"origin_guest_id": string | null,"removed_at": string | null,"removed_people": (string)[] | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"group_id": string,"id"?: string,"origin_guest_id"?: string | null,"removed_at"?: string | null,"removed_people"?: (string)[] | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"group_id"?: string,"id"?: string,"origin_guest_id"?: string | null,"removed_at"?: string | null,"removed_people"?: (string)[] | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rsvp_splits_group_id_wedding_id_fkey"
+      columns: ["group_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guest_groups"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "rsvp_splits_origin_guest_id_wedding_id_fkey"
+      columns: ["origin_guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "rsvp_splits_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
       referencedRelation: "weddings"
       referencedColumns: ["id"]
     }
@@ -941,11 +1083,11 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: Json
                            },
 "gift_reservation_restore":
-{ Args: { "p_group_id": string,"p_guest_id": string,"p_item_id": string }; Returns: Json
+{ Args: { "p_group_id": string,"p_guest_id": string,"p_item_id": string,"p_split_id"?: string }; Returns: Json
                            },
 "gift_reservations_list":
 { Args: Record<PropertyKey, never>; Returns: {
-              "active": boolean,"created_at": string,"group_id": string,"guest_id": string,"id": string,"item_id": string,"kind": string,"label": string
+              "active": boolean,"created_at": string,"group_id": string,"guest_id": string,"id": string,"item_id": string,"kind": string,"label": string,"split_id": string
             }[]
                            },
 "gifts_set_visible":
@@ -971,6 +1113,12 @@ isOneToOne: false
                            },
 "invitation_by_token":
 { Args: { "p_token_hash": string }; Returns: Json
+                           },
+"invite_settings_save":
+{ Args: { "p_expected_version": number,"p_fields": Json }; Returns: Json
+                           },
+"invite_text_save":
+{ Args: { "p_event": string,"p_expected_version": number,"p_field": string,"p_value": string }; Returns: Json
                            },
 "job_claim_notification":
 { Args: { "p_batch_key": string,"p_daily_cap"?: number,"p_item_keys"?: (string)[],"p_kind": string,"p_monthly_cap"?: number,"p_now"?: string,"p_user_id": string,"p_wedding_id": string }; Returns: Json
@@ -1053,6 +1201,9 @@ isOneToOne: false
 { Args: { "p_ids": (string)[],"p_status": string }; Returns: Json
                            },
 "rsvp_mark_shared":
+{ Args: { "p_invite"?: boolean,"p_link_id": string,"p_now"?: string }; Returns: Json
+                           },
+"rsvp_open_invite":
 { Args: { "p_link_id": string,"p_now"?: string }; Returns: Json
                            },
 "rsvp_page":
@@ -1070,8 +1221,14 @@ isOneToOne: false
 "rsvp_set_deadline":
 { Args: { "p_expected_version": number,"p_now"?: string,"p_until": string }; Returns: Json
                            },
+"rsvp_set_name_order":
+{ Args: { "p_expected": (string)[],"p_order": (string)[] }; Returns: Json
+                           },
 "rsvp_set_response":
 { Args: { "p_diet": (string)[],"p_diet_note": string,"p_expected": string,"p_guest_id": string,"p_status": string }; Returns: Json
+                           },
+"rsvp_set_split":
+{ Args: { "p_expected_version": number,"p_group_id": string,"p_mode": string,"p_splits"?: Json }; Returns: Json
                            },
 "rsvp_status":
 { Args: { "p_now"?: string }; Returns: Json

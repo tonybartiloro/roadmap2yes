@@ -4,6 +4,8 @@ Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza d
 
 ## Cosa vede l'invitato
 
+Se gli avete **mandato l'invito** (Copia link, Condividi, WhatsApp o la coda), per prima cosa vede l'invito animato con i suoi nomi, con **Apri** e **Salta**, e da lì passa alle risposte. Se invece il link non è mai stato mandato, o è stato mandato prima che esistessero gli inviti, vede subito la pagina qui sotto. Se qualcuno ha già risposto, o le risposte sono chiuse, la pagina è questa, con **Rivedi l'invito** in alto. Vedi [Inviti](inviti.md).
+
 Chi apre il link vede:
 
 - Il logo **roadmap2yes**, sopra i nomi: è piccolo e non è un titolo, quindi il titolo della pagina restano i nomi degli sposi. Il logo ha un colore tenue, del tema del matrimonio.
@@ -42,10 +44,12 @@ Le scelte le gestisci tu in Lista nozze, dove vedi "Prenotato da" e puoi toglier
 
 ## Creare e mandare il link
 
-In **Invitati** ogni gruppo "insieme" e ogni persona senza gruppo ha la sua riga "link". Il pulsante **Invia** apre il foglio "Link di {nome}":
+In **Invitati** ogni gruppo "insieme", ogni persona e ogni invito di un gruppo in "Scegli tu" ha la sua riga "link". Il pulsante **Invia** apre il foglio "Link di {nome}":
 
 - senza link, **Crea link**;
-- con il link, **Copia link**, **Condividi** (dove il telefono lo offre) e **WhatsApp**.
+- con il link, l'**anteprima** dell'invito esatto che riceverà, e **Copia link**, **Condividi** (dove il telefono lo offre) e **WhatsApp**. Da **Sposta i nomi** ordinate i nomi dell'invito.
+
+Anche **Copia link** conta come invio: da quel momento il link apre l'invito animato. Il foglio lo ricorda sotto il messaggio.
 
 Con **Altro > Crea link per tutti (N)** l'app crea i link che mancano: N sono i destinatari senza un link che funziona. Prima chiede conferma. Gli sposi non hanno link e non sono compresi in N: la loro presenza è sempre "Sì".
 
@@ -59,13 +63,13 @@ Con **Altro > Invia i link** (o il pulsante **Invia i link** nella scheda Presen
 
 Riaprendo la coda riparte da chi è ancora "Da condividere". Con i link scaduti la coda è disattivata e lo spiega. Senza permesso di modifica la voce non c'è.
 
-Il messaggio di WhatsApp è precompilato e puoi modificarlo. Il saluto usa i nomi di battesimo (al massimo 3), altrimenti dice "Ciao a tutti!".
+Il messaggio è precompilato e puoi modificarlo, solo per quell'invio; il testo di tutti si cambia in **Inviti > Messaggi**. Con l'invito mandato il saluto elenca i nomi di tutte le persone dell'invito ("Ciao Marta e Luca, questo è il nostro invito!"). Se non ci sono i nomi degli sposi, resta il messaggio di prima, con il saluto ai nomi di battesimo (al massimo 3) o "Ciao a tutti!". In un gruppo misto il messaggio è quello del matrimonio, con in più "C'è anche un invito al party per ...".
 
 Se la data non è ancora scelta puoi creare e mandare i link lo stesso. Il foglio ti avvisa che chi apre il link vede "Data da confermare".
 
 **Il messaggio con il link passa da WhatsApp.** Resta nella chat e nella cronologia del telefono, e chi lo riceve può inoltrarlo. Mandalo solo alle persone invitate.
 
-Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con un **Annulla** per qualche secondo (nella coda la riga resta, senza tempo limite: vedi sopra). Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto.
+Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con un **Annulla** per qualche secondo (nella coda la riga resta, senza tempo limite: vedi sopra). Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto o letto. **Annulla** rimette il link com'era, ma un messaggio già partito non si ritira.
 
 ## Stati del link
 
@@ -73,7 +77,8 @@ Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il
 |---|---|
 | Nessun link | Il destinatario non ha ancora un link. |
 | Da condividere | Il link c'è ma non l'hai ancora copiato, condiviso o aperto in WhatsApp. |
-| Condiviso il {data} | L'hai copiato, condiviso o aperto in WhatsApp. |
+| Condiviso il {data} | L'hai copiato, condiviso o aperto in WhatsApp, e apre l'invito animato. |
+| Condiviso il {data}, senza invito | L'hai mandato prima che esistessero gli inviti: apre ancora la pagina di sempre. Mandalo di nuovo per dargli l'invito. |
 | Da rimandare | Un link già condiviso non copre più qualcuno: vedi sotto. |
 | Scaduto il {data} | Il link è scaduto: vedi sotto. |
 
@@ -83,8 +88,9 @@ Ogni persona mostra la sua risposta in testo e con un'icona: "In attesa", "Sì" 
 
 - **Insieme** (predefinita): un link per il gruppo. Chi lo apre risponde per tutte le persone del gruppo, neonati compresi, con una risposta per ciascuna.
 - **Ognuno per sé**: ogni persona del gruppo ha il suo link. Il link del gruppo smette di funzionare.
+- **Scegli tu**: dividi il gruppo in due o più inviti, ognuno con il suo link, per esempio uno a Marta e Luca e uno a Sofia, Leo e Nina. Ogni persona è in un solo invito. Chi si aggiunge al gruppo ha un invito a sé finché non lo sposti. Vedi [Inviti](inviti.md), con che cosa succede ai link già mandati.
 
-Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede conferma e scrive le conseguenze con i numeri: per esempio, passando a "ognuno per sé" servono 4 link nuovi. Le risposte già date restano alle persone.
+Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede conferma e scrive le conseguenze con i numeri: per esempio, passando a "ognuno per sé" servono 4 link nuovi. Le risposte già date restano alle persone. Cambiare modo non cancella la divisione: tornando a "Scegli tu" la ritrovi.
 
 ## Quando un link smette di funzionare
 
@@ -93,7 +99,7 @@ Il cambio si fa dal menu del gruppo, alla voce **Come rispondono**. L'app chiede
 - **Da rimandare**: un link già condiviso non copre più una persona, perché è cambiata di gruppo o di modalità, o perché è stato revocato. Il foglio dice chi, con la frase "Il link che avevi mandato non funziona più: mandane uno nuovo". Si risolve creando un link nuovo e mandandolo.
 - **Eliminare** una persona o un gruppo spegne i suoi link. **Ripristinarli** li riaccende, se non sono stati revocati né sono scaduti.
 - **Elimina definitivamente** un gruppo cancella anche il suo link. I membri risultano "Nessun link", non "Da rimandare".
-- Spostare una persona in un altro gruppo o farla uscire aggiorna da solo a chi vale ogni link.
+- Spostare una persona in un altro gruppo o farla uscire aggiorna da solo a chi vale ogni link. Il link personale di una persona la segue sempre.
 
 ## Scadenza
 
@@ -159,7 +165,7 @@ Quando scegli la data del matrimonio e alcune risposte erano già arrivate prima
 
 ## Non c'è ancora
 
-Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, risposta "forse". Sono previsti in un passo successivo.
+Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta "forse". L'invito in video e le email agli invitati arrivano con i prossimi rilasci: vedi [Inviti](inviti.md).
 
 ## Storico delle modifiche
 
@@ -173,4 +179,5 @@ Questa versione non ha: email, +1 o correzione dei nomi dalla pagina pubblica, r
 | 2026-12-10 | FEAT-2026-012 | Pagina pubblica: "Invito: solo al party" con "Ti aspettano al party." e "Ora e luogo te li dicono gli sposi." per chi è solo al party; le altre persone del link dicono "Invito: tutto" |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |
 | 2026-12-19 | FEAT-2026-016 | Sezione "Lista nozze" sulla pagina dell'invitato (R-15): solo con l'interruttore acceso, dopo le risposte, anche dopo la scadenza e per chi ha risposto No; scelte del destinatario, limite di 5 regali, "Già presi"; "Annulla importazione" non elimina chi ha scelto |
+| 2026-12-23 | FEAT-2026-026 | Invito animato prima delle risposte; terza scelta "Scegli tu" con un link per invito; anteprima nel foglio; Copia link conta come invio; stato "senza invito"; messaggio con i nomi di tutti; il link personale segue la persona |
 | 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |

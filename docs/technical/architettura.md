@@ -198,6 +198,25 @@ Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.
 - **Stampa.** `window.print()` con CSS `@media print` (A4 orizzontale, bianco e nero). Barra, pulsanti e vista sono `print:hidden`.
 - **Stato in locale.** "Mostra nomi" sta in `localStorage`, e non entra nel database.
 
+## Inviti animati (FEAT-2026-026, uscita 2, ADR-0012)
+
+L'invito si disegna **nel browser**, con three.js, da un solo dato di partenza: `InviteContent`. Non si crea nessun file sul server e non se ne conserva nessuno.
+
+- **Cartelle.** `src/domain/invites` è puro (stili e 24 insiemi di colori in `styles.ts`, testi e regole in `texts.ts`, nomi e ordine in `names.ts`, `layoutNames` in `layout.ts`, contrasto in `contrast.ts`, `buildInviteContent` in `content.ts`). `src/features/invites` ha `scene` (motore e sei scene), `public` (strato dell'invitato), `couple` (scheda Inviti e anteprima), più `data.ts`, `actions.ts` e `fonts.ts`.
+- **Scene.** Ogni scena è una funzione pura del tempo: `update(t, time, camera)`. Contratto del motore: `createStage(canvas, opts) → { load(content), draw(t, time), resize(), stats(), dispose() }`; un solo stage vivo per pagina, `dispose` libera tutto, contesto WebGL compreso. Il rilievo morbido è disegnato con le ombre del canvas (`blurred`), perché Safari non ha `filter` sul canvas.
+- **Carta ferma.** Ogni invito ha una versione HTML/CSS (e SVG inline) negli stessi stili e colori, usata come ripiego: "riduci movimento", niente WebGL, WebGL perso, animazione non partita entro 5 secondi dal tocco su "Apri" (`START_LIMIT_MS`), JavaScript assente. Il test di contrasto sulle 24 combinazioni gira su `styles.ts`.
+- **Pagina dell'invitato.** Il server decide: lo strato c'è solo se nessuno ha risposto, le risposte sono aperte e manca `?esito`. Rende la busta chiusa con i nomi e sotto le risposte; `Salta` è un'ancora, quindi funziona anche prima dell'idratazione. `inert` solo dopo l'idratazione. Con `invitation: null` la pagina è quella di prima e non importa nulla di nuovo. Se lo strato cade, un confine d'errore lascia le risposte.
+- **Caricamento pigro.** `player.ts` fa `import("../scene/stage")` dentro un effetto: motore e **la sola scena scelta**, non le altre. Parte appena la busta è visibile; mai con "riduci movimento", senza WebGL o senza un invito mandato. La scheda Inviti dell'app è un suo chunk (`next/dynamic`): l'elenco e la sala non lo scaricano.
+- **Qualità.** Una media su 1 secondo: sotto 28,5 fps scende di un gradino (densità 2, 1,5, 1, poi senza bagliore); sotto 20 all'ultimo gradino, o con il contesto perso, passa alla carta ferma (`scene/quality.ts`).
+- **Caratteri.** `next/font` con `preload: false`; si caricano con i testi veri per i glifi estesi ("Zoë", "Łukasz"). La famiglia italiana non ha "Ł": quel testo passa intero a Cormorant.
+- **Anteprima e invio.** L'anteprima della scheda e del foglio è la stessa animazione viva con gli stessi dati (`InvitePreview`), non un video. Il foglio "Link di {nome}" la carica solo quando serve (`lazy`). Al tocco di Copia link, Condividi o WhatsApp il segno parte **prima** dell'uscita (BR16); `askMark` aspetta la risposta 15 secondi e poi la considera persa.
+- **Budget e controlli** (script in `scripts/`, comandi in [Sviluppo locale e test](sviluppo-locale-e-test.md#inviti-animati-feat-2026-026)):
+  - `npm run check:invite`, dopo la build: motore e una scena ≤ 230 KB gzip (misurati 201 KB con tutte e sei); nulla del motore nel primo caricamento di `/rsvp/[token]`, `/invito/[token]` e `/invitati`; nessuna pagina precarica un carattere dell'invito.
+  - `npm run check:fonts`: i caratteri dell'invito ≤ 130 KB latin (misurati 87); per i temi conta solo i pesi dichiarati dal tema.
+  - `npm run check:flashes`: al massimo 2,5 lampeggi al secondo in ogni colore, sui fotogrammi veri; serve una GPU, gira sul computer dello sviluppatore.
+  - `npm run invite:sheet`: i 24 ultimi fotogrammi su un'immagine, per il giudizio del designer; anch'esso in locale.
+- **Prestazioni.** Una lettura in più per caricamento (`rsvp_page` già estesa), in parallelo con quelle del layout.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -229,6 +248,7 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
 | 2026-12-22 | FEAT-2026-026 | Settimo ambito della chiave segreta (servizio email, ADR-0010); `loadEmailService()` al posto di `emailEnabled()` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 2: moduli `src/domain/invites` e `src/features/invites`; invito disegnato nel browser con three.js, caricato in modo pigro, con carta ferma di ripiego e budget in CI (ADR-0012); gruppi divisi in inviti (ADR-0011) |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |
 | 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |
 | 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota |

@@ -15,9 +15,12 @@ export function RsvpPersonCard({
   enhanced,
   coupleLabel,
   linkHasParty = false,
+  partyLine = null,
   describedBy,
   onChange,
 }: {
+  /** The party's real time and place, when the invitation says them. */
+  partyLine?: string | null;
   person: Person;
   value: PersonValues;
   enhanced: boolean;
@@ -82,7 +85,8 @@ export function RsvpPersonCard({
           <div data-testid={`rsvp-invite-${id}`}>
             <p className="font-medium">Invito: solo al party</p>
             <p>Ti aspettano al party.</p>
-            <p className="text-muted-foreground">Ora e luogo te li dicono gli sposi.</p>
+            {/* With the invitation sent and the party time chosen, the real time and place (BR7). */}
+            <p className="text-muted-foreground">{partyLine ?? "Ora e luogo te li dicono gli sposi."}</p>
           </div>
         ) : linkHasParty ? (
           <p className="font-medium" data-testid={`rsvp-invite-${id}`}>

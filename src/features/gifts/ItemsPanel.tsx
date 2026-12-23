@@ -33,7 +33,7 @@ import { ItemRow } from "./ItemRow";
 import { ItemSheet, KIND_LOCKED, KIND_LOCKED_CHOICES } from "./ItemSheet";
 import { PromiseDialog } from "./PromiseDialog";
 import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
-import type { GiftsFailure, GiftsVersionedResult } from "./types";
+import type { GiftChoice, GiftsFailure, GiftsVersionedResult } from "./types";
 
 export interface ItemsPanelProps {
   /** Every item of the snapshot (deleted ones are skipped here). */
@@ -41,7 +41,7 @@ export interface ItemsPanelProps {
   /** Every received gift of the snapshot (state, Quota progress and contributions come from it). */
   received: readonly GiftReceived[];
   /** The guests' choices on live items (`liveReservations`); none on the old schema. */
-  reservations?: readonly GiftReservation[];
+  reservations?: readonly GiftChoice[];
   canWrite: boolean;
   /** 200 live items reached (the panel also checks the count itself). */
   atLimit: boolean;
@@ -57,7 +57,7 @@ export interface ItemsPanelProps {
 
 const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
 const LIMIT = "Hai raggiunto il massimo di 200 voci.";
-const NO_CHOICES: readonly GiftReservation[] = [];
+const NO_CHOICES: readonly GiftChoice[] = [];
 
 /**
  * The "Lista" section (AC3-AC5, AC10, AC11, AC14): the items with their state, add, edit, promise,
@@ -195,11 +195,15 @@ export function ItemsPanel({
   }
 
   /** "Annulla" of a removed choice: never overwrites; each refusal says why (item_taken, ...). */
-  async function undoReservation(item: GiftItem, r: GiftReservation) {
+  const splitIdOf = (id: string): string | null =>
+    reservations.find((x) => x.id === id)?.splitId ?? null;
+
+  async function undoReservation(item: GiftItem, r: GiftReservation, splitId: string | null) {
     const back = await restoreReservationAction({
       itemId: r.itemId,
       groupId: r.groupId,
       guestId: r.guestId,
+      ...(splitId ? { splitId } : {}),
     });
     if (!back.ok) return fail(back);
     router.refresh();
@@ -215,13 +219,15 @@ export function ItemsPanel({
     const result = await removeReservationAction({ id: r.id });
     setBusy(false);
     if (!result.ok) return fail(result);
+    // read before the refresh drops the row: the domain functions hand back plain choices
+    const splitId = splitIdOf(r.id) ?? result.data?.splitId ?? null;
     router.refresh();
     focusNow(item.id);
     // Already taken away from another tab: a fact, and there is nothing to put back
     toast(done, {
       duration: UNDO_TOAST_MS,
       ...(result.data
-        ? { action: { label: "Annulla", onClick: () => void undoReservation(item, r) } }
+        ? { action: { label: "Annulla", onClick: () => void undoReservation(item, r, splitId) } }
         : {}),
     });
   }

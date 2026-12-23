@@ -27,6 +27,7 @@
     "server-only": "0.0.1",
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.1",
+    "three": "0.180.0",
     "vaul": "1.1.2",
     "zod": "4.6.7"
   },
@@ -40,6 +41,7 @@
     "@types/nodemailer": "8.0.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.180.0",
     "@vitejs/plugin-react": "6.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
@@ -80,6 +82,9 @@
     "gen:icons": "tsx scripts/gen-icons.ts",
     "check:fonts": "tsx scripts/check-font-budget.ts",
     "keepalive:check": "tsx scripts/keepalive-check.ts",
+    "check:flashes": "tsx scripts/invite-flashes/run.ts",
+    "check:invite": "tsx scripts/check-invite-budget.ts",
+    "invite:sheet": "tsx scripts/invite-sheet.ts",
     "check:test-emails": "tsx scripts/check-test-emails.ts",
     "format": "prettier --no-error-on-unmatched-pattern --write src scripts tests e2e .github \"*.{ts,mjs,json}\"",
     "format:check": "prettier --no-error-on-unmatched-pattern --check src scripts tests e2e .github \"*.{ts,mjs,json}\""

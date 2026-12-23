@@ -52,6 +52,25 @@ export type RsvpPageData = {
   people: RsvpPerson[];
   /** The guests' gift list (FEAT-2026-016); null = off, empty, or old schema (no section). */
   gifts: PublicGifts | null;
+  /** The invitation (FEAT-2026-026); null = not sent, no couple name, old schema or anything odd. */
+  invitation: RsvpInvitation | null;
+};
+
+/** One event of the invitation, as the couple chose it. `phrase` null = the default one. */
+export type RsvpInvitationPart = {
+  style: string;
+  palette: 1 | 2 | 3 | 4;
+  phrase: string | null;
+  /** "HH:MM" or null. */
+  time: string | null;
+};
+
+/** `first` = which partner of `couple` ([A, B] as stored) comes first; `people` = guest ids in the order of the names. */
+export type RsvpInvitation = {
+  first: 1 | 2;
+  people: string[];
+  wedding: RsvpInvitationPart | null;
+  party: RsvpInvitationPart | null;
 };
 
 /** One answer as the form sends it; `status: null` = no choice (nothing is written). */
@@ -142,6 +161,36 @@ function pickDeadline(raw: unknown): RsvpDeadline | null | undefined {
   return { on, closed };
 }
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function pickPart(raw: unknown): RsvpInvitationPart | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (!isObj(raw)) return undefined;
+  const { style, palette } = raw;
+  const phrase = strOrNull(raw["phrase"]);
+  const time = strOrNull(raw["time"]);
+  if (typeof style !== "string" || phrase === undefined || time === undefined) return undefined;
+  if (palette !== 1 && palette !== 2 && palette !== 3 && palette !== 4) return undefined;
+  if (time !== null && !TIME.test(time.slice(0, 5))) return undefined;
+  return { style, palette, phrase, time: time === null ? null : time.slice(0, 5) };
+}
+
+/**
+ * Only the closed keys pass. Anything malformed is `null`, never an error: the page is then the one of
+ * today (the invitation is an extra, it must not take the answers away).
+ */
+function pickInvitation(raw: unknown): RsvpInvitation | null {
+  if (!isObj(raw)) return null;
+  const { first, people } = raw;
+  if (first !== 1 && first !== 2) return null;
+  if (!Array.isArray(people) || !people.every((id) => typeof id === "string")) return null;
+  const wedding = pickPart(raw["wedding"]);
+  const party = pickPart(raw["party"]);
+  if (wedding === undefined || party === undefined) return null;
+  if (wedding === null && party === null) return null;
+  return { first, people: [...(people as string[])], wedding, party };
+}
+
 function pickPage(data: Obj): RsvpPageData | null {
   const people = pickPeople(data["people"]);
   const couple = data["couple"];
@@ -160,7 +209,15 @@ function pickPage(data: Obj): RsvpPageData | null {
   if (deadline === undefined) return null;
   const gifts = pickGifts(data["gifts"]);
   if (gifts === undefined) return null;
-  return { couple: [a, b], date, location, deadline, people, gifts };
+  return {
+    couple: [a, b],
+    date,
+    location,
+    deadline,
+    people,
+    gifts,
+    invitation: pickInvitation(data["invitation"]),
+  };
 }
 
 function ipKeyFor(ip: string | null): string | null {

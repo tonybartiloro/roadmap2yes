@@ -24,10 +24,47 @@ export function deadlineLine(deadline: PlainDate | null | undefined, now: Date):
 }
 
 /**
+ * One send, from the tap on. The host starts it in `onSend` (an invitation writes its mark THERE, before
+ * anything leaves, BR16) and learns the outcome through exactly one of the two.
+ */
+export interface SendHandle {
+  /** The copy or the share went through (or WhatsApp opened): the send counts. */
+  done(): Promise<void>;
+  /** Nothing left (cancelled, refused clipboard, failed share): the state of before is put back. */
+  cancel(): Promise<void>;
+}
+
+/** Copies in the same tap, before the share: `execCommand` is synchronous, so iOS keeps the gesture. */
+function copyNow(text: string): boolean {
+  if (typeof document === "undefined" || typeof document.execCommand !== "function") return false;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.setAttribute("aria-hidden", "true");
+  field.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+  const active = document.activeElement;
+  // inside the open sheet: a modal sheet pulls the focus back from anything outside it, and the copy needs it here
+  (active?.closest('[role="dialog"]') ?? document.body).appendChild(field);
+  field.select();
+  field.setSelectionRange(0, text.length); // iOS ignores select() alone
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  field.remove();
+  if (active instanceof HTMLElement) active.focus({ preventScroll: true });
+  return copied;
+}
+
+/**
  * Copia link, Condividi and WhatsApp for one link (shared by `LinkSheet` and `QueueSheet`).
- * `onShared(how)` runs only after an action that really went through (a copy, a completed share, or
- * the WhatsApp tap: never on AbortError or a refused clipboard, QA-12). It is called straight from
- * the tap: no `await` sits between the tap and `share`/`writeText`, so iOS keeps the gesture.
+ * Every action begins with `onSend(how)` straight from the tap: no `await` sits between the tap and
+ * `share`/`writeText`, so iOS keeps the gesture. `null` = a send is already running: the tap is ignored.
+ * Then the host's handle gets `done()` only after an action that really went through (a copy, a completed
+ * share, or the WhatsApp tap), `cancel()` on AbortError, a failed share or a refused clipboard (QA-12).
+ * `copyFirst` also copies the whole message in the tap, before the share (the invitation's text).
  * `onError` carries the messages the host shows (null clears); the selectable-URL fallback of a
  * refused clipboard is shown here. `whatsappFirst` puts WhatsApp first (the queue's order, design
  * §2); the link sheet keeps Copia link first.
@@ -35,57 +72,64 @@ export function deadlineLine(deadline: PlainDate | null | undefined, now: Date):
 export function ShareActions({
   url,
   message,
-  onShared,
+  onSend,
   onError,
   whatsappFirst = false,
+  copyFirst = false,
 }: {
   url: string;
   message: string;
-  onShared: (how: string) => Promise<void> | void;
+  onSend: (how: string) => SendHandle | null;
   onError: (message: string | null) => void;
   whatsappFirst?: boolean;
+  copyFirst?: boolean;
 }) {
   const [copyFailed, setCopyFailed] = useState(false);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
-  async function copy() {
+  function copy() {
     onError(null);
     setCopyFailed(false);
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      setCopyFailed(true); // the URL stays in a selectable field; nothing is marked
-      return;
-    }
-    await onShared("Link copiato");
+    const send = onSend("Link copiato");
+    if (!send) return;
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        setCopyFailed(true); // the URL stays in a selectable field; nothing stays marked
+        await send.cancel();
+        return;
+      }
+      await send.done();
+    })();
   }
 
-  async function share() {
+  function share() {
     onError(null);
-    try {
-      await navigator.share({ text: message });
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) {
-        onError("Non sono riuscito ad aprire la condivisione. Prova con Copia link.");
+    const send = onSend("Link condiviso");
+    if (!send) return;
+    if (copyFirst) copyNow(message);
+    void (async () => {
+      try {
+        await navigator.share({ text: message });
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === "AbortError")) {
+          onError("Non sono riuscito ad aprire la condivisione. Prova con Copia link.");
+        }
+        await send.cancel();
+        return;
       }
-      return;
-    }
-    await onShared("Link condiviso");
+      await send.done();
+    })();
   }
 
   const copyButton = (
-    <Button key="copy" type="button" className="min-h-11" onClick={() => void copy()}>
+    <Button key="copy" type="button" className="min-h-11" onClick={copy}>
       Copia link
     </Button>
   );
   const shareButton = canShare ? (
-    <Button
-      key="share"
-      type="button"
-      variant="outline"
-      className="min-h-11"
-      onClick={() => void share()}
-    >
+    <Button key="share" type="button" variant="outline" className="min-h-11" onClick={share}>
       Condividi
     </Button>
   ) : null;
@@ -95,7 +139,7 @@ export function ShareActions({
         href={whatsappHref(message)}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={() => void onShared("Aperto in WhatsApp")}
+        onClick={() => void onSend("Aperto in WhatsApp")?.done()}
       >
         WhatsApp
       </a>

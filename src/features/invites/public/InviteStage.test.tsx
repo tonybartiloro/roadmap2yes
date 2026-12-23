@@ -1,0 +1,340 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sampleContent, STYLES, type InviteContent, type InvitePerson, type StyleId } from "@/domain/invites";
+import { EARLY_SCRIPT } from "./early";
+import { InviteCard, InviteClosed, coupleSize, namesSize } from "./InviteCard";
+import { InviteStage, ReviewInviteButton, useReportAnswered, type InviteStageProps } from "./InviteStage";
+
+const player = vi.hoisted(() => ({
+  created: 0,
+  disposed: 0,
+  shown: [] as string[],
+  played: 0,
+  on: {} as { onReady?: () => void; onReadable?: () => void; onFail?: () => void },
+  broken: false,
+}));
+vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
+vi.mock("./player", () => ({
+  motionChoice: () => motion,
+  createInvitePlayer: (_host: HTMLElement, on: typeof player.on) => {
+    if (player.broken) throw new Error("broken");
+    player.created++;
+    player.on = on;
+    return {
+      show: (content: InviteContent) => player.shown.push(content.event),
+      play: () => player.played++,
+      dispose: () => player.disposed++,
+      freeze: () => {},
+      stats: () => null,
+    };
+  },
+}));
+let motion: "yes" | "no" | "reduced" = "yes";
+
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+beforeEach(() => {
+  Object.assign(player, { created: 0, disposed: 0, shown: [], played: 0, on: {}, broken: false });
+  motion = "yes";
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const adult = (firstName: string): InvitePerson => ({ firstName, category: "adult" });
+const wedding = sampleContent("wedding", { people: [adult("Anna"), adult("Luca")] });
+const party = sampleContent("party", { people: [adult("Paolo")] });
+
+/** How the page uses it: around the whole shell, with the button at the top. */
+const page = (over: Partial<InviteStageProps> = {}) => (
+  <InviteStage invitations={[wedding]} arrival="invite" answered={false} deadlineLine="Risposte entro il 12 maggio." {...over}>
+    {over.children ?? (
+      <main id="contenuto">
+        <ReviewInviteButton />
+        <h1>Jolanda e Tito</h1>
+        <input aria-label="Risposta" />
+      </main>
+    )}
+  </InviteStage>
+);
+const layer = () => document.querySelector<HTMLElement>("[data-invite-layer]");
+const phase = () => layer()?.dataset["phase"];
+const below = () => document.querySelector<HTMLElement>("[data-invite-page]")!;
+const button = (name: string) => screen.getByRole("button", { name, hidden: true });
+const emit = (event: "onReady" | "onReadable" | "onFail") => act(() => player.on[event]?.());
+
+describe("arrival", () => {
+  it("the server's HTML has names, Apri, Salta and the answers; nothing is inert", () => {
+    const html = renderToString(page());
+    for (const text of ["Anna", "Apri", "Salta", "Rispondi", "Risposta", "<noscript>"]) expect(html).toContain(text);
+    expect(html).toContain('data-phase="closed"');
+    expect(html).not.toContain("inert");
+    expect(player.created).toBe(0);
+  });
+  it("is a dialog named by the phrase, with the page inert below and the focus inside", () => {
+    render(page());
+    const dialog = screen.getByRole("dialog", { name: wedding.phrase });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(dialog);
+    expect(below().hasAttribute("inert")).toBe(true);
+    expect(dialog.dataset["hydrated"]).toBe("true");
+    expect(player.shown).toEqual(["wedding"]);
+  });
+  it("as today for who has already answered: no layer, no engine, only the button", () => {
+    render(page({ arrival: "page" }));
+    expect(layer()).toBeNull();
+    expect(below().hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    expect(player.created).toBe(0);
+    expect(button("Rivedi l'invito")).toBeTruthy();
+  });
+});
+
+describe("opening", () => {
+  it("Apri plays, once readable the focus goes to the text, then Rispondi leads to the title", () => {
+    render(page());
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    expect(phase()).toBe("opening");
+    expect(player.played).toBe(1);
+    expect(document.activeElement).toBe(layer());
+    emit("onReadable");
+    expect(phase()).toBe("open");
+    expect((document.activeElement as HTMLElement).dataset["part"]).toBe("text");
+    expect(player.disposed).toBe(0);
+    const before = history.length;
+    fireEvent.click(button("Rispondi"));
+    expect(layer()).toBeNull();
+    expect(player.disposed).toBe(1);
+    expect(below().hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(history.length).toBe(before);
+    expect(location.hash).toBe("");
+  });
+  it.each([
+    ["Salta", () => fireEvent.click(screen.getByRole("link", { name: "Salta" }))],
+    ["Esc", () => fireEvent.keyDown(document, { key: "Escape" })],
+  ])("%s closes it, also while it plays", (_name, leave) => {
+    render(page());
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    leave();
+    expect(layer()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+  it("five seconds after the tap without the engine: the still card", () => {
+    vi.useFakeTimers();
+    render(page());
+    fireEvent.click(button("Apri"));
+    expect(phase()).toBe("waiting");
+    act(() => vi.advanceTimersByTime(4900));
+    expect(phase()).toBe("waiting");
+    act(() => vi.advanceTimersByTime(200));
+    expect(phase()).toBe("still");
+    expect(player.disposed).toBe(1);
+    expect((document.activeElement as HTMLElement).dataset["part"]).toBe("text");
+  });
+  it("Tab goes round inside the layer", () => {
+    render(page());
+    const skip = screen.getByRole("link", { name: "Salta" });
+    act(() => skip.focus());
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(button("Rispondi"));
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(skip);
+  });
+  it("context lost halfway: the still card, the focus stays on the text", () => {
+    render(page());
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    emit("onReadable");
+    const text = document.activeElement;
+    emit("onFail");
+    expect(phase()).toBe("still");
+    expect((text as HTMLElement).dataset["part"]).toBe("text");
+    expect(document.activeElement).toBe(text);
+  });
+  it("reduced motion: still at once, the engine is never asked for", () => {
+    motion = "reduced";
+    render(page());
+    expect(phase()).toBe("still");
+    expect(player.created).toBe(0);
+  });
+  it("Save-Data: the engine is never asked for, Apri shows the still card", () => {
+    motion = "no";
+    render(page());
+    expect(phase()).toBe("closed");
+    fireEvent.click(button("Apri"));
+    expect(phase()).toBe("still");
+    expect(player.created).toBe(0);
+  });
+});
+
+describe("again and the other one", () => {
+  it("Rivedi l'invito plays it again by itself and gives the focus back", () => {
+    render(page({ arrival: "page", answered: true }));
+    fireEvent.click(button("Rivedi l'invito"));
+    expect(phase()).toBe("waiting");
+    expect(screen.queryByRole("button", { name: "Apri", hidden: true })).toBeNull();
+    expect(screen.getByRole("link", { name: "Salta" })).toBeTruthy();
+    expect(below().hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(layer());
+    emit("onReady");
+    expect(phase()).toBe("opening");
+    expect(player.played).toBe(1);
+    emit("onReadable");
+    expect((document.activeElement as HTMLElement).dataset["part"]).toBe("text");
+    fireEvent.click(button("Torna alla pagina"));
+    expect(layer()).toBeNull();
+    expect(document.activeElement).toBe(button("Rivedi l'invito"));
+    fireEvent.click(button("Rivedi l'invito"));
+    expect(player.created).toBe(2);
+  });
+  it("Rivedi with reduced motion, or with an engine that does not start: the still card", () => {
+    vi.useFakeTimers();
+    render(page({ arrival: "page" }));
+    fireEvent.click(button("Rivedi l'invito"));
+    act(() => vi.advanceTimersByTime(5100));
+    expect(phase()).toBe("still");
+    expect(button("Rispondi")).toBeTruthy();
+    fireEvent.click(button("Rispondi"));
+    motion = "reduced";
+    fireEvent.click(button("Rivedi l'invito"));
+    expect(phase()).toBe("still");
+    expect(player.created).toBe(1);
+  });
+  it("answers saved during the visit change the last button", () => {
+    const Form = () => <button onClick={useReportAnswered()}>Invia</button>;
+    render(page({ arrival: "page", children: <><ReviewInviteButton /><Form /></> }));
+    fireEvent.click(button("Invia"));
+    fireEvent.click(button("Rivedi l'invito"));
+    expect(button("Torna alla pagina")).toBeTruthy();
+  });
+  it("mixed group: the other invitation with its own names, the focus on its title, and back", () => {
+    render(page({ invitations: [wedding, party] }));
+    emit("onReady");
+    fireEvent.click(button("Apri"));
+    emit("onReadable");
+    expect(layer()!.textContent).not.toContain("Paolo");
+    const link = screen.getByRole("link", { name: "Vedi anche l'invito al party", hidden: true });
+    expect(link.getAttribute("href")).toBe("?invito=party");
+    fireEvent.click(link);
+    expect(player.shown).toEqual(["wedding", "party"]);
+    expect(phase()).toBe("waiting");
+    expect(document.activeElement).toBe(layer());
+    expect(layer()!.textContent).not.toContain("Anna");
+    emit("onReady");
+    expect(phase()).toBe("opening");
+    emit("onReadable");
+    expect(document.activeElement!.textContent).toBe(party.phrase);
+    expect(screen.getByRole("link", { name: "Vedi anche l'invito al matrimonio", hidden: true })).toBeTruthy();
+  });
+});
+
+it("a broken layer leaves the page as today", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  player.broken = true;
+  render(page());
+  expect(layer()).toBeNull();
+  expect(below().hasAttribute("inert")).toBe(false);
+  expect(screen.getByLabelText("Risposta")).toBeTruthy();
+});
+
+it("the test hooks are there only when asked for", () => {
+  const { unmount } = render(page());
+  expect("r2yInvite" in window).toBe(false);
+  unmount();
+  render(page({ testHooks: true }));
+  expect("r2yInvite" in window).toBe(true);
+  Reflect.deleteProperty(window, "r2yInvite");
+});
+
+describe("before React", () => {
+  /** The server's HTML in the page, with the small script run by hand. */
+  function served() {
+    const root = document.createElement("div");
+    document.body.append(root);
+    root.innerHTML = renderToString(page());
+    const script = [...root.querySelectorAll("script")].find((s) => s.textContent === EARLY_SCRIPT)!;
+    expect(script.previousElementSibling).toBe(layer());
+    new Function("me", EARLY_SCRIPT.replace("document.currentScript", "me"))(script);
+    return root;
+  }
+  const hydrate = (root: HTMLElement) => render(page(), { container: root, hydrate: true });
+  afterEach(() => document.body.replaceChildren());
+
+  it("Salta hides the layer at once, and React does not bring it back", () => {
+    const root = served();
+    fireEvent.click(screen.getByRole("link", { name: "Salta" }));
+    expect(layer()!.style.display).toBe("none");
+    expect(document.activeElement!.tagName).toBe("H1");
+    hydrate(root);
+    expect(layer()).toBeNull();
+    expect(player.created).toBe(0);
+  });
+  it("Apri is remembered: the animation starts as soon as it is ready", () => {
+    const root = served();
+    fireEvent.click(button("Apri"));
+    hydrate(root);
+    expect(phase()).toBe("waiting");
+    emit("onReady");
+    expect(phase()).toBe("opening");
+  });
+  it("if React never comes, five seconds after Apri there is the still card", () => {
+    vi.useFakeTimers();
+    served();
+    fireEvent.click(button("Apri"));
+    vi.advanceTimersByTime(5000);
+    expect(phase()).toBe("still");
+  });
+});
+
+describe("the card", () => {
+  const text = (content: InviteContent) => {
+    const { container } = render(<InviteCard content={content} />);
+    return container.querySelector<HTMLElement>("[data-part=text]")!.textContent!;
+  };
+  it.each(Object.keys(STYLES) as StyleId[])("%s: every content once, in the order of the animation", (style) => {
+    const content = sampleContent(STYLES[style].event, { style, palette: 3 });
+    const read = text(content);
+    const parts = ["Marta, Luca, Sofia, Leo e Nina", content.phrase, "Jolanda", "Tito", content.dayText, content.timeText!, content.placeText];
+    const at = parts.map((part) => read.indexOf(part));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    for (const [i, part] of parts.entries()) {
+      expect(at[i], part).toBeGreaterThanOrEqual(0);
+      expect(read.split(part), part).toHaveLength(2);
+    }
+    const { container } = render(<InviteClosed content={content} />);
+    expect(container.querySelector("[data-part=names]")!.textContent).toBe(content.namesText);
+    // drawings are silent and come from nowhere else
+    for (const svg of document.querySelectorAll("svg")) expect(svg.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector("img, image, video, [src]")).toBeNull();
+  });
+  it("without date, time and place says so; one partner only has no '&'", () => {
+    const read = text(sampleContent("wedding", { date: null, time: null, place: null, partner2: null }));
+    expect(read).toContain("Data da confermare");
+    expect(read).toContain("Luogo da confermare");
+    expect(read).not.toContain("ore ");
+    expect(read).not.toContain("&");
+  });
+  it("names: 12 stay readable at 320 px, more get smaller, all of them are there", () => {
+    const many = (count: number) => Array.from({ length: count }, (_, i) => ["Anna", "Luca", "Marta", "Paolo"][i % 4]!);
+    expect(namesSize(many(2))).toBe(9);
+    expect(namesSize(many(12)) * 3.2).toBeGreaterThanOrEqual(16);
+    expect(namesSize(many(40))).toBeGreaterThanOrEqual(4);
+    expect(coupleSize(["Jolanda", "Tito"])).toBeGreaterThan(coupleSize(["Maria Antonietta", "Tito"]));
+    expect(text(sampleContent("party", { people: many(13).map(adult) }))).toContain("Paolo e Anna");
+  });
+  it("a couple with a letter Italiana lacks is written whole in Cormorant", () => {
+    const font = (partner1: string) => {
+      const { container } = render(<InviteCard content={sampleContent("party", { partner1 })} />);
+      return (container.firstElementChild as HTMLElement).style.getPropertyValue("--couple-font");
+    };
+    expect(font("Zoë")).toContain("italiana");
+    expect(font("Łukasz")).toContain("garamond");
+  });
+});

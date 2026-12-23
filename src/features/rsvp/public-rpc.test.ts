@@ -187,6 +187,7 @@ describe("rsvpLoadPage", () => {
         deadline: null,
         people: PAGE.people,
         gifts: null,
+        invitation: null,
       },
     });
     rpc.mockResolvedValueOnce({ data: { ok: false }, error: null });
@@ -293,6 +294,35 @@ describe("rsvpLoadPage", () => {
     expect(await load(null)).toMatchObject({ page: { gifts: null } });
     expect(await load(undefined)).toMatchObject({ page: { gifts: null } });
     expect(await load({ limit_reached: false, items: [{ id: 1 }] })).toEqual({ state: "retry" });
+  });
+
+  it("projects the invitation key by key; absent, null or malformed = null, never an error (FEAT-2026-026)", async () => {
+    const part = { style: "ceralacca", palette: 2, phrase: null, time: "16:30:00", extra: "x" };
+    const load = async (invitation: unknown) => {
+      rpc.mockResolvedValueOnce({ data: { ...PAGE, invitation }, error: null });
+      const result = await rsvpLoadPage({ token: TOKEN, ip: null, now: NOW });
+      return result.state === "ok" ? result.page.invitation : "not-ok";
+    };
+    const good = { first: 2, people: ["p1"], wedding: part, party: null, leak: "email" };
+    expect(await load(good)).toEqual({
+      first: 2,
+      people: ["p1"],
+      wedding: { style: "ceralacca", palette: 2, phrase: null, time: "16:30" },
+      party: null,
+    });
+    expect(await load(undefined)).toBeNull();
+    expect(await load(null)).toBeNull();
+    for (const bad of [
+      { ...good, first: 3 },
+      { ...good, people: [1] },
+      { ...good, wedding: { ...part, palette: 5 } },
+      { ...good, wedding: { ...part, time: "25:00" } },
+      { ...good, wedding: { ...part, style: 7 } },
+      { ...good, wedding: null, party: null },
+      "x",
+    ]) {
+      expect(await load(bad)).toBeNull();
+    }
   });
 
   it("applies a timeout only when asked", async () => {

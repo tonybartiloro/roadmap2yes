@@ -127,8 +127,8 @@ select is(
 select is(
   (select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
    where a.attrelid = 'public.rsvp_links'::regclass and a.attnum > 0 and not a.attisdropped and a.attname::text <> 'token_hash'),
-  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'revoked_at', 'revoked_by', 'shared_at', 'shared_by',
-        'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
+  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'invite_at', 'invite_marks', 'revoked_at', 'revoked_by', 'shared_at', 'shared_by',
+        'split_id', 'updated_at', 'updated_by', 'version', 'wedding_id']::text[],
   'rsvp_links: the non-excluded columns are exactly the structural allowlist');
 select is(
   (select array_agg(distinct x.arg order by x.arg) from pg_trigger t join pg_class c on c.oid = t.tgrelid
@@ -139,7 +139,7 @@ select is(
   (select array_agg(distinct x.arg order by x.arg) from pg_trigger t join pg_class c on c.oid = t.tgrelid
      cross join lateral unnest(string_to_array(encode(t.tgargs, 'escape'), '\000')) x(arg)
    where c.relname = 'rsvp_links' and t.tgname = 'rsvp_links_audit' and x.arg <> ''),
-  array['token_hash']::text[], 'the rsvp_links audit trigger excludes token_hash');
+  array['invite_marks', 'token_hash']::text[], 'the rsvp_links audit trigger excludes token_hash and the list of the marks (SEC2-5; invite_at stays)');
 select is(
   (select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
    where a.attrelid = 'public.rsvp_link_people'::regclass and a.attnum > 0 and not a.attisdropped),

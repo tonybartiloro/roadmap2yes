@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { sql } from "../acceptance/support/sql";
+import { beforeAll, describe, expect, it } from "vitest";
+import { linkFor, makeGroup, NOW, setCouple } from "../acceptance/support/invites";
+import { newWedding } from "../acceptance/support/rsvp";
+import { byteaLiteral, sql } from "../acceptance/support/sql";
 
 /**
  * FEAT-2026-022: the grants under the privileges of the PRODUCTION project (nothing for `service_role` by default).
@@ -46,6 +48,116 @@ describe("service_role reads, as in production", () => {
   ])("still refuses %s", (_what, statement, table) => {
     expect(() => sql(likeProduction(`${migration}\n${asService(statement)}`))).toThrow(
       new RegExp(`permission denied for table ${table}`),
+    );
+  });
+});
+
+/**
+ * FEAT-2026-026 T13 (QA-2): the public page of the invitation under the privileges of PRODUCTION, where `service_role`
+ * has no default grant on any table. The server reads only through the SECURITY DEFINER functions; it must still
+ * open a sent invitation, a divided group's link, the gate and an answer, and it must still be refused every new table.
+ */
+describe("the invitation page and the divided groups, as in production", () => {
+  let hash = "";
+  let splitHash = "";
+  let personId = "";
+
+  beforeAll(async () => {
+    const w = await newWedding();
+    setCouple(w.weddingId);
+    const g = await makeGroup(w, "Gruppo Produzione", ["Anna", "Luca", "Marta"]);
+    personId = g.ids["Anna"]!;
+    const done = await w.founderClient.rpc("rsvp_set_split", {
+      p_group_id: g.group,
+      p_expected_version: 1,
+      p_mode: "custom",
+      p_splits: [
+        { id: null, origin_guest_id: null, guest_ids: [g.ids["Anna"], g.ids["Luca"]] },
+      ] as never,
+    });
+    const splitId = (done.data as { splits: { id: string }[] }).splits[0]!.id;
+    const l = await linkFor(w, { splitId });
+    await w.founderClient.rpc("rsvp_mark_shared", {
+      p_link_id: l.linkId,
+      p_now: NOW,
+      p_invite: true,
+    });
+    splitHash = l.hash;
+    const alone = await linkFor(w, { guestId: g.ids["Marta"]! });
+    hash = alone.hash;
+  }, 60_000);
+
+  /** psql prints the command tags too: keep the value only. */
+  const value = (out: string): string =>
+    out
+      .split("\n")
+      .filter((l) => !/^(BEGIN|REVOKE|SET|ROLLBACK)$/.test(l))
+      .join("\n");
+
+  const page = (h: string) => `select public.rsvp_page(${byteaLiteral(h)}, null, '${NOW}')`;
+
+  it("rsvp_page of a sent invitation of a divided group works and carries the invitation", () => {
+    const out = value(
+      sql(likeProduction(asService(`${page(splitHash)} -> 'invitation' ->> 'first'`))),
+    );
+    expect(out).toBe("1");
+  });
+
+  it("rsvp_page of a link not sent works too, with `invitation: null`", () => {
+    const out = value(sql(likeProduction(asService(`${page(hash)} -> 'invitation'`))));
+    expect(out).toBe("null");
+  });
+
+  it("the gate and a submit still work for the invitation's people", () => {
+    const gate = value(
+      sql(
+        likeProduction(
+          asService(
+            `select public.rsvp_gate(${byteaLiteral(splitHash)}, null, '${NOW}') ->> 'blocked'`,
+          ),
+        ),
+      ),
+    );
+    expect(gate).toBe("false");
+    const answers = JSON.stringify([
+      { id: personId, status: "yes", diet: [], diet_note: null, seen_at: null },
+    ]);
+    const out = value(
+      sql(
+        likeProduction(
+          asService(
+            `select public.rsvp_submit(${byteaLiteral(splitHash)}, null, '${answers}'::jsonb, '${NOW}') ->> 'ok'`,
+          ),
+        ),
+      ),
+    );
+    expect(out).toBe("true");
+  });
+
+  it.each([
+    ["rsvp_splits", "select id from public.rsvp_splits"],
+    ["rsvp_split_people", "select guest_id from public.rsvp_split_people"],
+    ["rsvp_name_order", "select guest_id from public.rsvp_name_order"],
+    ["invite_settings", "select wedding_id from public.invite_settings"],
+    ["invite_texts", "select value from public.invite_texts"],
+    ["rsvp_links", "select invite_at from public.rsvp_links"],
+    ["gift_reservations", "select split_id from public.gift_reservations"],
+  ])("the server key cannot read %s directly", (table, statement) => {
+    expect(() => sql(likeProduction(asService(statement)))).toThrow(
+      new RegExp(`permission denied for table ${table}`),
+    );
+  });
+
+  it.each([
+    "select public.rsvp_set_split(gen_random_uuid(), 1, 'together', null)",
+    "select public.rsvp_set_name_order(array[gen_random_uuid()], array[gen_random_uuid()])",
+    "select public.invite_settings_save(0, '{}'::jsonb)",
+    "select public.invite_text_save('wedding', 'phrase', 0, 'x')",
+    "select public.rsvp_open_invite(gen_random_uuid())",
+    "select public.rsvp_mark_shared(gen_random_uuid(), null, true)",
+  ])("the server key cannot run a couple's function: %s", (statement) => {
+    expect(() => sql(likeProduction(asService(statement)))).toThrow(
+      /permission denied for function|forbidden/,
     );
   });
 });

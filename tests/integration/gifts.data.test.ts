@@ -574,7 +574,13 @@ describe("gifts reservations, couple side (R-15)", () => {
     const gid = await newGroup("Famiglia Togli");
     const rid = await reserve(id, "item", { group_id: gid });
     const removed = ok(await removeReservation(a, rid)).data;
-    expect(removed).toEqual({ itemId: id, kind: "item", groupId: gid, guestId: null });
+    expect(removed).toEqual({
+      itemId: id,
+      kind: "item",
+      groupId: gid,
+      guestId: null,
+      splitId: null,
+    });
     expect(ok(await removeReservation(a, rid)).data).toBeNull();
     expect((await loadReservations(a)).rows.filter((r) => r.itemId === id)).toHaveLength(0);
     expect(await removeReservation(outsider, rid)).toMatchObject({ ok: false, code: "forbidden" });

@@ -828,13 +828,13 @@ describe("the pre-R-15 client on the schema with the gift reservations (AC10, AC
   it("the old reader of rsvp_page finds every key it knew, with the same shape; `gifts` is the only addition", async () => {
     const page = await block();
     expect(page["ok"]).toBe(true);
-    expect(Object.keys(page).sort()).toEqual([...OLD_PAGE_KEYS, "gifts"].sort());
+    expect(Object.keys(page).sort()).toEqual([...OLD_PAGE_KEYS, "gifts", "invitation"].sort());
     const gifts = page["gifts"] as { items: { id: string; state: string }[] };
     expect(gifts.items.find((i) => i.id === item)?.state).toBe("mine");
     // list off: the old keys are the same and `gifts` is null, the object the old code discards
     expect((await g.a.rpc("gifts_set_visible", { p_visible: false })).error).toBeNull();
     const off = await block();
-    expect(Object.keys(off).sort()).toEqual([...OLD_PAGE_KEYS, "gifts"].sort());
+    expect(Object.keys(off).sort()).toEqual([...OLD_PAGE_KEYS, "gifts", "invitation"].sort());
     expect(off["gifts"]).toBeNull();
     expect((await g.a.rpc("gifts_set_visible", { p_visible: true })).error).toBeNull();
   });

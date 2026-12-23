@@ -92,8 +92,8 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'private':
 
 -- ===== rsvp_page: closed key set, no leaks (AC3) =========================================================
 select public.rsvp_page(pg_temp.h('gt'), null) as pg \gset a_
-select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: EXACTLY these keys (the old six + deadline AC10 + gifts AC12, always present)');
-select is(pg_temp.keys(:'a_pg'::jsonb - 'deadline' - 'gifts'), array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'P12: without the new keys it is the identical old key set (old code ignores them)');
+select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'gifts', 'invitation', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: EXACTLY these keys (the old six + deadline AC10 + gifts AC12, always present)');
+select is(pg_temp.keys(:'a_pg'::jsonb - 'deadline' - 'gifts' - 'invitation'), array['couple', 'date', 'location', 'ok', 'people', 'theme_id']::text[], 'P12: without the new keys it is the identical old key set (old code ignores them)');
 select is(:'a_pg'::jsonb -> 'deadline', 'null'::jsonb, 'no deadline set: the key is there, null');
 select is(pg_temp.keys(:'a_pg'::jsonb -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'party_only', 'status']::text[], 'each person: EXACTLY these keys (opaque id, names, category, answer, party_only)');
 select is((:'a_pg'::jsonb ->> 'ok'), 'true', 'a working link');
@@ -104,7 +104,7 @@ select is((select array_agg(e ->> 'id' order by e ->> 'first_name') from jsonb_a
 select is((select array_agg(e ->> 'category' order by e ->> 'first_name') from jsonb_array_elements(:'a_pg'::jsonb -> 'people') e), array['child', 'adult', 'infant']::text[], 'categories: child, adult, infant');
 select is((select count(*)::int from jsonb_array_elements(:'a_pg'::jsonb -> 'people') e where e ->> 'status' is null and e -> 'diet' = '[]'::jsonb and e ->> 'diet_note' is null and e ->> 'answered_at' is null), 3, 'nobody has answered: "In attesa"');
 select is(:'a_pg'::text ~* 'segretissim|example\.test|\+39|Estraneo|Sara|Bianchi|Dormiente|Lia|Verdi|"side"|"phone"|"email"|"notes"|table|group', false, 'no contact, note, side, table, group or other guest anywhere in the answer');
-select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null)) , array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[], 'the personal link of a person in a "separate" group works with the same keys');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null)) , array['couple', 'date', 'deadline', 'gifts', 'invitation', 'location', 'ok', 'people', 'theme_id']::text[], 'the personal link of a person in a "separate" group works with the same keys');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('sara'), null)), array['c6000000-0000-4000-8000-000000000004']::text[], 'and covers only that person');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('lia'), null)), array['c6000000-0000-4000-8000-000000000006']::text[], 'a loose person: only themselves');
 select is(pg_temp.ids(public.rsvp_page(pg_temp.h('gt2'), null)), array['c6000000-0000-4000-8000-000000000009']::text[], 'other wedding: only its own person (same names, no crossing)');
@@ -321,7 +321,7 @@ select is(public.rsvp_gate(pg_temp.h('dead-x'), pg_temp.ik('k8')) ->> 'blocked',
 -- W1's date is reopened here, so no link expires: only the deadline decides. Rome is UTC+2 in June.
 insert into public.rsvp_settings (wedding_id, responses_until) values (:'w1_wedding'::uuid, date '2027-06-12');
 select pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 21:59:59+00')) as k \gset dl_
-select is(:'dl_k'::text, '{couple,date,deadline,gifts,location,ok,people,theme_id}', 'rsvp_page keeps EXACTLY the closed key set, the deadline and gifts included');
+select is(:'dl_k'::text, '{couple,date,deadline,gifts,invitation,location,ok,people,theme_id}', 'rsvp_page keeps EXACTLY the closed key set, the deadline and gifts included');
 select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 21:59:59+00') -> 'deadline', '{"on": "2027-06-12", "closed": false}'::jsonb, 'before the deadline: {on, closed:false} (23:59:59 Rome)');
 select is(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') -> 'deadline', '{"on": "2027-06-12", "closed": true}'::jsonb, 'one second later: closed (00:00 Rome), computed in the database');
 select is(pg_temp.keys(public.rsvp_page(pg_temp.h('sara'), null, '2027-06-12 22:00:00+00') -> 'deadline'), array['closed', 'on']::text[], 'deadline: exactly on and closed');
@@ -406,7 +406,7 @@ select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gt'), null)), 'Gigi:false,Ma
 select is(pg_temp.flags(public.rsvp_page(pg_temp.h('gh'), null)), 'Estraneo:false', 'rsvp_page, another group''s link: its own flag only (false)');
 select is(public.rsvp_page(pg_temp.h('gh'), null)::text ~* 'Pia|Ugo|Quinto|Gialli|Blu|c6000000-0000-4000-8000-00000000001[123]', false, 'another group''s link: nothing of the party people leaks');
 select is(pg_temp.keys(public.rsvp_page(pg_temp.h('gp'), null) -> 'people' -> 0), array['answered_at', 'category', 'diet', 'diet_note', 'first_name', 'id', 'last_name', 'party_only', 'status']::text[], 'rsvp_page, party person: the same exact keys');
-select is(pg_temp.keys(public.rsvp_page(pg_temp.h('gp'), null)), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: top-level keys unchanged by party_only');
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('gp'), null)), array['couple', 'date', 'deadline', 'gifts', 'invitation', 'location', 'ok', 'people', 'theme_id']::text[], 'rsvp_page: top-level keys unchanged by party_only');
 select public.rsvp_submit(pg_temp.h('gp'), null, jsonb_build_array(pg_temp.ans('c6000000-0000-4000-8000-000000000011', 'yes'), pg_temp.ans('c6000000-0000-4000-8000-000000000012', 'no'))) as r \gset pa_
 select is(pg_temp.keys(:'pa_r'::jsonb), array['changed_meanwhile', 'ok', 'people']::text[], 'rsvp_submit, mixed link: top-level keys unchanged');
 select is(pg_temp.flags(:'pa_r'::jsonb), 'Pia:true,Ugo:false', 'rsvp_submit, mixed link: party_only in the saved state, true only for Pia');

@@ -623,6 +623,17 @@ Una migrazione additiva, `20261222200000_email_service.sql` (tabella `email_serv
 - [ ] Il giorno dopo l'heartbeat del job è regolare.
 - [ ] Rollback: Instant Rollback di Vercel. Le email restano spente col codice vecchio (le variabili non ci sono più); i dati salvati riprendono col codice nuovo.
 
+## Rilascio dell'uscita 2 di FEAT-2026-026 (inviti animati, divisione dei gruppi)
+
+Due migrazioni additive: `20261223100000_rsvp_splits.sql` (M1) e `20261223200000_invite_settings.sql` (M2). Nessun flag e **nessun interruttore**: dal merge, ogni link che la coppia manda apre l'invito animato; i link già mandati e quelli mai mandati aprono la pagina di sempre. Nessuna variabile nuova; `three` entra nelle dipendenze.
+
+- [ ] **Prima del merge**: CI verde con `e2e-full`, compresi `check:invite` e `check:fonts` dopo la build e il passo `old-schema` (codice nuovo su database di prima di M1). Round di sicurezza 2 senza punti bloccanti aperti. Si aspetta una decisione dello sviluppatore sul Gate C.
+- [ ] **Migrazioni e deploy partono insieme**: per qualche minuto il codice può essere avanti rispetto allo schema. È voluto e provato: sullo schema vecchio la scheda Inviti, "Scegli tu" e l'invito non compaiono, "Condiviso" va senza segno e la pagina dell'invitato è quella di sempre. Si segue `migrate` fino al verde.
+- [ ] **Subito dopo**, in sola lettura: aprire un link di **gruppo** e uno **personale già mandati**, e controllare che mostrino la pagina di sempre, con le stesse persone e gli stessi regali. Accesso regolare, nessun errore nei log di runtime.
+- [ ] **Prima di mandare inviti a invitati veri**: l'invitato finto della Guida ([Inviti](../functional/inviti.md)), con la propria email e il proprio telefono: anteprima, invio con Copia link, apertura da WhatsApp e da Safari, "Apri", "Salta", risposta; poi **Elimina definitivamente**.
+- [ ] **Rollback** (mai SQL in produzione): Instant Rollback di Vercel. Il codice precedente gira sullo schema nuovo: tutti i link aprono la pagina di sempre e i gruppi in "Scegli tu" si vedono "ognuno per sé" (link, risposte e regali funzionano), senza poterli gestire. Lo schema si corregge in avanti.
+- Il freno non è un interruttore: ogni errore del livello dell'invito riporta alla pagina di prima (carta ferma o risposte), poi resta il rollback.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -683,4 +694,5 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
 | 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |

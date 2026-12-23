@@ -18,9 +18,16 @@ export interface RsvpLink {
   id: string;
   groupId: string | null;
   guestId: string | null;
+  /** The invitation of a divided group the link is for (`custom`); absent before M1. */
+  splitId?: string | null;
   working: boolean;
   revokedAt: string | null;
   sharedAt: string | null;
+  /**
+   * When the couple sent the invitation on this link (`rsvp_links.invite_at`): from then on the link opens the
+   * animated invitation (BR16). `null` = never; `undefined` = a database before M2, which says nothing about it.
+   */
+  inviteAt?: string | null;
   createdAt: string;
 }
 
@@ -55,6 +62,17 @@ export interface ResponseRow {
   updated_at: string;
 }
 
+/**
+ * One invitation of a group divided in "Scegli tu" (`rsvp_status.splits`): live people only, in the
+ * invitation order. `originGuestId` set = it uses the link (and gifts) of that person.
+ */
+export interface RsvpSplit {
+  id: string;
+  groupId: string;
+  originGuestId: string | null;
+  guestIds: string[];
+}
+
 /** What `loadRsvp` hands to the screens. */
 export interface RsvpSnapshot {
   /** Last day the links work (chosen date + 30), `null` while the date is not chosen. */
@@ -63,6 +81,10 @@ export interface RsvpSnapshot {
   /** People of a shared link that no working link covers now ("Da rimandare"). */
   resendGuestIds: string[];
   responses: RsvpResponse[];
+  /** Invitations of the divided groups, any mode (the division is remembered). Absent before M1. */
+  splits?: RsvpSplit[];
+  /** Live people of the wedding in the order of the names (BR1), `rsvp_status.people_order`. */
+  peopleOrder?: string[];
   /**
    * The database has the couple-side RPCs and the deadline (key `responses_until` of `rsvp_status`).
    * Absent or false = old schema: every write is hidden and the fields below are empty (P6, P12).
@@ -84,15 +106,33 @@ export interface RsvpSnapshot {
 
 // ---------------------------------------------------------------- recipients
 
-/** Someone a link is made FOR: a "together" group, or a person alone (no group / "separate"). */
+/**
+ * Someone a link is made FOR: a "together" group, a person alone (no group / "separate" / not placed
+ * in an invitation) or one invitation of a "custom" group (`split`, ADR-0011).
+ */
 export interface Recipient {
-  kind: "group" | "guest";
-  /** Group id or guest id. */
+  kind: "group" | "guest" | "split";
+  /** Group id, guest id or split id. */
   id: string;
+  /** Group name; of a person or an invitation, the names (never the group's, BR1). */
   name: string;
-  /** Live people the link covers (BR1-BR4). */
+  /** Live people the link covers (BR1-BR4), in the invitation order when the snapshot has it. */
   memberIds: string[];
+  /** `split` only: the group it belongs to. */
+  groupId?: string;
+  /** `split` only: when set, its link is the personal link of that person (`links.guest_id`). */
+  linkGuestId?: string | null;
 }
+
+/** The target a link is created for (`rsvp_create_links` item): exactly one of the three. */
+export type LinkTarget = { groupId: string } | { guestId: string } | { splitId: string };
+
+export const linkTargetOf = (r: Recipient): LinkTarget =>
+  r.kind === "group"
+    ? { groupId: r.id }
+    : r.kind === "split"
+      ? { splitId: r.id }
+      : { guestId: r.id };
 
 export const fullName = (g: Pick<GuestView, "firstName" | "lastName">): string =>
   [g.firstName, g.lastName].filter(Boolean).join(" ");
@@ -105,10 +145,35 @@ export const fullName = (g: Pick<GuestView, "firstName" | "lastName">): string =
 export function recipientsOf(
   guests: readonly GuestView[],
   groups: readonly GroupView[],
+  division: Pick<RsvpSnapshot, "splits" | "peopleOrder"> = {},
 ): Recipient[] {
   // The spouses have no link and are not in the queue (AC17): they are nobody's recipient.
   const live = guestsBesidesSpouses(guests);
   const groupById = new Map(groups.filter((g) => g.deletedAt === null).map((g) => [g.id, g]));
+  const liveById = new Map(live.map((g) => [g.id, g]));
+  const rank = new Map((division.peopleOrder ?? []).map((id, i) => [id, i]));
+  // ONE order of names (REV2-4): the server's `people_order` is the truth. Without it (old database)
+  // the same default the server would give: adults, children, infants, each band as listed.
+  const band = (id: string) =>
+    ({ adult: 0, child: 1, infant: 2 })[liveById.get(id)?.category ?? "adult"];
+  const inOrder = (ids: string[]): string[] =>
+    rank.size === 0
+      ? [...ids].sort((a, b) => band(a) - band(b))
+      : [...ids].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity));
+  // The invitations of the groups that are "custom" now, with the people that are really live there.
+  const splitOf = new Map<string, RsvpSplit>();
+  const splitMembers = new Map<string, string[]>();
+  const originOf = new Set<string>();
+  for (const split of division.splits ?? []) {
+    const group = groupById.get(split.groupId);
+    if (!group || group.rsvpMode !== "custom") continue;
+    const ids = split.guestIds.filter((id) => liveById.get(id)?.groupId === split.groupId);
+    if (ids.length === 0) continue;
+    splitMembers.set(split.id, inOrder(ids));
+    splitOf.set(split.id, split);
+    if (split.originGuestId) originOf.add(split.originGuestId);
+    for (const id of ids) splitOf.set(id, split);
+  }
   const together = new Map<string, string[]>();
   const alone: Recipient[] = [];
   for (const guest of live) {
@@ -117,6 +182,10 @@ export function recipientsOf(
       const list = together.get(group.id);
       if (list) list.push(guest.id);
       else together.set(group.id, [guest.id]);
+    } else if (group?.rsvpMode === "custom" && splitOf.has(guest.id)) {
+      continue; // in an invitation: counted with it below
+    } else if (group?.rsvpMode === "custom" && originOf.has(guest.id)) {
+      continue; // her link serves an invitation she is not in: nobody's link covers her (rsvp_targets)
     } else {
       alone.push({ kind: "guest", id: guest.id, name: fullName(guest), memberIds: [guest.id] });
     }
@@ -125,20 +194,44 @@ export function recipientsOf(
     kind: "group",
     id,
     name: groupById.get(id)?.name ?? "",
-    memberIds,
+    memberIds: inOrder(memberIds),
   }));
-  return [...groupRecipients, ...alone];
+  const invitations: Recipient[] = [...splitMembers].map(([id, memberIds]) => {
+    const split = splitOf.get(id)!;
+    return {
+      kind: "split",
+      id,
+      name: namesOf(memberIds.map((m) => liveById.get(m)!)),
+      memberIds,
+      groupId: split.groupId,
+      linkGuestId: split.originGuestId,
+    };
+  });
+  return [...groupRecipients, ...invitations, ...alone];
+}
+
+/** "Marta, Luca e Leo"; one person alone: first and last name (as `rsvp_names`). */
+function namesOf(people: readonly Pick<GuestView, "firstName" | "lastName">[]): string {
+  if (people.length === 1) return fullName(people[0]!);
+  const first = people.map((p) => p.firstName);
+  return first.length < 2 ? "" : `${first.slice(0, -1).join(", ")} e ${first[first.length - 1]}`;
 }
 
 /** The link of a recipient that is not revoked (at most one: AC7), working or not. */
 export function linkOf(recipient: Recipient, links: readonly RsvpLink[]): RsvpLink | null {
   const index = linkIndexOf(links);
-  return (recipient.kind === "group" ? index.byGroup : index.byGuest).get(recipient.id) ?? null;
+  if (recipient.kind === "group") return index.byGroup.get(recipient.id) ?? null;
+  if (recipient.kind === "guest") return index.byGuest.get(recipient.id) ?? null;
+  // An invitation born around a person on their own goes on using that person's link.
+  return recipient.linkGuestId
+    ? (index.byGuest.get(recipient.linkGuestId) ?? null)
+    : (index.bySplit.get(recipient.id) ?? null);
 }
 
 interface LinkIndex {
   byGroup: Map<string, RsvpLink>;
   byGuest: Map<string, RsvpLink>;
+  bySplit: Map<string, RsvpLink>;
 }
 const linkIndexes = new WeakMap<readonly RsvpLink[], LinkIndex>();
 
@@ -146,9 +239,10 @@ const linkIndexes = new WeakMap<readonly RsvpLink[], LinkIndex>();
 function linkIndexOf(links: readonly RsvpLink[]): LinkIndex {
   let index = linkIndexes.get(links);
   if (!index) {
-    index = { byGroup: new Map(), byGuest: new Map() };
+    index = { byGroup: new Map(), byGuest: new Map(), bySplit: new Map() };
     for (const l of links) {
       if (l.revokedAt !== null) continue;
+      if (l.splitId && !index.bySplit.has(l.splitId)) index.bySplit.set(l.splitId, l);
       if (l.groupId !== null && !index.byGroup.has(l.groupId)) index.byGroup.set(l.groupId, l);
       if (l.guestId !== null && !index.byGuest.has(l.guestId)) index.byGuest.set(l.guestId, l);
     }
@@ -172,7 +266,8 @@ function resendSetOf(ids: readonly string[]): ReadonlySet<string> {
 
 export type LinkState =
   | { kind: "expired"; on: PlainDate }
-  | { kind: "shared"; sharedAt: string }
+  /** `withoutInvite`: shared before the invitation existed, or without a partner's name: the page of today (AC19). */
+  | { kind: "shared"; sharedAt: string; withoutInvite?: true }
   | { kind: "to_share" }
   | { kind: "resend"; guestIds: string[] }
   | { kind: "none" };
@@ -192,7 +287,11 @@ export function linkState(recipient: Recipient, snapshot: RsvpSnapshot, now: Dat
   }
   const link = linkOf(recipient, snapshot.links);
   if (link?.working) {
-    return link.sharedAt ? { kind: "shared", sharedAt: link.sharedAt } : { kind: "to_share" };
+    if (!link.sharedAt) return { kind: "to_share" };
+    // `invite_at` empty on a shared link: sent before this feature (AC19). Unknown (old schema) says nothing.
+    return link.inviteAt === null
+      ? { kind: "shared", sharedAt: link.sharedAt, withoutInvite: true }
+      : { kind: "shared", sharedAt: link.sharedAt };
   }
   const resendSet = resendSetOf(snapshot.resendGuestIds);
   const resend = recipient.memberIds.filter((id) => resendSet.has(id));
@@ -212,7 +311,7 @@ export function linkStateText(state: LinkState): string {
     case "expired":
       return `Scaduto il ${formatLongDate(state.on)}`;
     case "shared":
-      return `Condiviso il ${formatSharedDay(state.sharedAt)}`;
+      return `Condiviso il ${formatSharedDay(state.sharedAt)}${state.withoutInvite ? ", senza invito" : ""}`;
     case "to_share":
       return "Da condividere";
     case "resend":

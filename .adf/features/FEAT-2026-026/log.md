@@ -74,3 +74,21 @@ Page in `.adf/state/inviti-prototype/phone/` (local): makes a real MP4 (`mp4-mux
 ## Release 1 ready — 2026-12-22
 - Round 2: security and code approved; QA found a blocker born from the fixes (no form on a first opening), fixed (323ab76); 14 e2e green three times, 1844 integration and acceptance tests, 4811 pgTAP.
 - Two real first names had slipped into five test files; replaced before any push. The published branch is a clean one with a single commit; the working branch stays local. From now on the name guard runs with `R2Y_REAL_NAMES` before every push, and every brief says the fake pair.
+
+## Release 1 in PR — 2026-12-23
+- PR 38 opened with a single clean commit (the first push had fake test keys that trip gitleaks; replaced with the developer's yes). Release 2 starts on `feature/FEAT-2026-026-pagina-invito`, stacked on it until the merge.
+
+## Gate C, release 1 (email service) — 2026-12-23
+- The developer approved ("Sì, metti online") after being told about R28. PR 38 squash 5047fa1, deploy dpl_3vd5eZ2h9theeTvszmB5i3LHCCX8, migration `20261222200000` applied, main CI ran only the plan. Checks: `/accesso` 200, protected pages 307, fake link 404, no runtime errors; grants in production as designed (`secret_box` selectable by nobody, `service_role` only `id` and `wedding_id`), no row yet.
+- Left to the developer: create the mailbox and the app password, "Mandami una prova", switch on. First real send from Vercel on port 465.
+
+## F3, release 2, in progress — 2026-12-23
+- T0 golden (149 checks), T1 group division, T3 domain, T6 engine with Ceralacca and Nero e oro done. Weekday kept in the date as in the prototype; "Ci saremo" is not drawn (cannot be tapped); names scale on the visible frame approved.
+- Release 2 built (T0-T13). Security round 1: 0 blocking, 3 should, 4 notes. Code round 1: 1 blocking (read on a half-saved file, already fixed in d79aead), 3 should, 6 notes. QA: 1 high, 1 medium, 1 low.
+- Coordinator decisions: a personal link always follows its person (privacy; replaces PO-2's "the link stays with the invitation"); the couple's explicit names order wins everywhere; phrases with a missing date, time or place can be saved, only sending is blocked (BR5); names first on every card; "Rivedi l'invito" plays again; Fioritura and Fedi calmer than the prototype because the originals reached 6 and 10 flashes per second (shown to the developer on video).
+
+## Release 2 ready — 2026-12-23
+- Security round 2: SEC2-1…7 closed; SEC2-8 fixed (a link "stops" only when it opens nobody); SEC2-9 documented (removing a person does not close the link for the others, "Nuovo link" does).
+- "Rispondi" appears as soon as the invitation can be read (5.4-7.3 s) while the animation goes on.
+- Tests: pgTAP 5544, integration and acceptance 2278, invitation e2e 46/46; two e2e waited for the undo in the wrong way (test side), fixed and repeated 18/18.
+- The agents stopped on the weekly usage limit near the end; the coordinator finished SEC2-8, docs and the e2e fix.

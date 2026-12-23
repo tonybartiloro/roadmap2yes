@@ -12,7 +12,7 @@ Dalla barra in basso (su tablet e PC, a sinistra), sette voci:
 - **Percorso**: la lista delle tappe del matrimonio, raggruppate per urgenza, con le scadenze calcolate sulla data di riferimento.
 - **Scelte**: le decisioni da prendere (per ora la data e la location), con le opzioni, il confronto e lo storico.
 - **Budget**: il totale, le categorie, le voci e i pagamenti.
-- **Invitati**: le persone che invitate, con gruppi, lato e conteggi. Vedi [Invitati](invitati.md).
+- **Invitati**: le persone che invitate, con gruppi, lato e conteggi, i link per rispondere e gli inviti animati. Vedi [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md) e [Inviti](inviti.md).
 - **Regali**: la lista dei regali e delle quote che desiderate, quelli che arrivano (anche le buste), cosa è promesso e chi dovete ancora ringraziare. Vedi [Lista nozze](lista-nozze.md).
 - **Opzioni** (l'icona a ingranaggio): in cima la **Guida**, cioè queste stesse pagine, lette dentro l'app; poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
 
@@ -26,7 +26,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della sala, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Fornitori, il video dell'invito da mandare in chat e le email agli invitati, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 
@@ -39,6 +39,7 @@ Fornitori, RSVP e link personali per gli invitati, la disposizione visiva della 
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni" |
+| 2026-12-23 | FEAT-2026-026 | Invitati rimanda a Inviti; "Cosa ancora non c'è" non cita più RSVP, link personali e sala, che ci sono già |
 | 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione |
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
 | 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è" |

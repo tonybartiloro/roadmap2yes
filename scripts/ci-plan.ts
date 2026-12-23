@@ -24,8 +24,9 @@ export type CheckRun = {
 };
 
 export const FULL_LABEL = "e2e-full";
-/** Must equal the matrix of the `e2e-full` job (a test compares them). */
+/** Must equal the matrices of the `e2e-full` and `e2e-mobile` jobs (a test compares them). */
 export const FULL_SHARDS = 2;
+export const MOBILE_SHARDS = 2;
 export const EVERYTHING: Omit<Plan, "why"> = { checks: true, heavy: true, full: true };
 
 /** `docs/functional` is NOT here: those pages are the Guide inside the app. */
@@ -72,7 +73,7 @@ export function planMain(input: {
   const { files, sameFiles, runs } = input;
   const documents = onlyDocuments(files);
   const checks = !(sameFiles && passed(runs, "checks ("));
-  const heavy = !documents && !(sameFiles && passed(runs, "db (") && passed(runs, "e2e-mobile ("));
+  const heavy = !documents && !(sameFiles && passed(runs, "db (") && passed(runs, "e2e-mobile (", MOBILE_SHARDS));
   const full = !documents && !(sameFiles && passed(runs, "e2e-full (", FULL_SHARDS));
   const why = documents
     ? "only documents changed"

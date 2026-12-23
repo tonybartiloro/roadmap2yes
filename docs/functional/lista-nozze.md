@@ -130,7 +130,7 @@ Quando lo riaccendete, la lista compare alla prossima apertura della pagina dell
 - **Quota**: nome e **Partecipo alla quota**. Non vedono quanti partecipano, l'obiettivo né il totale raccolto.
 - Non vedono mai: note, ricevuti, "Da chi", chi ha promesso un regalo, obiettivi, raccolto, importi dei ricevuti, nomi o numero degli altri invitati, voci eliminate.
 - Un regalo promesso da voi, prenotato da un altro invitato o già ricevuto appare allo stesso modo: **Già preso**. Non si può capire quale dei tre sia.
-- Ogni gruppo può prenotare al massimo 5 regali. Le quote non contano nel limite.
+- Ogni gruppo può prenotare al massimo 5 regali. Le quote non contano nel limite. In un gruppo diviso in "Scegli tu" il limite e i regali prenotati seguono l'invito: vedi [Inviti](inviti.md).
 
 ### Come la vede un invitato
 
@@ -141,7 +141,7 @@ Sotto l'interruttore c'è **Guarda come la vede un invitato**. Apre la stessa se
 Quando un invitato sceglie un regalo, la voce diventa **Prenotato da {nome}**, in testo e con un'icona, distinto da **Promesso** e **Ricevuto**. L'ordine di priorità è: Ricevuto, Prenotato, Promesso, Da regalare.
 
 - Un regalo ricevuto e prenotato resta **Ricevuto**, con sotto "Prenotato da {nome}".
-- Con il permesso su **Invitati** vedete il nome del gruppo o della persona. Senza, c'è scritto "un invitato".
+- Con il permesso su **Invitati** vedete il nome del gruppo o della persona. Per un invito di un gruppo diviso in "Scegli tu" vedete i nomi delle persone di quell'invito. Senza il permesso, c'è scritto "un invitato".
 - Se quel gruppo o quella persona non ha più un link che funziona, la riga dice "Prenotato da {nome} · non più tra i link attivi". Il regalo resta preso finché non lo togliete.
 - Le scelte degli invitati compaiono quando ricaricate la pagina: non c'è tempo reale.
 
@@ -193,6 +193,7 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | Data | Feature | Modifica |
 |---|---|---|
 | 2026-12-08 | FEAT-2026-009 | Prima stesura: nuova pagina Lista nozze, con voci (Regalo e Quota), stati, regali ricevuti, ringraziamenti, riepilogo ed eliminazione con Annulla |
+| 2026-12-23 | FEAT-2026-026 | Regali prenotati e limite di 5 per invito nei gruppi in "Scegli tu"; "Prenotato da" mostra i nomi dell'invito |
 | 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
 | 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |
 | 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |

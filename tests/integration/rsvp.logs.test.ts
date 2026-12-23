@@ -12,6 +12,7 @@ import {
   RSVP_SECRET,
   type TestLink,
 } from "../acceptance/support/rsvp";
+import { sql } from "../acceptance/support/sql";
 import { serviceClient, stackEnv } from "../support/supabase";
 
 /**
@@ -243,7 +244,11 @@ vi.mock("@/lib/supabase/server", () => ({
     const leak = coupleSession.failWith;
     const failure = { code: "XX000", message: leak, details: leak, hint: leak };
     return {
-      auth: { getClaims: async () => ({ data: { claims: { sub: "00000000-0000-4000-8000-000000000001" } } }) },
+      auth: {
+        getClaims: async () => ({
+          data: { claims: { sub: "00000000-0000-4000-8000-000000000001" } },
+        }),
+      },
       rpc: () => Promise.resolve({ data: null, error: failure }),
       from: () => {
         throw new Error(leak);
@@ -308,28 +313,34 @@ describe("the couple's actions: no dietary note in logs, results, audit or Novit
   });
 
   it.each([
-    ["setResponseAction", { guestId: "x", status: "yes", diet: [], dietNote: CANARY, expected: null }],
+    [
+      "setResponseAction",
+      { guestId: "x", status: "yes", diet: [], dietNote: CANARY, expected: null },
+    ],
     ["markPresenceAction", { ids: ["x"], status: "yes" }],
     ["restoreResponsesAction", { items: [{ id: "x", token: null, previous: null }] }],
     ["setDeadlineAction", { until: "2999-01-01", expectedVersion: 0 }],
     ["dismissDateNoticeAction", { chosenAt: "2027-01-01T00:00:00Z" }],
-  ] as const)("%s: when the database fails with the note in its text, the result holds closed codes only", async (name, raw) => {
-    const actions = (await import("@/features/rsvp/actions")) as unknown as Record<
-      string,
-      (input: unknown) => Promise<unknown>
-    >;
-    // a valid shape (a real uuid), so the failure happens at the database and not in the zod check
-    const uuid = randomUUID();
-    const input = JSON.parse(JSON.stringify(raw).replaceAll('"x"', `"${uuid}"`)) as unknown;
-    coupleSession.failWith = `LEAK-MARKER note=${CANARY} id=${uuid} status=yes diet=vegan`;
-    const result = await actions[name]!(input);
-    const sent = JSON.stringify(result);
-    for (const secret of [CANARY, uuid, "LEAK", "XX000", "vegan"]) {
-      expect(sent, secret).not.toContain(secret);
-    }
-    expect(result).toMatchObject({ ok: false });
-    silent([uuid, "LEAK-MARKER"]);
-  });
+  ] as const)(
+    "%s: when the database fails with the note in its text, the result holds closed codes only",
+    async (name, raw) => {
+      const actions = (await import("@/features/rsvp/actions")) as unknown as Record<
+        string,
+        (input: unknown) => Promise<unknown>
+      >;
+      // a valid shape (a real uuid), so the failure happens at the database and not in the zod check
+      const uuid = randomUUID();
+      const input = JSON.parse(JSON.stringify(raw).replaceAll('"x"', `"${uuid}"`)) as unknown;
+      coupleSession.failWith = `LEAK-MARKER note=${CANARY} id=${uuid} status=yes diet=vegan`;
+      const result = await actions[name]!(input);
+      const sent = JSON.stringify(result);
+      for (const secret of [CANARY, uuid, "LEAK", "XX000", "vegan"]) {
+        expect(sent, secret).not.toContain(secret);
+      }
+      expect(result).toMatchObject({ ok: false });
+      silent([uuid, "LEAK-MARKER"]);
+    },
+  );
 
   it("the audit rows hold no status, preference or note; the deadline is audited (not a personal datum)", async () => {
     const actions = await import("@/features/rsvp/actions");
@@ -341,7 +352,9 @@ describe("the couple's actions: no dietary note in logs, results, audit or Novit
       expected: null,
     });
     const until = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
-    expect(await actions.setDeadlineAction({ until, expectedVersion: 0 })).toMatchObject({ ok: true });
+    expect(await actions.setDeadlineAction({ until, expectedVersion: 0 })).toMatchObject({
+      ok: true,
+    });
     const audit = await serviceClient()
       .from("audit_log")
       .select("table_name,op,old_data,new_data")
@@ -353,5 +366,166 @@ describe("the couple's actions: no dietary note in logs, results, audit or Novit
     const responses = JSON.stringify(audit.data!.filter((r) => r.table_name === "rsvp_responses"));
     expect(responses).not.toMatch(/"(status|diet|diet_note)"/);
     expect(JSON.stringify(audit.data)).not.toContain(CANARY);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// FEAT-2026-026 T13 (QA-9, BR12): the invitation and the divided groups. Names, addresses, tokens and the couple's
+// own phrase never reach the console, the audit, the results of the actions or what the browser is told on failure.
+// ---------------------------------------------------------------------------------------------
+describe("invitation and divided groups: no name, address or token in logs, results or audit (QA-9, BR12)", () => {
+  const NAMES = ["Anna", "Luca", "Marta"];
+  const MAILS = ["anna@example.test", "luca@example.test", "marta@example.test"];
+  const PHRASE = "frase-privata-QA-7714";
+  let w: Awaited<ReturnType<typeof newWedding>>;
+  let ids: string[];
+  let group: string;
+  let splitId: string;
+  let linkId: string;
+  let token: string;
+  let hash: string;
+
+  const silent = (extra: readonly string[] = []) => {
+    const out = logged();
+    for (const s of [...NAMES, ...MAILS, PHRASE, token, hash, ...extra])
+      expect(out, s).not.toContain(s);
+  };
+
+  beforeAll(async () => {
+    const env = stackEnv();
+    process.env["NEXT_PUBLIC_SUPABASE_URL"] = env.url;
+    process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] = env.publishableKey;
+    process.env["SUPABASE_SECRET_KEY"] = env.secretKey;
+    w = await newWedding();
+    sql(
+      `update public.wedding_partners set first_name = 'Jolanda' where wedding_id = '${w.weddingId}' and slot = 'A'`,
+    );
+    group = await newGroup(w, "Gruppo Riservato");
+    ids = [];
+    for (const [i, name] of NAMES.entries()) {
+      const id = await newPerson(w, name, group);
+      sql(`update public.guests set email = '${MAILS[i]}' where id = '${id}'`);
+      ids.push(id);
+    }
+    coupleSession.client = w.founderClient;
+    mode.real = serviceClient();
+  }, 60_000);
+  beforeEach(() => {
+    for (const spy of spies) spy.mockClear();
+    coupleSession.failWith = "";
+    mode.kind = "real";
+  });
+  afterEach(() => {
+    coupleSession.failWith = "";
+  });
+
+  it("divide, order, create the link, send and undo with the real database: the console stays silent and the results hold no name", async () => {
+    const actions = await import("@/features/rsvp/actions");
+    const split = await actions.setSplitAction({
+      groupId: group,
+      version: 1,
+      mode: "custom",
+      splits: [{ id: null, originGuestId: null, guestIds: [ids[0], ids[1]] }],
+    });
+    expect(split).toMatchObject({ ok: true });
+    splitId = (split as unknown as { data: { splits: { id: string }[] } }).data.splits[0]!.id;
+    const order = await actions.setNameOrderAction({
+      expected: [ids[0], ids[1]],
+      order: [ids[1], ids[0]],
+    });
+    expect(order).toMatchObject({ ok: true });
+    expect(await actions.createLinksAction({ targets: [{ splitId }] })).toMatchObject({ ok: true });
+    linkId = sql(
+      `select id from public.rsvp_links where split_id = '${splitId}' or guest_id in (select origin_guest_id from public.rsvp_splits where id = '${splitId}')`,
+    ).split("\n")[0]!;
+    token = deriveRsvpToken(RSVP_SECRET, linkId);
+    hash = hashRsvpToken(token);
+    const marked = await actions.markSharedAction({ linkId, invite: true });
+    expect(marked).toMatchObject({ ok: true });
+    const previous = (marked as unknown as { data: { previous: unknown } }).data.previous;
+    const results = JSON.stringify([split, order, marked]);
+    for (const s of [...MAILS, token, hash, PHRASE]) expect(results, s).not.toContain(s);
+    expect(await actions.unmarkSharedAction({ linkId, previous })).toMatchObject({ ok: true });
+    expect(await actions.markSharedAction({ linkId, invite: true })).toMatchObject({ ok: true });
+    silent();
+  });
+
+  it("the public page of the invitation: loaded for real, nothing logged", async () => {
+    const page = await rsvpLoadPage({ token, ip: ip, now: new Date("2027-01-10T10:00:00Z") });
+    expect(page.state).toBe("ok");
+    expect((page as { page: { couple: unknown[] } }).page.couple[0]).toBe("Jolanda");
+    silent();
+  });
+
+  it.each([
+    ["setSplitAction", () => ({ groupId: group, version: 1, mode: "custom", splits: null })],
+    ["setNameOrderAction", () => ({ expected: [ids[0], ids[1]], order: [ids[1], ids[0]] })],
+    ["createLinksAction", () => ({ targets: [{ splitId }] })],
+    ["markSharedAction", () => ({ linkId, invite: true })],
+    [
+      "unmarkSharedAction",
+      () => ({ linkId, previous: { shared_at: null, shared_by: null, people: [] } }),
+    ],
+    ["rotateLinkAction", () => ({ linkId })],
+    ["revokeLinkAction", () => ({ linkId })],
+  ] as const)(
+    "%s: when the database fails with names, addresses and the token in its text, the result holds closed codes only",
+    async (name, input) => {
+      const actions = (await import("@/features/rsvp/actions")) as unknown as Record<
+        string,
+        (i: unknown) => Promise<unknown>
+      >;
+      coupleSession.failWith = `LEAK-MARKER ${NAMES.join(" ")} ${MAILS.join(" ")} token=${token} hash=${hash} phrase=${PHRASE}`;
+      const result = await actions[name]!(input());
+      const sent = JSON.stringify(result);
+      for (const s of [...NAMES, ...MAILS, token, hash, PHRASE, "LEAK", "XX000"])
+        expect(sent, s).not.toContain(s);
+      expect(result).toMatchObject({ ok: false });
+      silent(["LEAK-MARKER"]);
+    },
+  );
+
+  it("the audit of the new tables and of the link holds ids and dates only: no name, no address, no text, no token hash", async () => {
+    const saved = await w.founderClient.rpc("invite_text_save", {
+      p_event: "wedding",
+      p_field: "phrase",
+      p_expected_version: 0,
+      p_value: PHRASE,
+    });
+    expect(saved.error).toBeNull();
+    const settings = await w.founderClient.rpc("invite_settings_save", {
+      p_expected_version: 0,
+      p_fields: { wedding_style: "fedi", ceremony_time: "16:30" },
+    });
+    expect(settings.error).toBeNull();
+    const audit = await serviceClient()
+      .from("audit_log")
+      .select("table_name,op,old_data,new_data")
+      .eq("wedding_id", w.weddingId)
+      .in("table_name", [
+        "rsvp_splits",
+        "rsvp_split_people",
+        "rsvp_name_order",
+        "invite_settings",
+        "invite_texts",
+        "rsvp_links",
+      ]);
+    expect(audit.error).toBeNull();
+    const tables = new Set((audit.data ?? []).map((r) => r.table_name));
+    // the four tables that are audited at all (the people of an invitation and the name order are not)
+    for (const t of ["rsvp_splits", "invite_settings", "invite_texts", "rsvp_links"]) {
+      expect(tables.has(t), `audit of ${t}`).toBe(true);
+    }
+    const text = JSON.stringify(audit.data);
+    for (const s of [...NAMES, ...MAILS, PHRASE, token, hash, hash.slice(2)])
+      expect(text, s).not.toContain(s);
+    expect(
+      JSON.stringify((audit.data ?? []).filter((r) => r.table_name === "invite_texts")),
+    ).not.toContain('"value"');
+    // and Novità/the log of notifications are not written by these tables
+    const feed = sql(
+      `select count(*) from public.audit_log where wedding_id = '${w.weddingId}' and (old_data::text ~ 'Anna|Luca|Marta|example.test' or new_data::text ~ 'Anna|Luca|Marta|example.test') and table_name in ('rsvp_splits','rsvp_split_people','rsvp_name_order','invite_settings','invite_texts')`,
+    );
+    expect(feed).toBe("0");
   });
 });

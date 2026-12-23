@@ -20,6 +20,7 @@ import path from "node:path";
  *                                 the one chosen in the app (FEAT-2026-026, ADR-0010). Its Gmail and Resend are diverted
  *                                 to a local stub that hands good mail to the Mailpit (`e2e/support/mail-divert*`): no
  *                                 production code knows about it, and it only works with E2E_CLOCK=1, never on Vercel.
+ *   e2e/inviti.old-schema.spec.ts -> `old-schema` only: the main server on a database reset to before M1 (FEAT-2026-026).
  *
  * CI runs `--project=mobile` on every PR (job `e2e-mobile`) and all projects in `e2e-full`.
  * The app must be built first (`npm run build`) with the local Supabase env (`npm run db:env`).
@@ -48,6 +49,7 @@ const SPECIAL = {
   degraded: /degraded\.spec\.ts$/,
   emailOff: /email-off\.spec\.ts$/,
   emailApp: /email-app\.spec\.ts$/,
+  oldSchema: /inviti\.old-schema\.spec\.ts$/,
 };
 const standardIgnore = Object.values(SPECIAL);
 
@@ -163,6 +165,18 @@ export default defineConfig({
         ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
         baseURL: url(PORT_EMAIL_OFF),
+      },
+    },
+    {
+      // The NEW code on the database of BEFORE the invitations: run only by the CI step that resets the database to
+      // `20261222200000` (FEAT-2026-026 T13). On the current schema it fails, on purpose.
+      name: "old-schema",
+      testMatch: SPECIAL.oldSchema,
+      fullyParallel: false,
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 360, height: 740 },
+        baseURL: url(PORT_MAIN),
       },
     },
     {

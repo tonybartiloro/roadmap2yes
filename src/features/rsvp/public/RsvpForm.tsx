@@ -11,6 +11,7 @@ import {
 import type { FormEvent, ReactNode, Ref } from "react";
 import { GiftClosedContext, useReportUnavailable } from "./UnavailableBoundary";
 import { ChevronDown } from "lucide-react";
+import { useReportAnswered } from "@/features/invites/public/answered";
 import { Button } from "@/components/ui/button";
 import { useHydrating } from "@/lib/hooks/use-early-input";
 import { LinkUnavailable } from "./LinkUnavailable";
@@ -52,7 +53,10 @@ export function RsvpForm({
   people: initialPeople,
   topLink,
   after,
+  partyLine = null,
 }: {
+  /** BR7: the party's time and place for the people invited to the party only. */
+  partyLine?: string | null;
   /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section before the footer. */
   topLink?: ReactNode;
   after?: ReactNode;
@@ -64,6 +68,7 @@ export function RsvpForm({
   deadlineOn?: string | null;
   people: Person[];
 }) {
+  const reportAnswered = useReportAnswered();
   const [serverState, formAction] = useActionState(action, IDLE);
   const [live, setLive] = useState<RsvpFormState | null>(null);
   const [pending, setPending] = useState(false);
@@ -128,6 +133,7 @@ export function RsvpForm({
     try {
       const next = await action(state, data);
       if (next.status === "saved") {
+        reportAnswered();
         setSaved({ people: next.people, changed: next.changed });
         setSaves((n) => n + 1);
       }
@@ -148,6 +154,7 @@ export function RsvpForm({
       initial={sentValues ?? valuesFromPeople(people)}
       enhanced={enhanced}
       coupleLabel={label}
+      partyLine={partyLine}
       errorKind={errorKind}
       pending={pending}
       formAction={formAction}
@@ -209,12 +216,14 @@ function PeopleForm({
   initial,
   enhanced,
   coupleLabel,
+  partyLine,
   errorKind,
   pending,
   formAction,
   onSubmit,
   errorRef,
 }: {
+  partyLine: string | null;
   people: readonly Person[];
   initial: FormValues;
   enhanced: boolean;
@@ -281,6 +290,7 @@ function PeopleForm({
           value={values[person.id] ?? { status: null, diet: [], note: "" }}
           enhanced={enhanced}
           coupleLabel={coupleLabel}
+          partyLine={partyLine}
           linkHasParty={people.some((p) => p.party_only === true)}
           describedBy={errorKind === "none" ? ERROR_ID : undefined}
           onChange={(next) => setValues((current) => ({ ...current, [person.id]: next }))}

@@ -109,7 +109,10 @@ for (const width of [360, 320]) {
     await expect(frame.locator("b")).toHaveCount(0);
     await expect(frame.locator("[href]")).toHaveCount(0); // AC4: no link goes anywhere
     await expect(frame.locator("script")).toHaveCount(0);
-    await expect(page.locator('iframe[title^="Anteprima"]')).toHaveAttribute("sandbox", "allow-same-origin");
+    await expect(page.locator('iframe[title^="Anteprima"]')).toHaveAttribute(
+      "sandbox",
+      "allow-same-origin",
+    );
     expect(await sideways(page), "the preview, page").toBeLessThanOrEqual(0);
     expect(
       await frame.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -190,7 +193,9 @@ for (const width of [360, 320]) {
     await expect(textbox(page, "Oggetto")).toHaveValue(theirs);
     await expect(page.getByText(CONFLICT_COPY.draftSummary)).toBeVisible();
     await expect(page.getByText(CONFLICT_COPY.draftSummary)).toBeFocused();
-    await expect(page.locator("details[open]").getByLabel(CONFLICT_COPY.draftAria("subject"))).toBeVisible();
+    await expect(
+      page.locator("details[open]").getByLabel(CONFLICT_COPY.draftAria("subject")),
+    ).toBeVisible();
     expect(await page.getByLabel(CONFLICT_COPY.draftAria("subject")).inputValue()).toBe(mine);
     expect((await savedInvite(w.weddingId))?.subject).toBe(theirs);
 
@@ -199,7 +204,11 @@ for (const width of [360, 320]) {
     await expect(toast(page, RESTORE_COPY.done)).toBeVisible();
     await expect(textbox(page, "Oggetto")).toHaveValue(DEFAULT_TEXTS.invite.subject!);
     await expect(restoreButton(page)).toHaveCount(0);
-    expect(await savedInvite(w.weddingId)).toMatchObject({ subject: null, greeting: null, body: null });
+    expect(await savedInvite(w.weddingId)).toMatchObject({
+      subject: null,
+      greeting: null,
+      body: null,
+    });
     await toast(page, RESTORE_COPY.done).getByRole("button", { name: RESTORE_COPY.undo }).click();
     await expect(toast(page, RESTORE_COPY.undone)).toBeVisible();
     await expect(textbox(page, "Oggetto")).toHaveValue(theirs); // the saved texts, not my draft
@@ -235,7 +244,10 @@ test("errors sit under their fields, the first wrong one takes the focus, nothin
   await expect(textbox(page, "Testo")).toHaveAccessibleDescription(/indirizzi web/);
   // the message sits right under its field (before the next field), not only in the summary
   const under = await textbox(page, "Oggetto").evaluate((el) => {
-    const id = el.getAttribute("aria-describedby")!.split(" ").find((x) => x.endsWith("-error"))!;
+    const id = el
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .find((x) => x.endsWith("-error"))!;
     const msg = document.getElementById(id)!.getBoundingClientRect();
     const field = el.getBoundingClientRect();
     return msg.top >= field.bottom - 1 && msg.top - field.bottom < 120;
@@ -248,7 +260,10 @@ test("errors sit under their fields, the first wrong one takes the focus, nothin
   await expect(textbox(page, "Oggetto")).not.toHaveAttribute("aria-invalid", "true");
   await saveButton(page).click();
   await expect(toast(page, FORM_COPY.savedToast)).toBeVisible();
-  expect(await savedInvite(w.weddingId)).toMatchObject({ subject: "{nome}, ci siamo", body: "Scrivi su di noi" });
+  expect(await savedInvite(w.weddingId)).toMatchObject({
+    subject: "{nome}, ci siamo",
+    body: "Scrivi su di noi",
+  });
 });
 
 test("an emptied field says it will use the default, is saved as the default and shown again (AC8)", async ({
@@ -263,7 +278,10 @@ test("an emptied field says it will use the default, is saved as the default and
   await saveButton(page).click();
   await expect(toast(page, FORM_COPY.savedToast)).toBeVisible();
   await expect(textbox(page, "Saluto")).toHaveValue(DEFAULT_TEXTS.invite.greeting);
-  expect(await savedInvite(w.weddingId)).toMatchObject({ subject: "Un oggetto mio", greeting: null });
+  expect(await savedInvite(w.weddingId)).toMatchObject({
+    subject: "Un oggetto mio",
+    greeting: null,
+  });
 });
 
 test("keyboard only: Tab reaches Salva and Torna al testo predefinito, Enter works them (AC15)", async ({
@@ -297,7 +315,9 @@ test("an expired session keeps the draft: save and preview say so, and saving wo
 
   await page.context().clearCookies(); // the session is gone
   await saveButton(page).click();
-  await expect(page.getByRole("alert").filter({ hasText: ERROR_COPY.session.slice(0, 22) })).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: ERROR_COPY.session.slice(0, 22) }),
+  ).toBeVisible();
   await expect(textbox(page, "Oggetto")).toHaveValue(mine);
   expect(new URL(page.url()).pathname).toBe("/altro/testi-email/riepilogo");
   expect(
@@ -362,7 +382,9 @@ test("text typed before the page is ready is kept: counter, unsaved notice, prev
   await expect(page.getByText(FORM_COPY.unsavedChanges)).toBeVisible();
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
   await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
-  await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toHaveText("Scritto presto, Anna!");
+  await expect(page.frameLocator('iframe[title^="Anteprima"]').locator("h1")).toHaveText(
+    "Scritto presto, Anna!",
+  );
   await page.getByRole("tab", { name: FORM_COPY.tabText }).click();
   await expect(textbox(page, "Oggetto")).toHaveValue(typed); // the tab change keeps it
   await saveButton(page).click();
@@ -370,16 +392,23 @@ test("text typed before the page is ready is kept: counter, unsaved notice, prev
   expect((await savedInvite(w.weddingId))?.subject).toBe(typed);
 });
 
-test("Mandami una prova: the unsaved draft arrives at the signed-in address only, marked as a test (FEAT-2026-023)", async ({ page }) => {
+test("Mandami una prova: the unsaved draft arrives at the signed-in address only, marked as a test (FEAT-2026-023)", async ({
+  page,
+}) => {
   const w = await seedWedding({ templateTasks: false });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro/testi-email/invito");
   await textbox(page, "Oggetto").fill("Vieni con noi, {nome}?");
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
+  // when the preview arrives its subject line pushes this button down by 36 px: a tap across that moment is lost
+  await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
   await page.getByRole("button", { name: PREVIEW_COPY.sendTest }).click();
-  await expect(page.getByTestId("send-test-outcome")).toContainText(`Prova inviata a ${w.wedding.founder.email}.`, {
-    timeout: 15_000, // a real SMTP send
-  });
+  await expect(page.getByTestId("send-test-outcome")).toContainText(
+    `Prova inviata a ${w.wedding.founder.email}.`,
+    {
+      timeout: 15_000, // a real SMTP send
+    },
+  );
   const mail = await waitForMessage(w.wedding.founder.email);
   expect(mail.Subject).toBe("[Prova] Vieni con noi, Anna?");
   expect(mail.HTML).not.toMatch(/\shref=/i);

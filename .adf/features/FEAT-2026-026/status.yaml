@@ -4,11 +4,11 @@ title: "Inviti digitali animati"
 type: feature
 size: L
 phase: F3
-branch: feature/FEAT-2026-026-servizio-email
+branch: feature/FEAT-2026-026-inviti-pagina
 ticket: ""
 roadmap: R-19
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 gates:
   a_requirements: "approved 2026-12-22 by tonybartiloro"
   b_plan: "approved 2026-12-22 by tonybartiloro"
@@ -17,7 +17,7 @@ environments:
   staging: pending           # pending | deployed <date> | not-applicable
   production: pending
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/38"
   brief: ""
   plan: ""
   docs_functional: ""

@@ -817,6 +817,38 @@ describe("R-15 guests' choices on the couple's list", () => {
     );
   });
 
+  it("AC17/BR15: an invitation's choice shows its names, and Annulla puts it back on the invitation", async () => {
+    const user = userEvent.setup();
+    const SPLIT = "40000000-0000-4000-8000-000000000001";
+    const a = item({ name: "Frullatore" });
+    const r = {
+      ...choice(a.id, { groupId: null, label: "Marta, Luca e Sofia" }),
+      splitId: SPLIT,
+    };
+    actions.removeReservationAction.mockResolvedValue({
+      ok: true,
+      data: { itemId: a.id, kind: "item", groupId: null, guestId: null, splitId: SPLIT },
+    });
+    actions.restoreReservationAction.mockResolvedValue({ ok: true, data: { reservationId: "x" } });
+    renderPanel({ items: [a], reservations: [r] });
+    // the names of the invitation, never the name of the group
+    expect(screen.getByTestId("item-row")).toHaveTextContent("Prenotato da Marta, Luca e Sofia");
+    await user.click(screen.getByRole("button", { name: "Altre azioni: Frullatore" }));
+    await user.click(screen.getByRole("button", { name: "Togli prenotazione: Frullatore" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Togli prenotazione" }));
+    await waitFor(() => expect(toastOptions("Prenotazione tolta.")).toBeDefined());
+    toastOptions("Prenotazione tolta.")?.action?.onClick();
+    await waitFor(() =>
+      expect(actions.restoreReservationAction).toHaveBeenCalledWith({
+        itemId: a.id,
+        groupId: null,
+        guestId: null,
+        splitId: SPLIT,
+      }),
+    );
+  });
+
   it("AC9: Annulla in the confirmation gives the focus back to 'Altre azioni'", async () => {
     const user = userEvent.setup();
     const a = item({ name: "Frullatore" });

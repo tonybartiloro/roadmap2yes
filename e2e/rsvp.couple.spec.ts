@@ -13,7 +13,7 @@
  *          "Annulla" restores; "In attesa" removes and the undo recreates
  *  - AC9   the deadline "today": "stasera alle 23:59" for BOTH partners (card and link sheet),
  *          refused past date, `deadline_changed` for the partner who saw the old one, removal
- *  - AC13  the queue with closed answers (D9) and the message with "Rispondi entro il ..."
+ *  - AC13  the queue with closed answers (D9) and the message with "Risposte entro il ..."
  *  - AC14  the date notice: count, "Ho capito" for both partners, the same date chosen again, reset
  * Not here: the read-only member (cannot exist in e2e), the clock cases (rsvp.time.spec.ts), the public
  * page (rsvp.public.spec.ts) and the old schema (degraded.spec.ts).
@@ -22,6 +22,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { queueTitle, STILL_PREVIEW } from "./support/inviti";
 import {
   addGuest,
   addGuestGroup,
@@ -41,6 +42,7 @@ import {
 } from "./support/seed";
 
 test.describe.configure({ timeout: 120_000 });
+test.use(STILL_PREVIEW);
 
 const DATE = romeDate(200);
 const start = (withDate = false): Promise<SeededWedding> =>
@@ -351,7 +353,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   await jolanda.context.close();
 });
 
-test("the queue with closed answers says so (D9) and the message carries 'Rispondi entro il ...' only while open (AC13, AC10)", async ({
+test("the queue with closed answers says so (D9) and the message carries 'Risposte entro il ...' only while open (AC13, AC10)", async ({
   page,
 }) => {
   const w = await start();
@@ -360,13 +362,21 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispon
   await as(page, w.wedding.founder);
   await openMenu(page, /^Invia i link/);
   const queue = page.getByRole("dialog", { name: "Invia i link" });
-  await expect(queue.getByRole("heading", { level: 3 })).toBeVisible();
+  await expect(queueTitle(queue)).toBeVisible();
   const href = (await queue.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
   const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
-  expect(text).toMatch(/ Rispondi da qui entro (il |l')\d{1,2} [a-z]+, ci vuole un minuto: /);
-  expect(text.match(/Rispondi/g)).toHaveLength(1);
-  expect(text).toMatch(/\/rsvp\/[A-Za-z0-9_-]{43}$/);
-  await expect(queue.getByRole("note")).toHaveCount(0);
+  // the couple's text, then the link on its own line, then the deadline: once, and last (FEAT-2026-026, BR6)
+  expect(text).toMatch(
+    /^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}\nRisposte entro (il |l')\d{1,2} [a-z]+\.$/,
+  );
+  expect(text.match(/ entro /g)).toHaveLength(1);
+  // still open: the only notes are the warnings on what the invitation lacks (here the place), never "closed"
+  await expect(
+    queue.getByRole("note").filter({ hasText: "Il luogo non è ancora scelto" }),
+  ).toBeVisible();
+  await expect(queue.getByRole("note").filter({ hasText: "Le risposte sono chiuse" })).toHaveCount(
+    0,
+  );
   await page.keyboard.press("Escape");
 
   await setDeadlineOf(w, romeDate(-1), first.version); // closed
@@ -380,7 +390,9 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispon
   ).toBeVisible();
   // the queue still works: copy/WhatsApp are there and the message no longer asks to answer by a date
   const closedHref = (await closed.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
-  expect(decodeURIComponent(closedHref)).not.toContain(" entro ");
+  const closedText = decodeURIComponent(closedHref.slice("https://wa.me/?text=".length));
+  expect(closedText).toMatch(/^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
+  expect(closedText).not.toContain(" entro ");
   expect(recipients).toHaveLength(3);
 });
 

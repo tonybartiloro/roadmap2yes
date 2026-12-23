@@ -123,7 +123,7 @@ Il job `plan` (`scripts/ci-plan.ts`) decide che cosa serve, così niente si prov
 | Merge su `main` | Solo ciò che non era verde sulla PR **per gli stessi identici file** (stesso tree di git) |
 | Notte | `e2e-full` con tutti i progetti e la matrice dei temi |
 
-- `e2e-full` è diviso in due metà in parallelo. Fuori dalla notte non ripete il progetto `mobile`, che gira in `e2e-mobile`.
+- `e2e-mobile` ed `e2e-full` sono divisi ciascuno in due metà in parallelo. Fuori dalla notte `e2e-full` non ripete il progetto `mobile`, che gira in `e2e-mobile`.
 - Se cambiano solo documenti (`.adf/`, `docs/technical/`, `docs/adr/`, i `.md` in radice) non girano database e browser. `docs/functional/` non è fra questi: è la Guida dell'app.
 - La ricerca di segreti gira sempre. In caso di dubbio o di errore gira tutto.
 - Se `main` è andato avanti dopo l'ultima corsa della PR, i file non coincidono e su `main` gira tutto.
@@ -251,6 +251,29 @@ Su un telefono lento si può scrivere prima che React prenda il controllo della 
 - **Per rigenerare serve Chromium**: installarlo una volta con `npm run e2e:install`. Chi lavora solo sul codice non deve rigenerare nulla.
 - **Test**: `scripts/icons.test.ts` (IHDR di PNG e ICO, `tileLayout` nel cerchio di sicurezza, `icon.svg` uguale a `buildIconSvg()`, un PNG per tema), `src/components/brand/brand.test.tsx`, `src/app/manifest.test.ts`, `src/components/AppHeader.test.tsx`. E2E in `e2e/brand.spec.ts`. Non c'è un controllo in CI che confronti i file generati: i PNG non sono riproducibili byte per byte tra versioni di Chromium. Le unit test controllano che gli SVG committati siano uguali ai rispettivi generatori e che i PNG abbiano dimensioni e RGBA corretti. Quando cambiano la geometria del logo o l'elenco dei temi, rigenerate a mano con `npm run gen:icons` e committate i file.
 
+## Inviti animati (FEAT-2026-026)
+
+**Comandi** (dettagli del modulo in [Architettura](architettura.md#inviti-animati-feat-2026-026-uscita-2-adr-0012)):
+
+| Comando | Quando | Cosa controlla |
+|---|---|---|
+| `npm run check:invite` | dopo `npm run build`; in CI | motore e una scena ≤ 230 KB gzip; nulla del motore nel primo caricamento di `/rsvp/[token]`, `/invito/[token]`, `/invitati`; nessun carattere dell'invito precaricato |
+| `npm run check:fonts` | dopo la build; in CI | budget dei caratteri: invito ≤ 130 KB latin, temi solo con i pesi dichiarati |
+| `npm run check:flashes [stile…]` | sul proprio computer, serve una GPU | al massimo 2,5 lampeggi al secondo in ogni colore e per due schermi (4:5 e alto) |
+| `npm run invite:sheet [file.png]` | sul proprio computer, serve una GPU | l'ultimo fotogramma dei 24 inviti su un'immagine, con nomi finti, per il giudizio del designer |
+
+In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
+
+**Test.**
+- *Unit*: dominio (`src/domain/invites`: testi con casi condivisi in `tests/fixtures/invite-text-cases.ts`, nomi, `layoutNames`, contrasto sulle 24 combinazioni, stili), funzioni pure di divisione e anteprima (`division.ts`, `invite-send.ts`), scene e qualità, strato dell'invitato (`state.ts`, `player.ts`, `InviteStage`, ripiego), scheda Inviti.
+- *Acceptance*: `rsvp.golden.test.ts` confronta le risposte di `main` (fixture in `tests/fixtures/rsvp-golden`) con quelle di ora per i link non mandati; `rsvp.invitation*.test.ts`, `rsvp-splits.concurrency.test.ts`, `invite-settings.concurrency.test.ts` (due partner insieme, senza tempi fissi), `old-client*.contract.test.ts` (client vecchio su schema nuovo).
+- *pgTAP*: `rsvp_splits`, `invite_settings`, `rsvp_model`, `qa_gifts_security` e `qa_catalog_matrix` (privilegi letti dal catalogo, funzioni negate anche alla chiave segreta, insieme esatto delle chiavi di `rsvp_page`).
+- *E2E*: oggi c'è solo quello dello schema vecchio (sotto). Gli e2e della pagina animata, della divisione e delle scene (tre istanti fissi per stile, senza confronto di pixel, da fare sul desktop) non sono ancora nel repository: **da confermare** con QA prima del Gate C.
+- **Ganci di prova.** `window.r2yInvite` (`freeze`, `stats`) c'è solo se `isTestClockAllowed()`, cioè con `E2E_CLOCK=1` e senza `VERCEL`. Li usano `e2e/inviti.public.mobile.spec.ts`, `inviti.couple.mobile.spec.ts` e `inviti.scene.desktop.spec.ts`, che aspettano `data-invite="ready"`, `data-phase` e l'idratazione, mai un tempo fisso.
+- **Schema vecchio.** `e2e/inviti.old-schema.spec.ts` gira nel solo progetto `old-schema`: la CI porta il database a prima di M1 (`npx supabase db reset --version 20261222200000`) e apre pagina RSVP e Invitati con il codice nuovo. In locale, sullo schema attuale, fallisce alla prima asserzione (la guardia): non si lancia senza aver portato indietro il database.
+- **Guida.** `src/features/guide/guide-docs.test.tsx` controlla che `inviti.md` e le altre pagine abbiano un solo H1, nessun salto di livello e link solo verso pagine della cartella, e che ogni pagina sia nella tabella di `README.md`.
+- **Dati.** Solo nomi finti (gli sposi Jolanda e Tito, invitati Anna, Luca, Marta, Paolo, Sofia, Leo, Nina) e indirizzi `@example.test`.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -284,4 +307,5 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
 | 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
 | 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |
+| 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |

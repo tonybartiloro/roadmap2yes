@@ -19,6 +19,8 @@ export interface GiftReservation {
   readonly kind: ItemKind;
   readonly groupId: string | null;
   readonly guestId: string | null;
+  /** The invitation of a divided group the choice belongs to; then group and guest are null. */
+  readonly splitId?: string | null;
   readonly createdAt: string;
   readonly label: string | null;
   readonly active: boolean | null;

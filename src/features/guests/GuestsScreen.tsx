@@ -27,6 +27,7 @@ import {
   countGuests,
   countPeople,
   filterGuests,
+  guestsBesidesSpouses,
   hasActiveFilters,
   isEmptyList,
   isSpouse,
@@ -39,9 +40,18 @@ import {
 } from "@/domain/guests";
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
 import { GroupModeDialog } from "@/features/rsvp/GroupModeDialog";
+import {
+  divisionOf,
+  modeChangeDetail,
+  modeChangeImpact,
+  type SplitItem,
+} from "@/features/rsvp/division";
+import { SplitGroupSheet } from "@/features/rsvp/SplitGroupSheet";
+import { NameOrderSheet, type OrderedPerson } from "@/features/rsvp/NameOrder";
 import { DietSummary } from "@/features/rsvp/DietSummary";
 import { DateNotice } from "@/features/rsvp/DateNotice";
 import { DeadlineSheet } from "@/features/rsvp/DeadlineSheet";
+import type { InviteSendSource } from "@/features/rsvp/invite-send";
 import { LinkSheet } from "@/features/rsvp/LinkSheet";
 import { MarkPresenceDialog } from "@/features/rsvp/MarkPresenceDialog";
 import { deadlineRowLabel, deadlineRowText, PresenceCard } from "@/features/rsvp/PresenceCard";
@@ -61,6 +71,9 @@ import {
   type RsvpSnapshot,
 } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import type { InvitesData } from "@/features/invites/data";
+import dynamic from "next/dynamic";
+import { inviteCounts } from "@/features/invites/couple/summary";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { FamilySheet } from "./FamilySheet";
@@ -116,6 +129,8 @@ function queueOrder(
   for (const section of buildSections(live, groups, false)) {
     const group = section.id ? byId.get(`group:${section.id}`) : undefined;
     if (group) out.push(group);
+    // the invitations of a group in "Scegli tu", in their order, before the people on their own
+    for (const r of recipients) if (r.kind === "split" && r.groupId === section.id) out.push(r);
     for (const member of section.members) {
       const own = byId.get(`guest:${member.id}`);
       if (own) out.push(own);
@@ -131,8 +146,10 @@ type Sheet_ =
   | { kind: "add" }
   | { kind: "deleted" }
   | { kind: "table"; table: TableView | null; fromRoom?: boolean }
-  | { kind: "link"; recipient: { kind: "group" | "guest"; id: string } }
+  | { kind: "link"; recipient: { kind: Recipient["kind"]; id: string } }
   | { kind: "mode"; groupId: string }
+  | { kind: "split"; groupId: string }
+  | { kind: "names"; recipient: { kind: Recipient["kind"]; id: string } }
   | { kind: "createAll" }
   | { kind: "queue" }
   | { kind: "markPresence" }
@@ -151,6 +168,35 @@ export interface RsvpProps {
 }
 
 /**
+ * The Inviti tab is its own chunk (fonts, preview): the list and the room never download it. While it comes,
+ * the three blocks show as a skeleton (design 2.1, "Caricamento").
+ */
+const TabSkeleton = () => (
+  <div className="flex flex-col gap-4" aria-busy="true" data-testid="invites-skeleton">
+    {[0, 1, 2].map((n) => (
+      <div key={n} className="bg-muted h-24 animate-pulse rounded-md" aria-hidden />
+    ))}
+  </div>
+);
+const InvitesTab = dynamic(
+  () => import("@/features/invites/couple/InvitesTab").then((m) => m.InvitesTab),
+  {
+    loading: TabSkeleton,
+  },
+);
+const InvitesTabError = dynamic(
+  () => import("@/features/invites/couple/InvitesTab").then((m) => m.InvitesTabError),
+  { loading: TabSkeleton },
+);
+
+/** What the Inviti tab needs from the page: the choices (or `"error"`), and the real first names by slot. */
+export interface InvitesProps {
+  state: InvitesData | "error";
+  partnerA: string | null;
+  partnerB: string | null;
+}
+
+/**
  * Persone (design §2.1): header with "Aiuto", summary and "Per lato", search, filters with chips,
  * the list by groups (flat while filtering), multiple selection and "Eliminati di recente".
  * `menuActions` and `emptyExtra` are extension points of the Altro menu and the empty state.
@@ -161,6 +207,7 @@ export function GuestsScreen({
   menuActions = [],
   emptyExtra,
   rsvp,
+  invites,
   canWrite,
   initialVista = "lista",
 }: {
@@ -170,6 +217,8 @@ export function GuestsScreen({
   /** `?vista` as the server saw it, so the first render already shows the right view (REV-39). */
   initialVista?: "lista" | "sala";
   rsvp?: RsvpProps;
+  /** The Inviti tab; absent while the database has no invitation tables (the tab is not shown). */
+  invites?: InvitesProps;
   partners: PartnerNames;
   menuActions?: readonly MenuAction[];
   emptyExtra?: React.ReactNode;
@@ -207,7 +256,7 @@ export function GuestsScreen({
     () => (hasTables ? new Map(liveTables.map((t) => [t.id, tableLabel(t.name)])) : null),
     [hasTables, liveTables],
   );
-  const [tab, setTab] = useState<"people" | "tables">("people");
+  const [tab, setTab] = useState<"people" | "tables" | "invites">("people");
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
   const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
@@ -220,6 +269,18 @@ export function GuestsScreen({
   const model = useMemo(
     () => (rsvp && rsvpNow ? buildRsvpModel(live, groups, rsvp.snapshot, rsvpNow) : null),
     [rsvp, rsvpNow, live, groups],
+  );
+  // Riepilogo of the Inviti tab: one count per invitation; none while the RSVP schema is missing.
+  const openLinks = useMemo(
+    () => new Set(invites && invites.state !== "error" ? invites.state.openLinkIds : []),
+    [invites],
+  );
+  const inviteTotals = useMemo(
+    () =>
+      rsvp && rsvpNow && model
+        ? inviteCounts(model.recipients, rsvp.snapshot, rsvpNow, openLinks)
+        : null,
+    [rsvp, rsvpNow, model, openLinks],
   );
   // R-07: one index per person feeds the Presenze card, the dietary summary and the RSVP filters.
   const rsvpIndex = useMemo(
@@ -264,6 +325,19 @@ export function GuestsScreen({
         recipient.memberIds.map((id) => byId.get(id)).filter((n): n is string => n !== undefined),
     };
   }, [queueOpen, model, live, groups]);
+  // What a send of the invitation needs (AC19); absent while the invitations are not there or did not load.
+  const sendSource = useMemo<InviteSendSource | undefined>(
+    () =>
+      invites && invites.state !== "error"
+        ? {
+            data: invites.state,
+            partnerA: invites.partnerA,
+            partnerB: invites.partnerB,
+            guests: live,
+          }
+        : undefined,
+    [invites, live],
+  );
   const filtering = hasActiveFilters(effective, rsvp !== undefined);
   const total = useMemo(() => countGuests(live), [live]);
   const shownCounts = useMemo(() => countGuests(filtered), [filtered]);
@@ -335,6 +409,15 @@ export function GuestsScreen({
     (group: GroupView) => setSheet({ kind: "mode", groupId: group.id }),
     [],
   );
+  const onNames = useCallback(
+    (recipient: Recipient) =>
+      setSheet({ kind: "names", recipient: { kind: recipient.kind, id: recipient.id } }),
+    [],
+  );
+  const onSplit = useCallback(
+    (group: GroupView) => setSheet({ kind: "split", groupId: group.id }),
+    [],
+  );
 
   async function run<T>(work: () => Promise<T>): Promise<T> {
     setBusy(true);
@@ -345,9 +428,20 @@ export function GuestsScreen({
     }
   }
 
+  // Old schema (no `splits` / `people_order` in `rsvp_status`): no "Scegli tu", "Dividi il gruppo" or
+  // "Sposta i nomi", only the two ways of before.
+  const splitReady = rsvp?.snapshot.splits !== undefined && rsvp.snapshot.peopleOrder !== undefined;
   const rsvpView: RsvpListView | undefined =
     rsvp && model
-      ? { canWrite: rsvp.canWrite, guests: model.guests, groups: model.groups, onSend, onMode }
+      ? {
+          canWrite: rsvp.canWrite,
+          guests: model.guests,
+          groups: model.groups,
+          onSend,
+          onMode,
+          onSplit,
+          ...(splitReady ? { onNames } : {}),
+        }
       : undefined;
 
   const handlers: ListHandlers = {
@@ -457,6 +551,16 @@ export function GuestsScreen({
         text: `Invito: risponde con il gruppo ${groupName}`,
         onOpen: open(group.recipient),
       };
+    } else {
+      // "Scegli tu": the invitation the person is in (the group's name is never in an invitation)
+      const own = group?.invitations.find(
+        (i) => i.recipient.kind === "split" && i.recipient.memberIds.includes(guest.id),
+      );
+      if (own)
+        invite = {
+          text: `Invito: risponde con ${own.recipient.name}`,
+          onOpen: open(own.recipient),
+        };
     }
     return {
       presence: entry.presence,
@@ -467,6 +571,16 @@ export function GuestsScreen({
     };
   }
 
+  const namesTarget = sheet?.kind === "names" ? sheet.recipient : null;
+  const namesRecipient = namesTarget
+    ? model?.recipients.find((r) => r.kind === namesTarget.kind && r.id === namesTarget.id)
+    : undefined;
+  const namesPeople = new Map<string, OrderedPerson>(
+    (namesRecipient ? live.filter((g) => namesRecipient.memberIds.includes(g.id)) : []).map((g) => [
+      g.id,
+      { id: g.id, label: g.firstName },
+    ]),
+  );
   const linkTarget = sheet?.kind === "link" ? sheet.recipient : null;
   const linkRecipient = linkTarget
     ? model?.recipients.find((r) => r.kind === linkTarget.kind && r.id === linkTarget.id)
@@ -487,14 +601,19 @@ export function GuestsScreen({
                 l.revokedAt !== null &&
                 (linkRecipient.kind === "group"
                   ? l.groupId === linkRecipient.id
-                  : l.guestId === linkRecipient.id),
+                  : linkRecipient.kind === "split"
+                    ? l.splitId === linkRecipient.id ||
+                      (linkRecipient.linkGuestId != null && l.guestId === linkRecipient.linkGuestId)
+                    : l.guestId === linkRecipient.id),
             ),
             state,
             expiresOn: snapshot.expiresOn,
             dateChosen: snapshot.expiresOn !== null,
-            firstNames: live
-              .filter((g) => linkRecipient.memberIds.includes(g.id))
-              .map((g) => g.firstName),
+            // in the order of the names of the invitation
+            firstNames: linkRecipient.memberIds.flatMap((id) => {
+              const person = live.find((g) => g.id === id);
+              return person ? [person.firstName] : [];
+            }),
             couple: rsvp.couple,
             resendNames: state.kind === "resend" ? resendNames(state.guestIds, live) : [],
             canWrite: rsvp.canWrite,
@@ -505,6 +624,18 @@ export function GuestsScreen({
           };
         })()
       : null;
+  // "Come rispondono" and "Dividi il gruppo": the numbers of the confirmation come from the same
+  // rule as the database (`modeChangeImpact`), computed on what is on screen.
+  const splitGroup =
+    sheet?.kind === "split" ? groups.find((g) => g.id === sheet.groupId) : undefined;
+  const divisionGroup = modeGroup ?? splitGroup;
+  const divisionPeople = useMemo(() => {
+    if (!divisionGroup || !rsvp) return [];
+    const rank = new Map((rsvp.snapshot.peopleOrder ?? []).map((id, i) => [id, i]));
+    return guestsBesidesSpouses(live)
+      .filter((g) => g.groupId === divisionGroup.id)
+      .toSorted((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+  }, [divisionGroup, rsvp, live]);
   const modeDialog =
     rsvp && modeGroup
       ? {
@@ -512,16 +643,31 @@ export function GuestsScreen({
           groupName: modeGroup.name,
           version: modeGroup.version,
           mode: modeGroup.rsvpMode ?? ("together" as const),
-          people: live.filter((g) => g.groupId === modeGroup.id).length,
-          personalLinks: rsvp.snapshot.links.filter(
-            (l) =>
-              l.revokedAt === null &&
-              l.guestId !== null &&
-              live.some((g) => g.id === l.guestId && g.groupId === modeGroup.id),
-          ).length,
-          groupLink: rsvp.snapshot.links.some(
-            (l) => l.revokedAt === null && l.groupId === modeGroup.id,
+          impactOf: (to: "together" | "separate") =>
+            modeChangeImpact({ groupId: modeGroup.id, to }, live, groups, rsvp.snapshot),
+          onChooseSplit: () => setSheet({ kind: "split", groupId: modeGroup.id }),
+        }
+      : null;
+  const splitSheet =
+    rsvp && splitGroup
+      ? {
+          groupId: splitGroup.id,
+          groupName: splitGroup.name,
+          version: splitGroup.version,
+          people: divisionPeople,
+          division: divisionOf(
+            splitGroup.id,
+            divisionPeople.map((g) => g.id),
+            rsvp.snapshot,
           ),
+          links: rsvp.snapshot.links,
+          impactOf: (splits: SplitItem[]) =>
+            modeChangeDetail(
+              { groupId: splitGroup.id, to: "custom", splits },
+              live,
+              groups,
+              rsvp.snapshot,
+            ),
         }
       : null;
 
@@ -531,8 +677,8 @@ export function GuestsScreen({
   const stale = () => router.refresh();
 
   function changeTab(next: string) {
-    if (next === "people" || next === "tables") {
-      if (next === "tables" && selecting) stopSelecting();
+    if (next === "people" || next === "tables" || (next === "invites" && invites)) {
+      if (next !== "people" && selecting) stopSelecting();
       if (next === "people" && vista === "sala") setVista("lista", "replace");
       setTab(next);
     }
@@ -605,7 +751,15 @@ export function GuestsScreen({
     >
       <div className="flex items-center justify-between gap-2 print:hidden">
         <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <HelpLink route={vista === "sala" ? "/invitati?vista=sala" : "/invitati"} />
+        <HelpLink
+          route={
+            vista === "sala"
+              ? "/invitati?vista=sala"
+              : shownTab === "invites"
+                ? "/invitati?vista=inviti"
+                : "/invitati"
+          }
+        />
       </div>
 
       <Tabs value={shownTab} onValueChange={changeTab}>
@@ -616,6 +770,11 @@ export function GuestsScreen({
           <TabsTrigger value="tables" className="h-11 flex-1 md:flex-none">
             Tavoli
           </TabsTrigger>
+          {invites ? (
+            <TabsTrigger value="invites" className="h-11 flex-1 md:flex-none">
+              Inviti
+            </TabsTrigger>
+          ) : null}
         </TabsList>
         <TabsContent value="people" className="flex flex-col gap-4">
           {isEmptyList(live) ? (
@@ -794,15 +953,32 @@ export function GuestsScreen({
             )}
           </div>
         </TabsContent>
+        {invites ? (
+          <TabsContent value="invites">
+            {invites.state === "error" ? (
+              <InvitesTabError />
+            ) : (
+              <InvitesTab
+                data={invites.state}
+                partnerA={invites.partnerA}
+                partnerB={invites.partnerB}
+                recipients={model?.recipients ?? []}
+                guests={live}
+                counts={inviteTotals}
+                canWrite={canWrite}
+              />
+            )}
+          </TabsContent>
+        ) : null}
       </Tabs>
 
-      {isEmptyList(live) && deletedCount > 0 ? (
+      {shownTab !== "invites" && isEmptyList(live) && deletedCount > 0 ? (
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "deleted" })}>
           Eliminati di recente ({deletedCount})
         </Button>
       ) : null}
 
-      {shownTab === "tables" ? null : selecting ? (
+      {shownTab !== "people" ? null : selecting ? (
         <SelectionBar
           {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
           tables={liveTables}
@@ -992,7 +1168,27 @@ export function GuestsScreen({
         />
       ) : null}
       {linkSheet ? (
-        <LinkSheet key={linkSheet.recipient.id} {...linkSheet} onOpenChange={closeSheet} />
+        <LinkSheet
+          key={linkSheet.recipient.id}
+          {...linkSheet}
+          {...(sendSource ? { invite: sendSource } : {})}
+          {...(splitReady ? { onMoveNames: () => onNames(linkSheet.recipient) } : {})}
+          onOpenChange={closeSheet}
+        />
+      ) : null}
+      {rsvp?.canWrite && splitReady && namesRecipient ? (
+        <NameOrderSheet
+          key={namesRecipient.id}
+          title={namesRecipient.name}
+          ids={namesRecipient.memberIds}
+          people={namesPeople}
+          returnFocusLabels={[
+            `Azioni del gruppo ${groups.find((g) => g.id === namesRecipient.groupId)?.name ?? ""}`,
+            `Invia il link di ${namesRecipient.name}`,
+            "Altro",
+          ]}
+          onOpenChange={closeSheet}
+        />
       ) : null}
       {rsvp && canWriteRsvp && sheet?.kind === "markPresence" ? (
         <MarkPresenceDialog
@@ -1021,12 +1217,21 @@ export function GuestsScreen({
           dateChosen={rsvp.snapshot.expiresOn !== null}
           couple={rsvp.couple}
           firstNamesOf={queue.firstNamesOf}
+          {...(sendSource ? { invite: sendSource } : {})}
           {...(rsvpNow ? { now: rsvpNow } : {})}
           onOpenChange={closeSheet}
         />
       ) : null}
       {modeDialog && modeGroup ? (
-        <GroupModeDialog key={modeGroup.id} {...modeDialog} onOpenChange={closeSheet} />
+        <GroupModeDialog
+          key={modeGroup.id}
+          {...modeDialog}
+          splitReady={splitReady}
+          onOpenChange={closeSheet}
+        />
+      ) : null}
+      {splitSheet && splitGroup ? (
+        <SplitGroupSheet key={splitGroup.id} {...splitSheet} onOpenChange={closeSheet} />
       ) : null}
       {rsvp && createAll && sheet?.kind === "createAll" ? (
         <CreateAllDialog

@@ -18,7 +18,7 @@ import { createLinksAction } from "./actions";
 import { RSVP_STALE_CODES } from "./constants";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { ONLY_SPOUSES, spousesSkippedText } from "./MarkPresenceDialog";
-import type { Recipient } from "./view";
+import { linkTargetOf, type Recipient } from "./view";
 
 const FAILURE = "Non sono riuscito a crearli tutti.";
 
@@ -51,9 +51,7 @@ export function CreateAllDialog({
     let result: Awaited<ReturnType<typeof createLinksAction>>;
     try {
       result = await createLinksAction({
-        targets: recipients.map((r) =>
-          r.kind === "group" ? { groupId: r.id } : { guestId: r.id },
-        ),
+        targets: recipients.map(linkTargetOf),
       });
     } catch {
       setPending(false);

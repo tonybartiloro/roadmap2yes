@@ -2,6 +2,10 @@
 
 La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, divisi in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
 
+## Le schede
+
+Sotto il titolo ci sono tre schede: **Persone**, **Tavoli** e **Inviti**. In **Inviti** scegliete come è fatto l'invito animato e vedete quanti ne avete mandati: vedi [Inviti](inviti.md).
+
 ## Riepilogo
 
 In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 neonati**. Sotto il riepilogo (con **Per lato**) c'è la scheda **Presenze** (vedi la sezione "Presenze e link" più sotto) e, sotto ancora, il **Riepilogo alimentare**.
@@ -42,7 +46,9 @@ Per modificare una persona tocca la sua riga. Il modulo è lo stesso, con **Elim
 2. scegli il lato una volta sola;
 3. aggiungi una riga per persona, con nome, cognome e tipo. Con **Aggiungi un'altra riga** ne metti quante vuoi. Il cognome è proposto a partire dal nome del gruppo.
 
-Un gruppo è solo un'etichetta: non ha un capofamiglia e puoi cambiarne il nome in qualsiasi momento dal suo menu. Dal menu del gruppo puoi anche usare **Aggiungi persona** (il gruppo è già scelto), **Rinomina** ed **Elimina gruppo**.
+Un gruppo è solo un'etichetta: non ha un capofamiglia e puoi cambiarne il nome in qualsiasi momento dal suo menu. Dal menu del gruppo puoi anche usare **Aggiungi persona** (il gruppo è già scelto), **Come rispondono**, **Rinomina** ed **Elimina gruppo**. Il nome del gruppo serve a te: nell'invito non compare mai, ci sono sempre i nomi delle persone.
+
+**Come rispondono** ha tre scelte: **Insieme**, **Ognuno per sé** e **Scegli tu**, che divide il gruppo in più inviti, ognuno con il suo link. Dentro un invito i nomi si ordinano con **Sposta i nomi**. Vedi [Inviti](inviti.md).
 
 In Persone la lista è divisa per gruppo, con un titolo come "Famiglia Rossi · 2 adulti, 1 bambino". Le persone senza gruppo stanno in fondo, sotto "Senza gruppo". Se un gruppo è vuoto, la sezione dice "Nessuno qui: aggiungi persone".
 
@@ -78,7 +84,7 @@ I due sposi sono nella lista come invitati, perché pagano anche loro. Li ricono
 
 Ogni persona mostra la sua risposta: **In attesa**, **Sì** o **No**, in testo e con un'icona. Un gruppo riassume le sue risposte, per esempio "2 sì · 1 in attesa".
 
-Ogni gruppo "insieme" e ogni persona senza gruppo ha una riga per il link, con lo stato (per esempio "Da condividere" o "Condiviso il 12 marzo"). Il pulsante **Invia** apre il foglio con il link. Per creare i link mancanti in una volta sola usa **Altro > Crea link per tutti (N)**. Il funzionamento dei link, gli stati e la scadenza sono in [Conferme di presenza](conferme-di-presenza.md).
+Ogni gruppo "insieme", ogni persona che risponde per sé, ogni persona senza gruppo e, nei gruppi in **Scegli tu**, ogni invito ha una riga per il link, con lo stato (per esempio "Da condividere", "Condiviso il 12 marzo" o "Condiviso il 12 marzo, senza invito", se l'avete mandato prima che esistessero gli inviti). In **Scegli tu** la riga porta i nomi di quell'invito, mai il nome del gruppo. Il pulsante **Invia** apre il foglio con il link e l'anteprima dell'invito. Per creare i link mancanti in una volta sola usa **Altro > Crea link per tutti (N)**. Il funzionamento dei link, gli stati e la scadenza sono in [Conferme di presenza](conferme-di-presenza.md).
 
 Il foglio di una persona mostra presenza, preferenze e data dell'ultima risposta. Con il permesso di modifica puoi cambiarle a mano, con **Salva** (vedi [Conferme di presenza](conferme-di-presenza.md#risposte-scritte-da-voi)); senza permesso sono in sola lettura.
 
@@ -133,7 +139,7 @@ Per uscire tocca **Fine**.
 - **Eliminare un gruppo** chiede prima una conferma che dice quante persone restano, per esempio "Le 4 persone restano, senza gruppo". Le persone non spariscono: passano in "Senza gruppo".
 - Le persone eliminate vanno in **Eliminati di recente**, dal menu **Altro**. Qui trovi le sezioni **Persone**, **Gruppi** e **Tavoli** (le sezioni vuote sono nascoste). Un gruppo eliminato dice quanti membri ha: "4 persone, rientrano se lo ripristini".
 - **Ripristina** riporta la persona o il gruppo com'era. Ripristinando un gruppo tornano dentro anche i suoi membri.
-- **Elimina definitivamente** cancella i dati della persona o del gruppo, comprese le sue risposte e i suoi link. Prima chiede conferma con il numero, per esempio "Elimini definitivamente 3 persone? Non si può annullare." Eliminare definitivamente un gruppo non cancella le sue persone: restano senza gruppo.
+- **Elimina definitivamente** cancella i dati della persona o del gruppo, comprese le sue risposte e i suoi link. Se in un invito diviso resta qualcun altro, l'invito resta; se era l'ultima persona, spariscono l'invito, il suo link e i regali che aveva prenotato. Prima chiede conferma con il numero, per esempio "Elimini definitivamente 3 persone? Non si può annullare." Eliminare definitivamente un gruppo non cancella le sue persone: restano senza gruppo. È così che si toglie un invitato finto usato per provare: vedi [Inviti](inviti.md).
 - **Svuota** fa la stessa cosa per tutti gli elementi di una sezione, o per tutti insieme, con la stessa conferma.
 
 Gli eliminati non hanno scadenza: restano in **Eliminati di recente** finché non li ripristini o li elimini definitivamente tu.
@@ -174,4 +180,5 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 | 2026-11-29 | FEAT-2026-008 | "Una famiglia" diventa "Un gruppo": una sola parola per i gruppi di invitati (R-13) |
 | 2026-12-10 | FEAT-2026-012 | Solo al party: campo "Viene a" (modulo, Nuovo gruppo, Assegna… > Viene a, filtro), conteggi "di cui N solo al party", colonna CSV `invito` |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi (segno Sposi, senza link né presenza da cambiare, saltati nelle azioni di massa); neonati con un posto; Tavoli con forma, posti numerati, Cambia posto e testimoni; stato vuoto con i soli sposi; CSV senza sposi; rimando a Sala e posti |
+| 2026-12-23 | FEAT-2026-026 | Scheda Inviti; "Come rispondono" con "Scegli tu"; una riga di link per ogni invito di un gruppo diviso; "senza invito" negli stati; invitato finto da eliminare definitivamente |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione CSV tolte (R-18): sezioni "Importare un elenco" ed "Esportare gli invitati", "Importa" tolto dallo stato vuoto |

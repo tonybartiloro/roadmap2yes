@@ -97,7 +97,12 @@ describe("rsvp couple side", () => {
     // M2: the 2 spouses are born with a "yes" (couple); nobody else has answered
     expect(start.responses).toHaveLength(SPOUSES);
     expect(start.responses.every((r) => r.status === "yes" && r.source === "couple")).toBe(true);
-    expect({ ...start, responses: [] }).toEqual({
+    // FEAT-2026-026: the three guests in the order they were added, the spouses left out; no divided group
+    expect(start.peopleOrder).toHaveLength(3);
+    expect(start.peopleOrder?.at(-1)).toBe(loneId);
+    expect({ ...start, responses: [], peopleOrder: [] }).toEqual({
+      splits: [],
+      peopleOrder: [],
       expiresOn: null,
       links: [],
       resendGuestIds: [],

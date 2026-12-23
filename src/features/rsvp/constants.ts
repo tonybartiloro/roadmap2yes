@@ -23,4 +23,7 @@ export interface SharedPrevious {
   shared_at: string | null;
   shared_by: string | null;
   people: string[];
+  /** Only when the call wrote the mark of an invitation (BR16): what was there, and the mark written. */
+  invite_at?: string | null;
+  invite_mark?: string;
 }

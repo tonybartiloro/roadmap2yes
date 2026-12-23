@@ -71,6 +71,41 @@ describe("buildRsvpModel", () => {
     expect(model.guests.get(c.id)?.link?.state).toEqual({ kind: "none" });
   });
 
+  it("a 'custom' group has one row per invitation, then the people in none, each with its own state", () => {
+    n = 0;
+    const a = guest({ groupId: "c", firstName: "Marta" });
+    const b = guest({ groupId: "c", firstName: "Luca" });
+    const c = guest({ groupId: "c", firstName: "Paolo", lastName: "Esempio" });
+    const model = buildRsvpModel(
+      [a, b, c],
+      [group("c", { rsvpMode: "custom" })],
+      snap({
+        splits: [{ id: "s1", groupId: "c", originGuestId: null, guestIds: [b.id, a.id] }],
+        peopleOrder: [b.id, a.id, c.id],
+        links: [link({ id: "l-s1", splitId: "s1", sharedAt: "2027-01-08T10:00:00Z" })],
+        responses: [
+          {
+            guestId: a.id,
+            status: "yes",
+            diet: [],
+            dietNote: null,
+            answeredAt: "2027-01-09T10:00:00Z",
+          },
+        ],
+      }),
+      NOW,
+    );
+    const row = model.groups.get("c")!;
+    expect(row).toMatchObject({ line: "Scegli tu", recipient: null, state: null });
+    expect(row.invitations.map((i) => [i.recipient.name, i.state.kind, i.summary])).toEqual([
+      ["Luca e Marta", "shared", "1 sì · 1 in attesa"],
+      ["Paolo Esempio", "none", "1 in attesa"],
+    ]);
+    // a person in an invitation has no link of their own; the one alone has
+    expect(model.guests.get(a.id)?.link).toBeNull();
+    expect(model.guests.get(c.id)?.link?.state).toEqual({ kind: "none" });
+  });
+
   it("a person of a deleted group is a recipient on their own", () => {
     n = 0;
     const a = guest({ groupId: "gone" });

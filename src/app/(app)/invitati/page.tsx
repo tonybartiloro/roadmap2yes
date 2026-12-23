@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { displayName } from "@/lib/display-name";
 import { canReadGuests, GuestsLoadError, loadGuests, type Db } from "@/features/guests/data";
-import { GuestsScreen, type RsvpProps } from "@/features/guests/GuestsScreen";
+import { GuestsScreen, type InvitesProps, type RsvpProps } from "@/features/guests/GuestsScreen";
+import { loadInvites } from "@/features/invites/data";
 import { loadRsvp, RsvpLoadError } from "@/features/rsvp/data";
 import { getNow } from "@/lib/clock";
 import { pageContext } from "@/features/guests/server";
@@ -49,19 +50,28 @@ export default async function GuestsRoute({
       </div>
     );
   }
-  let snapshot;
-  try {
-    snapshot = await loadGuests(db);
-  } catch (error) {
+  // The reads do not wait for each other: the list, the partners' names and the permission go together, then the
+  // two that need them (RSVP states, Inviti tab). One permission read serves the room, the tables and the actions.
+  const [loaded, names, canWrite] = await Promise.all([
+    loadGuests(db).then(
+      (snapshot) => ({ snapshot }),
+      (error: unknown) => ({ error }),
+    ),
+    partnerNames(db),
+    canWriteGuests(db),
+  ]);
+  if ("error" in loaded) {
+    const { error } = loaded;
     if (error instanceof GuestsLoadError && !error.infra) {
       return <LoadError notMigrated={error.code === "not_migrated"} />;
     }
     throw error;
   }
-  const names = await partnerNames(db);
-  // One permission read for the whole screen: the room, the tables and the RSVP actions.
-  const canWrite = await canWriteGuests(db);
-  const rsvp = await rsvpProps(db, [names.real.a, names.real.b], canWrite);
+  const { snapshot } = loaded;
+  const [rsvp, invites] = await Promise.all([
+    rsvpProps(db, [names.real.a, names.real.b], canWrite),
+    invitesProps(db, names.real),
+  ]);
   return (
     <GuestsScreen
       snapshot={snapshot}
@@ -69,8 +79,26 @@ export default async function GuestsRoute({
       initialVista={initialVista}
       partners={names.shown}
       {...(rsvp ? { rsvp } : {})}
+      {...(invites ? { invites } : {})}
     />
   );
+}
+
+/**
+ * The Inviti tab. A database without the invitation tables leaves the tab out; a failed read keeps it, with the
+ * error and "Riprova", so the guests list opens anyway (a fixed code is logged, nothing else).
+ */
+async function invitesProps(
+  db: Db,
+  real: { a: string | null; b: string | null },
+): Promise<InvitesProps | null> {
+  try {
+    const state = await loadInvites(db);
+    return state ? { state, partnerA: real.a, partnerB: real.b } : null;
+  } catch {
+    console.error("invitati: invites load failed");
+    return { state: "error", partnerA: real.a, partnerB: real.b };
+  }
 }
 
 /** `guests/write` of the caller (the actions are hidden without it; the server decides anyway). */

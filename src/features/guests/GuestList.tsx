@@ -1,12 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { ArrowUpDown, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { countGuests, partyCount } from "@/domain/guests";
+import { type OrderedPerson } from "@/features/rsvp/NameOrder";
 import { groupAccessibleName, type Recipient } from "@/features/rsvp/view";
 import type { GroupView, GuestView } from "./data";
 import { GroupHeader } from "./GroupHeader";
 import { GuestRow, rowColumns, rowGap } from "./GuestRow";
+import { InvitationRows } from "./InvitationRows";
 import { NO_RSVP, type GroupRsvp, type GuestRsvp } from "./rsvp-model";
 import { ShowMore } from "./ShowMore";
 import { categorySummary, PAGE_SIZE, type PartnerNames, type Section } from "./view";
@@ -26,6 +28,10 @@ export interface RsvpListView {
   /** Stable callbacks: the memoised rows must not re-render for them (REV-26). */
   onSend: (recipient: Recipient) => void;
   onMode: (group: GroupView) => void;
+  /** "Dividi il gruppo" of a group in "Scegli tu". */
+  onSplit: (group: GroupView) => void;
+  /** "Sposta i nomi" of the invitation a group that answers together makes. */
+  onNames?: (recipient: Recipient) => void;
 }
 
 export interface ListHandlers {
@@ -167,6 +173,14 @@ function SectionBlock({
     .join(" · ");
   const party = partyCount(section.members);
   const sendable = handlers.rsvp?.canWrite && rsvp?.recipient;
+  // "Scegli tu": one row per invitation above the people (a person on their own keeps their own row).
+  const invitations = rsvp?.invitations.filter((i) => i.recipient.kind === "split") ?? [];
+  const orderedPeople = new Map<string, OrderedPerson>();
+  if (invitations.length > 0) {
+    for (const g of section.members) {
+      orderedPeople.set(g.id, { id: g.id, label: g.firstName });
+    }
+  }
   const actions = group
     ? [
         {
@@ -185,6 +199,18 @@ function SectionBlock({
                 label: "Come rispondono",
                 icon: <UsersRound aria-hidden />,
                 onSelect: () => handlers.rsvp?.onMode(group),
+              },
+            ]
+          : []),
+        ...(handlers.rsvp?.canWrite &&
+        handlers.rsvp.onNames &&
+        rsvp?.recipient &&
+        rsvp.recipient.memberIds.length > 1
+          ? [
+              {
+                label: "Sposta i nomi",
+                icon: <ArrowUpDown aria-hidden />,
+                onSelect: () => rsvp.recipient && handlers.rsvp?.onNames?.(rsvp.recipient),
               },
             ]
           : []),
@@ -222,14 +248,27 @@ function SectionBlock({
             Nessuno qui: aggiungi persone.
           </p>
         ) : (
-          <Rows
-            id={key}
-            guests={section.members}
-            state={state}
-            partners={partners}
-            groupNames={null}
-            handlers={handlers}
-          />
+          <>
+            {invitations.length > 0 && handlers.rsvp ? (
+              <InvitationRows
+                invitations={invitations}
+                people={orderedPeople}
+                canWrite={handlers.rsvp.canWrite}
+                onSend={handlers.rsvp.onSend}
+                {...(handlers.rsvp.canWrite && group
+                  ? { onSplit: () => handlers.rsvp?.onSplit(group) }
+                  : {})}
+              />
+            ) : null}
+            <Rows
+              id={key}
+              guests={section.members}
+              state={state}
+              partners={partners}
+              groupNames={null}
+              handlers={handlers}
+            />
+          </>
         )
       ) : null}
     </section>

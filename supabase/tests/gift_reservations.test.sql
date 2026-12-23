@@ -141,11 +141,11 @@ select ok(not has_function_privilege('anon', 'public.rsvp_gift_choose(bytea,byte
   and not has_function_privilege('anon', 'public.gifts_set_visible(boolean)', 'execute')
   and not has_function_privilege('anon', 'public.gift_reservations_list()', 'execute')
   and not has_function_privilege('anon', 'public.gift_reservation_remove(uuid)', 'execute')
-  and not has_function_privilege('anon', 'public.gift_reservation_restore(uuid,uuid,uuid)', 'execute'), 'AC12: anon executes none of the five new functions');
+  and not has_function_privilege('anon', 'public.gift_reservation_restore(uuid,uuid,uuid,uuid)', 'execute'), 'AC12: anon executes none of the five new functions');
 select ok(has_function_privilege('authenticated', 'public.gifts_set_visible(boolean)', 'execute')
   and has_function_privilege('authenticated', 'public.gift_reservations_list()', 'execute')
   and has_function_privilege('authenticated', 'public.gift_reservation_remove(uuid)', 'execute')
-  and has_function_privilege('authenticated', 'public.gift_reservation_restore(uuid,uuid,uuid)', 'execute')
+  and has_function_privilege('authenticated', 'public.gift_reservation_restore(uuid,uuid,uuid,uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,text,timestamptz)', 'execute')
   and has_function_privilege('service_role', 'public.rsvp_gift_choose(bytea,bytea,uuid,text,text,timestamptz)', 'execute'),
   'the couple RPCs are for authenticated, rsvp_gift_choose for service_role only');
@@ -167,7 +167,7 @@ select is((select count(*)::int from pg_indexes where tablename = 'gift_reservat
   and indexname in ('gift_reservations_one_per_item', 'gift_reservations_item_group', 'gift_reservations_item_guest')), 3, 'BR1: the three unique indexes exist');
 select is((select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
   where a.attrelid = 'public.gift_reservations'::regclass and a.attnum > 0 and not a.attisdropped),
-  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'wedding_id']::text[],
+  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'split_id', 'wedding_id']::text[],
   'gift_reservations: ids and dates only, no personal column, no version (BR9, AC13)');
 select is((select array_agg(a.attname::text order by a.attname::text) from pg_attribute a
   where a.attrelid = 'public.gift_settings'::regclass and a.attnum > 0 and not a.attisdropped),
@@ -428,7 +428,7 @@ select ok((select count(*) > 0 and bool_and(label is null) from public.gift_rese
 :su
 select tests.login(:'w1_founder'::uuid);
 select is((select array_agg(distinct k order by k) from (select jsonb_object_keys(to_jsonb(r)) k from public.gift_reservations_list() r) x),
-  array['active', 'created_at', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'label']::text[], 'AC8: the columns of the list');
+  array['active', 'created_at', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'label', 'split_id']::text[], 'AC8: the columns of the list');
 select is((select label from public.gift_reservations_list() where group_id = :'gGT'::uuid limit 1), 'GT', 'BR6: the name of the group');
 select is((select label from public.gift_reservations_list() where guest_id = :'uLia'::uuid limit 1), 'Lia Neri', 'BR6: first and last name of a person');
 select is((select label from public.gift_reservations_list() where guest_id = :'uSara'::uuid limit 1), 'Sara Bianchi', 'BR6: ...also in a "separate" group');
@@ -453,7 +453,7 @@ select id as gtr from public.gift_reservations where item_id = :'i01'::uuid and 
 select id as lir from public.gift_reservations where item_id = :'i0a'::uuid and guest_id = :'uLia'::uuid \gset
 select tests.login(:'w1_founder'::uuid);
 select is((select array_agg(k order by k) from jsonb_object_keys(public.gift_reservation_remove(:'gtr'::uuid)) k),
-  array['group_id', 'guest_id', 'item_id', 'kind']::text[], 'AC9: "Togli": item, kind and recipient come back');
+  array['group_id', 'guest_id', 'item_id', 'kind', 'split_id']::text[], 'AC9: "Togli": item, kind and recipient come back');
 :su
 select is((select count(*)::int from public.gift_reservations where id = :'gtr'::uuid), 0, 'AC9: the choice is gone');
 select is((select version from public.gift_items where id = :'i01'::uuid), 1, 'BR9: removing does not change the version of the item');
@@ -508,7 +508,7 @@ select cmp_ok((select count(*)::int from public.audit_log where table_name = 'gi
 select cmp_ok((select count(*)::int from public.audit_log where table_name = 'gift_reservations' and op = 'INSERT' and actor_id = :'w1_founder'::uuid), '>=', 1, 'AC13: a restore by the couple is audited with the author');
 select cmp_ok((select count(*)::int from public.audit_log where table_name = 'gift_reservations' and op = 'DELETE'), '>=', 1, 'AC13: removals and cascades are audited');
 select is((select array_agg(k order by k) from jsonb_object_keys((select a.new_data from public.audit_log a where a.table_name = 'gift_reservations' and a.op = 'INSERT' limit 1)) k),
-  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'wedding_id']::text[], 'AC13: the audit row is complete, ids only');
+  array['created_at', 'created_by', 'group_id', 'guest_id', 'id', 'item_id', 'kind', 'split_id', 'wedding_id']::text[], 'AC13: the audit row is complete, ids only');
 select is((select count(*)::int from public.audit_log a where a.table_name = 'gift_reservations'
   and (coalesce(a.old_data::text, '') || coalesce(a.new_data::text, '')) ~* 'Frullatore|Verdi|Neri|Bianchi|Tito|Sara|Lia|Anna|Servizio|token'), 0, 'AC13: no name and no token in the audit of the choices');
 
