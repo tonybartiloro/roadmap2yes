@@ -17,6 +17,7 @@ import {
   hydratedLayer,
   layerOf,
   noSidewaysScroll,
+  queueTitle,
   recordRequests,
   seedInvited,
   sendInvite,
@@ -31,6 +32,13 @@ test.describe.configure({ timeout: 120_000 });
 const db = () => serviceClient();
 const tab = (page: Page) => page.getByTestId("invites-tab");
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
+
+/**
+ * For the tests that use the tab or a sheet but do not look at the animation: the preview stays the still card. Drawing
+ * it without a graphics card (CI) holds the page for several seconds each time. The animated preview is proved by "the
+ * preview: ...", "send from the sheet: ..." and "the tab asks for nothing ...".
+ */
+const stillPreview = (page: Page) => page.emulateMedia({ reducedMotion: "reduce" });
 
 /** The Inviti tab. The tap on the tab is repeated until React has it (a tap before hydration does nothing). */
 async function showInviti(page: Page) {
@@ -110,6 +118,7 @@ async function asGuest(
 test("the Inviti tab: three blocks in one column, the summary, the suggestion, no switch; at 320 and 390 px no sideways scroll and 44 px targets (AC1)", async ({
   page,
 }) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca", "Sofia"], sent: false });
   const problems = watchProblems(page);
   await openInviti(page, f);
@@ -145,6 +154,7 @@ test("the Inviti tab: three blocks in one column, the summary, the suggestion, n
 test("missing data: no couple name, no date, no place say so with the way to fix it (design 2.1)", async ({
   page,
 }) => {
+  await stillPreview(page);
   const w = await seedWedding({ templateTasks: false, names: { a: "Jolanda", b: "Tito" } });
   // a wedding with nobody named, no date, no place: the three lines
   const cleared = await w.wedding.founderClient
@@ -171,6 +181,7 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca", "Sofia"], categories: { Sofia: "child" } });
   await openInviti(page, f);
   const t = tab(page);
@@ -232,6 +243,7 @@ test("the phrase: buttons put the data in, a wrong one says why and does not sav
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await openInviti(page, f);
   const t = tab(page);
@@ -280,6 +292,7 @@ test("times and who comes first: the hour is saved when the field is left, 'Togl
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await openInviti(page, f);
   const t = tab(page);
@@ -410,6 +423,7 @@ test("the preview without WebGL is the still card with the sentence that says so
 test("with no guest the preview says its names are examples; the picker 'Per chi' lists the invitations (AC1)", async ({
   page,
 }) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"], groupName: "Famiglia Esempio" });
   await openInviti(page, f);
   const who = tab(page).getByLabel("Per chi");
@@ -427,6 +441,7 @@ test("with no guest the preview says its names are examples; the picker 'Per chi
 test("Messaggi opens on request and keeps the chat text apart from the phrase; the chat message saves (AC1)", async ({
   page,
 }) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await openInviti(page, f);
   const t = tab(page);
@@ -444,6 +459,7 @@ test("Messaggi opens on request and keeps the chat text apart from the phrase; t
 test("a read-only member sees the invitations and nothing to change or send (AC1, design 2.1)", async ({
   page,
 }) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   // No such role exists in the product yet: `planner` gets the read rows for the length of this test (as the room's spec does).
   sql(
@@ -486,10 +502,12 @@ test("two partners: a choice made from a screen that is out of date asks first, 
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await openInviti(page, f);
   // the other partner, on their own device
   const other = await guestSession(browser, info);
+  await stillPreview(other.page);
   await loginAs(other.page, f.w.partnerB!.user, uniqueIp());
   await other.page.goto("/invitati");
   await showInviti(other.page);
@@ -536,6 +554,7 @@ test("the order of the names: 'Sposta su' and 'Sposta giù' in the sheet, the sa
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca", "Marta"] });
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -557,6 +576,7 @@ test("dividing a group: 'Scegli tu', move a name, confirm with the numbers, one 
   browser,
   context,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca", "Marta", "Paolo"] });
   const problems = watchProblems(page);
   await loginAs(page, f.w.wedding.founder, uniqueIp());
@@ -705,6 +725,7 @@ test("send with Condividi (the share stubbed): a cancelled share leaves the link
   page,
   browser,
 }, info) => {
+  await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -757,6 +778,7 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
   browser,
   context,
 }, info) => {
+  await stillPreview(page);
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   // a second recipient, a person on their own, with a link not sent
@@ -780,8 +802,8 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
     .getByRole("button", { name: /^Invia i link/ })
     .click();
   const queue = page.getByRole("dialog", { name: "Invia i link" });
-  await expect(queue.getByRole("heading", { level: 3 })).toBeVisible();
-  const first = (await queue.getByRole("heading", { level: 3 }).textContent())!;
+  await expect(queueTitle(queue)).toBeVisible();
+  const first = (await queueTitle(queue).textContent())!;
   const wa = queue.getByRole("link", { name: "WhatsApp" });
   const [popup] = await Promise.all([context.waitForEvent("page"), wa.click()]);
   await popup.close();

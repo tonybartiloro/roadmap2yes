@@ -177,7 +177,9 @@ test("Rispondi leads to the answers and the answers work; answered: the page of 
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();
 
-  // coming back: the answers page, not the layer, and a way to see the invitation again
+  // coming back: the answers page, not the layer, and a way to see the invitation again (here the still card: that it
+  // plays again is the next test's)
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await openAsGuest(page, f.link.path);
   await expect(page.locator("[data-invite-page]")).toBeVisible();
   await expect(layerOf(page)).toHaveCount(0);
@@ -214,6 +216,8 @@ test("'Rivedi l'invito' plays again and 'Torna alla pagina' leaves it; Esc too, 
 test("answers closed (deadline passed): the answers page with 'Rivedi l'invito', and the layer says 'Torna alla pagina' (AC4)", async ({
   page,
 }) => {
+  // the buttons of the layer, not the animation ("'Rivedi l'invito' plays again" has it)
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await setDeadlineOf(f.w, new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)).catch(
     async () => {

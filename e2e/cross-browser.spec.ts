@@ -14,6 +14,7 @@ import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { beforeHydration } from "./support/hydration";
+import { queueTitle } from "./support/inviti";
 import {
   addGiftItem,
   addGuest,
@@ -119,21 +120,33 @@ test("RSVP: the public page opens and a guest sends the answers", async ({ page 
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
   ).toBeVisible();
-  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Anna Rossi: Sì, vegetariano");
-  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Marta Rossi: Sì");
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
+    "Anna Rossi: Sì, vegetariano",
+  );
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
+    "Marta Rossi: Sì",
+  );
   const saved = await serviceClient()
     .from("rsvp_responses")
     .select("id, status")
     .eq("wedding_id", w.weddingId);
   // the form saves the 2 guests; the 2 spouses' starting "yes" are there too (R-06)
   const spouseIds = (
-    (await serviceClient().from("guests").select("id").eq("wedding_id", w.weddingId).not("spouse", "is", null))
-      .data ?? []
+    (
+      await serviceClient()
+        .from("guests")
+        .select("id")
+        .eq("wedding_id", w.weddingId)
+        .not("spouse", "is", null)
+    ).data ?? []
   ).map((g) => g.id);
   expect(spouseIds).toHaveLength(2);
-  expect(saved.data?.map((r) => r.id).filter((id) => !spouseIds.includes(id)).sort()).toEqual(
-    [anna, marta].sort(),
-  );
+  expect(
+    saved.data
+      ?.map((r) => r.id)
+      .filter((id) => !spouseIds.includes(id))
+      .sort(),
+  ).toEqual([anna, marta].sort());
   expect(saved.data?.filter((r) => spouseIds.includes(r.id)).map((r) => r.status)).toEqual([
     "yes",
     "yes",
@@ -169,7 +182,9 @@ test("RSVP gift list: with JavaScript a guest chooses a gift, the row says so an
   await expect(section).toHaveAttribute("data-hydrated", "true");
   await section.getByRole("button", { name: "Lo regalo io: Frullatore finto" }).click();
   await expect(page.getByTestId("gift-status")).toContainText("Fatto: lo regali tu.");
-  await expect(section.getByRole("button", { name: "Non lo regalo più: Frullatore finto" })).toBeVisible();
+  await expect(
+    section.getByRole("button", { name: "Non lo regalo più: Frullatore finto" }),
+  ).toBeVisible();
   await expect(section.locator("li[id^='voce-']").first()).toBeFocused();
   expect((await giftReservationsOf(w)).length).toBe(1);
   expect(
@@ -212,7 +227,7 @@ test("RSVP: the link sheet of Invitati opens and loads the link without errors",
 }) => {
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const mario = await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
-  await addRsvpLink(w, { guestId: mario });
+  const made = await addRsvpLink(w, { guestId: mario });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
@@ -227,13 +242,19 @@ test("RSVP: the link sheet of Invitati opens and loads the link without errors",
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "Link di Mario Verdi" })).toBeVisible();
   await expect(sheet.getByLabel("Messaggio")).toHaveValue(
-    /Ciao Mario! .*\/rsvp\/[A-Za-z0-9_-]{43}$/,
+    "Ciao Mario, questo è il nostro invito! Per aprirlo e rispondere:",
   );
   await expect(sheet.getByRole("button", { name: "Copia link" })).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
-    "href",
-    /^https:\/\/wa\.me\/\?text=/,
-  );
+  // the link is not in the box: it is in what leaves, after the text
+  const whatsapp = sheet.getByRole("link", { name: "WhatsApp" });
+  await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+  const href = (await whatsapp.getAttribute("href"))!;
+  const [text, address, ...rest] = decodeURIComponent(
+    href.slice("https://wa.me/?text=".length),
+  ).split("\n");
+  expect(text).toBe("Ciao Mario, questo è il nostro invito! Per aprirlo e rispondere:");
+  expect(address!.endsWith(made.path)).toBe(true);
+  expect(rest).toEqual([]);
   await expect(sheet.getByRole("button", { name: "Nuovo link" })).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -299,7 +320,7 @@ test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Con
     .getByRole("button", { name: /^Invia i link/ })
     .click();
   const queue = page.getByRole("dialog", { name: "Invia i link" });
-  const heading = queue.getByRole("heading", { level: 3 });
+  const heading = queueTitle(queue);
   const counter = queue.getByText(/^Ne (resta|restano) \d+ su \d+$/);
   await expect(counter).toHaveText("Ne restano 3 su 3");
   await expect(queue.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
@@ -349,14 +370,20 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
-  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText("Le risposte si chiudono stasera alle 23:59");
-  await expect(page.getByTestId("date-notice").filter({ visible: true })).toContainText("2 persone hanno risposto prima che la data fosse scelta");
+  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText(
+    "Le risposte si chiudono stasera alle 23:59",
+  );
+  await expect(page.getByTestId("date-notice").filter({ visible: true })).toContainText(
+    "2 persone hanno risposto prima che la data fosse scelta",
+  );
 
   // deadline sheet: remove and set again
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
   await page.getByRole("button", { name: "Togli la scadenza" }).click();
-  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText("Nessuna scadenza delle risposte");
+  await expect(page.getByTestId("presence-card").filter({ visible: true })).toContainText(
+    "Nessuna scadenza delle risposte",
+  );
 
   // Segna presenza on three people, then the manual answer of one
   await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -367,23 +394,35 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   await page.getByRole("alertdialog").getByRole("button", { name: "Segna Sì" }).click();
   await expect(page.getByText("2 persone segnate Sì. 1 era già Sì, non toccata.")).toBeVisible();
   // the list behind has refreshed: the sheet then carries the token of the answer just written
-  await expect(page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" })).toContainText("Sì");
+  await expect(page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" })).toContainText(
+    "Sì",
+  );
   await page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" }).click();
   const presence = page.getByRole("dialog").getByRole("group", { name: "Presenza" });
   await presence.locator("label").filter({ hasText: /^No$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByText("Modifiche salvate.")).toBeVisible();
-  const saved = await serviceClient().from("rsvp_responses").select("id,status,source").eq("id", t.marta).single();
+  const saved = await serviceClient()
+    .from("rsvp_responses")
+    .select("id,status,source")
+    .eq("id", t.marta)
+    .single();
   expect(saved.data).toMatchObject({ status: "no", source: "couple" });
 
   // the guest page after the deadline
   await setDeadlineOf(w, romeDate(-1, new Date(middayOf(t.today))), await deadlineVersionOf(w));
   await page.goto(t.link.path);
-  await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(/Le risposte si sono chiuse (il |l')/);
+  await expect(page.getByTestId("rsvp-closed-banner").filter({ visible: true })).toContainText(
+    /Le risposte si sono chiuse (il |l')/,
+  );
   await expect(page.getByRole("button", { name: "Invia le risposte" })).toHaveCount(0);
-  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText("Marta Rossi: No");
+  await expect(page.getByTestId("rsvp-summary").filter({ visible: true })).toContainText(
+    "Marta Rossi: No",
+  );
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
   ).toBeLessThanOrEqual(0);
 });
 
@@ -438,7 +477,9 @@ test("Location costs: a total beyond 2^53 is exact, the sheet and the live total
     "aria-disabled",
     "true",
   );
-  await expect(card.getByText("Il totale supera il limite del Budget (€ 1 miliardo).")).toBeVisible();
+  await expect(
+    card.getByText("Il totale supera il limite del Budget (€ 1 miliardo)."),
+  ).toBeVisible();
   await card.getByRole("button", { name: "Modifica", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByTestId("cost-counter")).toHaveText("30 di 30 costi");
@@ -468,8 +509,12 @@ test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized 
     const field = document.querySelector("input");
     return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
   });
-  await page.getByRole("textbox", { name: "Oggetto", exact: true }).fill("{partner} vi aspetta, {nome}!");
-  await page.getByRole("textbox", { name: "Testo", exact: true }).fill("Prima riga.\nSeconda riga <b>no</b>.");
+  await page
+    .getByRole("textbox", { name: "Oggetto", exact: true })
+    .fill("{partner} vi aspetta, {nome}!");
+  await page
+    .getByRole("textbox", { name: "Testo", exact: true })
+    .fill("Prima riga.\nSeconda riga <b>no</b>.");
   await page.getByRole("tab", { name: FORM_COPY.tabPreview }).click();
   await expect(page.getByText(PREVIEW_COPY.updated)).toBeVisible();
 
@@ -489,7 +534,9 @@ test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized 
       return box !== null && box.height >= 320 && box.height + 1 >= content;
     })
     .toBe(true);
-  expect(await frame.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await frame.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -501,7 +548,9 @@ test("Testi delle email: the preview of an unsaved draft loads in WebKit, sized 
   expect(rows.data).toEqual([]);
 });
 
-test("RSVP: answers given while the page is still loading are kept (FEAT-2026-021)", async ({ page }) => {
+test("RSVP: answers given while the page is still loading are kept (FEAT-2026-021)", async ({
+  page,
+}) => {
   const w = await seedWedding({ templateTasks: false });
   const anna = await addGuest(w, { firstName: "Anna" });
   const link = await addRsvpLink(w, { guestId: anna });

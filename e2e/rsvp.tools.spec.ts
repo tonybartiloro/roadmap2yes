@@ -21,6 +21,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { cancelledSend, queueTitle, STILL_PREVIEW } from "./support/inviti";
 import {
   addGuest,
   addRsvpLink,
@@ -36,6 +37,7 @@ import {
 } from "./support/seed";
 
 test.describe.configure({ timeout: 120_000 });
+test.use(STILL_PREVIEW);
 
 const start = (): Promise<SeededWedding> =>
   seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
@@ -65,7 +67,7 @@ const diet = (page: Page) => page.getByRole("button", { name: "Riepilogo aliment
 
 // ----------------------------------------------------------------------------- the queue's bits
 const queue = (page: Page) => page.getByRole("dialog", { name: "Invia i link" });
-const current = (page: Page) => queue(page).getByRole("heading", { level: 3 });
+const current = (page: Page) => queueTitle(queue(page));
 const left = (page: Page) => queue(page).getByText(/^Ne (resta|restano) \d+ su \d+$/);
 const strip = (page: Page) => queue(page).getByText(/^Appena segnato: /);
 const sharedAt = async (linkId: string) =>
@@ -79,6 +81,8 @@ const withoutShare = () => {
     delete (navigator as unknown as { share?: unknown }).share;
   } catch {}
 };
+/** What leaves: the couple's text, then the link on its own line (FEAT-2026-026, BR6). */
+const DEFAULT_TEXT = /^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/;
 const whatsappText = async (page: Page) => {
   const href = (await queue(page).getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);
@@ -379,23 +383,29 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   const first = recipients.find((r) => r.name === firstName)!;
   expect(first.name).toBe("Famiglia Bianchi"); // groups come first in the list's order
   await expect(q.getByText(/^[A-Z][a-z]+, [A-Z][a-z]+ e altre 2 persone$/)).toBeVisible();
-  expect(await whatsappText(page)).toMatch(/^Ciao .*\/rsvp\/[A-Za-z0-9_-]{43}$/);
+  expect(await whatsappText(page)).toMatch(DEFAULT_TEXT);
+  expect((await whatsappText(page)).endsWith(first.link.path)).toBe(true);
 
-  // the message is this recipient's: edited, it goes to WhatsApp as written; the URL alone is copied
+  // the message is this recipient's: edited, it goes to WhatsApp as written plus the link; the URL alone is copied
   await q.getByRole("button", { name: "Modifica il messaggio" }).click();
   await q.getByLabel("Messaggio").fill("Ciao a voi! Ecco il link:");
-  expect(await whatsappText(page)).toBe("Ciao a voi! Ecco il link:");
+  const [edited, address, ...rest] = (await whatsappText(page)).split("\n");
+  expect(edited).toBe("Ciao a voi! Ecco il link:");
+  expect(address!.endsWith(first.link.path)).toBe(true);
+  expect(rest).toEqual([]);
   await q.getByRole("button", { name: "Copia link" }).click();
   // the origin comes from the app's site URL (env), not from the e2e port: the URL is checked by shape
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/^https?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
   expect(copied.endsWith(first.link.path)).toBe(true);
+  expect(copied).toBe(address);
   await expect(strip(page)).toHaveText(`Appena segnato: ${first.name}`);
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
   await expect(current(page)).not.toHaveText(first.name);
   await expect(current(page)).toBeFocused();
   await expect(q.getByLabel("Messaggio")).toHaveCount(0); // back to the default for the next one
-  expect(await whatsappText(page)).toMatch(/^Ciao .*\/rsvp\//);
+  expect(await whatsappText(page)).toMatch(DEFAULT_TEXT);
+  expect(await whatsappText(page)).not.toContain(first.link.path);
   expect(await whatsappText(page)).not.toContain("Ecco il link:");
   await expect.poll(() => sharedAt(first.link.linkId)).not.toBeNull();
 
@@ -499,7 +509,8 @@ test("queue with Web Share: 'Condividi' sits between WhatsApp and Copia; a cance
     .allInnerTexts();
   expect(order.map((t) => t.trim())).toEqual(["WhatsApp", "Condividi", "Copia link"]);
 
-  await q.getByRole("button", { name: "Condividi" }).click(); // the person closes the system sheet
+  // the person closes the system sheet
+  await cancelledSend(page, () => q.getByRole("button", { name: "Condividi" }).click());
   await expect(strip(page)).toHaveCount(0);
   await expect(current(page)).toHaveText(name);
   expect(await sharedAt(recipients.find((r) => r.name === name)!.link.linkId)).toBeNull();

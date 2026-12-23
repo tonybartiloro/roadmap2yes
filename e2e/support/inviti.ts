@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page, TestInfo } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page, Request, TestInfo } from "@playwright/test";
 import {
   addGuest,
   addGuestGroup,
@@ -104,6 +104,40 @@ export async function sendInvite(w: SeededWedding, link: SeededLink): Promise<vo
     p_invite: true,
   } as never);
   if (marked.error) throw new Error(`seed: send invite: ${marked.error.message}`);
+}
+
+/**
+ * For `test.use`, in the specs that open the link sheet or the queue but do not test the animation: the preview stays
+ * the still card. Without a graphics card (CI) preparing the scene holds the page's only thread for about 5 s, and
+ * everything the test waits for comes after it. The animated preview is proved in `inviti.*.spec.ts`.
+ */
+export const STILL_PREVIEW = { contextOptions: { reducedMotion: "reduce" } } as const;
+
+/** The recipient's title in the queue "Invia i link"; the preview below it has a title of the same level. */
+export const queueTitle = (queue: Locator) =>
+  queue.getByRole("heading", { level: 3 }).filter({ hasNotText: /^Anteprima per / });
+
+/**
+ * A send that does not go through (share closed, copy refused). The mark leaves with the tap and is taken back right
+ * after, and meanwhile the sheet ignores other taps. Resolves when the mark was taken back and the sheet is free: the
+ * list is asked for again only then. After this, "not sent" in the database is final.
+ */
+export async function cancelledSend(page: Page, tap: () => Promise<void>): Promise<void> {
+  let takenBack = false;
+  const here = (r: Request) => new URL(r.url()).pathname === "/invitati";
+  page.on("response", (r) => {
+    const request = r.request();
+    if (
+      request.method() === "POST" &&
+      here(request) &&
+      request.postData()?.includes('"previous"')
+    ) {
+      takenBack = true;
+    }
+  });
+  const free = page.waitForRequest((r) => takenBack && r.method() === "GET" && here(r));
+  await tap();
+  await free;
 }
 
 /** Style, colours, times of the couple, through their own RPC. Reads the version first. */

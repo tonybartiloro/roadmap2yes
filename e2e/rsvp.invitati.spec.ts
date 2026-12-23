@@ -20,6 +20,7 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { cancelledSend, hydratedLayer, STILL_PREVIEW } from "./support/inviti";
 import {
   addGuest,
   addGuestGroup,
@@ -31,6 +32,7 @@ import {
 } from "./support/seed";
 
 test.describe.configure({ timeout: 90_000 });
+test.use(STILL_PREVIEW);
 
 const start = (): Promise<SeededWedding> =>
   seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
@@ -93,11 +95,21 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   const message = link.getByLabel("Messaggio");
   await expect(message).toHaveValue(
     // (the order of the two names follows the list, which does not tie-break equal surnames)
-    /^Ciao (Anna e Luca|Luca e Anna)! Tito e Jolanda si sposano e vorrebbero sapere se ci sarete\. Rispondi da qui, ci vuole un minuto: http/,
+    /^Ciao (Anna e Luca|Luca e Anna), questo è il nostro invito! Per aprirlo e rispondere:$/,
   );
   const made = (await currentRsvpLink(w, { groupId: group }))!;
   const url = `${baseURL}${made.path}`;
-  await expect(message).toHaveValue(new RegExp(`${url}$`));
+  // the link is not in the box: the app says it adds it, and what leaves with WhatsApp carries it, on its own line
+  await expect(link.getByTestId("invite-link-line")).toHaveText(
+    `Dopo il testo l'app aggiunge il link: ${url}`,
+  );
+  const whatsapp = link.getByRole("link", { name: "WhatsApp" });
+  const whatsappText = async () => {
+    const href = (await whatsapp.getAttribute("href"))!;
+    expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+    return decodeURIComponent(href.slice("https://wa.me/?text=".length));
+  };
+  expect(await whatsappText()).toBe(`${await message.inputValue()}\n${url}`);
 
   // Copia link copies only the URL, marks "Condiviso il", and Annulla puts it back
   await link.getByRole("button", { name: "Copia link" }).click();
@@ -109,14 +121,9 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   await expect(done).toHaveCount(0);
   await expect.poll(() => sharedAt(made.linkId)).toBeNull();
 
-  // WhatsApp: an <a> with the edited text, and the tap marks it shared
+  // WhatsApp: an <a> with the edited text and the link, which editing cannot lose; the tap marks it shared
   await message.fill("Ciao a voi! Ci trovate qui:");
-  const whatsapp = link.getByRole("link", { name: "WhatsApp" });
-  const href = (await whatsapp.getAttribute("href"))!;
-  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
-  expect(decodeURIComponent(href.slice("https://wa.me/?text=".length))).toBe(
-    "Ciao a voi! Ci trovate qui:",
-  );
+  expect(await whatsappText()).toBe(`Ciao a voi! Ci trovate qui:\n${url}`);
   const [popup] = await Promise.all([context.waitForEvent("page"), whatsapp.click()]);
   await popup.close();
   await expect(
@@ -126,9 +133,14 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   await page.keyboard.press("Escape");
   await expect(page.getByText(/^Condiviso il \d/)).toBeVisible();
 
-  // what the guest gets from the copied link
+  // what the guest gets from the copied link: the invitation with their names, then the page with the answers
   const guest = await context.newPage();
   await guest.goto(url);
+  const invitation = await hydratedLayer(guest);
+  await expect(invitation.locator('[data-part="names"]').first()).toHaveText(
+    /^(Anna e Luca|Luca e Anna)$/,
+  );
+  await invitation.getByRole("button", { name: "Rispondi" }).click(); // the still card has no "Salta"
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");
   await expect(guest.getByText("Data da confermare")).toBeVisible();
   await expect(guest.getByText("Luogo da confermare")).toBeVisible();
@@ -152,10 +164,14 @@ test("a cancelled share or a refused copy marks nothing; a completed share does 
   });
   await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
   const link = sheet(page);
-  await expect(link.getByLabel("Messaggio")).toHaveValue(/\/rsvp\//);
+  await expect(link.getByTestId("invite-link-line")).toContainText(made.path);
 
-  await link.getByRole("button", { name: "Condividi" }).click(); // the person closes the system sheet
-  await link.getByRole("button", { name: "Copia link" }).click(); // the browser refuses
+  // the person closes the system sheet
+  await cancelledSend(page, () => link.getByRole("button", { name: "Condividi" }).click());
+  await expect(link.getByRole("status").filter({ hasText: "Condiviso il" })).toHaveCount(0);
+  expect(await sharedAt(made.linkId)).toBeNull();
+  // the browser refuses the copy
+  await cancelledSend(page, () => link.getByRole("button", { name: "Copia link" }).click());
   await expect(link.getByRole("alert")).toHaveText(
     "Non sono riuscito a copiare. Selezionalo e copialo da qui.",
   );
@@ -166,13 +182,21 @@ test("a cancelled share or a refused copy marks nothing; a completed share does 
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", {
       configurable: true,
-      value: () => Promise.resolve(),
+      value: (data: { text: string }) => {
+        (window as unknown as { __shared: string }).__shared = data.text;
+        return Promise.resolve();
+      },
     });
   });
+  const written = await link.getByLabel("Messaggio").inputValue();
   await link.getByRole("button", { name: "Condividi" }).click();
   await expect(
     link.getByRole("status").filter({ hasText: /^Link condiviso · Condiviso il \d/ }),
   ).toBeVisible();
+  // what was really shared: the text of the box, then the link
+  const shared = await page.evaluate(() => (window as unknown as { __shared: string }).__shared);
+  expect(shared.startsWith(`${written}\nhttp`)).toBe(true);
+  expect(shared.endsWith(made.path)).toBe(true);
   await expect.poll(() => sharedAt(made.linkId)).not.toBeNull();
 });
 
@@ -267,13 +291,19 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   const menu = async () => {
     await page.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }).click();
     await sheet(page).getByRole("button", { name: "Come rispondono" }).click();
+    await expect(confirmDialog(page)).toContainText("Famiglia Rossi");
   };
+  const mode = (name: string) => confirmDialog(page).getByRole("radio", { name });
 
   await menu();
+  await expect(mode("Insieme")).toBeChecked(); // how they answer now
+  await mode("Ognuno per sé").click();
+  await confirmDialog(page).getByRole("button", { name: "Salva" }).click();
   await expect(confirmDialog(page)).toContainText(
-    'Famiglia Rossi: ora risponde insieme. Passando a "ognuno per sé" il link del gruppo smette di funzionare: servono 2 link nuovi.',
+    "Cambiando, 1 link già mandato smette di funzionare e ne servono 2 nuovi. Le risposte date restano alle persone.",
   );
-  await confirmDialog(page).getByRole("button", { name: "Passa a ognuno per sé" }).click();
+  expect(await statusOf(page, shared.path)).toBe(200); // nothing changes before the confirmation
+  await confirmDialog(page).getByRole("button", { name: "Cambia" }).click();
   await expect(toasts(page).getByText("Ora risponde ognuno per sé.")).toBeVisible();
   // in the list: the toast "Ora risponde ognuno per sé." is still on screen and contains the same words
   await expect(page.getByTestId("guest-list").getByText("Risponde ognuno per sé")).toBeVisible();
@@ -283,14 +313,17 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   await expect(row(page, "Luca Rossi")).toContainText("Da rimandare");
   await expect(page.getByRole("button", { name: "Invia il link di Anna Rossi" })).toBeVisible();
 
-  // a personal link for Anna, then back to "insieme": hers stops, the group's works again
-  const personal = await addRsvpLink(w, { guestId: ids[0]! });
+  // a personal link sent to Anna, then back to "insieme": hers stops, the group's works again
+  const personal = await addRsvpLink(w, { guestId: ids[0]! }, { shared: true });
   await page.reload();
   await menu();
+  await expect(mode("Ognuno per sé")).toBeChecked();
+  await mode("Insieme").click();
+  await confirmDialog(page).getByRole("button", { name: "Salva" }).click();
   await expect(confirmDialog(page)).toContainText(
-    'Passando a "insieme" il link personale smette di funzionare: basta un solo link per il gruppo.',
+    "Cambiando, 1 link già mandato smette di funzionare e non ne servono di nuovi. Le risposte date restano alle persone.",
   );
-  await confirmDialog(page).getByRole("button", { name: "Passa a insieme" }).click();
+  await confirmDialog(page).getByRole("button", { name: "Cambia" }).click();
   await expect(toasts(page).getByText("Ora il gruppo risponde insieme.")).toBeVisible();
   await expect.poll(() => statusOf(page, personal.path)).toBe(404);
   expect(await statusOf(page, shared.path)).toBe(200);

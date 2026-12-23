@@ -237,7 +237,9 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
   const d = await seedRsvpTools(w);
   await seedQueueRecipients(w);
   await loginAs(page, w.wedding.founder, uniqueIp());
-  await page.emulateMedia({ colorScheme: "dark" });
+  // the colours, not the animation: in the queue the invitation preview stays the still card, because drawing it without
+  // a graphics card holds the page for seconds and `animationsDone` gives up
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   const failures: string[] = [];
   const check = async (label: string) => {
     await page.waitForLoadState("networkidle");
@@ -260,7 +262,8 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
     await page.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
     await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
     await page
-      .getByTestId("diet-summary").filter({ visible: true })
+      .getByTestId("diet-summary")
+      .filter({ visible: true })
       .filter({ visible: true })
       .getByRole("button", { name: "Vegano · 1" })
       .click();
@@ -312,7 +315,10 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
     if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
   };
   for (const theme of THEMES) {
-    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    const saved = await serviceClient()
+      .from("weddings")
+      .update({ theme_id: theme })
+      .eq("id", w.weddingId);
     expect(saved.error).toBeNull();
     await page.goto("/invitati");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -336,7 +342,12 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
     await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
 
     await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
-    await page.getByRole("dialog").getByRole("group", { name: "Presenza" }).locator("label").filter({ hasText: /^No$/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("group", { name: "Presenza" })
+      .locator("label")
+      .filter({ hasText: /^No$/ })
+      .click();
     await expect(page.getByText("Le preferenze di Anna Rossi verranno cancellate.")).toBeVisible();
     await check(`${theme} / guest sheet, manual answer, warning`);
     await page.keyboard.press("Escape");
@@ -378,7 +389,10 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
     if (findings.length) failures.push(`${label}\n${describeFindings(findings)}`);
   };
   for (const theme of THEMES) {
-    const saved = await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
+    const saved = await serviceClient()
+      .from("weddings")
+      .update({ theme_id: theme })
+      .eq("id", w.weddingId);
     expect(saved.error).toBeNull();
     for (const scheme of ["light", "dark"] as const) {
       const at = `${theme} / ${scheme}`;
@@ -386,14 +400,23 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
       await page.goto("/scelte/location");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByTestId("cost-compare").filter({ visible: true })).toBeVisible();
-      const rosaCard = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      const rosaCard = page
+        .locator("[data-testid^='option-']")
+        .filter({ hasText: "Villa Rosa" })
+        .filter({ visible: true })
+        .first();
       await expect(rosaCard.getByTestId("estimate-changed")).toBeVisible();
       await rosaCard.getByText("Mostra il calcolo").click();
       await check(`${at} / Costi a confronto and the cards`);
       await rosaCard.getByRole("button", { name: "Modifica", exact: true }).click();
-      await expect(page.getByRole("dialog").getByTestId("live-total")).toContainText("Totale stimato");
+      await expect(page.getByRole("dialog").getByTestId("live-total")).toContainText(
+        "Totale stimato",
+      );
       await check(`${at} / the cost sheet`);
-      await page.getByRole("dialog").getByRole("button", { name: /^Cambia/ }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Cambia/ })
+        .click();
       await expect(page.getByRole("dialog", { name: "Per quante persone?" })).toBeVisible();
       await check(`${at} / Per quante persone?`);
       await page.keyboard.press("Escape");
@@ -532,7 +555,12 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
   const todayPinned = async (page: import("@playwright/test").Page, baseURL: string) => {
     await setNow(page.context(), baseURL, middayOf(romeDate(0)));
   };
-  const setTheme = async (page: import("@playwright/test").Page, id: string, themeId: string, path = "/regali") => {
+  const setTheme = async (
+    page: import("@playwright/test").Page,
+    id: string,
+    themeId: string,
+    path = "/regali",
+  ) => {
     const saved = await serviceClient().from("weddings").update({ theme_id: themeId }).eq("id", id);
     expect(saved.error).toBeNull();
     await page.goto(path);
@@ -559,7 +587,8 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
         if (lista.length) failures.push(`${theme} / ${scheme} / Lista\n${describeFindings(lista)}`);
         await showReceived(page);
         const ricevuti = await axeFindings(page);
-        if (ricevuti.length) failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
+        if (ricevuti.length)
+          failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
         // amounts are never cut: nothing of the main area scrolls sideways or clips its text
         const cut = await page.evaluate(() => {
           const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -570,16 +599,22 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
               el.scrollWidth > el.clientWidth + 1 &&
               getComputedStyle(el).overflow !== "visible",
           );
-          const which = cutEls.map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").slice(0, 40)}"`);
+          const which = cutEls.map(
+            (el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").slice(0, 40)}"`,
+          );
           return { over, clipped: cutEls.length, which };
         });
-        if (cut.over > 0 || cut.clipped > 0) failures.push(`${theme} / ${scheme}: cut text ${JSON.stringify(cut)}`);
+        if (cut.over > 0 || cut.clipped > 0)
+          failures.push(`${theme} / ${scheme}: cut text ${JSON.stringify(cut)}`);
       }
     }
     expect(failures, failures.join("\n\n")).toEqual([]);
   });
 
-  for (const [theme, scheme] of [["giardino", "light"], ["velluto", "dark"]] as const) {
+  for (const [theme, scheme] of [
+    ["giardino", "light"],
+    ["velluto", "dark"],
+  ] as const) {
     test(`AC3, AC6, AC8, AC10: the dialogs (item, received, promise, confirm, thank date) in ${theme} ${scheme}: axe finds nothing`, async ({
       page,
       baseURL,
@@ -594,7 +629,8 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       const check = async (label: string) => {
         await animationsDone(page);
         const findings = await axeFindings(page);
-        if (findings.length) failures.push(`${theme} / ${scheme} / ${label}\n${describeFindings(findings)}`);
+        if (findings.length)
+          failures.push(`${theme} / ${scheme} / ${label}\n${describeFindings(findings)}`);
       };
       const row = (name: string) => page.getByTestId("item-row").filter({ hasText: name });
       // item sheet, with an error shown
@@ -603,17 +639,23 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       await check("item sheet with errors");
       await page.keyboard.press("Escape");
       // promise dialog
-      await row("Lampada finta").getByRole("button", { name: /^Altre azioni/ }).click();
+      await row("Lampada finta")
+        .getByRole("button", { name: /^Altre azioni/ })
+        .click();
       await row("Lampada finta").getByRole("button", { name: "Segna promesso" }).click();
       await check("promise dialog");
       await page.keyboard.press("Escape");
       // received sheet, with errors
-      await row("Lampada finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
+      await row("Lampada finta")
+        .getByRole("button", { name: /^Segna ricevuto/ })
+        .click();
       await page.getByRole("dialog").getByRole("button", { name: "Salva" }).click();
       await check("received sheet with errors");
       await page.keyboard.press("Escape");
       // confirm delete of an item with a received gift
-      await row("Servizio di piatti finto").getByRole("button", { name: /^Altre azioni/ }).click();
+      await row("Servizio di piatti finto")
+        .getByRole("button", { name: /^Altre azioni/ })
+        .click();
       await row("Servizio di piatti finto").getByRole("button", { name: "Elimina" }).click();
       await check("confirm delete");
       await page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
@@ -650,7 +692,12 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     // items without received gifts, and received gifts all thanked (the filter finds nobody)
     const full = await seedWedding({ templateTasks: false });
     const item = await addGiftItem(full, { name: "Vaso finto" });
-    await addGiftReceived(full, { itemId: item, giver: "Anna Esempio", receivedOn: romeDate(-2), thankedOn: romeDate(-1) });
+    await addGiftReceived(full, {
+      itemId: item,
+      giver: "Anna Esempio",
+      receivedOn: romeDate(-2),
+      thankedOn: romeDate(-1),
+    });
     await page.context().clearCookies();
     await todayPinned(page, baseURL!);
     await loginAs(page, full.wedding.founder, uniqueIp());
@@ -686,7 +733,8 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
         if (lista.length) failures.push(`${theme} / ${scheme} / Lista\n${describeFindings(lista)}`);
         await showReceived(page);
         const ricevuti = await axeFindings(page);
-        if (ricevuti.length) failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
+        if (ricevuti.length)
+          failures.push(`${theme} / ${scheme} / Ricevuti\n${describeFindings(ricevuti)}`);
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
@@ -721,7 +769,11 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
       await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
       const link = await addRsvpLink(w, { groupId: group });
       await setGiftsVisible(w, true);
-      await addGiftItem(w, { name: "Frullatore finto", amountCents: 12_000, url: "https://www.negozio-finto.invalid/frullatore" });
+      await addGiftItem(w, {
+        name: "Frullatore finto",
+        amountCents: 12_000,
+        url: "https://www.negozio-finto.invalid/frullatore",
+      });
       await addGiftItem(w, { name: "Vaso finto", promisedBy: "Zia Finta" });
       const tazze = await addGiftItem(w, { name: "Tazze finte" });
       await addGiftItem(w, { name: "Viaggio di nozze finto", kind: "fund", amountCents: 300_000 });
