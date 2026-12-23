@@ -26,7 +26,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Fornitori, il video dell'invito da mandare in chat e le email agli invitati, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Fornitori, le email agli invitati, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 
@@ -39,6 +39,7 @@ Fornitori, il video dell'invito da mandare in chat e le email agli invitati, abi
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni" |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: il video dell'invito in chat esce da "Cosa ancora non c'è" |
 | 2026-12-23 | FEAT-2026-026 | Invitati rimanda a Inviti; "Cosa ancora non c'è" non cita più RSVP, link personali e sala, che ci sono già |
 | 2026-11-25 | FEAT-2026-003 | Voce Invitati in barra; la Guida esce dalla barra ed è in Opzioni; link Aiuto in ogni sezione |
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |

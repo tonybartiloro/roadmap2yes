@@ -409,7 +409,7 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
         await expect(queue.getByText(/non hanno un link che funziona/)).toBeVisible();
         await check(`${theme} / queue step 1`);
         await queue.getByRole("button", { name: /^Continua con quelli pronti/ }).click();
-        await expect(queue.getByRole("button", { name: "Copia link" })).toBeVisible();
+        await expect(queue.getByRole("button", { name: "Copia messaggio" })).toBeVisible();
         await check(`${theme} / queue step 2`);
         await page.keyboard.press("Escape");
       }

@@ -17,7 +17,9 @@ vi.mock("../public/player", () => ({
   motionChoice: () => "reduced",
   createInvitePlayer: () => ({ show() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+const router = vi.hoisted(() => ({ refresh }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -66,6 +68,28 @@ describe("Riepilogo", () => {
     expect(screen.getByText("Gli invitati vedono l'invito quando lo mandi.")).toBeTruthy();
     expect(screen.getByText(/Per provare, aggiungi un invitato finto/)).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("Da rimandare: the number, and the button that leads to them only when there is somebody", () => {
+    const onShowResend = vi.fn();
+    const props = { data: data(), partnerA: "Jolanda", partnerB: "Tito", recipients, guests, canWrite: false, onShowResend };
+    const { rerender } = render(<InvitesTab {...props} counts={{ sent: 1, toSend: 0, resend: 2 }} />);
+    expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 0 · Da rimandare 2");
+    fireEvent.click(screen.getByRole("button", { name: "Vedi chi è da rimandare (2)" }));
+    expect(onShowResend).toHaveBeenCalledTimes(1);
+    rerender(<InvitesTab {...props} counts={{ sent: 3, toSend: 0, resend: 0 }} />);
+    expect(screen.queryByRole("button", { name: /Vedi chi è da rimandare/ })).toBeNull();
+  });
+
+  it("a new time saved reads the page again: the invitations sent with the old one are to send again", async () => {
+    actions.saveSettings.mockResolvedValue(saved({ ceremonyTime: "17:00" }));
+    view();
+    expect(refresh).not.toHaveBeenCalled();
+    const field = screen.getByLabelText("Ora della cerimonia (facoltativa)");
+    fireEvent.change(field, { target: { value: "17:00" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(actions.saveSettings).toHaveBeenCalledTimes(1);
   });
 
   it("says what is missing with the link to fix it", () => {

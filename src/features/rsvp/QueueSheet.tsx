@@ -1,10 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import type { createVideoRunner } from "@/features/invites/files/runner";
+import { STILL_OPEN } from "@/features/invites/couple/send-invite";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import {
@@ -14,17 +25,9 @@ import {
   unmarkSharedAction,
 } from "./actions";
 import { RSVP_STALE_CODES, SHARE_ERROR } from "./constants";
+import { askMark, planSend, type InviteSendSource, type SharedWhole } from "./invite-send";
 import {
-  askMark,
-  COPY_COUNTS,
-  inviteMessage,
-  MARK_UNSURE,
-  planSend,
-  type InviteSendSource,
-  type MarkReply,
-  type SharedWhole,
-} from "./invite-send";
-import {
+  atStart,
   initialQueue,
   queueInput,
   reduceQueue,
@@ -33,7 +36,9 @@ import {
   upcoming,
   type QueueState,
 } from "./queue";
-import { SendNotes, SendPreview } from "./SendPanel";
+import { QueueMessage } from "./QueueMessage";
+import type { QueueTarget } from "./QueueSlot";
+import { SendNotes } from "./SendPanel";
 import {
   ANSWERS_CLOSED,
   DATE_NOT_CHOSEN,
@@ -53,18 +58,15 @@ import {
 
 const CREATE_FAILED = "Non sono riuscito a crearli tutti.";
 const EXPIRED_TEXT = "I link sono scaduti: sposta la data per riattivarli.";
-/** The mark of an invitation did not get written: the link still opens the page of today (BR16). */
-const INVITE_MARK_ERROR =
-  "Non sono riuscito a segnare l'invito come mandato: il link apre ancora la pagina di prima. Riprova.";
-const NOT_RESTORED =
-  "Non sono riuscito a rimettere le cose come prima: il link potrebbe già aprire l'invito. Riprova da qui.";
 
-/** What "Annulla" needs to take a mark back. */
-interface Undo {
-  linkId: string;
-  previous: SharedWhole;
-  name: string;
-}
+/** The invitations bring the video and the fonts: only when they are sent. */
+const QueueInvites = lazy(() =>
+  import("./QueueInvites").then((m) => ({ default: m.QueueInvites })),
+);
+
+/** What "Annulla" needs to take a mark back; an invitation's own slot does it by itself (`invite`). */
+type Undo =
+  { kind: "link"; linkId: string; previous: SharedWhole; name: string } | { kind: "invite" };
 type UrlEntry = { url: string } | { error: string; kind: "generic" | "refresh" };
 type Q = QueueState<Undo>;
 
@@ -79,6 +81,10 @@ function subtitle(names: readonly string[]): string {
   return `${list[0]}, ${list[1]} e altre ${list.length - 2} persone`;
 }
 
+const alreadyShared = (name: string) =>
+  `${name} ha già il link segnato come condiviso: l'ho saltato.`;
+const notWorking = (name: string) => `Il link di ${name} non funziona più: l'ho saltato.`;
+
 /** Plural of "restano": the design's wording, "Ne resta 1" for one. */
 const left = (n: number, of: number) => `${n === 1 ? "Ne resta" : "Ne restano"} ${n} su ${of}`;
 
@@ -89,8 +95,8 @@ const left = (n: number, of: number) => `${n === 1 ? "Ne resta" : "Ne restano"} 
  * the screen through `router.refresh()`. `firstNamesOf` = first names of the people a recipient's
  * link covers (WhatsApp greeting and the line under the title); `couple` = the partners' first names.
  * Focus returns to the opener on close (`useFocusReturn`, PR #7). With `invite` each send is an invitation
- * (AC19): the preview of THAT recipient, the couple's message, the mark written in the tap before the share
- * leaves and taken back if it is cancelled (BR16); without a partner's name it is today's send.
+ * (`QueueInvites`: preview, video, mark and archived copy as in "Manda l'invito", AC11); what is left here is the list,
+ * and today's send for whoever has no invitation (no partner's name, BR4; an old database).
  */
 export function QueueSheet({
   recipients,
@@ -101,6 +107,8 @@ export function QueueSheet({
   invite,
   now: nowProp,
   onOpenChange,
+  onSplitGroup,
+  createRunner,
 }: {
   /** The invitation's choices and the live people; absent while the schema has no invitations. */
   invite?: InviteSendSource;
@@ -112,6 +120,10 @@ export function QueueSheet({
   /** Test seam: the instant "expired" is judged at (default: when the sheet opens). */
   now?: Date;
   onOpenChange: (open: boolean) => void;
+  /** "Dividi il gruppo" of the notice over 12 names: the caller swaps this sheet for the division. */
+  onSplitGroup?: (recipient: Recipient) => void;
+  /** Tests only. */
+  createRunner?: typeof createVideoRunner;
 }) {
   const router = useRouter();
   const returnFocus = useFocusReturn(true, ["Invia i link", "Altro"]);
@@ -138,15 +150,18 @@ export function QueueSheet({
   const [edit, setEdit] = useState<{ id: string; text: string } | null>(null);
   const waitingFor = useRef<RsvpSnapshot | null>(null);
   const requested = useRef(new Set<string>());
-  /** A send is running (the guard of a double tap), and which recipient it is for (it keeps the screen still). */
-  const sending = useRef(false);
-  const [pending, setPending] = useState<string | null>(null);
-  /** The answer of the mark of this recipient is lost (SEC2-4): it stays on screen with Riprova. */
-  const [uncertain, setUncertain] = useState<{ id: string; linkId: string; name: string } | null>(
-    null,
+  /** Whose send is running here (the guard of a double tap). A send that never ends does not hold the others. */
+  const sending = useRef<string | null>(null);
+  const [withVideo, setWithVideo] = useState(true);
+  const [noVideo, setNoVideo] = useState(false);
+  /** Where the invitations put "Appena segnato". */
+  const [strips, setStrips] = useState<HTMLElement | null>(null);
+  /** Some were sent before: closed or reloaded half way, the queue starts again from who is missing. */
+  const [resumed] = useState(() =>
+    recipients.some((r) => linkState(r, snapshot, now).kind === "shared"),
   );
   const mounted = useRef(false);
-  /** Recipients whose mark was taken back (value: the snapshot has said "Condiviso" since). */
+  /** Recipients whose mark was written or taken back here (value: the snapshot has said "Condiviso" since). */
   const undone = useRef(new Map<string, boolean>());
   const focusRef = useRef<HTMLHeadingElement>(null);
 
@@ -155,18 +170,41 @@ export function QueueSheet({
   const current = state.current ? (byId.get(state.current) ?? null) : null;
   const next = upcoming(state);
   const currentState = current ? linkState(current, snapshot, now) : null;
-  // While its send runs, the recipient stays on screen even if the refreshed snapshot already says "Condiviso".
   const linkIdFor = (r: Recipient | null | undefined) =>
-    r && (pending === r.id || linkState(r, snapshot, now).kind === "to_share")
+    r && linkState(r, snapshot, now).kind === "to_share"
       ? (linkOf(r, snapshot.links)?.id ?? null)
       : null;
-  const plan = useMemo(
-    () => (invite && current ? planSend(invite, current.memberIds) : null),
-    [invite, current],
-  );
-  const sendsInvite = plan?.kind === "invite";
-  const currentLinkId = linkIdFor(current);
-  const nextLinkId = linkIdFor(next ? byId.get(next) : null);
+  const planOf = (r: Recipient | null | undefined) =>
+    invite && r ? planSend(invite, r.memberIds) : null;
+  const plan = planOf(current);
+  /** The invitation of a recipient: also while the page already says "Condiviso", which is this queue's doing. */
+  const targetOf = (r: Recipient | null | undefined): QueueTarget | null => {
+    const its = planOf(r);
+    if (!r || !its || its.kind === "plain") return null;
+    const state = linkState(r, snapshot, now).kind;
+    const link = state === "to_share" || state === "shared" ? linkOf(r, snapshot.links) : null;
+    return link
+      ? {
+          id: r.id,
+          linkId: link.id,
+          name: r.name,
+          isGroup: r.kind !== "guest",
+          firstNames: firstNamesOf(r),
+          plan: its,
+        }
+      : null;
+  };
+  const queued = phase === "queue" && !input.expired;
+  const nextOne = next ? byId.get(next) : null;
+  const target = queued ? targetOf(current) : null;
+  const nextTarget = queued && linkIdFor(nextOne) ? targetOf(nextOne) : null;
+  const withInvites = Boolean(invite && (invite.partnerA?.trim() || invite.partnerB?.trim()));
+  /** The database keeps "Inviti mandati": without it, the send of release 2 and no video (REV3-5). */
+  const archive = invite?.archive !== false;
+  /** The send of today, drawn here. */
+  const plain = current !== null && (plan === null || plan.kind === "plain");
+  const currentLinkId = plain ? linkIdFor(current) : null;
+  const nextLinkId = nextOne && !nextTarget && !withInvites ? linkIdFor(nextOne) : null;
   const entry = currentLinkId ? urls[currentLinkId] : undefined;
 
   const focusTarget = useCallback(() => {
@@ -200,10 +238,8 @@ export function QueueSheet({
   const staleError = entry !== undefined && "error" in entry && entry.kind === "refresh";
   useEffect(() => {
     if (phase !== "queue" || !current || kind === null) return;
-    // Its send is running: the mark the refresh shows is ours, not a reason to skip.
-    if (pending === current.id) return;
-    // After an undo the snapshot may still say "Condiviso" (a refresh of the mark can land after
-    // the undo, or the one of the undo is still on its way): that is not a reason to skip.
+    // Its send runs here, or was undone: the snapshot says "Condiviso" because of us (a refresh of the mark
+    // can land after the undo, or the one of the undo is still on its way), and that is not a reason to skip.
     if (kind === "shared" && undone.current.has(current.id)) {
       undone.current.set(current.id, true);
       return;
@@ -214,12 +250,10 @@ export function QueueSheet({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     drop(
       current.id,
-      kind === "shared"
-        ? `${current.name} ha già il link segnato come condiviso: l'ho saltato.`
-        : `Il link di ${current.name} non funziona più: l'ho saltato.`,
+      kind === "shared" ? alreadyShared(current.name) : notWorking(current.name),
       staleError,
     );
-  }, [phase, current, kind, staleError, pending, drop]);
+  }, [phase, current, kind, staleError, drop]);
 
   // URLs of the current and of the next recipient load ahead (ARC-9): the taps need no `await`.
   const wanted = [currentLinkId, nextLinkId].filter((id): id is string => id !== null);
@@ -287,122 +321,47 @@ export function QueueSheet({
     setPhase("queue");
   }
 
-  function request(
-    linkId: string,
-    withInvite: boolean,
-    onLate: (previous: SharedWhole) => void = () => router.refresh(),
-  ): Promise<MarkReply> {
-    return askMark(
-      () => markSharedAction(withInvite ? { linkId, invite: true } : { linkId }),
-      (code) => RSVP_STALE_CODES.has(code),
-      onLate,
-    );
+  function finish(id: string) {
+    if (sending.current === id) sending.current = null;
   }
 
-  /** The send counts: on to the next, with "Appena segnato" and its Annulla (also when the answer came late). */
-  function advance(id: string, linkId: string, name: string, previous: SharedWhole) {
-    setError(null);
-    setUncertain(null);
-    dispatch({ type: "mark", id, undo: { linkId, previous, name } });
-    sending.current = false;
-    setPending(null);
-    router.refresh();
-  }
-
-  /** "Riprova" after a lost answer: ask for the mark again. */
-  async function retryMark() {
-    if (!uncertain || sending.current) return;
-    sending.current = true;
-    const { id, linkId, name } = uncertain;
-    const reply = await request(linkId, true, (previous) => advance(id, linkId, name, previous));
-    if (reply.kind === "ok") return advance(id, linkId, name, reply.previous);
-    sending.current = false;
-    if (reply.kind === "refused") {
-      setUncertain(null);
-      setPending(null);
-      if (reply.gone) drop(id, `Il link di ${name} non funziona più: l'ho saltato.`, true);
-      else setError(INVITE_MARK_ERROR);
-    } else router.refresh();
-  }
-
-  /**
-   * Starts the send of the current recipient from the tap. An invitation writes its mark NOW, in the same tap and
-   * without waiting (BR16); the share goes out next to it and its outcome decides: `done` keeps the mark and moves
-   * on, `cancel` takes it back and stays. Today's send marks only in `done`. A second tap meanwhile is ignored.
-   */
+  /** Today's send, from the tap: nothing is written before it has left. A second tap meanwhile is ignored. */
   function begin(): SendHandle | null {
     if (!current || !currentLinkId || sending.current) return null;
     const { id, name } = current;
     const linkId = currentLinkId;
-    sending.current = true;
-    setPending(id);
-    setUncertain(null);
-    let cancelled = false;
-    let counted = false;
-    const undoMark = async (previous: SharedWhole) => {
-      try {
-        return (await unmarkSharedAction({ linkId, previous })).ok;
-      } catch {
-        return false;
-      }
-    };
-    // an answer that comes after the wait: kept if the send went through, taken back if it was cancelled
-    const late = (previous: SharedWhole) => {
-      if (cancelled) void undoMark(previous).then(() => router.refresh());
-      else if (counted) router.refresh();
-      else advance(id, linkId, name, previous);
-    };
-    const early = sendsInvite ? request(linkId, true, late) : null;
-    const finish = () => {
-      sending.current = false;
-      setPending(null);
-    };
+    sending.current = id;
+    undone.current.set(id, false); // from here "Condiviso" may be our own mark
     return {
       async done() {
-        let reply = await (early ?? request(linkId, false));
-        // the mark of an invitation that did not come is tried once more now that the share is closed (plan §4)
-        if (reply.kind !== "ok" && !(reply.kind === "refused" && reply.gone) && early) {
-          reply = await request(linkId, true, late);
-        }
+        const reply = await askMark(
+          () => markSharedAction({ linkId }),
+          (code) => RSVP_STALE_CODES.has(code),
+          () => router.refresh(),
+        );
+        finish(id);
         if (reply.kind === "ok") {
-          counted = true;
-          advance(id, linkId, name, reply.previous);
-        } else if (reply.kind === "lost" && early) {
-          // the mark may be written: the recipient stays on screen (pending) with Riprova; the row shows the real state
-          sending.current = false;
-          setUncertain({ id, linkId, name });
+          setError(null);
+          const { previous } = reply;
+          dispatch({ type: "mark", id, undo: { kind: "link", linkId, previous, name } });
           router.refresh();
-        } else {
-          finish();
-          if (reply.kind === "refused" && reply.gone) {
-            drop(id, `Il link di ${name} non funziona più: l'ho saltato.`, true);
-          } else setError(early ? INVITE_MARK_ERROR : SHARE_ERROR);
-        }
+        } else if (reply.kind === "refused" && reply.gone) {
+          drop(id, notWorking(name), true);
+        } else setError(SHARE_ERROR);
       },
       async cancel() {
-        cancelled = true;
-        const reply = early ? await early : null;
-        if (reply?.kind === "ok") {
-          if (await undoMark(reply.previous)) {
-            // The snapshot may still say "Condiviso" until the refresh arrives: not a reason to skip.
-            undone.current.set(id, false);
-          } else setError(NOT_RESTORED);
-          router.refresh();
-        } else if (reply?.kind === "lost") {
-          setError(NOT_RESTORED); // it may be written and nobody can take it back from here
-          router.refresh();
-        }
-        finish();
+        finish(id);
+        undone.current.delete(id);
       },
     };
   }
 
-  async function takeBack(last: { id: string; undo: Undo }) {
+  async function takeBack(id: string, undo: Extract<Undo, { kind: "link" }>) {
     setError(null);
     try {
       const back = await unmarkSharedAction({
-        linkId: last.undo.linkId,
-        previous: last.undo.previous,
+        linkId: undo.linkId,
+        previous: undo.previous,
       });
       if (!back.ok) {
         setError(back.message);
@@ -413,8 +372,8 @@ export function QueueSheet({
       return;
     }
     // The snapshot still says "Condiviso" until the refresh arrives: that is not a reason to skip.
-    undone.current.set(last.id, false);
-    dispatch({ type: "undo", id: last.id });
+    undone.current.set(id, false);
+    dispatch({ type: "undo", id });
     router.refresh();
   }
 
@@ -424,29 +383,46 @@ export function QueueSheet({
   const skipped = skippedCount(state);
   const droppedTotal = state.order.filter((id) => state.status[id] === "dropped").length;
   const shownUrl = entry && "url" in entry ? entry.url : null;
-  // An invitation's text starts from Messaggi, may be edited for this recipient; the link is always the app's.
-  const body =
-    plan?.kind === "invite" ? (edit && edit.id === current?.id ? edit.text : plan.chat) : "";
   const message =
     current && shownUrl
-      ? plan?.kind === "invite"
-        ? inviteMessage(body, shownUrl, closed ? null : (deadline?.on ?? null), now)
-        : edit?.id === current.id
-          ? edit.text
-          : whatsappText({
-              firstNames: firstNamesOf(current),
-              couple,
-              url: shownUrl,
-              deadline: deadline?.on,
-              now,
-            })
+      ? edit?.id === current.id
+        ? edit.text
+        : whatsappText({
+            firstNames: firstNamesOf(current),
+            couple,
+            url: shownUrl,
+            deadline: deadline?.on,
+            now,
+          })
       : "";
+  const lastUndo = state.last?.undo;
+  const videoSwitch =
+    withInvites && archive && !noVideo ? (
+      <div className="flex flex-col gap-1">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <label htmlFor="queue-with-video" className="grow text-base font-medium">
+            Con il video
+          </label>
+          <Switch
+            id="queue-with-video"
+            aria-describedby="queue-with-video-help"
+            checked={withVideo}
+            onCheckedChange={setWithVideo}
+          />
+        </div>
+        <p id="queue-with-video-help" className="text-muted-foreground text-sm">
+          Spento: manda solo il messaggio con il link; conta come invito mandato.
+        </p>
+      </div>
+    ) : null;
   const deadlineText = closed ? null : deadlineLine(deadline?.on, now);
 
   return (
     <Sheet open onOpenChange={(open) => (busy ? undefined : onOpenChange(open))}>
       <PanelContent
         aria-describedby={undefined}
+        // the buttons that stay at the bottom never cover what has the focus
+        className="scroll-pb-44"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           focusTarget();
@@ -482,6 +458,7 @@ export function QueueSheet({
                 {DATE_NOT_CHOSEN}
               </p>
             ) : null}
+            {videoSwitch}
             {createError ? (
               <p role="alert" className="text-destructive text-base">
                 {createError.text}
@@ -527,15 +504,26 @@ export function QueueSheet({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
+            {atStart(state) ? (
+              <>
+                {resumed && withInvites ? (
+                  <p className="text-base">{`Riparti da chi manca (${remaining(state)})`}</p>
+                ) : null}
+                {videoSwitch}
+              </>
+            ) : null}
             <div role="status">
-              {state.last ? (
+              {withInvites ? (
+                <div ref={setStrips} className="flex flex-col gap-2 empty:hidden" />
+              ) : null}
+              {state.last && lastUndo?.kind === "link" ? (
                 <div className="bg-muted flex items-center justify-between gap-2 rounded-md p-2 pl-3">
-                  <span className="min-w-0 text-base">{`Appena segnato: ${state.last.undo.name}`}</span>
+                  <span className="min-w-0 text-base">{`Appena segnato: ${lastUndo.name}`}</span>
                   <Button
                     type="button"
                     variant="outline"
                     className="min-h-11 shrink-0"
-                    onClick={() => state.last && void takeBack(state.last)}
+                    onClick={() => state.last && void takeBack(state.last.id, lastUndo)}
                   >
                     Annulla
                   </Button>
@@ -594,19 +582,14 @@ export function QueueSheet({
                   ) : null}
                 </div>
 
-                {!dateChosen ? (
+                {plain && !dateChosen ? (
                   <p role="note" className="border-border rounded-md border p-3 text-base">
                     {DATE_NOT_CHOSEN}
                   </p>
                 ) : null}
-                {plan ? (
-                  <>
-                    <SendNotes plan={plan} oldLink={false} />
-                    <SendPreview key={current.id} plan={plan} />
-                  </>
-                ) : null}
+                {plan?.kind === "plain" ? <SendNotes plan={plan} oldLink={false} /> : null}
 
-                {plan?.kind === "blocked" ? null : entry === undefined ? (
+                {!plain ? null : entry === undefined ? (
                   <div role="status" aria-label="Carico il link" className="flex flex-col gap-3">
                     <div className="bg-muted h-24 animate-pulse rounded-md" />
                     <div className="bg-muted h-11 animate-pulse rounded-md" />
@@ -636,121 +619,101 @@ export function QueueSheet({
                   </div>
                 ) : (
                   <>
-                    <MessageEditor
+                    <QueueMessage
                       key={current.id}
-                      message={sendsInvite ? body : message}
+                      message={message}
                       onChange={(text) => setEdit({ id: current.id, text })}
                     />
-                    {sendsInvite ? (
-                      <>
-                        <p
-                          data-testid="invite-link-line"
-                          className="text-muted-foreground text-sm break-all"
-                        >
-                          {`Dopo il testo l'app aggiunge il link: ${entry.url}`}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                          {`Qui lo cambi solo per questo invio; il testo di tutti si cambia in Messaggi. ${COPY_COUNTS}`}
-                        </p>
-                      </>
-                    ) : null}
                     <ShareActions
                       url={entry.url}
                       message={message}
                       onSend={begin}
                       onError={setError}
                       whatsappFirst
-                      copyFirst={sendsInvite}
                     />
                   </>
                 )}
-                {uncertain?.id === current.id ? (
-                  <div className="flex flex-col gap-2">
-                    <p role="alert" className="text-destructive text-base">
-                      {MARK_UNSURE}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 self-start"
-                      onClick={() => void retryMark()}
-                    >
-                      Riprova
-                    </Button>
-                  </div>
-                ) : null}
                 {error ? (
                   <p role="alert" className="text-destructive text-base">
                     {error}
                   </p>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    setError(null);
-                    setUncertain(null);
-                    if (!sending.current) setPending(null);
-                    dispatch({ type: "skip" });
-                  }}
-                >
-                  Salta
-                </Button>
+                {plain ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => {
+                      setError(null);
+                      sending.current = null; // a share that never answered does not hold the next one
+                      dispatch({ type: "skip" });
+                    }}
+                  >
+                    Salta
+                  </Button>
+                ) : null}
               </div>
+            ) : null}
+
+            {withInvites ? (
+              <Suspense
+                fallback={
+                  target ? (
+                    <div className="bg-muted h-64 animate-pulse rounded-md" aria-hidden="true" />
+                  ) : null
+                }
+              >
+                <QueueInvites
+                  current={target}
+                  next={nextTarget}
+                  live={
+                    target && plan && plan.kind !== "plain" ? JSON.stringify(plan.content) : null
+                  }
+                  marked={(id) => state.status[id] === "marked"}
+                  last={lastUndo?.kind === "invite" ? (state.last?.id ?? null) : null}
+                  strips={strips}
+                  withVideo={archive && withVideo && !noVideo}
+                  archive={archive}
+                  dateChosen={dateChosen}
+                  couple={couple}
+                  deadline={closed ? null : (deadline?.on ?? null)}
+                  now={now}
+                  onBegin={(id) => {
+                    setError(null);
+                    undone.current.set(id, false);
+                  }}
+                  onSent={({ id }) => dispatch({ type: "mark", id, undo: { kind: "invite" } })}
+                  onUndone={(id) => {
+                    undone.current.set(id, false);
+                    dispatch({ type: "undo", id });
+                  }}
+                  onUnsent={({ id, name }, stillOpen) => {
+                    undone.current.set(id, false);
+                    setNotices((prev) => ({
+                      ...prev,
+                      [id]: `A ${name} non è partito: lo ritrovi alla fine, con i saltati.${stillOpen ? ` ${STILL_OPEN}` : ""}`,
+                    }));
+                    dispatch({ type: "unsent", id });
+                  }}
+                  onShared={({ id, name }) => drop(id, alreadyShared(name), true)}
+                  onStale={({ id, name }) => drop(id, notWorking(name), true)}
+                  onSkip={() => dispatch({ type: "skip" })}
+                  onNoVideo={() => setNoVideo(true)}
+                  onSplit={
+                    onSplitGroup
+                      ? (id) => {
+                          const group = byId.get(id);
+                          if (group) onSplitGroup(group);
+                        }
+                      : undefined
+                  }
+                  createRunner={createRunner}
+                />
+              </Suspense>
             ) : null}
           </div>
         )}
       </PanelContent>
     </Sheet>
-  );
-}
-
-/** The message of ONE recipient and "Modifica il messaggio"; remounted (key) for the next one. */
-function MessageEditor({
-  message,
-  onChange,
-}: {
-  message: string;
-  onChange: (text: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-base">
-        <span className="font-medium">Messaggio: </span>
-        <span className="line-clamp-3">{message}</span>
-      </p>
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-h-11 justify-start"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? (
-          <ChevronDown aria-hidden className="size-5" />
-        ) : (
-          <ChevronRight aria-hidden className="size-5" />
-        )}
-        Modifica il messaggio
-      </Button>
-      {open ? (
-        <>
-          <label htmlFor="queue-message" className="text-base font-medium">
-            Messaggio
-          </label>
-          <textarea
-            id="queue-message"
-            value={message}
-            rows={4}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => onChange(event.target.value)}
-            className="border-input bg-background min-h-24 w-full rounded-md border p-3 text-base"
-          />
-        </>
-      ) : null}
-    </div>
   );
 }

@@ -3,8 +3,48 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NameOrderList, type OrderedPerson } from "@/features/rsvp/NameOrder";
-import { linkStateText, type Recipient } from "@/features/rsvp/view";
+import type { Recipient } from "@/features/rsvp/view";
+import { InviteButton, linkButton, MarkLines, useInviteRow } from "./InviteRowParts";
 import type { InvitationRsvp } from "./rsvp-model";
+
+/** Names, the one mark with its reason, who answered, and the buttons of one invitation. */
+function InvitationLine({
+  invitation: { recipient, state, summary },
+  canWrite,
+  onSend,
+}: {
+  invitation: InvitationRsvp;
+  canWrite: boolean;
+  onSend: (recipient: Recipient) => void;
+}) {
+  const invite = useInviteRow(recipient);
+  const button = linkButton(recipient.name, invite, state.kind === "resend");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="text-base font-medium [overflow-wrap:anywhere]">{recipient.name}</p>
+        <p className="text-muted-foreground text-sm">
+          <MarkLines row={invite} state={state} />
+        </p>
+        {summary ? <p className="text-muted-foreground text-sm">{summary}</p> : null}
+      </div>
+      <div className="flex max-w-full flex-wrap gap-2">
+        <InviteButton row={invite} />
+        {canWrite ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 shrink-0 px-3"
+            aria-label={button.label}
+            onClick={() => onSend(recipient)}
+          >
+            {button.text}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 /**
  * One row per invitation of a group divided in "Scegli tu" (design §2.3, AC17): the names of all its
@@ -39,26 +79,11 @@ export function InvitationRows({
               data-testid="invitation-row"
               className="border-border flex flex-col gap-1 border-b px-3 py-2 last:border-b-0"
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-base font-medium [overflow-wrap:anywhere]">{recipient.name}</p>
-                  <p className="text-muted-foreground text-sm">
-                    {linkStateText(state)}
-                    {summary ? ` · ${summary}` : ""}
-                  </p>
-                </div>
-                {canWrite ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 shrink-0"
-                    aria-label={`Invia il link di ${recipient.name}`}
-                    onClick={() => onSend(recipient)}
-                  >
-                    Invia
-                  </Button>
-                ) : null}
-              </div>
+              <InvitationLine
+                invitation={{ recipient, state, summary }}
+                canWrite={canWrite}
+                onSend={onSend}
+              />
               {canWrite && recipient.memberIds.length > 1 ? (
                 <>
                   <Button

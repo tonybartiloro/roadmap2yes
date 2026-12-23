@@ -112,6 +112,11 @@ describe("tables read with the secret key", () => {
       // as above: one more argument
       replaced: ["public.rsvp_mark_shared"],
     },
+    {
+      file: "20261224100000_invites_sent.sql",
+      some: ["public.sent_invites", "public.sent_invite_people", "public.invite_mark_sent"],
+      replaced: [],
+    },
   ])("$file gives service_role nothing, and says so (the local stack grants by default)", ({ file, some, replaced }) => {
     const sql = read(`supabase/migrations/${file}`).replace(/--.*$/gm, "");
     const statements = sql.split(";");

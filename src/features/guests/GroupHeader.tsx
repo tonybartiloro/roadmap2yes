@@ -4,7 +4,9 @@ import { useId, useState } from "react";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import type { InviteRow } from "@/features/invites/couple/marks";
 import { PanelContent } from "@/features/timeline/PanelContent";
+import { InviteButton, linkButton, MarkLines } from "./InviteRowParts";
 
 export interface MenuAction {
   label: string;
@@ -116,9 +118,16 @@ export function GroupHeader({
     /** "Condiviso il 12 marzo" / "Risponde ognuno per sé". */
     line: string;
     onSend: (() => void) | null;
+    /** The invitation of the group (mark, reason, what can be sent); null without the archive. */
+    invite?: InviteRow | null;
+    /** The link they had stopped working: the button makes a new one. */
+    dead?: boolean;
   };
 }) {
   const titleId = useId();
+  const invite = rsvp?.invite ?? null;
+  const button = linkButton(name, invite, rsvp?.dead === true);
+  const resend = invite?.mark.kind === "resend" ? ", da rimandare" : "";
   return (
     <div className="bg-muted/50 flex flex-wrap items-center gap-1 rounded-t-lg pr-1">
       <h2 id={titleId} className="min-w-0 flex-1 text-base font-semibold">
@@ -126,7 +135,7 @@ export function GroupHeader({
           type="button"
           aria-expanded={open}
           aria-controls={controlsId}
-          {...(rsvp ? { "aria-label": rsvp.accessibleName } : {})}
+          {...(rsvp ? { "aria-label": `${rsvp.accessibleName}${resend}` } : {})}
           onClick={onToggle}
           className="focus-visible:ring-ring flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left focus-visible:ring-2 focus-visible:outline-none"
         >
@@ -150,19 +159,25 @@ export function GroupHeader({
         <ActionMenu title={name} triggerLabel={`Azioni del gruppo ${name}`} actions={actions} />
       ) : null}
       {rsvp ? (
-        <div className="flex w-full items-center justify-between gap-2 pr-2 pb-2 pl-10">
-          <p className="text-muted-foreground min-w-0 text-sm">{rsvp.line}</p>
-          {rsvp.onSend ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 shrink-0"
-              aria-label={`Invia il link di ${name}`}
-              onClick={rsvp.onSend}
-            >
-              Invia
-            </Button>
-          ) : null}
+        // with two buttons they go under the text on a phone
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 pr-2 pb-2 pl-10">
+          <p className="text-muted-foreground min-w-0 flex-1 basis-32 text-sm">
+            <MarkLines row={invite} state={rsvp.line} />
+          </p>
+          <div className="flex max-w-full flex-wrap gap-2">
+            <InviteButton row={invite} />
+            {rsvp.onSend ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0 px-3"
+                aria-label={button.label}
+                onClick={rsvp.onSend}
+              >
+                {button.text}
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

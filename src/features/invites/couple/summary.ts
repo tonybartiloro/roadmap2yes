@@ -1,26 +1,27 @@
 import { inviteNames, joinNames, type InviteEvent, type InvitePerson } from "@/domain/invites";
 import type { GuestView } from "@/features/guests/data";
-import { linkOf, linkState, type Recipient, type RsvpSnapshot } from "@/features/rsvp/view";
+import { linkOf, type Recipient, type RsvpSnapshot } from "@/features/rsvp/view";
 
 /** Pure parts of the Inviti tab: the numbers of Riepilogo, what is missing, and who the preview can be for. */
 
 export type InviteCounts = Readonly<{ sent: number; toSend: number; resend: number }>;
 
 /**
- * One count per invitation (a link): `sent` = its link works and opened the invitation; `resend` = people of a link
- * that no longer works for them (the "Da rimandare" of today); `toSend` = every other one.
+ * One count per invitation (a link), each in one number only: `resend` = "Da rimandare" (`isResend`: sent, with data
+ * that changed since); `sent` = its link works and opened the invitation; `toSend` = every other one, also when the
+ * link they had does not work any more.
  */
 export function inviteCounts(
   recipients: readonly Recipient[],
-  snapshot: RsvpSnapshot,
-  now: Date,
+  snapshot: Pick<RsvpSnapshot, "links">,
   openLinkIds: ReadonlySet<string>,
+  isResend: (recipient: Recipient) => boolean = () => false,
 ): InviteCounts {
   let sent = 0;
   let toSend = 0;
   let resend = 0;
   for (const recipient of recipients) {
-    if (linkState(recipient, snapshot, now).kind === "resend") {
+    if (isResend(recipient)) {
       resend += 1;
       continue;
     }

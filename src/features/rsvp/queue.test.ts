@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  atStart,
   initialQueue,
   queueInput,
   reduceQueue,
@@ -79,6 +80,32 @@ describe("queue reducer (AC13, BR10, DES-86)", () => {
     expect([s.current, s.dropped, remaining(s), s.total]).toEqual(["b", "a", 3, 4]);
     expect(run(s, { type: "skip" }).dropped).toBeNull();
     expect(run(s, { type: "restart" }).status["a"]).toBe("dropped");
+  });
+
+  it("unsent (the phone says late that nothing left): waits with the skipped, nobody else moves", () => {
+    const sent = run(start, { type: "mark", id: "a", undo: "x" });
+    const s = run(sent, { type: "unsent", id: "a" });
+    expect([s.current, s.last, s.dropped, s.seq]).toEqual(["b", null, "a", sent.seq]);
+    expect([remaining(s), skippedCount(s)]).toEqual([4, 1]);
+    expect(run(s, { type: "restart" }).current).toBe("a");
+    // of an older one: the strip of the latest stays
+    const two = run(sent, { type: "mark", id: "b", undo: "y" }, { type: "unsent", id: "a" });
+    expect([two.current, two.last?.id]).toEqual(["c", "b"]);
+    expect(run(start, { type: "unsent", id: "a" })).toBe(start);
+  });
+
+  it("a mark that comes when it is not on screen any more counts and moves nobody", () => {
+    const s = run(start, { type: "skip" }, { type: "mark", id: "a", undo: "x" });
+    expect([s.current, s.last?.id, remaining(s)]).toEqual(["b", "a", 3]);
+  });
+
+  it("atStart: until somebody has been dealt with, and again after the only undo", () => {
+    expect(atStart(start)).toBe(true);
+    const sent = run(start, { type: "mark", id: "a", undo: "x" });
+    expect(atStart(sent)).toBe(false);
+    expect(atStart(run(sent, { type: "undo", id: "a" }))).toBe(true);
+    expect(atStart(run(start, { type: "skip" }))).toBe(false);
+    expect(atStart(initialQueue<string>([]))).toBe(false);
   });
 
   it("an empty list has nobody", () => {

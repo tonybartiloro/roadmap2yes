@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -73,6 +82,12 @@ import {
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { InvitesData } from "@/features/invites/data";
 import dynamic from "next/dynamic";
+import {
+  inviteRows,
+  markText,
+  recipientKey,
+  type SentBook,
+} from "@/features/invites/couple/marks";
 import { inviteCounts } from "@/features/invites/couple/summary";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
@@ -88,6 +103,7 @@ import {
   type RsvpListView,
 } from "./GuestList";
 import { GuestSheet, type GuestSheetRsvp } from "./GuestSheet";
+import { archiveLabel, InviteListContext, sendLabel, type InviteList } from "./InviteRowParts";
 import { RecentlyDeleted, ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { RenameGroupSheet } from "./RenameGroupSheet";
 import {
@@ -146,7 +162,8 @@ type Sheet_ =
   | { kind: "add" }
   | { kind: "deleted" }
   | { kind: "table"; table: TableView | null; fromRoom?: boolean }
-  | { kind: "link"; recipient: { kind: Recipient["kind"]; id: string } }
+  /** `invite`: "Manda l'invito"; `archive`: only its "Inviti mandati". */
+  | { kind: "link" | "invite" | "archive"; recipient: { kind: Recipient["kind"]; id: string } }
   | { kind: "mode"; groupId: string }
   | { kind: "split"; groupId: string }
   | { kind: "names"; recipient: { kind: Recipient["kind"]; id: string } }
@@ -189,11 +206,26 @@ const InvitesTabError = dynamic(
   { loading: TabSkeleton },
 );
 
+/** The sheets that draw an invitation (preview, fonts, video) come only when they are opened. */
+const SendInviteSheet = lazy(() =>
+  import("@/features/invites/couple/SendInviteSheet").then((m) => ({ default: m.SendInviteSheet })),
+);
+const SentInvites = lazy(() =>
+  import("@/features/invites/couple/SentInvites").then((m) => ({ default: m.SentInvites })),
+);
+const SentInvitesSheet = lazy(() =>
+  import("@/features/invites/couple/SentInvites").then((m) => ({ default: m.SentInvitesSheet })),
+);
+
 /** What the Inviti tab needs from the page: the choices (or `"error"`), and the real first names by slot. */
 export interface InvitesProps {
   state: InvitesData | "error";
   partnerA: string | null;
   partnerB: string | null;
+  /** The invitations sent; absent on a database without the archive or after a failed read: no marks, as before. */
+  sent?: SentBook;
+  /** False = the database has no archive (the code is ahead of its migration), not a read that failed. */
+  archive?: boolean;
 }
 
 /**
@@ -275,19 +307,51 @@ export function GuestsScreen({
     () => new Set(invites && invites.state !== "error" ? invites.state.openLinkIds : []),
     [invites],
   );
+  const sentBook = invites && invites.state !== "error" ? invites.sent : undefined;
+  // AC12, AC16: the one mark of each recipient, from the last sends and the data of now.
+  const marks = useMemo(
+    () =>
+      invites && invites.state !== "error" && sentBook && rsvp && rsvpNow && model
+        ? inviteRows({
+            recipients: model.recipients,
+            snapshot: rsvp.snapshot,
+            now: rsvpNow,
+            guests: live,
+            data: invites.state,
+            latest: sentBook.latest,
+          })
+        : null,
+    [invites, sentBook, rsvp, rsvpNow, model, live],
+  );
+  const isResend = useCallback(
+    (recipient: Recipient) => marks?.get(recipientKey(recipient))?.mark.kind === "resend",
+    [marks],
+  );
   const inviteTotals = useMemo(
     () =>
-      rsvp && rsvpNow && model
-        ? inviteCounts(model.recipients, rsvp.snapshot, rsvpNow, openLinks)
-        : null,
-    [rsvp, rsvpNow, model, openLinks],
+      rsvp && model ? inviteCounts(model.recipients, rsvp.snapshot, openLinks, isResend) : null,
+    [rsvp, model, openLinks, isResend],
   );
   // R-07: one index per person feeds the Presenze card, the dietary summary and the RSVP filters.
   const rsvpIndex = useMemo(
     () => (rsvp && rsvpNow && model ? buildRsvpIndex(rsvp.snapshot, model, rsvpNow, live) : null),
     [rsvp, rsvpNow, model, live],
   );
-  const lookup = useMemo(() => (rsvpIndex ? rsvpLookup(rsvpIndex) : null), [rsvpIndex]);
+  // The filter "Link: Da rimandare" finds the mark "Da rimandare". Who had a link that stopped working has no link
+  // to use, so is found with "Nessun link".
+  const lookup = useMemo(() => {
+    if (!rsvpIndex || !model) return null;
+    const base = rsvpLookup(rsvpIndex);
+    const resend = new Set(model.recipients.filter(isResend).flatMap((r) => r.memberIds));
+    return {
+      ...base,
+      link: (id: string) => {
+        if (resend.has(id)) return "resend" as const;
+        const kind = base.link(id);
+        return kind === "resend" ? ("none" as const) : kind;
+      },
+    };
+  }, [rsvpIndex, model, isResend]);
   const counts = useMemo(
     () => (rsvpIndex ? presenceCounts(live, rsvpIndex) : null),
     [live, rsvpIndex],
@@ -334,11 +398,17 @@ export function GuestsScreen({
             partnerA: invites.partnerA,
             partnerB: invites.partnerB,
             guests: live,
+            archive: invites.archive !== false,
           }
         : undefined,
     [invites, live],
   );
   const filtering = hasActiveFilters(effective, rsvp !== undefined);
+  // "Da rimandare" alone: the list stays by groups, because the mark, the reason and "Manda l'invito" are on the
+  // recipient, and a group is one.
+  const byRecipient =
+    effective.link === "resend" &&
+    !hasActiveFilters({ ...effective, link: null }, rsvp !== undefined);
   const total = useMemo(() => countGuests(live), [live]);
   const shownCounts = useMemo(() => countGuests(filtered), [filtered]);
   // The flat list (search or filters) is alphabetical like the groups, not in query order (DES-01).
@@ -405,6 +475,18 @@ export function GuestsScreen({
   );
 
   const onSend = useCallback((recipient: Recipient) => setSheet({ kind: "link", recipient }), []);
+  const canSendInvites = rsvp?.canWrite === true;
+  const inviteList = useMemo<InviteList | null>(
+    () =>
+      marks
+        ? {
+            rows: marks,
+            canWrite: canSendInvites,
+            onOpen: (kind, recipient) => setSheet({ kind, recipient }),
+          }
+        : null,
+    [marks, canSendInvites],
+  );
   const onMode = useCallback(
     (group: GroupView) => setSheet({ kind: "mode", groupId: group.id }),
     [],
@@ -542,8 +624,12 @@ export function GuestsScreen({
     const open = (r: Recipient) => () => setSheet({ kind: "link", recipient: r });
     let invite: GuestSheetRsvp["invite"] = null;
     if (entry.link) {
+      const mark = marks?.get(recipientKey(entry.link.recipient))?.mark;
       invite = {
-        text: `Invito: link personale, ${linkStateText(entry.link.state).toLowerCase()}`,
+        text:
+          entry.link.state.kind === "resend"
+            ? "Invito: il link personale non funziona più"
+            : `Invito: link personale, ${(mark ? markText(mark) : linkStateText(entry.link.state)).toLowerCase()}`,
         onOpen: open(entry.link.recipient),
       };
     } else if (group?.recipient && groupName) {
@@ -581,7 +667,10 @@ export function GuestsScreen({
       { id: g.id, label: g.firstName },
     ]),
   );
-  const linkTarget = sheet?.kind === "link" ? sheet.recipient : null;
+  const linkTarget =
+    sheet?.kind === "link" || sheet?.kind === "invite" || sheet?.kind === "archive"
+      ? sheet.recipient
+      : null;
   const linkRecipient = linkTarget
     ? model?.recipients.find((r) => r.kind === linkTarget.kind && r.id === linkTarget.id)
     : undefined;
@@ -592,7 +681,9 @@ export function GuestsScreen({
     rsvp && rsvpNow && linkRecipient
       ? (() => {
           const { snapshot } = rsvp;
-          const state = linkState(linkRecipient, snapshot, rsvpNow);
+          const state =
+            marks?.get(recipientKey(linkRecipient))?.state ??
+            linkState(linkRecipient, snapshot, rsvpNow);
           return {
             recipient: linkRecipient,
             link: linkOf(linkRecipient, snapshot.links),
@@ -624,6 +715,39 @@ export function GuestsScreen({
           };
         })()
       : null;
+  const linkRow = linkRecipient ? marks?.get(recipientKey(linkRecipient)) : undefined;
+  // "Manda l'invito" needs a link that works: if it stopped meanwhile, the sheet of the link says so. Without marks (that
+  // one read failed on a refresh) the state of the link decides: a sheet at work must not go away.
+  const linkWorks = linkSheet?.state.kind === "shared" || linkSheet?.state.kind === "to_share";
+  const inviteLink =
+    sheet?.kind === "invite" && (linkRow ? linkRow.sendable : linkWorks)
+      ? (linkSheet?.link ?? null)
+      : null;
+  const archive =
+    linkSheet && sentBook
+      ? {
+          guestIds: linkSheet.recipient.memberIds,
+          sentAt: linkRow?.sent ? (linkSheet.link?.sharedAt ?? null) : null,
+          open: Boolean(linkSheet.link?.working && linkSheet.link.inviteAt),
+          senders: sentBook.senders,
+          version: linkSheet.recipient.memberIds
+            .map((id) => sentBook.latest.byGuest[id] ?? "")
+            .join(),
+        }
+      : null;
+  /** "Inviti mandati" at the bottom of "Manda l'invito", from the row and from the sheet of the link. */
+  const archiveBlock = archive ? (
+    <Suspense fallback={null}>
+      <SentInvites {...archive} disclosure />
+    </Suspense>
+  ) : null;
+  const splitGroupId =
+    linkRecipient?.kind === "group" ? linkRecipient.id : (linkRecipient?.groupId ?? null);
+  /** "Dividi il gruppo" over 12 names: the division takes the place of the sheet. */
+  const splitProps =
+    splitReady && canSendInvites && splitGroupId
+      ? { onSplitGroup: () => setSheet({ kind: "split", groupId: splitGroupId }) }
+      : {};
   // "Come rispondono" and "Dividi il gruppo": the numbers of the confirmation come from the same
   // rule as the database (`modeChangeImpact`), computed on what is on screen.
   const splitGroup =
@@ -682,6 +806,17 @@ export function GuestsScreen({
       if (next === "people" && vista === "sala") setVista("lista", "replace");
       setTab(next);
     }
+  }
+
+  /** "Da rimandare" of the summary: Persone with that filter only, and the focus on it, just above the list. */
+  function showResend() {
+    setFilters({ ...NO_FILTERS, link: "resend" });
+    changeTab("people");
+    setTimeout(() => {
+      const chip = document.querySelector<HTMLElement>('[data-testid="filter-chips"] button');
+      chip?.focus();
+      chip?.scrollIntoView?.({ block: "start" }); // the list is right under it
+    }, 50);
   }
 
   function changeVista(next: "lista" | "sala") {
@@ -906,22 +1041,26 @@ export function GuestsScreen({
                     </Button>
                   }
                 />
-              ) : filtering ? (
-                <FlatList
-                  guests={flat}
-                  groupNames={groupNames}
-                  state={list}
-                  partners={partners}
-                  handlers={handlers}
-                />
               ) : (
-                <GroupedList
-                  sections={sections}
-                  collapsed={live.length > COLLAPSE_ABOVE}
-                  state={list}
-                  partners={partners}
-                  handlers={handlers}
-                />
+                <InviteListContext value={inviteList}>
+                  {filtering && !byRecipient ? (
+                    <FlatList
+                      guests={flat}
+                      groupNames={groupNames}
+                      state={list}
+                      partners={partners}
+                      handlers={handlers}
+                    />
+                  ) : (
+                    <GroupedList
+                      sections={sections}
+                      collapsed={live.length > COLLAPSE_ABOVE && !byRecipient}
+                      state={list}
+                      partners={partners}
+                      handlers={handlers}
+                    />
+                  )}
+                </InviteListContext>
               )}
             </>
           )}
@@ -965,6 +1104,7 @@ export function GuestsScreen({
                 recipients={model?.recipients ?? []}
                 guests={live}
                 counts={inviteTotals}
+                onShowResend={showResend}
                 canWrite={canWrite}
               />
             )}
@@ -1167,11 +1307,38 @@ export function GuestsScreen({
           }}
         />
       ) : null}
-      {linkSheet ? (
+      {linkSheet && inviteLink ? (
+        <Suspense fallback={null}>
+          <SendInviteSheet
+            key={inviteLink.id}
+            linkId={inviteLink.id}
+            firstNames={linkSheet.firstNames}
+            deadline={linkSheet.deadline}
+            now={linkSheet.now}
+            canWrite={linkSheet.canWrite}
+            {...splitProps}
+            onOpenChange={closeSheet}
+            returnLabels={[sendLabel(linkSheet.recipient.name), "Altro"]}
+            archive={archiveBlock}
+          />
+        </Suspense>
+      ) : linkSheet && archive && sheet?.kind === "archive" ? (
+        <Suspense fallback={null}>
+          <SentInvitesSheet
+            key={linkSheet.recipient.id}
+            {...archive}
+            firstNames={linkSheet.firstNames}
+            returnLabels={[archiveLabel(linkSheet.recipient.name), "Altro"]}
+            onOpenChange={closeSheet}
+          />
+        </Suspense>
+      ) : linkSheet ? (
         <LinkSheet
           key={linkSheet.recipient.id}
           {...linkSheet}
           {...(sendSource ? { invite: sendSource } : {})}
+          {...splitProps}
+          archive={archiveBlock}
           {...(splitReady ? { onMoveNames: () => onNames(linkSheet.recipient) } : {})}
           onOpenChange={closeSheet}
         />
@@ -1219,6 +1386,14 @@ export function GuestsScreen({
           firstNamesOf={queue.firstNamesOf}
           {...(sendSource ? { invite: sendSource } : {})}
           {...(rsvpNow ? { now: rsvpNow } : {})}
+          {...(splitReady && canSendInvites
+            ? {
+                onSplitGroup: (recipient: Recipient) => {
+                  const groupId = recipient.kind === "group" ? recipient.id : recipient.groupId;
+                  if (groupId) setSheet({ kind: "split", groupId });
+                },
+              }
+            : {})}
           onOpenChange={closeSheet}
         />
       ) : null}

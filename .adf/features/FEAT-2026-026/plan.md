@@ -309,6 +309,8 @@ Regole comuni: `wedding_id` in ogni tabella nuova, RLS attiva; `authenticated` h
 |---|---|---|---|
 | 2026-12-22 | Tolti interruttore e pagina di prova; segno "mandato" sul link; Gmail o Resend | risposte del Gate B | sviluppatore |
 | 2026-12-22 | Servizio email scelto in Opzioni, password cifrata; nuova uscita 1 (E1-E7), le altre diventano 2, 3 e 4; ADR 0010-0013 | "non su Vercel ma con una config nell'app" | da approvare |
+| 2026-12-23 | M3 come costruita (T16): `invite_unmark_sent(p_sent_id)` senza `previous`, che sta nella riga, e su qualunque invio; `p_opened` in `invite_mark_sent`; in più `invite_sent_list` e `invite_sent_latest`; tetto di 5000 copie per matrimonio. **Per T25:** l'annullamento deve rifiutare le email, `invite_sent_latest` comprenderle, il tetto precedere la prenotazione | annullare a pagina chiusa e con due partner; un solo annullamento dopo "L'ho mandato"; risposte non tagliate dall'API | architect (T17, ADR-0013) |
+| 2026-12-23 | "Da rimandare": decide l'**ultimo invio** a ogni persona, di qualunque canale (`invite_sent_latest`); se è "Manda solo il messaggio" non c'è nulla da rimandare | AC12, rimandarlo toglie il segno: il link mostra sempre i dati attuali | coordinatore |
 
 ## Outcome
 <!-- F5. -->

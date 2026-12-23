@@ -22,7 +22,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { queueTitle, STILL_PREVIEW } from "./support/inviti";
+import { queueTitle, STILL_PREVIEW, whatsappTextOf, withoutShare } from "./support/inviti";
 import {
   addGuest,
   addGuestGroup,
@@ -356,6 +356,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
 test("the queue with closed answers says so (D9) and the message carries 'Risposte entro il ...' only while open (AC13, AC10)", async ({
   page,
 }) => {
+  await page.addInitScript(withoutShare); // then the message leaves through WhatsApp, where it can be read
   const w = await start();
   const { recipients } = await seedQueueRecipients(w);
   const first = await setDeadlineOf(w, romeDate(10));
@@ -363,8 +364,8 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispos
   await openMenu(page, /^Invia i link/);
   const queue = page.getByRole("dialog", { name: "Invia i link" });
   await expect(queueTitle(queue)).toBeVisible();
-  const href = (await queue.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
-  const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
+  await expect(queue.getByRole("link", { name: "Manda solo il messaggio" })).toBeVisible();
+  const text = await whatsappTextOf(queue);
   // the couple's text, then the link on its own line, then the deadline: once, and last (FEAT-2026-026, BR6)
   expect(text).toMatch(
     /^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}\nRisposte entro (il |l')\d{1,2} [a-z]+\.$/,
@@ -388,9 +389,9 @@ test("the queue with closed answers says so (D9) and the message carries 'Rispos
       hasText: "Le risposte sono chiuse: chi apre il link vede solo le risposte.",
     }),
   ).toBeVisible();
-  // the queue still works: copy/WhatsApp are there and the message no longer asks to answer by a date
-  const closedHref = (await closed.getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
-  const closedText = decodeURIComponent(closedHref.slice("https://wa.me/?text=".length));
+  // the queue still works: copy and WhatsApp are there and the message no longer asks to answer by a date
+  await expect(closed.getByRole("button", { name: "Copia messaggio" })).toBeEnabled();
+  const closedText = await whatsappTextOf(closed);
   expect(closedText).toMatch(/^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
   expect(closedText).not.toContain(" entro ");
   expect(recipients).toHaveLength(3);

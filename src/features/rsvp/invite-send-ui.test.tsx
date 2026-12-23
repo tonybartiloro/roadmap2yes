@@ -33,13 +33,28 @@ vi.mock("@/features/invites/couple/InvitePreview", () => ({
     </section>
   ),
 }));
+// tested in its own folder; here only when it opens, and for whom
+vi.mock("@/features/invites/couple/SendInviteSheet", () => ({
+  SendInviteSheet: ({
+    linkId,
+    onOpenChange,
+  }: {
+    linkId: string;
+    onOpenChange: (open: boolean) => void;
+  }) => (
+    <div role="dialog" aria-label="Manda l'invito" data-link={linkId}>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        Chiudi l&apos;invito
+      </button>
+    </div>
+  ),
+}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { DEFAULT_SETTINGS, NO_TEXTS, type InvitesData } from "@/features/invites/data";
 import type { InviteSendSource } from "./invite-send";
 import { LinkSheet } from "./LinkSheet";
-import { QueueSheet } from "./QueueSheet";
-import type { LinkState, Recipient, RsvpLink, RsvpSnapshot } from "./view";
+import type { LinkState, Recipient, RsvpLink } from "./view";
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const URL_ = "https://example.test/rsvp/abc";
@@ -74,15 +89,14 @@ const data = (extra: Partial<InvitesData> = {}): InvitesData => ({
 const people = [
   { id: "a", firstName: "Anna", category: "adult" as const },
   { id: "b", firstName: "Luca", category: "adult" as const },
-  { id: "g-rossi-1", firstName: "Marta", category: "adult" as const },
-  { id: "g-bianchi-1", firstName: "Paolo", category: "adult" as const },
-  { id: "g-verdi-1", firstName: "Sofia", category: "child" as const },
 ];
 const invite = (extra: Partial<InviteSendSource> = {}): InviteSendSource => ({
   data: data(),
   partnerA: "Jolanda",
   partnerB: "Tito",
   guests: people,
+  // the send of release 2, on a database without the archive (REV3-5); with it: `link-send.test.tsx`
+  archive: false,
   ...extra,
 });
 
@@ -220,7 +234,7 @@ describe("LinkSheet: the invitation (AC19)", () => {
     expect(actions.unmarkSharedAction).not.toHaveBeenCalled();
   });
 
-  it("Condividi: mark, then the text copied in the same tap, then the share; the mark is not awaited", async () => {
+  it("Condividi: the text copied, the mark, then the share, in the same tap; the mark is not awaited", async () => {
     const mark = deferred<unknown>();
     actions.markSharedAction.mockImplementation(() => {
       order.push("mark");
@@ -231,7 +245,7 @@ describe("LinkSheet: the invitation (AC19)", () => {
     sheet();
     await userEvent.click(await screen.findByRole("button", { name: "Condividi" }));
     // the answer of the mark has not come, the share is already open
-    expect(order).toEqual(["mark", "copy", "share"]);
+    expect(order).toEqual(["copy", "mark", "share"]);
     expect(execCommand).toHaveBeenCalledWith("copy");
     expect(navigator.share).toHaveBeenCalledWith({
       text: expect.stringContaining(URL_),
@@ -332,7 +346,7 @@ describe("LinkSheet: the invitation (AC19)", () => {
     setShare(() => Promise.resolve());
     sheet();
     await userEvent.click(await screen.findByRole("button", { name: "Condividi" }));
-    expect(await screen.findByText(/il link apre ancora la pagina di prima/)).toBeTruthy();
+    expect(await screen.findByText(/Il link apre ancora la pagina di prima/)).toBeTruthy();
     expect(actions.markSharedAction).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/Condiviso il/)).toBeNull();
   });
@@ -397,155 +411,37 @@ describe("LinkSheet: the invitation (AC19)", () => {
     expect(actions.markSharedAction).toHaveBeenCalledWith({ linkId: LINK_ID, invite: true });
   });
 
+  it("'Manda l'invito' opens over it for this link, with one live preview at a time", async () => {
+    sheet({ invite: invite({ archive: true }) });
+    await screen.findByTestId("preview-card");
+    await userEvent.click(screen.getByRole("button", { name: "Manda l'invito" }));
+    const over = await screen.findByRole("dialog", { name: "Manda l'invito", hidden: true });
+    expect(over.dataset["link"]).toBe(LINK_ID);
+    expect(screen.queryByTestId("preview-card")).toBeNull();
+    // the stub is no modal of its own: the sheet below keeps the pointer
+    act(() => screen.getByText("Chiudi l'invito").click());
+    expect(await screen.findByTestId("preview-card")).toBeTruthy();
+    expect(actions.markSharedAction).not.toHaveBeenCalled();
+  });
+
+  it("no 'Manda l'invito' on a database without the archive: it could not be prepared (REV3-5)", async () => {
+    sheet();
+    await screen.findByLabelText("Messaggio");
+    expect(screen.queryByRole("button", { name: "Manda l'invito" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copia link" })).toBeTruthy();
+  });
+
+  it("no 'Manda l'invito' without the couple's names", async () => {
+    sheet({ invite: invite({ partnerA: null, partnerB: null }) });
+    await screen.findByLabelText("Messaggio");
+    expect(screen.queryByRole("button", { name: "Manda l'invito" })).toBeNull();
+  });
+
   it("read-only: no preview, no actions", () => {
     sheet({ canWrite: false });
+    expect(screen.queryByRole("button", { name: "Manda l'invito" })).toBeNull();
     expect(screen.queryByTestId("preview-card")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copia link" })).toBeNull();
-  });
-});
-
-describe("QueueSheet: the invitation, one by one", () => {
-  const NOW = new Date("2027-06-01T10:00:00Z");
-  const group = (id: string, name: string): Recipient => ({
-    kind: "group",
-    id,
-    name,
-    memberIds: [`${id}-1`],
-  });
-  const linkFor = (r: Recipient, extra: Partial<RsvpLink> = {}): RsvpLink => ({
-    id: `link-${r.id}`,
-    groupId: r.id,
-    guestId: null,
-    working: true,
-    revokedAt: null,
-    sharedAt: null,
-    inviteAt: null,
-    createdAt: "2027-01-01T00:00:00Z",
-    ...extra,
-  });
-  const rossi = group("g-rossi", "Famiglia Rossi");
-  const bianchi = group("g-bianchi", "Famiglia Bianchi");
-  const verdi = group("g-verdi", "Famiglia Verdi");
-  const ready = [rossi, bianchi, verdi];
-  const snap = (links: RsvpLink[]): RsvpSnapshot => ({
-    expiresOn: "2027-10-03",
-    links,
-    resendGuestIds: [],
-    responses: [],
-  });
-  const readySnap = () => snap(ready.map((r) => linkFor(r)));
-  function props(extra: Partial<React.ComponentProps<typeof QueueSheet>> = {}) {
-    return {
-      recipients: ready,
-      snapshot: readySnap(),
-      dateChosen: true,
-      couple: ["Jolanda", "Tito"],
-      firstNamesOf: () => ["Marta"],
-      invite: invite(),
-      now: NOW,
-      onOpenChange: vi.fn(),
-      ...extra,
-    } satisfies React.ComponentProps<typeof QueueSheet>;
-  }
-
-  beforeEach(() => {
-    actions.getLinkUrlAction.mockImplementation(async ({ linkId }: { linkId: string }) =>
-      ok({ url: `${URL_}/${linkId}` }),
-    );
-  });
-
-  it("shows the preview and the message of the recipient on screen, never the group's name", async () => {
-    render(<QueueSheet {...props()} />);
-    expect(await screen.findByRole("heading", { name: "Anteprima per Marta" })).toBeTruthy();
-    expect((await screen.findByTestId("invite-link-line")).textContent).toContain(
-      `${URL_}/link-g-rossi`,
-    );
-    const href = ((await screen.findByRole("link", { name: "WhatsApp" })) as HTMLAnchorElement)
-      .href;
-    expect(decodeURIComponent(href.split("?text=")[1]!)).toBe(
-      `Ciao Marta, questo è il nostro invito! Per aprirlo e rispondere:\n${URL_}/link-g-rossi`,
-    );
-  });
-
-  it("BR4: with every link ready, the date not chosen is said before each send", async () => {
-    const { unmount } = render(<QueueSheet {...props({ dateChosen: false })} />);
-    await screen.findByRole("heading", { name: "Anteprima per Marta" });
-    expect(screen.getByText(/La data non è ancora decisa/)).toBeTruthy();
-    unmount();
-    render(<QueueSheet {...props()} />);
-    await screen.findByRole("heading", { name: "Anteprima per Marta" });
-    expect(screen.queryByText(/La data non è ancora decisa/)).toBeNull();
-  });
-
-  it("the text can be edited for THIS recipient only; the link stays the app's", async () => {
-    render(<QueueSheet {...props()} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Modifica il messaggio" }));
-    const box = screen.getByLabelText("Messaggio");
-    await userEvent.clear(box);
-    await userEvent.type(box, "Ciao");
-    const href = ((await screen.findByRole("link", { name: "WhatsApp" })) as HTMLAnchorElement)
-      .href;
-    expect(decodeURIComponent(href.split("?text=")[1]!)).toBe(`Ciao\n${URL_}/link-g-rossi`);
-  });
-
-  it("Copia link: the mark first (with the invitation), then on to the next, whose preview shows", async () => {
-    render(<QueueSheet {...props()} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Copia link" }));
-    expect(actions.markSharedAction).toHaveBeenCalledWith({ linkId: "link-g-rossi", invite: true });
-    expect(order.slice(0, 2)).toEqual(["mark", "clipboard"]);
-    expect(await screen.findByRole("heading", { name: "Anteprima per Paolo" })).toBeTruthy();
-    expect(screen.getByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
-  });
-
-  it("a cancelled share takes the mark back and STAYS on the same recipient", async () => {
-    setShare(() => Promise.reject(abort()));
-    render(<QueueSheet {...props()} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Condividi" }));
-    await waitFor(() =>
-      expect(actions.unmarkSharedAction).toHaveBeenCalledWith({
-        linkId: "link-g-rossi",
-        previous: PREVIOUS,
-      }),
-    );
-    expect(screen.getByRole("heading", { name: "Famiglia Rossi" })).toBeTruthy();
-    expect(screen.queryByText(/Appena segnato/)).toBeNull();
-  });
-
-  it("while its share is open the refreshed snapshot says 'Condiviso': the recipient is not skipped", async () => {
-    const share = deferred<void>();
-    setShare(() => share.promise);
-    const { rerender } = render(<QueueSheet {...props()} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Condividi" }));
-    const shared = snap([
-      linkFor(rossi, { sharedAt: "2027-06-01T10:00:01Z", inviteAt: "2027-06-01T10:00:01Z" }),
-      linkFor(bianchi),
-      linkFor(verdi),
-    ]);
-    rerender(<QueueSheet {...props({ snapshot: shared })} />);
-    expect(screen.queryByText(/l'ho saltato/)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Famiglia Rossi" })).toBeTruthy();
-    await act(async () => share.resolve());
-    expect(await screen.findByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
-    expect(actions.unmarkSharedAction).not.toHaveBeenCalled();
-  });
-
-  it("a double tap writes one mark", async () => {
-    const mark = deferred<unknown>();
-    actions.markSharedAction.mockImplementation(() => mark.promise);
-    render(<QueueSheet {...props()} />);
-    await userEvent.dblClick(await screen.findByRole("button", { name: "Copia link" }));
-    expect(actions.markSharedAction).toHaveBeenCalledTimes(1);
-    await act(async () => mark.resolve(ok({ previous: PREVIOUS, invited: true })));
-  });
-
-  it("without a partner's name the queue is today's: editable message, mark without the invitation", async () => {
-    render(<QueueSheet {...props({ invite: invite({ partnerA: null, partnerB: null }) })} />);
-    expect(await screen.findByText("Modifica il messaggio")).toBeTruthy();
-    expect(screen.getByText(/Senza il nome di almeno uno sposo/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Copia link" }));
-    await waitFor(() =>
-      expect(actions.markSharedAction).toHaveBeenCalledWith({ linkId: "link-g-rossi" }),
-    );
   });
 });
 
@@ -604,45 +500,5 @@ describe("a lost answer of the mark (SEC2-4)", () => {
         previous: PREVIOUS,
       }),
     );
-  });
-
-  it("queue: the recipient stays on screen with the message and Riprova; the retry moves on", async () => {
-    actions.getLinkUrlAction.mockImplementation(async ({ linkId }: { linkId: string }) =>
-      ok({ url: `${URL_}/${linkId}` }),
-    );
-    actions.markSharedAction.mockRejectedValue(new Error("offline"));
-    const group = (id: string, name: string): Recipient => ({
-      kind: "group",
-      id,
-      name,
-      memberIds: [`${id}-1`],
-    });
-    const rossi = group("g-rossi", "Famiglia Rossi");
-    const bianchi = group("g-bianchi", "Famiglia Bianchi");
-    const mk = (r: Recipient): RsvpLink => ({ ...link, id: `link-${r.id}`, groupId: r.id });
-    render(
-      <QueueSheet
-        recipients={[rossi, bianchi]}
-        snapshot={{
-          expiresOn: "2027-10-03",
-          links: [mk(rossi), mk(bianchi)],
-          resendGuestIds: [],
-          responses: [],
-        }}
-        dateChosen
-        couple={["Jolanda", "Tito"]}
-        firstNamesOf={() => ["Marta"]}
-        invite={invite()}
-        now={new Date("2027-06-01T10:00:00Z")}
-        onOpenChange={vi.fn()}
-      />,
-    );
-    await userEvent.click(await screen.findByRole("button", { name: "Copia link" }));
-    expect(await screen.findByText(UNSURE)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Famiglia Rossi" })).toBeTruthy();
-    actions.markSharedAction.mockResolvedValue(ok({ previous: PREVIOUS, invited: true }));
-    await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
-    expect(await screen.findByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
-    expect(screen.queryByText(UNSURE)).toBeNull();
   });
 });

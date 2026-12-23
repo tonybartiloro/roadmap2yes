@@ -28,9 +28,20 @@ vi.mock("@/features/rsvp/LinkSheet", () => ({
   },
 }));
 vi.mock("@/features/rsvp/QueueSheet", () => ({
-  QueueSheet: (props: { invite?: unknown }) => {
+  QueueSheet: (props: {
+    invite?: unknown;
+    recipients: readonly unknown[];
+    onSplitGroup?: (recipient: unknown) => void;
+  }) => {
     seen.queue.push(props.invite);
-    return <p>sheet della coda</p>;
+    return (
+      <>
+        <p>sheet della coda</p>
+        {props.onSplitGroup ? (
+          <button onClick={() => props.onSplitGroup!(props.recipients[0])}>dividi dalla coda</button>
+        ) : null}
+      </>
+    );
   },
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -139,6 +150,39 @@ describe("the screen hands the invitation to the sheets (AC19)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
     expect(screen.getByText("sheet della coda")).toBeTruthy();
     expect((seen.queue.at(-1) as { partnerA: string }).partnerA).toBe("Jolanda");
+    // the schema has no divisions: no "Dividi il gruppo" to offer
+    expect(screen.queryByRole("button", { name: "dividi dalla coda" })).toBeNull();
+  });
+
+  it.each([
+    [invites, true],
+    [{ ...invites, archive: false }, false],
+  ])("both sheets know whether the database has the archive (REV3-5)", async (its, archive) => {
+    const props = { snapshot, partners, canWrite: true, invites: its };
+    const { unmount } = render(<GuestsScreen {...props} rsvp={rsvp([link])} />);
+    await userEvent.click(screen.getByRole("button", { name: "Invia il link di Famiglia Rossi" }));
+    expect(seen.link.at(-1)).toMatchObject({ archive });
+    unmount();
+    render(<GuestsScreen {...props} rsvp={rsvp([])} />);
+    await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
+    expect(seen.queue.at(-1)).toMatchObject({ archive });
+  });
+
+  it("'Dividi il gruppo' in the queue (over 12 names) puts the division in its place", async () => {
+    const base = rsvp([]);
+    render(
+      <GuestsScreen
+        snapshot={snapshot}
+        partners={partners}
+        canWrite
+        rsvp={{ ...base, snapshot: { ...base.snapshot, splits: [], peopleOrder: [] } }}
+        invites={invites}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Invia i link" }));
+    await userEvent.click(screen.getByRole("button", { name: "dividi dalla coda" }));
+    expect(screen.queryByText("sheet della coda")).toBeNull();
+    expect(await screen.findByRole("dialog", { name: /Dividi/ })).toBeTruthy();
   });
 
   it("without the invitations (old schema) or after a failed read, the sheets get nothing: today's send", async () => {

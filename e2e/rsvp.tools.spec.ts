@@ -12,7 +12,10 @@
  *  - AC3  "Risposte" section of the filters: Presenza, preferences, Link; chips; "Mostra N"
  *  - AC8  dietary summary: closed, never remembered, nested names, the note in full, "Mostra nell'elenco"
  *  - AC13 queue: step 1, copy / WhatsApp / Condividi mark and move on, Salta / Ricomincia, singular,
- *         Annulla, the "Appena segnato" strip survives a refresh but not a reload, focus
+ *         Annulla, the "Appena segnato" strip survives a refresh but not a reload, focus.
+ *         With the names of the couple each send is an invitation ("Copia messaggio", "Manda solo il messaggio",
+ *         FEAT-2026-026 T22); without them it is the one of before, with the three buttons. No date here, so no
+ *         video: the queue with the video is in `inviti.chat.mobile.spec.ts`
  * Not here: the read-only user (only the partner role holds `guests` permissions, so no member can read
  * Invitati without writing: component tests cover it), expired links (test clock: in
  * `rsvp.tools.time.spec.ts`) and the real iPhone (Gate C).
@@ -21,7 +24,8 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { cancelledSend, queueTitle, STILL_PREVIEW } from "./support/inviti";
+import { queueAt } from "./support/chat";
+import { queueTitle, STILL_PREVIEW, whatsappTextOf, withoutShare } from "./support/inviti";
 import {
   addGuest,
   addRsvpLink,
@@ -72,22 +76,9 @@ const left = (page: Page) => queue(page).getByText(/^Ne (resta|restano) \d+ su \
 const strip = (page: Page) => queue(page).getByText(/^Appena segnato: /);
 const sharedAt = async (linkId: string) =>
   (await db().from("rsvp_links").select("shared_at").eq("id", linkId).single()).data?.shared_at;
-/** The queue works on a browser without Web Share (desktop Chromium, an old WebView): declared. */
-const withoutShare = () => {
-  try {
-    delete (Navigator.prototype as unknown as { share?: unknown }).share;
-  } catch {}
-  try {
-    delete (navigator as unknown as { share?: unknown }).share;
-  } catch {}
-};
 /** What leaves: the couple's text, then the link on its own line (FEAT-2026-026, BR6). */
 const DEFAULT_TEXT = /^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/;
-const whatsappText = async (page: Page) => {
-  const href = (await queue(page).getByRole("link", { name: "WhatsApp" }).getAttribute("href"))!;
-  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
-  return decodeURIComponent(href.slice("https://wa.me/?text=".length));
-};
+const whatsappText = (page: Page) => whatsappTextOf(queue(page));
 
 test("Presenze card: the numbers add up, the detail line, the toggles filter with a chip and '12 di 42' (AC1, AC2)", async ({
   page,
@@ -377,8 +368,9 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
 
   await expect(left(page)).toHaveText("Ne restano 3 su 3");
   await expect(current(page)).toBeFocused();
-  await expect(q.getByRole("button", { name: "Copia link" })).toBeVisible();
-  await expect(q.getByRole("button", { name: "Condividi" })).toHaveCount(0); // no Web Share: declared
+  await expect(q.getByRole("button", { name: "Copia messaggio" })).toBeVisible();
+  // no Web Share: the message goes through WhatsApp, declared by a link and not a button
+  await expect(q.getByRole("button", { name: "Manda solo il messaggio" })).toHaveCount(0);
   const firstName = await current(page).innerText();
   const first = recipients.find((r) => r.name === firstName)!;
   expect(first.name).toBe("Famiglia Bianchi"); // groups come first in the list's order
@@ -386,19 +378,18 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   expect(await whatsappText(page)).toMatch(DEFAULT_TEXT);
   expect((await whatsappText(page)).endsWith(first.link.path)).toBe(true);
 
-  // the message is this recipient's: edited, it goes to WhatsApp as written plus the link; the URL alone is copied
+  // the message is this recipient's: edited, it goes to WhatsApp and to the clipboard as written plus the link
   await q.getByRole("button", { name: "Modifica il messaggio" }).click();
   await q.getByLabel("Messaggio").fill("Ciao a voi! Ecco il link:");
-  const [edited, address, ...rest] = (await whatsappText(page)).split("\n");
+  const written = await whatsappText(page);
+  const [edited, address, ...rest] = written.split("\n");
   expect(edited).toBe("Ciao a voi! Ecco il link:");
+  // the origin comes from the app's site URL (env), not from the e2e port: the URL is checked by shape
+  expect(address).toMatch(/^https?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
   expect(address!.endsWith(first.link.path)).toBe(true);
   expect(rest).toEqual([]);
-  await q.getByRole("button", { name: "Copia link" }).click();
-  // the origin comes from the app's site URL (env), not from the e2e port: the URL is checked by shape
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toMatch(/^https?:\/\/[^/\s]+\/rsvp\/[A-Za-z0-9_-]{43}$/);
-  expect(copied.endsWith(first.link.path)).toBe(true);
-  expect(copied).toBe(address);
+  await q.getByRole("button", { name: "Copia messaggio" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(written);
   await expect(strip(page)).toHaveText(`Appena segnato: ${first.name}`);
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
   await expect(current(page)).not.toHaveText(first.name);
@@ -410,7 +401,8 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   await expect.poll(() => sharedAt(first.link.linkId)).not.toBeNull();
 
   // Annulla: back to the one that was marked, counted again, the mark is gone
-  await q.getByRole("button", { name: "Annulla" }).click();
+  await queueAt(page, q, await current(page).innerText());
+  await q.getByRole("button", { name: `Annulla l'invio di ${first.name}` }).click();
   await expect(current(page)).toHaveText(first.name);
   await expect(current(page)).toBeFocused();
   await expect(left(page)).toHaveText("Ne restano 3 su 3");
@@ -418,7 +410,8 @@ test("queue: copy marks and moves on, Annulla goes back, the message is per reci
   await expect.poll(() => sharedAt(first.link.linkId)).toBeNull();
 
   // mark again: the screen refreshes behind the sheet and the strip stays (no timer)
-  await q.getByRole("button", { name: "Copia link" }).click();
+  await queueAt(page, q, first.name);
+  await q.getByRole("button", { name: "Copia messaggio" }).click();
   await expect(strip(page)).toBeVisible();
   await expect(page.getByText(/Condiviso il \d/).first()).toBeAttached(); // the refreshed list says so
   await expect(strip(page)).toHaveText(`Appena segnato: ${first.name}`);
@@ -449,20 +442,26 @@ test("queue: Salta moves on without a mark, WhatsApp marks, 'Ricomincia dai salt
   await expect(left(page)).toHaveText("Ne restano 3 su 3");
 
   const one = await current(page).innerText();
-  await q.getByRole("button", { name: "Copia link" }).click();
+  await q.getByRole("button", { name: "Copia messaggio" }).click();
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
   const two = await current(page).innerText();
+  await queueAt(page, q, two);
   await q.getByRole("button", { name: "Salta" }).click(); // no mark, the number does not change
+  await expect(current(page)).not.toHaveText(two);
   await expect(left(page)).toHaveText("Ne restano 2 su 3");
   const three = await current(page).innerText();
   expect(new Set([one, two, three]).size).toBe(3);
   await expect(current(page)).toBeFocused();
   expect(await sharedAt(link(two).linkId)).toBeNull();
 
+  await queueAt(page, q, three);
   const [popup] = await Promise.all([
     context.waitForEvent("page"),
-    q.getByRole("link", { name: "WhatsApp" }).click(),
+    q.getByRole("link", { name: "Manda solo il messaggio" }).click(),
   ]);
+  // what really opened: WhatsApp, with the link of this person
+  await popup.waitForURL(/wa\.me/);
+  expect(new URL(popup.url()).searchParams.get("text")).toContain(link(three).path);
   await popup.close();
   await expect(strip(page)).toHaveText(`Appena segnato: ${three}`);
   await expect.poll(() => sharedAt(link(three).linkId)).not.toBeNull();
@@ -473,7 +472,8 @@ test("queue: Salta moves on without a mark, WhatsApp marks, 'Ricomincia dai salt
   await q.getByRole("button", { name: "Ricomincia dai saltati" }).click();
   await expect(current(page)).toHaveText(two);
   await expect(left(page)).toHaveText("Ne resta 1 su 3");
-  await q.getByRole("button", { name: "Copia link" }).click();
+  await queueAt(page, q, two);
+  await q.getByRole("button", { name: "Copia messaggio" }).click();
   await expect(current(page)).toHaveText("Hai mandato tutti i link");
   await expect(left(page)).toHaveCount(0);
   await q.getByRole("button", { name: "Chiudi" }).first().click(); // (the sheet's X is "Chiudi" too)
@@ -488,17 +488,33 @@ test("queue: Salta moves on without a mark, WhatsApp marks, 'Ricomincia dai salt
   await expect(queue(page).getByText("Tutti hanno già ricevuto il loro link.")).toBeVisible();
 });
 
-test("queue with Web Share: 'Condividi' sits between WhatsApp and Copia; a cancelled share marks nothing, a completed one does (AC13)", async ({
+test("queue with Web Share and no names of the couple: 'Condividi' sits between WhatsApp and Copia; a cancelled share marks nothing, a completed one does (AC13, FEAT-2026-026 BR4)", async ({
   page,
 }) => {
   const w = await start();
   const { recipients } = await seedQueueRecipients(w);
+  // without a partner's name there is no invitation: the send is the one of before, with its three buttons
+  const cleared = await w.wedding.founderClient
+    .from("wedding_partners")
+    .update({ first_name: null, label: null })
+    .eq("wedding_id", w.weddingId);
+  expect(cleared.error).toBeNull();
   await open(page, w);
   await page.evaluate(() => {
+    const seen = window as unknown as { __texts: string[] };
+    seen.__texts = [];
     Object.defineProperty(navigator, "share", {
       configurable: true,
-      value: () => Promise.reject(new DOMException("cancelled", "AbortError")),
+      value: (data: { text: string }) => {
+        seen.__texts.push(data.text);
+        return Promise.reject(new DOMException("cancelled", "AbortError"));
+      },
     });
+  });
+  /** What the taps ask the server to write: here the mark leaves only after a share that went through. */
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.headers()["next-action"]) writes.push(r.postData() ?? "");
   });
   await openMenu(page, /^Invia i link/);
   const q = queue(page);
@@ -510,10 +526,14 @@ test("queue with Web Share: 'Condividi' sits between WhatsApp and Copia; a cance
   expect(order.map((t) => t.trim())).toEqual(["WhatsApp", "Condividi", "Copia link"]);
 
   // the person closes the system sheet
-  await cancelledSend(page, () => q.getByRole("button", { name: "Condividi" }).click());
+  const { linkId, path } = recipients.find((r) => r.name === name)!.link;
+  const texts = () => page.evaluate(() => (window as unknown as { __texts: string[] }).__texts);
+  await q.getByRole("button", { name: "Condividi" }).click();
+  await expect.poll(async () => (await texts()).length).toBe(1);
+  expect((await texts())[0]!.endsWith(path)).toBe(true);
   await expect(strip(page)).toHaveCount(0);
   await expect(current(page)).toHaveText(name);
-  expect(await sharedAt(recipients.find((r) => r.name === name)!.link.linkId)).toBeNull();
+  expect(await sharedAt(linkId)).toBeNull();
 
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", {
@@ -523,9 +543,10 @@ test("queue with Web Share: 'Condividi' sits between WhatsApp and Copia; a cance
   });
   await q.getByRole("button", { name: "Condividi" }).click();
   await expect(strip(page)).toHaveText(`Appena segnato: ${name}`);
-  await expect
-    .poll(() => sharedAt(recipients.find((r) => r.name === name)!.link.linkId))
-    .not.toBeNull();
+  await expect.poll(() => sharedAt(linkId)).not.toBeNull();
+  // one write about this link in all, after the second tap; the others only read its address
+  const marks = writes.filter((body) => body.includes(linkId));
+  expect(marks.length, "the address and one mark, never one for the cancelled share").toBe(2);
 });
 
 test("queue step 1: 'Continua con quelli pronti' leaves the missing one out, 'Crea i link mancanti' makes its link and goes on; the menu entry sits by 'Crea link per tutti' (AC13)", async ({
@@ -624,8 +645,11 @@ test.describe("320 px", () => {
     await seedQueueRecipients(w);
     await open(page, w);
     await openMenu(page, /^Invia i link/);
-    await expect(queue(page).getByRole("button", { name: "Copia link" })).toBeVisible();
-    await expect(queue(page).getByRole("button", { name: "Salta" })).toBeVisible();
+    await expect(queue(page).getByRole("button", { name: "Copia messaggio" })).toBeVisible();
+    await expect(
+      queue(page).getByText("Manda solo il messaggio", { exact: true }),
+    ).toBeInViewport();
+    await expect(queue(page).getByRole("button", { name: "Salta" })).toBeInViewport();
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
     const box = (await queue(page).boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(320 + 1);

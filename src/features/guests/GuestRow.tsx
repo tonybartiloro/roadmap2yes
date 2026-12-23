@@ -4,8 +4,9 @@ import { memo } from "react";
 import { Check, Clock, Heart, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { linkStateText, type Presence, type Recipient } from "@/features/rsvp/view";
+import type { Presence, Recipient } from "@/features/rsvp/view";
 import type { GuestView } from "./data";
+import { InviteButton, linkButton, MarkLines, useInviteRow } from "./InviteRowParts";
 import type { GuestRsvp } from "./rsvp-model";
 import { fullName, sideText, typeText, type PartnerNames } from "./view";
 
@@ -148,6 +149,8 @@ export const GuestRow = memo(function GuestRow({
   const type = typeText(guest.category);
   const side = sideText(guest.side, partners);
   const link = rsvp?.link ?? null;
+  const invite = useInviteRow(link?.recipient);
+  const button = linkButton(name, invite, link?.state.kind === "resend");
   const details = (
     <span
       className={`relative flex min-w-0 flex-1 flex-col md:grid md:items-center ${rowGap(Boolean(rsvp))} ${rowColumns(withGroup, withTable, Boolean(rsvp))}`}
@@ -213,7 +216,7 @@ export const GuestRow = memo(function GuestRow({
         <span
           className={`text-muted-foreground text-sm md:col-span-full ${guest.partyOnly === true ? "md:row-start-3" : "md:row-start-2"}`}
         >
-          {linkStateText(link.state)}
+          <MarkLines row={invite} state={link.state} />
         </span>
       ) : null}
       {extra}
@@ -222,11 +225,8 @@ export const GuestRow = memo(function GuestRow({
   const box = "flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left text-base";
   const sendSlot = !selecting && (onSend !== undefined || reserveSend);
 
-  return (
-    <li
-      className={`border-border border-b last:border-b-0 ${sendSlot ? "flex items-center" : ""}`}
-      data-testid="guest-row"
-    >
+  const row = (
+    <>
       {selecting ? (
         <label className={`${box} cursor-pointer`}>
           <Checkbox
@@ -251,14 +251,21 @@ export const GuestRow = memo(function GuestRow({
           type="button"
           variant="outline"
           className="mr-3 min-h-11 w-20 shrink-0 md:w-16"
-          aria-label={`Invia il link di ${name}`}
+          aria-label={button.label}
           onClick={() => onSend(link.recipient)}
         >
-          Invia
+          <span className="whitespace-normal">{button.text}</span>
         </Button>
       ) : sendSlot ? (
         <span aria-hidden className="mr-3 hidden w-16 shrink-0 md:block" />
       ) : null}
+    </>
+  );
+  return (
+    <li className="border-border border-b last:border-b-0" data-testid="guest-row">
+      {sendSlot ? <div className="flex items-center">{row}</div> : row}
+      {/* under the person, so the columns of the list stay in line */}
+      {selecting ? null : <InviteButton row={invite} className="mb-2 ml-3" />}
     </li>
   );
 });

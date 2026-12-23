@@ -108,7 +108,9 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('rsvp_split_people', 'wedding', '{}', '{}', '{}', false),
   ('rsvp_name_order', 'wedding', '{}', '{}', '{}', false),
   ('invite_settings', 'wedding', '{}', '{}', '{}', false),  -- T2: the choices and the texts of the invitations
-  ('invite_texts', 'wedding', '{}', '{}', '{}', false);
+  ('invite_texts', 'wedding', '{}', '{}', '{}', false),
+  ('sent_invites', 'wedding', '{}', '{}', '{}', false),  -- T16: the archive of the invitations sent
+  ('sent_invite_people', 'wedding', '{}', '{}', '{}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
@@ -146,6 +148,8 @@ insert into qa_functions (name, klass) values
   ('email_service_test_take', 'service'),
   ('rsvp_set_split', 'session'), ('rsvp_set_name_order', 'session'),  -- FEAT-2026-026 (T1)
   ('invite_settings_save', 'session'), ('invite_text_save', 'session'), ('rsvp_open_invite', 'session'),  -- FEAT-2026-026 (T2)
+  ('invite_prepare', 'session'), ('invite_mark_sent', 'session'), ('invite_unmark_sent', 'session'),  -- FEAT-2026-026 (T16)
+  ('invite_sent_list', 'session'), ('invite_sent_latest', 'session'),
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

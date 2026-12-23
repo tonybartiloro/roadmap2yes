@@ -7,10 +7,11 @@
  * page's own states (`data-hydrated`, `data-phase`, a role or a text), never a fixed time. The share is a stub.
  */
 import type { Page } from "@playwright/test";
-import { sql } from "../tests/acceptance/support/sql";
 import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
+import { phone } from "./support/chat";
+import { withPlannerReads } from "./support/reader";
 import {
   chooseLook,
   guestSession,
@@ -461,11 +462,7 @@ test("a read-only member sees the invitations and nothing to change or send (AC1
 }) => {
   await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
-  // No such role exists in the product yet: `planner` gets the read rows for the length of this test (as the room's spec does).
-  sql(
-    "insert into private.role_permissions (role, area, action) values ('planner','guests','read'), ('planner','partners','read'), ('planner','wedding','read') on conflict do nothing",
-  );
-  try {
+  await withPlannerReads(async () => {
     const reader = await createUser();
     const joined = await db()
       .from("memberships")
@@ -492,10 +489,11 @@ test("a read-only member sees the invitations and nothing to change or send (AC1
     await expect(t.getByLabel("Ora della cerimonia (facoltativa)")).toBeDisabled();
     // the list: no way to send
     await page.getByRole("tab", { name: "Persone" }).click();
-    await expect(page.getByRole("button", { name: /^Invia il link di/ })).toHaveCount(0);
-  } finally {
-    sql("delete from private.role_permissions where role = 'planner'");
-  }
+    await expect(page.getByTestId("guest-group").first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^(Invia il link di|Nuovo link per|Manda l'invito a)/ }),
+    ).toHaveCount(0);
+  });
 });
 
 test("two partners: a choice made from a screen that is out of date asks first, 'Annulla' shows the other's, 'Salva comunque' puts it on top (AC1, BR13)", async ({
@@ -623,9 +621,9 @@ test("dividing a group: 'Scegli tu', move a name, confirm with the numbers, one 
   const rows = page.getByTestId("invitation-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(/Anna e Luca/);
-  await expect(rows.nth(0)).toContainText("Da rimandare"); // its link, the one of the whole group, stopped
+  await expect(rows.nth(0)).toContainText("Il link non funziona più"); // the one of the whole group stopped
   await expect(rows.nth(1)).toContainText(/Marta e Paolo/);
-  await expect(rows.nth(1)).toContainText("Da rimandare");
+  await expect(rows.nth(1)).toContainText("Il link non funziona più");
   await expect(page.getByTestId("invitation-rows")).not.toContainText("Famiglia Esempio");
 
   // each invitation gets its own link from its own row, and the guest sees ITS names only, never the group's
@@ -634,7 +632,7 @@ test("dividing a group: 'Scegli tu', move a name, confirm with the numbers, one 
     ["Anna", ["Anna", "Luca"], ["Marta", "Paolo"]],
     ["Marta", ["Marta", "Paolo"], ["Anna", "Luca"]],
   ] as const) {
-    await page.getByRole("button", { name: new RegExp(`^Invia il link di .*${who}`) }).click();
+    await page.getByRole("button", { name: new RegExp(`^Nuovo link per .*${who}`) }).click();
     const link = page.getByRole("dialog", { name: /^Link di / });
     await link.getByRole("button", { name: "Crea link", exact: true }).click();
     await expect(link.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible();
@@ -779,6 +777,8 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
   context,
 }, info) => {
   await stillPreview(page);
+  // no share panel: the message leaves through WhatsApp. The queue makes the videos too, which are not looked at here
+  await phone(page, { share: "none" });
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   // a second recipient, a person on their own, with a link not sent
@@ -804,20 +804,23 @@ test("send from the queue 'Invia i link': WhatsApp opens the invitation of that 
   const queue = page.getByRole("dialog", { name: "Invia i link" });
   await expect(queueTitle(queue)).toBeVisible();
   const first = (await queueTitle(queue).textContent())!;
-  const wa = queue.getByRole("link", { name: "WhatsApp" });
+  const sentPath = first.includes("Marta") ? own.path : f.link.path;
+  const otherPath = first.includes("Marta") ? f.link.path : own.path;
+  const wa = queue.getByRole("link", { name: "Manda solo il messaggio" });
   const [popup] = await Promise.all([context.waitForEvent("page"), wa.click()]);
+  await popup.waitForURL(/wa\.me/);
+  expect(new URL(popup.url()).searchParams.get("text")).toContain(sentPath);
   await popup.close();
   const strip = queue.getByText(/^Appena segnato: /);
   await expect(strip).toBeVisible({ timeout: 20_000 });
-  const sentPath = first.includes("Marta") ? own.path : f.link.path;
-  const otherPath = first.includes("Marta") ? f.link.path : own.path;
   const guest = await guestSession(browser, info);
+  await stillPreview(guest.page); // which page opens, not how it moves
   await guest.page.goto(sentPath);
   await hydratedLayer(guest.page);
   await guest.page.goto(otherPath);
   await expect(guest.page.getByRole("heading", { level: 1 })).toBeAttached();
   await expect(layerOf(guest.page)).toHaveCount(0);
-  await queue.getByRole("button", { name: "Annulla" }).click();
+  await queue.getByRole("button", { name: `Annulla l'invio di ${first}` }).click();
   await expectNotSent(page, f, first.includes("Marta") ? own.linkId : f.link.linkId);
   await guest.page.goto(sentPath);
   await expect(guest.page.getByRole("heading", { level: 1 })).toBeAttached();

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleContent } from "@/domain/invites";
 import { InvitePreview } from "./InvitePreview";
+import { VideoBusy } from "./video-busy";
 
 vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -100,6 +101,63 @@ describe("InvitePreview", () => {
     act(() => void vi.advanceTimersByTime(500));
     expect(spy.shown).toBe(2);
     expect(spy.created).toBe(1);
+  });
+
+  it("while the video is being made the card stays still, and Rivedi comes back after (REV3-9)", () => {
+    const at = (busy: boolean) => (
+      <VideoBusy value={busy}>
+        <InvitePreview content={content} heading="Com'era" factory={factory} readMotion={() => "reduced"} />
+      </VideoBusy>
+    );
+    const rivedi = () => screen.getByRole<HTMLButtonElement>("button", { name: /Rivedi/ });
+    const { rerender } = render(at(false));
+    fireEvent.click(rivedi());
+    rerender(at(true));
+    expect([spy.created, spy.disposed]).toEqual([1, 1]);
+    expect(rivedi().disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("L'animazione torna quando il video è pronto.");
+    rerender(at(false));
+    fireEvent.click(rivedi());
+    expect(spy.created).toBe(2);
+  });
+
+  describe("one live drawing on the page", () => {
+    const Two = ({ second, motion = "yes" }: { second: boolean; motion?: "yes" | "reduced" }) => (
+      <>
+        <InvitePreview content={content} heading="Prima" factory={factory} readMotion={() => "yes"} />
+        {second ? <InvitePreview content={content} heading="Seconda" factory={factory} readMotion={() => motion} /> : null}
+      </>
+    );
+    const alive = () => spy.created - spy.disposed;
+    const review = (n: number) => fireEvent.click(screen.getAllByRole("button", { name: /Rivedi/ })[n]!);
+    const card = (n: number) => screen.getAllByText(/Con gioia vi invitiamo/).map((e) => e.closest(".absolute")!)[n]!;
+
+    it("starting one puts the other back to its still card, and Rivedi starts that one again", () => {
+      render(<Two second motion="reduced" />);
+      act(() => on.onReady?.());
+      expect(card(0).className).toContain("opacity-0");
+      review(1);
+      act(() => on.onReady?.());
+      expect([spy.created, alive()]).toEqual([2, 1]);
+      expect(card(0).className).not.toContain("opacity-0");
+      review(0);
+      act(() => on.onReady?.());
+      expect([spy.created, alive()]).toEqual([3, 1]);
+      expect(card(0).className).toContain("opacity-0");
+    });
+
+    it("one that would start by itself takes the place of another such, but not of one the person asked for", () => {
+      const { rerender } = render(<Two second={false} />);
+      rerender(<Two second />);
+      expect([spy.created, alive()]).toEqual([2, 1]);
+      rerender(<Two second={false} />);
+      expect(alive()).toBe(0);
+      review(0);
+      rerender(<Two second />);
+      expect([spy.created, alive()]).toEqual([3, 1]);
+      review(1);
+      expect([spy.created, alive()]).toEqual([4, 1]);
+    });
   });
 
   it("full screen closes with Escape and the player is given back on unmount", () => {

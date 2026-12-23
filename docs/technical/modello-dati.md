@@ -25,6 +25,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261222200000_email_service.sql` | Servizio email scelto nell'app: tabella `email_services` con password cifrata (FEAT-2026-026, uscita 1, ADR-0010) |
 | `20261223100000_rsvp_splits.sql` | Gruppo diviso in più inviti ("Scegli tu"), ordine dei nomi, terzo bersaglio di link e regali (FEAT-2026-026, uscita 2, ADR-0011) |
 | `20261223200000_invite_settings.sql` | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2) |
+| `20261224100000_invites_sent.sql` | Copia degli inviti mandati in chat: `sent_invites`, `sent_invite_people` e le loro funzioni (FEAT-2026-026, uscita 3, ADR-0013) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -587,6 +588,21 @@ Due migrazioni **additive**, `20261223100000_rsvp_splits.sql` (M1) e `2026122320
 - `rsvp_status`: ogni link ha `invite_at`; con `shared_at` e senza `invite_at` è "Condiviso il {data}, senza invito".
 - **`rsvp_page` + chiave `invitation`**, sempre presente: `null` se il link non ha il segno o manca il nome di entrambi gli sposi, altrimenti `{ first, people, wedding, party }`. Vedi [Sicurezza](sicurezza.md#invito-animato-sulla-pagina-pubblica-feat-2026-026).
 
+### Inviti mandati (M3, uscita 3, ADR-0013)
+
+Migrazione additiva `20261224100000_invites_sent.sql`. Il perché è nell'[ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md); accessi, cancellazione, audit e tetto sono in [Sicurezza](sicurezza.md#inviti-mandati-e-video-feat-2026-026-uscita-3).
+
+- `sent_invites`: una riga per invio, con i dati disegnati e i testi con i segnaposto. `message` (modello) e `message_text` (ritoccato a mano) si escludono; entrambi nulli = testo tolto con una persona eliminata. `mark` è l'elemento di `rsvp_links.invite_marks` scritto da quell'invio e dà l'ordine; `prev_*` conserva lo stato di prima, per l'annullamento. `link_id` diventa nullo se il link sparisce.
+- `sent_invite_people`: una riga per persona, nell'ordine dei nomi (`position`), con `part` (`wedding` o `party`). `guest_id` e `first_name` nulli = eliminata per sempre (trigger `guests_sent_delete`).
+
+| Funzione | Cosa fa |
+|---|---|
+| `invite_prepare(p_link_id)` | I dati di oggi da disegnare, per matrimonio e party, con un'impronta |
+| `invite_mark_sent(p_link_id, p_channel, p_drawn, …)` | Segno, "Condiviso" e copia insieme, o niente. `p_opened` assorbe il segno di `rsvp_open_invite` ("L'ho mandato") |
+| `invite_unmark_sent(p_sent_id)` | Toglie quella copia e il suo segno, in qualunque ordine |
+| `invite_sent_list(p_guest_ids, p_before, p_limit)` | Gli invii di queste persone, dal più recente, a pagine (20, massimo 50) |
+| `invite_sent_latest()` | L'ultimo invio con copia di ogni persona viva, per "Da rimandare" |
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -613,6 +629,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order` | Nessuna (sola lettura con `guests/read`) | `rsvp_set_split`, `rsvp_set_name_order` (`guests/write`) |
 | `invite_settings`, `invite_texts` | Nessuna (sola lettura con `guests/read`) | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista) |
 | `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
+| `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent` (`guests/write`); trigger `guests_sent_delete` |
 | `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
@@ -656,4 +673,5 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
 | 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |
 | 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |

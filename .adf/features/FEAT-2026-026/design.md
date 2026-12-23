@@ -46,7 +46,7 @@ Stati: caricamento "Preparo l'anteprima…" (carta ferma già visibile) · error
 
 ### 2.3 Persone: riga di un invito
 Ogni riga: nomi (tutti), **un solo segno** nell'ordine di AC16 (Da rimandare › Non partita › Non sappiamo se è partita › Condiviso il {data}), motivo scritto sotto, pulsanti "Manda l'invito" / "Manda per email". Chi ha avuto solo il link prima di R-19 non è "Da rimandare": la riga dice "Ha il link di prima: mandandogli l'invito vedrà l'invito animato." e il link resta quello di oggi (pagina di oggi).
-Motivi di "Da rimandare" (testo vero, sempre): "Aveva la data 12 giugno 2027" · "Aveva il luogo Villa Aurora" · "Aveva le ore 16.30" · "I nomi sono cambiati" · "Manca {nome}, aggiunta dopo". Distinto da "Il link non funziona più" (segno proprio già di oggi; qui il pulsante dice "Nuovo link"). Per "Da rimandare" il pulsante resta "Manda l'invito" (il link è valido, non se ne crea uno).
+Motivi di "Da rimandare" (testo vero, sempre): "Aveva la data 12 giugno 2027" · "Aveva il luogo Villa Aurora" · "Aveva le ore 16.30" · "I nomi sono cambiati" · "Non c'era {nome}" (una sola persona aggiunta; con più, "I nomi sono cambiati"). Distinto da "Il link non funziona più" (segno proprio già di oggi; qui il pulsante dice "Nuovo link"). Per "Da rimandare" il pulsante resta "Manda l'invito" (il link è valido, non se ne crea uno).
 
 ### 2.4 Foglio "Manda l'invito" (chat)
 Wireframe:
@@ -72,7 +72,7 @@ Wireframe:
 +--------------------------------+
 ```
 Il pulsante grande sta sempre nello stesso punto; il testo si cambia in Messaggi, non qui. Sola lettura: il foglio non c'è, "Inviti mandati" sì. Il testo si copia **nello stesso tocco** della condivisione (non prima); sotto il pulsante: "Se sotto il video manca il testo, incollalo: lo copio quando tocchi Manda l'invito." e, dopo il tocco, solo se la copia è riuscita, "Se sotto il video manca il testo, incollalo: è già copiato." Dopo la condivisione completata: riga `role="status"` "Condiviso il 14 giugno" con "Annulla".
-**Cosa apre il link:** l'invito animato solo per un link la cui consegna è registrata (video, messaggio con link o email, anche "Manda solo il messaggio"); gli altri link, anche già mandati, aprono la pagina di oggi.
+**Cosa apre il link:** l'invito animato solo per un link la cui consegna è registrata (video, messaggio con link o email, anche "Manda solo il messaggio" e "Copia messaggio", che porta il link: se dal foglio non è ancora partito nulla conta come messaggio mandato, dopo un invio copia e basta); gli altri link, anche già mandati, aprono la pagina di oggi.
 
 | Stato | Testo / comportamento |
 |---|---|
@@ -87,6 +87,8 @@ Il pulsante grande sta sempre nello stesso punto; il testo si cambia in Messaggi
 | Senza data | "Senza data non posso fare il video. Scegli la data, oppure manda solo il messaggio." + "Vai a Scelte" |
 
 **Inviti mandati** (disclosure nel foglio del destinatario): una riga per invio, "14 giugno, 18.40 · Chat · per Anna, Luca e Sofia · da Jolanda"; email: "· Email a anna@example.test". Tocco → vista "Com'era": banner "Così è partito il 14 giugno. Non contiene il link." + animazione ridisegnata con i dati di allora + testo + **Rivedi**. Invio del solo messaggio: "Hai mandato solo il messaggio" + testo. Email di esito incerto: "Non sappiamo se è partita". Persona eliminata: "1 persona eliminata" al posto del nome. Vuoto: "Non hai ancora mandato nessun invito a questa persona." Sola lettura: uguale, senza comandi.
+Invio senza copia (uscita 2): "Mandato il {data}. Di questo invio non c'è una copia da rivedere."
+Testo ritoccato a mano tolto con una persona: "Il testo non c'è più: conteneva il nome di una persona eliminata."
 
 ### 2.5 Nomi: da 1 a 12 e oltre (BR1)
 Sempre i nomi di battesimo di tutte le persone, prima gli adulti, poi i bambini, poi i neonati, "Marta, Luca, Sofia, Leo e Nina", a capo liberi, mai il nome del gruppo, mai tagliati. Misura in frazione della larghezza W della carta (stessa regola in pagina, video 720 px ed email GIF 360 px):

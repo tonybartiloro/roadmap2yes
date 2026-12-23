@@ -66,7 +66,7 @@ export type InvitesData = Readonly<{
   datePeriod: boolean;
   /** Name and town of the chosen location, or null (BR3). */
   place: string | null;
-  /** Links that opened an invitation to the guest (`rsvp_links.invite_at`). */
+  /** Links the invitation was SENT on (`sentOnLink`, plus `withCopies`): one only opened by "Scarica il video" is not here. */
   openLinkIds: readonly string[];
 }>;
 
@@ -103,6 +103,31 @@ export function parseSettings(raw: unknown): InviteSettings | null {
   };
 }
 
+/** The mark is written with the share, a moment after it (`clock_timestamp` against `now`), waits included. */
+const SAME_SEND_MS = 60_000;
+
+/**
+ * Whether the invitation left on a link (REV3-7). `rsvp_mark_shared` of release 2 and every send with a copy write
+ * "Condiviso" and the mark together; "Scarica il video" writes only the mark. So: shared, and the first mark is not
+ * later than that share. A link of before the invitations, only opened since, has its mark after its share.
+ * Known and left so: "Condiviso" written while no partner had a name, on a link a download had opened before, counts
+ * as sent; nothing in the database tells it from a send of release 2.
+ */
+export function sentOnLink(link: { shared_at: string | null; invite_marks: readonly string[] | null }): boolean {
+  const first = link.invite_marks?.[0];
+  return Boolean(link.shared_at && first) && Date.parse(first!) <= Date.parse(link.shared_at!) + SAME_SEND_MS;
+}
+
+/**
+ * A link with a copy on it was sent on, whatever its marks say: it keeps only the last ten, and many downloads can push
+ * out the one of the send (REV3-7). `copies`: the last send of every person, already read by the page.
+ */
+export function withCopies(state: InvitesData, copies: readonly { linkId: string | null }[]): InvitesData {
+  const ids = new Set(state.openLinkIds);
+  for (const { linkId } of copies) if (linkId !== null) ids.add(linkId);
+  return ids.size === state.openLinkIds.length ? state : { ...state, openLinkIds: [...ids] };
+}
+
 /** The choices, texts and what the invitation needs; `null` while the database has no M2 (the tab stays away). */
 export async function loadInvites(db: Db): Promise<InvitesData | null> {
   const [settings, texts, decisions, marked] = await Promise.all([
@@ -111,7 +136,7 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
     db.from("decisions").select("key, chosen_option_id").in("key", ["date", "location"]).eq("status", "taken"),
     // the links outgrow one response of the API: paged, with a unique order, as every other read of the list
     allPages((from, to) =>
-      db.from("rsvp_links").select("id").not("invite_at", "is", null).is("revoked_at", null).order("id").range(from, to),
+      db.from("rsvp_links").select("id, shared_at, invite_marks").not("invite_at", "is", null).is("revoked_at", null).order("id").range(from, to),
     ).then(
       (data) => ({ data, error: null }),
       (error: unknown) => ({ data: null, error: { code: error instanceof PageReadError ? error.code : undefined } }),
@@ -159,7 +184,7 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
     date: scenario?.data?.kind === "fixed" ? scenario.data.date_from : null,
     datePeriod: scenario?.data?.kind === "period",
     place: location?.data ? placeLabel(location.data.title, location.data.comune) : null,
-    openLinkIds: (marked.data ?? []).map((l) => l.id),
+    openLinkIds: (marked.data ?? []).filter(sentOnLink).map((l) => l.id),
   };
 }
 

@@ -13,7 +13,7 @@
  *  - AC7   "Nuovo link" and "Revoca link": the old link is dead at once, the answers stay
  *  - AC8   "Condiviso il" only after a real copy / share / WhatsApp tap, Annulla; presence and the
  *          group summary; the read-only presence in the person sheet
- *  - AC9   mode switch, delete, restore, delete for good: which links work, "Da rimandare"
+ *  - AC9   mode switch, delete, restore, delete for good: which links work, "Il link non funziona più"
  *  - AC13  (the export is proved in tests/integration/rsvp.actions.test.ts)
  *  - REV-127 a note with <script> is text; "Annulla importazione" says how many stay
  */
@@ -63,6 +63,8 @@ const statusOf = async (page: Page, path: string) =>
       headers: { "x-forwarded-for": uniqueIp() },
     })
   ).status();
+/** The mark of who had a link that stopped working. */
+const DEAD = "Il link non funziona più";
 const sharedAt = async (linkId: string) =>
   (await db().from("rsvp_links").select("shared_at").eq("id", linkId).single()).data?.shared_at;
 
@@ -244,9 +246,10 @@ test("'Nuovo link' and 'Revoca link' ask first; the old link is dead at once, th
   const kept = await db().from("rsvp_responses").select("status, diet").eq("id", mario);
   expect(kept.data).toEqual([{ status: "yes", diet: ["vegan"] }]);
 
-  // the label survives a reopened sheet, and a new link works again
+  // the row says it too, whose button becomes "Nuovo link"; the label survives a reopened sheet, and a new link works again
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  await expect(row(page, "Mario Verdi")).toContainText("Il link non funziona più");
+  await page.getByRole("button", { name: "Nuovo link per Mario Verdi" }).click();
   await sheet(page).getByRole("button", { name: "Crea un nuovo link" }).click();
   await expect(sheet(page).getByRole("button", { name: "Copia link" })).toBeVisible();
   const again = (await currentRsvpLink(w, { guestId: mario }))!;
@@ -308,10 +311,13 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   // in the list: the toast "Ora risponde ognuno per sé." is still on screen and contains the same words
   await expect(page.getByTestId("guest-list").getByText("Risponde ognuno per sé")).toBeVisible();
   expect(await statusOf(page, shared.path)).toBe(404);
-  // each person is a recipient on their own and the old shared link is gone: "Da rimandare"
-  await expect(row(page, "Anna Rossi")).toContainText("Da rimandare");
-  await expect(row(page, "Luca Rossi")).toContainText("Da rimandare");
-  await expect(page.getByRole("button", { name: "Invia il link di Anna Rossi" })).toBeVisible();
+  // each person is a recipient on their own and the old shared link is gone: they need a new one. Not "Da rimandare",
+  // which is an invitation with old data on a link that is good (FEAT-2026-026, AC12)
+  for (const name of ["Anna Rossi", "Luca Rossi"]) {
+    await expect(row(page, name)).toContainText(DEAD);
+    await expect(row(page, name)).not.toContainText("Da rimandare");
+    await expect(page.getByRole("button", { name: `Nuovo link per ${name}` })).toBeVisible();
+  }
 
   // a personal link sent to Anna, then back to "insieme": hers stops, the group's works again
   const personal = await addRsvpLink(w, { guestId: ids[0]! }, { shared: true });
@@ -328,10 +334,11 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   await expect.poll(() => statusOf(page, personal.path)).toBe(404);
   expect(await statusOf(page, shared.path)).toBe(200);
   await expect(page.getByText(/^Condiviso il \d/)).toBeVisible();
-  await expect(page.getByText("Da rimandare")).toHaveCount(0);
+  await expect(page.getByText(DEAD)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Nuovo link per/ })).toHaveCount(0);
 });
 
-test("a person moved out of a shared group shows 'Da rimandare'; the group's link still works for the rest (AC9, BR3)", async ({
+test("a person moved out of a shared group shows 'Il link non funziona più'; the group's link still works for the rest (AC9, BR3)", async ({
   page,
 }) => {
   const w = await start();
@@ -343,8 +350,8 @@ test("a person moved out of a shared group shows 'Da rimandare'; the group's lin
     .eq("id", ids[2]!);
   expect(moved.error).toBeNull();
   await open(page, w);
-  await expect(row(page, "Marco Rossi")).toContainText("Da rimandare");
-  await expect(page.getByRole("button", { name: "Invia il link di Marco Rossi" })).toBeVisible();
+  await expect(row(page, "Marco Rossi")).toContainText(DEAD);
+  await expect(page.getByRole("button", { name: "Nuovo link per Marco Rossi" })).toBeVisible();
   expect(await statusOf(page, shared.path)).toBe(200);
 });
 
@@ -365,7 +372,7 @@ test("delete a group, restore it, delete it for good; delete a person for good: 
   await deleteGroup();
   await expect(page.getByRole("heading", { level: 2, name: /Famiglia Rossi/ })).toHaveCount(0);
   await expect.poll(() => statusOf(page, shared.path)).toBe(404);
-  await expect(row(page, "Anna Rossi")).toContainText("Da rimandare");
+  await expect(row(page, "Anna Rossi")).toContainText(DEAD);
 
   // restore: the dormant link wakes up by itself (BR4)
   await openMenu(page, /^Eliminati di recente \(1\)/);

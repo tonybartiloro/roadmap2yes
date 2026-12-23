@@ -22,22 +22,22 @@ const snapshot = (links: RsvpLink[], resendGuestIds: string[] = []): RsvpSnapsho
   resendGuestIds,
   responses: [],
 });
-const now = new Date("2026-12-23T10:00:00Z");
 
 describe("inviteCounts", () => {
-  it("counts sent (a working link that opened the invitation), to send and to send again", () => {
+  it("counts sent (a working link that opened the invitation), to send and to send again, each once", () => {
     const counts = inviteCounts(
-      [person("a"), person("b"), person("c"), person("d")],
-      snapshot([link("l1", "a"), link("l2", "b", { sharedAt: "2026-12-10T10:00:00Z" })], ["d"]),
-      now,
-      new Set(["l1"]),
+      [person("a"), person("b"), person("c"), person("d"), person("e")],
+      snapshot([link("l1", "a"), link("l2", "b", { sharedAt: "2026-12-10T10:00:00Z" }), link("l5", "e")], ["d"]),
+      new Set(["l1", "l5"]),
+      (r) => r.id === "e",
     );
-    // a: open link; b: link of before (no invitation); c: no link; d: its link stopped working
-    expect(counts).toEqual({ sent: 1, toSend: 2, resend: 1 });
+    // a: open link; b: link of before (no invitation); c: no link; d: its link stopped working, so it is to send with
+    // a new one and not "Da rimandare"; e: sent, its data changed
+    expect(counts).toEqual({ sent: 1, toSend: 3, resend: 1 });
   });
 
   it("a link that opened the invitation but does not work now is not sent", () => {
-    const counts = inviteCounts([person("a")], snapshot([link("l1", "a", { working: false })]), now, new Set(["l1"]));
+    const counts = inviteCounts([person("a")], snapshot([link("l1", "a", { working: false })]), new Set(["l1"]));
     expect(counts).toEqual({ sent: 0, toSend: 1, resend: 0 });
   });
 });

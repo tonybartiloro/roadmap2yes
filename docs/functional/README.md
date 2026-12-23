@@ -19,7 +19,7 @@ Convenzioni per chi scrive qui:
 | [Invitati](invitati.md) | Persone, gruppi, sposi, conteggi per lato, filtri, eliminati di recente |
 | [Sala e posti](sala-e-posti.md) | La sala con i tavoli, lo spostamento, i posti numerati, il Tavolo degli sposi e i testimoni |
 | [Conferme di presenza](conferme-di-presenza.md) | Il link per gli invitati, le risposte, gli stati dei link e la scadenza |
-| [Inviti](inviti.md) | L'invito animato: stile e colori, anteprima, invio, divisione dei gruppi, prova con un invitato finto |
+| [Inviti](inviti.md) | L'invito animato: stile e colori, anteprima, invio in chat con il video, inviti mandati e da rimandare, divisione dei gruppi, prova con un invitato finto |
 | [Lista nozze](lista-nozze.md) | Regali e quote, promesse, regali ricevuti, ringraziamenti e riepilogo |
 | [Home e Novità](home-e-novita.md) | Cosa fare adesso e cosa è cambiato |
 | [Opzioni](opzioni.md) | Guida, profili, impostazioni, aspetto, promemoria, Esci |

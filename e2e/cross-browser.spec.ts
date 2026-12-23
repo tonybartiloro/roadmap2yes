@@ -14,7 +14,8 @@ import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { beforeHydration } from "./support/hydration";
-import { queueTitle } from "./support/inviti";
+import { openQueue, phone, queueAt } from "./support/chat";
+import { queueTitle, whatsappTextOf } from "./support/inviti";
 import {
   addGiftItem,
   addGuest,
@@ -302,10 +303,11 @@ test("RSVP tools: the Presenze card filters, the dietary summary opens, the shee
   ).toBeLessThanOrEqual(0);
 });
 
-test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Condividi' only where Web Share exists", async ({
+test("RSVP queue: Manda solo il messaggio is WhatsApp only where there is no Web Share; it and Salta move on, a tap marks, the strip stays", async ({
   page,
   context,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const { recipients } = await seedQueueRecipients(w);
@@ -314,30 +316,35 @@ test("RSVP queue: WhatsApp and Salta move on, a tap marks, the strip stays; 'Con
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  await page.getByRole("button", { name: "Altro", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /^Invia i link/ })
-    .click();
-  const queue = page.getByRole("dialog", { name: "Invia i link" });
+  // the phone's own panel where the browser has one, WhatsApp where it has not
+  const hasShare = await page.evaluate(() => typeof navigator.share === "function");
+  const asIs = await openQueue(page);
+  await expect(
+    asIs.getByRole(hasShare ? "button" : "link", { name: "Manda solo il messaggio" }),
+  ).toBeVisible();
+  await expect(
+    asIs.getByRole(hasShare ? "link" : "button", { name: "Manda solo il messaggio" }),
+  ).toHaveCount(0);
+
+  // the panel of the system cannot be answered from here: the taps are tried without it
+  // the videos of the queue are not looked at here: a machine with no GPU would hold the page for seconds at each one
+  await phone(page, { share: "none" });
+  await page.reload();
+  const queue = await openQueue(page);
   const heading = queueTitle(queue);
   const counter = queue.getByText(/^Ne (resta|restano) \d+ su \d+$/);
   await expect(counter).toHaveText("Ne restano 3 su 3");
-  await expect(queue.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
-    "href",
-    /^https:\/\/wa\.me\/\?text=/,
-  );
-  const hasShare = await page.evaluate(() => "share" in navigator);
-  await expect(queue.getByRole("button", { name: "Condividi" })).toHaveCount(hasShare ? 1 : 0);
+  expect(await whatsappTextOf(queue)).toMatch(/^Ciao [^\n]+\nhttps?:\/\/[^/\s]+\/rsvp\//);
 
   const first = await heading.innerText();
   await queue.getByRole("button", { name: "Salta" }).click();
-  await expect(counter).toHaveText("Ne restano 3 su 3");
   await expect(heading).not.toHaveText(first);
+  await expect(counter).toHaveText("Ne restano 3 su 3");
   const second = await heading.innerText();
+  await queueAt(page, queue, second);
   const [popup] = await Promise.all([
     context.waitForEvent("page"),
-    queue.getByRole("link", { name: "WhatsApp" }).click(),
+    queue.getByRole("link", { name: "Manda solo il messaggio" }).click(),
   ]);
   await popup.close();
   await expect(queue.getByText(`Appena segnato: ${second}`)).toBeVisible();

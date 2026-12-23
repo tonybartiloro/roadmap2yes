@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "@/features/guests/data";
-import { parseSettings, saveSettings, saveText } from "./data";
+import { loadInvites, parseSettings, saveSettings, saveText, sentOnLink } from "./data";
 
 const rpc = (result: { data?: unknown; error?: { code?: string; message?: string; details?: string } | null }) =>
   ({ rpc: vi.fn().mockResolvedValue({ data: null, error: null, ...result }) }) as unknown as Db & { rpc: ReturnType<typeof vi.fn> };
@@ -35,6 +35,48 @@ describe("parseSettings", () => {
     expect(parseSettings({ ...SETTINGS, wedding_style: "luci" })).toBeNull();
     expect(parseSettings({ ...SETTINGS, wedding_palette: 5 })).toBeNull();
     expect(parseSettings(null)).toBeNull();
+  });
+});
+
+describe("sentOnLink (REV3-7)", () => {
+  const sent = (shared_at: string | null, ...invite_marks: string[]) => sentOnLink({ shared_at, invite_marks });
+  const SHARE = "2026-12-20T10:00:00.000001+00:00";
+  const MARK = "2026-12-20T10:00:00.004211+00:00";
+  const LATER = "2026-12-23T09:00:00+00:00";
+
+  it("a send of release 2 writes the share and the mark together: sent, also after a later download", () => {
+    expect(sent(SHARE, MARK)).toBe(true);
+    expect(sent(SHARE, MARK, LATER)).toBe(true);
+  });
+
+  it("a download without L'ho mandato writes only the mark: not sent", () => {
+    expect(sent(null, MARK)).toBe(false);
+    // shared before the invitations existed, opened by a download since
+    expect(sent(SHARE, LATER)).toBe(false);
+  });
+
+  it("no mark, no invitation", () => {
+    expect(sent(SHARE)).toBe(false);
+    expect(sentOnLink({ shared_at: SHARE, invite_marks: null })).toBe(false);
+  });
+
+  it("loadInvites counts only those", async () => {
+    const answers: Record<string, unknown[]> = {
+      rsvp_links: [
+        { id: "sent", shared_at: SHARE, invite_marks: [MARK] },
+        { id: "opened", shared_at: null, invite_marks: [MARK] },
+      ],
+    };
+    const from = (table: string) => {
+      const list = { data: answers[table] ?? [], error: null };
+      const query: Record<string, unknown> = {
+        maybeSingle: async () => ({ data: null, error: null }),
+        then: (done: (value: unknown) => unknown) => Promise.resolve(list).then(done),
+      };
+      for (const step of ["select", "in", "eq", "not", "is", "order", "range"]) query[step] = () => query;
+      return query;
+    };
+    expect((await loadInvites({ from } as unknown as Db))?.openLinkIds).toEqual(["sent"]);
   });
 });
 

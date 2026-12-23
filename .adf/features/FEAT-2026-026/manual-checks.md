@@ -30,13 +30,27 @@ Preparazione: in produzione, un invitato finto (nome "Prova", email tua), un gru
 | 13 | Condividere da iPhone | "Invia il link di…" → Condividi: si apre il foglio di sistema con testo e link; dopo l'invio compare "Condiviso il…" con Annulla. Annulla davvero: il link torna alla pagina di oggi. | |
 | 14 | Tastiera | Scrivere la frase con la tastiera del telefono: i pulsanti dati non finiscono sotto la tastiera. | |
 
-## Uscita 3 — chat con il video (da fare prima di "Manda l'invito" con il video)
+## Uscita 3 — video in chat (prima di mandarlo a invitati veri)
+
+Con un iPhone e, se c'è, un Android. Solo invitati finti (per esempio Anna, Luca e Marta) e chat con te stesso.
+
+| # | Cosa | Come | Esito (iPhone / Android) |
+|---|---|---|---|
+| 15 | Il video in WhatsApp | Manda l'invito a te stesso: il video parte, è nitido e i nomi si leggono (non ha suono). | |
+| 16 | Il testo sotto il video | Sotto il video ci sono testo e link? Se mancano, tieni premuto, "Incolla": devono essere già copiati. | |
+| 21 | Annullare la condivisione | Tocca "Manda l'invito" e chiudi senza scegliere la chat: non deve comparire "Condiviso il". | |
+| 22 | Condividere e tornare | Manda davvero e torna nell'app: c'è "Condiviso il" con "Annulla", e una riga in "Inviti mandati". | |
+| 23 | Bloccare il telefono | Mentre dice "Preparo il video…" blocca lo schermo, aspetta un minuto e sblocca: riprende e arriva a "Video pronto". | |
+| 24 | Un telefono più vecchio | Prepara un video e segna quanti secondi ci mette; se non riesce, "Manda solo il messaggio" deve funzionare. | |
+| 25 | La coda con tre invitati | "Altro > Invia i link": mandane uno, chiudi, riapri: riparte dagli altri due; mandali. | |
+
+Per il team:
 
 | # | Cosa | Come | Esito |
 |---|---|---|---|
-| 15 | Video vero in WhatsApp | Manda a te stesso il video con la didascalia: si vede, si sente (muto va bene), i nomi si leggono, 720 × 900. | |
-| 16 | Testo sotto il video | Dopo la condivisione manca il testo? Incollalo: il testo deve essere già copiato (iPhone lo perde spesso). | |
-| 17 | Safari e Chrome del Mac | Il video si prepara e il foglio arriva a "Video pronto" senza blocchi. Annotare i secondi. | |
+| 17 | Safari e Chrome del Mac | Il foglio arriva a "Video pronto" senza blocchi. Annotare i secondi. | |
+| 26 | Il segno parte con il pannello aperto | Link mai mandato: tocca "Manda l'invito" e **lascia aperto** il pannello di condivisione; da un altro dispositivo il link apre già l'invito. Chiudi il pannello: il link torna alla pagina di prima. | |
+| 27 | Pannello che non risponde mai | Se succede, annotare telefono e app. Se la pagina era sparita ed è tornata, dopo circa 4 secondi compare "Condiviso il" con "Annulla". Se non era mai sparita, i pulsanti restano fermi su "Un attimo…" finché non si ricarica: limite noto. | |
 
 ## Uscita 4 — email (da fare prima di "Manda a tutti")
 

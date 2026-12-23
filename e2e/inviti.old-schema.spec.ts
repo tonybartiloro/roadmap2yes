@@ -9,9 +9,10 @@
  * to the old version; run on the current schema it FAILS at the first assertion (the guard), it never skips.
  * Invented data only.
  */
-import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+// a request the browser drops because the page goes away (the login page, left while it still asks) is not a problem
+import { watchProblems as watch } from "./support/inviti";
 import {
   addGuest,
   addGuestGroup,
@@ -32,20 +33,6 @@ async function family(w: SeededWedding) {
   for (const name of ["Anna", "Luca"])
     ids.push(await addGuest(w, { firstName: name, lastName: "Rossi", groupId: group }));
   return { group, ids };
-}
-
-/** Errors the browser would show: page errors, console errors, failed or 5xx requests. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => {
-    if (m.type() === "error") problems.push(`console: ${m.text()}`);
-  });
-  page.on("response", (r) => {
-    if (r.status() >= 500) problems.push(`${r.status()} ${new URL(r.url()).pathname}`);
-  });
-  page.on("requestfailed", (r) => problems.push(`failed ${new URL(r.url()).pathname}`));
-  return problems;
 }
 
 test("the guard: the database really is the old one", async () => {

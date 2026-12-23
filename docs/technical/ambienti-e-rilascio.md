@@ -634,6 +634,16 @@ Due migrazioni additive: `20261223100000_rsvp_splits.sql` (M1) e `20261223200000
 - [ ] **Rollback** (mai SQL in produzione): Instant Rollback di Vercel. Il codice precedente gira sullo schema nuovo: tutti i link aprono la pagina di sempre e i gruppi in "Scegli tu" si vedono "ognuno per sé" (link, risposte e regali funzionano), senza poterli gestire. Lo schema si corregge in avanti.
 - Il freno non è un interruttore: ogni errore del livello dell'invito riporta alla pagina di prima (carta ferma o risposte), poi resta il rollback.
 
+## Rilascio dell'uscita 3 di FEAT-2026-026 (video in chat, inviti mandati)
+
+Una migrazione **additiva**, `20261224100000_invites_sent.sql` (M3): due tabelle, funzioni nuove, un trigger su `guests`. Nessuna funzione, colonna o riga esistente cambia. Nessun flag, nessuna variabile nuova; `mp4-muxer` entra nelle dipendenze. Va dopo l'uscita 2.
+
+- [ ] **Prima del merge**: CI verde con `e2e-full`, giro di sicurezza su copie e cancellazione senza punti bloccanti, OK dello sviluppatore al Gate C.
+- [ ] **Migrazione e deploy partono insieme.** Il codice precedente continua a funzionare sullo schema nuovo: manda come prima e non lascia copie. Il codice nuovo sullo schema vecchio manda come nell'uscita 2: Copia link, Condividi e WhatsApp dal foglio del link scrivono il segno, senza copia; il video non è offerto, archivio e "Da rimandare" non compaiono (`InviteSendSource.archive` falso). Vale anche per la coda. Si segue `migrate` fino al verde.
+- [ ] **Subito dopo**, in sola lettura: Invitati si apre, i segni "Condiviso il" sono quelli di prima, un link già mandato apre la stessa pagina, nessun errore nei log. Nessuno risulta "Da rimandare": gli invii di prima non hanno una copia.
+- [ ] **Prima di mandare il video a invitati veri**: lo sviluppatore fa le prove dell'uscita 3 di `.adf/features/FEAT-2026-026/manual-checks.md` con invitati finti, poi li elimina definitivamente.
+- [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel. Si torna al messaggio con il link; i link già mandati continuano ad aprire l'invito. Le due tabelle restano, e il trigger continua a togliere i nomi con "Elimina definitivamente". Gli invii fatti con il codice vecchio non lasciano copia; con il codice nuovo l'archivio riappare. Lo schema si corregge in avanti.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -660,7 +670,7 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 - **Ruotare il segreto** non ferma i link già mandati. Serve per impedire di ricopiare i link, non per revocarli.
 - **Fuga del segreto, runbook:**
   1. Generare il nuovo valore sul proprio computer (`openssl rand -base64 48`), senza incollarlo in chat o nei file. Impostarlo in Vercel per Production e per Preview, con valori diversi, marcato *Sensitive*. Vercel applica la variabile dai deploy successivi: serve un nuovo deploy. Aggiornare `.env.local` in locale.
-  2. Revocare i link attivi, uno per destinatario: nel foglio "Link di {nome}" tocca **Revoca link**. I destinatari risultano "Da rimandare".
+  2. Revocare i link attivi, uno per destinatario: nel foglio "Link di {nome}" tocca **Revoca link**. I destinatari già avvisati risultano "Il link non funziona più".
   3. Creare i link nuovi con **Altro > Crea link per tutti (N)**. Non funziona con la scadenza passata.
   4. Rimandare i link nuovi agli invitati e segnare "Condiviso il" al tocco.
 - Le risposte già date restano in tutti i casi: la revoca tocca solo i link.
@@ -694,5 +704,6 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
 | 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 3 (video in chat, M3 additiva, prove sul telefono, rollback) |
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |

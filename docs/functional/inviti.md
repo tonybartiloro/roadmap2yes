@@ -8,7 +8,7 @@ Si trovano in **Invitati**, nella scheda **Inviti**, accanto a **Persone** e **T
 
 Gli invitati vedono l'invito **dal momento in cui lo mandate**, non prima. Non c'è un interruttore.
 
-- **Mandare** vuol dire **Copia link**, **Condividi**, **WhatsApp** o la coda **Invia i link**. Anche Copia link conta: da quel momento il link apre l'invito, anche se poi lo incollate dove volete.
+- **Mandare** vuol dire **Manda l'invito** (con il video), **Manda solo il messaggio**, **Copia messaggio**, **Copia link**, **Condividi**, **WhatsApp** o la coda **Invia i link**. Anche Copia messaggio e Copia link contano: da quel momento il link apre l'invito, anche se poi lo incollate dove volete.
 - Un link **mai mandato**, o mandato **prima** che esistessero gli inviti, apre la pagina di sempre. In elenco, quest'ultimo dice "Condiviso il 12 marzo, senza invito". Per dargli l'invito basta mandarlo di nuovo.
 - **Annulla**, subito dopo l'invio, riporta il link com'era. Il messaggio che è già partito, però, non si ritira.
 - "Condiviso" e "mandato" non vogliono dire che l'invitato l'abbia letto: vuol dire che avete copiato o aperto il messaggio.
@@ -18,7 +18,7 @@ Gli invitati vedono l'invito **dal momento in cui lo mandate**, non prima. Non c
 
 La scheda ha tre blocchi: **Riepilogo**, **Aspetto** e **Messaggi** (chiuso).
 
-**Riepilogo** dice quanti inviti avete mandato e quanti no, e che cosa manca: il nome degli sposi, la data, il luogo. Ogni voce ha il suo collegamento. Per chi ha solo il permesso di lettura la scheda si vede, ma non si cambia.
+**Riepilogo** dice a che punto siete, per esempio "Mandati 12 · Da mandare 40 · Da rimandare 2", e che cosa manca: il nome degli sposi, la data, il luogo. Ogni voce ha il suo collegamento. Se c'è qualcuno da rimandare (più sotto trovate che cosa vuol dire), **Vedi chi è da rimandare (2)** vi porta da loro. Per chi ha solo il permesso di lettura la scheda si vede, ma non si cambia.
 
 **Aspetto** vale per un evento alla volta: **Matrimonio** o **Party**. Per ciascuno scegliete:
 
@@ -34,7 +34,7 @@ Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si 
 
 Ogni scelta si salva subito. Se il vostro partner cambia la stessa cosa nello stesso momento, l'app lo dice e non sovrascrive in silenzio.
 
-**Le modifiche valgono subito anche per gli inviti già mandati.** Se cambiate la data, il luogo, l'ora, lo stile, i colori o la frase, chi riapre il link vede il nuovo invito. Un messaggio già partito, invece, resta com'era: se serve, rimandatelo.
+**Il link mostra sempre i dati di oggi.** Se cambiate la data, il luogo, l'ora, lo stile, i colori o la frase, chi riapre il link vede il nuovo invito. Il video e il messaggio già partiti, invece, restano com'erano: se serve, rimandateli (vedi la sezione "Da rimandare", più sotto).
 
 ## L'anteprima
 
@@ -52,14 +52,89 @@ Chi viene **a tutto** riceve l'invito al matrimonio; chi viene **solo al party**
 
 ## Mandare un invito
 
-1. In **Invitati**, toccate **Invia** sulla riga del destinatario (o aprite la coda con **Altro > Invia i link**).
-2. Il foglio **Link di {nome}** mostra l'**anteprima** e il messaggio, che potete ritoccare solo per quell'invio. Il testo di tutti si cambia in **Messaggi**.
-3. Toccate **Copia link**, **Condividi** o **WhatsApp**. L'app aggiunge sempre il link in fondo al messaggio, e "Risposte entro il 12 giugno." se avete fissato una scadenza.
-4. Compare **Condiviso il {data}**, con **Annulla** per qualche secondo.
+L'invito parte in chat, dal vostro telefono: un **video** di circa 12 secondi, senza suono, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
 
-Se la **data** non è scelta, l'invito dice "Data da confermare": potete mandarlo lo stesso, dopo un avviso. Se manca il **luogo**, dice "Luogo da confermare", con l'avviso e il collegamento a Scelte. Per chi ha il link di prima, il foglio dice "Ha il link di prima: mandandogli l'invito vedrà l'invito animato.".
+1. In **Invitati**, toccate **Manda l'invito** sotto il nome del destinatario. Se non c'è ancora, gli manca il link: toccate **Invia**, poi **Crea link**, e **Manda l'invito** compare lì.
+2. Controllate l'**anteprima** e il **Messaggio**. Qui il testo cambia solo per questo invio; quello di tutti si cambia in **Messaggi**. L'app aggiunge da sola il link alla fine, e "Risposte entro il 12 giugno." se avete fissato una scadenza.
+3. Aspettate **Video pronto** e tenete aperta la pagina. Se uscite dall'app o il telefono si blocca, la preparazione si ferma e riprende quando tornate.
+4. Toccate **Manda l'invito** e scegliete la chat, per esempio WhatsApp. Se chiudete senza mandare, non viene segnato nulla.
+5. Compare **Condiviso il {data}**, con **Annulla**. Annulla toglie il segno e la copia in **Inviti mandati**, ma non ritira il messaggio già partito.
 
-Se la connessione cade proprio mentre l'app segna l'invio, il foglio dice "Non riusciamo a dire se l'invito è aperto" e propone **Riprova**.
+**Se sotto il video manca il testo, incollatelo.** Alcuni telefoni mandano il video e perdono il testo. L'app lo ha già copiato quando avete toccato **Manda l'invito**: nella stessa chat tenete premuto dove si scrive, toccate **Incolla** e mandate. Senza quel testo l'invitato non ha il link per rispondere. Se la copia non è riuscita, il foglio vi dice di toccare **Copia messaggio**.
+
+### Senza video
+
+- **Manda solo il messaggio** manda il testo con il link, che apre comunque l'invito animato. Conta come invito mandato.
+- **Copia messaggio** copia testo e link, da incollare dove volete. **Conta come invio**, come Copia link: compare "Condiviso il", e se non l'avete mandato toccate **Annulla**. Se invece avete appena mandato l'invito da quel foglio, copia e basta.
+- **Copia link**, **Condividi** e **WhatsApp** stanno nel foglio **Link di {nome}**, che si apre con **Link** (o **Invia**). Contano come invio, con il loro **Annulla**, e lasciano la loro copia in **Inviti mandati**, come gli altri. Copia link copia solo il link, senza il testo.
+
+### Se il video non si può fare o mandare
+
+- **Il telefono o il browser non crea video**: il foglio lo dice. Usate **Manda solo il messaggio**.
+- **Ci mette più di un minuto**: potete mandare solo il messaggio, oppure aspettare. Dopo cinque minuti si ferma da solo e c'è **Riprova**.
+- **Il telefono o il computer non sa condividere un video**: al posto di "Manda l'invito" c'è **Scarica il video**. Il testo viene copiato nello stesso momento. Mandate voi il video in chat con il testo, poi tornate e toccate **L'ho mandato**: solo allora l'invito risulta mandato. Il link apre l'invito già da quando scaricate, anche se poi non toccate L'ho mandato.
+- **Manca la data**: il video non si fa. Sceglietela, oppure mandate solo il messaggio: l'invito dirà "Data da confermare".
+- **Manca il luogo**: il video si può fare e dirà "Luogo da confermare", con un avviso e il collegamento a Scelte.
+- **La frase o il messaggio usano un dato che manca**: se è la frase, non si fa il video; se è il messaggio, non parte nulla finché non lo sistemate in **Messaggi**.
+
+Per chi ha il link di prima, il foglio dice "Ha il link di prima: mandandogli l'invito vedrà l'invito animato.". Se la connessione cade proprio mentre l'app segna l'invio, dice "Non riusciamo a dire se l'invito è aperto" e propone **Riprova**.
+
+### Se il link resta aperto
+
+A volte annullate un invio ma il link apriva già l'invito da prima, per esempio perché avevate scaricato il video. L'app lo dice: "Il link apre ancora l'invito: per chiuderlo usa Nuovo link." **Nuovo link** è nel foglio **Link di {nome}**: il link vecchio smette di funzionare, e a quella persona dovrete mandare quello nuovo. Se vi va bene che il link apra l'invito, non dovete fare nulla.
+
+### Con più di 12 nomi
+
+Prima di mandare, l'app avvisa: "Qui ci sono 14 nomi: nell'invito saranno piccoli." Potete scegliere **Dividi il gruppo**, per fare due o più inviti (vedi "Dividere un gruppo in più inviti", più sotto), oppure **Mandalo lo stesso**. Finché non scegliete, i pulsanti per mandare restano spenti.
+
+## Mandarli uno dopo l'altro
+
+Con **Altro > Invia i link** l'app vi presenta, uno alla volta, tutti quelli che non hanno ancora ricevuto il link.
+
+- **Con il video** è acceso all'inizio. Spento, manda solo il messaggio con il link, e conta come invito mandato. Si sceglie prima di cominciare.
+- Per ognuno vedete l'anteprima e gli stessi pulsanti del foglio singolo, più **Salta**. Mentre guardate un invito, l'app prepara già il video del prossimo.
+- Dopo ogni invio si passa da soli al successivo, e in alto resta "Appena segnato: {nome}" con **Annulla**.
+- **Se vi fermate a metà**, non perdete nulla: quando riaprite la coda leggete "Riparti da chi manca (8)" e ricominciate da chi non ha ancora ricevuto niente.
+- La coda non comprende chi è **da rimandare**: a loro mandate l'invito dalla loro riga.
+
+Il resto della coda è in [Conferme di presenza](conferme-di-presenza.md#creare-e-mandare-il-link).
+
+## Inviti mandati
+
+Ogni invito che mandate lascia una copia, da qualunque parte lo mandiate: **Manda l'invito**, la coda, o Copia link, Condividi e WhatsApp dal foglio del link. In fondo al foglio **Manda l'invito** aprite **Inviti mandati**: c'è una riga per ogni invio, per esempio "14 giugno, 18.40 · Chat · per Anna, Luca e Sofia · da Jolanda". Chi può solo leggere, e chi ha un link che non funziona più, trova il pulsante **Inviti mandati** nell'elenco.
+
+Toccando una riga vedete **Com'era**: l'invito con i nomi, la data, il luogo, lo stile e i colori di quel giorno, e il testo del messaggio, anche se dopo avete cambiato tutto. Al posto del link c'è scritto "[link]". Se avevate mandato solo il messaggio, c'è solo il testo.
+
+- Le copie non scadono e non si modificano. Seguono le persone: se ne spostate una in un altro invito, ritrovate anche lì quello che le avevate mandato.
+- Solo gli inviti mandati prima che esistesse l'archivio non hanno una copia. Se è l'unico invio, leggete "Mandato il 14 giugno. Di questo invio non c'è una copia da rivedere."
+- Un video scaricato non è un invio finché non toccate **L'ho mandato**: fino ad allora non ha una copia.
+- L'archivio tiene fino a 5000 inviti. Se è pieno, il foglio dice che l'invio non è stato segnato e se il link apre l'invito oppure no.
+
+**Se eliminate una persona per sempre.** Con **Elimina definitivamente** il suo nome sparisce anche dalle copie: al suo posto c'è "1 persona eliminata". Se avevate ritoccato a mano il messaggio di quell'invio, sparisce tutto quel testo. Se nella copia non resta nessuno, sparisce la copia.
+
+**Attenzione ai nomi scritti a mano.** Se nella **frase dell'invito** o nel **messaggio in chat** salvati in Inviti scrivete voi un nome, per esempio "Ciao Paolo", l'app non può riconoscerlo: resta nelle copie anche dopo "Elimina definitivamente". Resta anche se, ritoccando il messaggio di un invio, nominate qualcuno che non è in quell'invito. Usate i pulsanti che inseriscono i nomi al posto vostro.
+
+## Da rimandare
+
+**Da rimandare** compare accanto a chi ha ricevuto un **video** che non dice più il vero. Sotto c'è il perché:
+
+| Che cosa leggete | Che cosa è successo |
+|---|---|
+| Aveva la data 12 giugno 2027 | avete cambiato la data |
+| Aveva il luogo Villa Aurora | avete cambiato il luogo |
+| Aveva le ore 16.30, oppure Non aveva l'ora | avete cambiato o aggiunto l'ora |
+| Non c'era Leo | avete aggiunto una persona a quell'invito |
+| I nomi sono cambiati | avete corretto, tolto o aggiunto più nomi |
+| Aveva l'invito al party (o al matrimonio) | adesso è invitato all'altro |
+
+**Il link funziona ancora** e mostra già i dati giusti: è il video nella chat a essere vecchio. Toccate **Manda l'invito** e mandatene uno nuovo.
+
+- **Va via** quando mandate di nuovo l'invito, in qualunque modo: con il video, con il solo messaggio, o con Copia link, Condividi e WhatsApp. Va via anche se rimettete il dato com'era.
+- **Non conta** cambiare l'ordine dei nomi, lo stile, i colori, la frase o il messaggio.
+- **Non compare** se l'ultima cosa che avete mandato a quella persona è il solo messaggio o il solo link: il link mostra sempre i dati di oggi. Non compare nemmeno per gli inviti mandati prima che esistesse l'archivio.
+- È diverso da **Il link non funziona più**: in quel caso serve un **Nuovo link**.
+
+Per vedere solo loro usate **Vedi chi è da rimandare** nel Riepilogo, o il filtro **Link > Da rimandare** in Persone.
 
 ## Dividere un gruppo in più inviti
 
@@ -99,17 +174,17 @@ L'invitato non vede mai gli invitati o gli inviti degli altri, e la pagina non p
 Prima di mandare inviti veri, provate come li vedranno gli altri, con un invitato finto che ha **la vostra email e il vostro telefono**:
 
 1. In **Invitati > + Aggiungi > Una persona** aggiungete, per esempio, "Prova Anna", con il vostro indirizzo email. **Meglio senza gruppo**: così non si mescola ai nomi di un gruppo vero e quando lo togliete non cambia nulla per gli altri.
-2. Toccate **Invia** sulla sua riga, controllate l'anteprima e mandate l'invito a voi stessi (per esempio con Copia link o WhatsApp).
-3. Aprite il link dal telefono, anche dal browser di WhatsApp, e provate **Apri**, **Salta** e le risposte.
+2. Sulla sua riga toccate **Invia** e **Crea link**, poi **Manda l'invito**: controllate l'anteprima, aspettate il video e mandatelo a voi stessi in chat.
+3. Guardate il video e controllate che sotto ci sia il testo. Aprite il link dal telefono, anche dal browser di WhatsApp, e provate **Apri**, **Salta** e le risposte.
 4. Quando avete finito, **eliminatela per sempre**: **Elimina** e poi, da **Altro > Eliminati di recente**, **Elimina definitivamente**. Così sparisce da conteggi e presenze insieme alle sue risposte e al suo link. Finché c'è, conta come gli altri invitati.
 
 ## Cosa non c'è ancora
 
-- Il **video** da mandare in chat e l'**email** agli invitati con l'invito dentro arrivano nei prossimi rilasci. Per ora si manda il messaggio con il link, che apre l'invito animato.
-- L'archivio degli **inviti mandati** (rivedere un invito com'era partito) e "Da rimandare" quando cambiano data o luogo arrivano con il video.
+Gli inviti si mandano solo in chat: l'app non li manda ancora per **email**.
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, solo messaggio, telefoni senza video, coda "Con il video", avviso oltre 12 nomi, Inviti mandati e "Com'era", Da rimandare, nomi scritti a mano nelle copie |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |

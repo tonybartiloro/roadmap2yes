@@ -32,6 +32,8 @@ export type InviteSendSource = Readonly<{
   partnerA: string | null;
   partnerB: string | null;
   guests: readonly SendGuest[];
+  /** False = the database has no "Inviti mandati" yet: every send is the one of release 2, and there is no video. */
+  archive?: boolean;
 }>;
 
 export type SendPlan =

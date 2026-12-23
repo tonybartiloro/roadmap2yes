@@ -52,7 +52,7 @@ export interface QueueState<U = unknown> {
   total: number;
   /** The "Appena segnato" strip: no timer (D12), it stays until the next mark or the close. */
   last: { id: string; undo: U } | null;
-  /** The recipient the last `drop` skipped because their link stopped working (BR10). */
+  /** Who the queue moved by itself last: a `drop` (BR10) or an `unsent`. The view says why. */
   dropped: string | null;
   /** Counts every transition: lets the view announce and move the focus even if nothing else changed. */
   seq: number;
@@ -62,6 +62,8 @@ export type QueueAction<U = unknown> =
   | { type: "start"; ids: readonly string[] }
   | { type: "mark"; id: string; undo: U }
   | { type: "undo"; id: string }
+  /** The phone says late that nothing left: it waits with the skipped ones, whoever is on screen stays. */
+  | { type: "unsent"; id: string }
   | { type: "skip" }
   | { type: "restart" }
   | { type: "drop"; id: string };
@@ -133,6 +135,15 @@ export function reduceQueue<U = unknown>(
         seq,
       };
     }
+    case "unsent": {
+      if (status[action.id] !== "marked") return state;
+      return {
+        ...state,
+        status: { ...status, [action.id]: "skipped" },
+        last: state.last?.id === action.id ? null : state.last,
+        dropped: action.id, // no `seq`: the focus stays where it is
+      };
+    }
     case "skip": {
       if (state.current === null) return state;
       const next = { ...status, [state.current]: "skipped" as const };
@@ -165,6 +176,10 @@ export function reduceQueue<U = unknown>(
 
 const count = (state: QueueState, wanted: readonly QueueStatus[]): number =>
   state.order.filter((id) => wanted.includes(state.status[id]!)).length;
+
+/** Nobody has been dealt with yet: the choices of the whole queue are made here ("Con il video"). */
+export const atStart = (state: QueueState): boolean =>
+  state.total > 0 && count(state, ["pending"]) === state.total;
 
 /** N of "Ne restano N su M": not yet sent, the skipped ones included. */
 export const remaining = (state: QueueState): number => count(state, ["pending", "skipped"]);
