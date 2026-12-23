@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
@@ -8,9 +8,16 @@ import { inviteFonts } from "../fonts";
 import { InviteCard } from "../public/InviteCard";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
 import { COPY } from "./copy";
+import { VideoBusy } from "./video-busy";
 
 type Factory = typeof createInvitePlayer;
 type Phase = "still" | "loading" | "ready" | "failed";
+
+/**
+ * The one live drawing of the page: a phone draws one well, not two. `asked`: the person tapped "Rivedi", so a preview
+ * that would start by itself stays still instead of taking its place.
+ */
+let live: { stop: () => void; asked: boolean } | null = null;
 
 /** Same picture the guest gets: the still card, with the animation over it when the phone can and may play it. */
 function Picture({ content, shown, host }: { content: InviteContent; shown: boolean; host: RefObject<HTMLDivElement | null> }) {
@@ -29,6 +36,7 @@ function Picture({ content, shown, host }: { content: InviteContent; shown: bool
 /**
  * Preview of the invitation (design 2.2). The animation code is asked for only when this is on screen and the phone
  * allows motion; with "riduci movimento" (or data saving) the still card stays and "Rivedi" plays it on request.
+ * Starting it stops any other one on the page, which goes back to its still card.
  * The text of the card is real DOM text, read by screen readers; the canvas is hidden from them.
  */
 export function InvitePreview({
@@ -63,10 +71,28 @@ export function InvitePreview({
     latest.current = content;
   }, [content]);
 
+  const mineLive = useRef<typeof live>(null);
+  /** Puts the player away; the still card is there. */
+  const stop = useCallback(() => {
+    if (live === mineLive.current) live = null;
+    mineLive.current = null;
+    player.current?.dispose();
+    player.current = null;
+  }, []);
+
   const start = useCallback(
-    (autoplay: boolean) => {
-      if (player.current || !host.current) return;
-      play.current = autoplay;
+    (asked: boolean) => {
+      if (player.current || !host.current || (!asked && live?.asked)) return;
+      live?.stop();
+      mineLive.current = {
+        asked,
+        stop: () => {
+          stop();
+          setPhase("still");
+        },
+      };
+      live = mineLive.current;
+      play.current = true;
       setPhase("loading");
       const mine: InvitePlayer = factory(host.current, {
         fonts: inviteFonts,
@@ -78,7 +104,7 @@ export function InvitePreview({
           }
         },
         onFail: () => {
-          player.current = null;
+          stop();
           setPhase("failed");
         },
       });
@@ -86,20 +112,22 @@ export function InvitePreview({
       shownKey.current = JSON.stringify(latest.current);
       mine.show(latest.current);
     },
-    [factory],
+    [factory, stop],
   );
 
   // On screen: the animation starts by itself only when the phone allows motion.
   useEffect(() => {
     auto.current = readMotion() === "yes";
-    if (auto.current) start(true);
-    return () => {
-      player.current?.dispose();
-      player.current = null;
-    };
+    if (auto.current) start(false);
+    return stop;
     // once, when it appears: later changes of the content go through `show`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const busy = useContext(VideoBusy);
+  useEffect(() => {
+    if (busy) mineLive.current?.stop();
+  }, [busy]);
 
   // Other style, colours, names or phrase: the same player shows the new invitation, after a pause in the typing.
   useEffect(() => {
@@ -107,8 +135,7 @@ export function InvitePreview({
     if (!auto.current) {
       // reduced motion: after a change the card is the still one again; "Rivedi" animates on request
       shownKey.current = key;
-      player.current.dispose();
-      player.current = null;
+      stop();
       setPhase("still");
       return;
     }
@@ -119,10 +146,11 @@ export function InvitePreview({
       player.current.show(latest.current);
     }, 250);
     return () => clearTimeout(timer);
-  }, [key]);
+  }, [key, stop]);
 
   function review() {
     if (player.current) {
+      if (mineLive.current) mineLive.current.asked = true;
       if (phase === "ready") player.current.play();
       else play.current = true;
     } else if (phase !== "failed") {
@@ -144,7 +172,7 @@ export function InvitePreview({
     };
   }, [full]);
 
-  const message = phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
+  const message = busy ? COPY.videoBusy : phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
   return (
     <section aria-label="Anteprima dell'invito" className="flex min-w-0 flex-col gap-2">
       <h3 className="text-base font-medium">{heading}</h3>
@@ -182,7 +210,7 @@ export function InvitePreview({
         {message}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11" aria-describedby={status} onClick={review}>
+        <Button type="button" variant="outline" className="min-h-11" aria-describedby={status} disabled={busy} onClick={review}>
           <RotateCcw aria-hidden className="size-4" /> Rivedi
         </Button>
         <Button

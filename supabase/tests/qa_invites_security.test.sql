@@ -1,11 +1,11 @@
--- QA (T13) FEAT-2026-026 round 2: privileges "as in production" for everything M1 (rsvp_splits) and M2 (invite_settings)
--- create or change, straight from the catalog, plus the RLS between two weddings and the refusal of every role without
--- `guests/write` (f2-qa QA-2, the answer: `anon` runs NOTHING, not even rsvp_page, which is for service_role only).
+-- QA (T13, T23) FEAT-2026-026: privileges "as in production" for everything M1 (rsvp_splits), M2 (invite_settings) and
+-- M3 (invites_sent) create or change, straight from the catalog, plus the RLS between two weddings and the refusal of
+-- every role without `guests/write` (f2-qa QA-2, the answer: `anon` runs NOTHING, not even rsvp_page, which is for service_role only).
 -- HTTP/integration twins: tests/integration/rsvp.division*.test.ts, tests/acceptance/rsvp.invitation.test.ts.
 -- All data is FAKE (@example.test). One transaction, rolled back.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(337);
+select plan(448);
 -- production has no default table grant for service_role (FEAT-2026-022): the same here, inside this transaction
 revoke all on all tables in schema public from service_role;
 
@@ -43,8 +43,16 @@ insert into public.rsvp_links (id, wedding_id, split_id, token_hash) values
   (:'l1', :'w1_wedding'::uuid, :'sp1', extensions.digest('qi-l1', 'sha256')),
   (:'l2', :'w2_wedding'::uuid, :'sp2', extensions.digest('qi-l2', 'sha256'));
 
--- ===== 1. Catalog: the five new tables ============================================================
-create temp table qi_tables as select t from unnest(array['rsvp_splits', 'rsvp_split_people', 'rsvp_name_order', 'invite_settings', 'invite_texts']) t;
+-- M3: one copy per wedding, written by the owner of the tables (the functions are tried below and in invites_sent)
+insert into public.sent_invites (id, wedding_id, link_id, channel, event, sent_by, mark, style, palette, couple, phrase, message) values
+  ('a1000000-0000-4000-8000-0000000000f1', :'w1_wedding'::uuid, :'l1', 'video', 'wedding', :'w1_founder'::uuid, '2027-01-05', 'fedi', 2, '{Jolanda}', 'frase uno', 'Ciao {nomi} {link}'),
+  ('a1000000-0000-4000-8000-0000000000f2', :'w2_wedding'::uuid, :'l2', 'message', 'wedding', :'w2_founder'::uuid, '2027-01-05', 'fioritura', 1, '{Tito}', 'frase due', 'Ciao {nomi} {link}');
+insert into public.sent_invite_people (wedding_id, sent_id, position, part, guest_id, first_name) values
+  (:'w1_wedding'::uuid, 'a1000000-0000-4000-8000-0000000000f1', 1, 'wedding', :'g1', 'Anna'), (:'w1_wedding'::uuid, 'a1000000-0000-4000-8000-0000000000f1', 2, 'wedding', :'g2', 'Luca'),
+  (:'w2_wedding'::uuid, 'a1000000-0000-4000-8000-0000000000f2', 1, 'wedding', :'x1', 'Nina');
+
+-- ===== 1. Catalog: the seven new tables ============================================================
+create temp table qi_tables as select t from unnest(array['rsvp_splits', 'rsvp_split_people', 'rsvp_name_order', 'invite_settings', 'invite_texts', 'sent_invites', 'sent_invite_people']) t;
 select is(relrowsecurity, true, 'RLS on ' || t) from qi_tables join pg_class c on c.oid = ('public.' || t)::regclass;
 select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = t and cmd <> 'SELECT'), 0, 'no write policy on ' || t) from qi_tables;
 select is(has_table_privilege('anon', 'public.' || t, 'select, insert, update, delete, truncate, references, trigger')
@@ -63,7 +71,7 @@ select is(has_column_privilege('service_role', 'public.' || tbl, col, 'select, i
 select is(has_column_privilege('authenticated', 'public.' || tbl, col, 'insert, update, references'), false, 'authenticated cannot write ' || tbl || '.' || col) from qi_cols;
 select is(has_column_privilege('authenticated', 'public.rsvp_links', 'token_hash', 'select'), false, 'the token hash is still unreadable');
 
--- ===== 2. Catalog: every function M1 and M2 create or replace ========================================
+-- ===== 2. Catalog: every function M1, M2 and M3 create or replace ========================================
 -- who: u = authenticated with guests/write (couple RPCs), s = service_role only (the public page), n = nobody (private)
 create temp table qi_fns (sig text, who text);
 insert into qi_fns values
@@ -81,17 +89,21 @@ insert into qi_fns values
   ('private.rsvp_link_target(uuid)', 'n'), ('private.gift_live_choices(uuid,uuid,uuid,uuid)', 'n'), ('private.rsvp_gifts_json(uuid,uuid)', 'n'),
   ('private.invite_text_clean(text,text)', 'n'), ('private.invite_texts_check()', 'n'), ('private.invite_settings_json(uuid)', 'n'),
   ('private.invite_has_couple(uuid)', 'n'), ('private.rsvp_invitation_json(uuid,uuid,timestamptz)', 'n'),
-  ('private.rsvp_mark_link(uuid,timestamptz,boolean,boolean)', 'n');
+  ('private.rsvp_mark_link(uuid,timestamptz,boolean,boolean)', 'n'),
+  ('public.invite_prepare(uuid,timestamptz)', 'u'), ('public.invite_mark_sent(uuid,text,jsonb,text,text,timestamptz,timestamptz)', 'u'),
+  ('public.invite_unmark_sent(uuid)', 'u'), ('public.invite_sent_list(uuid[],timestamptz,integer)', 'u'), ('public.invite_sent_latest()', 'u'),
+  ('private.guests_sent_delete()', 'n'), ('private.invite_part_json(uuid,text,uuid[])', 'n'), ('private.invite_message_clean(text,boolean)', 'n'),
+  ('private.invite_sent_json(public.sent_invites)', 'n');
 select ok(to_regprocedure(sig) is not null, 'exists: ' || sig) from qi_fns;
 select is(has_function_privilege('anon', to_regprocedure(sig), 'execute'), false, 'anon cannot EXECUTE ' || sig) from qi_fns;
 select is(has_function_privilege('authenticated', to_regprocedure(sig), 'execute'), who = 'u', 'authenticated EXECUTE ' || sig || ': ' || (who = 'u')::text) from qi_fns;
--- service_role: the public page yes; the private helpers and the five RPCs that did not exist before never. The older
+-- service_role: the public page yes; the private helpers and the ten RPCs that did not exist before never. The older
 -- RPCs it still may execute (default privileges of Supabase) raise `forbidden` without a user: see section 5.
 select is(has_function_privilege('service_role', to_regprocedure(sig), 'execute'), who = 's', 'service_role EXECUTE ' || sig || ': ' || (who = 's')::text)
-  from qi_fns where who <> 'u' or sig ~ 'rsvp_set_split|rsvp_set_name_order|invite_settings_save|invite_text_save|rsvp_open_invite';
+  from qi_fns where who <> 'u' or sig ~ 'rsvp_set_split|rsvp_set_name_order|invite_settings_save|invite_text_save|rsvp_open_invite|invite_prepare|invite_mark_sent|invite_unmark_sent|invite_sent';
 select is((select count(*)::int from pg_proc p, aclexplode(p.proacl) a where p.oid = to_regprocedure(sig) and a.grantee = 0), 0, 'no PUBLIC grant: ' || sig) from qi_fns;
 select ok(coalesce((select p.proconfig from pg_proc p where p.oid = to_regprocedure(sig)) @> array['search_path=pg_catalog, pg_temp'], false), 'search_path fixed: ' || sig)
-  from qi_fns where who <> 'n' or sig like '%guests_rsvp_delete%';
+  from qi_fns where who <> 'n' or sig ~ 'guests_(rsvp|sent)_delete';
 select is((select p.prosecdef from pg_proc p where p.oid = to_regprocedure(sig)), true, 'SECURITY DEFINER: ' || sig) from qi_fns where who in ('u', 's') and sig not like '%rsvp_status%';
 
 -- the three overloads M1 and M2 replaced are gone (a stale overload would keep the old grants)
@@ -112,6 +124,8 @@ select is((select count(*)::int from public.rsvp_splits where wedding_id = :'w2_
         + (select count(*)::int from public.rsvp_name_order where wedding_id = :'w2_wedding'::uuid)
         + (select count(*)::int from public.invite_settings where wedding_id = :'w2_wedding'::uuid)
         + (select count(*)::int from public.invite_texts where wedding_id = :'w2_wedding'::uuid), 0, 'W1 partner reads nothing of W2');
+select is((select string_agg(id::text, ',') from public.sent_invites), 'a1000000-0000-4000-8000-0000000000f1', 'W1 partner: its own copy only');
+select is((select string_agg(first_name, ',' order by position) from public.sent_invite_people), 'Anna,Luca', 'W1 partner: the names of its own copy only');
 select is((select count(*)::int from public.rsvp_links where split_id = :'sp2'), 0, 'W1 partner does not see W2''s invitation link');
 select is((select count(*)::int from public.rsvp_links where split_id = :'sp1'), 1, 'W1 partner sees its own invitation link');
 select is((select invite_at is null from public.rsvp_links where id = :'l1'), true, 'the mark columns are readable by the partner');
@@ -122,17 +136,21 @@ select is((select count(*)::int from public.rsvp_splits where wedding_id = :'w1_
         + (select count(*)::int from public.rsvp_name_order where wedding_id = :'w1_wedding'::uuid)
         + (select count(*)::int from public.invite_settings where wedding_id = :'w1_wedding'::uuid)
         + (select count(*)::int from public.invite_texts where wedding_id = :'w1_wedding'::uuid)
+        + (select count(*)::int from public.sent_invites where wedding_id = :'w1_wedding'::uuid)
+        + (select count(*)::int from public.sent_invite_people where wedding_id = :'w1_wedding'::uuid)
         + (select count(*)::int from public.rsvp_links where wedding_id = :'w1_wedding'::uuid), 0, 'W2 partner reads nothing of W1');
 select is((select count(*)::int from public.rsvp_splits), 1, 'W2 partner: its own invitation');
 :su
 select tests.login(:'stranger'::uuid);
 select is((select count(*)::int from public.rsvp_splits) + (select count(*)::int from public.rsvp_split_people) + (select count(*)::int from public.rsvp_name_order)
-        + (select count(*)::int from public.invite_settings) + (select count(*)::int from public.invite_texts), 0, 'no wedding: reads nothing');
+        + (select count(*)::int from public.invite_settings) + (select count(*)::int from public.invite_texts)
+        + (select count(*)::int from public.sent_invites) + (select count(*)::int from public.sent_invite_people), 0, 'no wedding: reads nothing');
 :su
 select tests.login(:'fam'::uuid);
 select is((select count(*)::int from public.rsvp_splits) + (select count(*)::int from public.rsvp_split_people) + (select count(*)::int from public.rsvp_name_order)
-        + (select count(*)::int from public.invite_settings) + (select count(*)::int from public.invite_texts),
-  case when public.has_permission(:'w1_wedding'::uuid, 'guests', 'read') then 6 else 0 end, 'family: as much as guests/read allows, never W2');
+        + (select count(*)::int from public.invite_settings) + (select count(*)::int from public.invite_texts)
+        + (select count(*)::int from public.sent_invites) + (select count(*)::int from public.sent_invite_people),
+  case when public.has_permission(:'w1_wedding'::uuid, 'guests', 'read') then 9 else 0 end, 'family: as much as guests/read allows, never W2');
 :su
 select tests.login(:'plan_user'::uuid);
 select is((select count(*)::int from public.rsvp_splits where wedding_id <> :'w1_wedding'::uuid), 0, 'planner: never another wedding''s invitation');
@@ -140,10 +158,14 @@ select is((select count(*)::int from public.rsvp_splits where wedding_id <> :'w1
 select tests.login_anon();
 select throws_ok($$select count(*) from public.rsvp_splits$$, '42501', null, 'anon: rsvp_splits refused');
 select throws_ok($$select count(*) from public.invite_texts$$, '42501', null, 'anon: invite_texts refused');
+select throws_ok($$select count(*) from public.sent_invites$$, '42501', null, 'anon: sent_invites refused');
+select throws_ok($$select count(*) from public.sent_invite_people$$, '42501', null, 'anon: sent_invite_people refused');
 :su
 select tests.login_service();
 select throws_ok($$select count(*) from public.rsvp_split_people$$, '42501', null, 'service_role: rsvp_split_people refused (production has no default grant)');
 select throws_ok($$select count(*) from public.invite_settings$$, '42501', null, 'service_role: invite_settings refused');
+select throws_ok($$select count(*) from public.sent_invites$$, '42501', null, 'service_role: sent_invites refused');
+select throws_ok($$select count(*) from public.sent_invite_people$$, '42501', null, 'service_role: sent_invite_people refused');
 :su
 
 -- ===== 4. Writes are not reachable through the tables, only through the functions =====================
@@ -151,6 +173,9 @@ select tests.login(:'w1_founder'::uuid);
 select throws_ok(format($$insert into public.rsvp_splits (wedding_id, group_id) values (%L, %L)$$, :'w1_wedding', :'grp1'), '42501', null, 'partner: no insert into rsvp_splits');
 select throws_ok(format($$update public.invite_settings set wedding_style = 'ceralacca' where wedding_id = %L$$, :'w1_wedding'), '42501', null, 'partner: no update of invite_settings');
 select throws_ok($$delete from public.invite_texts$$, '42501', null, 'partner: no delete from invite_texts');
+select throws_ok($$update public.sent_invites set phrase = 'x'$$, '42501', null, 'partner: a copy is never changed');
+select throws_ok($$delete from public.sent_invites$$, '42501', null, 'partner: nor deleted, but by its Annulla');
+select throws_ok($$update public.sent_invite_people set first_name = 'Marta'$$, '42501', null, 'partner: nor are its names');
 select throws_ok(format($$update public.rsvp_links set invite_at = now() where id = %L$$, :'l1'), '42501', null, 'partner: no direct write of the mark');
 select throws_ok(format($$update public.rsvp_links set split_id = %L where id = %L$$, :'sp2', :'l1'), '42501', null, 'partner: no direct write of split_id');
 :su
@@ -159,6 +184,7 @@ select throws_ok(format($$update public.rsvp_links set split_id = %L where id = 
 select md5(coalesce(string_agg(x, '|' order by x), '')) as s_before from (
   select r::text x from public.rsvp_splits r union all select r::text from public.rsvp_split_people r union all select r::text from public.rsvp_name_order r
   union all select r::text from public.invite_settings r union all select r::text from public.invite_texts r
+  union all select r::text from public.sent_invites r union all select r::text from public.sent_invite_people r
   union all select r::text from public.rsvp_links r where wedding_id in (:'w1_wedding'::uuid, :'w2_wedding'::uuid)) t \gset
 create temp table qi_calls (fn text, args text);
 insert into qi_calls values
@@ -171,7 +197,12 @@ insert into qi_calls values
   ('rsvp_unmark_shared', format('%L::uuid, ''{"shared_at":null,"shared_by":null,"people":[]}''::jsonb', :'l1')),
   ('rsvp_create_links', '''[]''::jsonb, null::timestamptz'),
   ('rsvp_rotate_link', format('%L::uuid, gen_random_uuid(), extensions.digest(''x'', ''sha256''), null::timestamptz', :'l1')),
-  ('create_guest_family', '''Gruppo X'', ''both'', ''[]''::jsonb');
+  ('create_guest_family', '''Gruppo X'', ''both'', ''[]''::jsonb'),
+  ('invite_prepare', format('%L::uuid, null::timestamptz', :'l1')),
+  ('invite_mark_sent', format('%L::uuid, ''video'', ''{"wedding":{"couple":["Jolanda"],"people":[]},"party":null}''::jsonb, ''{link}''', :'l1')),
+  ('invite_unmark_sent', '''a1000000-0000-4000-8000-0000000000f1''::uuid'),
+  ('invite_sent_list', format('array[%L]::uuid[]', :'g1')),
+  ('invite_sent_latest', '');
 grant select on qi_calls to public;
 select tests.login_anon();
 select throws_ok(format($$select public.%I(%s)$$, fn, args), '42501', null, 'anon: ' || fn) from qi_calls;
@@ -191,6 +222,7 @@ select throws_ok(format($$select public.%I(%s)$$, fn, args), '42501', 'forbidden
 select md5(coalesce(string_agg(x, '|' order by x), '')) as s_after from (
   select r::text x from public.rsvp_splits r union all select r::text from public.rsvp_split_people r union all select r::text from public.rsvp_name_order r
   union all select r::text from public.invite_settings r union all select r::text from public.invite_texts r
+  union all select r::text from public.sent_invites r union all select r::text from public.sent_invite_people r
   union all select r::text from public.rsvp_links r where wedding_id in (:'w1_wedding'::uuid, :'w2_wedding'::uuid)) t \gset
 select is(:'s_after'::text, :'s_before'::text, 'no refused call changed a single row of the new tables or the links');
 
@@ -200,9 +232,16 @@ select throws_ok(format($$select public.rsvp_set_split(%L::uuid, 1, 'together', 
 select throws_ok(format($$select public.rsvp_mark_shared(%L::uuid, null, true)$$, :'l1'), 'P0001', 'link_not_found', 'W2 partner on W1''s link: link_not_found');
 select throws_ok(format($$select public.rsvp_open_invite(%L::uuid)$$, :'l1'), 'P0001', 'link_not_found', 'W2 partner on W1''s link: open_invite not found');
 select throws_ok(format($$select public.rsvp_unmark_shared(%L::uuid, '{"shared_at":null,"shared_by":null,"people":[]}'::jsonb)$$, :'l1'), 'P0001', 'link_not_found', 'W2 partner on W1''s link: unmark not found');
+select throws_ok(format($$select public.invite_prepare(%L::uuid)$$, :'l1'), 'P0001', 'link_not_found', 'W2 partner on W1''s link: nothing to draw');
+select throws_ok(format($$select public.invite_mark_sent(%L::uuid, 'video', '{"wedding":{"event":"wedding","style":"fedi","palette":1,"couple":["Tito"],"phrase":"x","people":[{"id":"%s","first_name":"Anna"}]},"party":null}'::jsonb, '{link}')$$, :'l1', :'g1'), 'P0001', 'link_not_found', 'W2 partner on W1''s link: no send');
+select is(public.invite_unmark_sent('a1000000-0000-4000-8000-0000000000f1') ->> 'restored', 'false', 'W2 partner on W1''s copy: as if it did not exist');
+select is(public.invite_unmark_sent(gen_random_uuid()), public.invite_unmark_sent('a1000000-0000-4000-8000-0000000000f1'), 'the same answer as an invented id, field by field');
+select is(public.invite_sent_list(array[:'g1']::uuid[]), '{"items": [], "next": null}'::jsonb, 'W2 partner asks for W1''s person: an empty archive');
+select is(public.invite_sent_latest()::text !~ 'Anna|Luca|Jolanda|frase uno', true, 'W2 partner: the last sends are its own');
 select throws_ok(format($$select public.rsvp_set_name_order(array[%L]::uuid[], array[%L]::uuid[])$$, :'g1', :'g1'), 'P0001', 'order_changed', 'W2 partner on W1''s person: nothing to reorder');
 select is((select count(*)::int from public.rsvp_name_order where wedding_id = :'w1_wedding'::uuid), 0, 'and still W2 cannot read W1''s order');
 :su
+select is((select count(*)::int from public.sent_invites where wedding_id = :'w1_wedding'::uuid), 1, 'W1''s copy is still there');
 select is((select count(*)::int from public.rsvp_name_order where guest_id = :'g1'), 0, 'the refused reorder wrote no row for W1''s person');
 select is((select invite_at is null from public.rsvp_links where id = :'l1'), true, 'the refused mark wrote nothing on W1''s link');
 

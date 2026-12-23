@@ -217,6 +217,15 @@ L'invito si disegna **nel browser**, con three.js, da un solo dato di partenza: 
   - `npm run invite:sheet`: i 24 ultimi fotogrammi su un'immagine, per il giudizio del designer; anch'esso in locale.
 - **Prestazioni.** Una lettura in più per caricamento (`rsvp_page` già estesa), in parallelo con quelle del layout.
 
+### Video in chat e inviti mandati (uscita 3, ADR-0013)
+
+Il video si crea **nel browser** dalla stessa scena e dallo stesso `InviteContent`; al server vanno solo i dati della copia. Regole in [Sicurezza](sicurezza.md#inviti-mandati-e-video-feat-2026-026-uscita-3), tabelle e funzioni in [Modello dati](modello-dati.md#inviti-mandati-m3-uscita-3-adr-0013), motivi nell'[ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md).
+
+- **`src/features/invites/files`.** `encoder.ts` prova davvero il codec H.264, perché Safari può dire sì e non dare fotogrammi; `video.ts` disegna, codifica e chiude l'MP4 con `mp4-muxer`; `runner.ts` prepara un video alla volta e tiene al massimo due file (quello sullo schermo e il prossimo), si ferma a pagina nascosta e carica `video.ts` solo quando serve; `share.ts` copia il testo, fa partire il segno e apre la condivisione nello stesso tocco.
+- **Invio.** `couple/send-invite.ts` (puro) ricava carta, messaggio e copia dalla risposta di `invite_prepare`; `use-invite-send.ts` gestisce segno, risposta persa e annullamento. Li usano il foglio `SendInviteSheet`, il foglio del link (`src/features/rsvp/LinkSend.tsx`: Copia link, Condividi, WhatsApp) e la coda (`QueueInvites.tsx`, `QueueSlot.tsx`): ogni invio di un invito lascia una copia.
+- **Archivio e "Da rimandare".** `src/domain/invites/sent.ts` (puro) ridisegna una copia e ne confronta i dati con quelli di oggi; `couple/marks.ts` dà un solo segno per destinatario; `SentInvites` mostra "Com'era". Le letture sono in `sent-data.ts`.
+- **Un disegno vivo per pagina.** Mentre si prepara un video l'anteprima diventa la carta ferma.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -248,6 +257,7 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
 | 2026-12-22 | FEAT-2026-026 | Settimo ambito della chiave segreta (servizio email, ADR-0010); `loadEmailService()` al posto di `emailEnabled()` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: video creato nel browser (`invites/files`, `mp4-muxer` caricato solo quando serve), invio, archivio e "Da rimandare" (ADR-0013) |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: moduli `src/domain/invites` e `src/features/invites`; invito disegnato nel browser con three.js, caricato in modo pigro, con carta ferma di ripiego e budget in CI (ADR-0012); gruppi divisi in inviti (ADR-0011) |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |
 | 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |

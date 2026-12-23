@@ -337,6 +337,28 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     p_value: "Con gioia {vi} aspettiamo",
   });
   if (phrase.error) throw new Error(`seed invite_texts: ${phrase.error.message}`);
+  // FEAT-2026-026 (T16): one invitation in the archive, sent by the founder's session to the pair above.
+  await w.founderClient.from("wedding_partners").update({ first_name: "Jolanda" }).eq("wedding_id", w.weddingId);
+  const linkId = randomUUID();
+  const link = await w.founderClient.rpc("rsvp_create_links", {
+    p_items: [
+      {
+        link_id: linkId,
+        split_id: (split.data as { splits: { id: string }[] }).splits[0]!.id,
+        token_hash: `\\x${randomBytes(32).toString("hex")}`,
+      },
+    ],
+  });
+  if (link.error) throw new Error(`seed the link of the invitation: ${link.error.message}`);
+  const card = await w.founderClient.rpc("invite_prepare", { p_link_id: linkId });
+  if (card.error) throw new Error(`seed invite_prepare: ${card.error.message}`);
+  const sent = await w.founderClient.rpc("invite_mark_sent", {
+    p_link_id: linkId,
+    p_channel: "video",
+    p_drawn: card.data,
+    p_message: "Ciao {nomi}! {link}",
+  });
+  if (sent.error) throw new Error(`seed sent_invites: ${sent.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -370,8 +392,9 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
 
 /**
  * Every table of W1 as the secret key reads it. `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`,
- * `invite_settings` and `invite_texts` are always empty here: the secret key cannot read them (FEAT-2026-026). That nobody can write them is asserted
- * table by table below (42501) and in supabase/tests/{rsvp_splits,invite_settings,qa_cross_wedding}.test.sql.
+ * `invite_settings`, `invite_texts`, `sent_invites` and `sent_invite_people` are always empty here: the secret key cannot
+ * read them (FEAT-2026-026). That nobody can write them is asserted table by table below (42501) and in
+ * supabase/tests/{rsvp_splits,invite_settings,invites_sent,qa_cross_wedding}.test.sql.
  */
 async function snapshot(wedding: string, label: string): Promise<Record<string, unknown>> {
   const service = loose(serviceClient());

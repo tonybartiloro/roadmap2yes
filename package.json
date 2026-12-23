@@ -15,6 +15,7 @@
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "lucide-react": "1.79.0",
+    "mp4-muxer": "5.2.2",
     "next": "16.4.6",
     "nodemailer": "10.6.1",
     "radix-ui": "1.8.1",

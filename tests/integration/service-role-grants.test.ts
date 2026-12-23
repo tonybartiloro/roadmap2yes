@@ -142,6 +142,10 @@ describe("the invitation page and the divided groups, as in production", () => {
     ["invite_texts", "select value from public.invite_texts"],
     ["rsvp_links", "select invite_at from public.rsvp_links"],
     ["gift_reservations", "select split_id from public.gift_reservations"],
+    ["sent_invites", "select id from public.sent_invites"],
+    ["sent_invites", "delete from public.sent_invites"],
+    ["sent_invite_people", "select first_name from public.sent_invite_people"],
+    ["sent_invite_people", "update public.sent_invite_people set first_name = 'x'"],
   ])("the server key cannot read %s directly", (table, statement) => {
     expect(() => sql(likeProduction(asService(statement)))).toThrow(
       new RegExp(`permission denied for table ${table}`),
@@ -159,5 +163,24 @@ describe("the invitation page and the divided groups, as in production", () => {
     expect(() => sql(likeProduction(asService(statement)))).toThrow(
       /permission denied for function|forbidden/,
     );
+  });
+
+  // T23: the archive. These exist since the revokes name service_role, so the refusal is the privilege itself, also on
+  // the local stack, where the server key has a default grant on everything new.
+  const archive = [
+    "select id from public.sent_invites",
+    "select first_name from public.sent_invite_people",
+    "select public.invite_prepare(gen_random_uuid())",
+    "select public.invite_mark_sent(gen_random_uuid(), 'video', '{}'::jsonb, '{link}')",
+    "select public.invite_unmark_sent(gen_random_uuid())",
+    "select public.invite_sent_list(array[gen_random_uuid()])",
+    "select public.invite_sent_latest()",
+  ];
+  it.each(archive)("nobody but the couple's session reaches the archive: %s", (statement) => {
+    for (const role of ["service_role", "anon"]) {
+      expect(() => sql(`begin; set local role ${role}; ${statement}; rollback;`), role).toThrow(
+        /permission denied for (table|function)/,
+      );
+    }
   });
 });

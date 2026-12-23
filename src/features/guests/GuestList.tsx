@@ -9,6 +9,7 @@ import type { GroupView, GuestView } from "./data";
 import { GroupHeader } from "./GroupHeader";
 import { GuestRow, rowColumns, rowGap } from "./GuestRow";
 import { InvitationRows } from "./InvitationRows";
+import { useInviteRow } from "./InviteRowParts";
 import { NO_RSVP, type GroupRsvp, type GuestRsvp } from "./rsvp-model";
 import { ShowMore } from "./ShowMore";
 import { categorySummary, PAGE_SIZE, type PartnerNames, type Section } from "./view";
@@ -168,6 +169,7 @@ function SectionBlock({
   const key = keyOf(section.id);
   const group = section.group;
   const rsvp = group ? handlers.rsvp?.groups.get(group.id) : undefined;
+  const invite = useInviteRow(rsvp?.recipient);
   const summary = [categorySummary(countGuests(section.members)), rsvp?.summary]
     .filter(Boolean)
     .join(" · ");
@@ -237,6 +239,8 @@ function SectionBlock({
               rsvp: {
                 accessibleName: groupAccessibleName(section.name, summary, rsvp.state, party),
                 line: rsvp.line,
+                invite,
+                dead: rsvp.state?.kind === "resend",
                 onSend: sendable && handlers.rsvp ? () => handlers.rsvp?.onSend(sendable) : null,
               },
             }

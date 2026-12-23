@@ -102,3 +102,11 @@ Nota di follow-up, senza modificare le decisioni sopra:
 ## Nota datata: 2026-12-20
 
 Superata in parte da R-18 (2026-12-20): esportazione (JSON e CSV) e importazione sono tolte dall'app, quindi non ci sono più file con nomi e preferenze alimentari da custodire, e le funzioni `import_guests`, `undo_guest_import` e `record_export` non esistono più. Restano valide le altre regole di questo ADR (RLS, permessi, audit senza dati personali, nessun valore nei log). I file già scaricati prima del rilascio restano sul dispositivo di chi li ha scaricati.
+
+## Nota datata: 2026-12-23
+
+Con FEAT-2026-026, uscita 3 ([ADR-0013](0013-inviti-mandati-ed-email-agli-invitati.md)), i nomi di battesimo degli invitati stanno anche nelle copie degli inviti mandati (`sent_invites` e `sent_invite_people`).
+- **Nessun audit sulle due tabelle: eccezione alla decisione 1.** Chi ha mandato e quando stanno già nella riga, e la copia non si modifica. Un audit ripeterebbe nomi e testi in un registro da cui non si cancella nulla. Il cambio del segno resta nell'audit del link (`rsvp_links`), senza nomi. Prezzo: di un invio annullato resta solo quel cambio.
+- **La decisione 2 vale anche qui.** "Elimina definitivamente" svuota la riga della persona in ogni copia e toglie il testo ritoccato a mano di quelle copie; senza più persone la copia sparisce.
+- **Limite noto.** Un nome scritto a mano nella frase o nel messaggio salvati, al posto del segnaposto, resta nelle copie: l'app non può riconoscerlo. La Guida lo dice.
+- **La decisione 3 non cambia.** `anon` e `service_role` non ricevono nulla.

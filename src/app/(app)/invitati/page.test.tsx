@@ -1,0 +1,89 @@
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { InvitesProps } from "@/features/guests/GuestsScreen";
+import GuestsRoute from "./page";
+
+/** The page with the archive of the invitations sent: there, not there yet, or not readable (FEAT-2026-026, T21). */
+const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/features/guests/GuestsScreen", () => ({ GuestsScreen: () => null }));
+vi.mock("./LoadError", () => ({ LoadError: () => null }));
+vi.mock("@/features/guests/data", () => ({
+  canReadGuests: async () => true,
+  loadGuests: async () => ({ guests: [], groups: [], tables: [] }),
+  GuestsLoadError: class extends Error {},
+}));
+vi.mock("@/features/invites/data", async (original) => ({
+  ...(await original<typeof import("@/features/invites/data")>()),
+  loadInvites: reads.invites,
+}));
+vi.mock("@/features/invites/sent-data", () => ({ loadLatestSent: reads.latest }));
+vi.mock("@/features/rsvp/data", () => ({ loadRsvp: async () => null, RsvpLoadError: class extends Error {} }));
+vi.mock("@/lib/clock", () => ({ getNow: async () => new Date("2026-12-23T10:00:00Z") }));
+vi.mock("@/features/guests/server", () => ({
+  pageContext: async () => ({
+    db: {
+      from: (table: string) =>
+        table === "wedding_partners"
+          ? {
+              select: async () => ({
+                data: [
+                  { user_id: "u1", slot: "A", first_name: "Jolanda", last_name: "Prova", label: null },
+                  { user_id: null, slot: "B", first_name: "Tito", last_name: null, label: null },
+                ],
+              }),
+            }
+          : { select: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) },
+    },
+  }),
+}));
+
+const log = vi.spyOn(console, "error").mockImplementation(() => {});
+const open = async () => {
+  const page = (await GuestsRoute({ searchParams: Promise.resolve({}) })) as ReactElement<{ invites?: InvitesProps }>;
+  return page.props.invites;
+};
+const LATEST = { copies: [], byGuest: {} };
+
+beforeEach(() => {
+  reads.invites.mockResolvedValue({ openLinkIds: [] });
+  reads.latest.mockReset().mockResolvedValue({ ok: true, ...LATEST });
+});
+afterEach(() => log.mockClear());
+
+describe("/invitati and the invitations sent", () => {
+  it("reads the last sends once and names who sent them", async () => {
+    expect(await open()).toMatchObject({ partnerA: "Jolanda", sent: { latest: LATEST, senders: { u1: "Jolanda" } } });
+    expect(reads.latest).toHaveBeenCalledTimes(1);
+  });
+
+  it("a link with a copy was sent on, even if its marks do not say so any more (REV3-7)", async () => {
+    reads.invites.mockResolvedValue({ openLinkIds: ["l1"] });
+    const copies = [{ linkId: "l1" }, { linkId: "l2" }, { linkId: null }];
+    reads.latest.mockResolvedValue({ ok: true, copies, byGuest: {} });
+    expect((await open())?.state).toEqual({ openLinkIds: ["l1", "l2"] });
+    expect(reads.latest).toHaveBeenCalledTimes(1); // the read the page makes already
+  });
+
+  it("the tables are not there yet: the tab of before, without marks and without noise", async () => {
+    reads.latest.mockResolvedValue({ ok: false, code: "not_migrated" });
+    const invites = await open();
+    expect(invites?.state).toEqual({ openLinkIds: [] });
+    expect(invites).not.toHaveProperty("sent");
+    expect(invites?.archive).toBe(false); // the sheets send as in release 2 (REV3-5)
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("the read fails, even by throwing: the same, with a fixed code in the log", async () => {
+    reads.latest.mockResolvedValue({ ok: false, code: "invalid_answer" });
+    const unread = await open();
+    expect(unread).not.toHaveProperty("sent");
+    expect(unread?.archive).not.toBe(false); // it is there, only not readable now
+    reads.latest.mockRejectedValue(new Error("Anna"));
+    expect((await open())?.state).toEqual({ openLinkIds: [] });
+    expect(log.mock.calls).toEqual([
+      ["invitati: sent invites load failed (invalid_answer)"],
+      ["invitati: sent invites load failed (error)"],
+    ]);
+  });
+});

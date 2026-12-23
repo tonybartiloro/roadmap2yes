@@ -78,7 +78,7 @@ export interface RsvpSnapshot {
   /** Last day the links work (chosen date + 30), `null` while the date is not chosen. */
   expiresOn: PlainDate | null;
   links: RsvpLink[];
-  /** People of a shared link that no working link covers now ("Da rimandare"). */
+  /** People of a shared link that no working link covers now ("Il link non funziona più"). */
   resendGuestIds: string[];
   responses: RsvpResponse[];
   /** Invitations of the divided groups, any mode (the division is remembered). Absent before M1. */
@@ -279,7 +279,7 @@ export function isExpired(expiresOn: PlainDate | null, now: Date): boolean {
 
 /**
  * State of a recipient. Precedence: 1 Scaduto, 2 Condiviso / Da condividere (a WORKING link),
- * 3 Da rimandare, 4 Nessun link.
+ * 3 Il link non funziona più (`resend`), 4 Nessun link.
  */
 export function linkState(recipient: Recipient, snapshot: RsvpSnapshot, now: Date): LinkState {
   if (snapshot.expiresOn !== null && isExpired(snapshot.expiresOn, now)) {
@@ -315,7 +315,8 @@ export function linkStateText(state: LinkState): string {
     case "to_share":
       return "Da condividere";
     case "resend":
-      return "Da rimandare";
+      // "Da rimandare" is an invitation whose data changed: its link is good (AC12)
+      return "Il link non funziona più";
     case "none":
       return "Nessun link";
   }
@@ -373,7 +374,7 @@ export function groupAccessibleName(
     name,
     summary.replaceAll(" · ", ", "),
     partyOnly > 0 ? `${partyOnly} solo al party` : "",
-    text ? `link ${text.toLowerCase()}` : "",
+    state?.kind === "resend" ? text.toLowerCase() : text ? `link ${text.toLowerCase()}` : "",
   ]
     .filter(Boolean)
     .join(", ");

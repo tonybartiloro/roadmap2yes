@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
@@ -71,8 +71,11 @@ export function InvitesTab({
   recipients,
   guests,
   counts,
+  onShowResend,
   canWrite,
 }: {
+  /** Leads to the recipients "Da rimandare" in Persone; absent when nobody can say who they are. */
+  onShowResend?: () => void;
   data: InvitesData;
   partnerA: string | null;
   partnerB: string | null;
@@ -95,6 +98,13 @@ export function InvitesTab({
   );
   const { settings } = saved;
   const readOnly = !canWrite;
+  // "Da rimandare" compares the hours: once a new one is saved the page counts again, here and in Persone
+  const router = useRouter();
+  const newTimes =
+    !saving && (settings.ceremonyTime !== data.settings.ceremonyTime || settings.partyTime !== data.settings.partyTime);
+  useEffect(() => {
+    if (newTimes) router.refresh();
+  }, [newTimes, settings.ceremonyTime, settings.partyTime, router]);
 
   const style = (event === "wedding" ? settings.weddingStyle : settings.partyStyle) as StyleId;
   const palette = (event === "wedding" ? settings.weddingPalette : settings.partyPalette) as PaletteNumber;
@@ -169,6 +179,11 @@ export function InvitesTab({
           Riepilogo
         </h2>
         <SummaryBlock counts={counts} missing={missingItems({ couple, date: data.date, place: data.place })} canWrite={canWrite} />
+        {counts && counts.resend > 0 && onShowResend ? (
+          <Button type="button" variant="outline" className="min-h-11 self-start" onClick={onShowResend}>
+            {`Vedi chi è da rimandare (${counts.resend})`}
+          </Button>
+        ) : null}
       </section>
 
       <section aria-labelledby="inv-look" className="flex flex-col gap-4">

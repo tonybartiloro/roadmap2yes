@@ -270,9 +270,20 @@ In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
 - *pgTAP*: `rsvp_splits`, `invite_settings`, `rsvp_model`, `qa_gifts_security` e `qa_catalog_matrix` (privilegi letti dal catalogo, funzioni negate anche alla chiave segreta, insieme esatto delle chiavi di `rsvp_page`).
 - *E2E*: oggi c'è solo quello dello schema vecchio (sotto). Gli e2e della pagina animata, della divisione e delle scene (tre istanti fissi per stile, senza confronto di pixel, da fare sul desktop) non sono ancora nel repository: **da confermare** con QA prima del Gate C.
 - **Ganci di prova.** `window.r2yInvite` (`freeze`, `stats`) c'è solo se `isTestClockAllowed()`, cioè con `E2E_CLOCK=1` e senza `VERCEL`. Li usano `e2e/inviti.public.mobile.spec.ts`, `inviti.couple.mobile.spec.ts` e `inviti.scene.desktop.spec.ts`, che aspettano `data-invite="ready"`, `data-phase` e l'idratazione, mai un tempo fisso.
-- **Schema vecchio.** `e2e/inviti.old-schema.spec.ts` gira nel solo progetto `old-schema`: la CI porta il database a prima di M1 (`npx supabase db reset --version 20261222200000`) e apre pagina RSVP e Invitati con il codice nuovo. In locale, sullo schema attuale, fallisce alla prima asserzione (la guardia): non si lancia senza aver portato indietro il database.
+- **Schema vecchio.** `e2e/inviti.old-schema.spec.ts` gira nel solo progetto `old-schema`: la CI porta il database a prima di M1 (`npx supabase db reset --version 20261222200000`) e apre pagina RSVP e Invitati con il codice nuovo. In locale, sullo schema attuale, fallisce alla prima asserzione (la guardia): non si lancia senza aver portato indietro il database. Il progetto `old-schema-2` (`e2e/inviti.old-schema-2.spec.ts`) fa lo stesso sullo schema dell'uscita 2, senza le tabelle degli inviti mandati (`--version 20261223200000`): gli invii funzionano come prima e il video non è offerto.
 - **Guida.** `src/features/guide/guide-docs.test.tsx` controlla che `inviti.md` e le altre pagine abbiano un solo H1, nessun salto di livello e link solo verso pagine della cartella, e che ogni pagina sia nella tabella di `README.md`.
 - **Dati.** Solo nomi finti (gli sposi Jolanda e Tito, invitati Anna, Luca, Marta, Paolo, Sofia, Leo, Nina) e indirizzi `@example.test`.
+
+### Video in chat e archivio (uscita 3)
+
+- **Provare a mano.** `npm run db:reset`, `npm run dev`, poi Invitati: crea il link di un invitato del seed e apri **Manda l'invito**. Servono i nomi degli sposi e una data scelta, altrimenti il video non parte.
+- **Browser.** Serve un browser con WebCodecs e H.264: Chrome e Safari su Mac vanno bene. **Il Chromium di Playwright non ha H.264**: lì il foglio dice che il browser non crea video, ed è il modo più semplice per provare quel caso.
+- **Condivisione.** Dove `navigator.canShare` non accetta file compare **Scarica il video**, con **L'ho mandato**. Il foglio di condivisione vero si prova solo con un telefono: vedi `.adf/features/FEAT-2026-026/manual-checks.md`.
+- **Caricamento.** `mp4-muxer` sta in `src/features/invites/files/video.ts`, che il runner importa solo quando prepara un video. Non importarlo altrove in modo statico: entrerebbe nel primo caricamento.
+- **Tempi.** Oltre 60 secondi di lavoro a pagina visibile il foglio propone il solo messaggio; a 5 minuti il runner si ferma (`VIDEO_SLOW_MS`, `VIDEO_STOP_MS`).
+- *Unit*: `src/domain/invites/sent.test.ts` (copia, motivi di "Da rimandare", segno unico), `src/features/invites/files/*.test.ts` (encoder, runner, video, condivisione), `SendInviteSheet.test.tsx`, `SentInvites.test.tsx`, `marks.test.ts`.
+- *Integration*: `tests/integration/invites.send.test.ts`. *pgTAP*: `supabase/tests/invites_sent.test.sql` (copia, annullamenti in ogni ordine, cancellazione definitiva, pagine, tetto, privilegi).
+- **Da confermare** con QA (T23): concorrenza vera a due sessioni, e2e del foglio e della coda, controllo dei file video.
 
 ## Prima di una prova completa
 
@@ -307,5 +318,6 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
 | 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
 | 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3: provare il video e l'archivio in locale, browser con H.264, test per livello |
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |

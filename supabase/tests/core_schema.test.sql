@@ -23,7 +23,10 @@ select is(
     'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
     'has_permission(uuid,text,text)', 'insert_template_tasks(jsonb)',
+    'invite_mark_sent(uuid,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)',  -- FEAT-2026-026 (T16)
+    'invite_prepare(uuid,timestamp with time zone)', 'invite_sent_latest()', 'invite_sent_list(uuid[],timestamp with time zone,integer)',
     'invite_settings_save(integer,jsonb)', 'invite_text_save(text,text,integer,text)',  -- FEAT-2026-026 (T2)
+    'invite_unmark_sent(uuid)',
     'last_heartbeat(text)', 'location_cost_items_level()', 'location_estimate_counts()', 'location_operator_count()',
     'move_budget_items(uuid,uuid)', 'record_seen()',
     'reopen_decision(uuid,text,integer)', 'revoke_invitation(uuid)',

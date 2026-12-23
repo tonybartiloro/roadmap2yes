@@ -56,20 +56,25 @@ export async function seedInvited(
     /** `true` = the link opens the invitation (an invitation sent); `false` = a link of before, today's page. */
     sent?: boolean;
     date?: boolean;
+    /** The dates in play (`YYYY-MM-DD`), the first one chosen: for `moveDate` to another one later. */
+    dates?: readonly [string, ...string[]];
     place?: boolean;
     groupName?: string;
     withPartnerB?: boolean;
   } = {},
 ): Promise<InvitedFamily> {
   const names = [...(options.names ?? ["Anna", "Luca", "Sofia"])];
+  const dates = options.dates ?? [romeDate(200)];
   const w = await seedWedding({
     templateTasks: false,
     names: { a: COUPLE.a, b: COUPLE.b },
     scenarios:
-      options.date === false ? [] : [{ kind: "fixed", date_from: romeDate(200), label: "Prova" }],
+      options.date === false
+        ? []
+        : dates.map((date_from) => ({ kind: "fixed", date_from, label: "Prova" })),
     ...(options.withPartnerB === undefined ? {} : { withPartnerB: options.withPartnerB }),
   });
-  if (options.date !== false) await chooseDate(w);
+  if (options.date !== false) await chooseDate(w, dates[0]);
   if (options.place !== false) await chooseLocation(w, "Villa Aurora", "Siena");
   const groupId = await addGuestGroup(w, options.groupName ?? "Famiglia Esempio");
   const ids: string[] = [];
@@ -80,7 +85,7 @@ export async function seedInvited(
         lastName: "Esempio",
         groupId,
         category: options.categories?.[name] ?? "adult",
-        email: `${name.toLowerCase()}@example.test`,
+        email: `${name.toLowerCase().replaceAll(" ", ".")}@example.test`,
       }),
     );
   }
@@ -117,21 +122,36 @@ export const STILL_PREVIEW = { contextOptions: { reducedMotion: "reduce" } } as 
 export const queueTitle = (queue: Locator) =>
   queue.getByRole("heading", { level: 3 }).filter({ hasNotText: /^Anteprima per / });
 
+/** For `page.addInitScript`: a browser without Web Share (desktop Chromium, an old WebView), whatever this one has. */
+export const withoutShare = () => {
+  try {
+    delete (Navigator.prototype as unknown as { share?: unknown }).share;
+  } catch {}
+  try {
+    delete (navigator as unknown as { share?: unknown }).share;
+  } catch {}
+};
+
+/** "Manda solo il messaggio" where there is no Web Share: an address of WhatsApp. The text that leaves with it. */
+export async function whatsappTextOf(root: Locator): Promise<string> {
+  const href = (await root
+    .getByRole("link", { name: "Manda solo il messaggio" })
+    .getAttribute("href"))!;
+  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+  return decodeURIComponent(href.slice("https://wa.me/?text=".length));
+}
+
 /**
  * A send that does not go through (share closed, copy refused). The mark leaves with the tap and is taken back right
- * after, and meanwhile the sheet ignores other taps. Resolves when the mark was taken back and the sheet is free: the
- * list is asked for again only then. After this, "not sent" in the database is final.
+ * after (by the id of its copy), and meanwhile the sheet ignores other taps. Resolves when the mark was taken back and
+ * the sheet is free: the list is asked for again only then. After this, "not sent" in the database is final.
  */
 export async function cancelledSend(page: Page, tap: () => Promise<void>): Promise<void> {
   let takenBack = false;
   const here = (r: Request) => new URL(r.url()).pathname === "/invitati";
   page.on("response", (r) => {
     const request = r.request();
-    if (
-      request.method() === "POST" &&
-      here(request) &&
-      request.postData()?.includes('"previous"')
-    ) {
+    if (request.method() === "POST" && here(request) && request.postData()?.includes('"sentId"')) {
       takenBack = true;
     }
   });

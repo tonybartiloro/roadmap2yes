@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import type { LatestSent } from "@/domain/invites/sent";
+import { nameBook, type PartnerRow } from "@/features/decisions/model";
 import { displayName } from "@/lib/display-name";
 import { canReadGuests, GuestsLoadError, loadGuests, type Db } from "@/features/guests/data";
 import { GuestsScreen, type InvitesProps, type RsvpProps } from "@/features/guests/GuestsScreen";
-import { loadInvites } from "@/features/invites/data";
+import { loadInvites, withCopies } from "@/features/invites/data";
+import { loadLatestSent } from "@/features/invites/sent-data";
 import { loadRsvp, RsvpLoadError } from "@/features/rsvp/data";
 import { getNow } from "@/lib/clock";
 import { pageContext } from "@/features/guests/server";
@@ -13,8 +16,16 @@ export const metadata: Metadata = { title: "Invitati" };
 /** Names of the two partners by slot, for the "lato" labels (fallbacks "Partner A"/"Partner B"). */
 async function partnerNames(
   db: Db,
-): Promise<{ shown: { a: string; b: string }; real: { a: string | null; b: string | null } }> {
-  const rows = await db.from("wedding_partners").select("slot, first_name, label");
+): Promise<{
+  shown: { a: string; b: string };
+  real: { a: string | null; b: string | null };
+  /** First names by user id, for who sent an invitation. */
+  byUser: Record<string, string>;
+}> {
+  const rows = await db
+    .from("wedding_partners")
+    .select("user_id, slot, first_name, last_name, label");
+  const book = nameBook((rows.data ?? []) as PartnerRow[], "");
   const nameOf = (slot: string, fallback: string) => {
     const row = rows.data?.find((p) => p.slot === slot);
     return displayName(row ? { firstName: row.first_name, label: row.label } : null, fallback);
@@ -24,6 +35,9 @@ async function partnerNames(
   return {
     shown: { a: nameOf("A", "Partner A"), b: nameOf("B", "Partner B") },
     real: { a: real("A"), b: real("B") },
+    byUser: Object.fromEntries(
+      (rows.data ?? []).flatMap((p) => (p.user_id ? [[p.user_id, book.nameOf(p.user_id)]] : [])),
+    ),
   };
 }
 
@@ -70,7 +84,7 @@ export default async function GuestsRoute({
   const { snapshot } = loaded;
   const [rsvp, invites] = await Promise.all([
     rsvpProps(db, [names.real.a, names.real.b], canWrite),
-    invitesProps(db, names.real),
+    invitesProps(db, names.real, names.byUser),
   ]);
   return (
     <GuestsScreen
@@ -91,14 +105,40 @@ export default async function GuestsRoute({
 async function invitesProps(
   db: Db,
   real: { a: string | null; b: string | null },
+  senders: Record<string, string>,
 ): Promise<InvitesProps | null> {
   try {
-    const state = await loadInvites(db);
-    return state ? { state, partnerA: real.a, partnerB: real.b } : null;
+    const [state, latest] = await Promise.all([loadInvites(db), latestSent(db)]);
+    if (!state) return null;
+    const { a: partnerA, b: partnerB } = real;
+    const archive = latest !== null && latest !== "no_archive" ? latest : null;
+    return {
+      state: archive ? withCopies(state, archive.copies) : state,
+      partnerA,
+      partnerB,
+      ...(latest === "no_archive"
+        ? { archive: false }
+        : latest
+          ? { sent: { latest, senders } }
+          : {}),
+    };
   } catch {
     console.error("invitati: invites load failed");
     return { state: "error", partnerA: real.a, partnerB: real.b };
   }
+}
+
+/**
+ * The last send of every person, for the marks (AC12). Without it the page of before, without marks: `no_archive` = the
+ * database has none yet (the new code may be live for a moment before the migration) and the sheets send as before;
+ * null = the read failed.
+ */
+async function latestSent(db: Db): Promise<LatestSent | "no_archive" | null> {
+  const sent = await loadLatestSent(db).catch(() => ({ ok: false as const, code: "error" as const }));
+  if (sent.ok) return { copies: sent.copies, byGuest: sent.byGuest };
+  if (sent.code === "not_migrated") return "no_archive";
+  console.error(`invitati: sent invites load failed (${sent.code})`);
+  return null;
 }
 
 /** `guests/write` of the caller (the actions are hidden without it; the server decides anyway). */

@@ -19,7 +19,7 @@
  */
 import { loginAs } from "./support/auth";
 import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { sql } from "../tests/acceptance/support/sql";
+import { withPlannerReads } from "./support/reader";
 import {
   addGuest,
   addGuestTable,
@@ -367,8 +367,8 @@ test("read only: no handle, no 'Sposta', no 'Posiziona', no 'Crea tavolo'; the s
   const w = await start();
   await addPlacedTable(w, "Tavolo 1", { x: 0, y: 0 });
   await addGuestTable(w, "Tavolo 7");
-  const reader = await readOnlyMember(w);
-  try {
+  await withPlannerReads(async () => {
+    const reader = await planner(w);
     await loginAs(page, reader, uniqueIp());
     await page.goto("/invitati?vista=sala");
     await expect(page.getByTestId("room-view")).toBeVisible();
@@ -378,20 +378,11 @@ test("read only: no handle, no 'Sposta', no 'Posiziona', no 'Crea tavolo'; the s
     await expect(dialog(page).getByRole("button", { name: "Sposta", exact: true })).toHaveCount(0);
     await expect(dialog(page)).toContainText("Puoi guardare, non modificare.");
     await expect(page.locator("[data-testid^=seat-handle]")).toHaveCount(0);
-  } finally {
-    dropReadOnly();
-  }
+  });
 });
 
-/**
- * A member with `guests/read` and no write. No such role exists in the product yet, so, as the integration
- * test of the room does, `planner` gets the read row for the length of the test (`dropReadOnly`).
- */
-async function readOnlyMember(w: SeededWedding) {
-  // `partners` + `wedding` read: the proxy needs the membership and the wedding to let the screen open.
-  sql(
-    "insert into private.role_permissions (role, area, action) values ('planner','guests','read'), ('planner','partners','read'), ('planner','wedding','read') on conflict do nothing",
-  );
+/** A member who, inside `withPlannerReads`, has `guests/read` and no write. */
+async function planner(w: SeededWedding) {
   const user = await createUser();
   const m = await serviceClient()
     .from("memberships")
@@ -399,5 +390,3 @@ async function readOnlyMember(w: SeededWedding) {
   if (m.error) throw new Error(`membership: ${m.error.message}`);
   return user;
 }
-const dropReadOnly = () =>
-  sql("delete from private.role_permissions where role = 'planner'");

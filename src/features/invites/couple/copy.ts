@@ -15,6 +15,7 @@ export const COPY = {
   reset: "Torna al testo predefinito",
   sample: "Nomi di esempio, non sono veri",
   previewing: "Preparo l'anteprima…",
+  videoBusy: "L'animazione torna quando il video è pronto.",
   stillOnly:
     "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
 } as const;

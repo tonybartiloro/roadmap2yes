@@ -148,7 +148,7 @@ describe("linkState precedence", () => {
       kind: "resend",
       guestIds: ["b"],
     });
-    expect(linkStateText({ kind: "resend", guestIds: ["b"] })).toBe("Da rimandare");
+    expect(linkStateText({ kind: "resend", guestIds: ["b"] })).toBe("Il link non funziona più");
   });
   it("a revoked link is no link", () => {
     const revoked = link({ groupId: "g1", revokedAt: "2027-02-01T00:00:00Z" });
@@ -214,7 +214,7 @@ describe("presenceSummary", () => {
     expect(name(null)).toBe("Famiglia Rossi, 2 sì");
     expect(name({ kind: "to_share" })).toBe("Famiglia Rossi, 2 sì, link da condividere");
     expect(name({ kind: "resend", guestIds: ["a"] })).toBe(
-      "Famiglia Rossi, 2 sì, link da rimandare",
+      "Famiglia Rossi, 2 sì, il link non funziona più",
     );
     expect(name({ kind: "expired", on: "2027-05-31" })).toBe(
       "Famiglia Rossi, 2 sì, link scaduto il 31 maggio 2027",

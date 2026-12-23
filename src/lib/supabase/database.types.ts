@@ -919,6 +919,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sent_invite_people": {
+                  Row: {
+                    "address": string | null,"first_name": string | null,"guest_id": string | null,"id": string,"part": string,"position": number,"sent_id": string,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"first_name"?: string | null,"guest_id"?: string | null,"id"?: string,"part": string,"position": number,"sent_id": string,"wedding_id": string
+                  }
+                  Update: {
+                    "address"?: string | null,"first_name"?: string | null,"guest_id"?: string | null,"id"?: string,"part"?: string,"position"?: number,"sent_id"?: string,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sent_invite_people_guest_id_wedding_id_fkey"
+      columns: ["guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "sent_invite_people_sent_id_wedding_id_fkey"
+      columns: ["sent_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "sent_invites"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "sent_invite_people_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sent_invites": {
+                  Row: {
+                    "channel": string,"couple": (string)[],"date": string | null,"event": string,"id": string,"link_id": string | null,"mark": string,"message": string | null,"message_text": string | null,"palette": number,"phrase": string,"place": string | null,"prev_people": (string)[],"prev_shared_at": string | null,"prev_shared_by": string | null,"sent_at": string,"sent_by": string,"style": string,"time": string | null,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"couple": (string)[],"date"?: string | null,"event": string,"id"?: string,"link_id"?: string | null,"mark": string,"message"?: string | null,"message_text"?: string | null,"palette": number,"phrase": string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"sent_at"?: string,"sent_by": string,"style": string,"time"?: string | null,"wedding_id": string
+                  }
+                  Update: {
+                    "channel"?: string,"couple"?: (string)[],"date"?: string | null,"event"?: string,"id"?: string,"link_id"?: string | null,"mark"?: string,"message"?: string | null,"message_text"?: string | null,"palette"?: number,"phrase"?: string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"sent_at"?: string,"sent_by"?: string,"style"?: string,"time"?: string | null,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sent_invites_link_id_wedding_id_fkey"
+      columns: ["link_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "rsvp_links"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "sent_invites_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"task_suggestion_dismissals": {
                   Row: {
                     "dismissed_at": string,"dismissed_by": string | null,"id": string,"kind": string,"template_key": string,"wedding_id": string
@@ -1114,11 +1172,26 @@ isOneToOne: false
 "invitation_by_token":
 { Args: { "p_token_hash": string }; Returns: Json
                            },
+"invite_mark_sent":
+{ Args: { "p_channel": string,"p_drawn": Json,"p_link_id": string,"p_message"?: string,"p_message_text"?: string,"p_now"?: string,"p_opened"?: string }; Returns: Json
+                           },
+"invite_prepare":
+{ Args: { "p_link_id": string,"p_now"?: string }; Returns: Json
+                           },
+"invite_sent_latest":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"invite_sent_list":
+{ Args: { "p_before"?: string,"p_guest_ids": (string)[],"p_limit"?: number }; Returns: Json
+                           },
 "invite_settings_save":
 { Args: { "p_expected_version": number,"p_fields": Json }; Returns: Json
                            },
 "invite_text_save":
 { Args: { "p_event": string,"p_expected_version": number,"p_field": string,"p_value": string }; Returns: Json
+                           },
+"invite_unmark_sent":
+{ Args: { "p_sent_id": string }; Returns: Json
                            },
 "job_claim_notification":
 { Args: { "p_batch_key": string,"p_daily_cap"?: number,"p_item_keys"?: (string)[],"p_kind": string,"p_monthly_cap"?: number,"p_now"?: string,"p_user_id": string,"p_wedding_id": string }; Returns: Json

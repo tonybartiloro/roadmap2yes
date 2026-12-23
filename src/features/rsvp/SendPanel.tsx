@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
@@ -19,8 +19,17 @@ const InvitePreview = lazy(() =>
 
 const linkClass = "text-primary inline-flex min-h-11 items-center underline underline-offset-4";
 
-/** The exact invitation that will go to these people (AC19), the same card the guest sees. */
-export function SendPreview({ plan }: { plan: SendPlan }) {
+/**
+ * The exact invitation that will go to these people (AC19), the same card the guest sees. `still` draws it instead of
+ * the live preview, while the video is being made: one drawing at a time.
+ */
+export function SendPreview({
+  plan,
+  still,
+}: {
+  plan: SendPlan;
+  still?: (content: InviteContent) => ReactNode;
+}) {
   const [which, setWhich] = useState<"wedding" | "party">("wedding");
   if (plan.kind === "plain") return null;
   const party = plan.kind === "invite" ? plan.party : null;
@@ -43,7 +52,7 @@ export function SendPreview({ plan }: { plan: SendPlan }) {
           ))}
         </div>
       ) : null}
-      <PreviewFrame content={content} />
+      {still ? still(content) : <PreviewFrame content={content} />}
     </div>
   );
 }

@@ -119,7 +119,7 @@ describe("buildRsvpModel", () => {
     expect(model.groups.has("gone")).toBe(false);
   });
 
-  it("'Da rimandare' shows on a person and on a group title (AC9)", () => {
+  it("a link that stopped working shows on a person and on a group title (AC9)", () => {
     n = 0;
     const a = guest({ groupId: "t" });
     const solo = guest();
@@ -129,7 +129,7 @@ describe("buildRsvpModel", () => {
       snap({ resendGuestIds: [a.id, solo.id] }),
       NOW,
     );
-    expect(model.groups.get("t")?.line).toBe("Da rimandare");
+    expect(model.groups.get("t")?.line).toBe("Il link non funziona più");
     expect(model.guests.get(solo.id)?.link?.state.kind).toBe("resend");
   });
 

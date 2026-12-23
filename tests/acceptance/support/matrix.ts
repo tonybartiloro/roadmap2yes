@@ -547,6 +547,23 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  // FEAT-2026-026 (T16): the archive of the invitations sent, as above (invite_mark_sent, invite_unmark_sent)
+  sent_invites: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  sent_invite_people: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -615,6 +632,11 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   invite_settings_save: "user", // FEAT-2026-026: as above
   invite_text_save: "user", // FEAT-2026-026: as above
   rsvp_open_invite: "user", // FEAT-2026-026: as above
+  invite_prepare: "user", // FEAT-2026-026 (T16): as above
+  invite_mark_sent: "user", // FEAT-2026-026 (T16): as above
+  invite_unmark_sent: "user", // FEAT-2026-026 (T16): as above
+  invite_sent_list: "user", // FEAT-2026-026 (T16): as above
+  invite_sent_latest: "user", // FEAT-2026-026 (T16): as above
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -640,6 +662,11 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "invite_settings_save",
   "invite_text_save",
   "rsvp_open_invite",
+  "invite_prepare",
+  "invite_mark_sent",
+  "invite_unmark_sent",
+  "invite_sent_list",
+  "invite_sent_latest",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

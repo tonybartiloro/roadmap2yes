@@ -405,6 +405,22 @@ Uscita 2, ADR-0003 (terzo bersaglio e chiave `invitation`), ADR-0008 (prenotazio
 
 **Residuo noto (SEC2-9).** Se la persona che aveva ricevuto un link personale va nel cestino o è eliminata, quel link continua ad aprire l'invito per gli altri dello stesso invito, come succede già con i link di gruppo: altrimenti chi resta perderebbe il proprio. Lo chiude solo "Nuovo link".
 
+## Inviti mandati e video (FEAT-2026-026, uscita 3)
+
+Decisione: [ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md). Migrazione `20261224100000_invites_sent.sql`.
+
+- **Due tabelle.** `sent_invites` ha una riga per invio: canale (`video` o `message`), chi e quando, stile, colori, sposi, data, ora, luogo, frase e messaggio. `sent_invite_people` ha una riga per persona, con il nome di battesimo; `address` è sempre nullo in chat.
+- **Chi legge.** Solo `authenticated` con `guests/read` del proprio matrimonio, sotto RLS. `anon` e `service_role` non ricevono nulla, con `revoke` esplicito. La pagina pubblica non vede mai l'archivio.
+- **Chi scrive.** Nessuna scrittura diretta. `invite_mark_sent` e `invite_unmark_sent`, come `invite_prepare`, chiedono `guests/write`; `invite_sent_list` e `invite_sent_latest` chiedono `guests/read`. Sono tutte `SECURITY DEFINER` con `search_path` fissato ed `execute` solo ad `authenticated`.
+- **Mai il link.** Nella copia al posto dell'indirizzo c'è `{link}`; un messaggio o una frase che contiene `/rsvp/{token}` è rifiutato dal database (`invalid_message`) e bloccato già nel foglio.
+- **Cancellazione vera.** Il trigger `guests_sent_delete` svuota la persona in ogni copia e toglie `message_text`; un invio che arriva dopo, con una persona già eliminata, non conserva né il nome né il testo ritoccato; un vincolo vieta un nome senza la sua persona. Una colonna nuova con dati personali va aggiunta al trigger.
+- **Nessun audit** sulle due tabelle, eccezione ad ADR-0002: vedi la sua nota del 2026-12-23.
+- **Tetto di 5000 copie** per matrimonio (`too_many_sent`), di 100 persone al massimo ciascuna: protegge lo spazio del piano gratuito. Oltre, non si scrive nulla, nemmeno il segno: il foglio lo dice, e dice se il link apre l'invito oppure no.
+- **Il video nasce e resta nel browser.** Si disegna e si codifica sul dispositivo (WebCodecs, H.264, 720 × 900, senza audio, al massimo 8 MB). Nessun file va al server: partono solo i dati della copia. Il file si chiama sempre `invito.mp4`, senza nomi. `mp4-muxer`, l'unica dipendenza nuova, si carica solo quando si prepara un video.
+- **Segno prima della condivisione.** La richiesta parte nello stesso tocco. Condivisione annullata: segno e copia si tolgono. Se il telefono non risponde e la pagina è di nuovo visibile da 4 secondi, il segno resta, con **Annulla**.
+
+**Residui accettati (ADR-0013).** La copia dice ciò che il browser dichiara di aver disegnato: il server controlla la forma e che almeno una delle persone disegnate sia dietro il link, non l'immagine; le altre possono essere qualunque invitato dello stesso matrimonio. Un nome scritto a mano nella frase o nel messaggio salvati resta nelle copie dopo "Elimina definitivamente"; resta anche in un testo ritoccato a mano, se nomina qualcuno fuori da quell'invito. Ciò che è partito resta nelle chat.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -435,5 +451,6 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
 | 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |
 | 2026-12-22 | FEAT-2026-025 | `GMAIL_APP_PASSWORD`: casella dedicata, la password dell'account è rifiutata, errori solo come codici |
+| 2026-12-23 | FEAT-2026-026 | Uscita 3 (ADR-0013): `sent_invites` e `sent_invite_people`, accessi, cancellazione, nessun audit, tetto di 5000 copie, video solo nel browser |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2 (ADR-0011, ADR-0012): `rsvp_targets` come unica regola, privilegi delle tabelle nuove, chiave `invitation` chiusa, segno `invite_at`, ganci di prova solo con `E2E_CLOCK`, residui SEC2-2 e SEC2-9 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |
