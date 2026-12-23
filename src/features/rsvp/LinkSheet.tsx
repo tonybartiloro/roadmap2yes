@@ -321,7 +321,7 @@ export function LinkSheet({
               disabled={busy}
               onClick={() => void confirmed()}
             >
-              {confirm === "rotate" ? "Crea nuovo link" : "Revoca"}
+              {busy ? "Un attimo…" : confirm === "rotate" ? "Crea nuovo link" : "Revoca"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

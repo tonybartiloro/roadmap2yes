@@ -71,6 +71,9 @@ export function useInviteSend({
   const running = useRef(false);
   /** Goes up at everything the couple does: a cancellation that comes late counts only if it did not move. */
   const turns = useRef(0);
+  /** Sends that counted, and who waits for the open one to end: for a plain share completed late (REV4-16). */
+  const counted = useRef(0);
+  const waiting = useRef<(() => void)[]>([]);
   const opens = useRef(false);
   /** Every copy already seen on this link: one that is not here and is mine is the lost one. */
   const known = useRef(new Set<string>());
@@ -103,6 +106,7 @@ export function useInviteSend({
     running.current = false;
     setBusy(false);
     router.refresh();
+    for (const go of waiting.current.splice(0)) go();
   }
 
   /** After every read of the invitation. */
@@ -165,6 +169,7 @@ export function useInviteSend({
         return;
       }
       mine = data;
+      counted.current++;
       opens.current = true;
       onKept();
       setProblem(null);
@@ -301,22 +306,33 @@ export function useInviteSend({
   /** No name of the couple: today's send, "Condiviso" only once it has left. */
   function beginPlain(): SendMark | null {
     if (!start()) return null;
+    const before = counted.current;
+    const done = async () => {
+      const reply = await ask(
+        () => markSharedAction({ linkId }),
+        () => router.refresh(),
+      );
+      if (reply.kind === "ok") {
+        counted.current++;
+        setSentHere(true);
+        setSent({ kind: "plain", previous: reply.data.previous, at: new Date().toISOString() });
+      } else tell(SHARE_ERROR);
+      stop();
+    };
     return {
-      async done() {
-        const write = () =>
-          ask(
-            () => markSharedAction({ linkId }),
-            () => router.refresh(),
-          );
-        const reply = await write();
-        if (reply.kind === "ok") {
-          setSentHere(true);
-          setSent({ kind: "plain", previous: reply.data.previous, at: new Date().toISOString() });
-        } else tell(SHARE_ERROR);
-        stop();
-      },
+      done,
       async cancel() {
         stop();
+      },
+      release() {
+        stop();
+        return async () => {
+          // one that is open now decides first: if it leaves, this one is already said
+          while (running.current) await new Promise<void>((go) => waiting.current.push(go));
+          if (counted.current !== before || !start()) return false;
+          await done();
+          return true;
+        };
       },
     };
   }
@@ -367,12 +383,15 @@ export function useInviteSend({
     await begin(what, mark ?? null)?.done();
   }
 
-  async function undo(): Promise<void> {
-    if (!sent || !start()) return;
+  /** `false`: the send is still there. */
+  async function undo(): Promise<boolean> {
+    if (!sent || !start()) return false;
     // `saved` stays: a video downloaded before this send may still be sent, and "L'ho mandato" needs it (REV3-12)
-    if (await takeBack({ id: sent.kind === "copy" ? sent.id : "", sent })) await showLast(sent);
+    const gone = await takeBack({ id: sent.kind === "copy" ? sent.id : "", sent });
+    if (gone) await showLast(sent);
     else tell(UNDO_ERROR);
     stop();
+    return gone;
   }
 
   /**

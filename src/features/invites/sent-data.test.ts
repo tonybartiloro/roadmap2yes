@@ -99,6 +99,58 @@ describe("loadLatestSent", () => {
   });
 });
 
+describe("emails, in keys of their own", () => {
+  const EMAIL = {
+    ...COPY,
+    id: id(11),
+    channel: "email",
+    sent_at: "2026-12-23T10:00:00.1235+00:00",
+    people: [{ ...ANNA, address: "anna@example.test" }],
+    service: "gmail",
+    status: "sent",
+    reason: null,
+    subject: "L'invito per {nomi}",
+  };
+  const FAILED = { ...EMAIL, id: id(12), sent_at: "2026-12-23T11:00:00+00:00", status: "failed", reason: "address" };
+  const latest = (data: object) => loadLatestSent(rpc({ data: { copies: [COPY], latest: { [id(1)]: id(10) }, ...data } }));
+
+  it("the archive is one list, by the time they left", async () => {
+    const texts = { phrase: "Con gioia", message: "Ciao", message_text: null };
+    const page = await loadSentInvites(rpc({ data: { items: [ITEM], emails: [{ ...FAILED, ...texts }, { ...EMAIL, ...texts }], next: NEXT } }), {
+      guestIds: [id(1)],
+    });
+    if (!page.ok) throw new Error(page.code);
+    expect(page.next).toBe(NEXT);
+    // the last two differ by less than a millisecond
+    expect(page.items.map((c) => c.id)).toEqual([id(12), id(11), id(10)]);
+    expect(page.items[0]).toMatchObject({
+      channel: "email",
+      email: { service: "gmail", status: "failed", reason: "address", subject: "L'invito per {nomi}" },
+    });
+    expect(page.items[2]).not.toHaveProperty("email");
+  });
+
+  it("the last send is the newer of chat and email; one that did not leave is kept apart", async () => {
+    const result = await latest({ emails: [FAILED, EMAIL], email_latest: { [id(1)]: id(12) }, email_received: { [id(1)]: id(11) } });
+    if (!result.ok) throw new Error(result.code);
+    expect(result.byGuest).toEqual({ [id(1)]: id(11) });
+    expect(result.copies.map((c) => c.id)).toEqual([id(11), id(10)]);
+    expect(result.emails?.byGuest).toEqual({ [id(1)]: id(12) });
+    expect(result.emails?.copies.map((c) => c.id)).toEqual([id(12), id(11)]);
+    const older = { ...EMAIL, sent_at: "2026-12-22T10:00:00+00:00" };
+    const chatLast = await latest({ emails: [older], email_latest: { [id(1)]: id(11) }, email_received: { [id(1)]: id(11) } });
+    expect(chatLast.ok && chatLast.byGuest).toEqual({ [id(1)]: id(10) });
+  });
+
+  it.each([
+    ["a state nobody knows", { emails: [{ ...EMAIL, status: "read" }] }],
+    ["an email that is not there", { emails: [EMAIL], email_latest: { [id(1)]: id(12) } }],
+    ["a chat send among the emails", { emails: [COPY] }],
+  ])("%s is an error", async (_, data) => {
+    expect(await latest(data)).toEqual({ ok: false, code: "invalid_answer" });
+  });
+});
+
 describe("failures, by code only", () => {
   it.each([
     [{ code: "42501", message: "forbidden" }, { ok: false, code: "forbidden" }],

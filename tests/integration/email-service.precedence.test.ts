@@ -499,7 +499,7 @@ describe("BR19: a refused access seen in any send is recorded, and shown in Home
     expect(await failedCode()).toBeNull();
   });
 
-  it("Resend 401 marks the failure; 403, 429, 5xx, a network error and an uncertain outcome do not", async () => {
+  it("Resend 401 and 403 mark the failure (ADR-0010 §9); 429, 5xx, a network error and an uncertain outcome do not", async () => {
     sql("delete from public.email_services");
     await seed("resend", SPY_KEY, {
       address: "info@example.test",
@@ -526,23 +526,30 @@ describe("BR19: a refused access seen in any send is recorded, and shown in Home
     });
     await (await loadEmailServiceWith({ env: env() })).sender.send(message);
     expect(await failure()).toBeNull();
-    vi.unstubAllGlobals();
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).startsWith("https://api.resend.com/")
-        ? new Response("{}", { status: 403 })
-        : realFetch(input, init),
-    );
-    await (await loadEmailServiceWith({ env: env() })).sender.send(message);
-    // 403 is not a refusal of the key (an unverified domain gives it): only 401 stops the emails
-    expect(await failure()).toBeNull();
-    vi.unstubAllGlobals();
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).startsWith("https://api.resend.com/")
-        ? new Response("{}", { status: 401 })
-        : realFetch(input, init),
-    );
-    await (await loadEmailServiceWith({ env: env() })).sender.send(message);
-    expect(await failure()).toBe("resend_http_401");
+    for (const [status, name, code] of [
+      [403, "validation_error", "resend_http_403"], // the domain is not verified
+      [403, "suspended_api_key", "resend_http_401"],
+      [401, "validation_error", "resend_http_401"],
+    ] as const) {
+      vi.unstubAllGlobals();
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).startsWith("https://api.resend.com/")
+          ? new Response(JSON.stringify({ name }), { status })
+          : realFetch(input, init),
+      );
+      const info = await loadEmailServiceWith({ env: env() });
+      expect(info.state, name).toBe("on");
+      await info.sender.send(message);
+      expect(await failure(), `${status} ${name}`).toBe(code);
+      // the emails stop, and pages (Home) can say it
+      expect(await loadEmailStateWith({ env: env() })).toMatchObject({
+        state: "off",
+        problem: "access_refused",
+      });
+      sql(
+        `update public.email_services set failed_code = null, failed_at = null where wedding_id = '${w.weddingId}'`,
+      );
+    }
   });
 
   it("every other Gmail answer (network, 550, doubtful outcome, a bad recipient) leaves the service alone", async () => {

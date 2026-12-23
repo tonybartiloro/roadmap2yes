@@ -135,7 +135,7 @@ test("the Inviti tab: three blocks in one column, the summary, the suggestion, n
     "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
   );
   await expect(t.getByRole("switch")).toHaveCount(0); // nothing to turn on: they see it when it is sent
-  await expect(t.getByRole("button", { name: /Manda a tutti/ })).toHaveCount(0);
+  await expect(t.getByRole("button", { name: "Manda a tutti" })).toBeVisible(); // the emails are on here
   // the choices are saved at once: no "Salva" for style and colours, only the two texts have one
   await expect(t.getByRole("button", { name: "Salva la frase" })).toBeDisabled();
 

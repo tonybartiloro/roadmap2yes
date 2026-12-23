@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,9 +31,26 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 import { toast } from "sonner";
 import { changeImpactText, GroupModeDialog } from "./GroupModeDialog";
 import { LinkSheet } from "./LinkSheet";
+import { SHARE_BACK_MS, SHARE_OPEN_MS } from "@/features/invites/files/share";
 import { QueueSheet } from "./QueueSheet";
 import type { LinkState, Recipient, RsvpLink, RsvpSnapshot } from "./view";
 
+const UNKNOWN =
+  "Non so se è partito: il telefono non me l'ha detto. Se non lo vedi nella chat, mandalo pure di nuovo.";
+/** A phone that never answers by itself: each share is ended by hand. */
+function silentPhone() {
+  const shares: { resolve: () => void; reject: (reason: unknown) => void }[] = [];
+  const share = vi.fn(
+    () => new Promise<void>((resolve, reject) => shares.push({ resolve, reject })),
+  );
+  Object.defineProperty(navigator, "share", { value: share, configurable: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const end = (n: number) => act(async () => shares[n]!.resolve());
+  const cancel = (n: number) =>
+    act(async () => shares[n]!.reject(new DOMException("cancelled", "AbortError")));
+  return { wait, end, cancel };
+}
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const URL_ = "https://example.test/rsvp/abc";
 const GROUP_ID = "00000000-0000-4000-8000-000000000001";
@@ -261,6 +278,89 @@ describe("LinkSheet", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await userEvent.click(button);
     await waitFor(() => expect(actions.markSharedAction).toHaveBeenCalledTimes(1));
+  });
+
+  describe("a plain Condividi that never answers (REV4-16)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    const shareButton = () => screen.findByRole("button", { name: "Condividi" });
+    const tapShare = async () => {
+      const share = await shareButton();
+      act(() => share.click());
+    };
+    const marks = () => actions.markSharedAction.mock.calls.length;
+
+    it("the page never hidden: the buttons come back, nothing is written, and it is said", async () => {
+      const phone = silentPhone();
+      sheet();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS - 100);
+      expect((await shareButton()).getAttribute("aria-disabled")).toBe("true");
+      await phone.wait(100);
+      expect((await shareButton()).getAttribute("aria-disabled")).toBeNull();
+      expect(screen.getByText(UNKNOWN)).toBeTruthy();
+      expect(screen.queryByText(/Condiviso il/)).toBeNull();
+      expect(marks()).toBe(0);
+      await phone.cancel(0);
+      expect(marks()).toBe(0);
+      expect(screen.queryByText(/Condiviso il/)).toBeNull();
+    });
+
+    it("away and back for 4 seconds: the same; completed late, the mark is written as always", async () => {
+      const phone = silentPhone();
+      let hidden = false;
+      vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+      sheet();
+      await tapShare();
+      for (hidden of [true, false]) document.dispatchEvent(new Event("visibilitychange"));
+      await phone.wait(SHARE_BACK_MS);
+      expect(screen.getByText(UNKNOWN)).toBeTruthy();
+      expect(marks()).toBe(0);
+      await phone.end(0);
+      expect(marks()).toBe(1);
+      expect(await screen.findByText(/^Link condiviso · Condiviso il/)).toBeTruthy();
+      expect(screen.queryByText(UNKNOWN)).toBeNull();
+    });
+
+    it("the first completes while a second is open: the second decides, and one mark at most is written", async () => {
+      const phone = silentPhone();
+      sheet();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      await tapShare();
+      expect(screen.queryByText(UNKNOWN)).toBeNull();
+      await phone.end(0);
+      expect(marks()).toBe(0);
+      expect((await shareButton()).getAttribute("aria-disabled")).toBe("true"); // still the second's
+      await phone.end(1);
+      expect(marks()).toBe(1);
+      expect(await screen.findByText(/^Link condiviso · Condiviso il/)).toBeTruthy();
+    });
+
+    it("the second is cancelled: the first, which did leave, is marked", async () => {
+      const phone = silentPhone();
+      sheet();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      await tapShare();
+      await phone.end(0);
+      await phone.cancel(1);
+      expect(marks()).toBe(1);
+    });
+
+    it("sent again by Copia link meanwhile: the late answer writes nothing more", async () => {
+      const phone = silentPhone();
+      sheet();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      act(() => screen.getByRole("button", { name: "Copia link" }).click());
+      expect(await screen.findByText(/^Link copiato · Condiviso il/)).toBeTruthy();
+      await phone.end(0);
+      expect(marks()).toBe(1);
+      expect(screen.getByText(/^Link copiato · Condiviso il/)).toBeTruthy();
+    });
   });
 
   it("WhatsApp is a plain wa.me anchor and marks as shared", async () => {
@@ -744,6 +844,86 @@ describe("QueueSheet (AC13)", () => {
     );
     expect(title("Famiglia Rossi")).toBeTruthy();
     expect(screen.queryByText(/l'ho saltato/)).toBeNull();
+  });
+
+  it("while the mark is on its way the three wait, in sight; Salta still works (QA5-1)", async () => {
+    let answer!: (value: unknown) => void;
+    actions.markSharedAction.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    open();
+    await userEvent.click(await whatsapp());
+    expect((await whatsapp()).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Un attimo…")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Copia link" }));
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Salta" }));
+    expect(title("Famiglia Bianchi")).toBeTruthy();
+    expect((await whatsapp()).getAttribute("aria-disabled")).toBeNull();
+    await act(async () => answer(ok({ previous: PREVIOUS })));
+  });
+
+  describe("a plain Condividi that never answers (REV4-16)", () => {
+    afterEach(() => vi.useRealTimers());
+    const tapShare = async () => {
+      const share = await screen.findByRole("button", { name: "Condividi" });
+      act(() => share.click());
+    };
+
+    it("nothing is marked and the queue stays; completed late, it is marked and goes on", async () => {
+      const phone = silentPhone();
+      open();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      expect(screen.getByText(UNKNOWN)).toBeTruthy();
+      expect(title("Famiglia Rossi")).toBeTruthy();
+      expect((await whatsapp()).getAttribute("aria-disabled")).toBeNull();
+      expect(actions.markSharedAction).not.toHaveBeenCalled();
+      await phone.end(0);
+      expect(actions.markSharedAction).toHaveBeenCalledExactlyOnceWith({ linkId: "link-g-rossi" });
+      expect(await screen.findByText("Appena segnato: Famiglia Rossi")).toBeTruthy();
+    });
+
+    it("skipped, with the share of the next one open: each answer marks its own link", async () => {
+      const phone = silentPhone();
+      open();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      act(() => screen.getByRole("button", { name: "Salta" }).click());
+      expect(title("Famiglia Bianchi")).toBeTruthy();
+      expect(screen.queryByText(UNKNOWN)).toBeNull(); // it was about the one before
+      await tapShare();
+      await phone.end(0);
+      expect(actions.markSharedAction).toHaveBeenCalledExactlyOnceWith({ linkId: "link-g-rossi" });
+      expect(title("Famiglia Bianchi")).toBeTruthy();
+      expect((await whatsapp()).getAttribute("aria-disabled")).toBe("true"); // still open
+      await phone.end(1);
+      expect(actions.markSharedAction).toHaveBeenLastCalledWith({ linkId: "link-g-bianchi" });
+      expect(title("Famiglia Verdi")).toBeTruthy();
+    });
+
+    it("the same person twice: one mark, whichever answers first", async () => {
+      const phone = silentPhone();
+      open();
+      await tapShare();
+      await phone.wait(SHARE_OPEN_MS);
+      await tapShare();
+      await phone.end(0);
+      expect(actions.markSharedAction).not.toHaveBeenCalled();
+      await phone.end(1);
+      expect(actions.markSharedAction).toHaveBeenCalledTimes(1);
+      expect(title("Famiglia Bianchi")).toBeTruthy();
+    });
+  });
+
+  it("Annulla shows that it waits, and asks once", async () => {
+    let answer!: (value: unknown) => void;
+    actions.unmarkSharedAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    open();
+    await userEvent.click(await whatsapp());
+    await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    const waiting = screen.getByRole<HTMLButtonElement>("button", { name: "Un attimo…" });
+    expect(waiting.disabled).toBe(true);
+    await act(async () => answer(ok({ linkId: "x" })));
+    expect(title("Famiglia Rossi")).toBeTruthy();
   });
 
   it("Salta keeps the state and announces the same count; the skipped ones come back after the end", async () => {

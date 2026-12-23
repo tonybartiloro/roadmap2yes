@@ -226,6 +226,17 @@ Il video si crea **nel browser** dalla stessa scena e dallo stesso `InviteConten
 - **Archivio e "Da rimandare".** `src/domain/invites/sent.ts` (puro) ridisegna una copia e ne confronta i dati con quelli di oggi; `couple/marks.ts` dà un solo segno per destinatario; `SentInvites` mostra "Com'era". Le letture sono in `sent-data.ts`.
 - **Un disegno vivo per pagina.** Mentre si prepara un video l'anteprima diventa la carta ferma.
 
+### Email agli invitati (uscita 4, ADR-0013)
+
+Il browser disegna la GIF, il server compone e manda. Esiti e trasporti in [Email e job](email-e-job.md#email-agli-invitati-feat-2026-026-uscita-4), tabelle in [Modello dati](modello-dati.md#email-agli-invitati-m4-uscita-4-adr-0013), controlli in [Sicurezza](sicurezza.md#email-agli-invitati-feat-2026-026-uscita-4).
+
+- **Route e non server action:** `POST /api/inviti/email` (`src/app/api/inviti/email/route.ts`, `maxDuration = 60`), perché le action si fermano a 1 MB. La logica è in `src/features/invites/email/send.ts`: controlla, prenota, manda, scrive l'esito. Con `after()` il lavoro finisce anche se il browser se ne va.
+- **Un solo compositore.** `email/compose.ts` serve all'invio e all'anteprima (`preview-action.ts`): ciò che si vede è ciò che parte. Nell'anteprima `cid:invito` diventa un `data:`.
+- **Ciò che era sullo schermo.** L'impronta della carta copre i dati disegnati; `email/seen.ts` copre oggetto, testo, scadenza e indirizzo. Se qualcosa è diverso la route risponde `changed` prima di prenotare. Trova un cambio del partner, non è una protezione.
+- **GIF.** `files/gif.ts` (`gifenc`, caricato solo quando serve): 360×450, 84 immagini, 8,4 s, una volta sola, 1,4-2,4 MB, al massimo 3 MB.
+- **"Manda a tutti" è un ciclo del browser.** `couple/email-plan.ts` (puro) decide chi la riceve e chi resta fuori, `couple/email-run.ts` manda un indirizzo alla volta e prepara l'animazione del prossimo. Nessuna coda sul server: "Riprendi" riparte da ciò che dice il database, da qualunque dispositivo. Dopo una risposta persa si rilegge il registro, non si rimanda.
+- **Schema vecchio.** Senza la migrazione i comandi delle email non compaiono.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -257,6 +268,7 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-20 | FEAT-2026-017 | Costi "a persona" con "Conta anche chi viene solo al party": sonda `partyCostsReady` (`location_cost_items_level`), `cost_items_writer = 3`, righe e intestazioni con le persone solo al party in `estimate.ts` e `text.ts` |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione tolte (R-18): `src/features/export`, `csv-import.ts`, `csv-export.ts`, `import-actions.ts` e `ExportPanel` non ci sono più; il ripiego di `gatherLocationCosts` è tolto con l'esportazione |
 | 2026-12-22 | FEAT-2026-026 | Settimo ambito della chiave segreta (servizio email, ADR-0010); `loadEmailService()` al posto di `emailEnabled()` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: route `POST /api/inviti/email`, compositore unico, GIF nel browser (`gifenc`), ciclo di "Manda a tutti" (ADR-0013) |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: video creato nel browser (`invites/files`, `mp4-muxer` caricato solo quando serve), invio, archivio e "Da rimandare" (ADR-0013) |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: moduli `src/domain/invites` e `src/features/invites`; invito disegnato nel browser con three.js, caricato in modo pigro, con carta ferma di ripiego e budget in CI (ADR-0012); gruppi divisi in inviti (ADR-0011) |
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (`features/auth/recovery.ts`); recupero del codice composto e inviato dall'app dopo la risposta; `/accesso` con `maxDuration = 60`; testi delle email in `features/email-texts` |

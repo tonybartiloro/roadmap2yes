@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { joinNames } from "@/domain/invites";
 import {
+  emailFailedText,
   LINK_PLACE,
   noCopyText,
   sentContent,
   sentMessage,
   sentNames,
+  sentSubject,
   TEXT_REMOVED,
   type SentInvite,
 } from "@/domain/invites/sent";
@@ -43,6 +45,37 @@ const clock = new Intl.DateTimeFormat("it-IT", {
 /** "14 giugno, 18.40" in Italy. */
 const whenText = (sentAt: string): string =>
   `${formatSharedDay(sentAt)}, ${clock.format(new Date(sentAt)).replace(":", ".")}`;
+
+/** Who the row is for: an email is the card of one part alone, a send in chat speaks to everybody behind the link. */
+const namesOf = (copy: SentInvite): string =>
+  joinNames(sentNames(copy.email ? copy.people.filter((p) => p.part === copy.event) : copy.people));
+/** Where an email went; empty when who had that address was deleted for good. */
+const addressOf = (copy: SentInvite): string => copy.people.find((p) => p.address !== null)?.address ?? "";
+
+const channelText = (copy: SentInvite): string =>
+  copy.email ? `Email${addressOf(copy) ? ` a ${addressOf(copy)}` : ""}` : "Chat";
+
+/** What became of an email, when it is not simply sent (AC16, AC18). */
+function emailNote(copy: SentInvite): string | null {
+  switch (copy.email?.status) {
+    case "failed":
+      return `Non partita: ${emailFailedText(copy.email.reason)}`;
+    case "uncertain":
+      return "Non sappiamo se è partita";
+    case "claimed":
+      return "Sta partendo adesso";
+    default:
+      return null;
+  }
+}
+
+/** The first line of "Com'era". */
+function bannerText(copy: SentInvite, linkOnly: boolean): string {
+  const day = formatSharedDay(copy.sentAt);
+  const without = linkOnly ? "Qui il link non si vede." : "Non contiene il link.";
+  const note = emailNote(copy);
+  return note ? `Era così il ${day}. ${note}. ${without}` : `Così è partito il ${day}. ${without}`;
+}
 
 const still = () => "reduced" as const;
 
@@ -173,7 +206,8 @@ export function SentInvites({
                 className="hover:bg-muted focus-visible:ring-ring flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-base focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
               >
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {`${whenText(copy.sentAt)} · Chat · per ${joinNames(sentNames(copy.people))} · da ${senders[copy.sentBy] ?? COPY.someone}`}
+                  {`${whenText(copy.sentAt)} · ${channelText(copy)} · per ${namesOf(copy)} · da ${senders[copy.sentBy] ?? COPY.someone}`}
+                  {emailNote(copy) ? <span className="block font-medium">{emailNote(copy)}</span> : null}
                 </span>
                 <ChevronRight aria-hidden className="size-4 shrink-0" />
               </button>
@@ -262,8 +296,16 @@ function AsItWas({ copy, still: startsStill, onBack }: { copy: SentInvite; still
         Com&apos;era
       </h3>
       <p className="bg-muted rounded-md p-3 text-base">
-        {`Così è partito il ${formatSharedDay(copy.sentAt)}. ${linkOnly ? "Qui il link non si vede." : "Non contiene il link."}`}
+        {bannerText(copy, linkOnly)}
       </p>
+      {copy.email ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base [&>dd]:min-w-0 [&>dd]:[overflow-wrap:anywhere] [&>dt]:font-medium">
+          <dt>A</dt>
+          <dd>{addressOf(copy) || "1 persona eliminata"}</dd>
+          <dt>Oggetto</dt>
+          <dd>{sentSubject(copy)}</dd>
+        </dl>
+      ) : null}
       {linkOnly ? (
         <p className="text-base font-medium">{COPY.linkOnly}</p>
       ) : copy.channel === "message" ? (
@@ -277,7 +319,7 @@ function AsItWas({ copy, still: startsStill, onBack }: { copy: SentInvite; still
       ) : null}
       {linkOnly ? null : (
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-medium">Messaggio</h3>
+          <h3 className="text-base font-medium">{copy.email ? "Testo dell'email" : "Messaggio"}</h3>
           <p className="text-base whitespace-pre-line [overflow-wrap:anywhere]">{message ?? TEXT_REMOVED}</p>
         </div>
       )}

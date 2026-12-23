@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ConflictDialog } from "@/components/ConflictDialog";
 import { STYLES, defaultText, isStyleId, type StyleId } from "@/domain/invites";
 import type { InviteSettings } from "../data";
+import { TEXT_NAMES } from "./copy";
 import { applyPatch, type Conflict } from "./useInvitesSave";
 
 const SETTING_LABELS = {
@@ -47,13 +48,13 @@ export function TabConflict({ conflict, saving, resolve }: { conflict: Conflict;
       };
     }
     const { event, field } = conflict;
-    const label = field === "phrase" ? "Frase dell'invito" : "Messaggio in chat";
+    const { label, subject } = TEXT_NAMES[field];
     return {
       labels: { text: label } as Record<string, string>,
       mine: { text: conflict.value ?? defaultText(event, field) },
       theirs: { text: conflict.theirs.texts[event][field].value ?? defaultText(event, field) },
       layout: "stacked" as const,
-      subject: field === "phrase" ? "la frase" : "il messaggio",
+      subject,
     };
   }, [conflict]);
   const [at] = useState(() => new Date());

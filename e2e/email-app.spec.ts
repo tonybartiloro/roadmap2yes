@@ -27,8 +27,24 @@ import {
   extractLinks,
   type MailSummary,
 } from "./support/mailbox";
-import { seedWedding, type SeededWedding } from "./support/seed";
-import { sql } from "../tests/acceptance/support/sql";
+import {
+  addressOf,
+  emailLedger,
+  enterEmails,
+  mailCounts,
+  mailsAt,
+  openAll,
+  openEmailSheet,
+  postEmail,
+  reasonsOf,
+  seedAlone,
+  sendButton,
+  shownEmail,
+  summaryOf,
+} from "./support/email";
+import { tapOwned } from "./support/hydration";
+import { addGuest, addRsvpLink, seedWedding, type SeededWedding } from "./support/seed";
+import { heldTransaction, sql } from "../tests/acceptance/support/sql";
 import { readFileSync, existsSync } from "node:fs";
 
 test.describe.configure({ mode: "serial", timeout: 120_000 });
@@ -102,11 +118,17 @@ async function fillGmail(page: Page, password: string, accessCode = code) {
   await field(page, "Il tuo codice d'accesso").fill(accessCode);
   await field(page, "Nome di chi scrive").fill("Anna e Luca");
 }
-async function fillResend(page: Page, key: string, address = RESEND_ADDRESS) {
+// the Resend part of the first story is done by partner B
+async function fillResend(
+  page: Page,
+  key: string,
+  address = RESEND_ADDRESS,
+  accessCode = couple.partnerB!.user.code,
+) {
   await field(page, "Indirizzo sul vostro dominio").fill(address);
   await field(page, "Chiave di Resend").fill(key);
   await field(page, "Indirizzo a cui rispondono").fill(REPLY_TO);
-  await field(page, "Il tuo codice d'accesso").fill(couple.partnerB!.user.code); // the Resend part is done by partner B
+  await field(page, "Il tuo codice d'accesso").fill(accessCode);
   await field(page, "Nome di chi scrive").fill("Anna e Luca");
 }
 
@@ -696,4 +718,269 @@ test("the main server (EMAIL_TRANSPORT=smtp) shows the page read-only: 'gestite 
   } finally {
     await main.close();
   }
+});
+
+// ------------------------------------------------------------------------------------------ the invitations to guests
+
+/**
+ * QA T30 (FEAT-2026-026, release 4): the invitation by email through the service of the app (AC14-AC16, BR17), with every
+ * answer Gmail and Resend can give (plan, section 5). Another couple, after the story above: no service is left on.
+ */
+test.describe("invitations by email through the app's own service (T30)", () => {
+  let f: Awaited<ReturnType<typeof seedAlone>>;
+  /** Somebody new for each outcome: nothing sent before gets in the way. */
+  let count = 0;
+  const somebody = async () => {
+    const firstName = `Prova ${(count += 1)}`;
+    const address = addressOf(f, firstName);
+    const guestId = await addGuest(f.w, { firstName, lastName: "Finta", email: address });
+    const { linkId } = await addRsvpLink(f.w, { guestId });
+    return { firstName, address, guestId, linkId };
+  };
+  const behave = (next: { gmail?: unknown[]; resend?: unknown[] }) =>
+    fetch(divertUrl("/_behave"), { method: "POST", body: JSON.stringify(next) });
+  const fault = () =>
+    sql(
+      `select coalesce(failed_code, '-') from public.email_services where wedding_id = '${f.w.weddingId}' and is_active`,
+    );
+  const homeWarning = (page: Page) => page.locator("[data-slot=email-fault-banner]");
+  const enter = (page: Page) => {
+    watch(page);
+    return enterEmails(page, f);
+  };
+  /** The page "Servizio email", from a good test to the switch. */
+  async function turnOn(page: Page, service: "Gmail" | "Resend") {
+    await openService(page);
+    const mine = f.w.wedding.founder.code;
+    if (service === "Gmail") await fillGmail(page, GOOD_PASSWORD, mine);
+    else {
+      await page.getByRole("radio", { name: "Resend, con un dominio vostro" }).click();
+      await fillResend(page, GOOD_KEY, RESEND_ADDRESS, mine);
+    }
+    await pressTest(page);
+    await expect(ok(page)).toContainText("Prova mandata a", { timeout: 30_000 });
+    await page.getByRole("button", { name: `È arrivata, accendi ${service}` }).click();
+    if (service === "Resend") {
+      await page.getByRole("alertdialog").getByRole("button", { name: "Passa a Resend" }).click();
+    }
+    await expect(status(page)).toContainText(`Le email partono da ${service}`, { timeout: 30_000 });
+  }
+
+  test.beforeAll(async () => {
+    sql("delete from public.email_services");
+    await fetch(divertUrl("/_reset"), { method: "POST" });
+    f = await seedAlone(["Anna", "Luca", "Marta", "Paolo"]);
+  });
+
+  test("no service yet, and then the settings cannot be read: Invitati says which of the two, and offers no email (AC13)", async ({
+    page,
+  }) => {
+    await enter(page);
+    await expect(page.getByRole("button", { name: /^Manda per email/ })).toHaveCount(0);
+    await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+    const tab = page.getByTestId("invites-tab");
+    await expect(tab.getByRole("note")).toContainText(
+      "Le email agli invitati non sono accese. Puoi mandare il link in chat; le accendi in Opzioni.",
+    );
+    await expect(tab.getByRole("link", { name: "Vai a Servizio email" })).toBeVisible();
+    await expect(tab.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+
+    const locked = heldTransaction();
+    await locked.run("lock table public.email_services in access exclusive mode");
+    try {
+      await page.reload();
+      await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+      await expect(tab.getByRole("note")).toContainText(
+        "Non riesco a leggere le impostazioni delle email. Riprova fra poco.",
+      );
+      await expect(tab.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+    } finally {
+      await locked.rollback();
+    }
+  });
+
+  test("Gmail: the email leaves from the mailbox with the couple's names, and every refusal is told for what it is (AC14, AC16, BR17)", async ({
+    page,
+  }) => {
+    await enter(page);
+    await turnOn(page, "Gmail");
+    const good = await somebody();
+    expect(await postEmail(page, f, good)).toMatchObject({ kind: "sent", used: 1, cap: 300 });
+    const [mail] = await mailsAt(good.address);
+    expect(mail!.from).toEqual({ Name: "Jolanda e Tito", Address: GMAIL_ADDRESS });
+    expect(mail!.everybody).toEqual([good.address]);
+
+    type Answer = Record<string, unknown>;
+    const refusals: [string, object, Answer, string, number][] = [
+      ["an address that does not exist", { at: "rcpt", reply: "550 5.1.1 The email account does not exist" },
+        { kind: "failed", reason: "address" }, "failed:address", 0],
+      ["taken for spam", { at: "data", reply: "550 5.7.1 Message rejected" },
+        { kind: "failed", reason: "refused" }, "failed:refused", 0],
+      ["busy", { at: "rcpt", reply: "451 4.3.0 Try again later" },
+        { kind: "failed", reason: "later" }, "failed:later", 0],
+      ["the limit of Google", { at: "data", reply: "550 5.4.5 Daily user sending limit exceeded" },
+        { kind: "stop", why: "service_limit" }, "failed:limit", 0],
+      ["too many logins", { at: "auth", reply: "454 4.7.0 Too many login attempts" },
+        { kind: "stop", why: "service_limit" }, "failed:limit", 0],
+      ["sign in from the browser", { at: "auth", reply: "534 5.7.14 Please log in through your web browser" },
+        { kind: "stop", why: "service_refused" }, "failed:configuration", 0],
+      ["dropped after the message", { at: "data", then: "drop", deliver: true },
+        { kind: "uncertain" }, "uncertain:gmail_outcome_unknown", 1],
+      ["silent after the message", { at: "data", then: "silence", deliver: true },
+        { kind: "uncertain" }, "uncertain:gmail_outcome_unknown", 1],
+    ]; // prettier-ignore
+    for (const [what, turn, answer, ledger, arrived] of refusals) {
+      const to = await somebody();
+      await behave({ gmail: [turn] });
+      expect(await postEmail(page, f, to), what).toMatchObject(answer);
+      expect(emailLedger(f).at(-1), what).toBe(`${to.firstName} ${ledger}`);
+      expect(await mailsAt(to.address), what).toHaveLength(arrived);
+      // none of these says the password is wrong: the emails stay on (SEC4-6)
+      expect(fault(), what).toBe("-");
+      if (ledger.startsWith("uncertain")) {
+        // asked again without the yes, it is refused and nothing leaves
+        expect(await postEmail(page, f, to), what).toMatchObject({ kind: "skip" });
+        expect(await mailsAt(to.address), what).toHaveLength(1);
+      }
+    }
+  });
+
+  test("Manda a tutti with Gmail: one refused and one uncertain do not stop the others; Google asking to sign in stops everybody without switching the emails off, and Riprendi goes on (AC15, AC16)", async ({
+    page,
+  }) => {
+    await enter(page);
+    const dialog = await openAll(page, /Riprendi|Manda a tutti/);
+    await dialog.getByRole("button", { name: "Vedi chi riceve" }).click();
+    // only the four of this story: those of the table above are taken off
+    for (const box of await dialog.getByRole("checkbox", { name: /^Prova/ }).all()) await box.click();
+    await behave({
+      gmail: [
+        { at: "rcpt", reply: "550 5.1.1 No such user" },
+        { at: "data", then: "drop", deliver: true },
+      ],
+    });
+    await dialog.getByRole("button", { name: "Manda 4 email" }).click();
+    await expect(summaryOf(page)).toHaveText("Partite 2, non partite 1", { timeout: 60_000 });
+    const groups = await reasonsOf(dialog);
+    expect(groups.map((g) => g.split(":")[0])).toEqual([
+      "Non partite (1)",
+      "Non sappiamo se sono partite (1)",
+      "Partite (2)",
+    ]);
+    expect(groups[0]).toContain("L'indirizzo non esiste o non riceve email");
+    // that address refuses emails: no "Riprova" until it is corrected
+    await expect(dialog.getByRole("button", { name: /Riprova/ })).toHaveCount(0);
+    const counts = await mailCounts(f, f.names);
+    expect(Object.values(counts).sort()).toEqual([0, 1, 1, 1]);
+    await dialog.getByRole("button", { name: "Chiudi" }).click();
+
+    // two more people; Google wants somebody to sign in
+    const more = [await somebody(), await somebody()];
+    await page.reload();
+    const next = await openAll(page, /^Riprendi/);
+    await next.getByRole("button", { name: "Vedi chi riceve" }).click();
+    for (const box of await next.getByRole("checkbox", { name: /^Prova/ }).all()) {
+      const name = (await box.evaluate((el) => el.closest("label")!.textContent))!;
+      if (!more.some((m) => name.includes(`· ${m.address}`))) await box.click();
+    }
+    await behave({ gmail: [{ at: "auth", reply: "534 5.7.14 Please log in via your browser" }] });
+    await next.getByRole("button", { name: "Manda 2 email" }).click();
+    await expect(next.getByRole("heading", { name: "Mi sono fermato" })).toBeVisible({ timeout: 60_000 });
+    await expect(next.getByRole("alert")).toContainText(
+      "Il servizio di posta non accetta più le nostre email",
+    );
+    await expect(next).toContainText("Fermo a 0 di 2.");
+    expect(fault()).toBe("-");
+    await next.getByRole("button", { name: "Riprendi (2 rimasti)" }).click();
+    await expect(summaryOf(page)).toHaveText("Partite 2, non partite 0", { timeout: 60_000 });
+    for (const { address } of more) expect(await mailsAt(address)).toHaveLength(1);
+    await page.goto("/");
+    await expect(homeWarning(page)).toHaveCount(0);
+  });
+
+  test("Resend: same email, answers go to the reply address; one new attempt with the same key and the same bytes, never two; every refusal told for what it is (AC14, AC16, BR17)", async ({
+    page,
+  }) => {
+    await enter(page);
+    await turnOn(page, "Resend");
+    const good = await somebody();
+    // changing service starts the count of the day again (BR8), with the limit of Resend
+    expect(await postEmail(page, f, good)).toMatchObject({ kind: "sent", used: 1, cap: 80 });
+    const [mail] = await mailsAt(good.address);
+    expect(mail!.from).toEqual({ Name: "Jolanda e Tito", Address: RESEND_ADDRESS });
+    expect(mail!.replyTo).toEqual([REPLY_TO]);
+
+    const okay = { status: 200, body: { id: "finto" } };
+    const cases: [string, object[], Record<string, unknown>, string, number][] = [
+      ["too fast, then accepted", [{ status: 429, body: { name: "rate_limit_exceeded" } }],
+        { kind: "sent" }, "sent", 1],
+      ["an error after taking it, then accepted", [{ status: 500, body: {}, deliver: true }, okay],
+        { kind: "sent" }, "sent", 1],
+      ["still at work on the first, then accepted",
+        [{ status: 409, body: { name: "concurrent_idempotent_requests" }, deliver: true }, okay],
+        { kind: "sent" }, "sent", 1],
+      ["two errors", [{ status: 500, body: {}, deliver: true }, { status: 503, html: "<p>down</p>" }],
+        { kind: "uncertain" }, "uncertain:resend_http_500", 1],
+      ["dropped twice", [{ drop: true, deliver: true }, { drop: true }],
+        { kind: "uncertain" }, "uncertain:resend_network_error", 1],
+      ["an error, then refused", [{ status: 500, body: {} }, { status: 422, body: { name: "validation_error" } }],
+        { kind: "uncertain" }, "uncertain:resend_http_500", 0],
+      ["the limit of the day", [{ status: 429, body: { name: "daily_quota_exceeded" } }],
+        { kind: "stop", why: "service_limit" }, "failed:limit", 0],
+      ["refused", [{ status: 422, body: { name: "validation_error" } }],
+        { kind: "failed", reason: "refused" }, "failed:refused", 0],
+      ["a page of a firewall", [{ status: 403, html: "<html><body>Access denied</body></html>" }],
+        { kind: "failed", reason: "later" }, "failed:later", 0],
+    ]; // prettier-ignore
+    for (const [what, resend, answer, ledger, arrived] of cases) {
+      const to = await somebody();
+      await behave({ resend });
+      const before = (await divert()).length;
+      expect(await postEmail(page, f, to), what).toMatchObject(answer);
+      const tries = (await divert()).slice(before);
+      expect(tries.length, what).toBeLessThanOrEqual(2);
+      expect(tries[0]!["idempotencyKey"], what).toMatch(/^r2y-guest\/[0-9a-f-]{36}$/);
+      expect(new Set(tries.map((t) => `${t["idempotencyKey"]} ${t["sha"]}`)).size, what).toBe(1);
+      expect(emailLedger(f).at(-1), what).toBe(`${to.firstName} ${ledger}`);
+      expect(await mailsAt(to.address), what).toHaveLength(arrived);
+      expect(fault(), what).toBe("-");
+    }
+    // the firewall's page said nothing of the key: Home is quiet (SEC4-2)
+    await page.goto("/");
+    await expect(homeWarning(page)).toHaveCount(0);
+  });
+
+  test("Resend says 403 for the domain: the person reads it, everything stops, Home warns, and Invitati offers no more emails (AC16, AC20)", async ({
+    page,
+  }) => {
+    const to = await somebody();
+    await enter(page);
+    const sheet = await openEmailSheet(page, `${to.firstName} Finta`);
+    await shownEmail(sheet);
+    await behave({ resend: [{ status: 403, body: { name: "validation_error" } }] });
+    await sendButton(sheet).click();
+    await expect(sheet.getByRole("alert")).toContainText(
+      "Il servizio di posta non accetta più le nostre email: controlla password, chiave o dominio.",
+    );
+    await expect(sheet.getByRole("link", { name: "Vai a Servizio email" })).toBeVisible();
+    expect(await mailsAt(to.address)).toEqual([]);
+    expect(emailLedger(f).at(-1)).toBe(`${to.firstName} failed:configuration`);
+    expect(fault()).toBe("resend_http_403");
+    await page.goto("/");
+    await expect(homeWarning(page)).toContainText("Le email non partono.");
+    await page.goto("/invitati");
+    await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+    await expect(page.getByTestId("invites-tab").getByRole("note")).toContainText(
+      "Le email agli invitati non sono accese.",
+    );
+    await expect(page.getByRole("button", { name: /Manda a tutti|^Riprendi/ })).toHaveCount(0);
+  });
+
+  test("nothing of the invitations in the output of the server: no name, address, link or key (BR12)", () => {
+    const reached = seen.filter((entry) => SECRETS.some((secret) => entry.text.includes(secret)));
+    expect(reached.map((entry) => entry.kind)).toEqual([]);
+    const output = readFileSync(process.env["E2E_EMAIL_APP_LOG"]!, "utf8");
+    expect(output).toContain("[invite-email]"); // the refusals are there, as codes
+    expect(output).not.toMatch(/@example\.test|Prova \d|Jolanda|\/rsvp\/[\w-]{20}/);
+  });
 });

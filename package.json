@@ -14,6 +14,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
+    "gifenc": "1.0.3",
     "lucide-react": "1.79.0",
     "mp4-muxer": "5.2.2",
     "next": "16.4.6",

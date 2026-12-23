@@ -1,4 +1,5 @@
 import {
+  emailMark,
   recipientMark,
   resendReasons,
   resendReasonText,
@@ -15,6 +16,7 @@ import {
   type RsvpSnapshot,
 } from "@/features/rsvp/view";
 import type { InvitesData } from "../data";
+import { linkFor } from "./email-plan";
 
 /**
  * What the guest list knows about the invitation of each recipient (FEAT-2026-026, T21), pure: the ONE mark with its
@@ -33,6 +35,8 @@ export type InviteRow = Readonly<{
   sent: boolean;
   /** The link works: the invitation can leave on it. */
   sendable: boolean;
+  /** Somebody has an address, and there is a link or the app can create the first one. */
+  emailable: boolean;
   /** Something was sent to at least one of these people. */
   archived: boolean;
 }>;
@@ -67,16 +71,24 @@ export function inviteRows(input: {
           ? { ...known, withoutInvite: true as const }
           : known;
       const people = recipient.memberIds.flatMap((id) => byId.get(id) ?? []);
-      const reasons = resendReasons({ people, facts, latest, linkId: link?.id ?? null });
+      const linkId = link?.id ?? null;
+      const reasons = resendReasons({ people, facts, latest, linkId });
+      const chance = linkFor(recipient, snapshot, now).kind;
       return [
         recipientKey(recipient),
         {
           recipient,
           state,
-          mark: recipientMark({ link: state, reasons }),
+          mark: recipientMark({ link: state, reasons, email: emailMark({ people, latest, linkId }) }),
           sendable: state.kind === "shared" || state.kind === "to_share",
+          emailable: (chance === "ready" || chance === "missing") && people.some((p) => Boolean(p.email?.trim())),
           sent,
-          archived: sent || recipient.memberIds.some((id) => latest.byGuest[id] !== undefined),
+          // an email that did not leave is in the archive too
+          archived:
+            sent ||
+            recipient.memberIds.some(
+              (id) => latest.byGuest[id] !== undefined || latest.emails?.byGuest[id] !== undefined,
+            ),
         },
       ];
     }),

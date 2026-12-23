@@ -110,3 +110,11 @@ Con FEAT-2026-026, uscita 3 ([ADR-0013](0013-inviti-mandati-ed-email-agli-invita
 - **La decisione 2 vale anche qui.** "Elimina definitivamente" svuota la riga della persona in ogni copia e toglie il testo ritoccato a mano di quelle copie; senza più persone la copia sparisce.
 - **Limite noto.** Un nome scritto a mano nella frase o nel messaggio salvati, al posto del segnaposto, resta nelle copie: l'app non può riconoscerlo. La Guida lo dice.
 - **La decisione 3 non cambia.** `anon` e `service_role` non ricevono nulla.
+
+## Nota datata: 2026-12-23 (email agli invitati)
+
+Con l'uscita 4 di FEAT-2026-026 ([ADR-0013](0013-inviti-mandati-ed-email-agli-invitati.md)) l'app manda gli inviti anche per email.
+- **Nelle copie c'è anche l'indirizzo usato** (`sent_invite_people.address`), solo per chi ha ricevuto quell'email. "Elimina definitivamente" lo svuota insieme al nome.
+- **Terza eccezione alla decisione 2: le copie fuori dall'app.** Ogni email, con nomi, indirizzo e link personale, resta nella posta inviata di Gmail oppure per 30 giorni nell'archivio di Resend, oltre che nella casella di chi la riceve. L'app non può cancellarla; la coppia può farlo a mano nella propria casella. La Guida lo dice.
+- **Il limite noto vale anche per oggetto e testo dell'email:** un nome scritto a mano resta nelle copie.
+- **Il conto delle 24 ore** (`private.invite_email_slots`) sopravvive alla cancellazione, ma non contiene dati di persone. I log della route hanno solo codici.

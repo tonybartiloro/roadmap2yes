@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { TEXT_FIELDS } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -52,7 +53,7 @@ const settingsSchema = z
 const textSchema = z
   .object({
     event: z.enum(["wedding", "party"]),
-    field: z.enum(["phrase", "chat"]),
+    field: z.enum(TEXT_FIELDS),
     version,
     // the database normalises and checks; this only keeps the request small
     value: z.string().max(5000).nullable(),

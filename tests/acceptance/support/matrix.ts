@@ -637,6 +637,9 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   invite_unmark_sent: "user", // FEAT-2026-026 (T16): as above
   invite_sent_list: "user", // FEAT-2026-026 (T16): as above
   invite_sent_latest: "user", // FEAT-2026-026 (T16): as above
+  invite_email_claim: "user", // FEAT-2026-026 (T25): as above
+  invite_email_settle: "user", // FEAT-2026-026 (T25): as above
+  invite_email_usage: "user", // FEAT-2026-026 (SEC4-4): as above
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -667,6 +670,9 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "invite_unmark_sent",
   "invite_sent_list",
   "invite_sent_latest",
+  "invite_email_claim",
+  "invite_email_settle",
+  "invite_email_usage",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

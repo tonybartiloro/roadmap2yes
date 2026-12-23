@@ -1,17 +1,9 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { isSingleAddress, singleLine } from "./escape";
-import { cleanHeaders, type MailTransport } from "./smtp";
-import type { EmailMessage, EmailSender, EmailSendResult } from "./types";
-
-/** The fields nodemailer puts on its errors (tested against a fake server, not only against this type). */
-type SmtpError = {
-  code?: unknown;
-  /** The system error under `code: "ESOCKET"`. */
-  originalCode?: unknown;
-  timeoutType?: unknown;
-  responseCode?: unknown;
-};
+import { isSingleAddress } from "./escape";
+import { deliverOverSmtp, GUEST_SEND_LIMIT_MS, mailOptions, type MailTransport } from "./smtp";
+import { neverSent, passwordRefused, type SmtpError } from "./smtp-outcome";
+import type { EmailMessage, EmailOutcome, EmailSendResult, GuestEmailSender } from "./types";
 
 /** A send, all its steps included: `/accesso` and the cron have 60 seconds in all. */
 const SEND_LIMIT_MS = 25_000;
@@ -23,7 +15,7 @@ const SEND_LIMIT_MS = 25_000;
  * the same one twice.
  * Errors are fixed codes: Google's answers can quote the account.
  */
-export class GmailSender implements EmailSender {
+export class GmailSender implements GuestEmailSender {
   readonly transport = "gmail" as const;
 
   constructor(
@@ -31,6 +23,7 @@ export class GmailSender implements EmailSender {
     private readonly from: string,
     private readonly limitMs: number = SEND_LIMIT_MS,
     private readonly replyTo?: string,
+    private readonly guestLimitMs: number = GUEST_SEND_LIMIT_MS,
   ) {}
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
@@ -39,15 +32,7 @@ export class GmailSender implements EmailSender {
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const sending = this.mail.sendMail({
-        from: this.from,
-        to: singleLine(message.to),
-        subject: singleLine(message.subject),
-        html: message.html,
-        text: message.text,
-        headers: cleanHeaders(message.headers),
-        ...(this.replyTo ? { replyTo: singleLine(this.replyTo) } : {}),
-      });
+      const sending = this.mail.sendMail(mailOptions(message, this.from, this.replyTo));
       const tooLong = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject({ code: "ELIMIT" } satisfies SmtpError), this.limitMs);
       });
@@ -59,29 +44,28 @@ export class GmailSender implements EmailSender {
       clearTimeout(timer);
     }
   }
-}
 
-/** The connection never got as far as the message: nothing can have been sent. */
-const NEVER_CONNECTED = new Set(["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ENOTFOUND", "EAI_AGAIN"]);
-const BEFORE_MESSAGE = new Set(["CONNECTION_TIMEOUT", "GREETING_TIMEOUT"]);
+  deliver(message: EmailMessage): Promise<EmailOutcome> {
+    return deliverOverSmtp(this.mail, message, {
+      transport: "gmail",
+      from: this.from,
+      replyTo: this.replyTo,
+      limitMs: this.guestLimitMs,
+    });
+  }
+}
 
 function failure(error: SmtpError | null): EmailSendResult {
   const status = typeof error?.responseCode === "number" ? error.responseCode : null;
   // 4xx = try later; 5xx = refused (Google's daily limit too, far above our own EMAIL_DAILY_CAP).
   const later = status !== null && status >= 400 && status < 500;
-  // Only 534/535 say the password was refused. A temporary 4xx ("too many login attempts") or an
-  // EAUTH with no code says nothing about the password: never mark a good one as refused.
-  if (error?.code === "EAUTH" && (status === 534 || status === 535)) {
-    return { ok: false, error: "gmail_auth_failed", retryable: false };
-  }
+  // A temporary 4xx ("too many login attempts"), a sign-in to confirm in the browser or an EAUTH with no code
+  // say nothing about the password: never mark a good one as refused.
+  if (passwordRefused(error)) return { ok: false, error: "gmail_auth_failed", retryable: false };
+  if (error?.code === "EAUTH" && status === 534) return { ok: false, error: "gmail_smtp_534", retryable: true };
   if (error?.code === "EAUTH" && status === null) return { ok: false, error: "gmail_auth_unclear", retryable: true };
   if (status !== null) return { ok: false, error: `gmail_smtp_${status}`, retryable: later };
-  const notSent =
-    error?.code === "EDNS" ||
-    error?.code === "ETLS" ||
-    NEVER_CONNECTED.has(String(error?.originalCode)) ||
-    BEFORE_MESSAGE.has(String(error?.timeoutType));
-  if (notSent) return { ok: false, error: "gmail_network_error", retryable: true };
+  if (neverSent(error)) return { ok: false, error: "gmail_network_error", retryable: true };
   // Every other silence or cut looks the same to nodemailer before and after the text: assume the worst.
   return { ok: false, error: "gmail_outcome_unknown", retryable: false, uncertain: true };
 }

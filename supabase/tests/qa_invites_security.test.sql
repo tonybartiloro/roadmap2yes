@@ -5,7 +5,7 @@
 -- All data is FAKE (@example.test). One transaction, rolled back.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(448);
+select plan(499);
 -- production has no default table grant for service_role (FEAT-2026-022): the same here, inside this transaction
 revoke all on all tables in schema public from service_role;
 
@@ -71,7 +71,7 @@ select is(has_column_privilege('service_role', 'public.' || tbl, col, 'select, i
 select is(has_column_privilege('authenticated', 'public.' || tbl, col, 'insert, update, references'), false, 'authenticated cannot write ' || tbl || '.' || col) from qi_cols;
 select is(has_column_privilege('authenticated', 'public.rsvp_links', 'token_hash', 'select'), false, 'the token hash is still unreadable');
 
--- ===== 2. Catalog: every function M1, M2 and M3 create or replace ========================================
+-- ===== 2. Catalog: every function M1, M2, M3 and M4 create or replace ========================================
 -- who: u = authenticated with guests/write (couple RPCs), s = service_role only (the public page), n = nobody (private)
 create temp table qi_fns (sig text, who text);
 insert into qi_fns values
@@ -93,14 +93,16 @@ insert into qi_fns values
   ('public.invite_prepare(uuid,timestamptz)', 'u'), ('public.invite_mark_sent(uuid,text,jsonb,text,text,timestamptz,timestamptz)', 'u'),
   ('public.invite_unmark_sent(uuid)', 'u'), ('public.invite_sent_list(uuid[],timestamptz,integer)', 'u'), ('public.invite_sent_latest()', 'u'),
   ('private.guests_sent_delete()', 'n'), ('private.invite_part_json(uuid,text,uuid[])', 'n'), ('private.invite_message_clean(text,boolean)', 'n'),
-  ('private.invite_sent_json(public.sent_invites)', 'n');
+  ('private.invite_sent_json(public.sent_invites)', 'n'),
+  ('public.invite_email_claim(uuid,text,uuid,text,jsonb,text,uuid,boolean,integer,timestamptz)', 'u'), ('public.invite_email_settle(uuid,text,text,text)', 'u'), ('public.invite_email_usage(text,integer)', 'u'),  -- M4
+  ('private.invite_email_status(public.sent_invites)', 'n'), ('private.invite_same_card(public.sent_invites,jsonb)', 'n'), ('private.invite_email_used(uuid,text,integer)', 'n');
 select ok(to_regprocedure(sig) is not null, 'exists: ' || sig) from qi_fns;
 select is(has_function_privilege('anon', to_regprocedure(sig), 'execute'), false, 'anon cannot EXECUTE ' || sig) from qi_fns;
 select is(has_function_privilege('authenticated', to_regprocedure(sig), 'execute'), who = 'u', 'authenticated EXECUTE ' || sig || ': ' || (who = 'u')::text) from qi_fns;
 -- service_role: the public page yes; the private helpers and the ten RPCs that did not exist before never. The older
 -- RPCs it still may execute (default privileges of Supabase) raise `forbidden` without a user: see section 5.
 select is(has_function_privilege('service_role', to_regprocedure(sig), 'execute'), who = 's', 'service_role EXECUTE ' || sig || ': ' || (who = 's')::text)
-  from qi_fns where who <> 'u' or sig ~ 'rsvp_set_split|rsvp_set_name_order|invite_settings_save|invite_text_save|rsvp_open_invite|invite_prepare|invite_mark_sent|invite_unmark_sent|invite_sent';
+  from qi_fns where who <> 'u' or sig ~ 'rsvp_set_split|rsvp_set_name_order|invite_settings_save|invite_text_save|rsvp_open_invite|invite_prepare|invite_mark_sent|invite_unmark_sent|invite_sent|invite_email';
 select is((select count(*)::int from pg_proc p, aclexplode(p.proacl) a where p.oid = to_regprocedure(sig) and a.grantee = 0), 0, 'no PUBLIC grant: ' || sig) from qi_fns;
 select ok(coalesce((select p.proconfig from pg_proc p where p.oid = to_regprocedure(sig)) @> array['search_path=pg_catalog, pg_temp'], false), 'search_path fixed: ' || sig)
   from qi_fns where who <> 'n' or sig ~ 'guests_(rsvp|sent)_delete';
@@ -202,7 +204,10 @@ insert into qi_calls values
   ('invite_mark_sent', format('%L::uuid, ''video'', ''{"wedding":{"couple":["Jolanda"],"people":[]},"party":null}''::jsonb, ''{link}''', :'l1')),
   ('invite_unmark_sent', '''a1000000-0000-4000-8000-0000000000f1''::uuid'),
   ('invite_sent_list', format('array[%L]::uuid[]', :'g1')),
-  ('invite_sent_latest', '');
+  ('invite_sent_latest', ''),
+  ('invite_email_claim', format('%L::uuid, ''wedding'', %L::uuid, ''x'', ''{"subject":"a","message":"b"}''::jsonb, ''gmail''', :'l1', :'g1')),
+  ('invite_email_settle', '''a1000000-0000-4000-8000-0000000000f3''::uuid, ''x'', ''sent'''),
+  ('invite_email_usage', '''gmail''');
 grant select on qi_calls to public;
 select tests.login_anon();
 select throws_ok(format($$select public.%I(%s)$$, fn, args), '42501', null, 'anon: ' || fn) from qi_calls;

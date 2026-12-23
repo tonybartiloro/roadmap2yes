@@ -27,6 +27,7 @@ import {
   canShareVideo,
   copyInTap,
   downloadVideo,
+  SHARE_STILL_OPEN,
   shareText,
   shareVideo,
   type SendMark,
@@ -35,7 +36,7 @@ import type { PlainDate } from "@/lib/dates/plain-date";
 import type { SendPlan } from "./invite-send";
 import { QueueMessage } from "./QueueMessage";
 import { SendNotes, SendPreview } from "./SendPanel";
-import { DATE_NOT_CHOSEN } from "./ShareActions";
+import { DATE_NOT_CHOSEN, WAITING_CLASS } from "./ShareActions";
 import type { PreparedEntry } from "./use-queue-invites";
 import { formatSharedDay, whatsappHref, whatsappText } from "./view";
 
@@ -125,7 +126,7 @@ export function QueueSlot({
   /** After a share with the video: was the text copied too? */
   const [paste, setPaste] = useState<boolean | null>(null);
   const [downloaded, setDownloaded] = useState<boolean | null>(null);
-  const [failed, setFailed] = useState<"video" | "message" | null>(null);
+  const [failed, setFailed] = useState<"video" | "message" | "open" | null>(null);
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
   /** The message went out, as far as anybody can tell: only then a mark moves the queue on. */
   const left = useRef(false);
@@ -201,7 +202,7 @@ export function QueueSlot({
   const blocked = plan === null || plan.kind === "blocked";
   const off = busy || waiting || guestLink !== null || blocked;
   /** As in the sheet: it carries the link, so it is a send, unless something left from here already. */
-  const copyCounts = !sentHere && !busy && downloaded === null;
+  const copyCounts = !sentHere && downloaded === null;
 
   function begin(channel: "video" | "message"): SendMark | null {
     const mark =
@@ -239,7 +240,7 @@ export function QueueSlot({
     if (!file) return;
     clean();
     const share = shareVideo({ file, text, begin: () => begin("video") });
-    if (!share) return;
+    if (!share) return setFailed("open");
     if (share.copied) onCopied();
     setPaste(share.copied);
     void share.outcome.then((outcome) => {
@@ -251,8 +252,9 @@ export function QueueSlot({
   function sendMessage() {
     clean();
     const share = shareText({ text, begin: () => begin("message") });
-    if (share?.copied) onCopied();
-    void share?.outcome.then((outcome) => {
+    if (!share) return setFailed("open");
+    if (share.copied) onCopied();
+    void share.outcome.then((outcome) => {
       if (outcome === "failed") setFailed("message");
     });
   }
@@ -276,7 +278,9 @@ export function QueueSlot({
     void send.confirm().then(() => setDownloaded(null));
   }
 
+  /** Never while a send or its undo is open: the text has the link, and nothing would say that it left (QA5-2). */
   async function copyMessage() {
+    if (busy) return;
     clean();
     const counts = copyCounts;
     const done = () => {
@@ -304,9 +308,11 @@ export function QueueSlot({
   }
 
   function undo() {
-    clean();
     undoing.current = true;
-    void send.undo();
+    // only once it is gone: until then the way to paste a missing text is still needed (REV4-18)
+    void send.undo().then((gone) => {
+      if (gone) clean();
+    });
   }
 
   const copyByHand =
@@ -332,9 +338,10 @@ export function QueueSlot({
       variant="outline"
       className="min-h-11 shrink-0"
       aria-label={`Annulla l'invio di ${name}`}
+      disabled={busy}
       onClick={undo}
     >
-      Annulla
+      {busy ? "Un attimo…" : "Annulla"}
     </Button>
   );
   const problem = send.problem ? (
@@ -377,7 +384,8 @@ export function QueueSlot({
                   <Button
                     type="button"
                     variant="outline"
-                    className="mt-1 min-h-11"
+                    className={`mt-1 min-h-11 ${WAITING_CLASS}`}
+                    aria-disabled={busy || undefined}
                     aria-label={`Copia messaggio di ${name}`}
                     onClick={() => void copyMessage()}
                   >
@@ -562,8 +570,9 @@ export function QueueSlot({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start"
-                    disabled={copyCounts && off}
+                    className={`min-h-11 self-start ${WAITING_CLASS}`}
+                    disabled={copyCounts && off && !busy}
+                    aria-disabled={busy || undefined}
                     onClick={() => void copyMessage()}
                   >
                     Copia messaggio
@@ -597,7 +606,11 @@ export function QueueSlot({
             {failed ? (
               <div className="flex flex-col gap-2">
                 <p role="alert" className={alertClass}>
-                  {failed === "video" ? COPY.shareFailed : COPY.messageFailed}
+                  {failed === "open"
+                    ? SHARE_STILL_OPEN
+                    : failed === "video"
+                      ? COPY.shareFailed
+                      : COPY.messageFailed}
                 </p>
                 {failed === "video" && file ? (
                   <Button

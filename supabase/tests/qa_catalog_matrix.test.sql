@@ -150,6 +150,7 @@ insert into qa_functions (name, klass) values
   ('invite_settings_save', 'session'), ('invite_text_save', 'session'), ('rsvp_open_invite', 'session'),  -- FEAT-2026-026 (T2)
   ('invite_prepare', 'session'), ('invite_mark_sent', 'session'), ('invite_unmark_sent', 'session'),  -- FEAT-2026-026 (T16)
   ('invite_sent_list', 'session'), ('invite_sent_latest', 'session'),
+  ('invite_email_claim', 'session'), ('invite_email_settle', 'session'), ('invite_email_usage', 'session'),  -- FEAT-2026-026 (T25)
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

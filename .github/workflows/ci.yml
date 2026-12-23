@@ -348,6 +348,8 @@ jobs:
       - name: New code on the old schema (invitations absent, everything as today)
         if: ${{ matrix.shard == 1 }}
         run: |
+          npx supabase db reset --version 20261224100000
+          npx playwright test --project=old-schema-3 --reporter=list --output=test-results-old-schema-3
           npx supabase db reset --version 20261223200000
           npx playwright test --project=old-schema-2 --reporter=list --output=test-results-old-schema-2
           npx supabase db reset --version 20261222200000
@@ -362,6 +364,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            test-results-old-schema-3/
             test-results-old-schema-2/
             test-results-old-schema/
           retention-days: 7

@@ -235,7 +235,7 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 
 È la strada gratuita: le email partono da una casella Gmail creata apposta. Dal rilascio FEAT-2026-026 **non si imposta più nulla su Vercel**: i passi (casella, verifica in due passaggi, password per le app, prova, accensione) sono nella pagina della Guida [Servizio email](../functional/servizio-email.md) e si fanno in Opzioni > Servizio email. Google blocca l'invio oltre 500 email al giorno; il tetto per gli invitati (300) resta sotto.
 
-Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account; l'app segna il guasto e avvisa in Home), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error` (niente è partito), `gmail_outcome_unknown` (forse è partita: non si ripete). Per spegnere: **Spegni le email** nella pagina, oppure `EMAIL_TRANSPORT=none` su Vercel come freno.
+Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account; l'app segna il guasto e avvisa in Home), `gmail_smtp_NNN` (risposta di Google; per gli inviti anche con il codice esteso: `gmail_smtp_534_5_7_14` vuol dire che Google chiede di entrare dal browser, e Home non avvisa), `gmail_network_error` (niente è partito), `gmail_outcome_unknown` (forse è partita: non si ripete). Per spegnere: **Spegni le email** nella pagina, oppure `EMAIL_TRANSPORT=none` su Vercel come freno.
 
 **Da verificare** alla prima attivazione: la connessione da Vercel a `smtp.gmail.com` sulla porta 465.
 
@@ -644,6 +644,17 @@ Una migrazione **additiva**, `20261224100000_invites_sent.sql` (M3): due tabelle
 - [ ] **Prima di mandare il video a invitati veri**: lo sviluppatore fa le prove dell'uscita 3 di `.adf/features/FEAT-2026-026/manual-checks.md` con invitati finti, poi li elimina definitivamente.
 - [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel. Si torna al messaggio con il link; i link già mandati continuano ad aprire l'invito. Le due tabelle restano, e il trigger continua a togliere i nomi con "Elimina definitivamente". Gli invii fatti con il codice vecchio non lasciano copia; con il codice nuovo l'archivio riappare. Lo schema si corregge in avanti.
 
+## Rilascio dell'uscita 4 di FEAT-2026-026 (email agli invitati)
+
+Una migrazione **additiva**, `20261225100000_invite_emails.sql` (M4): cinque colonne su `sent_invites`, una tabella in `private`, tre RPC, cinque funzioni riscritte con lo stesso contratto. Nessuna riga esistente cambia. Nessun flag, nessuna variabile nuova; `gifenc` entra nelle dipendenze. Va dopo l'uscita 3. Con un servizio email già acceso, i pulsanti compaiono subito: nessuna email parte finché la coppia non la manda.
+
+- [ ] **Prima del merge**: CI verde con `e2e-full`, revisioni `security-4.md` e `code-4.md` chiuse, OK dello sviluppatore al Gate C.
+- [ ] **Migrazione e deploy partono insieme.** Il codice precedente continua a funzionare sullo schema nuovo: le risposte senza email sono identiche. Il codice nuovo sullo schema vecchio non mostra i comandi delle email. Si segue `migrate` fino al verde.
+- [ ] **Subito dopo**, in sola lettura: Invitati e la scheda Inviti si aprono, segni e archivio sono quelli di prima, un link già mandato apre la stessa pagina, nessun errore nei log.
+- [ ] **Prima di "Manda a tutti"**: lo sviluppatore fa le prove dell'uscita 4 di `.adf/features/FEAT-2026-026/manual-checks.md` con un invitato finto che ha il suo indirizzo, poi lo elimina definitivamente. Si rifanno se cambia il servizio.
+- [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel all'uscita 3. Le email partite non si ritirano e i loro link continuano ad aprire l'invito. **Con il codice vecchio non si vedono**: le email in "Inviti mandati", "Non partita" e "Non sappiamo se è partita", "Manda per email", "Manda a tutti", oggetto e testo dell'email. "Da rimandare" guarda solo la chat; chi ha un'email inviata risulta "Condiviso il". I dati restano e riappaiono con il codice nuovo; "Elimina definitivamente" toglie ancora nomi e indirizzi. Lo schema si corregge in avanti.
+- **Freno senza rollback**: **Spegni le email** ferma anche i promemoria e il recupero del codice.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -704,6 +715,7 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
 | 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
+| 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 4 (email agli invitati, M4 additiva, prove a mano, che cosa non si vede tornando indietro) |
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 3 (video in chat, M3 additiva, prove sul telefono, rollback) |
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |

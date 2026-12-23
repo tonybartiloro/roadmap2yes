@@ -186,6 +186,49 @@ describe("Com'era", () => {
     expect(view.queryByText(/\[link\]/)).toBeNull();
   });
 
+  describe("an email (AC18)", () => {
+    const mail = (email: Partial<SentInvite["email"]> = {}, people = [{ ...sent("Anna"), address: "anna@example.test" }, sent("Luca")]) =>
+      copy({
+        channel: "email",
+        email: { service: "gmail", status: "sent", reason: null, subject: "Aggiornato: {sposi}: l'invito per {nomi}", ...email },
+        message: "Ciao {nomi}, tocca il pulsante.",
+        people: [...people, { ...sent("Leo"), part: "party" }],
+      });
+
+    it("the row says email, where it went, and names only who is on that card", async () => {
+      read.mockResolvedValue(page([mail(), copy({ id: "c2" })]));
+      render(<SentInvites {...props} />);
+      await row("14 giugno, 18.40 · Email a anna@example.test · per Anna e Luca · da Jolanda");
+      await row("14 giugno, 18.40 · Chat · per Anna, Luca e Sofia · da Jolanda");
+    });
+
+    it("Com'era: address, subject and text as they left, with the animation", async () => {
+      const view = await open(mail());
+      expect(view.getByText("Così è partito il 14 giugno. Non contiene il link.")).toBeTruthy();
+      expect(view.getByText("anna@example.test")).toBeTruthy();
+      expect(view.getByText("Aggiornato: Jolanda e Tito: l'invito per Anna e Luca")).toBeTruthy();
+      expect(view.getByText("Ciao Anna e Luca, tocca il pulsante.")).toBeTruthy();
+      expect(view.getByTestId("invite-preview").textContent).toContain("Anna e Luca");
+    });
+
+    it.each([
+      [{ status: "uncertain", reason: "interrupted" } as const, "Non sappiamo se è partita"],
+      [{ status: "failed", reason: "address" } as const, "Non partita: L'indirizzo non esiste o non riceve email"],
+    ])("one that perhaps never left says so, in the list and inside", async (email, words) => {
+      const view = await open(mail(email));
+      expect(view.getByText(`Era così il 14 giugno. ${words}. Non contiene il link.`)).toBeTruthy();
+      expect(view.queryByText(/Così è partito/)).toBeNull();
+      await userEvent.click(view.getByRole("button", { name: "Torna all'elenco" }));
+      expect((await row(/^14 giugno/)).textContent).toContain(words);
+    });
+
+    it("the person was deleted for good: no address is left to show", async () => {
+      read.mockResolvedValue(page([mail({}, [sent(null), sent("Luca")])]));
+      render(<SentInvites {...props} />);
+      await row("14 giugno, 18.40 · Email · per 1 persona eliminata e Luca · da Jolanda");
+    });
+  });
+
   it("a person deleted for good, and the text that went away with them", async () => {
     const view = await open(copy({ people: [sent("Anna"), sent(null)], message: null }));
     expect(view.getByText("Il testo non c'è più: conteneva il nome di una persona eliminata.")).toBeTruthy();

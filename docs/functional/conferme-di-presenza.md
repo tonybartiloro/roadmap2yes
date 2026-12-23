@@ -1,6 +1,6 @@
 # Conferme di presenza
 
-Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi a mano, con **Manda l'invito** (il video con testo e link), Copia link, Condividi o WhatsApp, anche uno dopo l'altro dalla coda **Invia i link**. Finché le email sono spente, è l'unico modo per far arrivare il link. Le risposte le vedi in Invitati, persona per persona, e a colpo d'occhio nella scheda **Presenze**.
+Ogni gruppo di invitati (per esempio una famiglia) può confermare la presenza da un **link personale**, senza account e senza registrarsi. Il link lo crei tu in [Invitati](invitati.md) e lo mandi in chat, con **Manda l'invito** (il video con testo e link), Copia link, Condividi o WhatsApp, anche uno dopo l'altro dalla coda **Invia i link**. Con le email accese puoi mandarlo anche **per email**, a uno o a tutti: vedi [Inviti](inviti.md#mandare-un-invito-per-email). Le risposte le vedi in Invitati, persona per persona, e a colpo d'occhio nella scheda **Presenze**.
 
 ## Cosa vede l'invitato
 
@@ -69,7 +69,7 @@ Se la data non è ancora scelta puoi creare e mandare i link lo stesso. Il fogli
 
 **Il messaggio con il link passa da WhatsApp.** Resta nella chat e nella cronologia del telefono, e chi lo riceve può inoltrarlo. Mandalo solo alle persone invitate.
 
-Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con **Annulla**, senza tempo limite: se chiudi il foglio lo ritrovi riaprendolo. Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto o letto. **Annulla** rimette il link com'era, ma un messaggio già partito non si ritira. Se il link apriva l'invito già da prima, l'app lo dice: "Il link apre ancora l'invito: per chiuderlo usa Nuovo link." Ogni invio lascia una copia in **Inviti mandati**: vedi [Inviti](inviti.md#inviti-mandati).
+Quando tocchi Copia link, Condividi o WhatsApp, il foglio scrive **"Condiviso il {data}"**, con **Annulla**, senza tempo limite: se chiudi il foglio lo ritrovi riaprendolo. Vuol dire che hai copiato o aperto il messaggio, non che l'invitato l'ha ricevuto o letto. Mentre l'app segna l'invio, o lo annulla, i tre pulsanti sono spenti e leggi "Un attimo…". **Annulla** rimette il link com'era, ma un messaggio già partito non si ritira. Se il link apriva l'invito già da prima, l'app lo dice: "Il link apre ancora l'invito: per chiuderlo usa Nuovo link." Ogni invio lascia una copia in **Inviti mandati**: vedi [Inviti](inviti.md#inviti-mandati).
 
 ## Stati del link
 
@@ -166,7 +166,7 @@ Quando scegli la data del matrimonio e alcune risposte erano già arrivate prima
 
 ## Non c'è ancora
 
-Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta "forse". Gli inviti non partono ancora per email: si mandano in chat, vedi [Inviti](inviti.md).
+Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta "forse".
 
 ## Storico delle modifiche
 
@@ -180,6 +180,7 @@ Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta
 | 2026-12-10 | FEAT-2026-012 | Pagina pubblica: "Invito: solo al party" con "Ti aspettano al party." e "Ora e luogo te li dicono gli sposi." per chi è solo al party; le altre persone del link dicono "Invito: tutto" |
 | 2026-12-09 | FEAT-2026-010 | Gli sposi senza link, fuori da "Crea link per tutti" e dalla coda; sempre "Sì"; saltati da Segna presenza con il conteggio |
 | 2026-12-19 | FEAT-2026-016 | Sezione "Lista nozze" sulla pagina dell'invitato (R-15): solo con l'interruttore acceso, dopo le risposte, anche dopo la scadenza e per chi ha risposto No; scelte del destinatario, limite di 5 regali, "Già presi"; "Annulla importazione" non elimina chi ha scelto |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: il link si manda anche per email |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, coda "Con il video"; "Da rimandare" vuol dire dati cambiati, il link guasto si chiama "Il link non funziona più" |
 | 2026-12-23 | FEAT-2026-026 | Invito animato prima delle risposte; terza scelta "Scegli tu" con un link per invito; anteprima nel foglio; Copia link conta come invio; stato "senza invito"; messaggio con i nomi di tutti; il link personale segue la persona |
 | 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import {
   SAMPLE_FAMILY,
   SAMPLE_COUPLE,
+  TEXT_FIELDS,
   buildInviteContent,
   cleanInviteText,
   coupleNames,
@@ -30,7 +31,8 @@ import type { Recipient } from "@/features/rsvp/view";
 import type { EditableText, InviteTexts, InvitesData } from "../data";
 import { FirstPartnerField, SummaryBlock, TimeField } from "./Blocks";
 import { TabConflict } from "./ConflictBlock";
-import { COPY, missingText, problemText } from "./copy";
+import { COPY, emailMissingText, missingText, problemText, TEXT_NAMES } from "./copy";
+import { EmailServiceNote, type EmailService } from "./EmailOffer";
 import { InvitePreview } from "./InvitePreview";
 import { PhraseField } from "./PhraseField";
 import { EventSwitch, StylePicker } from "./StylePicker";
@@ -48,7 +50,7 @@ type Drafts = Record<`${InviteEvent}.${EditableText}`, string>;
 function draftsOf(texts: InviteTexts, coupleCount: number): Drafts {
   const out = {} as Drafts;
   for (const event of ["wedding", "party"] as const) {
-    for (const field of ["phrase", "chat"] as const) out[`${event}.${field}`] = shown(texts, event, field, coupleCount);
+    for (const field of TEXT_FIELDS) out[`${event}.${field}`] = shown(texts, event, field, coupleCount);
   }
   return out;
 }
@@ -59,6 +61,14 @@ function toSave(event: InviteEvent, field: EditableText, draft: string, coupleCo
   if (!cleaned.ok) return undefined;
   return cleaned.value === null || cleaned.value === defaultText(event, field, coupleCount) ? null : cleaned.value;
 }
+
+/** "Manda a tutti" of the summary: the state of the service, and who is left. */
+export type TabEmail = Readonly<{
+  /** Null = this person cannot send, or the ledger could not be read: the words are there, the commands are not. */
+  service: EmailService | null;
+  /** Null = nothing can leave now, and the lines above say why (no date, no couple, links over, nobody in the list). */
+  toAll: Readonly<{ left: number; started: boolean; onOpen: () => void }> | null;
+}>;
 
 /**
  * The Inviti tab (design 2.1): Riepilogo, Aspetto, Messaggi. Every choice is saved at once; the two texts have their
@@ -72,8 +82,11 @@ export function InvitesTab({
   guests,
   counts,
   onShowResend,
+  email,
   canWrite,
 }: {
+  /** The emails to guests; absent on a database that does not have them yet. */
+  email?: TabEmail | undefined;
   /** Leads to the recipients "Da rimandare" in Persone; absent when nobody can say who they are. */
   onShowResend?: () => void;
   data: InvitesData;
@@ -144,6 +157,10 @@ export function InvitesTab({
     const cleaned = cleanInviteText(field, draft);
     if (!cleaned.ok) return { error: problemText(cleaned, field) };
     const { missing } = renderTemplate(cleaned.value ?? defaultText(event, field, couple.length), values);
+    if (field === "subject" || field === "email") {
+      const data = missing.filter((token) => token !== "{nomi}" && token !== "{vi}");
+      return data.length > 0 ? { warning: emailMissingText(data) } : {};
+    }
     const first = missing.find((token) => token !== "{nomi}" && token !== "{vi}");
     return first ? { warning: missingText(first) } : {};
   }
@@ -183,6 +200,18 @@ export function InvitesTab({
           <Button type="button" variant="outline" className="min-h-11 self-start" onClick={onShowResend}>
             {`Vedi chi è da rimandare (${counts.resend})`}
           </Button>
+        ) : null}
+        {canWrite && email?.service ? (
+          <>
+            <EmailServiceNote service={email.service} />
+            {email.service === "on" && email.toAll ? (
+              <Button type="button" className="min-h-11 self-start" onClick={email.toAll.onOpen}>
+                {email.toAll.started && email.toAll.left > 0
+                  ? `Riprendi (${email.toAll.left === 1 ? "1 rimasto" : `${email.toAll.left} rimasti`})`
+                  : "Manda a tutti"}
+              </Button>
+            ) : null}
+          </>
         ) : null}
       </section>
 
@@ -277,8 +306,12 @@ export function InvitesTab({
             <ChevronDown aria-hidden className={`size-5 shrink-0 transition-transform ${messagesOpen ? "rotate-180" : ""}`} />
           </button>
         </h2>
-        <div id="inv-messages-panel" hidden={!messagesOpen} className="flex flex-col gap-3">
-          <p className="text-muted-foreground">Il messaggio in chat per il {eventWord}: arriva insieme al link.</p>
+        <div id="inv-messages-panel" hidden={!messagesOpen} className={email ? "flex flex-col gap-6" : "flex flex-col gap-3"}>
+          <p className="text-muted-foreground">
+            {email
+              ? `Le parole per il ${eventWord}: in chat arrivano insieme al link, per email sopra il pulsante.`
+              : `Il messaggio in chat per il ${eventWord}: arriva insieme al link.`}
+          </p>
           <PhraseField
             field="chat"
             label="Messaggio in chat"
@@ -293,6 +326,29 @@ export function InvitesTab({
             onSave={() => saveDraft("chat")}
             onReset={() => resetDraft("chat")}
           />
+          {email
+            ? (["subject", "email"] as const).map((field) => {
+                const draft = drafts[`${event}.${field}`];
+                return (
+                  <PhraseField
+                    key={field}
+                    field={field}
+                    label={TEXT_NAMES[field].label}
+                    value={draft}
+                    multiline={field === "email"}
+                    onChange={(next) => setDrafts((d) => ({ ...d, [`${event}.${field}`]: next }))}
+                    {...check(field, draft)}
+                    {...(field === "email" ? { hint: "Il pulsante per aprire l'invito lo aggiunge l'app." } : {})}
+                    readOnly={readOnly}
+                    dirty={toSave(event, field, draft, couple.length) !== saved.texts[event][field].value}
+                    saving={saving}
+                    saveLabel={field === "email" ? "Salva il testo dell'email" : "Salva l'oggetto"}
+                    onSave={() => saveDraft(field)}
+                    onReset={() => resetDraft(field)}
+                  />
+                );
+              })
+            : null}
         </div>
       </section>
 

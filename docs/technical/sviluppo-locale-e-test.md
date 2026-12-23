@@ -285,6 +285,14 @@ In CI girano solo i primi due; di `check:flashes` si prova solo il misuratore.
 - *Integration*: `tests/integration/invites.send.test.ts`. *pgTAP*: `supabase/tests/invites_sent.test.sql` (copia, annullamenti in ogni ordine, cancellazione definitiva, pagine, tetto, privilegi).
 - **Da confermare** con QA (T23): concorrenza vera a due sessioni, e2e del foglio e della coda, controllo dei file video.
 
+### Email agli invitati (uscita 4)
+
+- **Provare a mano, con Mailpit.** `npm run db:start` avvia anche il raccoglitore; in `.env.local` servono `EMAIL_TRANSPORT=smtp`, `SMTP_HOST=127.0.0.1` e `SMTP_PORT=54425`, come in `.env.example`. Poi `npm run dev`: scegli una data, dai a un invitato finto un indirizzo `@example.test`, tocca **Manda per email**. L'email si legge su `http://127.0.0.1:54426`; nessuna esce dal computer. **Manda a tutti** è in Invitati > Inviti.
+- **Che cosa non si vede qui.** Con `smtp` il servizio registrato è `smtp` e il limite è 300. Mailpit accetta tutto: "Non partita" e "Non sappiamo se è partita" si provano con i server finti dei test. L'aspetto nei programmi di posta veri si controlla con le [prove a mano](../../.adf/features/FEAT-2026-026/manual-checks.md).
+- *Unit*: `src/lib/email/deliver.test.ts` (esiti e secondo tentativo), `guest-cap.test.ts`, `templates/guest-invite.test.ts`; `src/features/invites/email/*.test.ts` (richiesta, GIF, ciò che era sullo schermo); `couple/email-plan.test.ts`, `email-run.test.ts`, `email-ui.test.tsx`.
+- *Integration*: `tests/integration/invite-email.route.test.ts` prova la route con Mailpit, una connessione che cade, un indirizzo rifiutato, due partner insieme e l'esito falsificato. *Acceptance*: `invite-emails.concurrency.test.ts`. *pgTAP*: `supabase/tests/invite_emails.test.sql`.
+- **Da confermare** con QA (T30): e2e dei due percorsi e di "Riprendi", codice dell'uscita 3 sullo schema con email.
+
 ## Prima di una prova completa
 
 - Prima di un `npm run test:integration` completo lanciate `npm run db:reset`. Su un database locale sporco, `jobs.test.ts` esegue il job giornaliero su tutti i matrimoni rimasti e rallenta. La CI parte sempre da zero.
@@ -318,6 +326,7 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-20 | FEAT-2026-019 | Test aggiornati alle colonne tolte: asserzioni di catalogo (3 colonne e 2 indici assenti), trigger di guardia senza argomenti, caso e2e dell'ultimo export in Home tolto |
 | 2026-12-21 | FEAT-2026-020 | Test dei testi delle email (casi condivisi), del recupero (H1-H6, `sendRecovery` con Mailpit), pgTAP di `email_texts` e `recovery_take`; recupero locale su 54426; `config.toml` senza template né SMTP |
 | 2026-12-22 | FEAT-2026-021 | Campi compilati prima del caricamento: `useEarlyInput`, `beforeHydration`, `early-typing.mobile.spec.ts` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: provare le email agli invitati con Mailpit, test per livello |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: provare il video e l'archivio in locale, browser con H.264, test per livello |
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |

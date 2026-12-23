@@ -1,5 +1,5 @@
 import type { InviteEvent, TextField } from "@/domain/invites";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, STYLES, isPaletteNumber, isStyleId, isTime, placeLabel } from "@/domain/invites";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, STYLES, TEXT_FIELDS, isPaletteNumber, isStyleId, isTime, placeLabel } from "@/domain/invites";
 import type { Db } from "@/features/guests/data";
 import { allPages, PageReadError } from "@/lib/supabase/all-pages";
 import type { Json } from "@/lib/supabase/database.types";
@@ -47,16 +47,14 @@ export type SettingsPatch = Partial<{
   first_partner: FirstPartner;
 }>;
 
-/** The texts this release edits (phrase here, chat in Messaggi); subject and email come with release 4. */
-export type EditableText = Extract<TextField, "phrase" | "chat">;
+/** The texts the couple edits: the phrase in Aspetto; chat, subject and email in Messaggi. */
+export type EditableText = TextField;
 export type SavedText = Readonly<{ value: string | null; version: number }>;
 export type InviteTexts = Readonly<Record<InviteEvent, Readonly<Record<EditableText, SavedText>>>>;
 
 const NO_TEXT: SavedText = { value: null, version: 0 };
-export const NO_TEXTS: InviteTexts = {
-  wedding: { phrase: NO_TEXT, chat: NO_TEXT },
-  party: { phrase: NO_TEXT, chat: NO_TEXT },
-};
+const NONE_SAVED = { phrase: NO_TEXT, chat: NO_TEXT, subject: NO_TEXT, email: NO_TEXT };
+export const NO_TEXTS: InviteTexts = { wedding: NONE_SAVED, party: NONE_SAVED };
 
 export type InvitesData = Readonly<{
   settings: InviteSettings;
@@ -132,7 +130,7 @@ export function withCopies(state: InvitesData, copies: readonly { linkId: string
 export async function loadInvites(db: Db): Promise<InvitesData | null> {
   const [settings, texts, decisions, marked] = await Promise.all([
     db.from("invite_settings").select("*").maybeSingle(),
-    db.from("invite_texts").select("event, field, value, version").in("field", ["phrase", "chat"]),
+    db.from("invite_texts").select("event, field, value, version").in("field", [...TEXT_FIELDS]),
     db.from("decisions").select("key, chosen_option_id").in("key", ["date", "location"]).eq("status", "taken"),
     // the links outgrow one response of the API: paged, with a unique order, as every other read of the list
     allPages((from, to) =>
@@ -162,8 +160,9 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
     party: { ...NO_TEXTS.party },
   };
   for (const row of texts.data ?? []) {
-    if ((row.event === "wedding" || row.event === "party") && (row.field === "phrase" || row.field === "chat")) {
-      saved[row.event][row.field] = { value: row.value, version: row.version };
+    const field = TEXT_FIELDS.find((name) => name === row.field);
+    if ((row.event === "wedding" || row.event === "party") && field) {
+      saved[row.event][field] = { value: row.value, version: row.version };
     }
   }
   const row = settings.data;

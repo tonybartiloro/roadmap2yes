@@ -312,6 +312,67 @@ describe("Messaggi e anteprima", () => {
     expect(screen.queryByLabelText(/Oggetto/)).toBeNull();
   });
 
+  describe("emails to guests", () => {
+    const onOpen = vi.fn();
+    const withEmail = (email: Parameters<typeof InvitesTab>[0]["email"], more: { data?: InvitesData; canWrite?: boolean } = {}) =>
+      render(
+        <InvitesTab
+          data={more.data ?? data()}
+          partnerA="Jolanda"
+          partnerB="Tito"
+          recipients={recipients}
+          guests={guests}
+          counts={null}
+          email={email}
+          canWrite={more.canWrite ?? true}
+        />,
+      );
+
+    it("Manda a tutti; once somebody got it, Riprendi with who is left; when nothing can leave, neither", () => {
+      const { unmount } = withEmail({ service: "on", toAll: { left: 3, started: false, onOpen } });
+      fireEvent.click(screen.getByRole("button", { name: "Manda a tutti" }));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      unmount();
+      const next = withEmail({ service: "on", toAll: { left: 1, started: true, onOpen } });
+      expect(screen.getByRole("button", { name: "Riprendi (1 rimasto)" })).toBeTruthy();
+      next.unmount();
+      withEmail({ service: "on", toAll: null });
+      expect(screen.queryByRole("button", { name: /Manda a tutti|Riprendi/ })).toBeNull();
+    });
+
+    it("off: no command, a line that says why and where; read only: nothing at all", () => {
+      const { unmount } = withEmail({ service: "off", toAll: null });
+      expect(screen.getByText(/Le email agli invitati non sono accese\. Puoi mandare il link in chat/)).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Vai a Servizio email" }).getAttribute("href")).toBe("/altro/servizio-email");
+      unmount();
+      withEmail({ service: "on", toAll: { left: 3, started: false, onOpen } }, { canWrite: false });
+      expect(screen.queryByRole("button", { name: "Manda a tutti" })).toBeNull();
+    });
+
+    it("subject and text are in Messaggi, by event, and saved on their own (AC3)", async () => {
+      actions.saveText.mockResolvedValue({ ok: true, value: "Ciao {nomi}", version: 1 });
+      withEmail({ service: "off", toAll: null });
+      fireEvent.click(screen.getByRole("button", { name: "Messaggi" }));
+      const subject = screen.getByLabelText("Oggetto dell'email") as HTMLInputElement;
+      expect(subject.value).toBe("{sposi} si sposano: l'invito per {nomi}");
+      fireEvent.change(subject, { target: { value: "Ciao {nomi}" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salva l'oggetto" }));
+      await waitFor(() =>
+        expect(actions.saveText).toHaveBeenCalledWith({ event: "wedding", field: "subject", version: 0, value: "Ciao {nomi}" }),
+      );
+      fireEvent.click(screen.getByRole("radio", { name: "Party" }));
+      expect((screen.getByLabelText("Testo dell'email") as HTMLTextAreaElement).value).toContain("si festeggia");
+    });
+
+    it("a piece of data that is missing: it can be saved, and it says the emails wait for it (BR5)", () => {
+      withEmail({ service: "on", toAll: null }, { data: data({ place: null }) });
+      fireEvent.click(screen.getByRole("button", { name: "Messaggi" }));
+      fireEvent.change(screen.getByLabelText("Testo dell'email"), { target: { value: "Ci vediamo a {luogo}" } });
+      expect(screen.getByText(/Qui c'è il luogo, che non avete ancora scelto: finché manca, le email non partono/)).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Salva il testo dell'email" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+  });
+
   it("the preview is for a recipient of the list, or for sample names that say so", () => {
     view();
     const select = screen.getByLabelText("Per chi") as HTMLSelectElement;

@@ -144,10 +144,10 @@ Le chiavi sono HMAC-SHA256 (non l'email in chiaro, non l'IP in chiaro). Non c'è
 - **Si salva solo dal server**, mai con una scrittura diretta della sessione dell'utente: la server action controlla il permesso (`email_service` in scrittura, solo `partner`) prima di ogni lettura, poi il codice d'accesso, poi la prova accettata dal servizio, e solo allora scrive con l'id di chi agisce. Con permesso negato la cassetta non viene nemmeno letta.
 - **Codice d'accesso** (`verifyCurrentCode`, con il suo limitatore) per una password o chiave nuova **e** per un indirizzo di invio o di risposta diverso da quello salvato (SEC-4): chi ha una sessione rubata non può dirottare le risposte degli invitati.
 - **Prove limitate nel database** (`email_service_test_take`): 5 in 10 minuti e 20 in 24 ore per matrimonio. Un limite per istanza non reggerebbe su Vercel.
-- **Accesso rifiutato = email spente.** Un rifiuto in un invio qualunque (`gmail_auth_failed`, Resend 401 e 403) segna il guasto con `email_service_report`: Home avvisa "Le email non partono." e la pagina chiede di riscrivere la password.
+- **Accesso rifiutato = email spente.** Un rifiuto in un invio qualunque (`gmail_auth_failed`, oppure un 401 o 403 di Resend con il nome di un suo errore) segna il guasto con `email_service_report`: Home avvisa "Le email non partono." e la pagina chiede di riscrivere la password. Un 401 o 403 che non è di Resend (firewall, proxy) non segna nulla (SEC4-2). Nemmeno 534 5.7.14 di Gmail, "entra dal browser" (SEC4-6): le email si fermano ma Home non avvisa; che cosa fare è nella Guida.
 - **Avviso ai due partner.** Ogni cambio (password o chiave, accensione, spegnimento, rimozione) manda un'email a entrambi dal servizio in uso, dopo la risposta e senza valori, e crea un evento in Novità. È best effort: se l'invio fallisce il cambio resta.
 - **Stati.** `loadEmailService()` risponde `on`, `off` o `unknown`; non lancia mai, con limite di 1,5 s. `unknown` (database lento o fermo) non è `off`: le pagine non dicono "spente", il recupero non parte e lascia un codice nei log, il job non prenota nulla e fallisce (lo vede il controllo settimanale).
-- **Limiti.** Job: 50 al giorno, 20 con Resend (così, dall'uscita 4, 80 per gli invitati più 20 stanno nei 100 gratuiti). Email agli invitati (uscita 4, non ancora presenti): 300 con Gmail, 80 con Resend.
+- **Limiti.** Job: 50 al giorno, 20 con Resend (così 80 per gli invitati più 20 stanno nei 100 gratuiti). Email agli invitati: 300 in 24 ore con Gmail (fino a 400), 80 con Resend (fino a 1000), vedi [Email agli invitati](#email-agli-invitati-feat-2026-026-uscita-4).
 - **Rotazione di `RSVP_LINK_SECRET`**: la password o la chiave salvata non si legge più, le email si fermano (anche il recupero del codice) e pagina e Home chiedono di riscriverla. I link RSVP già condivisi restano validi (vedi [Rotazione dei segreti](ambienti-e-rilascio.md#rotazione-dei-segreti)).
 - **Una copia del database in un altro ambiente non può mandare nulla**: manca `RSVP_LINK_SECRET`.
 - **Rilascio.** La migrazione e il deploy partono insieme al merge: per circa un minuto il codice nuovo può girare sullo schema vecchio, o il contrario, e lo stato è `unknown` (niente email, nessun errore per gli utenti). Poi torna normale.
@@ -417,9 +417,31 @@ Decisione: [ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md). Mig
 - **Nessun audit** sulle due tabelle, eccezione ad ADR-0002: vedi la sua nota del 2026-12-23.
 - **Tetto di 5000 copie** per matrimonio (`too_many_sent`), di 100 persone al massimo ciascuna: protegge lo spazio del piano gratuito. Oltre, non si scrive nulla, nemmeno il segno: il foglio lo dice, e dice se il link apre l'invito oppure no.
 - **Il video nasce e resta nel browser.** Si disegna e si codifica sul dispositivo (WebCodecs, H.264, 720 × 900, senza audio, al massimo 8 MB). Nessun file va al server: partono solo i dati della copia. Il file si chiama sempre `invito.mp4`, senza nomi. `mp4-muxer`, l'unica dipendenza nuova, si carica solo quando si prepara un video.
-- **Segno prima della condivisione.** La richiesta parte nello stesso tocco. Condivisione annullata: segno e copia si tolgono. Se il telefono non risponde e la pagina è di nuovo visibile da 4 secondi, il segno resta, con **Annulla**.
+- **Segno prima della condivisione.** La richiesta parte nello stesso tocco. Condivisione annullata: segno e copia si tolgono. Se il telefono non risponde e la pagina è di nuovo visibile da 4 secondi, o non è mai sparita e sono passati 45 secondi, il segno resta, con **Annulla**.
 
 **Residui accettati (ADR-0013).** La copia dice ciò che il browser dichiara di aver disegnato: il server controlla la forma e che almeno una delle persone disegnate sia dietro il link, non l'immagine; le altre possono essere qualunque invitato dello stesso matrimonio. Un nome scritto a mano nella frase o nel messaggio salvati resta nelle copie dopo "Elimina definitivamente"; resta anche in un testo ritoccato a mano, se nomina qualcuno fuori da quell'invito. Ciò che è partito resta nelle chat.
+
+## Email agli invitati (FEAT-2026-026, uscita 4)
+
+Decisione: [ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md), punti 10-15 e nota. Migrazione `20261225100000_invite_emails.sql`, route `POST /api/inviti/email`. Revisione: `.adf/features/FEAT-2026-026/reviews/security-4.md`.
+
+- **Una richiesta, un indirizzo.** Dalla richiesta arrivano solo id, impronte e la GIF. Indirizzo e testi si leggono dal database con il client dell'utente, quindi sotto RLS; nessuna chiave segreta. Le risposte non portano mai indirizzi, nomi o parole del servizio, e sono `no-store`.
+- **Controlli, in ordine, prima di prenotare:** `Origin` uguale all'host, sessione, `guests/write`, servizio acceso, corpo ≤ 3,3 MB (contato anche in lettura), campi esatti e mai ripetuti, GIF, link e impronta della carta, data e testi, indirizzo e parole uguali a quelli sullo schermo, tempo rimasto. Senza sessione e permesso il corpo non si legge.
+- **La GIF** si controlla blocco per blocco: `GIF89a`, 360×450, ≤ 3 MB, da 1 a 120 immagini mai più grandi della carta, nessun ciclo, commento o byte dopo la fine. **Che cosa mostra non si controlla.**
+- **Prenotazione e chiave monouso (SEC4-1).** `invite_email_claim` scrive la copia `claimed` e risponde con una chiave; `private.invite_email_slots` ne tiene solo lo sha256. `invite_email_settle` la chiede, funziona una volta e solo per chi ha prenotato. La chiave resta nella route, mai verso il browser, nei log o in un errore.
+- **Limite in 24 ore mobili,** contato in `private.invite_email_slots` con l'orologio del database. Contano prenotate, inviate e incerte; "Non partita" restituisce il posto. Il numero salvato vince: chi chiama può passare solo un numero più basso. La cancellazione di un invitato non cambia il conto (SEC4-4). La tabella non ha dati di persone né grant.
+- **Privilegi.** `invite_email_claim` e `invite_email_settle` con `guests/write`, `invite_email_usage` con `guests/read`: `execute` solo ad `authenticated`, `search_path` fissato. `anon` e `service_role` non ricevono nulla.
+- **Contenuto.** Testo della coppia e nomi passano da `escapeHtml`; intestazioni su una riga, un solo destinatario; l'unica immagine è `cid:invito`; il pulsante accetta solo http(s) e il link lo costruisce il server. L'anteprima sta in un `iframe` con `sandbox=""`.
+- **Log.** Solo `[invite-email] <codice>`.
+
+**Che cosa può ancora fare un membro del matrimonio con `guests/write`** (o chi ne ruba la sessione). Accettato:
+- chiamare direttamente la prenotazione: riceve la chiave di **quella**, con cui non parte nulla. Può scrivere una propria "Inviata" o "Non partita" falsa, o riempire il limite del proprio matrimonio per 24 ore. **Non** può liberare il posto di un'email vera né cambiarne l'esito;
+- mandare un proprio testo, o un'altra immagine delle stesse misure, a un indirizzo qualunque, aggiungendolo fra gli invitati, entro il limite;
+- mandare due volte la stessa email: `p_after` e `p_confirmed` li dichiara il browser, proteggono da un errore.
+
+**Copie fuori dall'app.** Ogni email, con nomi, indirizzo e link personale, resta nella posta inviata di Gmail o per 30 giorni nell'archivio di Resend, anche dopo "Elimina definitivamente". La coppia può cancellarla a mano dalla propria casella. Un nome scritto a mano nell'oggetto o nel testo salvati resta nelle copie dell'app.
+
+**Dipendenza.** `gifenc` 1.0.3 (MIT, nessuna dipendenza) è fermo dal 2022: versione fissa, gira solo nel browser sui nostri pixel (SEC4-7).
 
 ## Segreti
 
@@ -451,6 +473,7 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
 | 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |
 | 2026-12-22 | FEAT-2026-025 | `GMAIL_APP_PASSWORD`: casella dedicata, la password dell'account è rifiutata, errori solo come codici |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: route delle email e suoi controlli, chiave monouso, conto delle 24 ore, copie fuori dall'app, che cosa può ancora fare un membro, guasto segnato solo da un vero rifiuto (SEC4-1..7) |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3 (ADR-0013): `sent_invites` e `sent_invite_people`, accessi, cancellazione, nessun audit, tetto di 5000 copie, video solo nel browser |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2 (ADR-0011, ADR-0012): `rsvp_targets` come unica regola, privilegi delle tabelle nuove, chiave `invitation` chiusa, segno `invite_at`, ganci di prova solo con `E2E_CLOCK`, residui SEC2-2 e SEC2-9 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |

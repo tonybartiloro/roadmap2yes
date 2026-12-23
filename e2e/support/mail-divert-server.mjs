@@ -7,9 +7,13 @@
  *     535 that Google sends. Good mail is handed to the local Mailpit.
  *   - HTTP (port E2E_MAIL_DIVERT_HTTP): "Resend". 401 for a wrong key, 403 for a sender on the unverified domain,
  *     otherwise the mail goes to Mailpit.
+ *   - POST /_behave: what the next ones get instead of a good answer, one entry each, in order (T30). Gmail:
+ *     `{ at: "auth" | "rcpt" | "data", reply }`, or `{ at: "data", then: "silence" | "drop", deliver }`. Resend:
+ *     `{ status, body, html, deliver }` or `{ drop: true, deliver }`. `deliver` = the message arrives all the same.
  *   - GET /_requests (what each provider saw: never a password or key, only whether it was right), POST /_reset.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -32,6 +36,27 @@ const UNVERIFIED_SENDER = "unverified@";
 const MAILPIT_PORT = Number(process.env.E2E_MAILPIT_SMTP_PORT ?? process.env.SMTP_PORT ?? 54425);
 
 const requests = [];
+/** What `/_behave` asked for, still to happen. */
+let gmailNext = [];
+let resendNext = [];
+/** The first behaviour of Gmail, if it is about this step; it happens once. */
+const gmailTurn = (at) => (gmailNext[0]?.at === at ? gmailNext.shift() : null);
+/** A Resend message as nodemailer takes it, images included. */
+const relayed = (body) => ({
+  from: body.from,
+  to: body.to,
+  replyTo: body.reply_to,
+  subject: body.subject,
+  text: body.text,
+  html: body.html,
+  attachments: (body.attachments ?? []).map((file) => ({
+    filename: file.filename,
+    content: Buffer.from(file.content, "base64"),
+    contentType: file.content_type,
+    cid: file.content_id,
+    contentDisposition: "inline",
+  })),
+});
 const mailpit = nodemailer.createTransport({
   host: HOST,
   port: MAILPIT_PORT,
@@ -78,6 +103,12 @@ function smtpSession(socket) {
   const reply = (line) => socket.write(`${line}\r\n`);
 
   const authorise = (pass) => {
+    const turn = gmailTurn("auth");
+    if (turn) {
+      requests.push({ service: "gmail", event: "auth", user, ok: false });
+      mode = "command";
+      return reply(turn.reply);
+    }
     const ok = pass.replace(/\s+/g, "") === GOOD_PASSWORD;
     requests.push({ service: "gmail", event: "auth", user, ok });
     authed = ok;
@@ -112,6 +143,11 @@ function smtpSession(socket) {
       rcpts = [];
       reply("250 2.1.0 OK");
     } else if (word === "RCPT") {
+      const turn = gmailTurn("rcpt");
+      if (turn) {
+        requests.push({ service: "gmail", event: "refused" });
+        return reply(turn.reply);
+      }
       rcpts.push(/<([^>]*)>/.exec(line)?.[1] ?? "");
       reply("250 2.1.5 OK");
     } else if (word === "DATA") {
@@ -127,6 +163,14 @@ function smtpSession(socket) {
 
   const finish = async (raw) => {
     const message = raw.replace(/^\.\./gm, ".");
+    const turn = gmailTurn("data");
+    if (turn) {
+      if (turn.deliver) await mailpit.sendMail({ envelope: { from, to: rcpts }, raw: message });
+      requests.push({ service: "gmail", event: "odd", user, from, to: rcpts });
+      if (turn.then === "drop") return socket.destroy();
+      if (turn.reply) reply(turn.reply);
+      return; // silence
+    }
     try {
       await mailpit.sendMail({ envelope: { from, to: rcpts }, raw: message });
       requests.push({ service: "gmail", event: "mail", user, from, to: rcpts });
@@ -194,13 +238,22 @@ const http = createServer(async (request, response) => {
     return json(response, 200, requests);
   if (request.method === "POST" && url.pathname === "/_reset") {
     requests.length = 0;
+    gmailNext = [];
+    resendNext = [];
+    return json(response, 200, { ok: true });
+  }
+  if (request.method === "POST" && url.pathname === "/_behave") {
+    const { gmail = [], resend = [] } = JSON.parse(await readBody(request));
+    gmailNext = gmail;
+    resendNext = resend;
     return json(response, 200, { ok: true });
   }
   if (request.method === "POST" && url.pathname === "/emails") {
     const keyOk = request.headers.authorization === `Bearer ${GOOD_KEY}`;
     let body = {};
+    const raw = await readBody(request);
     try {
-      body = JSON.parse(await readBody(request));
+      body = JSON.parse(raw);
     } catch {
       return json(response, 422, { name: "validation_error" });
     }
@@ -213,7 +266,10 @@ const http = createServer(async (request, response) => {
       from,
       to,
       replyTo: body.reply_to ?? null,
-      inBody: JSON.stringify(body).includes(GOOD_KEY),
+      inBody: raw.includes(GOOD_KEY),
+      // a second attempt must be the same one: same key, same bytes
+      idempotencyKey: request.headers["idempotency-key"] ?? null,
+      sha: createHash("sha256").update(raw).digest("hex"),
     };
     if (!keyOk) {
       requests.push({ ...record, status: 401 });
@@ -226,15 +282,17 @@ const http = createServer(async (request, response) => {
         message: "The domain is not verified",
       });
     }
+    const turn = resendNext.shift();
+    if (turn) {
+      if (turn.deliver) await mailpit.sendMail(relayed(body));
+      requests.push({ ...record, status: turn.status ?? 0 });
+      if (turn.drop) return request.socket.destroy();
+      if (turn.html === undefined) return json(response, turn.status, turn.body ?? {});
+      response.writeHead(turn.status, { "content-type": "text/html" });
+      return response.end(turn.html);
+    }
     try {
-      await mailpit.sendMail({
-        from,
-        to,
-        replyTo: body.reply_to,
-        subject: body.subject,
-        text: body.text,
-        html: body.html,
-      });
+      await mailpit.sendMail(relayed(body));
       requests.push({ ...record, status: 200 });
       return json(response, 200, { id: `e2e-${requests.length}` });
     } catch {

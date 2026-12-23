@@ -175,6 +175,10 @@ describe("the invitation page and the divided groups, as in production", () => {
     "select public.invite_unmark_sent(gen_random_uuid())",
     "select public.invite_sent_list(array[gen_random_uuid()])",
     "select public.invite_sent_latest()",
+    "select service, status, subject from public.sent_invites",
+    "select public.invite_email_claim(gen_random_uuid(), 'wedding', gen_random_uuid(), 'x', '{}'::jsonb, 'gmail')",
+    "select public.invite_email_settle(gen_random_uuid(), 'x', 'sent')",
+    "select public.invite_email_usage('gmail')",
   ];
   it.each(archive)("nobody but the couple's session reaches the archive: %s", (statement) => {
     for (const role of ["service_role", "anon"]) {

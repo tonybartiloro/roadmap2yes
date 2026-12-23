@@ -99,6 +99,9 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
 
   it("the functions denied to the secret key are exactly these", () => {
     expect([...SESSION_ONLY].sort()).toEqual([
+      "invite_email_claim",
+      "invite_email_settle",
+      "invite_email_usage",
       "invite_mark_sent",
       "invite_prepare",
       "invite_sent_latest",

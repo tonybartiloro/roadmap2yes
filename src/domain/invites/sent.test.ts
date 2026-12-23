@@ -3,16 +3,24 @@ import type { LinkState } from "@/features/rsvp/view";
 import { buildInviteContent } from "./content";
 import {
   addressChanged,
+  emailFailedText,
+  emailMark,
+  emailSeen,
   emptyArchive,
   noCopyText,
+  personEmail,
   recipientMark,
   resendReasons,
   resendReasonText,
+  sameCard,
   sentContent,
   sentMessage,
   sentNames,
+  sentSubject,
   type CurrentFacts,
   type CurrentPerson,
+  type LatestSent,
+  type SentEmail,
   type SentInvite,
   type SentPerson,
 } from "./sent";
@@ -234,6 +242,120 @@ describe("addressChanged (BR11)", () => {
     expect(addressChanged(null, "anna@example.test")).toBe(false);
     expect(addressChanged("anna@example.test", null)).toBe(false);
     expect(addressChanged("anna@example.test", "")).toBe(false);
+  });
+});
+
+describe("emails", () => {
+  const at = (name: string, part: "wedding" | "party" = "wedding"): SentPerson => ({
+    ...sent(name, part),
+    address: `${name.toLowerCase()}@example.test`,
+  });
+  const withAddress = (name: string, partyOnly = false): CurrentPerson => ({
+    ...guest(name, partyOnly),
+    email: `${name.toLowerCase()}@example.test`,
+  });
+  const email = (patch: Partial<SentInvite> = {}, state: Partial<SentEmail> = {}): SentInvite =>
+    copy({
+      id: "email-1",
+      channel: "email",
+      people: [at("Anna"), sent("Luca")],
+      message: "Ciao {nomi}",
+      email: { service: "gmail", status: "sent", reason: null, subject: "{sposi} si sposano: l'invito per {nomi}", ...state },
+      ...patch,
+    });
+  /** As `loadLatestSent` gives it: who has an address has the email; one that did not leave is not a send. */
+  const book = (emails: SentInvite[], chat: SentInvite[] = [], byGuest: Record<string, string> = {}): LatestSent => {
+    const to = (list: SentInvite[]) =>
+      Object.fromEntries(list.toReversed().flatMap((c) => c.people.flatMap((p) => (p.address ? [[p.guestId!, c.id]] : []))));
+    const left = emails.filter((c) => c.email?.status !== "failed");
+    return { copies: [...left, ...chat], byGuest: { ...to(left), ...byGuest }, emails: { copies: emails, byGuest: to(emails) } };
+  };
+  const reasons = (people: CurrentPerson[], latest: LatestSent, facts: Partial<CurrentFacts> = {}) =>
+    resendReasons({ people, facts: { ...FACTS, ...facts }, latest, linkId: "link-1" }).map(resendReasonText);
+  const both = [withAddress("Anna"), guest("Luca")];
+
+  it("the texts as they left, with Aggiornato: in front", () => {
+    expect(sentSubject(email())).toBe("Tito e Jolanda si sposano: l'invito per Anna e Luca");
+    expect(sentSubject(email({}, { subject: "Aggiornato: {vi} aspettiamo" }))).toBe("Aggiornato: Vi aspettiamo");
+    expect(sentMessage(email())).toBe("Ciao Anna e Luca");
+    expect(sentSubject(COPY)).toBeNull();
+  });
+
+  it("changed data: Da rimandare, as after a video", () => {
+    expect(reasons(both, book([email()]))).toEqual([]);
+    expect(reasons(both, book([email()]), { date: "2027-06-19" })).toEqual(["Aveva la data 12 giugno 2027"]);
+    expect(reasons([...both, guest("Leo")], book([email()]))).toEqual(["Non c'era Leo"]);
+  });
+
+  it("the address changed (BR11), until something is sent again in chat", () => {
+    const moved = [{ ...withAddress("Anna"), email: "anna2@example.test" }, guest("Luca")];
+    expect(reasons(moved, book([email()]))).toEqual(["L'indirizzo è cambiato"]);
+    const chat = copy({ id: "copy-9", sentAt: "2026-12-24T10:00:00Z" });
+    expect(reasons(moved, book([email()], [chat], { "id-Anna": "copy-9", "id-Luca": "copy-9" }))).toEqual([]);
+  });
+
+  it("mixed invitation: each email is compared with the card of who got it", () => {
+    const people = [withAddress("Anna"), withAddress("Nina", true)];
+    const wedding = email({ people: [at("Anna"), sent("Nina", "party")] });
+    const party = email({ id: "email-2", event: "party", style: "luci", time: "21:30", people: [sent("Anna"), at("Nina", "party")] });
+    expect(reasons(people, book([wedding, party]))).toEqual([]);
+    expect(reasons(people, book([wedding, party]), { partyTime: "22:00" })).toEqual(["Aveva le ore 21.30"]);
+    // someone new at the party gets an email of their own: Anna's card is the same
+    expect(reasons([...people, guest("Leo", true)], book([wedding]))).toEqual([]);
+    expect(reasons([withAddress("Nina")], book([party]))).toContain("Aveva l'invito al party");
+  });
+
+  it("the state of one person, with the reason in words and never the code", () => {
+    const failed = book([email({}, { status: "failed", reason: "address" })]);
+    expect(personEmail(both[0]!, failed)).toEqual({
+      sendId: "email-1",
+      status: "failed",
+      sentAt: COPY.sentAt,
+      address: "anna@example.test",
+      addressChanged: false,
+      failed: "L'indirizzo non esiste o non riceve email",
+    });
+    expect(personEmail(both[1]!, failed)).toBeNull();
+    expect(personEmail(both[0]!, { copies: [], byGuest: {} })).toBeNull();
+    expect(emailFailedText("address_changed")).toBe("Nel frattempo è cambiato l'indirizzo");
+    expect(emailFailedText("mai_visto")).toBe("Qualcosa non ha funzionato");
+  });
+
+  it("one mark: Non partita before Non sappiamo; on the link in use; a later chat send settles it", () => {
+    const people = [withAddress("Anna"), withAddress("Luca")];
+    const failed = email({ people: [at("Anna"), sent("Luca")] }, { status: "failed", reason: "later" });
+    const unsure = email({ id: "email-2", people: [sent("Anna"), at("Luca")] }, { status: "uncertain", reason: "x" });
+    const mark = (latest: LatestSent, linkId: string | null = "link-1") => emailMark({ people, latest, linkId });
+    expect(mark(book([failed, unsure]))).toEqual({ kind: "email_failed", reason: "Il servizio di posta era occupato" });
+    expect(mark(book([unsure]))).toEqual({ kind: "email_uncertain" });
+    expect(mark(book([email()]))).toBeNull();
+    expect(mark(book([email({}, { status: "claimed" })]))).toBeNull();
+    expect(mark(book([failed]), "link-2")).toBeNull();
+    expect(mark(book([failed]), null)).toBeNull();
+    const chat = (sentAt: string) => copy({ id: "copy-9", channel: "message", sentAt });
+    expect(mark(book([failed], [chat("2026-12-24T10:00:00Z")], { "id-Anna": "copy-9" }))).toBeNull();
+    expect(mark(book([failed], [chat("2026-12-22T10:00:00Z")], { "id-Anna": "copy-9" }))?.kind).toBe("email_failed");
+  });
+
+  it("the email seen is the newest to that address on the same card", () => {
+    const shared = (name: string, partyOnly = false) => ({ ...guest(name, partyOnly), email: "Casa@example.test " });
+    const older = email({ id: "email-1", people: [{ ...sent("Anna"), address: "casa@example.test" }] });
+    const newer = email({ id: "email-2", sentAt: "2026-12-23T10:00:00.5Z", people: [{ ...sent("Luca"), address: "casa@example.test" }] });
+    const latest = book([newer, older]);
+    const people = [shared("Anna"), shared("Luca"), shared("Leo"), withAddress("Marta"), shared("Nina", true)];
+    expect(emailSeen(people[0]!, people, latest)).toBe("email-2");
+    expect(emailSeen(people[2]!, people, latest)).toBe("email-2"); // added later: nothing of their own
+    expect(emailSeen(people[3]!, people, latest)).toBeNull();
+    expect(emailSeen(people[4]!, people, latest)).toBeNull(); // the other card
+    expect(emailSeen({ ...people[0]!, email: "nuovo@example.test" }, people, latest)).toBe("email-1");
+  });
+
+  it("sameCard: what puts Aggiornato: in front", () => {
+    const card = { event: "wedding", date: "2027-06-12", time: "16:30", place: "Villa Aurora, Fiesole", names: ["Luca", "Anna "] } as const;
+    expect(sameCard(COPY, card)).toBe(true);
+    for (const other of [{ date: "2027-06-13" }, { time: null }, { place: null }, { names: ["Anna"] }, { event: "party" as const }]) {
+      expect(sameCard(COPY, { ...card, ...other })).toBe(false);
+    }
   });
 });
 

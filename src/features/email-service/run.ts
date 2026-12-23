@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createGmailSender } from "@/lib/email/gmail";
 import { escapeHtml } from "@/lib/email/escape";
+import { parseGuestCap } from "@/lib/email/guest-cap";
 import { ResendSender } from "@/lib/email/resend";
 import { MAX_SECRET_CHARS, SecretBoxError, openSecret, sealSecret } from "@/lib/email/secret-box";
 import { formatFrom } from "@/lib/email/service";
@@ -53,6 +54,8 @@ const formSchema = z.object({
   address: text(254),
   senderName: text(80),
   replyTo: text(254),
+  /** Absent (a page opened before release 4) = keep the saved limit; empty = the usual one. */
+  guestCap: text(20).optional(),
   secret: z
     .string()
     .max(MAX_SECRET_CHARS + 200)
@@ -65,6 +68,7 @@ export function parseServiceForm(form: FormData): ServiceInput | null {
   const raw: Record<string, string> = {};
   for (const key of Object.keys(formSchema.shape)) {
     const value = form.get(key);
+    if (key === "guestCap" && value === null) continue;
     raw[key] = typeof value === "string" ? value : "";
   }
   const parsed = formSchema.safeParse(raw);
@@ -185,6 +189,9 @@ function checkFields(input: ServiceInput, withAddress = true): ServiceActionStat
     return failField("replyTo", COPY.errors.invalidAddress);
   }
   if (CONTROL.test(input.senderName)) return failField("senderName", COPY.errors.invalidName);
+  if (input.guestCap !== undefined && parseGuestCap(input.service, input.guestCap) === undefined) {
+    return failField("guestCap", COPY.errors.guestCap[input.service]);
+  }
   if (
     input.service === "gmail" &&
     input.secret !== "" &&
@@ -195,10 +202,16 @@ function checkFields(input: ServiceInput, withAddress = true): ServiceActionStat
   return null;
 }
 
-const fieldsOf = (input: ServiceInput) => ({
-  sender_name: input.senderName === "" ? null : input.senderName,
-  reply_to: input.replyTo === "" ? null : input.replyTo,
-});
+/** Call it after `checkFields`. A key that is not here keeps the saved value. */
+function fieldsOf(input: ServiceInput): Record<string, string | number | null> {
+  const cap =
+    input.guestCap === undefined ? undefined : parseGuestCap(input.service, input.guestCap);
+  return {
+    sender_name: input.senderName === "" ? null : input.senderName,
+    reply_to: input.replyTo === "" ? null : input.replyTo,
+    ...(cap === undefined ? {} : { guest_daily_cap: cap }),
+  };
+}
 
 async function weddingId(db: Db): Promise<string | null> {
   const { data } = await db.from("weddings").select("id").limit(1).maybeSingle();

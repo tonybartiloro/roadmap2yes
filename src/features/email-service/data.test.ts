@@ -14,7 +14,7 @@ function info(extra: Partial<EmailServiceInfo> = {}): EmailServiceInfo {
     guestDailyCap: 300,
     jobDailyCap: 50,
     fromAddress: null,
-    sender: { transport: "none", send: vi.fn() },
+    sender: { transport: "none", send: vi.fn(), deliver: vi.fn() },
     ...extra,
   };
 }

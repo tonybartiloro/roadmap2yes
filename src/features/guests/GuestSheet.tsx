@@ -76,6 +76,8 @@ export interface GuestSheetRsvp {
   response: RsvpResponse | null;
   /** "Invito: risponde con il gruppo Famiglia Rossi" and what "Apri link" opens. */
   invite: { text: string; onOpen: () => void } | null;
+  /** "Invito per email: inviata il 14 giugno"; `onOpen` leads to its sheet, null when none can leave. */
+  email?: { text: string; onOpen: (() => void) | null } | null;
   /** The person has `guests/write`. */
   canWrite?: boolean;
   /** The database has the couple-side RPCs; false or absent = old schema, controls hidden (P12). */
@@ -94,15 +96,29 @@ function lastAnswer(response: RsvpResponse): string {
 const hasStoredPreferences = (row: ResponseRow): boolean =>
   row.status === "yes" && (row.diet.length > 0 || (row.diet_note ?? "").trim() !== "");
 
-function InviteRow({ invite }: { invite: GuestSheetRsvp["invite"] }) {
-  return invite ? (
-    <div className="mt-2 flex flex-col gap-2">
-      <p className="text-base">{invite.text}</p>
-      <Button type="button" variant="outline" className="min-h-11" onClick={invite.onOpen}>
-        Apri link
-      </Button>
-    </div>
-  ) : null;
+function InviteRow({ rsvp: { invite, email } }: { rsvp: GuestSheetRsvp }) {
+  return (
+    <>
+      {invite ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <p className="text-base">{invite.text}</p>
+          <Button type="button" variant="outline" className="min-h-11" onClick={invite.onOpen}>
+            Apri link
+          </Button>
+        </div>
+      ) : null}
+      {email ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <p className="text-base [overflow-wrap:anywhere]">{email.text}</p>
+          {email.onOpen ? (
+            <Button type="button" variant="outline" className="min-h-11" onClick={email.onOpen}>
+              Apri l&apos;email
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 const PRESENCE_VIEW = {
@@ -133,7 +149,7 @@ function PresenceSection({ rsvp, spouse }: { rsvp: GuestSheetRsvp; spouse: boole
       {spouse ? <p className="text-muted-foreground text-sm">{SPOUSE_PRESENCE}</p> : null}
       {prefs.length > 0 ? <p className="text-base">Preferenze: {prefs.join(", ")}</p> : null}
       {response ? <p className="text-muted-foreground text-sm">{lastAnswer(response)}</p> : null}
-      <InviteRow invite={rsvp.invite} />
+      <InviteRow rsvp={rsvp} />
     </section>
   );
 }
@@ -873,7 +889,7 @@ export function GuestSheet({
                 {saved ? (
                   <p className="text-muted-foreground text-sm">{lastAnswer(saved)}</p>
                 ) : null}
-                <InviteRow invite={rsvp.invite} />
+                <InviteRow rsvp={rsvp} />
               </fieldset>
             ) : guest && rsvp ? (
               <PresenceSection rsvp={rsvp} spouse={spouse} />

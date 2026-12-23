@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { joinNames, type InviteContent, type Placeholder } from "@/domain/invites";
 import { SendNotes, SendPreview } from "@/features/rsvp/SendPanel";
+import { WAITING_CLASS } from "@/features/rsvp/ShareActions";
 import { formatSharedDay, whatsappHref, whatsappText } from "@/features/rsvp/view";
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -18,6 +19,7 @@ import {
   canShareVideo,
   copyInTap,
   downloadVideo,
+  SHARE_STILL_OPEN,
   shareText,
   shareVideo,
   type SendMark,
@@ -174,6 +176,8 @@ export type SendInviteSheetProps = {
   returnLabels?: readonly string[];
   /** "Inviti mandati" of the recipient, at the bottom. */
   archive?: ReactNode;
+  /** The same invitation by email (`EmailOffer`): its own sheet takes the place of this one. */
+  email?: ReactNode;
   /** Tests only. */
   createRunner?: typeof createVideoRunner;
 };
@@ -196,6 +200,7 @@ function OpenSheet({
   onOpenChange,
   returnLabels = [],
   archive,
+  email,
   createRunner = createVideoRunner,
 }: SendInviteSheetProps) {
   const router = useRouter();
@@ -210,7 +215,7 @@ function OpenSheet({
   const [accepted, setAccepted] = useState(false);
   const [paste, setPaste] = useState<boolean | null>(null);
   const [downloaded, setDownloaded] = useState<boolean | null>(null);
-  const [failed, setFailed] = useState<"video" | "message" | null>(null);
+  const [failed, setFailed] = useState<"video" | "message" | "open" | null>(null);
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
 
   const send = useInviteSend({ linkId, onChanged: () => setTurn((n) => n + 1) });
@@ -282,7 +287,7 @@ function OpenSheet({
    * "Copia messaggio" carries the link: it is a send, like "Copia link" (AC19). Once something left from here, or the
    * file was saved and "L'ho mandato" will count it, it only copies again: the way to paste a missing caption.
    */
-  const copyCounts = !send.sentHere && !send.busy && downloaded === null;
+  const copyCounts = !send.sentHere && downloaded === null;
   const shareable = canShareVideo(...(file ? [file] : []));
   /** The message alone is the way out: it gets the strong button. */
   const messageFirst = !wanted || slow || video.phase === "failed" || video.phase === "idle";
@@ -303,7 +308,7 @@ function OpenSheet({
     if (!file) return;
     clean();
     const share = shareVideo({ file, text, begin: () => begin("video") });
-    if (!share) return;
+    if (!share) return setFailed("open");
     setPaste(share.copied);
     void share.outcome.then((outcome) => {
       if (outcome === "cancelled" || outcome === "failed") setPaste(null);
@@ -313,7 +318,9 @@ function OpenSheet({
 
   function sendMessage() {
     clean();
-    void shareText({ text, begin: () => begin("message") })?.outcome.then((outcome) => {
+    const share = shareText({ text, begin: () => begin("message") });
+    if (!share) return setFailed("open");
+    void share.outcome.then((outcome) => {
       if (outcome === "failed") setFailed("message");
     });
   }
@@ -331,7 +338,9 @@ function OpenSheet({
     void send.confirm().then(() => setDownloaded(null));
   }
 
+  /** Never while a send or its undo is open: the text has the link, and nothing would say that it left (QA5-2). */
   async function copyMessage() {
+    if (send.busy) return;
     setCopy(null);
     const counts = copyCounts;
     if (copyInTap(text)) {
@@ -515,8 +524,9 @@ function OpenSheet({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 self-start"
-                    disabled={copyCounts && off}
+                    className={`min-h-11 self-start ${WAITING_CLASS}`}
+                    disabled={copyCounts && off && !send.busy}
+                    aria-disabled={send.busy || undefined}
                     onClick={() => void copyMessage()}
                   >
                     Copia messaggio
@@ -592,7 +602,7 @@ function OpenSheet({
                       disabled={off}
                       onClick={sendMessage}
                     >
-                      Manda solo il messaggio
+                      {send.busy && !wanted ? "Un attimo…" : "Manda solo il messaggio"}
                     </Button>
                   ) : (
                     <Button
@@ -623,7 +633,11 @@ function OpenSheet({
             {failed ? (
               <div className="flex flex-col gap-2">
                 <p role="alert" className={alertClass}>
-                  {failed === "video" ? COPY.shareFailed : COPY.messageFailed}
+                  {failed === "open"
+                    ? SHARE_STILL_OPEN
+                    : failed === "video"
+                      ? COPY.shareFailed
+                      : COPY.messageFailed}
                 </p>
                 {failed === "video" && file ? (
                   <Button
@@ -674,6 +688,7 @@ function OpenSheet({
               aria-label="Annulla l'invio"
               disabled={send.busy}
               onClick={() => {
+                clean(); // "Copiato." was about the send that goes away
                 setPaste(null);
                 setDownloaded(null);
                 title.current?.focus(); // this button goes away
@@ -688,6 +703,12 @@ function OpenSheet({
           <p role="status" className="text-base">
             {STILL_OPEN}
           </p>
+        ) : null}
+        {email ? (
+          // never away from here while a send in chat waits for its answer
+          <fieldset disabled={send.busy} className="contents">
+            {email}
+          </fieldset>
         ) : null}
         <VideoBusy value={making}>{archive}</VideoBusy>
       </PanelContent>

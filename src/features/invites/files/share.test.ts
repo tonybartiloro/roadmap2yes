@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canShareVideo, downloadVideo, SHARE_BACK_MS, shareText, shareVideo } from "./share";
+import { canShareVideo, downloadVideo, SHARE_BACK_MS, SHARE_OPEN_MS, shareText, shareVideo } from "./share";
 
 const file = new File(["x"], "invito.mp4", { type: "video/mp4" });
 const text = "Cari Anna e Luca, vi invitiamo: https://example.test/rsvp/prova";
@@ -159,6 +159,36 @@ describe("a share that never answers", () => {
     expect(next).not.toBeNull();
     settle.resolve();
     expect(await next.outcome).toBe("shared");
+  });
+
+  it("with the page never hidden it is let go after a while, in doubt; a late cancellation is told", async () => {
+    const sent = shareVideo({ file, text, begin })!;
+    await vi.advanceTimersByTimeAsync(SHARE_OPEN_MS - 1);
+    expect(mark.done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mark.done).toHaveBeenCalledTimes(1);
+    expect(await sent.outcome).toBe("uncertain");
+    expect(mark.cancel).not.toHaveBeenCalled();
+    const old = settle;
+    const next = shareVideo({ file, text, begin })!;
+    expect(next).not.toBeNull();
+    settle.resolve();
+    await next.outcome;
+    expect(cancelLate).not.toHaveBeenCalled();
+    old.reject(new DOMException("x", "AbortError"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cancelLate).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("once the page has been away only its coming back counts, however long it takes", async () => {
+    const sent = shareVideo({ file, text, begin })!;
+    await vi.advanceTimersByTimeAsync(SHARE_OPEN_MS - 1);
+    await view(false);
+    await vi.advanceTimersByTimeAsync(SHARE_OPEN_MS * 2);
+    expect(mark.done).not.toHaveBeenCalled();
+    settle.resolve();
+    expect(await sent.outcome).toBe("shared");
   });
 
   it("a completion that comes late changes nothing, a cancellation is told to the caller", async () => {
