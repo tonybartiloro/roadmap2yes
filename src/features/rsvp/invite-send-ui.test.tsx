@@ -467,6 +467,16 @@ describe("QueueSheet: the invitation, one by one", () => {
     );
   });
 
+  it("BR4: with every link ready, the date not chosen is said before each send", async () => {
+    const { unmount } = render(<QueueSheet {...props({ dateChosen: false })} />);
+    await screen.findByRole("heading", { name: "Anteprima per Marta" });
+    expect(screen.getByText(/La data non è ancora decisa/)).toBeTruthy();
+    unmount();
+    render(<QueueSheet {...props()} />);
+    await screen.findByRole("heading", { name: "Anteprima per Marta" });
+    expect(screen.queryByText(/La data non è ancora decisa/)).toBeNull();
+  });
+
   it("the text can be edited for THIS recipient only; the link stays the app's", async () => {
     render(<QueueSheet {...props()} />);
     await userEvent.click(await screen.findByRole("button", { name: "Modifica il messaggio" }));

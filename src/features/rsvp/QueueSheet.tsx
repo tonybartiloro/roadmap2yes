@@ -594,6 +594,11 @@ export function QueueSheet({
                   ) : null}
                 </div>
 
+                {!dateChosen ? (
+                  <p role="note" className="border-border rounded-md border p-3 text-base">
+                    {DATE_NOT_CHOSEN}
+                  </p>
+                ) : null}
                 {plan ? (
                   <>
                     <SendNotes plan={plan} oldLink={false} />

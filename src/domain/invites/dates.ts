@@ -60,5 +60,6 @@ export function formatTimeIt(event: "wedding" | "party", time: string | null | u
 export function deadlineLine(deadline: string | null | undefined, today: PlainDate): string | null {
   if (!deadline || !isPlainDate(deadline)) return null;
   if (comparePlainDates(deadline, today) < 0) return null;
-  return `Risposte entro il ${formatDayMonth(deadline)}.`;
+  const { day } = parsePlainDate(deadline);
+  return `Risposte entro ${day === 8 || day === 11 ? "l'" : "il "}${formatDayMonth(deadline)}.`;
 }

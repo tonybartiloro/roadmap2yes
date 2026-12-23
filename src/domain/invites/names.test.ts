@@ -114,6 +114,8 @@ describe("dates and times in Italian", () => {
     expect(deadlineLine("2027-06-12", "2027-06-11")).toBe("Risposte entro il 12 giugno.");
     expect(deadlineLine("2027-06-12", "2027-06-12")).toBe("Risposte entro il 12 giugno.");
     expect(deadlineLine("2027-06-12", "2027-06-13")).toBeNull();
+    expect(deadlineLine("2027-06-08", "2027-06-01")).toBe("Risposte entro l'8 giugno.");
+    expect(deadlineLine("2027-06-11", "2027-06-01")).toBe("Risposte entro l'11 giugno.");
     expect(deadlineLine(null, "2027-06-13")).toBeNull();
   });
 });
