@@ -251,7 +251,7 @@ export function MapTable({
       {showMark ? (
         <span
           aria-hidden
-          data-mark
+          data-table-mark
           className="text-card-foreground pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[11px] leading-[13px] font-bold"
         >
           {item.spouses ? <Heart className="size-3" /> : mark}

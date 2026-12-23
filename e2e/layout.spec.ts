@@ -112,6 +112,6 @@ test("the Sala opened from its address says it is the Sala, and small tables sho
   const table = page.getByRole("button", { name: /^Tavolo 3, 1\/8 posti/ });
   // beside the button, so that its visible text is still only what its name says
   await expect(
-    page.locator("[data-table-box]").filter({ has: table }).locator("[data-mark]"),
+    page.locator("[data-table-box]").filter({ has: table }).locator("[data-table-mark]"),
   ).toHaveText("3");
 });
