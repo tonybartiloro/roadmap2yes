@@ -24,7 +24,7 @@ export function rowColumns(withGroup: boolean, withTable: boolean, withPresence 
       return "md:grid-cols-[minmax(8rem,1fr)_4rem_minmax(0,4.5rem)_minmax(0,5.5rem)_minmax(0,5rem)_5.5rem] xl:grid-cols-[minmax(12rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)_5.5rem]";
     }
     if (withGroup) {
-      return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,6rem)_5.5rem]";
+      return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,6rem)_5.5rem] lg:grid-cols-[minmax(11rem,1.3fr)_4.5rem_minmax(0,5.5rem)_minmax(0,1fr)_5.5rem]";
     }
     if (withTable) {
       return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,5rem)_5.5rem] lg:grid-cols-[minmax(11rem,1.3fr)_4.5rem_minmax(0,5.5rem)_minmax(0,1fr)_5.5rem]";
@@ -34,7 +34,7 @@ export function rowColumns(withGroup: boolean, withTable: boolean, withPresence 
   if (withGroup && withTable) {
     return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)_minmax(0,6rem)] xl:grid-cols-[minmax(12rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)]";
   }
-  if (withGroup) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)]";
+  if (withGroup) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)] lg:grid-cols-[minmax(11rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)]";
   if (withTable) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,6rem)] lg:grid-cols-[minmax(11rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)]";
   return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)]";
 }

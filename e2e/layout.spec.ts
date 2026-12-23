@@ -11,6 +11,7 @@ import {
   addLocation,
   addPlacedTable,
   chooseLocationOption,
+  partyTableId,
   seatGuests,
   seedWedding,
 } from "./support/seed";
@@ -100,6 +101,12 @@ test("the Sala opened from its address says it is the Sala, and small tables sho
   const anna = await addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
   const three = await addPlacedTable(w, "Tavolo 3", { capacity: 8, x: 10, y: 12 });
   await seatGuests(w, [anna], three);
+  await addPlacedTable(w, "Tavolo 5", { capacity: 2, x: 24, y: 12 });
+  const party = await serviceClient()
+    .from("guest_tables")
+    .update({ pos_x: 20, pos_y: 2 })
+    .eq("id", await partyTableId(w));
+  expect(party.error).toBeNull();
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/invitati?vista=sala");
@@ -114,4 +121,15 @@ test("the Sala opened from its address says it is the Sala, and small tables sho
   await expect(
     page.locator("[data-table-box]").filter({ has: table }).locator("[data-table-mark]"),
   ).toHaveText("3");
+  // the smallest ones too, on the smallest phone: a table for two, and the couple's own with its heart
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const mark = (name: RegExp) =>
+      page
+        .locator("[data-table-box]")
+        .filter({ has: page.getByRole("button", { name }) })
+        .locator("[data-table-mark]");
+    await expect(mark(/^Tavolo 5, /), `${width} px`).toHaveText("5");
+    await expect(mark(/Sposi/).locator("svg"), `${width} px`).toBeVisible();
+  }
 });

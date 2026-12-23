@@ -79,7 +79,7 @@ export function AppNav({
                 <span
                   aria-hidden
                   className={cn(
-                    "bg-primary absolute top-0 h-0.5 w-8 rounded-full md:top-3 md:left-0 md:h-8 md:w-0.5 lg:h-6",
+                    "bg-primary absolute top-0 h-0.5 w-8 rounded-full md:top-3 md:[@media(max-height:500px)]:top-1.5 md:left-0 md:h-8 md:w-0.5 lg:h-6",
                     !active && "hidden",
                   )}
                 />

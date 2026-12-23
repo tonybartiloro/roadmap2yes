@@ -226,7 +226,11 @@ test("a family in one save, then 'Aggiungi persona' from the group; the group sh
     page.getByRole("heading", { level: 2, name: /^Famiglia Verdi, 2 adulti, 1 bambino/ }),
   ).toBeVisible();
   const group = (
-    await db().from("guest_groups").select("id").eq("wedding_id", w.weddingId).eq("name", "Famiglia Verdi")
+    await db()
+      .from("guest_groups")
+      .select("id")
+      .eq("wedding_id", w.weddingId)
+      .eq("name", "Famiglia Verdi")
   ).data!;
   expect(group).toHaveLength(1);
   const members = (await guestsOf(w)).filter((g) => g.group_id === group[0]!.id);
@@ -254,7 +258,13 @@ test("summary, 'Per lato', search and filters: infants counted, deleted never, '
   const rossi = await addGuestGroup(w, "Famiglia Rossi");
   await addGuest(w, { firstName: "Mario", lastName: "Rossi", side: "A", groupId: rossi });
   await addGuest(w, { firstName: "Luisa", lastName: "Rossi", side: "A", groupId: rossi });
-  await addGuest(w, { firstName: "Luca", lastName: "Rossi", side: "A", groupId: rossi, category: "child" });
+  await addGuest(w, {
+    firstName: "Luca",
+    lastName: "Rossi",
+    side: "A",
+    groupId: rossi,
+    category: "child",
+  });
   await addGuest(w, { firstName: "Sara", lastName: "Bianchi", side: "B" });
   await addGuest(w, { firstName: "Neo", lastName: "Bianchi", side: "B", category: "infant" });
   await addGuest(w, { firstName: "Ugo", lastName: "Verdi", side: "both" });
@@ -334,7 +344,8 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   page,
 }) => {
   const w = await start();
-  for (const first of ["Anna", "Bruno", "Carla"]) await addGuest(w, { firstName: first, lastName: "Prova" });
+  for (const first of ["Anna", "Bruno", "Carla"])
+    await addGuest(w, { firstName: first, lastName: "Prova" });
   await open(page, w);
   const stateOf = async (first: string) => {
     const found = (await guestsOf(w)).find((g) => g.first_name === first);
@@ -356,7 +367,9 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   await expect(row(page, "Anna Prova")).toHaveCount(0);
   await openMenu(page, /^Eliminati di recente \(1\)/);
   const recent = sheet(page);
-  await expect(recent.getByText("Restano qui finché non li elimini definitivamente.")).toBeVisible();
+  await expect(
+    recent.getByText("Restano qui finché non li elimini definitivamente."),
+  ).toBeVisible();
   await expect(recent.getByRole("heading", { name: "Persone (1)" })).toBeVisible();
   await expect(recent.getByRole("heading", { name: /Gruppi|Tavoli/ })).toHaveCount(0);
   await recent.getByRole("button", { name: "Ripristina Anna Prova" }).click();
@@ -385,14 +398,22 @@ test("delete a person: Annulla at once; without it 'Eliminati di recente' restor
   expect(await stateOf("Anna")).not.toBeNull();
   expect(await stateOf("Anna")).not.toBe("gone");
   await sheet(page).getByRole("button", { name: "Elimina definitivamente Anna Prova" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Elimina definitivamente" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Elimina definitivamente" })
+    .click();
   await expect(page.getByText("Eliminato per sempre.")).toBeVisible();
   await expect.poll(() => stateOf("Anna")).toBe("gone");
 
   // 4. "Svuota": the confirmation carries the number; no expiry exists, so nothing else vanishes
-  await sheet(page).getByRole("button", { name: /^Svuota tutto \(1\)/ }).click();
+  await sheet(page)
+    .getByRole("button", { name: /^Svuota tutto \(1\)/ })
+    .click();
   await expect(page.getByRole("alertdialog")).toContainText("Elimini definitivamente 1 persona?");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Elimina definitivamente" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Elimina definitivamente" })
+    .click();
   await expect(page.getByText("Eliminati per sempre.")).toBeVisible();
   await expect.poll(() => stateOf("Bruno")).toBe("gone");
   await expect(sheet(page).getByText("Niente di eliminato di recente.")).toBeVisible();
@@ -446,7 +467,10 @@ test("delete a group: the members stay 'Senza gruppo', come back when it is rest
   await expect(page.getByRole("alertdialog")).toContainText(
     "Non si può annullare. Le 2 persone che ne fanno parte restano, senza gruppo.",
   );
-  await page.getByRole("alertdialog").getByRole("button", { name: "Elimina definitivamente" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Elimina definitivamente" })
+    .click();
   await expect(page.getByText("Eliminato per sempre.")).toBeVisible();
   await expect.poll(memberGroups).toEqual([null, null]);
   expect((await guestsOf(w)).filter((g) => g.deleted_at !== null)).toHaveLength(0);
@@ -471,7 +495,8 @@ test("multiple selection: assign to a group and delete, each undone with Annulla
   await expect(bar.getByRole("button", { name: "Assegna…" })).toBeDisabled();
   await expect(bar.getByRole("button", { name: "Segna presenza" })).toBeDisabled();
   await expect(bar.getByRole("button", { name: "Elimina" })).toBeDisabled();
-  for (const name of names.slice(0, 3)) await page.getByRole("checkbox", { name: `Seleziona ${name}` }).check();
+  for (const name of names.slice(0, 3))
+    await page.getByRole("checkbox", { name: `Seleziona ${name}` }).check();
   await expect(bar).toContainText("3 selezionati");
 
   await bar.getByRole("button", { name: "Assegna…" }).click();
@@ -512,11 +537,14 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   await page.setViewportSize({ width: 320, height: 640 });
   // above 100 people the group starts closed: open it, 100 rows and a "Mostra altre"
   await expect(page.getByTestId("guests-count")).toHaveText(people(150));
-  await page.getByRole("heading", { level: 2, name: /Senza gruppo/ }).getByRole("button").click();
+  await page
+    .getByRole("heading", { level: 2, name: /Senza gruppo/ })
+    .getByRole("button")
+    .click();
   await expect(page.getByTestId("guest-row")).toHaveCount(100);
   const more = page.getByRole("button", { name: /^Mostra altre 52 \(ne restano 52\)/ });
 
-  /** Is the element's box free of every fixed element (FAB, selection bar) once scrolled to the end? */
+  /** Is the element's box free of every fixed element (menu, selection bar) once scrolled to the end? */
   const clear = async (target: import("@playwright/test").Locator) => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await target.scrollIntoViewIfNeeded();
@@ -528,27 +556,36 @@ test("at 320 px neither the add button nor the selection bar covers the last row
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0);
       return fixed.some(
-        (r) => r.left < b!.x + b!.width && r.right > b!.x && r.top < b!.y + b!.height && r.bottom > b!.y,
+        (r) =>
+          r.left < b!.x + b!.width && r.right > b!.x && r.top < b!.y + b!.height && r.bottom > b!.y,
       );
     }, box);
     return !covers;
   };
-  expect(await clear(more), "FAB over 'Mostra altre'").toBe(true);
+  expect(await clear(more), "a fixed element over 'Mostra altre'").toBe(true);
   await more.click();
   await expect(page.getByTestId("guest-row")).toHaveCount(150 + SPOUSES);
-  expect(await clear(page.getByTestId("guest-row").last()), "FAB over the last row").toBe(true);
+  expect(
+    await clear(page.getByTestId("guest-row").last()),
+    "a fixed element over the last row",
+  ).toBe(true);
 
   await openMenu(page, "Seleziona");
   await expect(page.getByTestId("selection-bar")).toBeVisible();
   expect(await clear(page.getByTestId("guest-row").last()), "bar over the last row").toBe(true);
 
   // the selection is cleared when the search changes
-  await page.getByRole("checkbox", { name: /^Seleziona Prova1 / }).first().check();
+  await page
+    .getByRole("checkbox", { name: /^Seleziona Prova1 / })
+    .first()
+    .check();
   await expect(page.getByTestId("selection-bar")).toContainText("1 selezionato");
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("Prova14");
   await expect(page.getByTestId("selection-bar")).toContainText("0 selezionati");
   await expect(
-    page.getByTestId("selection-bar").getByRole("button", { name: /^Seleziona tutti i \d+ filtrati$/ }),
+    page
+      .getByTestId("selection-bar")
+      .getByRole("button", { name: /^Seleziona tutti i \d+ filtrati$/ }),
   ).toBeVisible();
 });
 
@@ -562,7 +599,9 @@ test("at 390 px the visible separator has spaces around it: 'Bambino · Tito' (R
   const details = row(page, "Luca Rossi").locator("button > span").first();
   const text = await details.evaluate((el) => (el as HTMLElement).innerText);
   // what is drawn, with the whitespace the browser really renders
-  expect(text.replace(/\s+/g, " ").trim()).toBe("Luca Rossi Bambino · Tito · In attesa Nessun link");
+  expect(text.replace(/\s+/g, " ").trim()).toBe(
+    "Luca Rossi Bambino · Tito · In attesa Nessun link",
+  );
   // and the pixels: the gap between "Bambino" and the dot, and between the dot and "Tito"
   const gaps = await details.evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);

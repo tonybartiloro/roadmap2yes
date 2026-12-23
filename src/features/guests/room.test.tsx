@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { Profiler } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,7 +102,7 @@ Element.prototype.getBoundingClientRect = function (this: Element) {
 import type { GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
 import { accessibleName, bodyFit, shortMark } from "./MapTable";
-import { buildItems, createTouchTracker, RoomView } from "./RoomView";
+import { buildItems, createTouchTracker, RoomView, VistaSwitch } from "./RoomView";
 import { waitForToastTimers } from "../../../tests/support/toasts";
 
 waitForToastTimers();
@@ -718,8 +720,26 @@ describe("shortMark: what a small table shows instead of its name (FEAT-2026-027
     ["Tavolo degli amici del mare", "am"],
     ["Tavolo Zii di Verona", "Zi"],
     ["Imperiale", "Im"],
+    ["Tavolo dell'amicizia", "am"],
+    ["Tavolo dell’ufficio", "uf"],
   ])("%s → %s", (label, mark) => {
     expect(shortMark(label)).toBe(mark);
     expect(label).toContain(mark); // seen text is part of the accessible name
+  });
+});
+
+describe("VistaSwitch: the tick the browser dropped before React arrived (FEAT-2026-027)", () => {
+  it("is put back while hydrating", async () => {
+    const view = <VistaSwitch vista="sala" onChange={() => {}} />;
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(view);
+    document.body.append(host);
+    const sala = host.querySelector<HTMLInputElement>("input[value=sala]")!;
+    expect(sala.checked).toBe(true);
+    sala.checked = false; // what was seen on a page that arrives in pieces
+    const root = await act(async () => hydrateRoot(host, view));
+    expect(sala.checked).toBe(true);
+    await act(async () => root.unmount());
+    host.remove();
   });
 });

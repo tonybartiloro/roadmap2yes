@@ -12,7 +12,7 @@ import { HelpLink } from "@/components/HelpLink";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
 import type { PlainDate } from "@/lib/dates/plain-date";
-import { formatEuro } from "@/lib/money";
+import { formatEuroNb } from "@/lib/money";
 import type { CostsSummary } from "@/features/other-costs/types";
 import { CategorySheet } from "./CategorySheet";
 import { CostsLink } from "./CostsLink";
@@ -85,7 +85,7 @@ export function BudgetOverview({
                 Budget totale
               </h2>
               <p className="text-3xl font-semibold tabular-nums" data-testid="budget-total">
-                {formatEuro(totals.total ?? 0)}
+                {formatEuroNb(totals.total ?? 0)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -101,13 +101,13 @@ export function BudgetOverview({
           </div>
           <AmountList
             rows={[
-              { label: "Assegnato", value: formatEuro(totals.assigned), testId: "sum-assigned" },
-              { label: "Previsto", value: formatEuro(totals.planned), testId: "sum-planned" },
-              { label: "Concordato", value: formatEuro(totals.agreed), testId: "sum-agreed" },
-              { label: "Pagato", value: formatEuro(totals.paid), testId: "sum-paid" },
+              { label: "Assegnato", value: formatEuroNb(totals.assigned), testId: "sum-assigned" },
+              { label: "Previsto", value: formatEuroNb(totals.planned), testId: "sum-planned" },
+              { label: "Concordato", value: formatEuroNb(totals.agreed), testId: "sum-agreed" },
+              { label: "Pagato", value: formatEuroNb(totals.paid), testId: "sum-paid" },
               {
                 label: "Ancora da pagare",
-                value: formatEuro(totals.remaining),
+                value: formatEuroNb(totals.remaining),
                 testId: "sum-remaining",
               },
             ]}
@@ -163,8 +163,8 @@ export function BudgetOverview({
                     </span>
                     <span className="tabular-nums" data-testid="category-key-number">
                       {category.assigned === null
-                        ? `Non assegnato · concordato ${formatEuro(category.agreed)}`
-                        : `Concordato ${formatEuro(category.agreed)} su ${formatEuro(category.assigned)}`}
+                        ? `Non assegnato · concordato ${formatEuroNb(category.agreed)}`
+                        : `Concordato ${formatEuroNb(category.agreed)} su ${formatEuroNb(category.assigned)}`}
                     </span>
                     <CategoryBar
                       label={category.name}
@@ -212,7 +212,7 @@ export function BudgetOverview({
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-semibold tabular-nums">
-                      {formatEuro(payment.amountCents)}
+                      {formatEuroNb(payment.amountCents)}
                     </span>
                     {row ? (
                       <Button

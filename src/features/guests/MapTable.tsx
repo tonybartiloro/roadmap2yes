@@ -59,7 +59,10 @@ export function bodyFit(fp: Footprint, cellPx: number, spouses: boolean, countCh
  * name ("Tavolo degli amici" → "am"). It is part of the name, so a voice command by what one sees still works.
  */
 export function shortMark(label: string): string {
-  const own = label.replace(/^tavolo\s+/i, "").replace(/^(?:degli|delle|della|dello|dei|del|di|gli|le|la|il|i)\s+/i, "");
+  const own = label
+    .replace(/^tavolo\s+/i, "")
+    .replace(/^(?:(?:degli|delle|della|dello|dei|del|di|gli|le|la|il|lo|i)\s+|(?:dell|l)['’]\s*)/i, "")
+    .trim();
   return /(\d{1,3})$/.exec(own)?.[1] ?? [...own].slice(0, 2).join("");
 }
 
@@ -170,7 +173,10 @@ export function MapTable({
   // On a phone the round tables have no room for a name: a short mark, or they are all the same dot (FEAT-2026-027)
   const mark = shortMark(item.label);
   const lines = Math.floor(((item.fp.h - 2 * RING_CELLS) * cellPx) / LINE_PX);
-  const showMark = !fit.label && bodyFit(item.fp, cellPx, false, mark.length).count;
+  // the glyphs are lower than their line, and the ring of a table for two is nearly empty: a little less room will do
+  const inner = (side: number) => (side - 2 * RING_CELLS) * cellPx;
+  const showMark =
+    !fit.label && inner(item.fp.h) >= 7.5 && inner(item.fp.w) + 4 >= (item.spouses ? 10 : mark.length * CHAR_PX);
   const showCount = fit.count && (!showMark || lines >= 2); // one line only: which table it is comes first
   const status = refused
     ? SPOT_TAKEN
@@ -254,7 +260,7 @@ export function MapTable({
           data-table-mark
           className="text-card-foreground pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[11px] leading-[13px] font-bold"
         >
-          {item.spouses ? <Heart className="size-3" /> : mark}
+          {item.spouses ? <Heart className="size-2.5" /> : mark}
           {showCount ? <span className="h-[13px] shrink-0" /> : null}
         </span>
       ) : null}

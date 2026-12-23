@@ -27,3 +27,6 @@ AC1 ✅ (e2e) · AC2 ✅ (e2e) · AC3 ✅ (e2e) · AC4 ✅ code, ref not tested 
 
 ## Questions for the developer
 None.
+
+## Answers (coordinator, 2026-12-23)
+All fixed in the next commit: the mark's own room rule (tables for 1-4 people and the couple's heart, seen in e2e at 390 and 320 px); Gruppo widens too and `row-columns.test.ts` checks the wide templates; `formatEuroNb` in the whole Budget overview; a `hydrateRoot` test for the ref; "dell'" and "l'" in `shortMark`; the active bar centred on low screens; no more "FAB" in the e2e texts.

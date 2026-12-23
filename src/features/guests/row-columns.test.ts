@@ -27,4 +27,19 @@ describe("rowColumns", () => {
       expect(others).toBeLessThanOrEqual(p ? 29 : 27);
     },
   );
+
+  it.each([
+    [true, false, false],
+    [false, true, false],
+    [true, true, false],
+    [true, false, true],
+    [false, true, true],
+    [true, true, true],
+  ])("group %s, table %s, presence %s: on a wide screen their names share the width with Nome", (g, t, p) => {
+    const [, wide = ""] = rowColumns(g, t, p).split(" ");
+    expect(wide).toMatch(/^(lg|xl):grid-cols-/);
+    expect(wide.match(/minmax\(0,1fr\)/g)).toHaveLength(Number(g) + Number(t));
+    const tracks = (template: string) => template.slice(template.indexOf("[")).split("_").length;
+    expect(tracks(wide)).toBe(tracks(rowColumns(g, t, p).split(" ")[0]!));
+  });
 });
