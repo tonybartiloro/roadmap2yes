@@ -34,7 +34,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-17 | Costi "a persona" anche per chi viene solo al party (confettata, open bar, …) | M | R-10, R-11 | done | FEAT-2026-017 |
 | R-18 | Togliere le funzioni di esportazione e importazione che non servono | M | — | done | FEAT-2026-018 |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | done | FEAT-2026-020 |
-| R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | in-progress | FEAT-2026-026 |
+| R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | done | FEAT-2026-026 |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
