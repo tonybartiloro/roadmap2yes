@@ -123,7 +123,7 @@ Il job `plan` (`scripts/ci-plan.ts`) decide che cosa serve, così niente si prov
 | Merge su `main` | Solo ciò che non era verde sulla PR **per gli stessi identici file** (stesso tree di git) |
 | Notte | `e2e-full` con tutti i progetti e la matrice dei temi |
 
-- `e2e-full` è diviso in due metà in parallelo. Fuori dalla notte non ripete il progetto `mobile`, che gira in `e2e-mobile`.
+- `e2e-mobile` ed `e2e-full` sono divisi ciascuno in due metà in parallelo. Fuori dalla notte `e2e-full` non ripete il progetto `mobile`, che gira in `e2e-mobile`.
 - Se cambiano solo documenti (`.adf/`, `docs/technical/`, `docs/adr/`, i `.md` in radice) non girano database e browser. `docs/functional/` non è fra questi: è la Guida dell'app.
 - La ricerca di segreti gira sempre. In caso di dubbio o di errore gira tutto.
 - Se `main` è andato avanti dopo l'ultima corsa della PR, i file non coincidono e su `main` gira tutto.

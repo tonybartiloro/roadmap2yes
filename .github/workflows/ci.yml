@@ -156,9 +156,14 @@ jobs:
 
   # ---------------------------------------------------------------------------------------------
   e2e-mobile:
-    name: e2e-mobile (Chromium 360 px)
+    # Two halves in parallel: with no GPU the invitation is drawn in software and one job does not fit in its time.
+    name: e2e-mobile (Chromium 360 px, ${{ matrix.shard }}/2)
     needs: [plan]
     if: ${{ !cancelled() && needs.plan.outputs.heavy != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -215,7 +220,7 @@ jobs:
         env:
           HEADERS_REQUIRED: "1"
       - name: e2e (project mobile)
-        run: npx playwright test --project=mobile
+        run: npx playwright test --project=mobile --shard=${{ matrix.shard }}/2
       - name: Report flaky tests (passed only on retry)
         if: ${{ always() && hashFiles('test-results/report.json') != '' }}
         run: |
@@ -229,7 +234,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-mobile
+          name: playwright-report-mobile-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
