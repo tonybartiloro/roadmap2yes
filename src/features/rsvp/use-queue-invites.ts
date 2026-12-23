@@ -107,7 +107,16 @@ export function usePreparedInvites({
     load(current);
   }, [current, live, shown, load]);
 
-  return { entries, load };
+  /** Asked by a tap: an error goes away at once, so the reading is in sight. */
+  const reload = (linkId: string) => {
+    setEntries((all) =>
+      all[linkId]?.kind === "error"
+        ? Object.fromEntries(Object.entries(all).filter(([id]) => id !== linkId))
+        : all,
+    );
+    load(linkId);
+  };
+  return { entries, reload };
 }
 
 const IDLE: VideoState = { phase: "idle" };

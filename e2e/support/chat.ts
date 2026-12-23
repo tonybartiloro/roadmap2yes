@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
 import { expect } from "./fixtures";
+import { tapOwned } from "./hydration";
 import { guestSession, layerOf, queueTitle, type InvitedFamily } from "./inviti";
 
 /**
@@ -20,12 +21,25 @@ type Phone = {
   release: ((answer: "done" | "cancel" | "fail") => void) | null;
 };
 
+/** The WebGL calls that move pixels: with these empty the scene still runs, and CI (no graphics card) keeps its time. */
+export const PIXEL_CALLS = [
+  "clear",
+  "drawArrays",
+  "drawElements",
+  "drawArraysInstanced",
+  "drawElementsInstanced",
+  "blitFramebuffer",
+  "generateMipmap",
+  "texImage2D",
+  "texSubImage2D",
+];
+
 export async function phone(
   page: Page,
   options: { share?: PhoneShare; encoder?: "works" | "missing" | "waits" } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ share, encoder }) => {
+    ({ share, encoder, calls }) => {
       const state: Phone = { answer: "done", shared: [], release: null };
       (window as unknown as { __phone: Phone }).__phone = state;
 
@@ -129,24 +143,14 @@ export async function phone(
         writable: true,
         value: FakeFrame,
       });
-      for (const name of [
-        "clear",
-        "drawArrays",
-        "drawElements",
-        "drawArraysInstanced",
-        "drawElementsInstanced",
-        "blitFramebuffer",
-        "generateMipmap",
-        "texImage2D",
-        "texSubImage2D",
-      ]) {
+      for (const name of calls) {
         Object.defineProperty(WebGL2RenderingContext.prototype, name, {
           configurable: true,
           value: () => {},
         });
       }
     },
-    { share: options.share ?? "files", encoder: options.encoder ?? "works" },
+    { share: options.share ?? "files", encoder: options.encoder ?? "works", calls: PIXEL_CALLS },
   );
 }
 
@@ -259,7 +263,7 @@ export const inviteSheet = (page: Page) => page.getByTestId("send-invite");
 
 /** "Manda l'invito" of a recipient, from its row in Persone. */
 export async function openInviteSheet(page: Page, name: string): Promise<Locator> {
-  await page.getByRole("button", { name: `Manda l'invito a ${name}`, exact: true }).click();
+  await tapOwned(page.getByRole("button", { name: `Manda l'invito a ${name}`, exact: true }));
   const sheet = inviteSheet(page);
   await expect(sheet.getByText("Copia messaggio", { exact: true })).toBeVisible();
   return sheet;
@@ -272,7 +276,7 @@ export async function videoReady(root: Locator, button = "Manda l'invito"): Prom
 }
 
 export async function openQueue(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await tapOwned(page.getByRole("button", { name: "Altro", exact: true }));
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^Invia i link/ })

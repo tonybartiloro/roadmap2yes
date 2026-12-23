@@ -191,6 +191,18 @@ export function LinkSend({
         setHow(label); // only now: a cancelled share leaves the words of the send before it
         return mark.done();
       },
+      ...(mark.release
+        ? {
+            release: () => {
+              const completed = mark.release!();
+              return async () => {
+                const counted = await completed();
+                if (counted) setHow(label);
+                return counted;
+              };
+            },
+          }
+        : {}),
     };
   }
 
@@ -242,7 +254,14 @@ export function LinkSend({
               : loaded.error}
           </p>
           {loaded.kind === "generic" ? (
-            <Button type="button" variant="outline" onClick={again}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setLoaded(null); // reading again is in sight
+                again();
+              }}
+            >
               Riprova
             </Button>
           ) : null}
@@ -298,6 +317,7 @@ export function LinkSend({
               message={text}
               onSend={begin}
               onError={setError}
+              busy={send.busy}
               copyFirst={chat !== null}
             />
           )}

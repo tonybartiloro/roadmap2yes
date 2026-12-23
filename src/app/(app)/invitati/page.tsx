@@ -5,9 +5,11 @@ import { displayName } from "@/lib/display-name";
 import { canReadGuests, GuestsLoadError, loadGuests, type Db } from "@/features/guests/data";
 import { GuestsScreen, type InvitesProps, type RsvpProps } from "@/features/guests/GuestsScreen";
 import { loadInvites, withCopies } from "@/features/invites/data";
+import type { EmailService } from "@/features/invites/couple/EmailOffer";
 import { loadLatestSent } from "@/features/invites/sent-data";
 import { loadRsvp, RsvpLoadError } from "@/features/rsvp/data";
 import { getNow } from "@/lib/clock";
+import { loadEmailState } from "@/lib/email";
 import { pageContext } from "@/features/guests/server";
 import { LoadError } from "./LoadError";
 
@@ -108,7 +110,7 @@ async function invitesProps(
   senders: Record<string, string>,
 ): Promise<InvitesProps | null> {
   try {
-    const [state, latest] = await Promise.all([loadInvites(db), latestSent(db)]);
+    const [state, latest, email] = await Promise.all([loadInvites(db), latestSent(db), emailService(db)]);
     if (!state) return null;
     const { a: partnerA, b: partnerB } = real;
     const archive = latest !== null && latest !== "no_archive" ? latest : null;
@@ -121,6 +123,7 @@ async function invitesProps(
         : latest
           ? { sent: { latest, senders } }
           : {}),
+      ...(email ? { email } : {}),
     };
   } catch {
     console.error("invitati: invites load failed");
@@ -135,10 +138,27 @@ async function invitesProps(
  */
 async function latestSent(db: Db): Promise<LatestSent | "no_archive" | null> {
   const sent = await loadLatestSent(db).catch(() => ({ ok: false as const, code: "error" as const }));
-  if (sent.ok) return { copies: sent.copies, byGuest: sent.byGuest };
+  if (sent.ok) {
+    const { copies, byGuest, emails } = sent;
+    return { copies, byGuest, ...(emails ? { emails } : {}) };
+  }
   if (sent.code === "not_migrated") return "no_archive";
   console.error(`invitati: sent invites load failed (${sent.code})`);
   return null;
+}
+
+/**
+ * Whether emails to guests can leave. Null = the database does not have them yet (the code may be ahead of its
+ * migration): the page is then the one of release 3, and the chat is complete.
+ */
+const NO_EMAILS = new Set(["42703", "42P01", "PGRST204", "PGRST205"]);
+async function emailService(db: Db): Promise<EmailService | null> {
+  const [column, service] = await Promise.all([
+    db.from("sent_invites").select("service").limit(1),
+    loadEmailState(),
+  ]);
+  if (!column.error) return service.state;
+  return NO_EMAILS.has(column.error.code ?? "") ? null : "unknown";
 }
 
 /** `guests/write` of the caller (the actions are hidden without it; the server decides anyway). */

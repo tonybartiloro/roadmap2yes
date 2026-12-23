@@ -953,14 +953,14 @@ isOneToOne: false
                   ]
                 },"sent_invites": {
                   Row: {
-                    "channel": string,"couple": (string)[],"date": string | null,"event": string,"id": string,"link_id": string | null,"mark": string,"message": string | null,"message_text": string | null,"palette": number,"phrase": string,"place": string | null,"prev_people": (string)[],"prev_shared_at": string | null,"prev_shared_by": string | null,"sent_at": string,"sent_by": string,"style": string,"time": string | null,"wedding_id": string
+                    "channel": string,"claimed_at": string | null,"couple": (string)[],"date": string | null,"event": string,"id": string,"link_id": string | null,"mark": string,"message": string | null,"message_text": string | null,"palette": number,"phrase": string,"place": string | null,"prev_people": (string)[],"prev_shared_at": string | null,"prev_shared_by": string | null,"reason": string | null,"sent_at": string,"sent_by": string,"service": string | null,"status": string,"style": string,"subject": string | null,"time": string | null,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel": string,"couple": (string)[],"date"?: string | null,"event": string,"id"?: string,"link_id"?: string | null,"mark": string,"message"?: string | null,"message_text"?: string | null,"palette": number,"phrase": string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"sent_at"?: string,"sent_by": string,"style": string,"time"?: string | null,"wedding_id": string
+                    "channel": string,"claimed_at"?: string | null,"couple": (string)[],"date"?: string | null,"event": string,"id"?: string,"link_id"?: string | null,"mark": string,"message"?: string | null,"message_text"?: string | null,"palette": number,"phrase": string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"reason"?: string | null,"sent_at"?: string,"sent_by": string,"service"?: string | null,"status"?: string,"style": string,"subject"?: string | null,"time"?: string | null,"wedding_id": string
                   }
                   Update: {
-                    "channel"?: string,"couple"?: (string)[],"date"?: string | null,"event"?: string,"id"?: string,"link_id"?: string | null,"mark"?: string,"message"?: string | null,"message_text"?: string | null,"palette"?: number,"phrase"?: string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"sent_at"?: string,"sent_by"?: string,"style"?: string,"time"?: string | null,"wedding_id"?: string
+                    "channel"?: string,"claimed_at"?: string | null,"couple"?: (string)[],"date"?: string | null,"event"?: string,"id"?: string,"link_id"?: string | null,"mark"?: string,"message"?: string | null,"message_text"?: string | null,"palette"?: number,"phrase"?: string,"place"?: string | null,"prev_people"?: (string)[],"prev_shared_at"?: string | null,"prev_shared_by"?: string | null,"reason"?: string | null,"sent_at"?: string,"sent_by"?: string,"service"?: string | null,"status"?: string,"style"?: string,"subject"?: string | null,"time"?: string | null,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -1171,6 +1171,15 @@ isOneToOne: false
                            },
 "invitation_by_token":
 { Args: { "p_token_hash": string }; Returns: Json
+                           },
+"invite_email_claim":
+{ Args: { "p_after"?: string,"p_cap"?: number,"p_confirmed"?: boolean,"p_event": string,"p_guest_id": string,"p_hash": string,"p_link_id": string,"p_now"?: string,"p_service": string,"p_texts": Json }; Returns: Json
+                           },
+"invite_email_settle":
+{ Args: { "p_key": string,"p_reason"?: string,"p_send_id": string,"p_status": string }; Returns: Json
+                           },
+"invite_email_usage":
+{ Args: { "p_cap"?: number,"p_service": string }; Returns: Json
                            },
 "invite_mark_sent":
 { Args: { "p_channel": string,"p_drawn": Json,"p_link_id": string,"p_message"?: string,"p_message_text"?: string,"p_now"?: string,"p_opened"?: string }; Returns: Json

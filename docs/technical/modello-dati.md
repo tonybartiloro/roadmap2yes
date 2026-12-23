@@ -26,6 +26,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261223100000_rsvp_splits.sql` | Gruppo diviso in più inviti ("Scegli tu"), ordine dei nomi, terzo bersaglio di link e regali (FEAT-2026-026, uscita 2, ADR-0011) |
 | `20261223200000_invite_settings.sql` | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2) |
 | `20261224100000_invites_sent.sql` | Copia degli inviti mandati in chat: `sent_invites`, `sent_invite_people` e le loro funzioni (FEAT-2026-026, uscita 3, ADR-0013) |
+| `20261225100000_invite_emails.sql` | Email agli invitati: cinque colonne su `sent_invites`, `private.invite_email_slots`, prenotazione, esito e conto (FEAT-2026-026, uscita 4, ADR-0013) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -603,6 +604,24 @@ Migrazione additiva `20261224100000_invites_sent.sql`. Il perché è nell'[ADR-0
 | `invite_sent_list(p_guest_ids, p_before, p_limit)` | Gli invii di queste persone, dal più recente, a pagine (20, massimo 50) |
 | `invite_sent_latest()` | L'ultimo invio con copia di ogni persona viva, per "Da rimandare" |
 
+### Email agli invitati (M4, uscita 4, ADR-0013)
+
+Migrazione additiva `20261225100000_invite_emails.sql`. Regole di accesso in [Sicurezza](sicurezza.md#email-agli-invitati-feat-2026-026-uscita-4).
+
+- **Un'email è una riga di `sent_invites`** con `channel = 'email'`. Colonne nuove: `service` (`gmail | resend | smtp`), `status` (`claimed | sent | failed | uncertain`, predefinito `sent`), `reason` (codice, solo con `failed` e `uncertain`), `claimed_at`, `subject` (modello, con "Aggiornato: " davanti se è partita così). Due vincoli: gli invii in chat non hanno questi dati e sono sempre `sent`.
+- **`sent_invite_people`** ha tutte le persone del link, come in chat; `address` è scritto **solo** per chi riceve quell'email (stesso evento e stesso indirizzo, maiuscole ignorate).
+- **Stati.** Si nasce `claimed` e si chiude una volta. Un `claimed` di più di 2 minuti si **legge** come `uncertain` (`private.invite_email_status`, motivo `interrupted`); l'esito vero, se arriva dopo, vince. Nessun job lo tocca.
+- **Segno.** L'invito si apre anche con un'email `claimed` o `uncertain`. `sent` scrive `invite_marks`, `invite_at` e "Condiviso" al posto giusto fra gli altri invii; `failed` lascia il link com'era.
+- **`private.invite_email_slots`** `(send_id PK, wedding_id, service, at, key_hash)`: il conto delle 24 ore e lo sha256 della chiave monouso (`null` = chiusa). Nessuna chiave esterna verso la copia: deve sopravviverle. Nessun grant.
+
+| Funzione | Cosa fa |
+|---|---|
+| `invite_email_claim(p_link_id, p_event, p_guest_id, p_hash, p_texts, p_service, p_after, p_confirmed, p_cap, p_now)` | Una prenotazione alla volta per matrimonio. Risponde `claimed` (con `send_id`, `key`, `to`, `updated`, `used`, `cap`), oppure `changed`, `no_date`, `no_address`, `invalid_address`, `limit`, `busy`, `already`, `uncertain` |
+| `invite_email_settle(p_send_id, p_key, p_status, p_reason)` | Scrive l'esito: solo da `claimed`, solo chi ha prenotato, solo con la chiave |
+| `invite_email_usage(p_service, p_cap)` | `{ used, cap, resume_at }`: il conto che troverebbe la prossima prenotazione |
+
+Riscritte con lo stesso contratto: `invite_unmark_sent` rifiuta un'email (`email_not_undoable`); `invite_sent_list` aggiunge `emails`; `invite_sent_latest` aggiunge `emails`, `email_latest` (l'ultima a ogni persona, qualunque esito) ed `email_received` (l'ultima non fallita). Le chiavi nuove ci sono solo se c'è un'email: il codice dell'uscita 3 continua a leggere l'archivio della chat.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -629,7 +648,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order` | Nessuna (sola lettura con `guests/read`) | `rsvp_set_split`, `rsvp_set_name_order` (`guests/write`) |
 | `invite_settings`, `invite_texts` | Nessuna (sola lettura con `guests/read`) | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista) |
 | `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
-| `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent` (`guests/write`); trigger `guests_sent_delete` |
+| `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent`, `invite_email_claim`, `invite_email_settle` (`guests/write`); trigger `guests_sent_delete` |
 | `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
@@ -673,5 +692,6 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
 | 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |
 | 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: migrazione `20261225100000_invite_emails` (email in `sent_invites`, `private.invite_email_slots`, `invite_email_claim`, `_settle`, `_usage`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |

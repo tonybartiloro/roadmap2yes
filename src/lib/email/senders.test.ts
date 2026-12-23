@@ -107,12 +107,35 @@ describe("ResendSender", () => {
     [500, true],
     [503, true],
     [422, false],
-    [401, false],
   ])("status %i -> retryable %s, never leaks the key", async (status, retryable) => {
     const doFetch = vi.fn().mockResolvedValue(new Response(`{"message":"${key}"}`, { status }));
     const result = await new ResendSender(key, "n@example.test", doFetch).send(message);
     expect(result).toEqual({ ok: false, error: `resend_http_${status}`, retryable });
     expect(JSON.stringify(result)).not.toContain(key);
+  });
+  it.each([
+    [401, "missing_api_key", "resend_http_401"],
+    [401, "validation_error", "resend_http_401"],
+    [403, "suspended_api_key", "resend_http_401"],
+    [403, "restricted_api_key", "resend_http_401"],
+    [403, "invalid_permission", "resend_http_401"],
+    [403, "validation_error", "resend_http_403"],
+  ])("%i %s -> %s: a refused key is told from a refused domain", async (status, name, error) => {
+    const doFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ name }), { status }));
+    const result = await new ResendSender(key, "n@example.test", doFetch).send(message);
+    expect(result).toEqual({ ok: false, error, retryable: false });
+  });
+  it.each([
+    [403, "<html>blocked</html>"],
+    [403, "error code: 1010"],
+    [401, "<html>proxy</html>"],
+    [401, `{"message":"${key}"}`],
+    [403, '{"name":"email_above_quota"}'],
+    [403, "null"],
+  ])("%i %s says nothing about the key: this send failed, it can be tried again (SEC4-2)", async (status, body) => {
+    const doFetch = vi.fn().mockResolvedValue(new Response(body, { status }));
+    const result = await new ResendSender(key, "n@example.test", doFetch).send(message);
+    expect(result).toEqual({ ok: false, error: `resend_blocked_${status}`, retryable: true });
   });
   it("network errors are retryable and value-free", async () => {
     const doFetch = vi.fn().mockRejectedValue(new Error(`boom ${key}`));
@@ -148,6 +171,24 @@ describe("GmailSender", () => {
   it.each([
     ["wrong app password", { code: "EAUTH", responseCode: 535 }, "gmail_auth_failed", false],
     ["refused with 534", { code: "EAUTH", responseCode: 534 }, "gmail_auth_failed", false],
+    [
+      "the plain wrong password, as Google writes it",
+      { code: "EAUTH", responseCode: 535, response: "535-5.7.8 Username and Password not accepted." },
+      "gmail_auth_failed",
+      false,
+    ],
+    [
+      "an app password is needed",
+      { code: "EAUTH", responseCode: 534, response: "534-5.7.9 Application-specific password required." },
+      "gmail_auth_failed",
+      false,
+    ],
+    [
+      "sign in through the browser: the password may be good (SEC4-6)",
+      { code: "EAUTH", responseCode: 534, response: "534-5.7.14 Please log in through your web browser" },
+      "gmail_smtp_534",
+      true,
+    ],
     ["Google asks to wait (never a refused password)", { code: "EAUTH", responseCode: 454 }, "gmail_smtp_454", true],
     ["auth error with no SMTP code", { code: "EAUTH" }, "gmail_auth_unclear", true],
     ["temporary refusal", { code: "EENVELOPE", responseCode: 421 }, "gmail_smtp_421", true],

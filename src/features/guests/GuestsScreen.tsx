@@ -89,6 +89,9 @@ import {
   type SentBook,
 } from "@/features/invites/couple/marks";
 import { inviteCounts } from "@/features/invites/couple/summary";
+import { EmailOffer, type EmailService } from "@/features/invites/couple/EmailOffer";
+import { hadLink, recipientEmails } from "@/features/invites/couple/email-plan";
+import { VideoBusy } from "@/features/invites/couple/video-busy";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { FamilySheet } from "./FamilySheet";
@@ -103,7 +106,13 @@ import {
   type RsvpListView,
 } from "./GuestList";
 import { GuestSheet, type GuestSheetRsvp } from "./GuestSheet";
-import { archiveLabel, InviteListContext, sendLabel, type InviteList } from "./InviteRowParts";
+import {
+  archiveLabel,
+  emailLabel,
+  InviteListContext,
+  sendLabel,
+  type InviteList,
+} from "./InviteRowParts";
 import { RecentlyDeleted, ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { RenameGroupSheet } from "./RenameGroupSheet";
 import {
@@ -121,6 +130,7 @@ import { Summary } from "./Summary";
 import { TablesTab } from "./TablesTab";
 import { TableSheet } from "./TableSheet";
 import { useGuestActions } from "./use-guest-actions";
+import { useGuestEmails } from "./use-guest-emails";
 import { WitnessesSwitch } from "./WitnessesSwitch";
 import {
   buildSections,
@@ -164,6 +174,9 @@ type Sheet_ =
   | { kind: "table"; table: TableView | null; fromRoom?: boolean }
   /** `invite`: "Manda l'invito"; `archive`: only its "Inviti mandati". */
   | { kind: "link" | "invite" | "archive"; recipient: { kind: Recipient["kind"]; id: string } }
+  /** "Manda per email", from the row or from the sheet of one person. */
+  | { kind: "email"; recipient: { kind: Recipient["kind"]; id: string }; guestId?: string }
+  | { kind: "emailAll" }
   | { kind: "mode"; groupId: string }
   | { kind: "split"; groupId: string }
   | { kind: "names"; recipient: { kind: Recipient["kind"]; id: string } }
@@ -217,6 +230,13 @@ const SentInvitesSheet = lazy(() =>
   import("@/features/invites/couple/SentInvites").then((m) => ({ default: m.SentInvitesSheet })),
 );
 
+const EmailSheet = lazy(() =>
+  import("@/features/invites/couple/EmailStatus").then((m) => ({ default: m.EmailSheet })),
+);
+const EmailAllDialog = lazy(() =>
+  import("@/features/invites/couple/EmailAllDialog").then((m) => ({ default: m.EmailAllDialog })),
+);
+
 /** What the Inviti tab needs from the page: the choices (or `"error"`), and the real first names by slot. */
 export interface InvitesProps {
   state: InvitesData | "error";
@@ -226,6 +246,8 @@ export interface InvitesProps {
   sent?: SentBook;
   /** False = the database has no archive (the code is ahead of its migration), not a read that failed. */
   archive?: boolean;
+  /** The email service as the page read it; absent on a database that cannot send emails to guests yet. */
+  email?: EmailService;
 }
 
 /**
@@ -476,17 +498,33 @@ export function GuestsScreen({
 
   const onSend = useCallback((recipient: Recipient) => setSheet({ kind: "link", recipient }), []);
   const canSendInvites = rsvp?.canWrite === true;
+  const onSendAll = useCallback(() => setSheet({ kind: "emailAll" }), []);
+  const emails = useGuestEmails({
+    rsvp,
+    rsvpNow,
+    recipients: model?.recipients,
+    invites,
+    live,
+    onSendAll,
+  });
+  const { canEmail, last: lastEmails } = emails;
   const inviteList = useMemo<InviteList | null>(
     () =>
       marks
         ? {
             rows: marks,
             canWrite: canSendInvites,
+            email: canEmail,
             onOpen: (kind, recipient) => setSheet({ kind, recipient }),
           }
         : null,
-    [marks, canSendInvites],
+    [marks, canSendInvites, canEmail],
   );
+  /** From an email to the person it needs an address of. */
+  const openGuest = (guestId: string) => {
+    const guest = live.find((g) => g.id === guestId);
+    if (guest) setSheet({ kind: "guest", guest, groupId: null });
+  };
   const onMode = useCallback(
     (group: GroupView) => setSheet({ kind: "mode", groupId: group.id }),
     [],
@@ -648,10 +686,18 @@ export function GuestsScreen({
           onOpen: open(own.recipient),
         };
     }
+    const mail = emails.ofGuest(guest);
+    const mailTo = mail?.recipient;
     return {
       presence: entry.presence,
       response: rsvp.snapshot.responses.find((r) => r.guestId === guest.id) ?? null,
       invite,
+      email: mail && {
+        text: mail.text,
+        onOpen: mailTo
+          ? () => setSheet({ kind: "email", recipient: mailTo, guestId: guest.id })
+          : null,
+      },
       canWrite: rsvp.canWrite,
       writesReady,
     };
@@ -687,16 +733,7 @@ export function GuestsScreen({
           return {
             recipient: linkRecipient,
             link: linkOf(linkRecipient, snapshot.links),
-            hadLink: snapshot.links.some(
-              (l) =>
-                l.revokedAt !== null &&
-                (linkRecipient.kind === "group"
-                  ? l.groupId === linkRecipient.id
-                  : linkRecipient.kind === "split"
-                    ? l.splitId === linkRecipient.id ||
-                      (linkRecipient.linkGuestId != null && l.guestId === linkRecipient.linkGuestId)
-                    : l.guestId === linkRecipient.id),
-            ),
+            hadLink: hadLink(linkRecipient, snapshot.links),
             state,
             expiresOn: snapshot.expiresOn,
             dateChosen: snapshot.expiresOn !== null,
@@ -732,9 +769,34 @@ export function GuestsScreen({
           senders: sentBook.senders,
           version: linkSheet.recipient.memberIds
             .map((id) => sentBook.latest.byGuest[id] ?? "")
+            // an email that did not leave, or whose outcome came later, is news too
+            .concat(
+              linkSheet.recipient.memberIds.flatMap((id) => {
+                const emailId = sentBook.latest.emails?.byGuest[id];
+                const copy = sentBook.latest.emails?.copies.find((c) => c.id === emailId);
+                return copy?.email ? [`${copy.id}:${copy.email.status}`] : [];
+              }),
+            )
             .join(),
         }
       : null;
+  const offered = emails.offerFor(linkRecipient);
+  /** "Manda per email" in "Manda l'invito", or why it is not there. */
+  const emailOffer =
+    offered && linkRecipient ? (
+      <EmailOffer
+        {...offered}
+        onOpen={() => setSheet({ kind: "email", recipient: linkRecipient })}
+        onOpenGuest={openGuest}
+      />
+    ) : null;
+  const emailTarget = sheet?.kind === "email" ? sheet : null;
+  const emailRecipient = emailTarget
+    ? lastEmails?.recipients.find(
+        (r) => r.kind === emailTarget.recipient.kind && r.id === emailTarget.recipient.id,
+      )
+    : undefined;
+  const emailSplitId = emailRecipient?.kind === "group" ? emailRecipient.id : emailRecipient?.groupId;
   /** "Inviti mandati" at the bottom of "Manda l'invito", from the row and from the sheet of the link. */
   const archiveBlock = archive ? (
     <Suspense fallback={null}>
@@ -1097,16 +1159,20 @@ export function GuestsScreen({
             {invites.state === "error" ? (
               <InvitesTabError />
             ) : (
-              <InvitesTab
-                data={invites.state}
-                partnerA={invites.partnerA}
-                partnerB={invites.partnerB}
-                recipients={model?.recipients ?? []}
-                guests={live}
-                counts={inviteTotals}
-                onShowResend={showResend}
-                canWrite={canWrite}
-              />
+              // the animations of the emails need the phone for themselves: the preview behind stays still
+              <VideoBusy value={sheet?.kind === "emailAll"}>
+                <InvitesTab
+                  data={invites.state}
+                  partnerA={invites.partnerA}
+                  partnerB={invites.partnerB}
+                  recipients={model?.recipients ?? []}
+                  guests={live}
+                  counts={inviteTotals}
+                  onShowResend={showResend}
+                  email={emails.tab}
+                  canWrite={canWrite}
+                />
+              </VideoBusy>
             )}
           </TabsContent>
         ) : null}
@@ -1320,6 +1386,7 @@ export function GuestsScreen({
             onOpenChange={closeSheet}
             returnLabels={[sendLabel(linkSheet.recipient.name), "Altro"]}
             archive={archiveBlock}
+            email={emailOffer}
           />
         </Suspense>
       ) : linkSheet && archive && sheet?.kind === "archive" ? (
@@ -1342,6 +1409,40 @@ export function GuestsScreen({
           {...(splitReady ? { onMoveNames: () => onNames(linkSheet.recipient) } : {})}
           onOpenChange={closeSheet}
         />
+      ) : null}
+      {emailTarget && emailRecipient && lastEmails ? (
+        <Suspense fallback={null}>
+          <EmailSheet
+            key={`${emailRecipient.id}:${emailTarget.guestId ?? ""}`}
+            firstNames={emailRecipient.memberIds.flatMap(
+              (id) => live.find((g) => g.id === id)?.firstName ?? [],
+            )}
+            {...recipientEmails(emailRecipient, lastEmails.context)}
+            guestId={emailTarget.guestId}
+            latest={lastEmails.context.latest}
+            placeKnown={lastEmails.context.data.place !== null}
+            {...(splitReady && emailSplitId
+              ? { onSplitGroup: () => setSheet({ kind: "split", groupId: emailSplitId }) }
+              : {})}
+            onOpenGuest={openGuest}
+            onOpenChange={closeSheet}
+            returnLabels={[
+              emailLabel(emailRecipient.name),
+              sendLabel(emailRecipient.name),
+              "Altro",
+            ]}
+          />
+        </Suspense>
+      ) : null}
+      {sheet?.kind === "emailAll" && lastEmails ? (
+        <Suspense fallback={null}>
+          <EmailAllDialog
+            recipients={lastEmails.recipients}
+            context={lastEmails.context}
+            onOpenChange={closeSheet}
+            returnLabels={[]}
+          />
+        </Suspense>
       ) : null}
       {rsvp?.canWrite && splitReady && namesRecipient ? (
         <NameOrderSheet

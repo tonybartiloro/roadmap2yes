@@ -13,6 +13,9 @@
 import { EMAIL_OFF_COPY, FORM_COPY, PREVIEW_COPY, RESTORE_COPY } from "@/features/email-texts/copy";
 import { loginAs, openLogin } from "./support/auth";
 import { expect, newFounder, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openInviteSheet, phone } from "./support/chat";
+import { postEmail, seedEmails } from "./support/email";
+import { tapOwned } from "./support/hydration";
 import { listMessagesTo } from "./support/mailbox";
 import { seedWedding } from "./support/seed";
 import { toast } from "./support/toast";
@@ -142,4 +145,41 @@ test("an invite link or a recovery link has no effect without emails (AC7)", asy
   await page.goto("/auth/conferma?type=recovery&token_hash=abcdef");
   await expect(page.getByTestId("recovery-link-invalid")).toBeVisible();
   await expect(page.getByTestId("recovery-confirm-form")).toHaveCount(0);
+});
+
+/** FEAT-2026-026 AC13, AC3: no command that sends, one line that says why and where, the words can be prepared anyway. */
+test("invitations by email: no Manda per email and no Manda a tutti, the reason with the way to switch them on, the texts can still be written, and the route refuses (FEAT-2026-026 AC13)", async ({
+  page,
+}) => {
+  await phone(page); // the video of the sheet is not what is looked at: no pixels
+  const f = await seedEmails({ names: ["Anna", "Luca"] });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loginAs(page, f.w.wedding.founder, uniqueIp());
+  await page.goto("/invitati");
+  const why =
+    "Le email agli invitati non sono accese. Puoi mandare il link in chat; le accendi in Opzioni.";
+  await expect(page.getByTestId("guest-group").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Manda per email/ })).toHaveCount(0);
+  const sheet = await openInviteSheet(page, "Famiglia Esempio");
+  await expect(sheet.getByRole("note").filter({ hasText: why })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Vai a Servizio email" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Manda per email" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+  const tab = page.getByTestId("invites-tab");
+  await expect(tab.getByRole("note").filter({ hasText: why })).toBeVisible();
+  await expect(tab.getByRole("button", { name: /Manda a tutti|Riprendi/ })).toHaveCount(0);
+  await tab.getByRole("button", { name: "Messaggi" }).click();
+  await tab.getByLabel("Oggetto dell'email").fill("Il nostro giorno, {nomi}");
+  await tab.getByRole("button", { name: "Salva l'oggetto" }).click();
+  const saved = () =>
+    f.w.wedding.founderClient.from("invite_texts").select("value").eq("field", "subject").maybeSingle();
+  await expect.poll(async () => (await saved()).data?.value).toBe("Il nostro giorno, {nomi}");
+
+  // a page left open since before they were switched off
+  const address = `anna.${f.w.weddingId.slice(0, 8)}@example.test`;
+  const to = { linkId: f.link.linkId, guestId: f.ids[0]!, address };
+  expect(await postEmail(page, f, to)).toEqual({ kind: "stop", why: "off" });
+  expect(await listMessagesTo(address)).toHaveLength(0);
 });

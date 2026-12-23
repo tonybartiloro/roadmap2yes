@@ -19,13 +19,26 @@ export type SentPerson = Readonly<{
   address: string | null;
 }>;
 
+/** What an email has more than a send in chat. */
+export type SentEmail = Readonly<{
+  service: "gmail" | "resend" | "smtp";
+  /** `claimed` = it is leaving right now; after 2 minutes the database says `uncertain`. */
+  status: "claimed" | "sent" | "failed" | "uncertain";
+  /** A code, for `failed` and `uncertain` only: `emailFailedText` has the words. */
+  reason: string | null;
+  /** Template, with "Aggiornato: " in front when it left so. */
+  subject: string;
+}>;
+
 /** What "Da rimandare" compares (`invite_sent_latest`). */
 export type SentCopy = Readonly<{
   id: string;
   /** Null = the link is gone. */
   linkId: string | null;
-  channel: "video" | "message";
-  /** In a mixed invitation the wedding's. */
+  channel: "video" | "message" | "email";
+  /** With the channel `email`, and only then. */
+  email?: SentEmail;
+  /** In a mixed invitation the wedding's; of an email, the card that person got. */
   event: InviteEvent;
   sentAt: string;
   sentBy: string;
@@ -108,9 +121,28 @@ export function sentMessage(copy: SentInvite): string | null {
     .replaceAll("\uE001", () => joinNames(sentNames(partOf(copy, "party"))));
 }
 
+const UPDATED = "Aggiornato: ";
+
+/** The subject of an email as it left; null in chat. */
+export function sentSubject(copy: SentInvite): string | null {
+  const content = copy.email ? sentContent(copy) : null;
+  if (!copy.email || !content) return null;
+  const { subject } = copy.email;
+  // the prefix apart: a "{vi}" that opens the couple's own sentence keeps its capital
+  return subject.startsWith(UPDATED)
+    ? UPDATED + renderTemplate(subject.slice(UPDATED.length), content.values).text
+    : renderTemplate(subject, content.values).text;
+}
+
 // ---------------------------------------------------------------- "Da rimandare"
 
-export type CurrentPerson = Readonly<{ id: string; firstName: string; partyOnly?: boolean }>;
+export type CurrentPerson = Readonly<{
+  id: string;
+  firstName: string;
+  partyOnly?: boolean;
+  /** The address of now, to tell a changed one (BR11). */
+  email?: string | null;
+}>;
 export type CurrentFacts = Readonly<{
   date: string | null;
   place: string | null;
@@ -118,8 +150,13 @@ export type CurrentFacts = Readonly<{
   partyTime: string | null;
 }>;
 
-/** The last send of every live person, of any channel: `byGuest` is guest id -> copy id; `copies` newest first. */
-export type LatestSent = Readonly<{ copies: readonly SentCopy[]; byGuest: Readonly<Record<string, string>> }>;
+type SentBook = Readonly<{ copies: readonly SentCopy[]; byGuest: Readonly<Record<string, string>> }>;
+/**
+ * The last send of every live person, of any channel: `byGuest` is guest id -> copy id; `copies` newest first. An email
+ * that did not leave is not a send: it is only in `emails` (there when there is one), the last email TO each person
+ * whatever became of it.
+ */
+export type LatestSent = SentBook & Readonly<{ emails?: SentBook }>;
 
 /** What the guest received and is no longer so; null = it was "da confermare" or not there. */
 export type ResendReason =
@@ -128,7 +165,9 @@ export type ResendReason =
   | Readonly<{ kind: "place"; had: string | null }>
   | Readonly<{ kind: "time"; had: string | null }>
   | Readonly<{ kind: "names" }>
-  | Readonly<{ kind: "missing"; name: string }>;
+  | Readonly<{ kind: "missing"; name: string }>
+  /** The email went to an address that is not the person's any more (BR11). */
+  | Readonly<{ kind: "address" }>;
 
 export function resendReasonText(reason: ResendReason): string {
   switch (reason.kind) {
@@ -146,6 +185,8 @@ export function resendReasonText(reason: ResendReason): string {
       return "I nomi sono cambiati";
     case "missing":
       return `Non c'era ${reason.name}`;
+    case "address":
+      return "L'indirizzo è cambiato";
   }
 }
 
@@ -166,7 +207,8 @@ function namesReason(copy: SentCopy, people: readonly CurrentPerson[], event: In
   // The party people of a mixed invitation are not on the card: only someone new behind the link counts (BR11).
   const added = [
     ...(same ? [] : now.filter((p) => !drawnThen.has(p.id))),
-    ...people.filter((p) => !isDrawn(p) && !known.has(p.id)),
+    // An email is the card of one part alone: who is on the other one gets another email.
+    ...(copy.channel === "email" ? [] : people.filter((p) => !isDrawn(p) && !known.has(p.id))),
   ];
   if (same && added.length === 0) return null;
   const othersAsBefore =
@@ -180,8 +222,15 @@ function namesReason(copy: SentCopy, people: readonly CurrentPerson[], event: In
     : { kind: "names" };
 }
 
-function compare(copy: SentCopy, people: readonly CurrentPerson[], facts: CurrentFacts): ResendReason[] {
-  const event: InviteEvent = people.some((p) => p.partyOnly !== true) ? "wedding" : "party";
+/** `holders`: the people whose last send is this copy. In a mixed invitation an email is compared with THEIR card. */
+function compare(
+  copy: SentCopy,
+  people: readonly CurrentPerson[],
+  holders: readonly CurrentPerson[],
+  facts: CurrentFacts,
+): ResendReason[] {
+  const invited = copy.channel === "email" ? holders : people;
+  const event: InviteEvent = invited.some((p) => p.partyOnly !== true) ? "wedding" : "party";
   const reasons: ResendReason[] = [];
   if (copy.event !== event) reasons.push({ kind: "event", had: copy.event });
   if (copy.date !== facts.date) reasons.push({ kind: "date", had: copy.date });
@@ -191,12 +240,13 @@ function compare(copy: SentCopy, people: readonly CurrentPerson[], facts: Curren
   if (copy.event === event && clockIt(copy.time) !== clockIt(time)) reasons.push({ kind: "time", had: copy.time });
   const names = namesReason(copy, people, event);
   if (names) reasons.push(names);
+  if (holders.some((p) => addressChanged(addressOf(copy, p.id), p.email ?? null))) reasons.push({ kind: "address" });
   return reasons;
 }
 
 /**
  * Why the invitation of these people (ONE recipient, live people only) is to be sent again: the last send of each,
- * when it is a video, against the data of now. Names count, not their order; style, colours and phrases never do
+ * when it is a video or an email, against the data of now. Names count, not their order; style, colours and phrases never do
  * (AC12). Empty = nothing to send again, also after "Manda solo il messaggio" (the link shows the data of now) or a
  * send without a copy.
  * `linkId` = the link in use: what left with it explains better than an older video of one of them.
@@ -209,10 +259,11 @@ export function resendReasons(input: {
 }): ResendReason[] {
   const { people, latest, linkId } = input;
   const ids = new Set(people.flatMap((p) => latest.byGuest[p.id] ?? []));
-  const copies = latest.copies.filter((copy) => copy.channel === "video" && ids.has(copy.id));
+  const copies = latest.copies.filter((copy) => copy.channel !== "message" && ids.has(copy.id));
+  const holders = (copy: SentCopy) => people.filter((p) => latest.byGuest[p.id] === copy.id);
   const own = (copy: SentCopy) => linkId != null && copy.linkId === linkId;
   const found = [...copies.filter(own), ...copies.filter((copy) => !own(copy))].flatMap((copy) =>
-    compare(copy, people, input.facts),
+    compare(copy, people, holders(copy), input.facts),
   );
   // one reason per datum: the first copy speaks; "missing" is a way of saying "names"
   const topic = (r: ResendReason) => (r.kind === "missing" ? "names" : r.kind);
@@ -220,13 +271,135 @@ export function resendReasons(input: {
 }
 
 /**
- * BR11: the email went to an address that is not the person's any more. Release 4 uses it. No address now, or a send
- * in chat, is not a change: there is nowhere to send again.
+ * BR11: the email went to an address that is not the person's any more. No address now, or a send in chat, is not a
+ * change: there is nowhere to send again.
  */
 export function addressChanged(sentTo: string | null, current: string | null): boolean {
-  const was = clean(sentTo)?.toLowerCase();
-  const is = clean(current)?.toLowerCase();
-  return was !== undefined && is !== undefined && was !== is;
+  const was = addressKey(sentTo);
+  const is = addressKey(current);
+  return was !== null && is !== null && was !== is;
+}
+
+const addressKey = (address: string | null | undefined): string | null => clean(address ?? null)?.toLowerCase() ?? null;
+const addressOf = (copy: SentCopy, guestId: string): string | null =>
+  copy.people.find((p) => p.guestId === guestId && p.address !== null)?.address ?? null;
+
+/**
+ * Is this card what the copy said? The rule of `private.invite_same_card`, which decides "Aggiornato: " when an email
+ * is reserved: the preview needs the same answer without reserving.
+ */
+export function sameCard(
+  copy: SentCopy,
+  card: Readonly<{ event: InviteEvent; date: string | null; time: string | null; place: string | null; names: readonly string[] }>,
+): boolean {
+  return (
+    copy.event === card.event &&
+    copy.date === card.date &&
+    copy.time === card.time &&
+    copy.place === card.place &&
+    sameNames(
+      partOf(copy, copy.event).map((p) => p.firstName ?? ""),
+      card.names.map((name) => name.trim()),
+    )
+  );
+}
+
+// ---------------------------------------------------------------- emails
+
+/** Instants of the database, same zone: the text settles what the milliseconds cannot tell. */
+export function laterThan(a: string, b: string): boolean {
+  const gap = Date.parse(a) - Date.parse(b);
+  return gap === 0 ? a > b : gap > 0;
+}
+
+/** Why an email did not leave, for "Non partita: {motivo}" (AC16). Never an address or the words of the service. */
+export function emailFailedText(reason: string | null): string {
+  switch (reason) {
+    case "address":
+      return "L'indirizzo non esiste o non riceve email";
+    case "address_changed":
+      return "Nel frattempo è cambiato l'indirizzo";
+    case "refused":
+      return "Il servizio di posta l'ha rifiutata";
+    case "later":
+      return "Il servizio di posta era occupato";
+    case "connection":
+      return "Non sono riuscito a collegarmi al servizio di posta";
+    case "limit":
+      return "Il servizio di posta ha raggiunto il suo limite";
+    case "configuration":
+      return "Il servizio email va controllato in Opzioni";
+    default:
+      return "Qualcosa non ha funzionato";
+  }
+}
+
+const lastEmail = ({ emails }: LatestSent, personId: string): SentCopy | null => {
+  const id = emails?.byGuest[personId];
+  return (id !== undefined && emails?.copies.find((copy) => copy.id === id)) || null;
+};
+
+/** The last email to ONE person, whatever became of it (AC16). */
+export type PersonEmail = Readonly<{
+  sendId: string;
+  status: SentEmail["status"];
+  sentAt: string;
+  /** Where it went. */
+  address: string | null;
+  /** BR11: not the address of now. */
+  addressChanged: boolean;
+  /** Words, with `failed` only. */
+  failed: string | null;
+}>;
+
+export function personEmail(person: Pick<CurrentPerson, "id" | "email">, latest: LatestSent): PersonEmail | null {
+  const copy = lastEmail(latest, person.id);
+  if (!copy?.email) return null;
+  const address = addressOf(copy, person.id);
+  const { status, reason } = copy.email;
+  return {
+    sendId: copy.id,
+    status,
+    sentAt: copy.sentAt,
+    address,
+    addressChanged: addressChanged(address, person.email ?? null),
+    failed: status === "failed" ? emailFailedText(reason) : null,
+  };
+}
+
+/**
+ * The last email the partner has SEEN for this address (`after` of a request): the newest among all the people of the
+ * same card who share it, not only `person`. Someone added later to a shared address has none of their own, and with
+ * null the database would answer `already` for ever.
+ */
+export function emailSeen(person: CurrentPerson, people: readonly CurrentPerson[], latest: LatestSent): string | null {
+  const key = addressKey(person.email);
+  const sharing = people.filter(
+    (p) => (p.partyOnly === true) === (person.partyOnly === true) && key !== null && addressKey(p.email) === key,
+  );
+  const copies = [person, ...sharing].flatMap((p) => lastEmail(latest, p.id) ?? []);
+  return copies.reduce<SentCopy | null>((best, copy) => (best && !laterThan(copy.sentAt, best.sentAt) ? best : copy), null)?.id ?? null;
+}
+
+/**
+ * What the emails add to the mark of a recipient: one that did not leave first, then an uncertain one. Only those on
+ * the link in use (BR16), and only if nothing went to that person in chat since: the last send decides.
+ */
+export function emailMark(input: {
+  people: readonly CurrentPerson[];
+  latest: LatestSent;
+  linkId: string | null;
+}): EmailMark | null {
+  const { people, latest, linkId } = input;
+  const open = people.flatMap((person) => {
+    const copy = lastEmail(latest, person.id);
+    if (!copy?.email || linkId === null || copy.linkId !== linkId) return [];
+    const last = latest.copies.find((other) => other.id === latest.byGuest[person.id]);
+    return last && last.channel !== "email" && laterThan(last.sentAt, copy.sentAt) ? [] : [copy.email];
+  });
+  const failed = open.find((email) => email.status === "failed");
+  if (failed) return { kind: "email_failed", reason: emailFailedText(failed.reason) };
+  return open.some((email) => email.status === "uncertain") ? { kind: "email_uncertain" } : null;
 }
 
 // ---------------------------------------------------------------- one mark

@@ -4,7 +4,8 @@ import type { InvitesProps } from "@/features/guests/GuestsScreen";
 import GuestsRoute from "./page";
 
 /** The page with the archive of the invitations sent: there, not there yet, or not readable (FEAT-2026-026, T21). */
-const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn() }));
+const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn(), service: vi.fn(), column: vi.fn() }));
+vi.mock("@/lib/email", () => ({ loadEmailState: reads.service }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/guests/GuestsScreen", () => ({ GuestsScreen: () => null }));
 vi.mock("./LoadError", () => ({ LoadError: () => null }));
@@ -33,7 +34,9 @@ vi.mock("@/features/guests/server", () => ({
                 ],
               }),
             }
-          : { select: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) },
+          : table === "sent_invites"
+            ? { select: () => ({ limit: reads.column }) }
+            : { select: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) },
     },
   }),
 }));
@@ -48,6 +51,8 @@ const LATEST = { copies: [], byGuest: {} };
 beforeEach(() => {
   reads.invites.mockResolvedValue({ openLinkIds: [] });
   reads.latest.mockReset().mockResolvedValue({ ok: true, ...LATEST });
+  reads.service.mockResolvedValue({ state: "on" });
+  reads.column.mockResolvedValue({ data: [], error: null });
 });
 afterEach(() => log.mockClear());
 
@@ -63,6 +68,25 @@ describe("/invitati and the invitations sent", () => {
     reads.latest.mockResolvedValue({ ok: true, copies, byGuest: {} });
     expect((await open())?.state).toEqual({ openLinkIds: ["l1", "l2"] });
     expect(reads.latest).toHaveBeenCalledTimes(1); // the read the page makes already
+  });
+
+  it("the emails sent and the state of the service go to the screen; unknown is not off", async () => {
+    const emails = { copies: [], byGuest: { g: "e" } };
+    reads.latest.mockResolvedValue({ ok: true, ...LATEST, emails });
+    reads.service.mockResolvedValue({ state: "unknown" });
+    expect(await open()).toMatchObject({ email: "unknown", sent: { latest: { emails } } });
+  });
+
+  it("a database of release 3: no emails anywhere, the archive of the chat as before", async () => {
+    reads.column.mockResolvedValue({ data: null, error: { code: "42703" } });
+    const invites = await open();
+    expect(invites).not.toHaveProperty("email");
+    expect(invites).toHaveProperty("sent");
+  });
+
+  it("the emails are there but could not be asked about: unknown, not missing", async () => {
+    reads.column.mockResolvedValue({ data: null, error: { code: "57014" } });
+    expect((await open())?.email).toBe("unknown");
   });
 
   it("the tables are not there yet: the tab of before, without marks and without noise", async () => {

@@ -5,11 +5,12 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GUEST_CAPS } from "@/lib/email/guest-cap";
 import { COPY, SERVICE_LABEL, savedOn } from "./copy";
 import { ConfirmButton } from "./ServiceDialogs";
 import { type ServiceActionState, type ServiceName, type ServiceRow } from "./types";
 
-type FieldName = "address" | "secret" | "replyTo" | "senderName" | "code";
+type FieldName = "address" | "secret" | "replyTo" | "senderName" | "guestCap" | "code";
 export const WRAP = "h-auto min-h-11 py-2 whitespace-normal text-center";
 
 function Field({
@@ -90,6 +91,9 @@ export function ServicePanel({
   const [address, setAddress] = useState(row?.address ?? "");
   const [replyTo, setReplyTo] = useState(row?.replyTo ?? "");
   const [senderName, setSenderName] = useState(row?.senderName ?? "");
+  const [guestCap, setGuestCap] = useState(
+    String(row?.guestDailyCap ?? GUEST_CAPS[service].default),
+  );
 
   // After every answer the password and the code are gone from the screen (state adjusted while rendering).
   const [seen, setSeen] = useState(state);
@@ -268,7 +272,27 @@ export function ServicePanel({
           />
         )}
       </Field>
-      {/* "Email agli invitati al giorno" arrives with release 4. */}
+      <Field
+        service={service}
+        name="guestCap"
+        label={COPY.fields.guestCap}
+        help={COPY.guestCapHelp[service]}
+        error={fieldError("guestCap")}
+      >
+        {(props) => (
+          <Input
+            {...props}
+            name="guestCap"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            value={guestCap}
+            disabled={readOnly}
+            onChange={(event) => setGuestCap(event.target.value)}
+          />
+        )}
+      </Field>
 
       {!readOnly ? (
         <div className="flex flex-col gap-2">

@@ -1,4 +1,4 @@
-import { TEXT_LIMITS, type Placeholder, type TextField, type TextProblem } from "@/domain/invites";
+import { TEXT_LIMITS, joinNames, type Placeholder, type TextField, type TextProblem } from "@/domain/invites";
 
 /** Words of the Inviti tab that are not in a component (design 2.1, 3.1, 3.2). */
 
@@ -19,6 +19,14 @@ export const COPY = {
   stillOnly:
     "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
 } as const;
+
+/** The four texts of the couple: the label of the field, and how a sentence calls it. */
+export const TEXT_NAMES: Readonly<Record<TextField, { label: string; subject: string }>> = {
+  phrase: { label: "Frase dell'invito", subject: "la frase" },
+  chat: { label: "Messaggio in chat", subject: "il messaggio" },
+  subject: { label: "Oggetto dell'email", subject: "l'oggetto dell'email" },
+  email: { label: "Testo dell'email", subject: "il testo dell'email" },
+};
 
 const NOUN: Partial<Record<Placeholder, string>> = {
   "{sposi}": "il nome degli sposi",
@@ -43,6 +51,12 @@ export function problemText(problem: TextProblem, field: TextField): string {
 
 export function missingText(token: Placeholder): string {
   return `La frase usa ${NOUN[token] ?? token}, che non c'è ancora: finché non c'è, l'invito mostra la frase predefinita. Puoi salvarla lo stesso.`;
+}
+
+/** Subject and text of the email: without the data nothing leaves (BR5). */
+export function emailMissingText(tokens: readonly Placeholder[]): string {
+  const names = joinNames(tokens.map((token) => NOUN[token] ?? token));
+  return `Qui c'è ${names}, che non avete ancora scelto: finché manca, le email non partono. Puoi salvarlo lo stesso.`;
 }
 
 export const counter = (used: number, field: TextField): string => `${used} di ${TEXT_LIMITS[field]} caratteri`;

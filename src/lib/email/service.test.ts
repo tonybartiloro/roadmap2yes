@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadEmailServiceWith, loadEmailStateWith, isRefusedCredentials } from "./service";
 import { sealSecret } from "./secret-box";
 import type { StoredEmailService } from "./service-store";
@@ -113,6 +113,55 @@ describe("loadEmailService", () => {
       ok: false,
       error: "email_disabled",
     });
+  });
+
+  describe("emails to the guests (deliver)", () => {
+    const guest = { to: "anna@example.test", subject: "s", html: "h", text: "t", idempotencyKey: "k" };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("switched off: stops everything, nothing is sent", async () => {
+      const result = await loadEmailServiceWith({ env: { EMAIL_TRANSPORT: "none" } });
+      expect(await result.sender.deliver(guest)).toEqual({
+        status: "stop",
+        reason: "configuration",
+        code: "email_disabled",
+      });
+    });
+
+    it.each([
+      [401, "validation_error", "resend_http_401"],
+      [429, "daily_quota_exceeded", null],
+      [403, "validation_error", "resend_http_403"],
+      [403, "suspended_api_key", "resend_http_401"],
+      [403, "restricted_api_key", "resend_http_401"],
+    ])("Resend %i %s: a refused key or domain is marked on the service, by a guest email and by any other", async (status, name, marked) => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ name }), { status })));
+      const report = vi.fn().mockResolvedValue(true);
+      const result = await loadEmailServiceWith({ env: ENV, read: reading(row({ service: "resend" })), report });
+      expect(await result.sender.deliver(guest)).toMatchObject({ status: "stop" });
+      expect(report.mock.calls).toEqual(marked ? [["row-1", 3, marked]] : []);
+      report.mockClear();
+      expect(await result.sender.send(guest)).toMatchObject({ ok: false });
+      expect(report.mock.calls).toEqual(marked ? [["row-1", 3, marked]] : []);
+    });
+  });
+
+  it.each([
+    [403, "<html>blocked</html>"],
+    [403, "error code: 1010"],
+    [401, "<html>proxy</html>"],
+  ])("a %i that is not Resend's (%s) never switches the emails off (SEC4-2)", async (status, body) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status })));
+    try {
+      const report = vi.fn().mockResolvedValue(true);
+      const { sender } = await loadEmailServiceWith({ env: ENV, read: reading(row({ service: "resend" })), report });
+      const message = { to: "anna@example.test", subject: "s", html: "h", text: "t", idempotencyKey: "k" };
+      expect(await sender.send(message)).toMatchObject({ ok: false, retryable: true });
+      expect(await sender.deliver(message)).toMatchObject({ status: "failed" });
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("an unreadable secret found at sending time is reported, a missing RSVP_LINK_SECRET is not", async () => {
@@ -242,11 +291,10 @@ describe("loadEmailService", () => {
 
   describe("refused credentials", () => {
     it("recognises only access refusals", () => {
-      for (const code of ["gmail_auth_failed", "resend_http_401"]) {
+      for (const code of ["gmail_auth_failed", "resend_http_401", "resend_http_403"]) {
         expect(isRefusedCredentials(code)).toBe(true);
       }
       for (const code of [
-        "resend_http_403",
         "resend_http_429",
         "gmail_network_error",
         "gmail_smtp_454",
@@ -263,7 +311,7 @@ describe("loadEmailService", () => {
       const calls: number[] = [];
       vi.stubGlobal(
         "fetch",
-        vi.fn(async () => new Response("{}", { status: calls.push(1) === 1 ? 401 : 429 })),
+        vi.fn(async () => new Response('{"name":"validation_error"}', { status: calls.push(1) === 1 ? 401 : 429 })),
       );
       try {
         const { sender } = await loadEmailServiceWith({ env: ENV, read: reading(row({ service: "resend" })), report });
@@ -280,7 +328,7 @@ describe("loadEmailService", () => {
 
     it("a failing report never breaks the send", async () => {
       const report = vi.fn().mockRejectedValue(new Error("db down"));
-      vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+      vi.stubGlobal("fetch", vi.fn(async () => new Response('{"name":"validation_error"}', { status: 401 })));
       try {
         const { sender } = await loadEmailServiceWith({ env: ENV, read: reading(row({ service: "resend" })), report });
         const result = await sender.send({ to: "a@example.test", subject: "s", html: "h", text: "t" });

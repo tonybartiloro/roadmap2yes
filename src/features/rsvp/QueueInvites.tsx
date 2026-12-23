@@ -82,7 +82,7 @@ export function QueueInvites({
   const [begun, setBegun] = useState<readonly QueueTarget[]>([]);
   /** The card this browser was found out on: the reason is said there, once. */
   const [noVideoOn, setNoVideoOn] = useState<InviteContent | null>(null);
-  const { entries, load } = usePreparedInvites({
+  const { entries, reload } = usePreparedInvites({
     current: current?.linkId ?? null,
     next: next?.linkId ?? null,
     live,
@@ -168,7 +168,7 @@ export function QueueInvites({
             couple={couple}
             deadline={deadline}
             now={now}
-            onReload={() => load(target.linkId)}
+            onReload={() => reload(target.linkId)}
             onBegin={() => {
               setBegun((all) =>
                 all.some((t) => t.linkId === target.linkId) ? all : [...all, target],

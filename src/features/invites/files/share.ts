@@ -12,6 +12,11 @@ export type SendMark = Readonly<{
   cancel(): Promise<void>;
   /** After a `done` in doubt, the phone says at last that nothing left. The caller decides if it still matters. */
   cancelLate?(): Promise<void>;
+  /**
+   * For a send whose mark is written only at the end: in doubt the buttons are free and nothing is written. Gives what
+   * to call if the share is completed after all: it writes the mark, unless another send has counted meanwhile (false).
+   */
+  release?(): () => Promise<boolean>;
 }>;
 
 /** `uncertain`: the phone never said how it ended. */
@@ -68,13 +73,19 @@ export const canShareVideo = (file: File = sample()): boolean => can({ files: [f
 
 /** Page back in view this long with the share still open: some phones never answer. */
 export const SHARE_BACK_MS = 4_000;
+/** Open this long with the page never hidden: nothing else would ever free the buttons. */
+export const SHARE_OPEN_MS = 45_000;
 
-/** Resolves once the page went away, came back and stayed in view for `SHARE_BACK_MS`. */
-function backInView(): { wait: Promise<"uncertain">; stop: () => void } {
+/**
+ * Resolves once the page went away, came back and stayed in view for `SHARE_BACK_MS`; or after `SHARE_OPEN_MS` if it
+ * never went away. Both are a doubt, not an end: a late answer still counts.
+ */
+function noAnswer(): { wait: Promise<"uncertain">; stop: () => void } {
   let away = document.hidden;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let look = () => {};
   const wait = new Promise<"uncertain">((resolve) => {
+    if (!away) timer = setTimeout(() => resolve("uncertain"), SHARE_OPEN_MS);
     look = () => {
       clearTimeout(timer);
       if (document.hidden) away = true;
@@ -91,6 +102,25 @@ function backInView(): { wait: Promise<"uncertain">; stop: () => void } {
   };
 }
 
+/** Opens the share in the tap: call it with no `await` before. */
+export async function openShare(data: ShareData): Promise<Exclude<ShareOutcome, "uncertain">> {
+  try {
+    await navigator.share(data);
+    return "shared";
+  } catch (error) {
+    const name = error instanceof Error || error instanceof DOMException ? error.name : "";
+    return name === "AbortError" ? "cancelled" : "failed";
+  }
+}
+
+/** The answer of a share, or `uncertain` when the phone does not give one in time; `answer` can still come. */
+export async function answerInTime(answer: Promise<ShareOutcome>): Promise<ShareOutcome> {
+  const doubt = noAnswer();
+  const outcome = await Promise.race([answer, doubt.wait]);
+  doubt.stop();
+  return outcome;
+}
+
 let sharing = false;
 
 function share(text: string, data: () => ShareData, begin: () => SendMark | null): Share | null {
@@ -99,20 +129,9 @@ function share(text: string, data: () => ShareData, begin: () => SendMark | null
   const mark = begin();
   if (!mark) return null;
   sharing = true;
-  const open = async (): Promise<ShareOutcome> => {
-    try {
-      await navigator.share(data());
-      return "shared";
-    } catch (error) {
-      const name = error instanceof Error || error instanceof DOMException ? error.name : "";
-      return name === "AbortError" ? "cancelled" : "failed";
-    }
-  };
   const send = async (): Promise<ShareOutcome> => {
-    const answer = open();
-    const back = backInView();
-    const outcome = await Promise.race([answer, back.wait]);
-    back.stop();
+    const answer = openShare(data());
+    const outcome = await answerInTime(answer);
     sharing = false;
     if (outcome !== "uncertain") {
       await (outcome === "shared" ? mark.done() : mark.cancel());
@@ -130,6 +149,14 @@ function share(text: string, data: () => ShareData, begin: () => SendMark | null
   return { copied, outcome: send() };
 }
 
+/** Said when `shareText` or `shareVideo` give null: the phone has not told yet how the one before ended. */
+export const SHARE_STILL_OPEN =
+  "La condivisione di prima è ancora aperta: aspetta qualche secondo e riprova.";
+
+/** A plain send in doubt: nothing was written, and the couple can look at the chat. */
+export const SHARE_UNKNOWN =
+  "Non so se è partito: il telefono non me l'ha detto. Se non lo vedi nella chat, mandalo pure di nuovo.";
+
 /** The message alone, link included. Same rules and same order as `shareVideo`. */
 export const shareText = ({
   text,
@@ -142,7 +169,7 @@ export const shareText = ({
 /**
  * One message with the video and the text, link included. Call it straight from the tap, with no `await` before.
  * In this order, in the same turn: copy of the text, `begin()` (the caller sends the request of the mark there),
- * share. Null when a share is already open or `begin` gives null: the tap is ignored.
+ * share. Null when a share is already open or `begin` gives null: nothing leaves, and the caller says so.
  */
 export function shareVideo({
   file,

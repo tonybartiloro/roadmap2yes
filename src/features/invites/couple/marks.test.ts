@@ -88,6 +88,55 @@ describe("inviteRows", () => {
     expect(row({ data: { date: null }, latest: message }).mark.kind).toBe("shared");
   });
 
+  describe("emails (AC16)", () => {
+    const mailTo = (id: string, status: "sent" | "failed" | "uncertain"): SentCopy => ({
+      ...copy,
+      id: `mail-${id}`,
+      channel: "email",
+      email: { service: "smtp", status, reason: status === "sent" ? null : "later", subject: "Oggetto" },
+      sentAt: "2026-12-21T10:00:00Z",
+      people: copy.people.map((p) => ({ ...p, address: p.guestId === id ? `${id}@example.test` : null })),
+    });
+    /** Anna and Luca, each with their own email; `before` = the video of the family, if there was one. */
+    const mails = (a: "sent" | "failed" | "uncertain", l: "sent" | "failed" | "uncertain", before = true): LatestSent => {
+      const both = [mailTo("a", a), mailTo("l", l)];
+      const left = both.filter((m) => m.email!.status !== "failed");
+      return {
+        copies: [...left, ...(before ? [copy] : [])],
+        byGuest: {
+          ...(before ? latest.byGuest : {}),
+          ...Object.fromEntries(left.map((m) => [m.id.slice(5), m.id])),
+        },
+        emails: { copies: both, byGuest: { a: "mail-a", l: "mail-l" } },
+      };
+    };
+
+    it("one mark, in the order: Da rimandare, Non partita, Non sappiamo se è partita, Condiviso", () => {
+      const worst = mails("failed", "uncertain");
+      expect(words(row({ latest: worst, data: { date: "2027-06-19" } }))[0]).toBe("Da rimandare");
+      expect(words(row({ latest: worst }))).toEqual(["Non partita", "Il servizio di posta era occupato"]);
+      expect(words(row({ latest: mails("sent", "uncertain") }))).toEqual(["Non sappiamo se è partita", null]);
+      expect(words(row({ latest: mails("sent", "sent") }))).toEqual(["Condiviso il 20 dicembre", null]);
+    });
+
+    it("never sent, and the only email failed: the archive has it, the link is still to be sent", () => {
+      const one = row({
+        latest: mails("failed", "failed", false),
+        data: { openLinkIds: [] },
+        links: [{ ...link, sharedAt: null, inviteAt: null }],
+      });
+      expect(one).toMatchObject({ archived: true, sent: false, mark: { kind: "email_failed" } });
+    });
+
+    it("emailable: an address, and a link or the first one to create; never after a revoked one", () => {
+      const withMail = [{ ...person("a", "Anna"), email: "a@example.test" }, person("l", "Luca")];
+      expect(row().emailable).toBe(false);
+      expect(row({ guests: withMail }).emailable).toBe(true);
+      expect(row({ guests: withMail, links: [] }).emailable).toBe(true);
+      expect(row({ guests: withMail, links: [{ ...link, revokedAt: "2026-12-21T10:00:00Z", working: false }] }).emailable).toBe(false);
+    });
+  });
+
   it("a link that stopped working is another mark, whatever changed; its archive is still there", () => {
     const dead = row({ links: [], snapshot: { resendGuestIds: ["a", "l"] }, data: { date: null } });
     expect(words(dead)).toEqual(["Il link non funziona più", null]);

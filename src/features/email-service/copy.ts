@@ -1,3 +1,4 @@
+import { GUEST_CAPS } from "@/lib/email/guest-cap";
 import type { ServiceName } from "./types";
 
 /** Italian texts of "Servizio email" (design §2.8). Never holds or builds a secret. */
@@ -31,7 +32,12 @@ export const COPY = {
     resend: { address: "Indirizzo sul vostro dominio", secret: "Chiave di Resend" },
     replyTo: "Indirizzo a cui rispondono",
     senderName: "Nome di chi scrive",
+    guestCap: "Email agli invitati al giorno",
     code: "Il tuo codice d'accesso",
+  },
+  guestCapHelp: {
+    gmail: `Al massimo ${GUEST_CAPS.gmail.max}. Se lo lasci vuoto vale ${GUEST_CAPS.gmail.default}.`,
+    resend: `Al massimo ${GUEST_CAPS.resend.max}. Se lo lasci vuoto vale ${GUEST_CAPS.resend.default}, giusto per Resend gratuito.`,
   },
   secretHelp: {
     gmail: "Sono 16 lettere e le crea Google. Non è la password della tua casella.",
@@ -81,6 +87,10 @@ export const COPY = {
     invalidAddress: "Questo indirizzo non si può usare.",
     invalidName: "Questo nome non si può usare.",
     replyNeeded: "Scrivi l'indirizzo a cui rispondono.",
+    guestCap: {
+      gmail: `Scrivi un numero da 1 a ${GUEST_CAPS.gmail.max}.`,
+      resend: `Scrivi un numero da 1 a ${GUEST_CAPS.resend.max}.`,
+    },
     testNeeded: "Per questa modifica serve una prova: premi «Mandami una prova».",
     switchTestNeeded: "Serve una prova riuscita di meno di un giorno fa: mandane una.",
     notConfigured: "Prima salva la password o la chiave con una prova.",

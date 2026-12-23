@@ -915,8 +915,10 @@ describe("operators of a supplier (R-14: AC2-AC4, AC14)", () => {
       render(withOps());
       await addRole("Videomaker");
       expect(mocks.addOperator).toHaveBeenCalledWith({ costId: "a", role: "Videomaker" });
-      expect(document.body.textContent).toContain("Aggiunto: Videomaker.");
-      expect(document.activeElement).toBe(addButton());
+      await waitFor(() => {
+        expect(document.body.textContent).toContain("Aggiunto: Videomaker.");
+        expect(document.activeElement).toBe(addButton());
+      });
       expect(mocks.create).not.toHaveBeenCalled();
     });
 

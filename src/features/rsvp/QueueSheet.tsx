@@ -152,6 +152,15 @@ export function QueueSheet({
   const requested = useRef(new Set<string>());
   /** Whose send is running here (the guard of a double tap). A send that never ends does not hold the others. */
   const sending = useRef<string | null>(null);
+  /** The same for the eyes: its buttons wait. */
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  /** Plain sends that counted, by person, and who waits for the open one to end: for a share completed late. */
+  const counted = useRef(new Map<string, number>());
+  const waiting = useRef<(() => void)[]>([]);
+  /** Who is on screen now, for an answer that comes late. */
+  const onScreen = useRef<string | null>(null);
+  /** "Annulla" of the plain send is on its way. */
+  const [undoing, setUndoing] = useState(false);
   const [withVideo, setWithVideo] = useState(true);
   const [noVideo, setNoVideo] = useState(false);
   /** Where the invitations put "Appena segnato". */
@@ -164,6 +173,10 @@ export function QueueSheet({
   /** Recipients whose mark was written or taken back here (value: the snapshot has said "Condiviso" since). */
   const undone = useRef(new Map<string, boolean>());
   const focusRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    onScreen.current = state.current;
+  });
 
   const deadline = effectiveDeadline(snapshot);
   const closed = snapshot.deadlineClosed === true;
@@ -321,8 +334,13 @@ export function QueueSheet({
     setPhase("queue");
   }
 
+  function free() {
+    sending.current = null;
+    setSendingId(null);
+    for (const go of waiting.current.splice(0)) go();
+  }
   function finish(id: string) {
-    if (sending.current === id) sending.current = null;
+    if (sending.current === id) free();
   }
 
   /** Today's send, from the tap: nothing is written before it has left. A second tap meanwhile is ignored. */
@@ -331,33 +349,57 @@ export function QueueSheet({
     const { id, name } = current;
     const linkId = currentLinkId;
     sending.current = id;
+    setSendingId(id);
     undone.current.set(id, false); // from here "Condiviso" may be our own mark
+    const count = () => counted.current.get(id) ?? 0;
+    const before = count();
+    const done = async () => {
+      const reply = await askMark(
+        () => markSharedAction({ linkId }),
+        (code) => RSVP_STALE_CODES.has(code),
+        () => router.refresh(),
+      );
+      finish(id);
+      if (reply.kind === "ok") {
+        counted.current.set(id, count() + 1);
+        setError(null);
+        const { previous } = reply;
+        dispatch({ type: "mark", id, undo: { kind: "link", linkId, previous, name } });
+        router.refresh();
+      } else if (reply.kind === "refused" && reply.gone) {
+        drop(id, notWorking(name), true);
+      } else setError(SHARE_ERROR);
+    };
+    const cancel = async () => {
+      finish(id);
+      undone.current.delete(id);
+    };
     return {
-      async done() {
-        const reply = await askMark(
-          () => markSharedAction({ linkId }),
-          (code) => RSVP_STALE_CODES.has(code),
-          () => router.refresh(),
-        );
-        finish(id);
-        if (reply.kind === "ok") {
-          setError(null);
-          const { previous } = reply;
-          dispatch({ type: "mark", id, undo: { kind: "link", linkId, previous, name } });
-          router.refresh();
-        } else if (reply.kind === "refused" && reply.gone) {
-          drop(id, notWorking(name), true);
-        } else setError(SHARE_ERROR);
-      },
-      async cancel() {
-        finish(id);
-        undone.current.delete(id);
+      done,
+      cancel,
+      release() {
+        void cancel();
+        return async () => {
+          // another one to the same person decides first: if it leaves, this one is already said
+          while (sending.current === id) {
+            await new Promise<void>((go) => waiting.current.push(go));
+          }
+          if (count() !== before) return false;
+          undone.current.set(id, false);
+          if (onScreen.current === id && !sending.current) {
+            sending.current = id;
+            setSendingId(id);
+          }
+          await done();
+          return true;
+        };
       },
     };
   }
 
   async function takeBack(id: string, undo: Extract<Undo, { kind: "link" }>) {
     setError(null);
+    setUndoing(true);
     try {
       const back = await unmarkSharedAction({
         linkId: undo.linkId,
@@ -370,6 +412,8 @@ export function QueueSheet({
     } catch {
       setError(SHARE_ERROR);
       return;
+    } finally {
+      setUndoing(false);
     }
     // The snapshot still says "Condiviso" until the refresh arrives: that is not a reason to skip.
     undone.current.set(id, false);
@@ -523,9 +567,10 @@ export function QueueSheet({
                     type="button"
                     variant="outline"
                     className="min-h-11 shrink-0"
+                    disabled={undoing}
                     onClick={() => state.last && void takeBack(state.last.id, lastUndo)}
                   >
-                    Annulla
+                    {undoing ? "Un attimo…" : "Annulla"}
                   </Button>
                 </div>
               ) : null}
@@ -625,10 +670,12 @@ export function QueueSheet({
                       onChange={(text) => setEdit({ id: current.id, text })}
                     />
                     <ShareActions
+                      key={`share-${current.id}`}
                       url={entry.url}
                       message={message}
                       onSend={begin}
                       onError={setError}
+                      busy={sendingId === current.id}
                       whatsappFirst
                     />
                   </>
@@ -645,7 +692,7 @@ export function QueueSheet({
                     className="min-h-11"
                     onClick={() => {
                       setError(null);
-                      sending.current = null; // a share that never answered does not hold the next one
+                      free(); // a share that has not answered does not hold the next one
                       dispatch({ type: "skip" });
                     }}
                   >

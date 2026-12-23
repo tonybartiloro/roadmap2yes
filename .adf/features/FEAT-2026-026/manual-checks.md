@@ -50,14 +50,22 @@ Per il team:
 |---|---|---|---|
 | 17 | Safari e Chrome del Mac | Il foglio arriva a "Video pronto" senza blocchi. Annotare i secondi. | |
 | 26 | Il segno parte con il pannello aperto | Link mai mandato: tocca "Manda l'invito" e **lascia aperto** il pannello di condivisione; da un altro dispositivo il link apre già l'invito. Chiudi il pannello: il link torna alla pagina di prima. | |
-| 27 | Pannello che non risponde mai | Se succede, annotare telefono e app. Se la pagina era sparita ed è tornata, dopo circa 4 secondi compare "Condiviso il" con "Annulla". Se non era mai sparita, i pulsanti restano fermi su "Un attimo…" finché non si ricarica: limite noto. | |
+| 27 | Pannello che non risponde mai | Se succede, annotare telefono e app. Se la pagina era sparita ed è tornata, dopo circa 4 secondi compare "Condiviso il" con "Annulla". Se non era mai sparita, lo stesso succede dopo circa 45 secondi; fino ad allora i pulsanti restano su "Un attimo…". | |
 
 ## Uscita 4 — email (da fare prima di "Manda a tutti")
 
+Circa un quarto d'ora. Aggiungi un invitato finto, per esempio "Prova Anna", con un **tuo** indirizzo, senza gruppo. Servono la data scelta e le email accese. Per rimandare la stessa email: **Manda di nuovo**, poi conferma. Alla fine elimina l'invitato **definitivamente**.
+
 | # | Cosa | Come | Esito |
 |---|---|---|---|
-| 18 | Gmail e Apple Mail del telefono | L'email con GIF, testo, pulsante e riga fissa; con le immagini bloccate restano alt, nomi, data, luogo e pulsante. | |
-| 19 | Outlook (se hai un account) | Primo fotogramma al posto della GIF, stesso resto. | |
-| 20 | Spam | L'email di prova non finisce in spam con il servizio scelto; rifare cambiando da Gmail a Resend. | |
+| 18 | Gmail | Tocca **Manda per email**, guarda l'anteprima e manda. In Gmail, sul telefono e sul computer, l'email è uguale all'anteprima: nome degli sposi come mittente, animazione, testo, nomi, data, luogo, pulsante. L'animazione si muove una volta e si ferma. | |
+| 28 | Mail dell'iPhone | Apri la stessa email nell'app Mail: l'animazione parte, i nomi si leggono, niente esce dallo schermo. | |
+| 29 | Tema scuro | Metti il telefono in modalità scura e riapri l'email: ogni scritta si legge bene, anche quella del pulsante. | |
+| 30 | Immagini bloccate | Spegni le immagini (Gmail sul computer: Impostazioni, "Chiedi prima di visualizzare le immagini esterne"; iPhone: Impostazioni, Mail). Se l'immagine non c'è, si leggono lo stesso nomi, data, luogo e pulsante. Se si vede comunque, va bene: è dentro l'email. Poi rimetti com'era. | |
+| 20 | Spam | L'email è nella posta in arrivo e non nello spam. Se è nello spam, segnalalo **prima** di mandare agli altri. | |
+| 31 | Il pulsante | Tocca **Apri l'invito**: si apre l'invito con il nome giusto. Rispondi, poi guarda in Invitati: la risposta c'è. | |
+| 19 | Outlook (solo se hai un account) | Può mostrare solo la prima immagine, ferma: va bene se ha i nomi e il resto è uguale. | |
+
+Se cambi servizio email (da Gmail a Resend o al contrario), rifai almeno 18, 20 e 31.
 
 Annota sempre: telefono, sistema, browser, data. Un'anomalia va a QA come QA3-n con una foto.

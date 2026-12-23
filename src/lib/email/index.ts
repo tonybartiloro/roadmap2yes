@@ -1,9 +1,12 @@
 import "server-only";
 
 export type {
+  EmailAttachment,
   EmailMessage,
+  EmailOutcome,
   EmailSender,
   EmailSendResult,
+  GuestEmailSender,
   RenderedEmail,
   UnsubscribableKind,
 } from "./types";

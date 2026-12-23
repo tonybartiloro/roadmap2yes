@@ -13,9 +13,9 @@ Con la variabile assente vale quello che è salvato nell'app (Opzioni > Servizio
 
 **Stati.** `on` e `off` sono i due casi normali. `unknown` vuol dire che il database è lento (oltre 1,5 s) o fermo: la funzione non lancia mai, usa `cache()` di React per richiesta e nessuna memoria fra richieste, quindi un cambio vale subito. Con `unknown`: le pagine non dicono "spente"; il modulo di accesso resta e il recupero risponde uguale per ogni indirizzo; dopo la risposta non parte nulla e nei log c'è un codice; il job non prenota niente, scrive l'heartbeat e fallisce (se ne accorge il controllo settimanale).
 
-**Limiti.** Job: 50 al giorno (`EMAIL_DAILY_CAP`), 20 con Resend, perché, dall'uscita 4, 80 agli invitati più 20 stanno nei 100 al giorno del piano gratuito. Email agli invitati (uscita 4, non ancora presenti): 300 con Gmail e 80 con Resend. Prove: 5 in 10 minuti e 20 in 24 ore per matrimonio, contate nel database.
+**Limiti.** Job: 50 al giorno (`EMAIL_DAILY_CAP`), 20 con Resend, perché 80 agli invitati più 20 stanno nei 100 al giorno del piano gratuito. Email agli invitati: 300 in 24 ore con Gmail e 80 con Resend, da cambiare in Servizio email (massimo 400 e 1000, `src/lib/email/guest-cap.ts`). Prove: 5 in 10 minuti e 20 in 24 ore per matrimonio, contate nel database.
 
-**Guasti e avvisi.** Un accesso rifiutato (`gmail_auth_failed`, Resend 401 e 403) segna il guasto e spegne di fatto le email; Home avvisa. Ogni cambio del servizio manda un avviso ai due partner (`features/email-service/notify.ts`, senza valori, dopo la risposta, best effort).
+**Guasti e avvisi.** Un accesso rifiutato segna il guasto e spegne di fatto le email; Home avvisa. Lo segnano solo `gmail_auth_failed` (535, e 534 tranne 5.7.14), `resend_http_401` e `resend_http_403`, e per Resend solo se la risposta porta il nome di un suo errore. Un altro 401 o 403 è `resend_blocked_…` e non segna nulla. Gmail 534 5.7.14 ("entra dal browser") ferma le email agli invitati ma non segna: **Home non avvisa**; i passi sono in [Servizio email](../functional/servizio-email.md#con-gmail). Ogni cambio del servizio manda un avviso ai due partner (`features/email-service/notify.ts`, senza valori, dopo la risposta, best effort).
 
 **Uscita 1: migrazione e deploy partono insieme.** Per circa un minuto lo stato è `unknown`: nessuna email parte e nessun utente vede un errore.
 
@@ -28,6 +28,30 @@ Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato per
 - Escape HTML di ogni testo scritto dagli utenti, rimozione di `\r\n` da oggetti e intestazioni, firme esplicite, nota "data provvisoria" quando serve, `APP_NAME = "roadmap2yes"`.
 - Template dell'app (`src/lib/email/templates/`): invito con link, promemoria raggruppato, riepilogo settimanale, recupero del codice (`recovery.ts`), notifica di codice temporaneo (`renderTempCodeNotice`) e notifica di email cambiata (`renderEmailChangedNotice`). Il testo che vede chi riceve è descritto in [Promemoria email](../functional/promemoria-email.md).
 - **Nessun template e nessun SMTP in Supabase Auth.** Il recupero del codice è composto e inviato dall'app (ADR-0009). Supabase crea solo il link (`auth.admin.generateLink`). Il template `supabase/templates/recovery.html` è stato eliminato.
+
+## Email agli invitati (FEAT-2026-026, uscita 4)
+
+Mandano gli inviti dallo schermo, mai il job. Le tiene `sent_invites`, non `notification_log`, che dopo 15 minuti ritenta: qui sarebbe un doppione.
+
+- **Messaggio** (`templates/guest-invite.ts`): a nome degli sposi, senza logo né `List-Unsubscribe`, con HTML, testo e GIF in linea `cid:invito`, uguali su ogni trasporto. Tutto quello che dice l'immagine è anche scritto.
+- **Trasporto.** `sender.deliver(message)` restituisce un esito (`EmailOutcome`), mai un'eccezione. `send()`, usato dalle altre email, non cambia.
+- **Chiave di idempotenza** `r2y-guest/{send_id}`: serve a Resend, Gmail non ne ha.
+
+| Esito (`status`, `reason`) | Gmail e SMTP | Resend | Che cosa succede |
+|---|---|---|---|
+| `sent` | accettata | 2xx | "Inviata" |
+| `stop`, `limit` | `5.4.5`, `x.7.28`, troppi accessi (4xx al login) | 429 `daily_quota_exceeded`, `monthly_quota_exceeded` | "Non partita" per quella persona, si ferma tutto |
+| `stop`, `configuration` | login 5xx, 530, `550 5.7.0`, `5.1.7`, `5.1.8` | 401 o 403 con il nome di un errore di Resend; indirizzo di risposta mancante | come sopra; il guasto si segna solo con i codici detti in "Guasti e avvisi" |
+| `failed`, `address` | altri `5.1.x`, `5.2.1` | indirizzo non valido | solo quella persona, da correggere |
+| `failed`, `later` | altri 4xx | due 429 di velocità; 401 o 403 non di Resend | solo quella persona, "Riprova" |
+| `failed`, `refused` | altri 5xx | altri 4xx | solo quella persona, "Riprova" |
+| `failed`, `connection` | connessione mai aperta, login senza risposta | — | solo quella persona, "Riprova" |
+| `uncertain` | connessione caduta dopo | rete, 20 s senza risposta, 408, 409, 5xx, dopo un secondo tentativo non accettato | mai ritentata dall'app |
+
+- **Un solo nuovo tentativo, solo con Resend,** nella stessa richiesta, con stessa chiave e stesso contenuto. Dopo un dubbio, solo un'accettazione lo scioglie. 409 `invalid_idempotent_request` è subito incerto.
+- **Limiti a confronto.** Il nostro è di 24 ore mobili; quello di Resend riparte a mezzanotte UTC. Quando si ferma il servizio non c'è un'ora di ripresa.
+- **"Inviata" vuol dire accettata.** I ritorni non si leggono.
+- **Log.** `[invite-email] <codice>`, per esempio `gmail_smtp_534_5_7_14`, `resend_blocked_403`, `no_answer_in_time`, `not_settled` (esito non scritto: dopo 2 minuti si legge incerta).
 
 ## Logo nelle email (FEAT-2026-014)
 
@@ -119,6 +143,7 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: email agli invitati, tabella degli esiti per servizio, quali rifiuti segnano il guasto |
 | 2026-12-22 | FEAT-2026-026 | `loadEmailService()` al posto di `emailEnabled()`; `EMAIL_TRANSPORT` solo `smtp` o `none`; stati on/off/unknown; limiti; avvisi; variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM` non più usate |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |

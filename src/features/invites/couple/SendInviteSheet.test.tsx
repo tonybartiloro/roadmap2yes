@@ -29,7 +29,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { MARK_UNSURE, MARK_WAIT_MS } from "@/features/rsvp/invite-send";
 import type { VideoRunner, VideoState } from "../files/runner";
-import { SHARE_BACK_MS } from "../files/share";
+import { SHARE_BACK_MS, SHARE_OPEN_MS } from "../files/share";
 import { SendInviteSheet, type SendInviteSheetProps } from "./SendInviteSheet";
 import type { DrawnPart, PreparedInvite } from "./send-invite";
 import { VideoBusy } from "./video-busy";
@@ -467,10 +467,41 @@ describe("Copia messaggio (AC19: it carries the link)", () => {
     expect(actions.markSentAction).toHaveBeenCalledTimes(2);
   });
 
-  it("while the share is open and after it: only the caption, nothing written", async () => {
+  it("QA5-2: right after Annulla it waits, so no message with the link leaves without its mark", async () => {
+    const left = deferred<unknown>();
+    actions.lastSentAction.mockReturnValue(left.promise);
+    await sheet();
+    await tap("Copia messaggio");
+    await tap("Annulla l'invio");
+    await waitFor(() => expect(screen.queryByText(/Condiviso il/)).toBeNull());
+    expect(screen.queryByText("Copiato.")).toBeNull(); // about the send just taken back
+    order.length = 0;
+    expect(button("Copia messaggio").getAttribute("aria-disabled")).toBe("true");
+    await tap("Copia messaggio");
+    expect(order).toEqual([]);
+    expect(screen.queryByText("Copiato.")).toBeNull();
+    await act(async () => left.resolve(ok({ last: null, opens: false })));
+    await tap("Copia messaggio");
+    expect(order).toEqual(["copy", "mark"]);
+    expect(await screen.findByText("Condiviso il 14 giugno")).toBeTruthy();
+  });
+
+  it("without a video the button that waits says so (QA5-2)", async () => {
+    actions.prepareInviteAction.mockResolvedValue(
+      ok(prepared({ drawn: { wedding: { ...wedding, date: null }, party: null } })),
+    );
+    actions.markSentAction.mockReturnValue(new Promise(() => {}));
+    await sheet();
+    await tap("Copia messaggio");
+    expect(button("Un attimo…").disabled).toBe(true);
+  });
+
+  it("while the share is open it waits, since it may still be cancelled; after it only the caption, nothing written", async () => {
     await readySheet();
     await tap("Manda l'invito");
+    order.length = 0;
     await tap("Copia messaggio");
+    expect(order).toEqual([]);
     await act(async () => share.resolve());
     await screen.findByText("Condiviso il 14 giugno");
     await tap("Copia messaggio");
@@ -553,6 +584,22 @@ describe("a share that never answers", () => {
     await waitFor(() => expect(screen.queryByText(/Condiviso il/)).toBeNull());
   });
 
+  it("with the page never hidden: let go after a while, the mark stays and every button works again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await readySheet();
+    await user.click(button("Manda l'invito"));
+    expect(button("Un attimo…").disabled).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(SHARE_OPEN_MS));
+    expect(await screen.findByText("Condiviso il 14 giugno")).toBeTruthy();
+    expect(button("Annulla l'invio").disabled).toBe(false);
+    expect(button("Manda l'invito").disabled).toBe(false);
+    expect(button("Copia messaggio").getAttribute("aria-disabled")).toBeNull();
+    actions.lastSentAction.mockResolvedValueOnce(ok({ last: mineLast, opens: true }));
+    await cancel();
+    expect(actions.unmarkSentAction).toHaveBeenCalledExactlyOnceWith({ sentId: SENT });
+  });
+
   it("completed late: nothing changes", async () => {
     await unsure();
     await act(async () => share.resolve());
@@ -577,6 +624,20 @@ describe("a share that never answers", () => {
     await cancel();
     expect(actions.unmarkSentAction).not.toHaveBeenCalled();
     expect(screen.getByText("Condiviso il 14 giugno")).toBeTruthy();
+  });
+});
+
+describe("a share still open from a sheet closed since", () => {
+  it("the tap that cannot open another one says so", async () => {
+    const { unmount } = await readySheet();
+    await tap("Manda l'invito");
+    unmount();
+    await readySheet();
+    await tap("Manda l'invito");
+    expect(navigator.share).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "La condivisione di prima è ancora aperta: aspetta qualche secondo e riprova.",
+    );
   });
 });
 

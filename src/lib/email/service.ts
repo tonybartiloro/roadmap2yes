@@ -1,12 +1,14 @@
 import "server-only";
 import { cache } from "react";
 import { readEmailCaps, type Env } from "@/lib/app-config";
+import { formatFrom } from "./from";
 import { createGmailSender } from "./gmail";
+import { GUEST_CAPS } from "./guest-cap";
 import { ResendSender } from "./resend";
 import { createSmtpSender } from "./smtp";
 import { openSecret, SecretBoxError } from "./secret-box";
 import { readStoredService, reportStoredFailure, type StoredEmailService } from "./service-store";
-import type { EmailMessage, EmailSender, EmailSendResult } from "./types";
+import type { EmailMessage, EmailOutcome, EmailSender, EmailSendResult, GuestEmailSender } from "./types";
 
 /**
  * Which email service is on (ADR-0010). Two readers:
@@ -33,7 +35,7 @@ export type EmailServiceState = {
 
 export type EmailServiceInfo = EmailServiceState & {
   /** Sends when `on`; answers `email_disabled` otherwise. Hides the transport that holds the password. */
-  sender: EmailSender;
+  sender: GuestEmailSender;
 };
 
 export type EmailServiceProblem =
@@ -41,7 +43,7 @@ export type EmailServiceProblem =
   | "not_configured"
   | "secret_unreadable" // wrong key, rotated RSVP_LINK_SECRET, damaged box (found when sending, then reported)
   | "secret_key_missing" // RSVP_LINK_SECRET missing
-  | "access_refused" // the service refused the saved credentials (534/535, Resend 401): emails stop
+  | "access_refused" // the service refused the saved credentials (534/535, Resend 401 and 403): emails stop
   | "database"; // unknown
 
 /** Pages: 1.5 s, no retry. The daily job passes about 10 s and one retry (nobody waits for its answer). */
@@ -49,32 +51,39 @@ export const EMAIL_SERVICE_TIMEOUT_MS = 1_500;
 export const EMAIL_JOB_TIMEOUT_MS = 10_000;
 export type EmailServiceOptions = { limitMs?: number; retries?: number };
 
-export const DEFAULT_GUEST_CAP = { gmail: 300, resend: 80, smtp: 300 } as const;
+export const DEFAULT_GUEST_CAP = {
+  gmail: GUEST_CAPS.gmail.default,
+  resend: GUEST_CAPS.resend.default,
+  smtp: GUEST_CAPS.gmail.default,
+} as const;
 const RESEND_JOB_CAP = 20;
 const LOCAL_FROM = "roadmap2yes <noreply@example.test>";
 const SECRET_UNREADABLE = "secret_unreadable";
 
-class OffSender implements EmailSender {
+class OffSender implements GuestEmailSender {
   readonly transport = "none" as const;
   async send(): Promise<EmailSendResult> {
     return { ok: false, error: "email_disabled", retryable: false };
   }
+  async deliver(): Promise<EmailOutcome> {
+    return { status: "stop", reason: "configuration", code: "email_disabled" };
+  }
 }
 
-/** Errors that mean "the service refused our credentials": SMTP 534/535 and Resend 401, nothing temporary. */
+/** "The service refused our key, password or domain": SMTP 534/535, Resend 401 and 403. Nothing temporary. */
 export function isRefusedCredentials(error: string): boolean {
-  return error === "gmail_auth_failed" || error === "resend_http_401";
+  return error === "gmail_auth_failed" || error === "resend_http_401" || error === "resend_http_403";
 }
 
 /** Passes everything to the real sender and reports a refused access, so the state shows it. */
-class ReportingSender implements EmailSender {
+class ReportingSender implements GuestEmailSender {
   // `#` fields are invisible to JSON.stringify and console.log: the transport holds the password.
-  readonly #inner: EmailSender;
+  readonly #inner: GuestEmailSender;
   readonly #row: Pick<StoredEmailService, "id" | "version">;
   readonly #report: typeof reportStoredFailure;
   readonly transport: EmailSender["transport"];
   constructor(
-    inner: EmailSender,
+    inner: GuestEmailSender,
     row: Pick<StoredEmailService, "id" | "version">,
     report: typeof reportStoredFailure,
   ) {
@@ -90,6 +99,13 @@ class ReportingSender implements EmailSender {
     }
     return result;
   }
+  async deliver(message: EmailMessage): Promise<EmailOutcome> {
+    const outcome = await this.#inner.deliver(message);
+    if (outcome.status === "stop" && isRefusedCredentials(outcome.code)) {
+      await this.#report(this.#row.id, this.#row.version, outcome.code).catch(() => false);
+    }
+    return outcome;
+  }
 }
 
 function state(partial: Partial<EmailServiceState> & Pick<EmailServiceState, "state" | "source">, env: Env) {
@@ -104,11 +120,7 @@ function state(partial: Partial<EmailServiceState> & Pick<EmailServiceState, "st
   } satisfies EmailServiceState;
 }
 
-/** `"Name" <address>`: quotes and angle brackets are not allowed in the name. */
-export function formatFrom(name: string | null, address: string): string {
-  const clean = (name ?? "").replace(/["\\<>\r\n]/g, "").trim() || "roadmap2yes";
-  return `"${clean}" <${address}>`;
-}
+export { formatFrom };
 
 export type EmailServiceDeps = EmailServiceOptions & {
   env?: Env;
@@ -117,7 +129,7 @@ export type EmailServiceDeps = EmailServiceOptions & {
 };
 
 type Resolved =
-  | { kind: "final"; state: EmailServiceState; sender: EmailSender }
+  | { kind: "final"; state: EmailServiceState; sender: GuestEmailSender }
   | { kind: "row"; row: StoredEmailService };
 
 /** Environment first (smtp / none win), then one read of the stored service within the limit, retried if asked. */

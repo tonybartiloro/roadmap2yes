@@ -51,6 +51,11 @@
 - **Residuo R28 (SEC-3).** Il codice d'accesso ferma il dirottamento del recupero solo dopo 24 ore dal login di una sessione rubata (R26): il punto 5 non lo esclude prima. Si mitiga con l'avviso a entrambi i partner per ogni cambio e con l'evento in Novità. Vedi [Sicurezza](../technical/sicurezza.md#r28--dirottamento-del-recupero-entro-24-ore-da-una-sessione-rubata-sec-3).
 - **Rilascio.** Migrazione e deploy partono insieme: per circa un minuto lo stato è `unknown`.
 
+## Note (2026-12-23, uscita 4 di FEAT-2026-026)
+Precisa il punto 9: segna il guasto solo un vero rifiuto del servizio.
+- **Resend (SEC4-2).** Contano solo i 401 e 403 che portano il nome di un errore di Resend (chiave mancante, non valida, limitata o sospesa, permesso, dominio non verificato). Un altro 401 o 403, per esempio di un firewall o di un proxy, fa fallire quell'invio e non segna nulla.
+- **Gmail (SEC4-6).** 534 5.7.14 ("entra dal browser") ferma l'invio ma non segna il guasto: la password può essere ancora giusta. Home quindi non avvisa; i passi sono nella Guida, in [Servizio email](../functional/servizio-email.md#con-gmail). 535 e gli altri 534 segnano come prima.
+
 ## Compliance
 - Unit: cifra e riapre; altra chiave, matrimonio o servizio, testo alterato = illeggibile, senza valori negli errori; precedenza di `EMAIL_TRANSPORT`; `unknown` in ogni chiamante.
 - pgTAP e acceptance: `secret_box` negata a ogni ruolo; `email_service_read` e `email_service_report` solo `service_role`; un solo servizio acceso; `test_needed` senza prova.

@@ -164,9 +164,12 @@ describe("services and actions", () => {
     for (const label of ["Indirizzo Gmail", "Password per le app", "Nome di chi scrive"]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
-    expect(screen.queryByLabelText("Email agli invitati al giorno")).toBeNull();
+    const cap = () =>
+      (screen.getByLabelText("Email agli invitati al giorno") as HTMLInputElement).value;
+    expect(cap()).toBe("300");
     expect(screen.queryByLabelText("Indirizzo a cui rispondono")).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "Resend, con un dominio vostro" }));
+    expect(cap()).toBe("80");
     for (const label of [
       "Chiave di Resend",
       "Indirizzo sul vostro dominio",
@@ -174,6 +177,28 @@ describe("services and actions", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
+  });
+
+  it("the guest limit: the saved one is shown, 'Salva' sends it without asking the code, a wrong one is named", async () => {
+    mocks.action.mockResolvedValue({
+      status: "error",
+      kind: "other",
+      message: "Scrivi un numero da 1 a 400.",
+      field: { name: "guestCap", message: "Scrivi un numero da 1 a 400." },
+    });
+    view(app({ rows: { gmail: row({ guestDailyCap: 120 }), resend: null } }));
+    const field = screen.getByLabelText("Email agli invitati al giorno") as HTMLInputElement;
+    expect(field.value).toBe("120");
+    expect(screen.getByText("Al massimo 400. Se lo lasci vuoto vale 300.")).toBeTruthy();
+    await userEvent.clear(field);
+    await userEvent.type(field, "450");
+    expect(screen.queryByLabelText("Il tuo codice d'accesso")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(mocks.action).toHaveBeenCalled());
+    const data = mocks.action.mock.calls[0]?.[1] as FormData;
+    expect([data.get("intent"), data.get("guestCap")]).toEqual(["save", "450"]);
+    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
+    expect(document.activeElement).toBe(field);
   });
 
   it("after a test: 'È arrivata, accendi Gmail' only when the test is fresh", () => {

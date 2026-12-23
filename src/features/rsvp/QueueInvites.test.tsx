@@ -38,7 +38,7 @@ import {
 } from "@/features/invites/couple/send-invite";
 import { DEFAULT_SETTINGS, NO_TEXTS, type InvitesData } from "@/features/invites/data";
 import { createVideoRunner } from "@/features/invites/files/runner";
-import { SHARE_BACK_MS } from "@/features/invites/files/share";
+import { SHARE_BACK_MS, SHARE_OPEN_MS } from "@/features/invites/files/share";
 import type { VideoOptions } from "@/features/invites/files/video";
 import { MARK_UNSURE, type InviteSendSource } from "./invite-send";
 import { QueueSheet } from "./QueueSheet";
@@ -534,6 +534,62 @@ describe("undo and answers that come late", () => {
     expect(button("Annulla l'invio di Anna")).toBeTruthy();
   });
 
+  it("QA5-2: while a send is open Copia messaggio waits; a cancelled one leaves nothing copied without a mark", async () => {
+    await open();
+    await waitFor(() => expect(button("Manda l'invito").disabled).toBe(false));
+    await tap("Manda l'invito");
+    order.length = 0;
+    expect(button("Copia messaggio").getAttribute("aria-disabled")).toBe("true");
+    await tap("Copia messaggio");
+    expect(order).toEqual([]);
+    await act(async () => shares[0]!.answer.reject(abort()));
+    await tap("Copia messaggio");
+    expect(order).toEqual(["copy", "mark"]);
+  });
+
+  it("Annulla of the one before shows that it waits, and so does its Copia messaggio, which a failed one leaves there (REV4-18)", async () => {
+    vi.mocked(document.execCommand).mockReturnValueOnce(false);
+    await open();
+    await sendCurrent();
+    await on("Luca");
+    const undo = deferred<unknown>();
+    actions.unmarkSentAction.mockReturnValue(undo.promise);
+    expect(button("Copia messaggio di Anna")).toBeTruthy(); // the copy in the tap had failed
+    await tap("Annulla l'invio di Anna");
+    expect(button("Annulla l'invio di Anna").disabled).toBe(true);
+    expect(button("Annulla l'invio di Anna").textContent).toBe("Un attimo…");
+    expect(button("Copia messaggio di Anna").getAttribute("aria-disabled")).toBe("true");
+    order.length = 0;
+    await tap("Copia messaggio di Anna");
+    expect(order).toEqual([]);
+    await act(async () => undo.resolve(no("unknown")));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Non sono riuscito ad annullare",
+    );
+    expect(button("Copia messaggio di Anna").getAttribute("aria-disabled")).toBeNull();
+    actions.unmarkSentAction.mockResolvedValue(ok({ restored: true, opens: false }));
+    await tap("Annulla l'invio di Anna");
+    await on("Anna");
+    expect(screen.queryByText(/tocca Copia messaggio e incollalo/)).toBeNull(); // about the send taken back
+  });
+
+  it("skipped with its share still open: the next one says why it cannot leave yet", async () => {
+    await open();
+    await waitFor(() => expect(button("Manda l'invito").disabled).toBe(false));
+    await tap("Manda l'invito");
+    await tap("Salta");
+    await on("Luca");
+    await waitFor(() => expect(button("Manda l'invito").disabled).toBe(false));
+    await tap("Manda l'invito");
+    expect(shares).toHaveLength(1);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "La condivisione di prima è ancora aperta: aspetta qualche secondo e riprova.",
+    );
+    await shared();
+    await tap("Manda l'invito");
+    expect(shares).toHaveLength(2);
+  });
+
   it("a cancelled share takes the copy back and stays, whatever the page says meanwhile", async () => {
     const { rerender } = await open();
     await waitFor(() => expect(button("Manda l'invito").disabled).toBe(false));
@@ -597,6 +653,20 @@ describe("undo and answers that come late", () => {
     await tap("Salta");
     await userEvent.click(await screen.findByRole("button", { name: "Ricomincia dai saltati" }));
     await on("Anna");
+    await sendCurrent();
+    await on("Marta");
+  });
+
+  it("a share that never answers with the page never hidden: let go after a while, and the queue goes on", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    await open();
+    await waitFor(() => expect(button("Manda l'invito").disabled).toBe(false));
+    act(() => button("Manda l'invito").click());
+    await act(async () => vi.advanceTimersByTimeAsync(SHARE_OPEN_MS + 100));
+    vi.useRealTimers();
+    expect(await screen.findByText("Appena segnato: Anna")).toBeTruthy();
+    expect(button("Annulla l'invio di Anna").disabled).toBe(false);
+    await on("Luca");
     await sendCurrent();
     await on("Marta");
   });
@@ -1002,7 +1072,11 @@ describe("who is on screen", () => {
       "Non riesco a preparare l'invito di Anna.",
     );
     expect(button("Salta")).toBeTruthy();
+    const again = deferred<unknown>();
+    actions.prepareInviteAction.mockReturnValueOnce(again.promise);
     await tap("Riprova");
+    expect(screen.getByRole("status", { name: "Preparo l'invito" })).toBeTruthy();
+    await act(async () => again.resolve(ok(prepared("link-Anna"))));
     await on("Anna");
   });
 

@@ -44,7 +44,7 @@ export type ServiceActionState =
       kind: "test_failed" | "conflict" | "other";
       message: string;
       field?: {
-        name: "address" | "secret" | "replyTo" | "senderName" | "code";
+        name: "address" | "secret" | "replyTo" | "senderName" | "guestCap" | "code";
         message: string;
       };
     };

@@ -23,12 +23,21 @@ vi.mock("@/features/invites/public/player", () => ({
   createInvitePlayer: () => ({ show() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
 }));
 // the sheets have their own tests: here only what the screen hands to them
-type SheetProps = { linkId?: string; firstNames: string[]; onSplitGroup?: () => void; archive?: React.ReactNode };
+type SheetProps = { linkId?: string; firstNames: string[]; onSplitGroup?: () => void; archive?: React.ReactNode; email?: React.ReactNode };
+vi.mock("@/features/invites/couple/EmailStatus", () => ({
+  EmailSheet: (p: { firstNames: string[]; jobs: { state: string }[] }) => (
+    <p>{`email di ${p.firstNames.join()}: ${p.jobs.map((j) => (j.state === "chat" ? "sent-in-chat" : j.state)).join()}`}</p>
+  ),
+}));
+vi.mock("@/features/invites/couple/EmailAllDialog", () => ({
+  EmailAllDialog: () => <div role="dialog" aria-label="Manda a tutti" />,
+}));
 vi.mock("@/features/invites/couple/SendInviteSheet", () => ({
   SendInviteSheet: (p: SheetProps) => (
     <div role="dialog" aria-label="Manda l'invito">
       {`${p.linkId} per ${p.firstNames.join()}`}
       <button onClick={p.onSplitGroup}>{p.onSplitGroup ? "Dividi" : "niente da dividere"}</button>
+      {p.email}
       {p.archive}
     </div>
   ),
@@ -329,6 +338,79 @@ describe("the sheets", () => {
     await userEvent.click(button("Inviti mandati a Famiglia Prova")!);
     const sheet = await screen.findByRole("dialog", { name: "Inviti mandati" });
     expect(JSON.parse(sheet.textContent!)).toMatchObject({ guestIds: [ANNA, LUCA], firstNames: ["Anna", "Luca"] });
+  });
+});
+
+describe("emails to guests", () => {
+  /** Sofia has an address; Anna and Luca do not. */
+  const withEmail = (service: "on" | "off" | "unknown", over: { canWrite?: boolean; date?: string | null } = {}) => {
+    const base = screenProps({ canWrite: over.canWrite ?? true });
+    const { guests, ...rest } = base.snapshot as unknown as { guests: GuestView[] };
+    return {
+      ...base,
+      snapshot: { ...rest, guests: guests.map((g) => (g.id === SOFIA ? { ...g, email: "sofia@example.test" } : g)) } as never,
+      invites: {
+        ...base.invites,
+        email: service,
+        state: { ...base.invites.state, ...(over.date === undefined ? {} : { date: over.date }) },
+      },
+    };
+  };
+
+  it("on: Manda per email where there is an address, and its sheet; elsewhere the sheet says what is missing", async () => {
+    render(<GuestsScreen {...withEmail("on")} />);
+    expect(screen.getAllByRole("button", { name: /^Manda per email/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Manda per email a Sofia Prova",
+    ]);
+    await userEvent.click(button("Manda per email a Sofia Prova")!);
+    expect(await screen.findByText("email di Sofia: sent-in-chat")).toBeTruthy();
+    cleanup();
+    render(<GuestsScreen {...withEmail("on")} />);
+    await userEvent.click(button("Manda l'invito a Famiglia Prova")!);
+    await userEvent.click(await screen.findByRole("button", { name: "Apri la scheda di Luca" }));
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Luca");
+  });
+
+  it("the sheet of the person says what became of it, and leads to the email", async () => {
+    render(<GuestsScreen {...withEmail("on")} />);
+    await userEvent.click(within(rowOf("Sofia")).getAllByRole("button")[0]!);
+    expect(await screen.findByText("Email con l'invito: ha già l'invito in chat, dal 20 dicembre")).toBeTruthy();
+    await userEvent.click(button("Apri l'email")!);
+    expect(await screen.findByText(/^email di Sofia/)).toBeTruthy();
+  });
+
+  it.each([
+    ["off", {}],
+    ["unknown", {}],
+    ["on", { canWrite: false }],
+    ["on", { date: null }],
+  ] as const)("%s %o: nothing that cannot work is offered, and the chat stays", (service, over) => {
+    render(<GuestsScreen {...withEmail(service, over)} />);
+    expect(button(/^Manda per email/)).toBeNull();
+    if (!("canWrite" in over)) expect(button("Manda l'invito a Sofia Prova")).toBeTruthy();
+  });
+
+  it("subject and text of the email are there for who can only read, and when the sends could not be read (REV4-7)", async () => {
+    const readOnly = withEmail("on", { canWrite: false });
+    const unread = Object.fromEntries(Object.entries(withEmail("on").invites).filter(([key]) => key !== "sent"));
+    for (const props of [readOnly, { ...withEmail("on"), invites: unread as never }]) {
+      render(<GuestsScreen {...props} />);
+      await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Messaggi" }));
+      expect(screen.getByLabelText("Oggetto dell'email")).toBeTruthy();
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Testo dell'email").readOnly).toBe(props === readOnly);
+      expect(button(/Manda a tutti|Riprendi/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("the tab leads to Manda a tutti, which survives a refresh that could not read the sends", async () => {
+    const { rerender } = render(<GuestsScreen {...withEmail("on")} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Manda a tutti" }));
+    const all = await screen.findByRole("dialog", { name: "Manda a tutti" });
+    rerender(<GuestsScreen {...screenProps({ sent: false })} />);
+    expect(screen.getByRole("dialog", { name: "Manda a tutti" })).toBe(all);
   });
 });
 

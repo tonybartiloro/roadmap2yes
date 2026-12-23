@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { InviteRow } from "@/features/invites/couple/marks";
 import { PanelContent } from "@/features/timeline/PanelContent";
-import { InviteButton, linkButton, MarkLines } from "./InviteRowParts";
+import { InviteButton, linkButton, MarkLines, markSuffix } from "./InviteRowParts";
 
 export interface MenuAction {
   label: string;
@@ -127,7 +127,6 @@ export function GroupHeader({
   const titleId = useId();
   const invite = rsvp?.invite ?? null;
   const button = linkButton(name, invite, rsvp?.dead === true);
-  const resend = invite?.mark.kind === "resend" ? ", da rimandare" : "";
   return (
     <div className="bg-muted/50 flex flex-wrap items-center gap-1 rounded-t-lg pr-1">
       <h2 id={titleId} className="min-w-0 flex-1 text-base font-semibold">
@@ -135,7 +134,7 @@ export function GroupHeader({
           type="button"
           aria-expanded={open}
           aria-controls={controlsId}
-          {...(rsvp ? { "aria-label": `${rsvp.accessibleName}${resend}` } : {})}
+          {...(rsvp ? { "aria-label": `${rsvp.accessibleName}${markSuffix(invite)}` } : {})}
           onClick={onToggle}
           className="focus-visible:ring-ring flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left focus-visible:ring-2 focus-visible:outline-none"
         >

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 const CHUNKS = /\/_next\/static\/chunks\/.*\.js(\?.*)?$/;
 
@@ -28,4 +28,12 @@ export async function beforeHydration(
     );
   });
   await page.unroute(CHUNKS);
+}
+
+/** Taps a control that comes with the server's HTML, once React owns it: before that a tap is lost, and a test is fast. */
+export async function tapOwned(control: Locator): Promise<void> {
+  await expect
+    .poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))))
+    .toBe(true);
+  await control.click();
 }

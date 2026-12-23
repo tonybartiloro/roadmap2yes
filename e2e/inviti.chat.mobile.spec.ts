@@ -28,6 +28,7 @@ import {
   videoReady,
 } from "./support/chat";
 import { createUser, expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { tapOwned } from "./support/hydration";
 import {
   chooseLook,
   noSidewaysScroll,
@@ -470,6 +471,72 @@ test("a private address in the couple's phrase stops every send, in the sheet, i
   await expect(queue.getByRole("alert").filter({ hasText: words })).toBeVisible();
   await expect(alone(queue)).toBeDisabled();
   expect(await linkMarks(f, f.link.linkId)).toBe("-/-");
+});
+
+/** The read that follows an "Annulla" (what is left of the sends of this link) waits: a slow phone. */
+async function slowAfterUndo(page: Page): Promise<() => void> {
+  let undone = false;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/invitati", async (route) => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      if (undone) {
+        undone = false;
+        await held;
+      } else if (request.postData()?.includes('"sentId"')) undone = true;
+    }
+    return route.fallback();
+  });
+  return release;
+}
+
+// QA5-1 (qa-5.md)
+test("the sheet of the link right after Annulla: a tap on Copia link copies, or the button says it is not the moment (QA5-1)", async ({
+  page,
+}) => {
+  await phone(page);
+  const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
+  await enter(page, f);
+  await tapOwned(page.getByRole("button", { name: `Invia il link di ${GROUP}` }));
+  const link = page.getByRole("dialog", { name: `Link di ${GROUP}` });
+  const copy = link.getByRole("button", { name: "Copia link" });
+  await copy.click();
+  await expect(doneLine(link)).toBeVisible();
+  const release = await slowAfterUndo(page);
+  await doneLine(link).getByRole("button", { name: "Annulla" }).click();
+  await expect(doneLine(link)).toHaveCount(0);
+  await page.evaluate(() => navigator.clipboard.writeText("prima"));
+  if (await copy.isEnabled()) {
+    await copy.click();
+    await expect.poll(() => clipboard(page)).toContain(f.link.path);
+  }
+  release();
+});
+
+// QA5-2 (qa-5.md)
+test("Copia messaggio right after Annulla: if the message with the link is copied, it counts as sent and the link opens the invitation (QA5-2, AC19)", async ({
+  page,
+  browser,
+}, info) => {
+  await phone(page, { share: "none" });
+  const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
+  await enter(page, f);
+  const sheet = await openInviteSheet(page, GROUP);
+  const copy = sheet.getByRole("button", { name: "Copia messaggio" });
+  await copy.click();
+  await expect(doneLine(sheet)).toBeVisible();
+  const release = await slowAfterUndo(page);
+  await sheet.getByRole("button", { name: "Annulla l'invio" }).click();
+  await expect(doneLine(sheet)).toHaveCount(0);
+  if (await copy.isEnabled()) {
+    await copy.click();
+    await expect(sheet.getByText("Copiato.", { exact: true })).toBeVisible();
+    release();
+    await expect(doneLine(sheet)).toBeVisible();
+    expect(await guestSees(browser, info, f.link.path)).toBe("invite for Anna e Luca");
+  }
+  release();
 });
 
 // ------------------------------------------------------------------------------------------ over 12 names

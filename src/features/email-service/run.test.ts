@@ -324,7 +324,40 @@ describe("test with the saved password", () => {
 });
 
 describe("save, switch, remove", () => {
-  it("Save sends name and reply with no secret, no address, no test and NO guest limit (REV-6)", async () => {
+  it("Save writes the guest limit without code or test; the usual number is saved as null (BR8)", async () => {
+    const saved = () => save.mock.calls.at(-1)?.[1];
+    const plain = { intent: "save", version: 2, secret: "", currentCode: "" } as const;
+    expect(await run({ ...plain, guestCap: "120" })).toMatchObject({ kind: "saved" });
+    expect(saved()).toMatchObject({ fields: { guest_daily_cap: 120 }, tested: false });
+    await run({ ...plain, guestCap: "300" });
+    expect(saved()).toMatchObject({ fields: { guest_daily_cap: null } });
+    await run({ ...plain, guestCap: "" });
+    expect(saved()).toMatchObject({ fields: { guest_daily_cap: null } });
+    await run({ ...plain, service: "resend", replyTo: "r@example.test", guestCap: "1000" });
+    expect(saved()).toMatchObject({ fields: { guest_daily_cap: 1000 } });
+    expect(verifyCode).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("a guest limit above the service's is named next to its field and nothing is saved or sent", async () => {
+    for (const intent of ["save", "test"] as const) {
+      expect(await run({ intent, version: 2, guestCap: "401" })).toMatchObject({
+        field: { name: "guestCap", message: "Scrivi un numero da 1 a 400." },
+      });
+    }
+    expect(save).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(verifyCode).not.toHaveBeenCalled();
+  });
+
+  it("Save without an address for the answers is refused with Resend (BR17)", async () => {
+    expect(
+      await run({ intent: "save", version: 2, service: "resend", secret: "", guestCap: "80" }),
+    ).toMatchObject({ field: { name: "replyTo", message: COPY.errors.replyNeeded } });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("Save from a page without the limit field keeps the saved limit (REV-6)", async () => {
     await run({ intent: "save", version: 2, secret: "", currentCode: "" });
     expect(save).toHaveBeenCalledWith("u1", {
       service: "gmail",
@@ -450,7 +483,14 @@ describe("parseServiceForm", () => {
     });
   });
 
-  it("has no guest-limit field and takes no user id from the form", () => {
+  it("tells an empty guest limit from a missing one", () => {
+    const base = { intent: "save", service: "gmail" };
+    expect(parseServiceForm(form({ ...base, guestCap: " 120 " }))).toMatchObject({ guestCap: "120" });
+    expect(parseServiceForm(form({ ...base, guestCap: "" }))).toMatchObject({ guestCap: "" });
+    expect(parseServiceForm(form(base))?.guestCap).toBeUndefined();
+  });
+
+  it("takes no unknown field and no user id from the form", () => {
     const parsed = parseServiceForm(
       form({ intent: "test", service: "gmail", cap: "5", userId: "other", actor: "other" }),
     );

@@ -8,17 +8,17 @@ Si trovano in **Invitati**, nella scheda **Inviti**, accanto a **Persone** e **T
 
 Gli invitati vedono l'invito **dal momento in cui lo mandate**, non prima. Non c'è un interruttore.
 
-- **Mandare** vuol dire **Manda l'invito** (con il video), **Manda solo il messaggio**, **Copia messaggio**, **Copia link**, **Condividi**, **WhatsApp** o la coda **Invia i link**. Anche Copia messaggio e Copia link contano: da quel momento il link apre l'invito, anche se poi lo incollate dove volete.
+- **Mandare** vuol dire **Manda l'invito** (con il video), **Manda solo il messaggio**, **Copia messaggio**, **Copia link**, **Condividi**, **WhatsApp**, la coda **Invia i link**, oppure **Manda per email** e **Manda a tutti**. Anche Copia messaggio e Copia link contano: da quel momento il link apre l'invito, anche se poi lo incollate dove volete.
 - Un link **mai mandato**, o mandato **prima** che esistessero gli inviti, apre la pagina di sempre. In elenco, quest'ultimo dice "Condiviso il 12 marzo, senza invito". Per dargli l'invito basta mandarlo di nuovo.
-- **Annulla**, subito dopo l'invio, riporta il link com'era. Il messaggio che è già partito, però, non si ritira.
-- "Condiviso" e "mandato" non vogliono dire che l'invitato l'abbia letto: vuol dire che avete copiato o aperto il messaggio.
+- **Annulla**, subito dopo l'invio, riporta il link com'era. Finché l'app non ha finito, i pulsanti per mandare e per copiare sono spenti e leggete "Un attimo…": poi funzionano di nuovo. Il messaggio che è già partito, però, non si ritira. Un'email non ha **Annulla**.
+- "Condiviso" e "mandato" non vogliono dire che l'invitato l'abbia letto: vuol dire che avete copiato o aperto il messaggio. Anche "Inviata", per un'email, vuol dire solo che il servizio di posta l'ha accettata.
 - Senza il nome di almeno uno sposo (in [Opzioni](opzioni.md)) l'invito non c'è: link, messaggio e pagina restano quelli di sempre, e il foglio lo dice.
 
 ## Scegliere come è fatto
 
 La scheda ha tre blocchi: **Riepilogo**, **Aspetto** e **Messaggi** (chiuso).
 
-**Riepilogo** dice a che punto siete, per esempio "Mandati 12 · Da mandare 40 · Da rimandare 2", e che cosa manca: il nome degli sposi, la data, il luogo. Ogni voce ha il suo collegamento. Se c'è qualcuno da rimandare (più sotto trovate che cosa vuol dire), **Vedi chi è da rimandare (2)** vi porta da loro. Per chi ha solo il permesso di lettura la scheda si vede, ma non si cambia.
+**Riepilogo** dice a che punto siete, per esempio "Mandati 12 · Da mandare 40 · Da rimandare 2", e che cosa manca: il nome degli sposi, la data, il luogo. Ogni voce ha il suo collegamento. Se c'è qualcuno da rimandare (più sotto trovate che cosa vuol dire), **Vedi chi è da rimandare (2)** vi porta da loro. Con le email accese qui c'è anche **Manda a tutti** (vedi "Mandare le email a tutti", più sotto). Per chi ha solo il permesso di lettura la scheda si vede, ma non si cambia.
 
 **Aspetto** vale per un evento alla volta: **Matrimonio** o **Party**. Per ciascuno scegliete:
 
@@ -30,11 +30,17 @@ La scheda ha tre blocchi: **Riepilogo**, **Aspetto** e **Messaggi** (chiuso).
 
 Stile e colori sono **uguali per tutti** gli inviti dello stesso evento. Non si può dare uno stile diverso a un singolo invito.
 
-**Messaggi** contiene il **Messaggio in chat**: è il testo che parte insieme al link. Ha il suo **Salva il messaggio**. Se usa un dato che manca (per esempio la data non è scelta), il foglio lo dice e non manda nulla finché non togliete quel dato dal testo o lo aggiungete.
+**Messaggi** contiene tre testi, diversi per il Matrimonio e per il Party. Ognuno ha il suo pulsante per salvare:
+
+- **Messaggio in chat**: parte insieme al link.
+- **Oggetto dell'email**: fino a 100 caratteri, su una riga.
+- **Testo dell'email**: fino a 500 caratteri. Il pulsante per aprire l'invito lo aggiunge l'app.
+
+Se un testo usa un dato che manca (per esempio la data non è scelta), l'app lo dice e non manda nulla con quel testo finché non togliete il dato o lo aggiungete.
 
 Ogni scelta si salva subito. Se il vostro partner cambia la stessa cosa nello stesso momento, l'app lo dice e non sovrascrive in silenzio.
 
-**Il link mostra sempre i dati di oggi.** Se cambiate la data, il luogo, l'ora, lo stile, i colori o la frase, chi riapre il link vede il nuovo invito. Il video e il messaggio già partiti, invece, restano com'erano: se serve, rimandateli (vedi la sezione "Da rimandare", più sotto).
+**Il link mostra sempre i dati di oggi.** Se cambiate la data, il luogo, l'ora, lo stile, i colori o la frase, chi riapre il link vede il nuovo invito. Il video, il messaggio e l'email già partiti, invece, restano com'erano: se serve, rimandateli (vedi la sezione "Da rimandare", più sotto).
 
 ## L'anteprima
 
@@ -52,7 +58,9 @@ Chi viene **a tutto** riceve l'invito al matrimonio; chi viene **solo al party**
 
 ## Mandare un invito
 
-L'invito parte in chat, dal vostro telefono: un **video** di circa 12 secondi, senza suono, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
+Potete mandarlo in chat, come spiegato qui, oppure per email (vedi "Mandare un invito per email", più sotto).
+
+In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, senza suono, con sotto il testo e il link. È **un messaggio solo**. Il video lo prepara il telefono e non passa da nessun'altra parte.
 
 1. In **Invitati**, toccate **Manda l'invito** sotto il nome del destinatario. Se non c'è ancora, gli manca il link: toccate **Invia**, poi **Crea link**, e **Manda l'invito** compare lì.
 2. Controllate l'**anteprima** e il **Messaggio**. Qui il testo cambia solo per questo invio; quello di tutti si cambia in **Messaggi**. L'app aggiunge da sola il link alla fine, e "Risposte entro il 12 giugno." se avete fissato una scadenza.
@@ -99,9 +107,98 @@ Con **Altro > Invia i link** l'app vi presenta, uno alla volta, tutti quelli che
 
 Il resto della coda è in [Conferme di presenza](conferme-di-presenza.md#creare-e-mandare-il-link).
 
+## Mandare un invito per email
+
+Serve che le email siano accese (vedi [Servizio email](servizio-email.md)), che la data sia scelta e che ci sia il nome di almeno uno sposo. L'invitato deve avere il suo indirizzo: si scrive nella sua scheda, sotto **Altri dati**.
+
+1. In **Invitati**, sotto il nome del destinatario, toccate **Manda per email**. Lo trovate anche nel foglio **Manda l'invito**, e come **Apri l'email** nella scheda della persona. Se il link non c'è ancora, lo crea l'app.
+2. Se nell'invito ci sono più indirizzi, scegliete **A chi**. Ogni indirizzo riceve la sua email. Se due persone hanno lo stesso indirizzo, ne arriva una sola.
+3. Aspettate l'**anteprima**: è l'email esatta che riceverà, con chi la manda, l'oggetto, il testo e l'animazione. Nell'anteprima il pulsante non apre nulla: è normale.
+4. Toccate **Manda per email** e tenete aperta la pagina. Alla fine leggete "Inviata il 14 giugno".
+
+Se in un invito solo Marta ha l'indirizzo, l'email arriva a Marta, con i nomi di tutti.
+
+**Se qualcosa cambia dopo l'anteprima**, l'email non parte. Può succedere se il vostro partner cambia l'oggetto, il testo, il giorno entro cui rispondere, l'indirizzo o l'invito mentre voi guardate. L'app dice che cosa è cambiato, prepara di nuovo l'email e ve la fa rivedere.
+
+### Che cosa riceve l'invitato
+
+L'email porta i vostri nomi come mittente. Dentro ci sono l'invito animato, il vostro testo e, scritti in chiaro, la frase, i nomi, la data, l'ora, il luogo, la scadenza per rispondere (quando ci sono) e il pulsante **Apri l'invito**.
+
+- **L'animazione si muove una volta sola** e poi resta ferma sull'invito. Alcuni programmi di posta mostrano solo la prima immagine, che ha già i nomi. Se le immagini sono bloccate, si legge tutto lo stesso nel testo.
+- **Si risponde dal pulsante, non per email.** L'email lo dice: "Per accettare o rifiutare usa il pulsante: non serve rispondere a questa email." Se qualcuno scrive comunque, la risposta arriva nella casella indicata in [Servizio email](servizio-email.md), ma l'app non la vede: segnate voi la presenza.
+- **Il link è personale.** Chi inoltra l'email inoltra anche il link.
+- Se rimandate l'email dopo aver cambiato data, ora, luogo o nomi, l'oggetto comincia con "Aggiornato: ".
+
+### Se le email sono spente
+
+Al posto dei pulsanti leggete "Le email agli invitati non sono accese. Puoi mandare il link in chat; le accendi in Opzioni." Gli inviti in chat funzionano come sempre. Se invece leggete "Non riesco a leggere le impostazioni delle email. Riprova fra poco.", le email non sono spente: aspettate qualche minuto.
+
+## Mandare le email a tutti
+
+**Prima di farlo, provate con un invitato finto** (vedi "Provare con un invitato finto", più sotto): un'email partita non si ritira.
+
+In **Inviti**, nel **Riepilogo**, toccate **Manda a tutti**. Non parte ancora nulla: si apre **Mandare le email?**, che dice quanti gruppi e quante email sono, e quante ne partono oggi.
+
+- **Vedi chi riceve** mostra nomi e indirizzi. Togliete la spunta a chi non volete includere. **Anteprima email** mostra l'email esatta di quella persona. Lì il pulsante dell'email è solo da vedere: funziona nell'email che arriva.
+- **Chi resta fuori** dice chi non la riceve e perché: lo trovate nella tabella qui sotto.
+- **Manda 58 email** (con il vostro numero) le fa partire, una alla volta. **Non ora** chiude senza mandare nulla.
+
+| Chi resta fuori | Che cosa potete fare |
+|---|---|
+| Senza indirizzo | scrivere l'indirizzo nella scheda di una persona di quell'invito, oppure mandarlo in chat |
+| Indirizzo da correggere | correggerlo: è scritto male, oppure un'email a quell'indirizzo è già stata rifiutata |
+| Testo da completare | un testo di quell'evento usa un dato che manca: aggiungetelo o toglietelo dal testo. Le email dell'altro evento partono lo stesso |
+| Già inviata | niente |
+| Già mandato in chat | se volete, mettete la spunta a **Anche a chi ha già l'invito in chat** |
+| Da rimandare | se volete, mettete la spunta a **Anche a chi è da rimandare** |
+| Sta partendo adesso | aspettare un paio di minuti |
+| Hanno detto No | niente: resta fuori un invito solo se tutte le sue persone hanno detto No |
+| Non sappiamo se è partita | chiedere all'invitato se è arrivata (vedi "Com'è andata un'email") |
+| Il link non funziona più | creare un **Nuovo link** |
+
+**Mentre partono** vedete a che punto siete, per esempio "12 di 58 · Anna". Tenete la pagina aperta e in primo piano: se passate a un'altra app si mette in pausa, e continua quando tornate.
+
+### Fermarsi e riprendere
+
+- **Interrompi** ferma l'invio. L'email che sta già partendo arriva in fondo, le altre no.
+- **Riprendi (46 rimasti)** ricomincia da chi manca. L'app ricontrolla prima che cosa è già partito, quindi non rimanda a chi l'ha già ricevuta.
+- **Se chiudete la pagina** o cade la connessione, non perdete nulla: nel **Riepilogo**, al posto di **Manda a tutti**, trovate **Riprendi**. Vale anche dal telefono del vostro partner. Se era partito un solo invito il pulsante si chiama ancora **Manda a tutti**, ma fa la stessa cosa.
+- Alla fine leggete, per esempio, "Partite 56, non partite 2", con i nomi. **Riprova chi non è partito** ritenta solo con loro. Se nel frattempo avete cambiato i testi, il titolo diventa "Non ho ancora riprovato" e prima vi mostra l'email nuova.
+
+### Quante email al giorno
+
+L'app manda agli invitati al massimo **300 email in 24 ore con Gmail** e **80 con Resend**. È una protezione: troppe email insieme possono finire nello spam o far bloccare la casella. Le 24 ore si contano da ogni email partita, non dalla mezzanotte.
+
+Se gli invitati sono di più, le altre partono nei giorni dopo: l'app dice da che ora, e voi tornate e toccate **Riprendi**. Non ripartono da sole. Il numero si cambia in **Opzioni > Servizio email**, nel campo **Email agli invitati al giorno**; se lo lasciate vuoto valgono 300 e 80.
+
+Può fermarsi anche il servizio di posta, prima del vostro limite. In quel caso l'app non sa da che ora si può riprendere: riprovate più tardi, o il giorno dopo.
+
+### Se cambia qualcosa durante l'invio
+
+- **L'oggetto, il testo o il giorno entro cui rispondere**: l'invio si ferma, dice che cosa è cambiato e vi mostra l'email com'è adesso. A chi manca non è ancora partito niente. Se va bene, **Riprendi** manda le altre con le parole nuove.
+- **Il testo nuovo usa un dato che manca**, per esempio l'ora del party: l'app dice quale. **Riprendi** manda gli inviti dell'altro evento e lascia fuori questi, con il motivo. Quando il dato c'è, riaprite **Manda a tutti**.
+- **L'indirizzo di una persona**: resta fuori solo lei. Guardate l'indirizzo e mandate l'email dalla sua riga.
+- **I dati dell'invito** (nomi, data, ora, luogo, stile): l'app rifà l'animazione e manda quella nuova.
+- **Il servizio email non funziona, le email vengono spente o manca la data**: si ferma tutto, con la spiegazione.
+
+## Com'è andata un'email
+
+Lo stato si legge sulla riga in **Invitati**, nella scheda della persona e in **Inviti mandati**.
+
+| Che cosa leggete | Che cosa vuol dire | Che cosa fare |
+|---|---|---|
+| Inviata il 14 giugno | il servizio di posta l'ha accettata. Se poi torna indietro, l'app non lo sa: con Gmail, di solito, trovate un avviso nella casella da cui è partita | niente, oppure chiedere se è arrivata |
+| Non partita | non è arrivato nulla. Accanto c'è il motivo | aprire **Manda per email** e toccare **Riprova**. Se il motivo è "L'indirizzo non esiste o non riceve email", prima correggete l'indirizzo |
+| Non sappiamo se è partita | la connessione è caduta proprio durante l'invio: può essere arrivata oppure no | chiedere all'invitato. Se è arrivata non serve altro, anche se la scritta resta. Se non c'è, nemmeno nello spam, aprire **Manda per email** e toccare **Manda di nuovo** |
+| Da rimandare · L'indirizzo è cambiato | l'avevate mandata a un altro indirizzo | mandarla di nuovo dalla sua riga |
+
+**Un'email "Non sappiamo se è partita" l'app non la rimanda mai da sola**, nemmeno con **Manda a tutti**: l'invitato potrebbe riceverla due volte. Decidete voi: **Manda di nuovo** chiede conferma con "Potrebbe riceverla due volte. Mandare di nuovo?". Intanto il link apre l'invito, per il caso in cui l'email sia arrivata.
+
+Se un'email non è partita, il link torna com'era prima.
+
 ## Inviti mandati
 
-Ogni invito che mandate lascia una copia, da qualunque parte lo mandiate: **Manda l'invito**, la coda, o Copia link, Condividi e WhatsApp dal foglio del link. In fondo al foglio **Manda l'invito** aprite **Inviti mandati**: c'è una riga per ogni invio, per esempio "14 giugno, 18.40 · Chat · per Anna, Luca e Sofia · da Jolanda". Chi può solo leggere, e chi ha un link che non funziona più, trova il pulsante **Inviti mandati** nell'elenco.
+Ogni invito che mandate lascia una copia, da qualunque parte lo mandiate: **Manda l'invito**, la coda, le email, o Copia link, Condividi e WhatsApp dal foglio del link. Di un'email vedete anche l'indirizzo, l'oggetto e com'è andata. In fondo al foglio **Manda l'invito** aprite **Inviti mandati**: c'è una riga per ogni invio, per esempio "14 giugno, 18.40 · Chat · per Anna, Luca e Sofia · da Jolanda". Chi può solo leggere, e chi ha un link che non funziona più, trova il pulsante **Inviti mandati** nell'elenco.
 
 Toccando una riga vedete **Com'era**: l'invito con i nomi, la data, il luogo, lo stile e i colori di quel giorno, e il testo del messaggio, anche se dopo avete cambiato tutto. Al posto del link c'è scritto "[link]". Se avevate mandato solo il messaggio, c'è solo il testo.
 
@@ -110,13 +207,15 @@ Toccando una riga vedete **Com'era**: l'invito con i nomi, la data, il luogo, lo
 - Un video scaricato non è un invio finché non toccate **L'ho mandato**: fino ad allora non ha una copia.
 - L'archivio tiene fino a 5000 inviti. Se è pieno, il foglio dice che l'invio non è stato segnato e se il link apre l'invito oppure no.
 
-**Se eliminate una persona per sempre.** Con **Elimina definitivamente** il suo nome sparisce anche dalle copie: al suo posto c'è "1 persona eliminata". Se avevate ritoccato a mano il messaggio di quell'invio, sparisce tutto quel testo. Se nella copia non resta nessuno, sparisce la copia.
+**Se eliminate una persona per sempre.** Con **Elimina definitivamente** il suo nome e il suo indirizzo spariscono anche dalle copie: al loro posto c'è "1 persona eliminata". Se avevate ritoccato a mano il messaggio di quell'invio, sparisce tutto quel testo. Se nella copia non resta nessuno, sparisce la copia.
 
-**Attenzione ai nomi scritti a mano.** Se nella **frase dell'invito** o nel **messaggio in chat** salvati in Inviti scrivete voi un nome, per esempio "Ciao Paolo", l'app non può riconoscerlo: resta nelle copie anche dopo "Elimina definitivamente". Resta anche se, ritoccando il messaggio di un invio, nominate qualcuno che non è in quell'invito. Usate i pulsanti che inseriscono i nomi al posto vostro.
+**Le email già partite restano fuori dall'app.** Una copia di ogni email, con nomi, indirizzo e link, resta nella **Posta inviata** della vostra casella Gmail, oppure per circa 30 giorni nell'archivio di Resend. Resta anche dopo "Elimina definitivamente": l'app non può cancellarla. In Gmail potete eliminarla voi. Restano naturalmente anche l'email nella casella dell'invitato e i messaggi nelle chat.
+
+**Attenzione ai nomi scritti a mano.** Se nella **frase dell'invito**, nel **messaggio in chat**, nell'**oggetto** o nel **testo dell'email** salvati in Inviti scrivete voi un nome, per esempio "Ciao Paolo", l'app non può riconoscerlo: resta nelle copie anche dopo "Elimina definitivamente". Resta anche se, ritoccando il messaggio di un invio, nominate qualcuno che non è in quell'invito. Usate i pulsanti che inseriscono i nomi al posto vostro.
 
 ## Da rimandare
 
-**Da rimandare** compare accanto a chi ha ricevuto un **video** che non dice più il vero. Sotto c'è il perché:
+**Da rimandare** compare accanto a chi ha ricevuto un **video** o un'**email** che non dice più il vero. Sotto c'è il perché:
 
 | Che cosa leggete | Che cosa è successo |
 |---|---|
@@ -126,10 +225,11 @@ Toccando una riga vedete **Com'era**: l'invito con i nomi, la data, il luogo, lo
 | Non c'era Leo | avete aggiunto una persona a quell'invito |
 | I nomi sono cambiati | avete corretto, tolto o aggiunto più nomi |
 | Aveva l'invito al party (o al matrimonio) | adesso è invitato all'altro |
+| L'indirizzo è cambiato | avete mandato l'email a un indirizzo che non è più il suo |
 
-**Il link funziona ancora** e mostra già i dati giusti: è il video nella chat a essere vecchio. Toccate **Manda l'invito** e mandatene uno nuovo.
+**Il link funziona ancora** e mostra già i dati giusti: è il video nella chat, o l'email, a essere vecchio. Toccate **Manda l'invito** o **Manda per email** e mandatene uno nuovo.
 
-- **Va via** quando mandate di nuovo l'invito, in qualunque modo: con il video, con il solo messaggio, o con Copia link, Condividi e WhatsApp. Va via anche se rimettete il dato com'era.
+- **Va via** quando mandate di nuovo l'invito, in qualunque modo: con il video, per email, con il solo messaggio, o con Copia link, Condividi e WhatsApp. Va via anche se rimettete il dato com'era.
 - **Non conta** cambiare l'ordine dei nomi, lo stile, i colori, la frase o il messaggio.
 - **Non compare** se l'ultima cosa che avete mandato a quella persona è il solo messaggio o il solo link: il link mostra sempre i dati di oggi. Non compare nemmeno per gli inviti mandati prima che esistesse l'archivio.
 - È diverso da **Il link non funziona più**: in quel caso serve un **Nuovo link**.
@@ -176,15 +276,13 @@ Prima di mandare inviti veri, provate come li vedranno gli altri, con un invitat
 1. In **Invitati > + Aggiungi > Una persona** aggiungete, per esempio, "Prova Anna", con il vostro indirizzo email. **Meglio senza gruppo**: così non si mescola ai nomi di un gruppo vero e quando lo togliete non cambia nulla per gli altri.
 2. Sulla sua riga toccate **Invia** e **Crea link**, poi **Manda l'invito**: controllate l'anteprima, aspettate il video e mandatelo a voi stessi in chat.
 3. Guardate il video e controllate che sotto ci sia il testo. Aprite il link dal telefono, anche dal browser di WhatsApp, e provate **Apri**, **Salta** e le risposte.
-4. Quando avete finito, **eliminatela per sempre**: **Elimina** e poi, da **Altro > Eliminati di recente**, **Elimina definitivamente**. Così sparisce da conteggi e presenze insieme alle sue risposte e al suo link. Finché c'è, conta come gli altri invitati.
-
-## Cosa non c'è ancora
-
-Gli inviti si mandano solo in chat: l'app non li manda ancora per **email**.
+4. Sulla stessa riga toccate **Manda per email**, guardate l'anteprima e mandatela: arriva a voi. Guardate anche nello spam, aprite l'email dal telefono e dal computer, e provate il pulsante **Apri l'invito**. Rifate questa prova se cambiate servizio email.
+5. Quando avete finito, **eliminatela per sempre**: **Elimina** e poi, da **Altro > Eliminati di recente**, **Elimina definitivamente**. Così sparisce da conteggi e presenze insieme alle sue risposte e al suo link. Finché c'è, conta come gli altri invitati.
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-23 | FEAT-2026-026 | Uscita 4: invito per email con anteprima esatta, "Manda a tutti" con chi resta fuori, Interrompi e Riprendi, limite al giorno, esiti e che cosa fare, copie che restano nella posta inviata |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, solo messaggio, telefoni senza video, coda "Con il video", avviso oltre 12 nomi, Inviti mandati e "Com'era", Da rimandare, nomi scritti a mano nelle copie |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |

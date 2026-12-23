@@ -1,6 +1,7 @@
 import type { InviteContent } from "@/domain/invites";
 import type { FontFamilies } from "../scene/text";
 import { abortable, videoFormat } from "./encoder";
+import type { makeGif } from "./gif";
 import type { makeVideo } from "./video";
 
 /**
@@ -115,11 +116,36 @@ const lazyMake: typeof makeVideo = async (content, options) => {
   return makeVideo(content, options);
 };
 
-/** The reason of a `VideoError`, read without loading its file. */
+/** The reason of a `VideoError` or `GifError`, read without loading its file. */
 const reasonOf = (error: unknown): unknown =>
-  error instanceof Error && error.name === "VideoError" && "reason" in error
+  error instanceof Error && ["VideoError", "GifError"].includes(error.name) && "reason" in error
     ? error.reason
     : undefined;
+
+const lazyGif: typeof makeGif = async (content, options) => {
+  const { makeGif } = await abortable(import("./gif"), options.signal);
+  return makeGif(content, options);
+};
+
+/**
+ * The same runner for the GIFs of the emails, with the same states and limits. A GIF needs no encoder of the browser:
+ * "unsupported" here means no WebGL.
+ */
+export function createGifRunner({
+  fonts,
+  make = lazyGif,
+}: {
+  fonts: FontFamilies;
+  /** Tests only. */
+  make?: typeof makeGif;
+}): VideoRunner {
+  return createVideoRunner({
+    fonts,
+    make: (content, { fonts, signal, onProgress, hold }) =>
+      make(content, { fonts, signal, onProgress, hold }),
+    format: async () => ({ codec: "gif" }),
+  });
+}
 
 export function createVideoRunner({
   fonts,

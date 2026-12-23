@@ -36,6 +36,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import type { DrawnPart, PreparedInvite } from "@/features/invites/couple/send-invite";
 import { DEFAULT_SETTINGS, NO_TEXTS } from "@/features/invites/data";
+import { SHARE_OPEN_MS } from "@/features/invites/files/share";
 import { MARK_UNSURE, type InviteSendSource } from "./invite-send";
 import { LinkSheet } from "./LinkSheet";
 
@@ -185,6 +186,74 @@ describe("the sheet of a link, with the archive", () => {
     expect(click.defaultPrevented).toBe(true);
     expect(actions.markSentAction).toHaveBeenCalledTimes(1);
     await act(async () => answer(ok({ sentId: SENT, sentAt: AT })));
+  });
+
+  it("QA5-1: right after Annulla the three wait, in sight, until the server has answered; then they send", async () => {
+    let answer!: (value: unknown) => void;
+    actions.lastSentAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    setShare(() => Promise.resolve());
+    sheet();
+    await tap("Copia link");
+    await screen.findByText(/Link copiato/);
+    await tap("Annulla");
+    await waitFor(() => expect(screen.queryByText(/Condiviso il/)).toBeNull());
+    const three = [
+      screen.getByRole("button", { name: "Copia link" }),
+      screen.getByRole("button", { name: "Condividi" }),
+      screen.getByRole("link", { name: "WhatsApp" }),
+    ];
+    for (const one of three) {
+      expect(one.getAttribute("aria-disabled")).toBe("true");
+      const why = document.getElementById(one.getAttribute("aria-describedby")!);
+      expect(why?.textContent).toBe("Un attimo…");
+    }
+    await userEvent.click(three[0]!);
+    await userEvent.click(three[1]!);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+    expect(navigator.share).not.toHaveBeenCalled();
+    await act(async () => answer(ok({ last: null, opens: false })));
+    expect(screen.queryByText("Un attimo…")).toBeNull();
+    for (const one of three) expect(one.getAttribute("aria-disabled")).toBeNull();
+    await userEvent.click(three[0]!);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("Link copiato · Condiviso il 14 giugno")).toBeTruthy();
+  });
+
+  it("Condividi that never answers, with the page never hidden: let go after a while, with its Annulla", async () => {
+    let end!: () => void;
+    setShare(() => new Promise((resolve) => (end = resolve)));
+    sheet();
+    const share = await screen.findByRole("button", { name: "Condividi" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      act(() => share.click());
+      expect(share.getAttribute("aria-disabled")).toBe("true");
+      await act(async () => vi.advanceTimersByTimeAsync(SHARE_OPEN_MS));
+      expect(await screen.findByText("Link condiviso · Condiviso il 14 giugno")).toBeTruthy();
+      expect(share.getAttribute("aria-disabled")).toBeNull();
+      expect(actions.unmarkSentAction).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      await act(async () => end());
+    }
+  });
+
+  it("Riprova after a link that could not be read shows that it is reading", async () => {
+    actions.prepareInviteAction.mockRejectedValueOnce(new Error("offline"));
+    sheet();
+    await screen.findByRole("button", { name: "Riprova" });
+    actions.prepareInviteAction.mockReturnValue(new Promise(() => {}));
+    await tap("Riprova");
+    expect(screen.getByRole("status", { name: "Carico il link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Riprova" })).toBeNull();
+  });
+
+  it("Revoca shows that it waits", async () => {
+    rsvp.revokeLinkAction.mockReturnValue(new Promise(() => {}));
+    sheet();
+    await tap("Revoca link");
+    await tap("Revoca");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Un attimo…" }).disabled).toBe(true);
   });
 
   it("WhatsApp: the message as a template, without names", async () => {
