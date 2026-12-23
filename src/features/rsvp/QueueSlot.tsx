@@ -361,7 +361,10 @@ export function QueueSlot({
     strip || (!active && problem) ? (
       <div className="flex flex-col gap-2">
         {strip ? (
-          <div className="bg-muted flex items-center justify-between gap-2 rounded-md p-2 pl-3">
+          <div
+            data-just-sent
+            className="bg-muted flex items-center justify-between gap-2 rounded-md p-2 pl-3"
+          >
             <div className="min-w-0">
               <p className="text-base">{`Appena segnato: ${name}`}</p>
               {alreadyCopied ? <p className="text-sm">{COPY.pasteAfter}</p> : null}

@@ -677,6 +677,16 @@ describe("undo and answers that come late", () => {
     expect(copied).toEqual([textFor("Anna"), textFor("Luca")]);
   });
 
+  it("QA4-1: Annulla of the one just sent answers at once, also in the moment when the others wait", async () => {
+    await open();
+    await sendCurrent();
+    await screen.findByRole("heading", { name: "Luca" });
+    act(() => button("Annulla l'invio di Anna").click());
+    await settle();
+    expect(actions.unmarkSentAction).toHaveBeenCalledTimes(1);
+    expect(shares).toHaveLength(1); // and nothing left for Luca
+  });
+
   it("REV3-13: who keeps tapping is let through after a moment", async () => {
     await open();
     await sendCurrent();

@@ -114,6 +114,8 @@ export function QueueInvites({
   /** Before any button hears of it: a tap for the one of before sends, copies and skips nothing. */
   function guard(event: MouseEvent) {
     if (!on) return;
+    // "Appena segnato" and its Annulla are about the one of before, and are not where a double tap falls (QA4-1)
+    if (event.target instanceof Element && event.target.closest("[data-just-sent]")) return;
     const at = event.timeStamp;
     const before = lastTap.current;
     const since = at - shown.current.at;
