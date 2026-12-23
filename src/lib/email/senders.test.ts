@@ -1,8 +1,6 @@
 import { createServer, type AddressInfo, type Server } from "node:net";
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emailEnabled, getEmailSender, NullSender } from "./index";
-import { readEmailConfig } from "@/lib/app-config";
 import { GMAIL_SERVER, GmailSender } from "./gmail";
 import { ResendSender } from "./resend";
 import { SmtpSender, type MailTransport } from "./smtp";
@@ -15,45 +13,6 @@ const message = {
   headers: { "List-Unsubscribe": "<https://a.example.test/u>\r\nX: y" },
   idempotencyKey: "batch-1",
 };
-
-describe("emailEnabled", () => {
-  const cases: [string, Record<string, string>, boolean][] = [
-    ["absent", {}, false],
-    ["none", { EMAIL_TRANSPORT: "none" }, false],
-    ["resend without key", { EMAIL_TRANSPORT: "resend", EMAIL_FROM: "a <n@example.test>" }, false],
-    ["resend without from", { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "k" }, false],
-    [
-      "resend complete",
-      { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "k", EMAIL_FROM: "a <n@example.test>" },
-      true,
-    ],
-    ["smtp", { EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1" }, true],
-    ["smtp without host", { EMAIL_TRANSPORT: "smtp" }, false],
-  ];
-  it.each(cases)("%s", (_name, env, expected) => {
-    expect(emailEnabled(env)).toBe(expected);
-  });
-
-  it("returns a NullSender that sends nothing when off", async () => {
-    const sender = getEmailSender({});
-    expect(sender).toBeInstanceOf(NullSender);
-    expect(await sender.send({ to: "a@example.test", subject: "s", html: "h", text: "t" })).toEqual(
-      { ok: false, error: "email_disabled", retryable: false },
-    );
-  });
-  it("picks the transport from the env", () => {
-    expect(getEmailSender({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1" }).transport).toBe(
-      "smtp",
-    );
-    expect(
-      getEmailSender({
-        EMAIL_TRANSPORT: "resend",
-        RESEND_API_KEY: "k",
-        EMAIL_FROM: "n@example.test",
-      }).transport,
-    ).toBe("resend");
-  });
-});
 
 describe("SmtpSender", () => {
   it("sends through the transport with clean subject and headers", async () => {
@@ -72,7 +31,7 @@ describe("SmtpSender", () => {
   });
 });
 
-describe("SmtpSender recipient and production guard", () => {
+describe("SmtpSender recipient", () => {
   it("rejects a multi-recipient `to`", async () => {
     const sendMail = vi.fn();
     const result = await new SmtpSender({ sendMail }, "n@example.test").send({
@@ -81,12 +40,6 @@ describe("SmtpSender recipient and production guard", () => {
     });
     expect(result).toEqual({ ok: false, error: "invalid_recipient", retryable: false });
     expect(sendMail).not.toHaveBeenCalled();
-  });
-  it("smtp is refused on Vercel Production", () => {
-    const env = { EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1", VERCEL_ENV: "production" };
-    expect(emailEnabled(env)).toBe(false);
-    expect(getEmailSender(env)).toBeInstanceOf(NullSender);
-    expect(emailEnabled({ ...env, VERCEL_ENV: "preview" })).toBe(true);
   });
 });
 
@@ -171,37 +124,6 @@ describe("ResendSender", () => {
 // Gmail refuses names shorter than 6 characters: this mailbox cannot exist.
 const BOX = ["finti", "gmail.com"].join("@");
 
-describe("gmail configuration", () => {
-  const PASSWORD = "abcdefghijklmnop";
-  const env = { EMAIL_TRANSPORT: "gmail", GMAIL_USER: BOX, GMAIL_APP_PASSWORD: PASSWORD };
-
-  it("works in production, with the spaces Google shows and a chosen name", () => {
-    const config = readEmailConfig({
-      ...env, GMAIL_USER: ` ${BOX.toUpperCase()} `, GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop", EMAIL_FROM_NAME: "Tito e Jolanda",
-    }); // prettier-ignore
-    expect(config).toEqual({
-      transport: "gmail", enabled: true, user: BOX, appPassword: PASSWORD,
-      from: `"Tito e Jolanda" <${BOX}>`,
-    }); // prettier-ignore
-    expect(emailEnabled({ ...env, VERCEL_ENV: "production" })).toBe(true);
-    expect(getEmailSender(env).transport).toBe("gmail");
-  });
-
-  it("the name cannot add a header or another address", () => {
-    const config = readEmailConfig({ ...env, EMAIL_FROM_NAME: 'x" <other>\r\nBcc: y' });
-    expect(config).toMatchObject({ from: `"x otherBcc: y" <${BOX}>` });
-  });
-
-  it.each([
-    ["no mailbox", { GMAIL_USER: "" }, "GMAIL_USER missing"],
-    ["another provider", { GMAIL_USER: "a@example.test" }, "GMAIL_USER must be a gmail.com address"],
-    ["no password", { GMAIL_APP_PASSWORD: "" }, "GMAIL_APP_PASSWORD missing"],
-    ["the account's own password", { GMAIL_APP_PASSWORD: "La-mia-password1" }, "GMAIL_APP_PASSWORD is not an app password"],
-  ])("%s: emails stay off, with a reason and no value", (_label, change, reason) => {
-    expect(readEmailConfig({ ...env, ...change })).toEqual({ transport: "none", enabled: false, reason });
-  });
-});
-
 describe("GmailSender", () => {
   const send = (sendMail: ReturnType<typeof vi.fn>, to = message.to) =>
     new GmailSender({ sendMail: sendMail as unknown as MailTransport["sendMail"] }, `"App" <${BOX}>`).send({ ...message, to });
@@ -225,7 +147,9 @@ describe("GmailSender", () => {
 
   it.each([
     ["wrong app password", { code: "EAUTH", responseCode: 535 }, "gmail_auth_failed", false],
-    ["Google asks to wait", { code: "EAUTH", responseCode: 454 }, "gmail_auth_failed", true],
+    ["refused with 534", { code: "EAUTH", responseCode: 534 }, "gmail_auth_failed", false],
+    ["Google asks to wait (never a refused password)", { code: "EAUTH", responseCode: 454 }, "gmail_smtp_454", true],
+    ["auth error with no SMTP code", { code: "EAUTH" }, "gmail_auth_unclear", true],
     ["temporary refusal", { code: "EENVELOPE", responseCode: 421 }, "gmail_smtp_421", true],
     ["daily limit or refusal", { code: "EMESSAGE", responseCode: 550 }, "gmail_smtp_550", false],
   ])("%s", async (_label, fields, error, retryable) => {

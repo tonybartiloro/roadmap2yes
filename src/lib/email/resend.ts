@@ -18,6 +18,7 @@ export class ResendSender implements EmailSender {
     private readonly apiKey: string,
     private readonly from: string,
     private readonly doFetch: FetchLike = fetch,
+    private readonly replyTo?: string,
   ) {}
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
@@ -37,6 +38,7 @@ export class ResendSender implements EmailSender {
       html: message.html,
       text: message.text,
       headers: cleanHeaders(message.headers),
+      ...(this.replyTo ? { reply_to: singleLine(this.replyTo) } : {}),
     };
 
     let response: Response;

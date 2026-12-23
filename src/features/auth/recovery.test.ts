@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPROVED_THEME_IDS } from "@/themes/approved";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/email", () => ({ getEmailSender: vi.fn() }));
+const createAdminClient = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient }));
+const loadEmailService = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/email", () => ({ loadEmailService }));
 
 const { sendRecovery, RECOVERY_TIMEOUT_MS } = await import("./recovery");
 const { recoveryEmailKey, recoveryIpKey } = await import("./limiter-keys");
@@ -279,9 +281,34 @@ describe("sendRecovery: nothing is sent", () => {
   });
 
   it("the default dependencies failing to build do not throw", async () => {
+    loadEmailService.mockRejectedValue(new Error(`boom ${EMAIL}`));
     await expect(sendRecovery({ email: EMAIL, ip: IP })).resolves.toBeUndefined();
     expect(logged).toEqual(["[recovery] unexpected"]);
+    noSecrets();
   });
+
+  it("with the sender passed by the action, the service is not read again", async () => {
+    loadEmailService.mockClear();
+    createAdminClient.mockImplementation(() => {
+      throw new Error("stop here");
+    });
+    await sendRecovery({ email: EMAIL, ip: IP, sender: { transport: "smtp", send: vi.fn() } });
+    expect(loadEmailService).not.toHaveBeenCalled();
+    expect(createAdminClient).toHaveBeenCalledTimes(1);
+    createAdminClient.mockReset();
+  });
+
+  it.each(["unknown", "off"] as const)(
+    "service %s: nothing is taken from the limits, nothing is sent, one code in the log",
+    async (state) => {
+      loadEmailService.mockResolvedValue({ state, sender: { send: vi.fn() } });
+      createAdminClient.mockClear();
+      await expect(sendRecovery({ email: EMAIL, ip: IP })).resolves.toBeUndefined();
+      expect(createAdminClient).not.toHaveBeenCalled();
+      expect(logged).toEqual([`[recovery] service:${state}`]);
+      noSecrets();
+    },
+  );
 });
 
 describe("sendRecovery: 20 s overall limit", () => {

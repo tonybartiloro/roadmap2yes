@@ -23,6 +23,7 @@ Convenzioni per chi scrive qui:
 | [Home e Novità](home-e-novita.md) | Cosa fare adesso e cosa è cambiato |
 | [Opzioni](opzioni.md) | Guida, profili, impostazioni, aspetto, promemoria, Esci |
 | [Promemoria email](promemoria-email.md) | Email accese e spente |
+| [Servizio email](servizio-email.md) | Da dove partono le email: guide per Gmail e per Resend, cambiare, spegnere |
 | [Temi e aspetto](temi-e-aspetto.md) | I 12 temi e il chiaro/scuro |
 | [Servizio in pausa](servizio-in-pausa.md) | Cosa vedi se il servizio non risponde |
 
@@ -37,4 +38,5 @@ Convenzioni per chi scrive qui:
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
 | 2026-12-08 | FEAT-2026-009 | Nuova pagina [Lista nozze](lista-nozze.md) (R-05) |
 | 2026-12-09 | FEAT-2026-010 | Nuova pagina [Sala e posti](sala-e-posti.md) (R-06); [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md), [Scelte](scelte.md), [Opzioni](opzioni.md) ed Esportazione per sposi, posti e stima |
+| 2026-12-22 | FEAT-2026-026 | Nuova pagina [Servizio email](servizio-email.md) |
 | 2026-12-20 | FEAT-2026-018 | Pagina Esportazione tolta (R-18): niente più download dei dati dall'app; la Guida non promette copie di sicurezza |

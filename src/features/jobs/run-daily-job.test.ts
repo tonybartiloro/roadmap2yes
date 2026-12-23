@@ -264,6 +264,51 @@ describe("runDailyJob: emails off (AC44, AC59)", () => {
   });
 });
 
+describe("runDailyJob: the service is unknown (ADR-0010)", () => {
+  it("at the start: syncs, claims and sends nothing, and the run counts as failed", async () => {
+    const db = new FakeDb([recipient("A")], { tasks: dueSoon });
+    const sender = new FakeSender();
+    const summary = await run(db, sender, at(WED), { emailEnabled: false, emailUnknown: true });
+    expect(db.synced).toBe(1);
+    expect(db.claimCalls).toHaveLength(0);
+    expect(sender.attempts).toHaveLength(0);
+    expect(db.heartbeats[0]).toMatchObject({ ok: false, email_enabled: false });
+    expect(summary).toMatchObject({ ok: false, errors: 1 });
+  });
+
+  it("midway: stops before the next wedding, keeps what was done, loses nothing", async () => {
+    const db = new FakeDb([recipient("A"), recipient("B", { weddingId: "wedding-2" })], {
+      tasks: dueSoon,
+    });
+    const sender = new FakeSender();
+    const states: Array<"on" | "unknown"> = ["on", "unknown"];
+    const checkService = vi.fn(async () => states.shift() ?? "unknown");
+    const summary = await run(db, sender, at(THU), { checkService });
+    expect(checkService).toHaveBeenCalledTimes(2);
+    expect(sender.sent).toHaveLength(1); // the first wedding went out
+    expect(db.rows.filter((r) => r.status === "claimed")).toHaveLength(0); // nothing left hanging
+    expect(db.rows).toHaveLength(1); // the second wedding was never claimed
+    expect(summary).toMatchObject({ ok: false, errors: 1 });
+    // The next run, with the service back, sends the second wedding and repeats nothing.
+    const again = await run(db, sender, at(THU), { checkService: async () => "on" as const });
+    expect(sender.sent).toHaveLength(2);
+    expect(again.ok).toBe(true);
+  });
+
+  it("a check that fails counts as unknown; a service switched off midway stops without an error", async () => {
+    const db = new FakeDb([recipient("A")], { tasks: dueSoon });
+    const failing = await run(db, new FakeSender(), at(THU), {
+      checkService: async () => {
+        throw new Error("down");
+      },
+    });
+    expect(failing).toMatchObject({ ok: false, errors: 1 });
+    const off = await run(db, new FakeSender(), at(THU), { checkService: async () => "off" as const });
+    expect(off).toMatchObject({ ok: true, errors: 0 });
+    expect(db.claimCalls).toHaveLength(0);
+  });
+});
+
 describe("runDailyJob: reminders (AC50)", () => {
   it("sends ONE grouped email per user per day with unsubscribe headers", async () => {
     const db = new FakeDb([recipient("A"), recipient("B")], { tasks: dueSoon });

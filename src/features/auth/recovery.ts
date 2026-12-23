@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { displayName } from "@/lib/display-name";
 import { readSiteUrl, readSupabaseSecretKey } from "@/lib/app-config";
-import { getEmailSender, type EmailSender } from "@/lib/email";
+import { loadEmailService, type EmailSender } from "@/lib/email";
 import { renderRecoveryEmail } from "@/lib/email/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
@@ -30,11 +30,27 @@ export type RecoveryDeps = {
 
 export const RECOVERY_TIMEOUT_MS = 20_000;
 
-function defaultDeps(): RecoveryDeps {
+/**
+ * The service is read first, before the limiter is touched: if it is not `on` (off, or unknown because
+ * the database is slow or down) nothing is taken from the limits and nothing is sent, only a code in
+ * the log. No address and no secret.
+ */
+async function defaultDeps(gate: Gate, given?: EmailSender): Promise<RecoveryDeps | null> {
+  // The action already read the service and passes its sender: no second read (a slow one would drop
+  // the send in silence after the person saw "sent").
+  let sender = given;
+  if (!sender) {
+    const service = await loadEmailService();
+    if (service.state !== "on") {
+      logCode(gate, `service:${service.state}`);
+      return null;
+    }
+    sender = service.sender;
+  }
   return {
     client: createAdminClient() as unknown as RecoveryClient,
     secret: readSupabaseSecretKey(),
-    sender: getEmailSender(),
+    sender,
     siteUrl: readSiteUrl(),
     timeoutMs: RECOVERY_TIMEOUT_MS,
   };
@@ -125,13 +141,14 @@ async function run(input: { email: string; ip: string | null }, deps: RecoveryDe
 /** Never throws; gives up after `deps.timeoutMs`: no new step starts and nothing more is logged
  * (a send already started is not cancelled and may still finish; its failure is silent). */
 export async function sendRecovery(
-  input: { email: string; ip: string | null },
+  input: { email: string; ip: string | null; sender?: EmailSender },
   deps?: RecoveryDeps,
 ): Promise<void> {
   const gate: Gate = { over: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const resolved = deps ?? defaultDeps();
+    const resolved = deps ?? (await defaultDeps(gate, input.sender));
+    if (!resolved) return;
     const limit = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
         logCode(gate, "timeout");

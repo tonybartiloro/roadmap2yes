@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { readSiteUrl } from "@/lib/app-config";
-import { emailEnabled, getEmailSender } from "@/lib/email";
+import { loadEmailService } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveThemeId } from "@/themes/server";
 import { formFields } from "@/features/auth/schemas";
@@ -40,10 +40,12 @@ import { generateInviteToken } from "./token";
  */
 
 async function deps(): Promise<InviteDeps> {
-  const emailOn = emailEnabled();
+  const service = await loadEmailService();
+  const emailOn = service.state === "on";
   return {
     emailOn,
-    sender: getEmailSender(),
+    emailUnknown: service.state === "unknown",
+    sender: service.sender,
     siteUrl: readSiteUrl(),
     // Only needed to render an email: skip the lookup while emails are off (production today).
     themeId: emailOn ? await getActiveThemeId() : undefined,

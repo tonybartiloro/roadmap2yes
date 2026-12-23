@@ -3,7 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PublicShell } from "@/components/PublicShell";
 import { Button } from "@/components/ui/button";
-import { emailEnabled } from "@/lib/email";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { RECOVERY_LINK_INVALID } from "@/features/auth/messages";
 import { RecoveryConfirmForm } from "@/features/auth/RecoveryConfirmForm";
 
@@ -26,7 +27,8 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Sear
   await connection();
   const params = await searchParams;
   const tokenHash = first(params.token_hash);
-  const valid = emailEnabled() && first(params.type) === "recovery" && !!tokenHash;
+  // `unknown` keeps the form (the token is only consumed by the action, which then asks to try again).
+  const valid = emailNotOff(await loadEmailState()) && first(params.type) === "recovery" && !!tokenHash;
 
   return (
     <PublicShell>

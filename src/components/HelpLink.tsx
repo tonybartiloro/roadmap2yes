@@ -17,6 +17,7 @@ export const HELP_PAGES = {
   "/invitati?vista=sala": "sala-e-posti",
   "/regali": "lista-nozze",
   "/altro": "opzioni",
+  "/altro/servizio-email": "servizio-email",
 } as const;
 
 export type HelpRoute = keyof typeof HELP_PAGES;

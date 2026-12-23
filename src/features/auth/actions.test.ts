@@ -26,6 +26,7 @@ const auth = {
   signOut: vi.fn(),
   signInWithPassword: vi.fn(),
   refreshSession: vi.fn(),
+  verifyOtp: vi.fn(),
 };
 const db = { auth, rpc: vi.fn(), from: vi.fn() };
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
@@ -40,9 +41,11 @@ const changeOwnCode = vi.fn();
 const changeOwnEmail = vi.fn();
 vi.mock("@/features/accounts/admin-ops", () => ({ changeOwnCode, changeOwnEmail }));
 vi.mock("./bootstrap", () => ({ ensureBootstrapUser: vi.fn(), isBootstrapEmail: () => false }));
-const emailEnabled = vi.fn(() => false);
+const emailState = vi.fn((): "on" | "off" | "unknown" => "off");
 const send = vi.fn(async () => ({ ok: true }));
-vi.mock("@/lib/email", () => ({ emailEnabled, getEmailSender: () => ({ send }) }));
+vi.mock("@/lib/email", () => ({
+  loadEmailService: async () => ({ state: emailState(), sender: { send } }),
+}));
 const getActiveThemeId = vi.fn(async () => "giardino");
 vi.mock("@/themes/server", () => ({ getActiveThemeId }));
 
@@ -57,8 +60,13 @@ const sendRecovery = vi.fn(async (input: { email: string; ip: string | null }) =
 });
 vi.mock("./recovery", () => ({ sendRecovery }));
 
-const { signOutAction, changeCodeAction, changeEmailAction, requestRecoveryAction } =
-  await import("./actions");
+const {
+  signOutAction,
+  changeCodeAction,
+  changeEmailAction,
+  requestRecoveryAction,
+  confirmRecoveryAction,
+} = await import("./actions");
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -71,7 +79,7 @@ beforeEach(() => {
   deleted.length = 0;
   afterCallbacks.length = 0;
   vi.clearAllMocks();
-  emailEnabled.mockReturnValue(false);
+  emailState.mockReturnValue("off");
   after.mockImplementation((callback) => {
     afterCallbacks.push(callback);
   });
@@ -110,7 +118,7 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
   const ask = (email: string) => requestRecoveryAction(IDLE, form({ email }));
 
   it("registers the work once, does not run it, and answers the approved text", async () => {
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     let order = "";
     after.mockImplementation((callback) => {
       order += "registered;";
@@ -124,11 +132,16 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
     expect(state).toEqual({ status: "success", message: APPROVED });
 
     await afterCallbacks[0]!();
-    expect(sendRecovery).toHaveBeenCalledWith({ email: "someone@example.test", ip: "203.0.113.7" });
+    // The sender read by the action goes along: `sendRecovery` does not read the service again.
+    expect(sendRecovery).toHaveBeenCalledWith({
+      email: "someone@example.test",
+      ip: "203.0.113.7",
+      sender: { send },
+    });
   });
 
   it("answers the same for existing, unknown, error and limit: the outcome is invisible to it", async () => {
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     const answers = [];
     for (const outcome of ["resolves", "rejects", "throws"] as const) {
       sendRecovery.mockImplementationOnce(async () => {
@@ -143,14 +156,14 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
   });
 
   it("a malformed address answers the same and registers nothing", async () => {
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     const state = await ask("not an address");
     expect(state).toEqual({ status: "success", message: APPROVED });
     expect(after).not.toHaveBeenCalled();
   });
 
   it("answers even when the stored work never finishes", async () => {
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     sendRecovery.mockImplementation(() => new Promise<undefined>(() => undefined));
     const state = await ask("x@example.test");
     void afterCallbacks[0]!(); // started and left hanging, like a send that never ends
@@ -158,7 +171,7 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
   });
 
   it("answers even when `after` is unavailable", async () => {
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     after.mockImplementationOnce(() => {
       throw new Error("outside a request");
     });
@@ -166,10 +179,31 @@ describe("requestRecoveryAction (AC13, ADR-0009, D-1)", () => {
   });
 
   it("with emails off: the old failure, `after` not registered", async () => {
-    emailEnabled.mockReturnValue(false);
+    emailState.mockReturnValue("off");
     const state = await ask("x@example.test");
     expect(state).toMatchObject({ status: "error" });
     expect(after).not.toHaveBeenCalled();
+  });
+
+  it("with the service unknown: asks to try again (never 'off'), registers nothing", async () => {
+    emailState.mockReturnValue("unknown");
+    const state = await ask("x@example.test");
+    expect(state).toEqual({
+      status: "error",
+      message: "Adesso non riesco a collegarmi. Riprova tra poco.",
+    });
+    expect(after).not.toHaveBeenCalled();
+    expect(sendRecovery).not.toHaveBeenCalled();
+  });
+
+  it("confirming with the service unknown asks to try again and spends no token", async () => {
+    emailState.mockReturnValue("unknown");
+    const state = await confirmRecoveryAction(IDLE, form({ tokenHash: "t".repeat(20), newCode: "x" }));
+    expect(state).toEqual({
+      status: "error",
+      message: "Adesso non riesco a collegarmi. Riprova tra poco.",
+    });
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
   });
 });
 
@@ -274,7 +308,7 @@ describe("changeEmailAction (AC58): twice, plus the current code", () => {
 
   it("the notice to the old address carries the logo of the wedding's theme", async () => {
     const theme = APPROVED_THEME_IDS.find((t) => t !== "giardino")!;
-    emailEnabled.mockReturnValue(true);
+    emailState.mockReturnValue("on");
     getActiveThemeId.mockResolvedValue(theme);
     verifyCurrentCode.mockResolvedValue({ status: "ok" });
     changeOwnEmail.mockResolvedValue({
@@ -289,6 +323,6 @@ describe("changeEmailAction (AC58): twice, plus the current code", () => {
     expect(send).toHaveBeenCalledTimes(1);
     const html = (send.mock.calls[0] as unknown as [{ html: string }])[0].html;
     expect(html).toContain(`/brand/email/logo-${theme}.png`);
-    emailEnabled.mockReturnValue(false);
+    emailState.mockReturnValue("off");
   });
 });

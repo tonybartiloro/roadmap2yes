@@ -9,6 +9,7 @@ import {
   Mail,
   MailPlus,
   Palette,
+  Send,
   SlidersHorizontal,
   UserCog,
   type LucideIcon,
@@ -17,6 +18,7 @@ import { HelpLink } from "@/components/HelpLink";
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
 import { SignOutButton } from "@/features/auth/SignOutButton";
 import { LIST_COPY } from "@/features/email-texts/copy";
+import { COPY } from "@/features/email-service/copy";
 
 export const metadata: Metadata = { title: OPTIONS_SECTION_LABEL };
 
@@ -67,6 +69,12 @@ const LINKS: ReadonlyArray<{
     label: LIST_COPY.menuTitle,
     description: LIST_COPY.menuDescription,
     icon: Mail,
+  },
+  {
+    href: "/altro/servizio-email",
+    label: COPY.title,
+    description: COPY.menuDescription,
+    icon: Send,
   },
   {
     href: "/altro/info",

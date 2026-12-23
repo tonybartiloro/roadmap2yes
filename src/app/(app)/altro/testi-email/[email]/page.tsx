@@ -13,7 +13,8 @@ import {
   entryOfSlug,
 } from "@/features/email-texts/copy";
 import { loadEmailTexts, type Db } from "@/features/email-texts/data";
-import { readEmailConfig } from "@/lib/app-config";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Testi delle email" };
@@ -44,7 +45,7 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
     );
   }
 
-  const emailEnabled = readEmailConfig().enabled;
+  const emailEnabled = emailNotOff(await loadEmailState());
   const item = snapshot.items.find((candidate) => candidate.kind === entry.kind);
 
   return (

@@ -18,6 +18,7 @@ select is(
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_other_cost_with_operators(jsonb,text[])',
     'create_wedding()', 'dismiss_welcome()',
+    'email_service_activate(text,text)', 'email_service_clear(text,integer)',
     'gift_reservation_remove(uuid)', 'gift_reservation_restore(uuid,uuid,uuid)', 'gift_reservations_list()',
     'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
@@ -52,7 +53,7 @@ select is(
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('service_role', p.oid, 'execute')
      and not has_function_privilege('authenticated', p.oid, 'execute')),
-  array['auth_user_id_by_email', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
+  array['auth_user_id_by_email', 'email_service_read', 'email_service_report', 'email_service_save', 'email_service_test_take', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
     'job_mark_notification_sent', 'job_quota_status', 'job_recipients', 'job_sent_item_keys',
     'job_unsubscribe', 'login_gate', 'login_record', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
     'sync_timeline']::text[],

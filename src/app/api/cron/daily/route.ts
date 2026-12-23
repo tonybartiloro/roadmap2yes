@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readEmailCaps, readJobSecrets } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
-import { getEmailSender } from "@/lib/email";
+import { EMAIL_JOB_TIMEOUT_MS, loadEmailService, loadEmailServiceWith } from "@/lib/email";
 import { createAdminJobDb, runDailyJob } from "@/features/jobs";
 import { isAuthorizedCron } from "@/features/jobs/cron-auth";
 
@@ -28,11 +28,20 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const now = await getNow();
+    // Nobody waits for this answer: a long limit and one more try before calling the state `unknown`
+    // (the first read of the run hits a cold database).
+    const service = await loadEmailService({ limitMs: EMAIL_JOB_TIMEOUT_MS, retries: 1 });
     const summary = await runDailyJob({
       clock: { now: () => now },
-      sender: getEmailSender(),
+      sender: service.sender,
+      emailEnabled: service.state === "on",
+      emailUnknown: service.state === "unknown",
+      // A fresh read before each wedding: a service that turns unknown midway stops the run cleanly.
+      checkService: async () =>
+        (await loadEmailServiceWith({ limitMs: EMAIL_JOB_TIMEOUT_MS, retries: 1 })).state,
       db: createAdminJobDb(),
-      caps: readEmailCaps(),
+      // Reminders and digests only: the guest invitations have their own daily cap.
+      caps: { daily: service.jobDailyCap, monthly: readEmailCaps().monthly },
     });
     return NextResponse.json(summary, { status: summary.ok ? 200 : 500, headers: NO_STORE });
   } catch {

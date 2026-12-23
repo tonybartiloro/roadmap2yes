@@ -3,7 +3,6 @@ import {
   normalizeEmail,
   readBootstrapConfig,
   readEmailCaps,
-  readEmailConfig,
   readLoginLimits,
   readRsvpLinkSecret,
   FAKE_RSVP_LINK_SECRET,
@@ -11,73 +10,6 @@ import {
   readSupabasePublicConfig,
   readSupabaseSecretKey,
 } from "./app-config";
-
-describe("readEmailConfig (inputs of emailEnabled)", () => {
-  it.each([
-    ["absent", {}],
-    ["empty", { EMAIL_TRANSPORT: "  " }],
-    ["none", { EMAIL_TRANSPORT: "none" }],
-    ["NONE (case)", { EMAIL_TRANSPORT: "NONE" }],
-  ])("%s means no email", (_n, env) => {
-    expect(readEmailConfig(env)).toEqual({ transport: "none", enabled: false });
-  });
-
-  it("resend without key is disabled, with a reason that names variables only", () => {
-    const config = readEmailConfig({ EMAIL_TRANSPORT: "resend", EMAIL_FROM: "a@example.test" });
-    expect(config).toMatchObject({
-      transport: "none",
-      enabled: false,
-      reason: "RESEND_API_KEY missing",
-    });
-  });
-
-  it("resend without EMAIL_FROM is disabled", () => {
-    expect(readEmailConfig({ EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "re_fake" })).toMatchObject(
-      { enabled: false, reason: "EMAIL_FROM missing" },
-    );
-  });
-
-  it("resend complete is enabled", () => {
-    expect(
-      readEmailConfig({
-        EMAIL_TRANSPORT: "resend",
-        RESEND_API_KEY: "re_fake",
-        EMAIL_FROM: "x@example.test",
-      }),
-    ).toEqual({ transport: "resend", enabled: true, apiKey: "re_fake", from: "x@example.test" });
-  });
-
-  it("smtp with host is enabled (default port 1025)", () => {
-    expect(readEmailConfig({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "127.0.0.1" })).toEqual({
-      transport: "smtp",
-      enabled: true,
-      host: "127.0.0.1",
-      port: 1025,
-    });
-  });
-
-  it("smtp honours SMTP_PORT and rejects an invalid one", () => {
-    expect(
-      readEmailConfig({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "h", SMTP_PORT: "54425" }),
-    ).toMatchObject({ enabled: true, port: 54425 });
-    for (const port of ["0", "70000", "abc", "1.5"]) {
-      expect(
-        readEmailConfig({ EMAIL_TRANSPORT: "smtp", SMTP_HOST: "h", SMTP_PORT: port }),
-      ).toMatchObject({ enabled: false, reason: "SMTP_PORT invalid" });
-    }
-  });
-
-  it("smtp without host is disabled", () => {
-    expect(readEmailConfig({ EMAIL_TRANSPORT: "smtp" })).toMatchObject({ enabled: false });
-  });
-
-  it("an unknown transport is disabled", () => {
-    expect(readEmailConfig({ EMAIL_TRANSPORT: "sendgrid" })).toMatchObject({
-      enabled: false,
-      reason: "EMAIL_TRANSPORT unknown",
-    });
-  });
-});
 
 describe("readEmailCaps", () => {
   it("defaults to 50/1500", () => {

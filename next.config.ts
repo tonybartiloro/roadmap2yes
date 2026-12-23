@@ -59,6 +59,8 @@ const guideDocs = ["./docs/functional/**/*.md"];
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // `next dev` prints the arguments of server actions: the email password would end up in the terminal (ADR-0010).
+  logging: { serverFunctions: false },
   outputFileTracingIncludes: { "/guida": guideDocs, "/guida/*": guideDocs },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

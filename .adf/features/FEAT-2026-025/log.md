@@ -13,3 +13,4 @@
 
 ## F5 — 2026-12-22
 - Gate C: lo sviluppatore approva il merge a CI verde ("si vai").
+- PR #37 unita con la CI tutta verde. Email ancora spente: si accendono con le variabili su Vercel.

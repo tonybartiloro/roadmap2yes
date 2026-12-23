@@ -18,6 +18,7 @@ import { renderInviteEmail, renderTempCodeNotice } from "@/lib/email/templates";
 import {
   CODE_CREATED,
   EMAIL_OFF_INVITE,
+  EMAIL_UNKNOWN_INVITE,
   failureMessage,
   INVITE_NOT_SENT,
   INVITE_SENT,
@@ -43,6 +44,8 @@ export type PartnerInput = {
 
 export type InviteDeps = {
   emailOn: boolean;
+  /** The service state could not be read (database slow or down): not the same as off. */
+  emailUnknown?: boolean;
   sender: EmailSender;
   siteUrl: string;
   /** Wedding theme for the logo colours in the emails (templates fall back to Giardino). */
@@ -193,13 +196,20 @@ async function deliverInvite(
   }
 }
 
+/** Emails not on: "off" says so; "unknown" asks to try again and never claims they are off. */
+function emailNotOn(deps: InviteDeps): ServiceFailure {
+  return deps.emailUnknown
+    ? { ok: false, error: "failed", message: EMAIL_UNKNOWN_INVITE }
+    : { ok: false, error: "email_off", message: EMAIL_OFF_INVITE };
+}
+
 /** Invite by email (only with emails on): account without a code, link to `/invito/[token]`. */
 export async function inviteByEmail(
   db: SupabaseClient,
   deps: InviteDeps,
   input: PartnerInput,
 ): Promise<EmailInviteResult> {
-  if (!deps.emailOn) return { ok: false, error: "email_off", message: EMAIL_OFF_INVITE };
+  if (!deps.emailOn) return emailNotOn(deps);
   const prepared = await preparePartnerRow(db, input);
   if (!prepared.ok) return prepared;
 
@@ -243,7 +253,7 @@ export async function resendInvite(
   deps: InviteDeps,
   invitationId: string,
 ): Promise<EmailInviteResult> {
-  if (!deps.emailOn) return { ok: false, error: "email_off", message: EMAIL_OFF_INVITE };
+  if (!deps.emailOn) return emailNotOn(deps);
   const read = await readPendingInvitation(db);
   if (!read.ok) return { ok: false, error: "failed", message: PARTNER_FAILED };
   const pending = read.pending;

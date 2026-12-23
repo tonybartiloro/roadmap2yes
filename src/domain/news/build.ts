@@ -62,7 +62,7 @@ function accountEventText(
   who: string,
   viewerId: string,
   nameOf: (id: string | null) => string,
-): string {
+): string | null {
   switch (e.kind) {
     case "temp_code_set":
       return e.targetUserId === viewerId
@@ -78,8 +78,22 @@ function accountEventText(
         : `${who} ha creato l'accesso per ${nameOf(e.targetUserId)}`;
     case "invite_revoked":
       return `${who} ha annullato l'invito`;
+    case "email_service_secret":
+      return `${who} ha cambiato la password del servizio email.`;
+    case "email_service_address":
+      return `${who} ha cambiato l'indirizzo del servizio email.`;
+    case "email_service_on":
+      return `${who} ha acceso le email dell'app.`;
+    case "email_service_off":
+      return `${who} ha spento le email dell'app.`;
+    case "email_service_removed":
+      return `${who} ha tolto i dati del servizio email.`;
+    default:
+      return null; // a kind this code does not know (rollback after the migration): ignored
   }
 }
+
+const EMAIL_SERVICE_PAGE = "/altro/servizio-email";
 
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -136,7 +150,15 @@ export function buildNews(input: NewsInput): NewsItem[] {
   for (const e of input.accountEvents ?? []) {
     if (!isNew(e.at, e.actorId)) continue;
     const text = accountEventText(e, nameOf(e.actorId), viewerId, nameOf);
-    items.push({ id: `account:${e.id}`, at: e.at, actorId: e.actorId, source: "account", text });
+    if (text === null) continue;
+    items.push({
+      id: `account:${e.id}`,
+      at: e.at,
+      actorId: e.actorId,
+      source: "account",
+      text,
+      ...(e.kind.startsWith("email_service_") ? { href: EMAIL_SERVICE_PAGE } : {}),
+    });
   }
   for (const e of input.decisionEvents ?? []) {
     if (!isNew(e.at, e.actorId)) continue;

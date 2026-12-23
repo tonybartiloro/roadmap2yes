@@ -4,7 +4,8 @@ import { PublicShell } from "@/components/PublicShell";
 import { loadOnboarding } from "@/features/onboarding/data";
 import { OnboardingWizard } from "@/features/onboarding/OnboardingWizard";
 import { pageContext } from "@/features/onboarding/server";
-import { emailEnabled } from "@/lib/email";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Iniziamo" };
 
@@ -25,7 +26,7 @@ export default async function OnboardingPage() {
       <OnboardingWizard
         initial={state}
         scope={`${userId}:${state.weddingId}`}
-        emailOn={emailEnabled()}
+        emailOn={emailNotOff(await loadEmailState())}
         today={today}
       />
     </PublicShell>

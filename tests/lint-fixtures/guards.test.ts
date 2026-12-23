@@ -87,6 +87,8 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/features/rsvp/public-rpc.ts",
     // ADR-0009: the sixth scope is this one file.
     "src/features/auth/recovery.ts",
+    // ADR-0010: the seventh scope is this one file.
+    "src/lib/email/service-store.ts",
   ];
 
   it.each([

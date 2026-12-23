@@ -101,7 +101,7 @@ Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `http://127.0.0.1:54421` | URL del progetto **staging** | URL del progetto **produzione** | Pubblica per design, ma per ambiente |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chiave locale (`db:env`) | Chiave pubblicabile di staging | Chiave pubblicabile di produzione | Pubblica per design |
-| `SUPABASE_SECRET_KEY` | Chiave locale (`db:env`) | Chiave segreta di staging. **Sensitive** | Chiave segreta di produzione. **Sensitive** | Bypassa la RLS. Solo i cinque ambiti server-only |
+| `SUPABASE_SECRET_KEY` | Chiave locale (`db:env`) | Chiave segreta di staging. **Sensitive** | Chiave segreta di produzione. **Sensitive** | Bypassa la RLS. Solo i sette ambiti server-only (vedi [Sicurezza](sicurezza.md)) |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Facoltativa: senza, l'app usa l'URL della branch | URL pubblico. Facoltativa: senza, usa l'URL di produzione del progetto | Serve per link nelle email e per il cookie `secure` |
 | `R2Y_BOOTSTRAP_EMAIL` | Email `@example.test` | Email di smoke `@example.test` | Email del primo partner. **Sensitive** | Vedi [Primo utente](#primo-utente-bootstrap) |
 | `R2Y_BOOTSTRAP_ACCESS_CODE` | Codice finto | Codice finto | Codice iniziale. **Sensitive** | Da togliere dopo il primo accesso |
@@ -109,14 +109,10 @@ Nomi, dove servono e a cosa servono. I valori non sono in questo documento.
 | `R2Y_LOGIN_MAX_FAILURES_EMAIL` | Facoltativa (5) | Facoltativa (5) | Facoltativa (5) | Errori per email nella finestra |
 | `R2Y_LOGIN_MAX_FAILURES_IP` | Facoltativa (20) | Facoltativa (20) | Facoltativa (20) | Errori per IP nella finestra |
 | `R2Y_LOGIN_LOCK_MINUTES` | Facoltativa (15) | Facoltativa (15) | Facoltativa (15) | Durata del blocco |
-| `EMAIL_TRANSPORT` | `smtp` | **Assente** | **Assente**, poi `resend` dopo il dominio | `none` o assente = email spente. `smtp` è rifiutato in produzione |
+| `EMAIL_TRANSPORT` | `smtp` | **Assente** | **Assente** | Solo `smtp` (locale e CI) o `none` (freno: tutto spento). Assente = vale il servizio scelto nell'app. `smtp` è rifiutato in produzione |
 | `SMTP_HOST`, `SMTP_PORT` | `127.0.0.1`, `54425` | Non usate | Non usate | Solo locale e CI |
 | `MAILPIT_API_URL` | `http://127.0.0.1:54426` | Non usata | Non usata | Solo locale e CI, per gli e2e |
-| `RESEND_API_KEY` | Non usata | Non usata finché le email non sono accese per lo staging. **Sensitive** | Dopo il dominio. **Sensitive** | Un solo fornitore email |
-| `EMAIL_FROM` | Facoltativa | Come produzione, se si accendono le email | Mittente sul dominio verificato, per esempio `roadmap2yes <noreply@DOMINIO>` | Richiesta insieme a `RESEND_API_KEY` |
-| `GMAIL_USER` | Non usata | Non usata | Casella Gmail creata apposta, se `EMAIL_TRANSPORT=gmail` | Solo `@gmail.com` |
-| `GMAIL_APP_PASSWORD` | Non usata | Non usata | "Password per le app" di Google (16 lettere). **Sensitive** | Mai la password dell'account: l'app la rifiuta |
-| `EMAIL_FROM_NAME` | Non usata | Non usata | Nome del mittente con Gmail, per esempio i nomi degli sposi | Facoltativa, predefinito `roadmap2yes` |
+| `EMAIL_FROM` | Facoltativa | Non usata | Non usata | Solo per `smtp` locale e di CI. `RESEND_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` ed `EMAIL_FROM_NAME` **non sono più lette** (FEAT-2026-026): password e chiave si scrivono in Opzioni > Servizio email e stanno cifrate nel database. Togliere quelle vecchie da Vercel, se ci sono |
 | `EMAIL_DAILY_CAP` | Facoltativa (50) | Facoltativa (50) | Facoltativa (50) | Tetto di email al giorno, solo app |
 | `EMAIL_MONTHLY_CAP` | Facoltativa (1500) | Facoltativa (1500) | Facoltativa (1500) | Tetto di email al mese, solo app |
 | `CRON_SECRET` | Finto | Casuale. **Sensitive** | Casuale. **Sensitive** | Vercel Cron lo invia da solo come `Authorization: Bearer` |
@@ -131,7 +127,7 @@ Regole:
 
 - Le variabili che contengono segreti si marcano **Sensitive** in Vercel.
 - Un segreto mancante fa fallire in modo chiuso: per esempio senza `CRON_SECRET` la route del cron rifiuta tutto. Nessun valore finisce nei messaggi di errore.
-- Il prefisso `NEXT_PUBLIC_` è solo per valori pubblici. `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET`, `RSVP_LINK_SECRET` e `RESEND_API_KEY` non lo hanno mai.
+- Il prefisso `NEXT_PUBLIC_` è solo per valori pubblici. `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET` e `RSVP_LINK_SECRET` non lo hanno mai.
 
 ## Segreti su GitHub
 
@@ -237,32 +233,23 @@ Quando il progetto Supabase è in pausa, l'app mostra "L'app è in pausa" (vedi 
 
 ## Attivare Gmail (senza dominio)
 
-È la strada gratuita: le email partono da una casella Gmail creata apposta. Google blocca l'invio oltre 500 email al giorno; il tetto dell'app (`EMAIL_DAILY_CAP`, 50) resta molto sotto.
+È la strada gratuita: le email partono da una casella Gmail creata apposta. Dal rilascio FEAT-2026-026 **non si imposta più nulla su Vercel**: i passi (casella, verifica in due passaggi, password per le app, prova, accensione) sono nella pagina della Guida [Servizio email](../functional/servizio-email.md) e si fanno in Opzioni > Servizio email. Google blocca l'invio oltre 500 email al giorno; il tetto per gli invitati (300) resta sotto.
 
-1. Creare la casella Gmail. Non usare quella personale: la password per le app dà accesso alla posta.
-2. Nell'account Google attivare la **verifica in due passaggi**, poi creare una **password per le app**.
-3. In Vercel, **ambiente Production**, impostare `EMAIL_TRANSPORT=gmail`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Sensitive) e, se volete, `EMAIL_FROM_NAME`. I valori non vanno scritti in chat, nei file o nei log.
-4. Fare un nuovo deploy di produzione.
-5. Provare **Opzioni > Testi delle email > Anteprima > Mandami una prova**, poi il recupero del codice.
-
-Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error` (niente è partito), `gmail_outcome_unknown` (forse è partita: non si ripete). Per spegnere: togliere `EMAIL_TRANSPORT`.
+Se le email non partono, nei log si trova solo un codice: `gmail_auth_failed` (password per le app sbagliata o revocata: Google le revoca quando cambia la password dell'account; l'app segna il guasto e avvisa in Home), `gmail_smtp_NNN` (risposta di Google), `gmail_network_error` (niente è partito), `gmail_outcome_unknown` (forse è partita: non si ripete). Per spegnere: **Spegni le email** nella pagina, oppure `EMAIL_TRANSPORT=none` su Vercel come freno.
 
 **Da verificare** alla prima attivazione: la connessione da Vercel a `smtp.gmail.com` sulla porta 465.
 
 ## Attivare Resend
 
-Le email si accendono quando l'app ha un fornitore e un dominio. È un **cambio di configurazione in produzione**: serve l'approvazione del proprietario al momento. Il dominio è l'unica spesa del progetto.
+Serve un dominio vostro: è l'unica spesa del progetto. Dal rilascio FEAT-2026-026 **non si imposta più nulla su Vercel**: i passi (account, dominio, record DNS, verifica, chiave di solo invio, mittente e indirizzo di risposta, prova, accensione) sono nella pagina della Guida [Servizio email](../functional/servizio-email.md) e si fanno in Opzioni > Servizio email. Il piano gratuito dà 100 email al giorno e 3.000 al mese. **Non impostare nessun SMTP in Supabase**: resta spento (vedi [Checklist Auth](#checklist-auth-remota)). Il recupero del codice passa da Resend senza altri passi nel pannello.
 
-1. Creare l'account Resend (piano gratuito) e acquistare il dominio.
-2. In Resend aggiungere il dominio e copiare i record DNS: SPF, DKIM e DMARC. Inserirli presso il registrar, e attendere la verifica.
-3. In Vercel, **ambiente Production**, impostare `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` (Sensitive) e `EMAIL_FROM` con un indirizzo del dominio verificato.
-4. **Non impostare nessun SMTP in Supabase**: resta spento (vedi [Checklist Auth](#checklist-auth-remota)). Il recupero del codice passa da Resend senza altri passi nel pannello.
-5. Fare un nuovo deploy di produzione. Le variabili si leggono a runtime, ma serve una build nuova perché il valore sia applicato (**da confermare** con una prova su staging, se si decide di accendere anche lo staging).
+Dopo l'accensione:
+
 6. **Prova end-to-end del recupero**, in produzione, con un indirizzo di prova di un partner: "Hai dimenticato il codice?" → email ricevuta con logo e testi della coppia → link aperto → nuovo codice scelto → il link una seconda volta non funziona più. Un altro link chiesto nel frattempo deve rendere il primo inutilizzabile.
 7. Verificare in produzione, una cosa alla volta: promemoria e riepilogo arrivano una sola volta; il link di disattivazione funziona; il recupero del codice arriva; l'invito via email arriva; l'avviso "email spente" è sparito.
 8. Nei log di Vercel si cercano solo i codici: `[recovery]` e `[email-texts]` compaiono solo con un guasto, mai con un indirizzo, un link o un testo.
 
-Per tornare indietro: rimuovete `EMAIL_TRANSPORT` e fate un nuovo deploy. Tutte le email si fermano.
+Per tornare indietro: **Spegni le email** nella pagina, oppure `EMAIL_TRANSPORT=none` su Vercel e un nuovo deploy. Tutte le email si fermano.
 
 **Attenzione al rollback con Resend acceso.** Il codice precedente a FEAT-2026-020 vuole il modello e l'SMTP di Supabase per il recupero: con Resend acceso, tornare a quel codice **spegne il recupero via email**. Resta il codice temporaneo impostato dall'altro partner. Non serve intervenire sul database.
 
@@ -625,10 +612,21 @@ Dopo il deploy:
 - [ ] Prova dello sviluppatore: Opzioni > Testi delle email mostra quattro "Predefinito" e due email in sola anteprima; si modifica e si salva un testo; si apre l'anteprima; si ripristina con "Torna al testo predefinito". **Nessuna email parte.**
 - [ ] Rollback: `vercel promote` del deploy precedente, dallo sviluppatore. Tabelle e testi restano. Con Resend acceso, il recupero via email si spegne (vedi sopra). Nessun intervento a mano sul database.
 
+## Rilascio dell'uscita 1 di FEAT-2026-026 (servizio email nell'app)
+
+Una migrazione additiva, `20261222200000_email_service.sql` (tabella `email_services`, RPC, limitatore delle prove). Nessun flag.
+
+- [ ] **Prima del merge**, su Vercel Production si controllano i soli **nomi**: `RSVP_LINK_SECRET` ed `EMAIL_LINK_SECRET` presenti, `EMAIL_TRANSPORT` assente. CI verde con `e2e-full`.
+- [ ] **Migrazione e deploy partono insieme** al merge: per circa un minuto il codice e lo schema non coincidono e lo stato delle email è `unknown`. Nessuna email parte e nessun utente vede un errore; si aspetta il verde di `migrate`.
+- [ ] **Dopo**, in sola lettura: accesso regolare, email ancora spente ("Le email sono spente."); i log non contengono password né chiavi.
+- [ ] Lo sviluppatore prova da Opzioni > Servizio email (guida Gmail o Resend nella Guida), accende, e si manda il recupero del codice a un partner; arriva l'avviso a entrambi.
+- [ ] Il giorno dopo l'heartbeat del job è regolare.
+- [ ] Rollback: Instant Rollback di Vercel. Le email restano spente col codice vecchio (le variabili non ci sono più); i dati salvati riprendono col codice nuovo.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
-- **Email**: rimuovere `EMAIL_TRANSPORT` e rifare il deploy spegne tutte le email.
+- **Email**: **Spegni le email** in Opzioni > Servizio email, oppure `EMAIL_TRANSPORT=none` su Vercel e un nuovo deploy, spegne tutte le email. Un rollback a prima di FEAT-2026-026 le spegne comunque (le variabili vecchie non ci sono più); i dati salvati restano e riprendono con il codice nuovo.
 - **Dati**: dal rilascio R-18 non c'è più un export dell'app da chiedere prima di un cambio rischioso. Lo sviluppatore ha deciso di non tenere una copia (FEAT-2026-018, D1, 2026-12-20): prima di un cambio rischioso si controlla che la migrazione non tocchi dati. Il piano gratuito non offre backup scaricabili.
 - **Migrazione sbagliata**: si corregge con una migrazione additiva nuova. Non si cancella quella vecchia.
 
@@ -640,9 +638,8 @@ Dopo il deploy:
 | `EMAIL_LINK_SECRET` | Non valgono più i link di disattivazione già inviati. Gli utenti possono disattivare da Opzioni > Promemoria | Vercel |
 | `CRON_SECRET` | Vercel Cron usa il nuovo valore dal run successivo | Vercel |
 | `R2Y_BOOTSTRAP_ACCESS_CODE` | Nessun effetto sugli account esistenti (il bootstrap è create-only) | Togliere da Vercel dopo il primo accesso |
-| `RESEND_API_KEY` | Le email smettono di partire fino all'aggiornamento | Resend, Vercel Production |
-| `GMAIL_APP_PASSWORD` | Le email smettono di partire fino all'aggiornamento | Account Google, Vercel Production |
-| `RSVP_LINK_SECRET` | Ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati |
+| Chiave di Resend o password per le app di Gmail | Stanno nel database, non su Vercel. Per una fuga di dati: revocarla dal servizio (Resend o Google) e scriverne una nuova in Opzioni > Servizio email | Resend o account Google, poi l'app |
+| `RSVP_LINK_SECRET` | Cifra anche la password o la chiave del servizio email (ADR-0010): ruotandolo **non si legge più** e le email si fermano, recupero del codice compreso. Pagina e Home chiedono di riscriverla (**Scrivine una nuova**). Per i link RSVP: ruotarlo **non** invalida i link già condivisi: il database confronta lo sha256 del token, che non cambia. Fallisce solo la copia dei link, e il foglio chiede "Nuovo link". Per invalidare i link serve la revoca (sotto) | Vercel, Production e Preview separati |
 
 ## Link RSVP: segreto e revoca totale
 
@@ -686,3 +683,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
 | 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
+| 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |

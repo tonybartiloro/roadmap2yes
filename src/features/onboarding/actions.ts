@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { updatePendingPartnerEmail, type UserRpc } from "@/features/accounts/admin-ops";
 import { createPartnerAccount, invitePartnerByEmail } from "@/features/invitations/actions";
 import { failureMessage } from "@/features/invitations/messages";
-import { emailEnabled } from "@/lib/email";
+import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_THEME_ID } from "@/themes/approved";
 import {
@@ -109,7 +109,8 @@ async function savePartnerStep(ctx: Ctx, input: PartnerInput): Promise<StepActio
   if (own.data?.email.trim().toLowerCase() === emailAddress) {
     return fail(failureMessage("same_email").message, "email");
   }
-  if (mode === "email" && !emailEnabled()) {
+  // Only a real `off` stops here: with `unknown` the invitation itself asks to try again.
+  if (mode === "email" && (await loadEmailState()).state === "off") {
     return fail("Le email sono disattivate: scegli il codice oppure rimanda l'invito.", "mode");
   }
 
@@ -256,7 +257,7 @@ async function inviteOutcome(state: OnboardingSummary["state"]): Promise<InviteO
     return state.invitation.method === "code" ? { kind: "code_ready" } : { kind: "email_pending" };
   }
   if (mode === "email" && state.answers.inviteAtEnd) {
-    if (!emailEnabled()) return { kind: "email_off" };
+    if ((await loadEmailState()).state === "off") return { kind: "email_off" };
     const sent = await invitePartnerByEmail({
       email: partner.email,
       firstName: partner.firstName,

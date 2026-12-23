@@ -7,7 +7,7 @@ Il repository è **pubblico**: niente dati reali di invitati, niente segreti, ni
 ## Modello in breve
 
 - La **RLS** e i privilegi di colonna sono l'unico confine di autorizzazione. Vedi [Architettura](architettura.md#autorizzazione).
-- La **chiave segreta** di Supabase è usata solo in sei ambiti server-only (il sesto è il recupero del codice, FEAT-2026-020). Vedi [Architettura](architettura.md#la-chiave-segreta).
+- La **chiave segreta** di Supabase è usata solo in sette ambiti server-only (il sesto è il recupero del codice, FEAT-2026-020; il settimo è il servizio email, FEAT-2026-026). Vedi [Architettura](architettura.md#la-chiave-segreta).
 - I **cookie di sessione** sono `httpOnly`. Vedi [Cookie](#cookie).
 - Le intestazioni di risposta limitano indicizzazione, framing e referrer. Vedi [Intestazioni](#intestazioni).
 
@@ -136,7 +136,23 @@ Le chiavi sono HMAC-SHA256 (non l'email in chiaro, non l'IP in chiaro). Non c'è
 - **Testi della coppia**: il trigger `email_texts_0_check` rifiuta ogni scrittura senza partner collegato (`42501`) e applica le regole dei testi (B10) anche alle scritture dirette. Permesso `email_texts` solo per `partner`, nessun `DELETE`. L'audit registra chi, quando e quale email, mai i testi (B6). Un testo non può togliere parti fisse, link o avvisi. Una lettura che fallisce dà il predefinito e un log con il solo codice.
 - **Giro di sicurezza**: ogni modifica a `recovery.ts` o a `recovery_take` si controlla contro ADR-0009.
 
-## Residui accettati (R26 e R27)
+## Servizio email (FEAT-2026-026, ADR-0010)
+
+- **Settimo ambito della chiave segreta**: solo `src/lib/email/service-store.ts`. Chiama due RPC riservate a `service_role`: `email_service_read` (anche la riga accesa, senza argomenti) e `email_service_report` (segna un guasto). Nessun grant sulla tabella. Lo tengono la regola ESLint (`ADMIN_ALLOWED_SCOPES`) e un test sul sorgente. Nessun altro file importa `service-store` e `secret-box`, salvo `service.ts` e `features/email-service/{run,actions}.ts`.
+- **Cassetta cifrata.** `email_services.secret_box` contiene la password o la chiave cifrata con AES-256-GCM (IV casuale, dati associati = matrimonio + servizio). La colonna non ha grant per nessun ruolo. La chiave di cifratura è derivata da `RSVP_LINK_SECRET` con HKDF-SHA256, contesto `r2y-email-service:v1`: per leggere il segreto servono sia il database sia quella variabile.
+- **Il segreto non torna mai indietro**: né nello stato del modulo, né negli errori, né in `use-form-draft`, né nei log. `logging.serverFunctions: false` evita che `next dev` scriva gli argomenti delle action.
+- **Si salva solo dal server**, mai con una scrittura diretta della sessione dell'utente: la server action controlla il permesso (`email_service` in scrittura, solo `partner`) prima di ogni lettura, poi il codice d'accesso, poi la prova accettata dal servizio, e solo allora scrive con l'id di chi agisce. Con permesso negato la cassetta non viene nemmeno letta.
+- **Codice d'accesso** (`verifyCurrentCode`, con il suo limitatore) per una password o chiave nuova **e** per un indirizzo di invio o di risposta diverso da quello salvato (SEC-4): chi ha una sessione rubata non può dirottare le risposte degli invitati.
+- **Prove limitate nel database** (`email_service_test_take`): 5 in 10 minuti e 20 in 24 ore per matrimonio. Un limite per istanza non reggerebbe su Vercel.
+- **Accesso rifiutato = email spente.** Un rifiuto in un invio qualunque (`gmail_auth_failed`, Resend 401 e 403) segna il guasto con `email_service_report`: Home avvisa "Le email non partono." e la pagina chiede di riscrivere la password.
+- **Avviso ai due partner.** Ogni cambio (password o chiave, accensione, spegnimento, rimozione) manda un'email a entrambi dal servizio in uso, dopo la risposta e senza valori, e crea un evento in Novità. È best effort: se l'invio fallisce il cambio resta.
+- **Stati.** `loadEmailService()` risponde `on`, `off` o `unknown`; non lancia mai, con limite di 1,5 s. `unknown` (database lento o fermo) non è `off`: le pagine non dicono "spente", il recupero non parte e lascia un codice nei log, il job non prenota nulla e fallisce (lo vede il controllo settimanale).
+- **Limiti.** Job: 50 al giorno, 20 con Resend (così, dall'uscita 4, 80 per gli invitati più 20 stanno nei 100 gratuiti). Email agli invitati (uscita 4, non ancora presenti): 300 con Gmail, 80 con Resend.
+- **Rotazione di `RSVP_LINK_SECRET`**: la password o la chiave salvata non si legge più, le email si fermano (anche il recupero del codice) e pagina e Home chiedono di riscriverla. I link RSVP già condivisi restano validi (vedi [Rotazione dei segreti](ambienti-e-rilascio.md#rotazione-dei-segreti)).
+- **Una copia del database in un altro ambiente non può mandare nulla**: manca `RSVP_LINK_SECRET`.
+- **Rilascio.** La migrazione e il deploy partono insieme al merge: per circa un minuto il codice nuovo può girare sullo schema vecchio, o il contrario, e lo stato è `unknown` (niente email, nessun errore per gli utenti). Poi torna normale.
+
+## Residui accettati (R26, R27 e R28)
 
 ### R26 — sessione rubata e cambio diretto
 
@@ -148,6 +164,12 @@ Se una sessione viene rubata (per esempio con un XSS che agisce nella pagina), c
 **Residuo:** entro 24 ore dal login il codice si può ancora cambiare senza il codice attuale. Rimedi: il partner imposta un codice temporaneo, che chiude anche le sessioni del bersaglio; la CSP; il runbook dal pannello. Il cambio diretto non produce eventi in Novità. Approvato per R1 il 2026-11-24.
 
 I cookie sono `httpOnly`: l'XSS può agire nella pagina, ma non leggere il refresh token (vedi [Cookie](#cookie)).
+
+### R28 — dirottamento del recupero entro 24 ore da una sessione rubata (SEC-3)
+
+Catena possibile con una sessione rubata del partner A, **entro 24 ore dal suo login**: 1) per R26 si imposta un codice nuovo senza quello attuale; 2) in Servizio email si scrive un proprio account Resend, con quel codice, e la prova passa; 3) lo si accende; 4) da `/accesso` si chiede il recupero per il partner B: il link passa dall'account dell'attaccante e vi si legge; 5) si imposta il codice di B. ADR-0010 ammette che il codice d'accesso ferma la catena solo dopo le 24 ore.
+
+**Mitigazioni**: l'avviso a entrambi i partner per ogni cambio, l'evento in Novità, il codice temporaneo e le sessioni chiuse. **Residuo**: la finestra di 24 ore di R26 resta, e l'avviso è best effort. L'avviso parte dal servizio che era acceso **prima** del cambio, altrimenti da quello nuovo se è acceso (`notify.ts`). Rimedio facoltativo non fatto: rifiutare una password nuova se il codice è cambiato nelle ultime 24 ore. Rischio residuo noto, comunicato allo sviluppatore al Gate C dell'uscita 1.
 
 ### R27 — residui del limitatore e del bootstrap
 
@@ -370,7 +392,8 @@ Decisione: [ADR-0007](../adr/0007-operatori-conteggio-fra-aree.md). Un conteggio
 
 | Dove | Cosa | Regola |
 |---|---|---|
-| Vercel | `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET`, `RESEND_API_KEY`, `GMAIL_APP_PASSWORD`, `RSVP_LINK_SECRET` | Marcati *Sensitive*. Non stampati, non nei log. `RSVP_LINK_SECRET` ha valori diversi fra Production e Preview |
+| Vercel | `SUPABASE_SECRET_KEY`, `R2Y_BOOTSTRAP_*`, `CRON_SECRET`, `EMAIL_LINK_SECRET`, `RSVP_LINK_SECRET` | Marcati *Sensitive*. Non stampati, non nei log. `RSVP_LINK_SECRET` ha valori diversi fra Production e Preview ed è anche la base della chiave che cifra la password o la chiave del servizio email |
+| Database (cifrata) | Password per le app di Gmail o chiave di Resend, in `email_services.secret_box` | Scritta dall'app, mai riletta dall'interfaccia. Non più su Vercel (`GMAIL_*`, `RESEND_*`, `EMAIL_FROM`) |
 | GitHub | Secret di ambiente (`production`, `staging`, `production-keepalive`) | Solo per i job su `main`. Elenco nel runbook |
 | Repository | Nessun segreto. `.env*` è ignorato dal git | gitleaks sull'intera cronologia in CI |
 | Dati | Nessuna email reale, nessun codice reale, nessun dato di invitati | Ogni email di test è `@example.test`: lo verifica `npm run check:test-emails` |
@@ -395,3 +418,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
 | 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |
 | 2026-12-22 | FEAT-2026-025 | `GMAIL_APP_PASSWORD`: casella dedicata, la password dell'account è rifiutata, errori solo come codici |
+| 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |

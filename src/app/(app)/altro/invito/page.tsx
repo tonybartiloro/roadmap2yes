@@ -15,7 +15,8 @@ import { loadInvitePanel } from "@/features/invitations/load";
 import type { PartnerState } from "@/features/invitations/panel-state";
 import { getNow } from "@/lib/clock";
 import { displayName } from "@/lib/display-name";
-import { emailEnabled } from "@/lib/email";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Invito al partner" };
@@ -50,7 +51,8 @@ export default async function InvitePage() {
   if (!panel) redirect("/su-invito");
 
   const { partner, invitation, state } = panel;
-  const emailOn = emailEnabled();
+  // `unknown` (database slow) keeps the email forms: the action then asks to try again.
+  const emailOn = emailNotOff(await loadEmailState());
   const name = displayName(partner ? { firstName: partner.firstName, label: partner.label } : null);
   const defaults = {
     email: partner?.email ?? "",

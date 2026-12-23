@@ -3,12 +3,14 @@ import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  enabled: false,
+  state: "off" as "on" | "off" | "unknown",
   loadPreferences: vi.fn(),
   pageContext: vi.fn(),
 }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
-vi.mock("@/lib/app-config", () => ({ readEmailConfig: () => ({ enabled: mocks.enabled }) }));
+vi.mock("@/lib/email", () => ({
+  loadEmailState: async () => ({ state: mocks.state }),
+}));
 vi.mock("@/features/notifications/data", () => ({ loadPreferences: mocks.loadPreferences }));
 vi.mock("@/features/notifications/server", () => ({ pageContext: mocks.pageContext }));
 vi.mock("@/features/notifications/PreferenceSwitches", () => ({
@@ -33,7 +35,7 @@ beforeEach(() => {
 
 describe("Promemoria page (AC59)", () => {
   it("with email off shows the explanation, no switches, and reads nothing from the database", async () => {
-    mocks.enabled = false;
+    mocks.state = "off";
     const out = await html();
     expect(out).toContain('data-testid="email-off-explanation"');
     expect(out).toContain("Le email sono spente");
@@ -43,11 +45,18 @@ describe("Promemoria page (AC59)", () => {
   });
 
   it("with email on shows the switches with the saved state and no explanation", async () => {
-    mocks.enabled = true;
+    mocks.state = "on";
     const out = await html();
     expect(out).toContain('data-testid="switches"');
     expect(out).toContain("&quot;digest&quot;:false");
     expect(out).not.toContain("email-off-explanation");
     expect(mocks.loadPreferences).toHaveBeenCalledWith({}, "user-1");
+  });
+
+  it("with the service unknown (database slow) never says the emails are off", async () => {
+    mocks.state = "unknown";
+    const out = await html();
+    expect(out).toContain('data-testid="switches"');
+    expect(out).not.toContain("email-off-explanation");
   });
 });

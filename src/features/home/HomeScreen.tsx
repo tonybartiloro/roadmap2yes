@@ -165,7 +165,17 @@ function NewsBlock({ items }: { items: readonly NewsItem[] }) {
         <ul className="flex flex-col gap-2">
           {items.map((item) => (
             <li key={item.id} className="flex flex-col">
-              <span>{item.text}</span>
+              <span>
+                {item.text}
+                {item.href ? (
+                  <>
+                    {" "}
+                    <Link href={item.href} className="text-primary underline underline-offset-4">
+                      Apri
+                    </Link>
+                  </>
+                ) : null}
+              </span>
               <span className="text-muted-foreground text-sm">
                 {formatShortDate(todayInRome(new Date(item.at)))}
               </span>

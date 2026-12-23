@@ -12,6 +12,7 @@ export interface MailTransport {
     html: string;
     text: string;
     headers?: Record<string, string>;
+    replyTo?: string;
   }): Promise<{ messageId?: string }>;
 }
 

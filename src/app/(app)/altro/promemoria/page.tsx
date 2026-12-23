@@ -5,7 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadPreferences } from "@/features/notifications/data";
 import { PreferenceSwitches } from "@/features/notifications/PreferenceSwitches";
 import { pageContext } from "@/features/notifications/server";
-import { readEmailConfig } from "@/lib/app-config";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Promemoria email" };
 
@@ -14,9 +15,10 @@ export const metadata: Metadata = { title: "Promemoria email" };
  * ever sent, so the switches are replaced by an explanation (and nothing is read from the database).
  */
 export default async function PromemoriaPage() {
-  // The email flag comes from the runtime environment: never frozen at build time.
+  // The email state comes from the runtime (environment and database): never frozen at build time.
+  // `unknown` (database slow) keeps the switches: only a real `off` hides them.
   await connection();
-  const emailEnabled = readEmailConfig().enabled;
+  const emailEnabled = emailNotOff(await loadEmailState());
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <h1 className="font-heading text-[28px] leading-9">Promemoria email</h1>

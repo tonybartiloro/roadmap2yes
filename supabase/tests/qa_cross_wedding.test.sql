@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(506); -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(515); -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -92,6 +92,9 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('email_texts', 'wedding_id', 'wedding_id', true, 'subject', false,
     $q$insert into public.email_texts (wedding_id, kind, subject) values (%1$L, 'digest', 'Oggetto di prova')$q$, null);
+-- FEAT-2026-026 (E1): the e-mail service (SELECT-only: every write goes through RPCs; secret_box is not readable).
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('email_services', 'wedding_id', 'wedding_id', true, null, false, null, null);
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -130,6 +133,11 @@ begin
   reset role;
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
+  -- the e-mail service: saved only by the secret key, acting for the founder (never activated: one active per installation)
+  perform set_config('role', 'service_role', true);
+  perform public.email_service_save(p_founder, 'gmail', null, jsonb_build_object('address', 'fixture@example.test'),
+    decode(repeat('ab', 40), 'hex'), true);
+  reset role;
   insert into public.decision_options (decision_id, wedding_id, title)
     select d.id, p_wedding, 'Villa Esempio' from public.decisions d where d.wedding_id = p_wedding and d.key = 'location';
   insert into public.decision_options (decision_id, wedding_id, title)

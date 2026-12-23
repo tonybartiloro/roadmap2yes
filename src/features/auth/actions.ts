@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { validateAccessCode } from "@/lib/access-code";
 import { readSiteUrl } from "@/lib/app-config";
 import { displayName } from "@/lib/display-name";
-import { emailEnabled, getEmailSender } from "@/lib/email";
+import { loadEmailService, type EmailSender } from "@/lib/email";
 import { renderEmailChangedNotice } from "@/lib/email/templates";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveThemeId } from "@/themes/server";
@@ -118,6 +118,20 @@ export async function signOutAction(): Promise<void> {
 // ---------------------------------------------------------------------------------- recovery
 
 /**
+ * Off: the neutral failure (the link is not even offered). Unknown (database slow or down): "try
+ * again", never "off", and nothing is consumed or sent. On: null, go ahead.
+ */
+async function recoveryGate(): Promise<
+  { refused: FormState; sender?: undefined } | { refused: null; sender: EmailSender }
+> {
+  // The one read of the service for this request (same for every address: the time does not depend on it);
+  // its sender goes to `sendRecovery`, which does not read again.
+  const service = await loadEmailService();
+  if (service.state === "on") return { refused: null, sender: service.sender };
+  return { refused: error(service.state === "unknown" ? UNAVAILABLE : GENERIC_FAILURE) };
+}
+
+/**
  * "Hai dimenticato il codice?" (only with emails on). Always the same answer: no enumeration, and
  * the answer never waits for the limits, the lookup or the send (ADR-0009): they run in `after()`.
  */
@@ -125,14 +139,16 @@ export async function requestRecoveryAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (!emailEnabled()) return error(GENERIC_FAILURE);
+  const gate = await recoveryGate();
+  if (gate.refused) return gate.refused;
+  const { sender } = gate;
   const answer: FormState = { status: "success", message: RECOVERY_SENT };
   const parsed = recoveryRequestSchema.safeParse(formFields(formData));
   if (!parsed.success) return answer;
   try {
     const ip = clientIp(await headers());
     const { email } = parsed.data;
-    after(() => sendRecovery({ email, ip }));
+    after(() => sendRecovery({ email, ip, sender }));
   } catch {
     // Same answer whatever happens (headers unreadable, `after` unavailable).
   }
@@ -148,7 +164,8 @@ export async function confirmRecoveryAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (!emailEnabled()) return error(GENERIC_FAILURE);
+  const gate = await recoveryGate();
+  if (gate.refused) return gate.refused;
   const parsed = recoveryConfirmSchema.safeParse(formFields(formData));
   if (!parsed.success) return error(RECOVERY_LINK_INVALID);
   const { tokenHash, newCode } = parsed.data;
@@ -304,14 +321,15 @@ export async function changeEmailAction(_prev: FormState, formData: FormData): P
   // New claims (the JWT still carries the old address until refreshed).
   await supabase.auth.refreshSession().catch(() => undefined);
 
-  if (emailEnabled() && changed.oldEmail) {
+  const service = await loadEmailService();
+  if (service.state === "on" && changed.oldEmail) {
     try {
       const rendered = renderEmailChangedNotice({
         recipientName: displayName(person, "a te"),
         loginUrl: `${readSiteUrl()}/accesso`,
         themeId: await getActiveThemeId(),
       });
-      await getEmailSender().send({ to: changed.oldEmail, ...rendered });
+      await service.sender.send({ to: changed.oldEmail, ...rendered });
     } catch {
       // The notice is best effort: the change itself is done.
     }

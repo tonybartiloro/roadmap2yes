@@ -2,17 +2,24 @@
 
 ## Interruttore unico
 
-`emailEnabled()` (`src/lib/email/index.ts`, solo server) decide se le email sono accese. È vero solo se:
+`loadEmailService()` (`src/lib/email/service.ts`, solo server, ADR-0010) decide se le email sono accese e con quale mittente. Sostituisce `emailEnabled()` e `getEmailSender()`, che non esistono più. Risponde `{ state: "on" | "off" | "unknown", source: "env" | "app", service, problem, replyTo, guestDailyCap, jobDailyCap, sender }`.
 
-- `EMAIL_TRANSPORT=resend`, con `RESEND_API_KEY` ed `EMAIL_FROM` presenti; oppure
-- `EMAIL_TRANSPORT=gmail`, con `GMAIL_USER` e `GMAIL_APP_PASSWORD` presenti; oppure
-- `EMAIL_TRANSPORT=smtp`, con `SMTP_HOST` presente. È il trasporto locale e di CI, verso il mail catcher.
+**Precedenza.** `EMAIL_TRANSPORT` ha solo due valori:
 
-Con `EMAIL_TRANSPORT` assente, `none` o incompleto le email sono **spente**. La funzione non lancia mai eccezioni: il login non dipende dalle email.
+- `smtp`, con `SMTP_HOST`: trasporto locale e di CI, verso il mail catcher. Vince su tutto e la pagina Servizio email è in sola lettura;
+- `none`: tutto spento (il freno), anche questo in sola lettura.
 
-`smtp` è rifiutato quando `VERCEL_ENV=production`: è in chiaro e serve solo in locale e in CI.
+Con la variabile assente vale quello che è salvato nell'app (Opzioni > Servizio email). Le variabili `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_FROM_NAME` non sono più lette: i valori stanno nel database, cifrati. `smtp` è rifiutato quando `VERCEL_ENV=production`.
 
-Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato perché i chiamanti controllano prima `emailEnabled()`.
+**Stati.** `on` e `off` sono i due casi normali. `unknown` vuol dire che il database è lento (oltre 1,5 s) o fermo: la funzione non lancia mai, usa `cache()` di React per richiesta e nessuna memoria fra richieste, quindi un cambio vale subito. Con `unknown`: le pagine non dicono "spente"; il modulo di accesso resta e il recupero risponde uguale per ogni indirizzo; dopo la risposta non parte nulla e nei log c'è un codice; il job non prenota niente, scrive l'heartbeat e fallisce (se ne accorge il controllo settimanale).
+
+**Limiti.** Job: 50 al giorno (`EMAIL_DAILY_CAP`), 20 con Resend, perché, dall'uscita 4, 80 agli invitati più 20 stanno nei 100 al giorno del piano gratuito. Email agli invitati (uscita 4, non ancora presenti): 300 con Gmail e 80 con Resend. Prove: 5 in 10 minuti e 20 in 24 ore per matrimonio, contate nel database.
+
+**Guasti e avvisi.** Un accesso rifiutato (`gmail_auth_failed`, Resend 401 e 403) segna il guasto e spegne di fatto le email; Home avvisa. Ogni cambio del servizio manda un avviso ai due partner (`features/email-service/notify.ts`, senza valori, dopo la risposta, best effort).
+
+**Uscita 1: migrazione e deploy partono insieme.** Per circa un minuto lo stato è `unknown`: nessuna email parte e nessun utente vede un errore.
+
+Quando le email sono spente, si usa `NullSender`, che non viene mai chiamato perché i chiamanti controllano prima lo stato.
 
 ## Trasporti e template
 
@@ -112,6 +119,7 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-12 | FEAT-2026-014 | Logo per tema nelle email: `siteUrl` e `themeId` in `renderLayout`, tema letto dal job e dalle azioni, fallback Giardino |
+| 2026-12-22 | FEAT-2026-026 | `loadEmailService()` al posto di `emailEnabled()`; `EMAIL_TRANSPORT` solo `smtp` o `none`; stati on/off/unknown; limiti; avvisi; variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM` non più usate |
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |
 | 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` |

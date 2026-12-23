@@ -5,7 +5,7 @@
      Approving the roadmap approves the requirements of every item at high level (gate A for its features);
      each feature still needs its plan approved (gate B). Adding or changing items needs the developer's approval again. -->
 
-Approval: approved 2026-12-20 by tonybartiloro
+Approval: approved 2026-12-22 by tonybartiloro
 
 Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001](../docs/adr/0001-stack-auth-ambienti.md)
 
@@ -34,6 +34,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-17 | Costi "a persona" anche per chi viene solo al party (confettata, open bar, …) | M | R-10, R-11 | done | FEAT-2026-017 |
 | R-18 | Togliere le funzioni di esportazione e importazione che non servono | M | — | done | FEAT-2026-018 |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | done | FEAT-2026-020 |
+| R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | in-progress | FEAT-2026-026 |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
@@ -161,3 +162,10 @@ Aggiunta dallo sviluppatore il 2026-12-20, durante R-17: "aggiungi una voce in r
 - **Scope (da precisare in F1):** oggi ci sono **Opzioni > Esporta** (JSON completo e quattro CSV: Compiti, Budget, Invitati, Regali), il **promemoria dell'ultimo export**, **Esporta CSV** e **Importa** (incolla o CSV, modello, Annulla importazione) nel menu Altro di Invitati e nello stato vuoto di Persone. In F1 si decide cosa togliere e cosa tenere; da chiarire in particolare la **copia di sicurezza**: la guida dice che il JSON è l'unico backup fuori dall'app, perché il piano gratuito del database non offre copie scaricabili. Rimozione di codice, test, pagine della Guida (`docs/functional/esportazione.md`, sezioni di `invitati.md`) ed eventuali dati usati solo da queste funzioni (per esempio la data dell'ultimo export), con migrazione solo se serve.
 - **Main acceptance criteria (high level):** nessun punto dell'app offre più le funzioni tolte, e nessun link porta a pagine sparite; le altre funzioni (risposte, conteggi, filtri, coda invii) restano uguali; Guida e documentazione allineate; nessun dato della coppia perso.
 - **Out:** cambiare le funzioni tenute.
+
+### R-19 — Inviti digitali animati per matrimonio e party, con i nomi degli invitati
+Aggiunta dallo sviluppatore il 2026-12-22, dopo un prototipo visto e scelto insieme: "vorrei scegliere tra diversi template animati tipo con la busta che si apre, con all'interno i nomi degli invitati"; "che venissero visualizzate già nelle mail, con un tasto per aprirlo nel browser; su WhatsApp invece deve funzionare già lì (o anche su Telegram)"; i testi "gestibili dall'app e automatici in base a nomi sposi, data evento, location".
+- **Goal:** ogni gruppo di invitati riceve un invito animato con i propri nomi, elegante per il matrimonio e di festa (ma sempre elegante) per il party, via email o in chat, e da lì risponde.
+- **Scope (da precisare in F1):** sei stili scelti dallo sviluppatore (matrimonio: Ceralacca, Fioritura, Fedi; party: Nero e oro, Champagne, Luci in giardino), ognuno in quattro varianti di colore; scelta di stile e colori con anteprima; testi automatici da nomi degli sposi, data, location e orari, con le frasi modificabili; orari di matrimonio e party (oggi non ci sono nell'app); invito al matrimonio per tutti e invito al party per chi viene solo al party; pagina dell'invito aperta dal link personale; animazione dentro l'email (GIF) con pulsante per aprirla nel browser; video da mandare in chat; file con i nomi di ogni gruppo creati dal browser degli sposi, senza costi.
+- **Main acceptance criteria (high level):** la coppia sceglie stile, colori e testi e vede l'anteprima; ogni gruppo vede i propri nomi nell'email, in chat e nella pagina; chi ha già un link continua a usarlo; se data, location o nomi cambiano la coppia lo vede; chi ha chiesto meno animazioni, usa un lettore di schermo o un telefono vecchio legge comunque l'invito; nessun dato di un gruppo è raggiungibile da un altro.
+- **Out:** editor grafico libero, musica, inviti stampati, sito del matrimonio.

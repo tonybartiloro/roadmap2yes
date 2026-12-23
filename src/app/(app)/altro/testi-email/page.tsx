@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { loadEmailTexts, type Db } from "@/features/email-texts/data";
 import { EmailTextsList } from "@/features/email-texts/EmailTextsList";
 import { INVITE_ONLY_COPY, LIST_COPY } from "@/features/email-texts/copy";
-import { readEmailConfig } from "@/lib/app-config";
+import { emailNotOff } from "@/components/email-status";
+import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: LIST_COPY.title };
@@ -33,7 +34,7 @@ export default async function EmailTextsPage() {
   return (
     <div className="flex max-w-xl min-w-0 flex-col gap-6">
       <h1 className="font-heading text-[28px] leading-9">{LIST_COPY.title}</h1>
-      <EmailTextsList snapshot={snapshot} emailEnabled={readEmailConfig().enabled} />
+      <EmailTextsList snapshot={snapshot} emailEnabled={emailNotOff(await loadEmailState())} />
     </div>
   );
 }
