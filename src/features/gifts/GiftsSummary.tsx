@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { plural } from "@/components/format";
 import type { GiftsSummary as Summary } from "@/domain/gifts";
-import { formatEuro } from "@/lib/money";
+import { formatEuroNb } from "@/lib/money";
 
 const TILE = "border-border bg-card flex min-h-20 flex-col gap-0.5 rounded-lg border p-3 text-left";
 
@@ -21,7 +21,7 @@ export function listValue(s: Summary): string {
   const count = plural(s.itemCount, "voce", "voci");
   return s.withoutPrice === s.itemCount
     ? `${count} · prezzi non indicati`
-    : `${count} · ${formatEuro(s.listTotalCents)}`;
+    : `${count} · ${formatEuroNb(s.listTotalCents)}`;
 }
 
 /**
@@ -53,7 +53,7 @@ export function GiftsSummary({
         </Tile>
       </div>
       <div className={TILE}>
-        <Tile label="Denaro ricevuto">{formatEuro(summary.moneyCents)}</Tile>
+        <Tile label="Denaro ricevuto">{formatEuroNb(summary.moneyCents)}</Tile>
       </div>
       {summary.toThank > 0 ? (
         <button

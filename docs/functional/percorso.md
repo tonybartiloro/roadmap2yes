@@ -46,7 +46,7 @@ Potete filtrare per "Miei", "Di {partner}" o "Tutti". Il filtro "Filtri" mostra 
 
 ## Compiti
 
-- **Aggiungere**: con il pulsante + in basso a destra. Servono un titolo e, se volete, una scadenza, una categoria, delle note e chi se ne occupa: "Entrambi", il partner A o il partner B.
+- **Aggiungere**: con il pulsante + in alto, accanto al titolo. Servono un titolo e, se volete, una scadenza, una categoria, delle note e chi se ne occupa: "Entrambi", il partner A o il partner B.
 - **Completare**: tocca la casella. Si annulla dal gruppo "Fatti".
 - **Modificare**: tocca la riga. Il consiglio della tappa e la nota "Indicativo: verificate sempre con il comune o la parrocchia" compaiono nelle tappe burocratiche.
 - **Eliminare**: compare "Annulla" per 8 secondi. I compiti generati dall'app restano nascosti in "Eliminati di recente" e non tornano da soli.

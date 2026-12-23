@@ -7,6 +7,7 @@ import { ChevronRight, Clock, History, Pencil, Plus, Wallet } from "lucide-react
 import { BudgetBar } from "@/components/BudgetBar";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
+import { AddButton } from "@/components/AddButton";
 import { HelpLink } from "@/components/HelpLink";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
@@ -57,7 +58,14 @@ export function BudgetOverview({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl leading-8 font-semibold">Budget</h1>
-          <HelpLink route="/budget" />
+          <div className="flex shrink-0 items-center gap-1">
+            <HelpLink route="/budget" />
+            <AddButton
+              label="Aggiungi una categoria"
+              testId="category-add"
+              onClick={() => setSheet("category")}
+            />
+          </div>
         </div>
         <p className="text-muted-foreground">
           Quanto spendere, dove e quando pagare: tutto in un posto, con lo storico delle modifiche.
@@ -227,17 +235,6 @@ export function BudgetOverview({
           </p>
         ) : null}
       </section>
-
-      <Button
-        type="button"
-        size="icon"
-        aria-label="Aggiungi una categoria"
-        data-testid="category-add"
-        onClick={() => setSheet("category")}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-      >
-        <Plus aria-hidden className="size-6!" />
-      </Button>
 
       {sheet === "total" ? (
         <TotalSheet open onOpenChange={close} currentTotal={totals.total} agreed={totals.agreed} />

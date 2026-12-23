@@ -19,7 +19,7 @@ In cima trovi una riga, per esempio **42 persone · 30 adulti · 8 bambini · 4 
 
 ## Aggiungere una persona
 
-Tocca **+ Aggiungi** in basso a destra e scegli **Una persona** oppure **Un gruppo**.
+Tocca **+** in alto, accanto al titolo, e scegli **Una persona** oppure **Un gruppo**.
 
 Per una persona compili:
 

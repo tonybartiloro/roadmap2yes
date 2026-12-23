@@ -12,7 +12,8 @@ import { fullName, sideText, typeText, type PartnerNames } from "./view";
 
 /**
  * Column template from 768 px (design §7): name, type, side, then group (flat list only) and table
- * (only with tables). Written out in full so Tailwind sees every class.
+ * (only with tables). Written out in full so Tailwind sees every class. Where there is room the names of groups and tables
+ * share the width with Nome, instead of wrapping on five lines next to an empty column (FEAT-2026-027).
  */
 export function rowColumns(withGroup: boolean, withTable: boolean, withPresence = false): string {
   // "Presenza" is the last column (design §1.2); the others narrow a little to keep Nome readable.
@@ -20,21 +21,21 @@ export function rowColumns(withGroup: boolean, withTable: boolean, withPresence 
     // The last column (5.5rem) holds "In attesa" with its icon on one line (whitespace-nowrap).
     if (withGroup && withTable) {
       // 6 tracks at 768 px: Type 4rem, so a long name wraps onto two lines, not four (DES-03, QA-20)
-      return "md:grid-cols-[minmax(8rem,1fr)_4rem_minmax(0,4.5rem)_minmax(0,5.5rem)_minmax(0,5rem)_5.5rem]";
+      return "md:grid-cols-[minmax(8rem,1fr)_4rem_minmax(0,4.5rem)_minmax(0,5.5rem)_minmax(0,5rem)_5.5rem] xl:grid-cols-[minmax(12rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)_5.5rem]";
     }
     if (withGroup) {
       return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,6rem)_5.5rem]";
     }
     if (withTable) {
-      return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,5rem)_5.5rem]";
+      return "md:grid-cols-[minmax(8rem,1fr)_4.5rem_minmax(0,5rem)_minmax(0,5rem)_5.5rem] lg:grid-cols-[minmax(11rem,1.3fr)_4.5rem_minmax(0,5.5rem)_minmax(0,1fr)_5.5rem]";
     }
     return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_5.5rem]";
   }
   if (withGroup && withTable) {
-    return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)_minmax(0,6rem)]";
+    return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)_minmax(0,6rem)] xl:grid-cols-[minmax(12rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)]";
   }
   if (withGroup) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,7rem)]";
-  if (withTable) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,6rem)]";
+  if (withTable) return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)_minmax(0,6rem)] lg:grid-cols-[minmax(11rem,1.3fr)_5rem_minmax(0,6rem)_minmax(0,1fr)]";
   return "md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)]";
 }
 

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import {
   namesFit,
@@ -229,9 +230,17 @@ export function VistaSwitch({ vista, onChange }: { vista: Vista; onChange: (v: V
         {options.map(([value, text]) => (
           <label
             key={value}
-            className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:outline-ring flex min-h-11 min-w-20 cursor-pointer items-center justify-center px-4 text-base font-medium has-[:focus-visible]:outline-2"
+            className={cn(
+              "has-[:focus-visible]:outline-ring flex min-h-11 min-w-20 cursor-pointer items-center justify-center px-4 text-base font-medium has-[:focus-visible]:outline-2",
+              vista === value && "bg-primary text-primary-foreground",
+            )}
           >
             <input
+              ref={(node) => {
+                // Seen on `?vista=sala` when the server answers in pieces: the page arrives with the tick, the browser
+                // drops it, and React does not know. It is put back (FEAT-2026-027).
+                if (node && node.checked !== (vista === value)) node.checked = vista === value;
+              }}
               type="radio"
               name="vista"
               value={value}

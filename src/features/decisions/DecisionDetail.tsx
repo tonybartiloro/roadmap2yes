@@ -398,23 +398,20 @@ export function DecisionDetail({
               {view.chosenAt ? formatEventTime(view.chosenAt) : ""}
             </p>
             {isDate ? <p>La data è scelta: per cambiare le scadenze riapri la scelta.</p> : null}
-            {costsReady && view.type === "location" ? (
-              <Link
-                href="/budget/costi"
-                className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
-              >
-                Altri costi della coppia
-              </Link>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3"
-              onClick={() => setReopening(true)}
-            >
-              <RotateCcw aria-hidden className="size-4" />
-              Riapri la scelta
-            </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {costsReady && view.type === "location" ? (
+                <Link
+                  href="/budget/costi"
+                  className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+                >
+                  Altri costi della coppia
+                </Link>
+              ) : null}
+              <Button type="button" variant="outline" onClick={() => setReopening(true)}>
+                <RotateCcw aria-hidden className="size-4" />
+                Riapri la scelta
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
       ) : null}

@@ -434,17 +434,6 @@ export function CategoryDetail({
         )}
       </section>
 
-      <Button
-        type="button"
-        size="icon"
-        aria-label="Aggiungi una voce"
-        data-testid="item-add-fab"
-        onClick={() => setSheet({ kind: "item", item: null })}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-      >
-        <Plus aria-hidden className="size-6!" />
-      </Button>
-
       {sheet?.kind === "category" ? (
         <CategorySheet
           key={category.id}

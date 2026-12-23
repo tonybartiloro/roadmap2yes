@@ -42,6 +42,7 @@ export function isActivePath(pathname: string, href: string): boolean {
 
 /**
  * One `<nav>`: fixed bottom bar under 768 px, left rail from 768 px (icons + labels from 1024 px).
+ * On a phone held sideways the rail is lower than its items: they get closer, and it scrolls if they still do not fit.
  * Targets are at least 44 px; text and icon together, active state not only by colour (bold + bar).
  */
 export function AppNav({
@@ -57,9 +58,9 @@ export function AppNav({
   return (
     <nav
       aria-label="Principale"
-      className="border-border bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-20 md:border-t-0 md:border-r md:pb-0 lg:w-56 print:hidden"
+      className="border-border bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-20 md:border-t-0 md:border-r md:overflow-y-auto md:pb-0 lg:w-56 print:hidden"
     >
-      <ul className="flex md:flex-col md:gap-1 md:p-2 md:pt-6 lg:p-4 lg:pt-6">
+      <ul className="flex md:flex-col md:gap-1 md:p-2 md:pt-6 lg:p-4 lg:pt-6 md:[@media(max-height:500px)]:gap-0 md:[@media(max-height:500px)]:pt-2">
         {items.map(({ href, label, icon: Icon, alsoActiveOn }) => {
           const active =
             isActivePath(pathname, href) ||
@@ -70,7 +71,7 @@ export function AppNav({
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] tracking-tight min-[360px]:text-xs md:min-h-14 md:rounded-md md:px-1 md:tracking-normal lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
+                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] tracking-tight min-[360px]:text-xs md:min-h-14 md:rounded-md md:px-1 md:[@media(max-height:500px)]:min-h-11 md:tracking-normal lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
                   active && "text-primary font-semibold",
                   !active && "hover:text-foreground",
                 )}

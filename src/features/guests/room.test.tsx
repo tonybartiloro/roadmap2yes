@@ -99,7 +99,7 @@ Element.prototype.getBoundingClientRect = function (this: Element) {
 
 import type { GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
-import { accessibleName, bodyFit } from "./MapTable";
+import { accessibleName, bodyFit, shortMark } from "./MapTable";
 import { buildItems, createTouchTracker, RoomView } from "./RoomView";
 import { waitForToastTimers } from "../../../tests/support/toasts";
 
@@ -708,5 +708,18 @@ describe("D26: 'ora tocca' after a save (REV-39)", () => {
     tracker.saved("1");
     advance(6_000);
     expect(tracker.snapshot([pair("1", "2")])).toBeNull();
+  });
+});
+
+describe("shortMark: what a small table shows instead of its name (FEAT-2026-027)", () => {
+  it.each([
+    ["Tavolo 3", "3"],
+    ["Tavolo 12", "12"],
+    ["Tavolo degli amici del mare", "am"],
+    ["Tavolo Zii di Verona", "Zi"],
+    ["Imperiale", "Im"],
+  ])("%s → %s", (label, mark) => {
+    expect(shortMark(label)).toBe(mark);
+    expect(label).toContain(mark); // seen text is part of the accessible name
   });
 });
