@@ -196,12 +196,20 @@ export function giftSchemas(today: PlainDate) {
     idVersion,
     setVisible: z.object({ visible: z.boolean() }),
     removeReservation: z.object({ id: uuid }),
-    // the recipient is a group XOR a person (the DB says `invalid_target` otherwise)
+    // the recipient is a group XOR a person XOR an invitation (the DB says `invalid_target` otherwise)
     restoreReservation: z
-      .object({ itemId: uuid, groupId: uuid.nullable(), guestId: uuid.nullable() })
-      .refine((v) => (v.groupId === null) !== (v.guestId === null), {
-        message: MESSAGES.invalid,
-      }),
+      .object({
+        itemId: uuid,
+        groupId: uuid.nullable(),
+        guestId: uuid.nullable(),
+        splitId: uuid.nullable().optional(),
+      })
+      .refine(
+        (v) => [v.groupId, v.guestId, v.splitId ?? null].filter((x) => x !== null).length === 1,
+        {
+          message: MESSAGES.invalid,
+        },
+      ),
     addReceived: received.transform(toReceivedValues),
     updateReceived: z
       .object({ id: uuid, version, ...receivedShape })

@@ -80,6 +80,11 @@ describe("loadGuests on a database before the R-04 migration (REV-12)", () => {
     expect(groupReads).toHaveLength(1);
   });
 
+  it("reads the third mode, custom ('Scegli tu')", async () => {
+    const { db } = fakeDb(() => ({ data: [{ ...LEGACY_ROW, rsvp_mode: "custom" }], error: null }));
+    expect((await loadGuests(db)).groups[0]?.rsvpMode).toBe("custom");
+  });
+
   it("any other error code still fails the load (no silent fallback)", async () => {
     const { db, groupReads } = fakeDb(() => ({ data: null, error: { code: "XX000" } }));
     await expect(loadGuests(db)).rejects.toBeInstanceOf(GuestsLoadError);

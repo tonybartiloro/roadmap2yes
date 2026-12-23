@@ -388,6 +388,23 @@ Decisione: [ADR-0007](../adr/0007-operatori-conteggio-fra-aree.md). Un conteggio
 - **Limite di 99 come tetto di coerenza** (SEC-4): non è una quota di spazio. Le righe eliminate restano, quindi chi crea ed elimina in ciclo può far crescere le righe e l'audit. Il rischio è di spazio sul piano gratuito. Il limite vale solo per l'inserimento, sotto un lucchetto per matrimonio.
 - **Test di sicurezza**: `supabase/tests/qa_operators_security.test.sql` copre la matrice ruolo × operazione, `execute`, il ritorno intero, `search_path`, l'altro matrimonio e i facoltativi o eliminati.
 
+## Invito animato sulla pagina pubblica (FEAT-2026-026)
+
+Uscita 2, ADR-0003 (terzo bersaglio e chiave `invitation`), ADR-0008 (prenotazioni per invito), ADR-0011, ADR-0012. Round di sicurezza 1 e 2 con riscontri SEC2-1 e SEC2-7.
+
+- **Un solo bersaglio per persona.** `private.rsvp_targets` dà a ogni persona viva gruppo, persona o invito, mai due. `rsvp_cover`, la creazione dei link e lo stato ne derivano: un link non può coprire più persone di quelle che la pagina dichiara. Ogni modifica a `rsvp_targets` o a `rsvp_cover` richiede un giro di sicurezza.
+- **Privilegi delle tabelle nuove.** `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`, `invite_settings`, `invite_texts`: RLS con `guests/read`, `select` per `authenticated`, nessuna scrittura diretta; `anon` e `service_role` non ricevono nulla, con `revoke` esplicito (in locale `service_role` riceve tutto, in produzione nulla: l'errore non si vedrebbe). Le RPC di scrittura sono `SECURITY DEFINER`, con `guests/write`, `revoke` da tutti i ruoli e un solo `grant`. `rsvp_page` resta solo di `service_role`. I pgTAP leggono i privilegi dal catalogo (`qa_catalog_matrix`).
+- **La chiave `invitation` di `rsvp_page` è un insieme chiuso** (AC8): `first`, `people` (gli id già presenti nella pagina, nell'ordine dei nomi), e per ciascun evento `style`, `palette`, `phrase`, `time`. Niente altri destinatari, contatti, stato di invio né l'istante del segno. Chi è solo al party non riceve la parte del matrimonio, e viceversa. `pickPage` ignora le chiavi sconosciute e un `invitation` malformata vale `null`, mai un errore. Un test sull'insieme esatto delle chiavi copre i casi: non mandato, mandato, persona, solo party, misto.
+- **Il segno.** `rsvp_links.invite_at` apre l'invito: senza segno, `invitation` è `null` e la pagina è identica a quella di prima, senza importare nulla di nuovo. Si scrive **prima** che parta la condivisione (BR16). Pagina chiusa o risposta persa lasciano il segno: il foglio lo dice (`MARK_UNSURE`) e propone di riprovare. I segni sono al massimo 10 per link e fuori dall'audit (SEC2-5).
+- **Intestazioni e CSP invariati.** L'anteprima è l'animazione viva, non un `<video>`; niente worker, niente risorse di terzi, caratteri serviti dall'app (`next/font`). Restano `noindex`, `no-store`, titolo e anteprima del link senza nomi.
+- **Testo sempre come testo.** Nomi e frasi dell'invito sono resi come testo React o disegnati sul canvas, mai come HTML. I nomi nella carta ferma sono testo vero, letto una volta dal lettore di schermo.
+- **Ripiego automatico.** Il livello dell'invito sta in un confine d'errore: se cade restano le risposte. `inert` si mette solo dopo l'idratazione e mai se il livello si è rotto (SEC2-3), così "Rivedi l'invito" non può chiudere fuori da una pagina utilizzabile.
+- **Ganci di prova solo con `E2E_CLOCK`.** `window.r2yInvite` (`freeze`, `stats`) esiste solo se `isTestClockAllowed()`: `E2E_CLOCK=1` e `VERCEL` non definita. Su Vercel non c'è mai: lo decide il server (`src/lib/clock.ts`, con i test in `src/lib/clock.test.ts`) e lo passa alla pagina.
+
+**Residuo accettato (SEC2-2).** Il link di un invito resta di quell'invito: chi lo ha ricevuto continua ad aprirlo anche se la persona a cui lo aveva mandato è stata spostata, e vede le persone che ci sono ora, con le loro risposte e note sul cibo. Il link **personale** di una persona, invece, la segue sempre e non mostra più chi ha lasciato. La conferma prima di salvare la divisione conta solo i link che smettono davvero di funzionare. Per separare davvero due persone serve **Nuovo link** sull'invito che si lascia; la Guida lo dice.
+
+**Residuo noto (SEC2-9).** Se la persona che aveva ricevuto un link personale va nel cestino o è eliminata, quel link continua ad aprire l'invito per gli altri dello stesso invito, come succede già con i link di gruppo: altrimenti chi resta perderebbe il proprio. Lo chiude solo "Nuovo link".
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -418,4 +435,5 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-21 | FEAT-2026-020 | Sesto ambito della chiave segreta (recupero del codice, ADR-0009): limiti in `recovery_take`, token mai in log, residui B8 e B9; testi della coppia con trigger `email_texts_0_check`, audit senza testi |
 | 2026-12-22 | FEAT-2026-022 | `service_role` legge solo 14 tabelle e non scrive direttamente; controllo settimanale senza la chiave di staging |
 | 2026-12-22 | FEAT-2026-025 | `GMAIL_APP_PASSWORD`: casella dedicata, la password dell'account è rifiutata, errori solo come codici |
+| 2026-12-23 | FEAT-2026-026 | Uscita 2 (ADR-0011, ADR-0012): `rsvp_targets` come unica regola, privilegi delle tabelle nuove, chiave `invitation` chiusa, segno `invite_at`, ganci di prova solo con `E2E_CLOCK`, residui SEC2-2 e SEC2-9 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |

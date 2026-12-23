@@ -20,7 +20,9 @@ export function RsvpClosedGate({
   deadlineOn,
   topLink,
   after,
+  lead,
 }: {
+  lead?: ReactNode;
   topLink?: ReactNode;
   after?: ReactNode;
   action: RsvpAction;
@@ -41,6 +43,7 @@ export function RsvpClosedGate({
       deadlineOn={refused ? state.deadlineOn : deadlineOn}
       refused={refused}
       topLink={topLink}
+      lead={lead}
       after={after}
     />
   );

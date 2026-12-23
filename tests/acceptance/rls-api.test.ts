@@ -305,6 +305,38 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     p_tested: true,
   });
   if (emailService.error) throw new Error(`seed email_services: ${emailService.error.message}`);
+  // FEAT-2026-026 (T1): one invitation of two people of the group, and their names in the other order. Only the
+  // founder's session can write them: the secret key has no privilege on these tables and RPCs.
+  const pair: string[] = [];
+  for (const first_name of ["Luca", "Marta"]) {
+    pair.push(await insertOne("guests", { wedding_id: w.weddingId, first_name, group_id: group }));
+  }
+  const groupRow = await service.from("guest_groups").select("version").eq("id", group);
+  const split = await w.founderClient.rpc("rsvp_set_split", {
+    p_group_id: group,
+    p_expected_version: rows(groupRow)[0]!["version"] as number,
+    p_mode: "custom",
+    p_splits: [{ id: null, origin_guest_id: null, guest_ids: pair }],
+  });
+  if (split.error) throw new Error(`seed rsvp_splits: ${split.error.message}`);
+  const order = await w.founderClient.rpc("rsvp_set_name_order", {
+    p_expected: pair,
+    p_order: [...pair].reverse(),
+  });
+  if (order.error) throw new Error(`seed rsvp_name_order: ${order.error.message}`);
+  // FEAT-2026-026 (T2): the choices and one text of the invitations, by the founder's session too.
+  const choices = await w.founderClient.rpc("invite_settings_save", {
+    p_expected_version: 0,
+    p_fields: { wedding_style: "fedi" },
+  });
+  if (choices.error) throw new Error(`seed invite_settings: ${choices.error.message}`);
+  const phrase = await w.founderClient.rpc("invite_text_save", {
+    p_event: "wedding",
+    p_field: "phrase",
+    p_expected_version: 0,
+    p_value: "Con gioia {vi} aspettiamo",
+  });
+  if (phrase.error) throw new Error(`seed invite_texts: ${phrase.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -336,6 +368,11 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
   };
 }
 
+/**
+ * Every table of W1 as the secret key reads it. `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`,
+ * `invite_settings` and `invite_texts` are always empty here: the secret key cannot read them (FEAT-2026-026). That nobody can write them is asserted
+ * table by table below (42501) and in supabase/tests/{rsvp_splits,invite_settings,qa_cross_wedding}.test.sql.
+ */
 async function snapshot(wedding: string, label: string): Promise<Record<string, unknown>> {
   const service = loose(serviceClient());
   const out: Record<string, unknown> = {};

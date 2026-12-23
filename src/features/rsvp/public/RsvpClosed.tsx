@@ -24,7 +24,10 @@ export function RsvpClosed({
   topLink,
   after,
   bare = false,
+  lead,
 }: {
+  /** "Rivedi l'invito": after the banner, so a refusal alert stays the first element (DES-91). */
+  lead?: ReactNode;
   bare?: boolean;
   /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section after the summary. */
   topLink?: ReactNode;
@@ -56,6 +59,7 @@ export function RsvpClosed({
         <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />
         <p>{text}</p>
       </div>
+      {lead}
       <RsvpHeader couple={couple} dateLabel={dateLabel} locationLabel={locationLabel} closed />
       {topLink}
       <RsvpSummary people={people} thanks={false} changed={[]} readOnly />

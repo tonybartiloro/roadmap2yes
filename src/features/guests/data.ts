@@ -34,8 +34,11 @@ import {
 export type Db = SupabaseClient<Database>;
 
 export type GuestView = Guest & { version: number };
-/** How a group answers (FEAT-2026-004 BR1): one link for the group, or one per person. */
-export type RsvpMode = "together" | "separate";
+/**
+ * How a group answers (FEAT-2026-004 BR1): one link for the group, or one per person; `custom` =
+ * "Scegli tu", the couple divides the group into invitations (FEAT-2026-026, ADR-0011).
+ */
+export type RsvpMode = "together" | "separate" | "custom";
 /**
  * `rsvpMode` is always set by `loadGuests`; it is optional only so the fixtures written before
  * R-04 keep compiling (read it with `?? "together"`, the column default).
@@ -429,7 +432,10 @@ async function readLevel(db: Db, level: SchemaLevel): Promise<GuestsSnapshot> {
       name: g.name,
       deletedAt: g.deleted_at,
       version: g.version,
-      rsvpMode: g.rsvp_mode === "separate" ? ("separate" as const) : ("together" as const),
+      rsvpMode:
+        g.rsvp_mode === "separate" || g.rsvp_mode === "custom"
+          ? (g.rsvp_mode as "separate" | "custom")
+          : ("together" as const),
     })),
     tables: unique(tables).map((t) => ({
       id: t.id,

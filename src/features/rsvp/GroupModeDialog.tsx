@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { plural } from "@/components/format";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,105 +13,94 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useConflict } from "@/features/budget/use-conflict";
-import { RSVP_STALE_CODES } from "./constants";
-import { setGroupModeAction } from "./actions";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { RsvpMode } from "@/features/guests/data";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
+import { setSplitAction } from "./actions";
+import type { ModeImpact } from "./division";
 
-export type GroupMode = "together" | "separate";
+const CHOICES: readonly { value: RsvpMode; label: string }[] = [
+  { value: "together", label: "Insieme" },
+  { value: "separate", label: "Ognuno per sé" },
+  { value: "custom", label: "Scegli tu" },
+];
 
-const MODE_WORDS: Record<GroupMode, string> = {
-  together: "insieme",
-  separate: "ognuno per sé",
+/** The confirmation of a change (design §2.7): the two numbers of `modeChangeImpact`. */
+export function changeImpactText({
+  stop,
+  needed,
+  changed = 0,
+}: ModeImpact & { changed?: number }): string {
+  const stops =
+    stop === 1
+      ? "1 link già mandato smette di funzionare"
+      : `${stop} link già mandati smettono di funzionare`;
+  // a sent link that goes on working but opens fewer people: nothing "stops" there
+  const narrows =
+    changed === 1
+      ? "1 link già mandato apre ora meno persone"
+      : `${changed} link già mandati aprono ora meno persone`;
+  const wants =
+    needed === 0
+      ? "non ne servono di nuovi"
+      : needed === 1
+        ? "ne serve 1 nuovo"
+        : `ne servono ${needed} nuovi`;
+  const parts = [...(stop > 0 || changed === 0 ? [stops] : []), ...(changed > 0 ? [narrows] : [])];
+  return `Cambiando, ${parts.join(", ")} e ${wants}. Le risposte date restano alle persone.`;
+}
+
+/** Said after the change: only the two modes this dialog saves by itself. */
+const DONE: Record<"together" | "separate", string> = {
+  together: "Ora il gruppo risponde insieme.",
+  separate: "Ora risponde ognuno per sé.",
 };
 
 /**
- * Consequence of the switch: only what really exists (design §1.2, BR3). `groupLink` = the group
- * has a link now; `personalLinks` = non-revoked personal links of its people.
- */
-export function modeConsequence(
-  to: GroupMode,
-  counts: { people: number; personalLinks: number; groupLink: boolean },
-): string {
-  if (to === "separate") {
-    return counts.groupLink
-      ? `Passando a "ognuno per sé" il link del gruppo smette di funzionare: servono ${plural(counts.people, "link nuovo", "link nuovi")}.`
-      : `Passando a "ognuno per sé" ogni persona avrà il suo link. Nessun link da disattivare.`;
-  }
-  if (counts.personalLinks === 0) {
-    return `Passando a "insieme" basta un solo link per il gruppo. Nessun link da disattivare.`;
-  }
-  const stop =
-    counts.personalLinks === 1
-      ? "il link personale smette"
-      : `i ${counts.personalLinks} link personali smettono`;
-  return `Passando a "insieme" ${stop} di funzionare: basta un solo link per il gruppo.`;
-}
-
-/**
- * "Come rispondono" of a group: confirms the switch to the other mode and writes the consequence.
- * Focus starts on "Annulla". Mount it when open (with a `key`); `onOpenChange(false)` closes it.
- * `people` = live members (new personal links needed), `personalLinks` = non-revoked personal
- * links of the members. A write conflict opens the ConflictDialog.
+ * "Come rispondono" of a group: Insieme, Ognuno per sé or Scegli tu (design §2.7). The first two are
+ * saved here, with a confirmation that carries the numbers when a link already sent would stop;
+ * "Scegli tu" hands over to the "Dividi il gruppo" sheet (`onChooseSplit`). A partner who wrote first
+ * (`group_changed`) is said in words and the screen reloads; the choice stays selected, nothing is
+ * lost. Mount it when open (with a `key`); `onOpenChange(false)` closes it.
  */
 export function GroupModeDialog({
   groupId,
   groupName,
   version,
   mode,
-  people,
-  personalLinks,
-  groupLink,
+  impactOf,
+  onChooseSplit,
   onOpenChange,
+  splitReady = true,
 }: {
+  /** The database has the divisions (M1). Without it only "Insieme" and "Ognuno per sé" exist. */
+  splitReady?: boolean;
   groupId: string;
   groupName: string;
+  /** The version of the group the person saw (it follows a reload). */
   version: number;
-  mode: GroupMode;
-  people: number;
-  personalLinks: number;
-  /** The group has a non-revoked link now. */
-  groupLink: boolean;
+  mode: RsvpMode;
+  /** `modeChangeImpact` for the group, closed over the screen's data. */
+  impactOf: (to: "together" | "separate") => ModeImpact;
+  /** Opens "Dividi il gruppo"; the caller closes this dialog. */
+  onChooseSplit: () => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
   const returnFocus = useFocusReturn(true, [`Azioni del gruppo ${groupName}`]);
+  const [choice, setChoice] = useState<RsvpMode>(mode);
+  const [confirming, setConfirming] = useState<ModeImpact | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const target: GroupMode = mode === "together" ? "separate" : "together";
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  function done(result: Awaited<ReturnType<typeof setGroupModeAction>>) {
-    if (result.ok) {
-      toast(
-        target === "separate" ? "Ora risponde ognuno per sé." : "Ora il gruppo risponde insieme.",
-      );
-      onOpenChange(false);
-      router.refresh();
-      return;
-    }
-    setError(result.message);
-    if (RSVP_STALE_CODES.has(result.code)) router.refresh();
-  }
-
-  const conflict = useConflict({
-    labels: { mode: "Come rispondono" },
-    formatValue: (_field, value) => MODE_WORDS[value as GroupMode] ?? String(value ?? "—"),
-    partnerName: "Il tuo partner",
-    onResolved: done,
-    onCancel: () => {
-      onOpenChange(false);
-      router.refresh();
-    },
-  });
-
-  async function confirm() {
+  async function save(to: "together" | "separate") {
     setError(null);
-    const send = (v: number) => setGroupModeAction({ groupId, version: v, mode: target });
     setPending(true);
-    let result: Awaited<ReturnType<typeof send>>;
+    let result: Awaited<ReturnType<typeof setSplitAction>>;
     try {
-      result = await send(version);
+      result = await setSplitAction({ groupId, version, mode: to });
     } catch {
       // Offline or the server did not answer: say so, nothing was changed.
       setPending(false);
@@ -120,43 +108,98 @@ export function GroupModeDialog({
       return;
     }
     setPending(false);
-    if (conflict.handle(result, { mode: target }, send)) return;
-    done(result);
+    if (result.ok) {
+      toast(DONE[to]);
+      onOpenChange(false);
+      router.refresh();
+      return;
+    }
+    setConfirming(null);
+    setError(result.message);
+    router.refresh();
   }
 
+  function next() {
+    if (choice === "custom") return onChooseSplit();
+    const impact = impactOf(choice);
+    if (impact.stop > 0) setConfirming(impact);
+    else void save(choice);
+  }
+
+  const unchanged = choice === mode && choice !== "custom";
+
   return (
-    <>
-      <AlertDialog open onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
-        <AlertDialogContent
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            cancelRef.current?.focus();
-          }}
-          onCloseAutoFocus={returnFocus}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Come rispondono</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`${groupName}: ora risponde ${MODE_WORDS[mode]}. `}
-              {modeConsequence(target, { people, personalLinks, groupLink })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {error ? (
-            <p role="alert" className="text-destructive text-base">
-              {error}
+    <AlertDialog open onOpenChange={(open) => (pending ? undefined : onOpenChange(open))}>
+      <AlertDialogContent
+        ref={contentRef}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const checked = contentRef.current?.querySelector<HTMLElement>(
+            '[role="radio"][data-state="checked"]',
+          );
+          (checked ?? contentRef.current?.querySelector<HTMLElement>("button"))?.focus();
+        }}
+        onCloseAutoFocus={returnFocus}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>Come rispondono</AlertDialogTitle>
+          <AlertDialogDescription>{groupName}</AlertDialogDescription>
+        </AlertDialogHeader>
+        {confirming ? (
+          <>
+            <p role="status" className="text-base">
+              {changeImpactText(confirming)}
             </p>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel ref={cancelRef} disabled={pending}>
-              Annulla
-            </AlertDialogCancel>
-            <Button type="button" disabled={pending} onClick={() => void confirm()}>
-              {pending ? "Un attimo…" : `Passa a ${MODE_WORDS[target]}`}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      {conflict.dialog}
-    </>
+            <AlertDialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                autoFocus
+                disabled={pending}
+                onClick={() => setConfirming(null)}
+              >
+                Non ora
+              </Button>
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => void save(choice as "together" | "separate")}
+              >
+                {pending ? "Un attimo…" : "Cambia"}
+              </Button>
+            </AlertDialogFooter>
+          </>
+        ) : (
+          <>
+            <RadioGroup
+              value={choice}
+              onValueChange={(value) => setChoice(value as RsvpMode)}
+              aria-label="Come rispondono"
+              disabled={pending}
+            >
+              {CHOICES.filter((c) => splitReady || c.value !== "custom").map((c) => (
+                <div key={c.value} className="flex min-h-11 items-center gap-3">
+                  <RadioGroupItem id={`mode-${c.value}`} value={c.value} />
+                  <Label htmlFor={`mode-${c.value}`} className="flex-1 py-2 text-base font-normal">
+                    {c.label}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+            {error ? (
+              <p role="alert" className="text-destructive text-base">
+                {error}
+              </p>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending}>Annulla</AlertDialogCancel>
+              <Button type="button" disabled={pending || unchanged} onClick={next}>
+                {pending ? "Un attimo…" : choice === "custom" ? "Dividi il gruppo" : "Salva"}
+              </Button>
+            </AlertDialogFooter>
+          </>
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(515); -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(560); -- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -95,6 +95,15 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 -- FEAT-2026-026 (E1): the e-mail service (SELECT-only: every write goes through RPCs; secret_box is not readable).
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('email_services', 'wedding_id', 'wedding_id', true, null, false, null, null);
+-- FEAT-2026-026 (T1): invitations of a group, their people, the order of the names (SELECT-only: written by RPCs)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('rsvp_splits', 'wedding_id', 'wedding_id', true, null, false, null, null),
+  ('rsvp_split_people', 'wedding_id', 'wedding_id', true, null, false, null, null),
+  ('rsvp_name_order', 'wedding_id', 'wedding_id', true, null, false, null, null);
+-- FEAT-2026-026 (T2): the choices and the texts of the invitations (SELECT-only: written by RPCs)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('invite_settings', 'wedding_id', 'wedding_id', true, null, false, null, null),
+  ('invite_texts', 'wedding_id', 'wedding_id', true, null, false, null, null);
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -167,6 +176,14 @@ begin
   insert into public.rsvp_responses (id, wedding_id, status)
     select id, p_wedding, 'yes' from public.guests where wedding_id = p_wedding and spouse is null;
   insert into public.rsvp_settings (wedding_id, responses_until) values (p_wedding, current_date + 100);
+  insert into public.rsvp_splits (wedding_id, group_id) select p_wedding, id from public.guest_groups where wedding_id = p_wedding;
+  insert into public.rsvp_split_people (guest_id, split_id, wedding_id)
+    select g.id, s.id, p_wedding from public.guests g join public.rsvp_splits s on s.group_id = g.group_id where g.wedding_id = p_wedding;
+  insert into public.rsvp_name_order (guest_id, wedding_id, position)
+    select id, p_wedding, 1 from public.guests where wedding_id = p_wedding and spouse is null;
+  insert into public.invite_settings (wedding_id, wedding_style, wedding_palette, party_style, party_palette, first_partner)
+    values (p_wedding, 'fedi', 2, 'luci', 3, 1);
+  insert into public.invite_texts (wedding_id, event, field, value) values (p_wedding, 'wedding', 'phrase', 'Frase finta');
   insert into public.location_estimates (wedding_id, source) values (p_wedding, 'guest_list');
   insert into public.gift_items (wedding_id, kind, name, amount_cents) values (p_wedding, 'fund', 'Viaggio', 500000);
   insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on)

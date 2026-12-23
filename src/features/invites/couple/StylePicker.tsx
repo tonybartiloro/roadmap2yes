@@ -1,0 +1,164 @@
+"use client";
+
+import { useId, useMemo, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { InviteCard } from "../public/InviteCard";
+import { PALETTE_NUMBERS, STYLES, sampleContent, STYLES_BY_EVENT, isPaletteNumber, type InviteEvent, type PaletteNumber, type StyleId } from "@/domain/invites";
+import { cn } from "@/lib/utils";
+
+/**
+ * A choice drawn as a card: a real radio (arrows, one tab stop) inside a label that is at least 44 px tall.
+ * The mark of the chosen one is the filled radio AND a thicker border; the name is always written.
+ */
+export function Choice({ value, checked, disabled, children }: { value: string; checked: boolean; disabled?: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <label
+      htmlFor={id}
+      className={cn(
+        "bg-card flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg border-input has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2",
+        checked ? "border-primary border-4 p-[9px]" : "border-2 p-[11px]",
+        disabled && "cursor-not-allowed opacity-60",
+      )}
+    >
+      <RadioGroupItem id={id} value={value} disabled={disabled} />
+      <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
+    </label>
+  );
+}
+
+/** Matrimonio | Party. */
+export function EventSwitch({ event, onChange, disabled }: { event: InviteEvent; onChange: (event: InviteEvent) => void; disabled?: boolean }) {
+  return (
+    <RadioGroup
+      aria-label="Invito per"
+      value={event}
+      onValueChange={(next) => (next === "wedding" || next === "party") && onChange(next)}
+      className="grid-cols-2"
+      disabled={disabled}
+    >
+      <Choice value="wedding" checked={event === "wedding"} {...(disabled ? { disabled } : {})}>
+        <span className="font-medium">Matrimonio</span>
+      </Choice>
+      <Choice value="party" checked={event === "party"} {...(disabled ? { disabled } : {})}>
+        <span className="font-medium">Party</span>
+      </Choice>
+    </RadioGroup>
+  );
+}
+
+/** A style as a card: the still card of that style in its colours, scaled down, and the name below. */
+function StyleTile({ id, event, palette, checked, disabled }: { id: StyleId; event: InviteEvent; palette: PaletteNumber; checked: boolean; disabled?: boolean }) {
+  const htmlId = useId();
+  const content = useMemo(() => sampleContent(event, { style: id, palette }), [event, id, palette]);
+  return (
+    <label
+      htmlFor={htmlId}
+      className={cn(
+        "bg-card has-[:focus-visible]:ring-ring flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border-input has-[:focus-visible]:ring-2",
+        checked ? "border-primary border-4 p-[5px]" : "border-2 p-[7px]",
+        disabled && "cursor-not-allowed opacity-60",
+      )}
+    >
+      <RadioGroupItem id={htmlId} value={id} disabled={disabled} className="sr-only" />
+      <span className="relative block aspect-[4/5] w-full overflow-hidden rounded-sm border" aria-hidden>
+        <span className="pointer-events-none absolute inset-0 block overflow-hidden" inert>
+          <InviteCard content={content} />
+        </span>
+        {checked ? (
+          <span className="bg-primary text-primary-foreground absolute top-1 right-1 flex size-6 items-center justify-center rounded-full">
+            <Check className="size-4" />
+          </span>
+        ) : null}
+      </span>
+      <span className="min-h-11 text-center text-sm leading-tight font-medium break-words">{STYLES[id].name}</span>
+    </label>
+  );
+}
+
+const dot ="inline-block size-5 shrink-0 rounded-full border border-black/30 dark:border-white/40";
+
+/**
+ * Three styles per event, four colours per style. `remembered` is the colour last used with each style in this
+ * session: going back to a style finds its colour again. Dots and swatches are decoration, the names are text.
+ */
+export function StylePicker({
+  event,
+  style,
+  palette,
+  remembered,
+  onChange,
+  disabled,
+}: {
+  event: InviteEvent;
+  style: StyleId;
+  palette: PaletteNumber;
+  remembered: Readonly<Partial<Record<StyleId, PaletteNumber>>>;
+  onChange: (style: StyleId, palette: PaletteNumber) => void;
+  disabled?: boolean;
+}) {
+  const current = STYLES[style];
+  const off = disabled ? { disabled } : {};
+  const styleLabel = useId();
+  const colourLabel = useId();
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <p id={styleLabel} className="text-base font-medium">
+          Stile
+        </p>
+        <RadioGroup
+          aria-labelledby={styleLabel}
+          value={style}
+          onValueChange={(next) => {
+            const found = STYLES_BY_EVENT[event].find((id) => id === next);
+            if (found) onChange(found, remembered[found] ?? 1);
+          }}
+          className="grid-cols-3 gap-2"
+          {...off}
+        >
+          {STYLES_BY_EVENT[event].map((id) => (
+            <StyleTile
+              key={id}
+              id={id}
+              event={event}
+              palette={id === style ? palette : (remembered[id] ?? 1)}
+              checked={id === style}
+              {...off}
+            />
+          ))}
+        </RadioGroup>
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <p id={colourLabel} className="text-base font-medium">
+          Colori di {current.name}
+        </p>
+        <RadioGroup
+          aria-labelledby={colourLabel}
+          value={String(palette)}
+          onValueChange={(next) => {
+            const n = Number(next);
+            if (isPaletteNumber(n)) onChange(style, n);
+          }}
+          className="grid-cols-1 min-[380px]:grid-cols-2"
+          {...off}
+        >
+          {PALETTE_NUMBERS.map((n) => {
+            const def = current.palettes[n - 1]!;
+            return (
+              <Choice key={n} value={String(n)} checked={n === palette} {...off}>
+                <span aria-hidden className="flex shrink-0 -space-x-1">
+                  <span className={dot} style={{ background: def.dots[0] }} />
+                  <span className={dot} style={{ background: def.dots[1] }} />
+                </span>
+                <span className="font-medium break-words">{def.name}</span>
+              </Choice>
+            );
+          })}
+        </RadioGroup>
+      </div>
+      <p className="text-muted-foreground text-sm">Stile e colori valgono per tutti gli inviti di questo evento.</p>
+    </div>
+  );
+}

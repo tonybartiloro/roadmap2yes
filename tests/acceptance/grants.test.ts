@@ -17,6 +17,7 @@ import {
   FUNCTIONS,
   loadCatalog,
   loose,
+  SESSION_ONLY,
   TABLES,
   type Catalog,
 } from "./support/matrix";
@@ -88,9 +89,28 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
     },
   );
 
-  it.each(Object.keys(FUNCTIONS))("the secret key can execute %s", async (name) => {
+  it.each(Object.keys(FUNCTIONS).filter((name) => !SESSION_ONLY.has(name)))(
+    "the secret key can execute %s",
+    async (name) => {
+      const error = await call(serviceClient(), name, argsFor(name));
+      expect(error?.message ?? "", name).not.toMatch(DENIED);
+    },
+  );
+
+  it("the functions denied to the secret key are exactly these", () => {
+    expect([...SESSION_ONLY].sort()).toEqual([
+      "invite_settings_save",
+      "invite_text_save",
+      "rsvp_open_invite",
+      "rsvp_set_name_order",
+      "rsvp_set_split",
+    ]);
+  });
+
+  it.each([...SESSION_ONLY])("the secret key cannot execute %s (couple's session only)", async (name) => {
     const error = await call(serviceClient(), name, argsFor(name));
-    expect(error?.message ?? "", name).not.toMatch(DENIED);
+    expect(error?.code, name).toBe("42501");
+    expect(error?.message, name).toMatch(DENIED);
   });
 
   it("the surface PostgREST advertises matches the roles: anon sees nothing, a user sees no service function or table", async () => {

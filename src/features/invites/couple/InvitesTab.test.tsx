@@ -1,0 +1,300 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GuestView } from "@/features/guests/data";
+import type { Recipient } from "@/features/rsvp/view";
+import { DEFAULT_SETTINGS, NO_TEXTS, type InvitesData } from "../data";
+import { InvitesTab } from "./InvitesTab";
+
+const actions = vi.hoisted(() => ({ saveSettings: vi.fn(), saveText: vi.fn(), reload: vi.fn() }));
+vi.mock("../actions", () => ({
+  saveSettingsAction: actions.saveSettings,
+  saveTextAction: actions.saveText,
+  reloadInvitesAction: actions.reload,
+}));
+vi.mock("../fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "fonts" }));
+vi.mock("../public/player", () => ({
+  motionChoice: () => "reduced",
+  createInvitePlayer: () => ({ show() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast }));
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+
+const data = (extra: Partial<InvitesData> = {}): InvitesData => ({
+  settings: DEFAULT_SETTINGS,
+  texts: NO_TEXTS,
+  date: "2027-09-03",
+  datePeriod: false,
+  place: "Villa dei Cipressi, Fiesole",
+  openLinkIds: [],
+  ...extra,
+});
+const guest = (id: string, firstName: string): GuestView =>
+  ({ id, firstName, lastName: "Prova", category: "adult", deletedAt: null, version: 1 }) as GuestView;
+const recipients: Recipient[] = [{ kind: "group", id: "g", name: "Famiglia Prova", memberIds: ["1", "2"] }];
+const guests = [guest("1", "Anna"), guest("2", "Luca")];
+
+const view = (props: { data?: InvitesData; canWrite?: boolean; a?: string | null; b?: string | null } = {}) =>
+  render(
+    <InvitesTab
+      data={props.data ?? data()}
+      partnerA={props.a === undefined ? "Jolanda" : props.a}
+      partnerB={props.b === undefined ? "Tito" : props.b}
+      recipients={recipients}
+      guests={guests}
+      counts={{ sent: 1, toSend: 2, resend: 0 }}
+      canWrite={props.canWrite ?? true}
+    />,
+  );
+const saved = (over: Partial<typeof DEFAULT_SETTINGS> = {}) => ({
+  ok: true,
+  settings: { ...DEFAULT_SETTINGS, version: 1, ...over },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+describe("Riepilogo", () => {
+  it("shows the numbers, the two lines of the design and no switch", () => {
+    view();
+    expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 2");
+    expect(screen.getByText("Gli invitati vedono l'invito quando lo mandi.")).toBeTruthy();
+    expect(screen.getByText(/Per provare, aggiungi un invitato finto/)).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("says what is missing with the link to fix it", () => {
+    view({ data: data({ date: null, place: null }), a: null, b: null });
+    expect(screen.getByTestId("missing-couple").textContent).toContain("Scrivi almeno il nome di uno sposo");
+    expect(within(screen.getByTestId("missing-date")).getByRole("link", { name: "Vai a Scelte" }).getAttribute("href")).toBe("/scelte/date");
+    expect(screen.getByTestId("missing-place").textContent).toContain("Luogo da confermare");
+  });
+
+  it("read-only: the line, and nothing to change", () => {
+    view({ canWrite: false });
+    expect(screen.getByText("Puoi vedere gli inviti, non cambiarli.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Salva la frase" })).toBeNull();
+    expect((screen.getByRole("radio", { name: "Fioritura" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("Aspetto", () => {
+  it("a style is saved at once with its colour, and Annulla puts it back", async () => {
+    actions.saveSettings.mockResolvedValue(saved({ weddingStyle: "fioritura" }));
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Fioritura" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalled());
+    expect(actions.saveSettings).toHaveBeenCalledWith({ version: 0, patch: { wedding_style: "fioritura", wedding_palette: 1 } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Salvato", expect.anything()));
+    const undo = (toast.mock.calls[0]![1] as { action: { onClick: () => void } }).action;
+    actions.saveSettings.mockResolvedValue(saved());
+    act(() => undo.onClick());
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledTimes(2));
+    expect(actions.saveSettings).toHaveBeenLastCalledWith({ version: 1, patch: { wedding_style: "ceralacca", wedding_palette: 1 } });
+  });
+
+  it("every colour has its written name and going back to a style finds its colour", async () => {
+    actions.saveSettings.mockImplementation(async ({ patch }: { patch: object }) => saved({ ...patch, version: 1 } as never));
+    view();
+    for (const name of ["Salvia e rosso", "Cipria e bordeaux", "Azzurro e blu", "Avorio e oro"]) {
+      expect(screen.getByRole("radio", { name })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("radio", { name: "Azzurro e blu" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fedi" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ceralacca" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledTimes(3));
+    expect(actions.saveSettings.mock.calls[2]![0].patch).toEqual({ wedding_style: "ceralacca", wedding_palette: 3 });
+  });
+
+  it("Party shows its own three styles", () => {
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Party" }));
+    const styles = within(screen.getByRole("radiogroup", { name: "Stile" }));
+    for (const name of ["Nero e oro", "Champagne", "Luci in giardino"]) expect(styles.getByRole("radio", { name })).toBeTruthy();
+  });
+
+  it("a time is saved when the field is left; Togli l'ora puts the line away", async () => {
+    actions.saveSettings.mockResolvedValue(saved({ ceremonyTime: "16:30" }));
+    view();
+    const field = screen.getByLabelText("Ora della cerimonia (facoltativa)");
+    fireEvent.change(field, { target: { value: "16:30" } });
+    expect(actions.saveSettings).not.toHaveBeenCalled();
+    fireEvent.blur(field);
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledWith({ version: 0, patch: { ceremony_time: "16:30" } }));
+    await screen.findByRole("button", { name: "Togli l'ora" });
+    actions.saveSettings.mockResolvedValue(saved());
+    fireEvent.click(screen.getByRole("button", { name: "Togli l'ora" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenLastCalledWith({ version: 1, patch: { ceremony_time: null } }));
+  });
+
+  it("Chi viene per primo shows both orders with the names", async () => {
+    actions.saveSettings.mockResolvedValue(saved({ firstPartner: 2 }));
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Tito e Jolanda" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledWith({ version: 0, patch: { first_partner: 2 } }));
+  });
+
+  it("a failed save goes back and offers Riprova", async () => {
+    actions.saveSettings.mockResolvedValueOnce({ ok: false, code: "error", message: "Non sono riuscito a salvare. Riprova." });
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Fioritura" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Non sono riuscito a salvare. Riprova.");
+    expect((screen.getByRole("radio", { name: "Ceralacca" }) as HTMLButtonElement).getAttribute("aria-checked")).toBe("true");
+    actions.saveSettings.mockResolvedValue(saved({ weddingStyle: "fioritura" }));
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledTimes(2));
+  });
+
+  it("two quick changes, the second fails, the third succeeds: only the failed one is taken back, no false conflict", async () => {
+    actions.saveSettings
+      .mockResolvedValueOnce(saved({ firstPartner: 2, version: 1 }))
+      .mockResolvedValueOnce({ ok: false, code: "error", message: "Non sono riuscito a salvare. Riprova." })
+      .mockResolvedValueOnce(saved({ firstPartner: 2, partyTime: "21:00", version: 2 }));
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Tito e Jolanda" }));
+    const ceremony = screen.getByLabelText("Ora della cerimonia (facoltativa)") as HTMLInputElement;
+    fireEvent.change(ceremony, { target: { value: "16:30" } });
+    fireEvent.blur(ceremony);
+    const party = screen.getByLabelText("Ora del party (facoltativa)");
+    fireEvent.change(party, { target: { value: "21:00" } });
+    fireEvent.blur(party);
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledTimes(3));
+    const calls = actions.saveSettings.mock.calls.map((c) => c[0]);
+    expect(calls).toEqual([
+      { version: 0, patch: { first_partner: 2 } },
+      { version: 1, patch: { ceremony_time: "16:30" } },
+      // the version of the person's own first save, never an old one
+      { version: 1, patch: { party_time: "21:00" } },
+    ]);
+    expect(actions.reload).not.toHaveBeenCalled();
+    await screen.findByRole("alert");
+    expect(screen.getByRole("radio", { name: "Tito e Jolanda" }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByLabelText("Ora della cerimonia (facoltativa)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Ora del party (facoltativa)") as HTMLInputElement).value).toBe("21:00");
+  });
+
+  it("the partner saved first: the dialog, and Salva comunque saves on top of theirs", async () => {
+    actions.saveSettings.mockResolvedValueOnce({ ok: false, code: "changed_elsewhere" });
+    actions.reload.mockResolvedValue(data({ settings: { ...DEFAULT_SETTINGS, weddingStyle: "fedi", version: 4 } }));
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Fioritura" }));
+    expect(await screen.findByText(/Il tuo partner ha modificato l'aspetto degli inviti/)).toBeTruthy();
+    expect(actions.saveSettings).toHaveBeenCalledTimes(1);
+    actions.saveSettings.mockResolvedValue(saved({ weddingStyle: "fioritura", version: 5 }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva comunque" }));
+    await waitFor(() => expect(actions.saveSettings).toHaveBeenCalledTimes(2));
+    expect(actions.saveSettings).toHaveBeenLastCalledWith({ version: 4, patch: { wedding_style: "fioritura", wedding_palette: 1 } });
+  });
+});
+
+describe("Frase", () => {
+  const phrase = () => screen.getByLabelText("Frase dell'invito") as HTMLInputElement;
+
+  it("starts with the default text and nothing to save", () => {
+    view();
+    expect(phrase().value).toBe("Con gioia {vi} invitiamo al nostro matrimonio");
+    expect((screen.getByRole("button", { name: "Salva la frase" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("the buttons put the data where the cursor is", () => {
+    view();
+    fireEvent.change(phrase(), { target: { value: "Ciao  amici" } });
+    phrase().focus();
+    phrase().setSelectionRange(5, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Inserisci Nomi" }));
+    expect(phrase().value).toBe("Ciao {nomi} amici");
+  });
+
+  it("an unknown piece or a text too long is not saved and says why", () => {
+    view();
+    fireEvent.change(phrase(), { target: { value: "Ciao {foo}" } });
+    expect(screen.getByRole("alert").textContent).toBe("«{foo}» non lo conosco: scegli dai pulsanti.");
+    expect((screen.getByRole("button", { name: "Salva la frase" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(phrase(), { target: { value: "a".repeat(91) } });
+    expect(screen.getByRole("alert").textContent).toBe("Troppo lunga: massimo 90 caratteri.");
+  });
+
+  it("data that is not there yet is named, the default phrase is shown, and the text can be saved (BR5)", () => {
+    view({ data: data({ place: null }) });
+    fireEvent.change(phrase(), { target: { value: "Vi aspettiamo a {luogo}" } });
+    const note = screen.getByText(/La frase usa il luogo, che non c'è ancora/);
+    expect(note.textContent).toContain("l'invito mostra la frase predefinita");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((screen.getByRole("button", { name: "Salva la frase" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("saves the text; a text equal to the default is saved as the default", async () => {
+    actions.saveText.mockResolvedValue({ ok: true, value: "Vi aspettiamo", version: 1 });
+    view();
+    fireEvent.change(phrase(), { target: { value: "  Vi aspettiamo " } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva la frase" }));
+    await waitFor(() =>
+      expect(actions.saveText).toHaveBeenCalledWith({ event: "wedding", field: "phrase", version: 0, value: "Vi aspettiamo" }),
+    );
+    actions.saveText.mockResolvedValue({ ok: true, value: null, version: 2 });
+    fireEvent.change(phrase(), { target: { value: "Con gioia {vi} invitiamo al nostro matrimonio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva la frase" }));
+    await waitFor(() =>
+      expect(actions.saveText).toHaveBeenLastCalledWith({ event: "wedding", field: "phrase", version: 1, value: null }),
+    );
+  });
+
+  it("Torna al testo predefinito saves the default", async () => {
+    actions.saveText.mockResolvedValue({ ok: true, value: null, version: 3 });
+    view({ data: data({ texts: { ...NO_TEXTS, wedding: { ...NO_TEXTS.wedding, phrase: { value: "Un'altra frase", version: 2 } } } }) });
+    expect(phrase().value).toBe("Un'altra frase");
+    fireEvent.click(screen.getAllByRole("button", { name: "Torna al testo predefinito" })[0]!);
+    await waitFor(() =>
+      expect(actions.saveText).toHaveBeenCalledWith({ event: "wedding", field: "phrase", version: 2, value: null }),
+    );
+    expect(phrase().value).toBe("Con gioia {vi} invitiamo al nostro matrimonio");
+  });
+});
+
+describe("Messaggi e anteprima", () => {
+  it("the party preview has no real recipient when nobody is invited to the party alone: sample names, declared", () => {
+    view();
+    fireEvent.click(screen.getByRole("radio", { name: "Party" }));
+    const select = screen.getByLabelText("Per chi") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Nomi di esempio, non sono veri"]);
+    expect(screen.getAllByText("Nomi di esempio, non sono veri").length).toBeGreaterThan(1);
+  });
+
+  it("a real recipient with the couple's names missing says the couple shown is a sample", () => {
+    view({ a: null, b: null });
+    const note = screen.getByTestId("sample-couple");
+    expect(note.textContent).toContain("Mancano i vostri nomi: qui vedi nomi di esempio");
+    expect(within(note).getByRole("link", { name: "Vai a Opzioni" }).getAttribute("href")).toBe("/altro/profili");
+  });
+
+  it("the phrase says that {vi} turns into ti or vi by itself", () => {
+    view();
+    expect(screen.getByText("{vi} diventa da solo «ti» o «vi».")).toBeTruthy();
+  });
+
+  it("Messaggi starts closed and holds only the chat message", () => {
+    view();
+    const toggle = screen.getByRole("button", { name: "Messaggi" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect((screen.getByLabelText("Messaggio in chat") as HTMLTextAreaElement).value).toContain("Ciao {nomi}");
+    expect(screen.queryByLabelText(/Oggetto/)).toBeNull();
+  });
+
+  it("the preview is for a recipient of the list, or for sample names that say so", () => {
+    view();
+    const select = screen.getByLabelText("Per chi") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Anna e Luca", "Nomi di esempio, non sono veri"]);
+    expect(screen.getByRole("heading", { name: "Anteprima per Anna e Luca" })).toBeTruthy();
+    fireEvent.change(select, { target: { value: "sample" } });
+    expect(screen.getAllByText("Nomi di esempio, non sono veri").length).toBeGreaterThan(1);
+    expect(screen.getByRole("heading", { name: "Anteprima per Marta, Luca, Sofia, Leo e Nina" })).toBeTruthy();
+  });
+});

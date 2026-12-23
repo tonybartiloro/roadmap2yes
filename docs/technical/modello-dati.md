@@ -22,6 +22,9 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261220300000_drop_export_import_columns.sql` | Tolte le colonne `import_batch_id` (`guests`, `guest_groups`) e `last_export_at` (`user_wedding_state`) con i loro indici; `touch_state` senza il ramo export (FEAT-2026-019): seconda eccezione una tantum alla regola additiva, vedi [Ambienti e rilascio](ambienti-e-rilascio.md) |
 | `20261221100000_email_texts_and_recovery.sql` | Testi delle email della coppia (`email_texts`, area `email_texts`), limitatore del recupero (`private.recovery_attempts`, `public.recovery_take`): solo additiva (FEAT-2026-020, R-16, ADR-0009) |
 | `20261222100000_service_role_reads.sql` | Sola lettura di `service_role` sulle tabelle che il server legge direttamente (FEAT-2026-022) |
+| `20261222200000_email_service.sql` | Servizio email scelto nell'app: tabella `email_services` con password cifrata (FEAT-2026-026, uscita 1, ADR-0010) |
+| `20261223100000_rsvp_splits.sql` | Gruppo diviso in più inviti ("Scegli tu"), ordine dei nomi, terzo bersaglio di link e regali (FEAT-2026-026, uscita 2, ADR-0011) |
+| `20261223200000_invite_settings.sql` | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -556,6 +559,34 @@ Una riga per ogni richiesta di recupero **accettata**: `email_key`, `ip_key` (nu
 - Un rifiuto **non scrive nulla**, quindi non allunga il blocco. Un'accettazione scrive una riga.
 - Errore `P0001 invalid_key` se una chiave non è di 32 byte o l'indirizzo manca. Indipendente dai limitatori di login e RSVP.
 
+## Inviti animati (FEAT-2026-026, uscita 2)
+
+Due migrazioni **additive**, `20261223100000_rsvp_splits.sql` (M1) e `20261223200000_invite_settings.sql` (M2). Nessuna riga esistente viene riscritta: ogni link già mandato resta senza segno e apre la pagina di prima. Regole comuni: `wedding_id` in ogni tabella nuova, RLS attiva; `authenticated` ha solo `select` con `guests/read`; ogni scrittura passa da una RPC `SECURITY DEFINER` con `guests/write`; `anon` e `service_role` **non ricevono nulla di nuovo** (con `revoke` esplicito, perché in locale `service_role` riceve tutto). I privilegi si leggono dal catalogo nei pgTAP.
+
+### Divisione dei gruppi (M1, ADR-0011)
+
+- `guest_groups.rsvp_mode` accetta anche `custom` ("Scegli tu").
+- `rsvp_splits (id, wedding_id, group_id, origin_guest_id, removed_at, removed_people, version, audit)`: un invito di un gruppo, con **identità stabile**: spostare le persone non cambia id né link. Togliere un invito scrive `removed_at` e conserva gli id di chi c'era (mai i nomi); il suo link si spegne perché nessuno lo ha più come bersaglio.
+- `rsvp_split_people (guest_id PK, split_id, wedding_id)`: una persona in un solo invito, per costruzione.
+- `rsvp_name_order (guest_id PK, wedding_id, position)`: solo per chi è stato spostato su o giù. `private.rsvp_people_order` è l'unica regola dell'ordine: posizione scelta, poi adulti, bambini, neonati, poi `created_at`, nome, id. `create_guest_family` dà alle righe un `created_at` crescente, così una famiglia nuova conserva l'ordine di scrittura.
+- `rsvp_links.split_id` e `gift_reservations.split_id`: i due `check` diventano "esattamente uno fra gruppo, persona e invito", con indici unici parziali.
+- **`private.rsvp_targets` è l'unica regola** su chi copre un link: dà a ogni persona viva **un solo** bersaglio (gruppo, persona o invito). `rsvp_cover`, `rsvp_create_links` e `rsvp_status` ne derivano; nessuno può essere coperto da due link. Con `together`, `separate` e senza gruppo le risposte sono identiche a prima (`tests/fixtures/rsvp-golden`).
+- **Origine e link personale.** `origin_guest_id` dice che l'invito è nato attorno a una persona che era "a sé" e ne usa il link e i regali, così chi la raggiunge non glielo spegne. **Il link personale segue sempre la persona** (ADR-0011): l'origine conta solo finché quella persona è nell'invito e nel gruppo. Se la si sposta fuori, `origin_guest_id` torna `null` per sempre, il suo link apre solo lei (se resta a sé) o nessuno (se sta in un altro invito), l'invito rimasto indietro ha bisogno di un link nuovo e i regali restano all'invito (`private.gift_choices_to_split`). Se cambia gruppo, link e regali sono suoi.
+- **Eliminazione definitiva** (trigger `guests_rsvp_delete`): se restano altre persone, link e regali passano all'invito; con l'ultima persona spariscono invito, link e regali. "Resta" = ancora in `guests` e nel gruppo, perché con un solo `DELETE` per tutto il cestino le righe di `rsvp_split_people` cadono solo alla fine dell'istruzione (SEC2-1).
+- `rsvp_set_split(p_group_id, p_expected_version, p_mode, p_splits)` → `{ version, splits }`, sulla versione del gruppo, che cresce a ogni chiamata. Errori `group_changed` e `invalid_split`. Cambiare modo non cancella la divisione. `rsvp_set_name_order(p_expected, p_order)` confronta l'ordine visto e rifiuta con `order_changed`.
+- Riscritte con lo stesso contratto più `split_id`: `rsvp_status` (con `splits` e `people_order`), `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_link_target`, `gift_live_choices`, `rsvp_gifts_json`, `rsvp_gift_choose`, `gift_reservations_list`, `gift_reservation_restore`. Il codice vecchio sullo schema nuovo mostra un gruppo `custom` come "ognuno per sé"; link, risposte e regali funzionano.
+- Audit con soli id: nessun nome.
+
+### Scelte, testi e segno (M2)
+
+- `invite_settings (wedding_id PK, wedding_style, wedding_palette, party_style, party_palette, ceremony_time, party_time, first_partner, version, audit)`. Nessuna riga = predefiniti, scritti **una volta** in `private.invite_settings_json` (gli stessi di `DEFAULT_STYLE` e `DEFAULT_PALETTE`). Un id di stile pubblicato non si toglie e non cambia significato. Audit completo: non sono dati personali.
+- `invite_texts (wedding_id, event, field, value, version)`, unico per `(wedding_id, event, field)`; `field` = `phrase | subject | email | chat`; `value` `null` = testo predefinito, che sta nell'app. Le regole (normalizzazione, limiti 90, 100, 500 e 500, una riga per frase e oggetto, segnaposto noti) stanno nel trigger `invite_texts_check` e in `src/domain/invites/texts.ts`, con casi condivisi (`tests/fixtures/invite-text-cases.ts`). Errore `P0001 invalid_text`, dettaglio `{campo}:{motivo}`. Audit senza `value`.
+- `invite_settings_save(p_expected_version, p_fields)` e `invite_text_save(p_event, p_field, p_expected_version, p_value)`: versione vista, altrimenti `changed_elsewhere` (due partner insieme, nessuna sovrascrittura silenziosa).
+- **Il segno "mandato".** `rsvp_links.invite_at` è **l'unica cosa che mostra un invito a un invitato**. È del link: un link nuovo o ruotato parte senza. `invite_marks timestamptz[]` ha un istante per ogni invio non annullato (al massimo 10, vincolo); `invite_at` è sempre l'ultimo (check). Un annullamento toglie solo il **proprio** segno, quindi l'invito resta aperto finché ne resta uno. L'audit tiene `invite_at` e non l'elenco (`audit_row('token_hash', 'invite_marks')`, SEC2-5).
+- `rsvp_mark_shared(…, p_invite boolean default false)`: con `true` scrive anche il segno, se c'è il nome di almeno uno sposo (BR4); il codice vecchio non lo passa e non segna nulla. `rsvp_open_invite(p_link_id)` scrive solo il segno, per "Scarica il video" delle uscite seguenti. `rsvp_unmark_shared` riporta lo stato di prima e risponde con `invite_at` in vigore.
+- `rsvp_status`: ogni link ha `invite_at`; con `shared_at` e senza `invite_at` è "Condiviso il {data}, senza invito".
+- **`rsvp_page` + chiave `invitation`**, sempre presente: `null` se il link non ha il segno o manca il nome di entrambi gli sposi, altrimenti `{ first, people, wedding, party }`. Vedi [Sicurezza](sicurezza.md#invito-animato-sulla-pagina-pubblica-feat-2026-026).
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -579,6 +610,9 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
 | `guest_groups.rsvp_mode` | Solo questa colonna, dal menu del gruppo, con versione e grant di colonna | — |
 | `rsvp_links`, `rsvp_link_people`, `rsvp_responses` | Nessuna (`rsvp_links` senza `token_hash`). Cancellazione solo a cascata | `rsvp_create_links`, `rsvp_rotate_link`, `rsvp_revoke_link`, `rsvp_mark_shared`, `rsvp_unmark_shared`, `rsvp_submit` (solo `service_role`) |
+| `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order` | Nessuna (sola lettura con `guests/read`) | `rsvp_set_split`, `rsvp_set_name_order` (`guests/write`) |
+| `invite_settings`, `invite_texts` | Nessuna (sola lettura con `guests/read`) | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista) |
+| `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
 | `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
@@ -622,3 +656,4 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-20 | FEAT-2026-019 | Migrazione `20261220300000_drop_export_import_columns`: tolte le colonne `guests.import_batch_id`, `guest_groups.import_batch_id` e `user_wedding_state.last_export_at` con i loro 2 indici parziali (seconda eccezione una tantum alla regola additiva); `touch_state` senza il ramo `export`; trigger `guests_guard` e `guest_groups_guard` senza argomenti |
 | 2026-12-21 | FEAT-2026-020 | Migrazione `20261221100000_email_texts_and_recovery`: tabella `email_texts` con trigger `email_texts_0_check` (permessi, regole dei testi), tabella privata `recovery_attempts` e funzione `recovery_take` (solo `service_role`, 24 ore mobili); additiva |
 | 2026-12-22 | FEAT-2026-022 | Migrazione `20261222100000_service_role_reads`: sola lettura di `service_role` su 14 tabelle, `invitations` senza `token_hash` |
+| 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |

@@ -21,6 +21,11 @@ describe("HelpLink", () => {
     );
   });
 
+  it("opens the Inviti page from the Inviti tab of Invitati", () => {
+    render(<HelpLink route="/invitati?vista=inviti" />);
+    expect(screen.getByRole("link", { name: "Aiuto" }).getAttribute("href")).toBe("/guida/inviti");
+  });
+
   it("keeps the text in the DOM and hides it visually only below 360 px", () => {
     render(<HelpLink route="/budget" />);
     const text = screen.getByText("Aiuto");

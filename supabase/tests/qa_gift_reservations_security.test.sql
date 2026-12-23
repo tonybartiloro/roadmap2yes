@@ -111,7 +111,7 @@ select is(jsonb_typeof(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts'), 'obj
 insert into public.gift_settings (wedding_id, visible) values (:'w1_wedding'::uuid, false);
 select is(public.rsvp_page(pg_temp.h('ga'), null) -> 'gifts', 'null'::jsonb, 'AC1: list switched off: the page carries gifts = null, no item');
 select is(public.rsvp_page(pg_temp.h('ga'), null)::text !~* 'frullatore|tostapane|bilancia|lampada|viaggio', true, 'AC1: list off: no gift name anywhere in the page');
-select is(pg_temp.keys(public.rsvp_page(pg_temp.h('ga'), null)), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[],
+select is(pg_temp.keys(public.rsvp_page(pg_temp.h('ga'), null)), array['couple', 'date', 'deadline', 'gifts', 'invitation', 'location', 'ok', 'people', 'theme_id']::text[],
   'QA-2: off list: gifts key present (null) next to the same keys as before');
 select is(public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome', 'list_off', 'AC1: list off: a write answers list_off');
 select is((select count(*)::int from public.gift_reservations), 0, 'AC1: list off: nothing was written');
@@ -297,7 +297,7 @@ select is((select e ->> 'state' from jsonb_array_elements(public.rsvp_page(pg_te
 
 -- G. AC12: the closed set of keys and the neutral answer --------------------------------------------------------------
 select public.rsvp_page(pg_temp.h('ga'), null) as pg \gset a_
-select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'gifts', 'location', 'ok', 'people', 'theme_id']::text[], 'AC12: top-level keys with the list on: the old ones plus gifts');
+select is(pg_temp.keys(:'a_pg'::jsonb), array['couple', 'date', 'deadline', 'gifts', 'invitation', 'location', 'ok', 'people', 'theme_id']::text[], 'AC12: top-level keys with the list on: the old ones plus gifts');
 select is(pg_temp.keys(:'a_pg'::jsonb -> 'gifts'), array['items', 'limit_reached']::text[], 'AC12: the gifts block has EXACTLY items and limit_reached');
 select is((select array_agg(distinct pg_temp.keys(e)::text) from jsonb_array_elements(:'a_pg'::jsonb #> '{gifts,items}') e),
   array['{id,kind,name,price_cents,state,url}'], 'AC12: every item has EXACTLY id, kind, name, url, price_cents, state');
@@ -387,8 +387,8 @@ select is(public.rsvp_gift_choose(pg_temp.h('gd'), null, gen_random_uuid(), 'res
 select public.rsvp_gift_choose(pg_temp.h('ga'), null, :'ia'::uuid, 'reserve', 'item') ->> 'outcome' as o_again \gset
 select id as rid from public.gift_reservations where item_id = :'ia'::uuid \gset
 insert into ctx values ('rid', :'rid');
-select is(pg_temp.keys(pg_temp.q('partner', $$select public.gift_reservation_remove('{rid}')$$)::jsonb), array['group_id', 'guest_id', 'item_id', 'kind']::text[],
-  'AC12: the partner removes a choice: the answer has EXACTLY item_id, kind, group_id, guest_id');
+select is(pg_temp.keys(pg_temp.q('partner', $$select public.gift_reservation_remove('{rid}')$$)::jsonb), array['group_id', 'guest_id', 'item_id', 'kind', 'split_id']::text[],
+  'AC12: the partner removes a choice: the answer has EXACTLY item_id, kind, group_id, guest_id, split_id');
 select is((select count(*)::int from public.gift_reservations where id = :'rid'::uuid), 0, 'the choice is gone');
 select ok(pg_temp.q('partner', $$select public.gift_reservation_remove('{rid}')::text$$) ~ 'already_removed', 'removing twice: already_removed (a fact, not a failure of permissions)');
 select is(pg_temp.keys(pg_temp.q('partner', $$select public.gift_reservation_restore('{ia}', '{ga}', null)$$)::jsonb), array['id']::text[], 'AC12: the partner restores it (Annulla): the answer is {id}');

@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { Maximize2, RotateCcw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { InviteContent } from "@/domain/invites";
+import { inviteFonts } from "../fonts";
+import { InviteCard } from "../public/InviteCard";
+import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
+import { COPY } from "./copy";
+
+type Factory = typeof createInvitePlayer;
+type Phase = "still" | "loading" | "ready" | "failed";
+
+/** Same picture the guest gets: the still card, with the animation over it when the phone can and may play it. */
+function Picture({ content, shown, host }: { content: InviteContent; shown: boolean; host: RefObject<HTMLDivElement | null> }) {
+  return (
+    <>
+      {/* once the scene is drawn the still card goes away completely: two seals on top of each other is the bug */}
+      <div className={shown ? "pointer-events-none absolute inset-0 overflow-hidden opacity-0" : "absolute inset-0 overflow-y-auto"}>
+        <InviteCard content={content} />
+      </div>
+      {/* the animation: hidden until it is ready, so a blank canvas is never seen */}
+      <div ref={host} aria-hidden="true" data-testid="invite-preview-canvas" className={shown ? "absolute inset-0" : "invisible absolute inset-0"} />
+    </>
+  );
+}
+
+/**
+ * Preview of the invitation (design 2.2). The animation code is asked for only when this is on screen and the phone
+ * allows motion; with "riduci movimento" (or data saving) the still card stays and "Rivedi" plays it on request.
+ * The text of the card is real DOM text, read by screen readers; the canvas is hidden from them.
+ */
+export function InvitePreview({
+  content,
+  heading,
+  names,
+  factory = createInvitePlayer,
+  readMotion = motionChoice,
+}: {
+  content: InviteContent;
+  heading: string;
+  /** "Nomi di esempio, non sono veri" when the names are samples; empty otherwise. */
+  names?: string;
+  factory?: Factory;
+  readMotion?: typeof motionChoice;
+}) {
+  const host = useRef<HTMLDivElement | null>(null);
+  const player = useRef<InvitePlayer | null>(null);
+  const play = useRef(false);
+  /** The phone allows motion: changes replay by themselves. Otherwise only "Rivedi" animates, once per tap. */
+  const auto = useRef(false);
+  const latest = useRef(content);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const closer = useRef<HTMLButtonElement | null>(null);
+  const [phase, setPhase] = useState<Phase>("still");
+  const [full, setFull] = useState(false);
+  const status = useId();
+  const key = useMemo(() => JSON.stringify(content), [content]);
+  const shownKey = useRef(key);
+
+  useEffect(() => {
+    latest.current = content;
+  }, [content]);
+
+  const start = useCallback(
+    (autoplay: boolean) => {
+      if (player.current || !host.current) return;
+      play.current = autoplay;
+      setPhase("loading");
+      const mine: InvitePlayer = factory(host.current, {
+        fonts: inviteFonts,
+        onReady: () => {
+          setPhase("ready");
+          if (play.current) {
+            mine.play();
+            if (!auto.current) play.current = false;
+          }
+        },
+        onFail: () => {
+          player.current = null;
+          setPhase("failed");
+        },
+      });
+      player.current = mine;
+      shownKey.current = JSON.stringify(latest.current);
+      mine.show(latest.current);
+    },
+    [factory],
+  );
+
+  // On screen: the animation starts by itself only when the phone allows motion.
+  useEffect(() => {
+    auto.current = readMotion() === "yes";
+    if (auto.current) start(true);
+    return () => {
+      player.current?.dispose();
+      player.current = null;
+    };
+    // once, when it appears: later changes of the content go through `show`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Other style, colours, names or phrase: the same player shows the new invitation, after a pause in the typing.
+  useEffect(() => {
+    if (!player.current || shownKey.current === key) return;
+    if (!auto.current) {
+      // reduced motion: after a change the card is the still one again; "Rivedi" animates on request
+      shownKey.current = key;
+      player.current.dispose();
+      player.current = null;
+      setPhase("still");
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!player.current) return;
+      shownKey.current = key;
+      setPhase("loading");
+      player.current.show(latest.current);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [key]);
+
+  function review() {
+    if (player.current) {
+      if (phase === "ready") player.current.play();
+      else play.current = true;
+    } else if (phase !== "failed") {
+      start(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    closer.current?.focus();
+    const button = opener.current;
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      button?.focus();
+    };
+  }, [full]);
+
+  const message = phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
+  return (
+    <section aria-label="Anteprima dell'invito" className="flex min-w-0 flex-col gap-2">
+      <h3 className="text-base font-medium">{heading}</h3>
+      {names ? <p className="text-muted-foreground text-sm">{names}</p> : null}
+      <div
+        className={
+          full
+            ? "fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-3"
+            : "mx-auto w-full"
+        }
+        {...(full ? { role: "dialog", "aria-modal": true, "aria-label": "Anteprima a tutto schermo" } : {})}
+      >
+        {full ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11 self-end"
+            ref={closer}
+            // the only button of the layer: the focus stays on it
+            onKeyDown={(event) => event.key === "Tab" && event.preventDefault()}
+            onClick={() => setFull(false)}
+          >
+            <X aria-hidden className="size-4" /> Chiudi
+          </Button>
+        ) : null}
+        <div
+          className="relative mx-auto overflow-hidden rounded-lg border"
+          style={{ aspectRatio: "4 / 5", width: full ? "min(100%, calc(85dvh * 0.8))" : "min(100%, calc(60dvh * 0.8))" }}
+          data-testid="invite-preview"
+        >
+          <Picture content={content} shown={phase === "ready"} host={host} />
+        </div>
+      </div>
+      <p id={status} role="status" className="text-muted-foreground min-h-5 text-sm">
+        {message}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" className="min-h-11" aria-describedby={status} onClick={review}>
+          <RotateCcw aria-hidden className="size-4" /> Rivedi
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          ref={opener}
+          onClick={() => setFull(true)}
+        >
+          <Maximize2 aria-hidden className="size-4" /> A tutto schermo
+        </Button>
+      </div>
+    </section>
+  );
+}

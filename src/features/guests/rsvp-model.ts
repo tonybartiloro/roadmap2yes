@@ -17,6 +17,14 @@ export interface GuestRsvp {
   link: { recipient: Recipient; state: LinkState } | null;
 }
 
+/** One row of a divided group: an invitation (or a person on their own), its state and answers. */
+export interface InvitationRsvp {
+  recipient: Recipient;
+  state: LinkState;
+  /** "2 sì · 1 in attesa" of the people of this row. */
+  summary: string;
+}
+
 /** RSVP of a group title. */
 export interface GroupRsvp {
   /** "2 sì · 1 in attesa". */
@@ -26,6 +34,11 @@ export interface GroupRsvp {
   state: LinkState | null;
   /** Second line of the title; `null` = none (an empty group). */
   line: string | null;
+  /**
+   * "Scegli tu" only: one row per invitation, then the people not in any (their own link), in the
+   * order of the list; empty for the other modes.
+   */
+  invitations: InvitationRsvp[];
 }
 
 /** Shared by every person without a response, so a memoised row sees the same object. */
@@ -44,7 +57,7 @@ export function buildRsvpModel(
 } {
   const status = new Map(snapshot.responses.map((r) => [r.guestId, r.status]));
   const presence = (id: string): Presence => status.get(id) ?? "pending";
-  const recipients = recipientsOf(live, groups);
+  const recipients = recipientsOf(live, groups, snapshot);
   const guestMap = new Map<string, GuestRsvp>();
   const groupRecipient = new Map<string, Recipient>();
   for (const r of recipients) {
@@ -62,12 +75,28 @@ export function buildRsvpModel(
     const memberIds = live.filter((g) => g.groupId === group.id).map((g) => g.id);
     const summary = presenceSummary(memberIds, snapshot.responses);
     const recipient = groupRecipient.get(group.id) ?? null;
-    if ((group.rsvpMode ?? "together") === "separate") {
+    if (group.rsvpMode === "custom") {
+      const mine = recipients.filter(
+        (r) => r.kind !== "group" && r.memberIds.every((id) => memberIds.includes(id)),
+      );
+      groupMap.set(group.id, {
+        summary,
+        recipient: null,
+        state: null,
+        line: "Scegli tu",
+        invitations: mine.map((r) => ({
+          recipient: r,
+          state: linkState(r, snapshot, now),
+          summary: presenceSummary(r.memberIds, snapshot.responses),
+        })),
+      });
+    } else if ((group.rsvpMode ?? "together") === "separate") {
       groupMap.set(group.id, {
         summary,
         recipient: null,
         state: null,
         line: "Risponde ognuno per sé",
+        invitations: [],
       });
     } else {
       const state = recipient ? linkState(recipient, snapshot, now) : null;
@@ -76,6 +105,7 @@ export function buildRsvpModel(
         recipient,
         state,
         line: state ? linkStateText(state) : null,
+        invitations: [],
       });
     }
   }

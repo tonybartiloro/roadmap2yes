@@ -19,6 +19,7 @@ Convenzioni per chi scrive qui:
 | [Invitati](invitati.md) | Persone, gruppi, sposi, conteggi per lato, filtri, eliminati di recente |
 | [Sala e posti](sala-e-posti.md) | La sala con i tavoli, lo spostamento, i posti numerati, il Tavolo degli sposi e i testimoni |
 | [Conferme di presenza](conferme-di-presenza.md) | Il link per gli invitati, le risposte, gli stati dei link e la scadenza |
+| [Inviti](inviti.md) | L'invito animato: stile e colori, anteprima, invio, divisione dei gruppi, prova con un invitato finto |
 | [Lista nozze](lista-nozze.md) | Regali e quote, promesse, regali ricevuti, ringraziamenti e riepilogo |
 | [Home e Novità](home-e-novita.md) | Cosa fare adesso e cosa è cambiato |
 | [Opzioni](opzioni.md) | Guida, profili, impostazioni, aspetto, promemoria, Esci |
@@ -39,4 +40,5 @@ Convenzioni per chi scrive qui:
 | 2026-12-08 | FEAT-2026-009 | Nuova pagina [Lista nozze](lista-nozze.md) (R-05) |
 | 2026-12-09 | FEAT-2026-010 | Nuova pagina [Sala e posti](sala-e-posti.md) (R-06); [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md), [Scelte](scelte.md), [Opzioni](opzioni.md) ed Esportazione per sposi, posti e stima |
 | 2026-12-22 | FEAT-2026-026 | Nuova pagina [Servizio email](servizio-email.md) |
+| 2026-12-23 | FEAT-2026-026 | Nuova pagina [Inviti](inviti.md); [Invitati](invitati.md) e [Conferme di presenza](conferme-di-presenza.md) con "Scegli tu" e l'invito animato |
 | 2026-12-20 | FEAT-2026-018 | Pagina Esportazione tolta (R-18): niente più download dei dati dall'app; la Guida non promette copie di sicurezza |

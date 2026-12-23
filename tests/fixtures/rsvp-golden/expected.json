@@ -1,0 +1,3006 @@
+{
+  "cover": {
+    "00000000-0000-4000-8000-000000000001@expired": [],
+    "00000000-0000-4000-8000-000000000001@expiry_last_second": [
+      {
+        "guest": "Anna Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000101",
+        "link": "L01"
+      },
+      {
+        "guest": "Luca Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000102",
+        "link": "L01"
+      },
+      {
+        "guest": "Leo Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000103",
+        "link": "L01"
+      },
+      {
+        "guest": "Nina Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000104",
+        "link": "L01"
+      },
+      {
+        "guest": "Sofia Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000118",
+        "link": "L01"
+      },
+      {
+        "guest": "Marta Neri",
+        "guest_id": "00000000-0000-4000-8000-000000000106",
+        "link": "L02"
+      },
+      {
+        "guest": "Paolo Neri",
+        "guest_id": "00000000-0000-4000-8000-000000000107",
+        "link": "L03"
+      },
+      {
+        "guest": "Sofia Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000108",
+        "link": "L06"
+      },
+      {
+        "guest": "Luca Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000109",
+        "link": "L06"
+      },
+      {
+        "guest": "Marta Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000110",
+        "link": "L07"
+      },
+      {
+        "guest": "Sofia Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000111",
+        "link": "L07"
+      },
+      {
+        "guest": "Leo Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000112",
+        "link": "L07"
+      },
+      {
+        "guest": "Anna Viola",
+        "guest_id": "00000000-0000-4000-8000-000000000113",
+        "link": "L09"
+      },
+      {
+        "guest": "Luca Viola",
+        "guest_id": "00000000-0000-4000-8000-000000000114",
+        "link": "L11"
+      },
+      {
+        "guest": "Marta Rosa",
+        "guest_id": "00000000-0000-4000-8000-000000000115",
+        "link": "L12"
+      },
+      {
+        "guest": "Paolo Rosa",
+        "guest_id": "00000000-0000-4000-8000-000000000116",
+        "link": "L13"
+      }
+    ],
+    "00000000-0000-4000-8000-000000000001@open": [
+      {
+        "guest": "Anna Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000101",
+        "link": "L01"
+      },
+      {
+        "guest": "Luca Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000102",
+        "link": "L01"
+      },
+      {
+        "guest": "Leo Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000103",
+        "link": "L01"
+      },
+      {
+        "guest": "Nina Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000104",
+        "link": "L01"
+      },
+      {
+        "guest": "Sofia Bianchi",
+        "guest_id": "00000000-0000-4000-8000-000000000118",
+        "link": "L01"
+      },
+      {
+        "guest": "Marta Neri",
+        "guest_id": "00000000-0000-4000-8000-000000000106",
+        "link": "L02"
+      },
+      {
+        "guest": "Paolo Neri",
+        "guest_id": "00000000-0000-4000-8000-000000000107",
+        "link": "L03"
+      },
+      {
+        "guest": "Sofia Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000108",
+        "link": "L06"
+      },
+      {
+        "guest": "Luca Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000109",
+        "link": "L06"
+      },
+      {
+        "guest": "Marta Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000110",
+        "link": "L07"
+      },
+      {
+        "guest": "Sofia Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000111",
+        "link": "L07"
+      },
+      {
+        "guest": "Leo Gialli",
+        "guest_id": "00000000-0000-4000-8000-000000000112",
+        "link": "L07"
+      },
+      {
+        "guest": "Anna Viola",
+        "guest_id": "00000000-0000-4000-8000-000000000113",
+        "link": "L09"
+      },
+      {
+        "guest": "Luca Viola",
+        "guest_id": "00000000-0000-4000-8000-000000000114",
+        "link": "L11"
+      },
+      {
+        "guest": "Marta Rosa",
+        "guest_id": "00000000-0000-4000-8000-000000000115",
+        "link": "L12"
+      },
+      {
+        "guest": "Paolo Rosa",
+        "guest_id": "00000000-0000-4000-8000-000000000116",
+        "link": "L13"
+      }
+    ],
+    "00000000-0000-4000-8000-000000000002@expired": [
+      {
+        "guest": "Anna Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000601",
+        "link": "L21"
+      },
+      {
+        "guest": "Leo Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000602",
+        "link": "L21"
+      },
+      {
+        "guest": "Nina Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000603",
+        "link": "L21"
+      },
+      {
+        "guest": "Marta Grigi",
+        "guest_id": "00000000-0000-4000-8000-000000000604",
+        "link": "L22"
+      }
+    ],
+    "00000000-0000-4000-8000-000000000002@expiry_last_second": [
+      {
+        "guest": "Anna Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000601",
+        "link": "L21"
+      },
+      {
+        "guest": "Leo Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000602",
+        "link": "L21"
+      },
+      {
+        "guest": "Nina Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000603",
+        "link": "L21"
+      },
+      {
+        "guest": "Marta Grigi",
+        "guest_id": "00000000-0000-4000-8000-000000000604",
+        "link": "L22"
+      }
+    ],
+    "00000000-0000-4000-8000-000000000002@open": [
+      {
+        "guest": "Anna Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000601",
+        "link": "L21"
+      },
+      {
+        "guest": "Leo Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000602",
+        "link": "L21"
+      },
+      {
+        "guest": "Nina Verdi",
+        "guest_id": "00000000-0000-4000-8000-000000000603",
+        "link": "L21"
+      },
+      {
+        "guest": "Marta Grigi",
+        "guest_id": "00000000-0000-4000-8000-000000000604",
+        "link": "L22"
+      }
+    ]
+  },
+  "cover_per_link": {
+    "L01": [
+      "00000000-0000-4000-8000-000000000101",
+      "00000000-0000-4000-8000-000000000102",
+      "00000000-0000-4000-8000-000000000103",
+      "00000000-0000-4000-8000-000000000104",
+      "00000000-0000-4000-8000-000000000118"
+    ],
+    "L02": [
+      "00000000-0000-4000-8000-000000000106"
+    ],
+    "L03": [
+      "00000000-0000-4000-8000-000000000107"
+    ],
+    "L04": [],
+    "L05": [],
+    "L06": [
+      "00000000-0000-4000-8000-000000000108",
+      "00000000-0000-4000-8000-000000000109"
+    ],
+    "L07": [
+      "00000000-0000-4000-8000-000000000110",
+      "00000000-0000-4000-8000-000000000111",
+      "00000000-0000-4000-8000-000000000112"
+    ],
+    "L08": [],
+    "L09": [
+      "00000000-0000-4000-8000-000000000113"
+    ],
+    "L10": [],
+    "L11": [
+      "00000000-0000-4000-8000-000000000114"
+    ],
+    "L12": [
+      "00000000-0000-4000-8000-000000000115"
+    ],
+    "L13": [
+      "00000000-0000-4000-8000-000000000116"
+    ],
+    "L14": [],
+    "L15": [],
+    "L16": [],
+    "L17": [],
+    "L21": [
+      "00000000-0000-4000-8000-000000000601",
+      "00000000-0000-4000-8000-000000000602",
+      "00000000-0000-4000-8000-000000000603"
+    ],
+    "L22": [
+      "00000000-0000-4000-8000-000000000604"
+    ]
+  },
+  "pages": {
+    "L01@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "mine",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:42:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000102",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "no"
+        },
+        {
+          "answered_at": "2027-04-10T09:41:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegetarian",
+            "lactose_free"
+          ],
+          "diet_note": "niente noci",
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000101",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": "2027-04-10T09:43:00+00:00",
+          "category": "child",
+          "diet": [],
+          "diet_note": "seggiolone",
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000103",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000104",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000118",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L01@deadline_last_second": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "mine",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:42:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000102",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "no"
+        },
+        {
+          "answered_at": "2027-04-10T09:41:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegetarian",
+            "lactose_free"
+          ],
+          "diet_note": "niente noci",
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000101",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": "2027-04-10T09:43:00+00:00",
+          "category": "child",
+          "diet": [],
+          "diet_note": "seggiolone",
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000103",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000104",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000118",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L01@deadline_passed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "mine",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:42:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000102",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "no"
+        },
+        {
+          "answered_at": "2027-04-10T09:41:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegetarian",
+            "lactose_free"
+          ],
+          "diet_note": "niente noci",
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000101",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": "2027-04-10T09:43:00+00:00",
+          "category": "child",
+          "diet": [],
+          "diet_note": "seggiolone",
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000103",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000104",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000118",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L01@expired": {
+      "ok": false
+    },
+    "L01@expiry_last_second": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "mine",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:42:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000102",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "no"
+        },
+        {
+          "answered_at": "2027-04-10T09:41:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegetarian",
+            "lactose_free"
+          ],
+          "diet_note": "niente noci",
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000101",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": "2027-04-10T09:43:00+00:00",
+          "category": "child",
+          "diet": [],
+          "diet_note": "seggiolone",
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000103",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000104",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000118",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L01@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "mine",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:42:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000102",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "no"
+        },
+        {
+          "answered_at": "2027-04-10T09:41:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegetarian",
+            "lactose_free"
+          ],
+          "diet_note": "niente noci",
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000101",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": "2027-04-10T09:43:00+00:00",
+          "category": "child",
+          "diet": [],
+          "diet_note": "seggiolone",
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000103",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000104",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000118",
+          "last_name": "Bianchi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L02@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "mine",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:46:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegan"
+          ],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000106",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": "yes"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L02@deadline_last_second": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "mine",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:46:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegan"
+          ],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000106",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": "yes"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L02@deadline_passed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "mine",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:46:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegan"
+          ],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000106",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": "yes"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L02@expired": {
+      "ok": false
+    },
+    "L02@expiry_last_second": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "mine",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:46:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegan"
+          ],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000106",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": "yes"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L02@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "mine",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:46:00+00:00",
+          "category": "adult",
+          "diet": [
+            "vegan"
+          ],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000106",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": "yes"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L03@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Paolo",
+          "id": "00000000-0000-4000-8000-000000000107",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L03@expired": {
+      "ok": false
+    },
+    "L03@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "joined",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Paolo",
+          "id": "00000000-0000-4000-8000-000000000107",
+          "last_name": "Neri",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L04@closed": {
+      "ok": false
+    },
+    "L04@expired": {
+      "ok": false
+    },
+    "L04@open": {
+      "ok": false
+    },
+    "L05@closed": {
+      "ok": false
+    },
+    "L05@expired": {
+      "ok": false
+    },
+    "L05@open": {
+      "ok": false
+    },
+    "L06@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:48:00+00:00",
+          "category": "adult",
+          "diet": [
+            "gluten_free"
+          ],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000108",
+          "last_name": "Verdi",
+          "party_only": true,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000109",
+          "last_name": "Verdi",
+          "party_only": true,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L06@expired": {
+      "ok": false
+    },
+    "L06@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:48:00+00:00",
+          "category": "adult",
+          "diet": [
+            "gluten_free"
+          ],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000108",
+          "last_name": "Verdi",
+          "party_only": true,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000109",
+          "last_name": "Verdi",
+          "party_only": true,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L07@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000110",
+          "last_name": "Gialli",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000111",
+          "last_name": "Gialli",
+          "party_only": true,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "child",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000112",
+          "last_name": "Gialli",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L07@expired": {
+      "ok": false
+    },
+    "L07@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000110",
+          "last_name": "Gialli",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Sofia",
+          "id": "00000000-0000-4000-8000-000000000111",
+          "last_name": "Gialli",
+          "party_only": true,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "child",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000112",
+          "last_name": "Gialli",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L08@closed": {
+      "ok": false
+    },
+    "L08@expired": {
+      "ok": false
+    },
+    "L08@open": {
+      "ok": false
+    },
+    "L09@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000113",
+          "last_name": "Viola",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L09@expired": {
+      "ok": false
+    },
+    "L09@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000113",
+          "last_name": "Viola",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L10@closed": {
+      "ok": false
+    },
+    "L10@expired": {
+      "ok": false
+    },
+    "L10@open": {
+      "ok": false
+    },
+    "L11@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000114",
+          "last_name": "Viola",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L11@expired": {
+      "ok": false
+    },
+    "L11@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Luca",
+          "id": "00000000-0000-4000-8000-000000000114",
+          "last_name": "Viola",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L12@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:55:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000115",
+          "last_name": "Rosa",
+          "party_only": false,
+          "status": "no"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L12@expired": {
+      "ok": false
+    },
+    "L12@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T09:55:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000115",
+          "last_name": "Rosa",
+          "party_only": false,
+          "status": "no"
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L13@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": true,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Paolo",
+          "id": "00000000-0000-4000-8000-000000000116",
+          "last_name": "Rosa",
+          "party_only": true,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L13@expired": {
+      "ok": false
+    },
+    "L13@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": "2027-06-20",
+      "deadline": {
+        "closed": false,
+        "on": "2027-05-15"
+      },
+      "gifts": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000401",
+            "kind": "item",
+            "name": "Set di bicchieri",
+            "price_cents": 8000,
+            "state": "taken",
+            "url": "https://shop.example.test/bicchieri"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000402",
+            "kind": "item",
+            "name": "Macchina del caffe",
+            "price_cents": 12000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000403",
+            "kind": "item",
+            "name": "Cesto di vini",
+            "price_cents": 3000,
+            "state": "taken",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000405",
+            "kind": "fund",
+            "name": "Viaggio di nozze",
+            "price_cents": null,
+            "state": "open",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000406",
+            "kind": "item",
+            "name": "Lampada",
+            "price_cents": 5000,
+            "state": "available",
+            "url": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000407",
+            "kind": "item",
+            "name": "Piatti",
+            "price_cents": 9000,
+            "state": "taken",
+            "url": null
+          }
+        ],
+        "limit_reached": false
+      },
+      "invitation": null,
+      "location": {
+        "comune": "Esempiopoli",
+        "name": "Villa Esempio"
+      },
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Paolo",
+          "id": "00000000-0000-4000-8000-000000000116",
+          "last_name": "Rosa",
+          "party_only": true,
+          "status": null
+        }
+      ],
+      "theme_id": "giardino"
+    },
+    "L14@closed": {
+      "ok": false
+    },
+    "L14@expired": {
+      "ok": false
+    },
+    "L14@open": {
+      "ok": false
+    },
+    "L15@closed": {
+      "ok": false
+    },
+    "L15@expired": {
+      "ok": false
+    },
+    "L15@open": {
+      "ok": false
+    },
+    "L16@closed": {
+      "ok": false
+    },
+    "L16@expired": {
+      "ok": false
+    },
+    "L16@open": {
+      "ok": false
+    },
+    "L17@closed": {
+      "ok": false
+    },
+    "L17@expired": {
+      "ok": false
+    },
+    "L17@open": {
+      "ok": false
+    },
+    "L21@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T18:01:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000601",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "child",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000602",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000603",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "L21@expired": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T18:01:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000601",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "child",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000602",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000603",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "L21@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": "2027-04-10T18:01:00+00:00",
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Anna",
+          "id": "00000000-0000-4000-8000-000000000601",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": "yes"
+        },
+        {
+          "answered_at": null,
+          "category": "child",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Leo",
+          "id": "00000000-0000-4000-8000-000000000602",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        },
+        {
+          "answered_at": null,
+          "category": "infant",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Nina",
+          "id": "00000000-0000-4000-8000-000000000603",
+          "last_name": "Verdi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "L22@closed": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000604",
+          "last_name": "Grigi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "L22@expired": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000604",
+          "last_name": "Grigi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "L22@open": {
+      "couple": [
+        "Jolanda",
+        "Tito"
+      ],
+      "date": null,
+      "deadline": null,
+      "gifts": null,
+      "invitation": null,
+      "location": null,
+      "ok": true,
+      "people": [
+        {
+          "answered_at": null,
+          "category": "adult",
+          "diet": [],
+          "diet_note": null,
+          "first_name": "Marta",
+          "id": "00000000-0000-4000-8000-000000000604",
+          "last_name": "Grigi",
+          "party_only": false,
+          "status": null
+        }
+      ],
+      "theme_id": "nero-oro"
+    },
+    "null_token@open": {
+      "ok": false
+    },
+    "unknown_token@open": {
+      "ok": false
+    }
+  },
+  "resolve": {
+    "L01@expired": null,
+    "L01@expiry_last_second": "L01",
+    "L01@open": "L01",
+    "L02@expired": null,
+    "L02@expiry_last_second": "L02",
+    "L02@open": "L02",
+    "L03@expired": null,
+    "L03@expiry_last_second": "L03",
+    "L03@open": "L03",
+    "L04@expired": null,
+    "L04@expiry_last_second": null,
+    "L04@open": null,
+    "L05@expired": null,
+    "L05@expiry_last_second": null,
+    "L05@open": null,
+    "L06@expired": null,
+    "L06@expiry_last_second": "L06",
+    "L06@open": "L06",
+    "L07@expired": null,
+    "L07@expiry_last_second": "L07",
+    "L07@open": "L07",
+    "L08@expired": null,
+    "L08@expiry_last_second": null,
+    "L08@open": null,
+    "L09@expired": null,
+    "L09@expiry_last_second": "L09",
+    "L09@open": "L09",
+    "L10@expired": null,
+    "L10@expiry_last_second": null,
+    "L10@open": null,
+    "L11@expired": null,
+    "L11@expiry_last_second": "L11",
+    "L11@open": "L11",
+    "L12@expired": null,
+    "L12@expiry_last_second": "L12",
+    "L12@open": "L12",
+    "L13@expired": null,
+    "L13@expiry_last_second": "L13",
+    "L13@open": "L13",
+    "L14@expired": null,
+    "L14@expiry_last_second": null,
+    "L14@open": null,
+    "L15@expired": null,
+    "L15@expiry_last_second": null,
+    "L15@open": null,
+    "L16@expired": null,
+    "L16@expiry_last_second": null,
+    "L16@open": null,
+    "L17@expired": null,
+    "L17@expiry_last_second": null,
+    "L17@open": null,
+    "L21@expired": "L21",
+    "L21@expiry_last_second": "L21",
+    "L21@open": "L21",
+    "L22@expired": "L22",
+    "L22@expiry_last_second": "L22",
+    "L22@open": "L22"
+  }
+}

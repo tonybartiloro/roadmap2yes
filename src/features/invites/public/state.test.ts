@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { MIN_TEXT_CONTRAST, allCombinations, contrastRatio } from "@/domain/invites";
+import { initialState, layerReducer, type LayerEvent, type LayerState } from "./state";
+import { cardTones, mix } from "./tones";
+
+const run = (state: LayerState, ...events: LayerEvent[]) => events.reduce(layerReducer, state);
+const arrived = initialState("invite");
+const loading = run(arrived, { type: "start", motion: "yes" });
+
+describe("what the guest sees", () => {
+  it("opens on the envelope, or on the page as today", () => {
+    expect(arrived).toMatchObject({ shown: true, phase: "closed", engine: "off" });
+    expect(initialState("page").shown).toBe(false);
+  });
+  it("plays when the engine is ready, before or after the tap", () => {
+    const before = run(loading, { type: "ready" }, { type: "open" });
+    const after = run(loading, { type: "open" }, { type: "ready" });
+    expect(run(loading, { type: "open" }).phase).toBe("waiting");
+    expect(before.phase).toBe("opening");
+    expect(after).toEqual(before);
+    expect(run(after, { type: "readable" }).phase).toBe("open");
+  });
+  it("reduced motion: the still card at once, no engine", () => {
+    expect(run(arrived, { type: "start", motion: "reduced" })).toMatchObject({ phase: "still", engine: "off" });
+  });
+  it("Save-Data: the envelope stays, the tap shows the still card", () => {
+    const state = run(arrived, { type: "start", motion: "no" });
+    expect(state).toMatchObject({ phase: "closed", engine: "off" });
+    expect(run(state, { type: "open" }).phase).toBe("still");
+  });
+  it("a failure while closed waits for the tap; later it becomes the still card", () => {
+    expect(run(loading, { type: "failed" }).phase).toBe("closed");
+    expect(run(loading, { type: "failed" }, { type: "open" }).phase).toBe("still");
+    const opening = run(loading, { type: "ready" }, { type: "open" });
+    expect(run(opening, { type: "failed" })).toMatchObject({ phase: "still", engine: "off" });
+    expect(run(opening, { type: "readable" }, { type: "failed" }).phase).toBe("still");
+    // the engine that arrives after the 5 seconds changes nothing
+    expect(run(loading, { type: "open" }, { type: "failed" }, { type: "ready" }).phase).toBe("still");
+  });
+  it("the other invitation plays with the engine, stands still without it", () => {
+    const open = run(loading, { type: "ready" }, { type: "open" }, { type: "readable" }, { type: "switch", to: 1 });
+    expect(open).toMatchObject({ current: 1, phase: "waiting", engine: "loading" });
+    const still = run(arrived, { type: "open" }, { type: "switch", to: 1 });
+    expect(still).toMatchObject({ current: 1, phase: "still" });
+  });
+  it("Rivedi plays it again without a tap, or shows the card; closed, nothing else happens", () => {
+    const closed = run(loading, { type: "close" });
+    expect(closed).toMatchObject({ shown: false, engine: "off" });
+    expect(run(closed, { type: "ready" }, { type: "open" })).toBe(closed);
+    const again = run(closed, { type: "review", motion: "yes" });
+    expect(again).toEqual({ shown: true, review: true, current: 0, phase: "waiting", auto: true, engine: "loading" });
+    expect(run(again, { type: "ready" }).phase).toBe("opening");
+    expect(run(again, { type: "failed" }).phase).toBe("still");
+    for (const motion of ["no", "reduced"] as const)
+      expect(run(closed, { type: "review", motion })).toMatchObject({ phase: "still", engine: "off" });
+  });
+});
+
+describe("tones", () => {
+  it("mixes", () => {
+    expect(mix("#000000", "#ffffff", 0.5)).toBe("#808080");
+    expect(mix("#123456", "#ffffff", 0)).toBe("#123456");
+  });
+  it.each(allCombinations().map((c) => [`${c.style.name} ${c.def.name}`, c] as const))(
+    "%s: the texts are readable on every shade that lies under them",
+    (_name, { style, def }) => {
+      const { lift, glow } = cardTones(style.id, def.colors);
+      for (const under of [def.colors.bg, lift, glow])
+        for (const ink of [def.colors.ink, def.colors.accent])
+          expect(contrastRatio(ink, under)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    },
+  );
+});

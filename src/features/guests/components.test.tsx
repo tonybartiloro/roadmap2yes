@@ -42,6 +42,8 @@ const rsvpActions = vi.hoisted(() => ({
   markSharedAction: vi.fn(),
   unmarkSharedAction: vi.fn(),
   setGroupModeAction: vi.fn(),
+  setSplitAction: vi.fn(),
+  setNameOrderAction: vi.fn(),
 }));
 vi.mock("@/features/rsvp/actions", () => rsvpActions);
 
@@ -1041,7 +1043,17 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     links: [],
     resendGuestIds: [],
     responses: [],
+    // a database with the divisions (M1)
+    splits: [],
+    peopleOrder: [],
     ...extra,
+  });
+  // `rsvp_status` of before M1: no `splits`, no `people_order` (the keys are absent)
+  const oldSchema = (): RsvpSnapshot => ({
+    expiresOn: "2027-10-03",
+    links: [link({ groupId: "g1" })],
+    resendGuestIds: [],
+    responses: [],
   });
   const answer = (guestId: string, status: "yes" | "no") => ({
     guestId,
@@ -1137,7 +1149,12 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(screen.getByRole("button", { name: "Invia il link di Anna Rossi" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
     await userEvent.click(screen.getByRole("button", { name: "Come rispondono" }));
-    expect(await screen.findByText(/servono 2 link nuovi/)).toBeTruthy();
+    // the three choices, the group's own mode checked (AC17)
+    expect(await screen.findByRole("radio", { name: "Insieme" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Insieme" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("radio", { name: "Scegli tu" })).toBeTruthy();
     // Closing it puts the focus back on the group menu button (DES-51).
     await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
     await waitFor(() =>
@@ -1145,6 +1162,54 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }),
       ),
     );
+  });
+
+  it("a group that answers together can move its names, from the group menu and from the link sheet", async () => {
+    const f = fixture();
+    rsvpActions.setNameOrderAction.mockResolvedValue(ok({ order: [f.luca.id, f.mario.id] }));
+    renderRsvp(f, { snapshot: snap({ links: [link({ groupId: "g1" })] }) });
+    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sposta i nomi" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sposta giù: Mario" }));
+    expect(rsvpActions.setNameOrderAction).toHaveBeenCalledWith({
+      expected: [f.mario.id, f.luca.id],
+      order: [f.luca.id, f.mario.id],
+    });
+    // a group of "ognuno per sé" has no invitation with several names: no such command
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Amici" }));
+    expect(screen.queryByRole("button", { name: "Sposta i nomi" })).toBeNull();
+  });
+
+  it("QA2-2: on the old schema only the two ways of before exist: no Scegli tu, no Sposta i nomi", async () => {
+    const f = fixture();
+    renderRsvp(f, { snapshot: oldSchema() });
+    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
+    expect(screen.queryByRole("button", { name: "Sposta i nomi" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Come rispondono" }));
+    expect(await screen.findByRole("radio", { name: "Insieme" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Ognuno per sé" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Scegli tu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dividi il gruppo" })).toBeNull();
+  });
+
+  it("'Scegli tu' opens 'Dividi il gruppo' with every person once; saving sends the division (AC17)", async () => {
+    const f = fixture();
+    rsvpActions.setSplitAction.mockResolvedValue(ok({ version: 2, splits: [] }));
+    renderRsvp(f, { snapshot: snap({ links: [link({ groupId: "g1" })] }) });
+    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Come rispondono" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Scegli tu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dividi il gruppo" }));
+    expect(await screen.findByRole("heading", { name: "Invito 1 (2)" })).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Sposta in: /)).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Salva la divisione" }));
+    await waitFor(() => expect(rsvpActions.setSplitAction).toHaveBeenCalledTimes(1));
+    expect(rsvpActions.setSplitAction.mock.calls[0]![0]).toMatchObject({
+      groupId: "g1",
+      mode: "custom",
+      splits: [{ id: null, guestIds: [f.mario.id, f.luca.id] }],
+    });
   });
 
   it("'Crea link per tutti (N)' counts the recipients without a link, confirms and says so", async () => {

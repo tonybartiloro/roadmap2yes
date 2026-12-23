@@ -1,0 +1,716 @@
+/*
+ * The guest's invitation: layer, closed invitation, still card. Colours only from the `--inv-*` variables
+ * (`tones.ts`); sizes in `cqw`, hundredths of the width of `.column`, so page and small preview are the same picture.
+ */
+
+/* ---- Layer ---- */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--inv-ground);
+  color: var(--inv-ink);
+  outline: none;
+  /* room kept free under the animation for the buttons */
+  --foot: 104px;
+}
+.layer[data-extras] {
+  --foot: 200px;
+}
+.layer :focus-visible {
+  outline: 3px solid var(--inv-accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--inv-bg);
+}
+.layer .text:focus,
+.layer .phrase:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.topBar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  z-index: 3;
+}
+.skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--inv-bg);
+  color: var(--inv-accent);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.closedView,
+.cardView {
+  display: flex;
+  flex: 1 0 auto;
+}
+.cardView {
+  display: none;
+}
+.canvas {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  text-align: center;
+}
+.layer[data-extras] .panel {
+  padding: 12px 20px;
+  border-radius: 24px;
+  background: var(--inv-bg);
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 176px;
+  min-height: 52px;
+  padding: 0 32px;
+  border-radius: 999px;
+  background: var(--inv-accent);
+  color: var(--inv-bg);
+  font-size: 1.125rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+}
+.also {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--inv-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* What each phase shows. `closed` is also the state of the HTML before React. */
+.layer[data-phase="closed"] .foot[data-part="foot"],
+.layer[data-phase="waiting"] .foot[data-part="foot"],
+.layer[data-phase="opening"] .foot[data-part="foot"] {
+  display: none;
+}
+.layer[data-phase="opening"] .closedView,
+.layer[data-phase="open"] .closedView,
+.layer[data-phase="still"] [data-part="closed"] {
+  display: none;
+}
+.layer[data-phase="still"] .cardView {
+  display: flex;
+}
+/* Nothing left to skip: "Rispondi" is there. */
+.layer[data-phase="open"] .topBar {
+  display: none;
+}
+.layer[data-phase="open"] .foot {
+  animation: appear 0.5s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* The drawing is on the canvas; the text stays in the page for who listens to it. */
+.layer[data-phase="waiting"] .cardView,
+.layer[data-phase="opening"] .cardView,
+.layer[data-phase="open"] .cardView {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.layer[data-phase="opening"],
+.layer[data-phase="open"],
+.layer[data-invite="ready"] {
+  overflow: hidden;
+}
+.layer[data-invite="ready"] .canvas {
+  opacity: 1;
+  transition: opacity 0.5s ease-out;
+}
+/* The canvas may be shorter than the first picture. Transparent, not hidden: the names are read from here. */
+.layer[data-invite="ready"] .closedView {
+  opacity: 0;
+  transition: opacity 0.3s ease-in 0.25s;
+}
+.layer[data-phase="opening"] .foot,
+.layer[data-phase="open"] .foot,
+.layer[data-invite="ready"] .foot {
+  position: absolute;
+  inset: auto 0 0;
+}
+.layer[data-phase="waiting"] .primary,
+.layer[data-early="open"][data-phase="closed"] .primary {
+  animation: wait 1.4s ease-in-out infinite;
+}
+@keyframes wait {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* Tall screens: the picture fills all; a little higher when the panel under it is a tall one. */
+@media (max-aspect-ratio: 48/100) {
+  .layer[data-extras] .canvas {
+    top: -40px;
+  }
+}
+/* Short screens: the picture ends above the buttons and fades into the background. */
+@media (min-aspect-ratio: 48/100) {
+  .canvas {
+    bottom: calc(var(--foot) - 24px);
+    mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
+  }
+}
+/* Wide screens: the picture has the shape the scenes are framed for. */
+@media (min-aspect-ratio: 70/100) {
+  .canvas {
+    inset: 20px auto auto 50%;
+    height: calc(100dvh - var(--foot) - 20px);
+    aspect-ratio: 4 / 5;
+    max-width: 100vw;
+    transform: translateX(-50%);
+    border-radius: 14px;
+    overflow: hidden;
+    mask-image: none;
+    box-shadow: 0 18px 60px rgb(0 0 0 / 0.28);
+  }
+}
+
+/* Reduced motion: the still card at once, before React too. */
+@media (prefers-reduced-motion: reduce) {
+  .layer[data-phase="closed"] [data-part="closed"] {
+    display: none;
+  }
+  .layer[data-phase="closed"] .cardView,
+  .layer[data-phase="closed"] .foot[data-part="foot"] {
+    display: flex;
+  }
+}
+
+/* ---- Frame of the drawings ---- */
+
+.frame {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  width: 100%;
+  min-height: 100%;
+  background: var(--inv-ground);
+  color: var(--inv-ink);
+  font-family: var(--font-invite-garamond), Georgia, serif;
+  line-height: 1.25;
+}
+.column {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 460px;
+  overflow: hidden;
+  background: var(--inv-bg);
+}
+/* The card lies on the table, which goes on around it. */
+.frame:is([data-style="ceralacca"], [data-style="nero-oro"]) .column {
+  background: none;
+}
+.frame[data-style="fedi"] .column {
+  background:
+    linear-gradient(transparent calc(100% - 72px), var(--inv-bg)),
+    linear-gradient(112deg, transparent 8%, var(--inv-lift) 17%, transparent 27%),
+    linear-gradient(118deg, transparent 38%, var(--inv-lift) 47%, transparent 53%),
+    linear-gradient(108deg, transparent 64%, var(--inv-lift) 78%, transparent 90%),
+    var(--inv-bg);
+}
+.frame[data-style="champagne"] .column {
+  background:
+    linear-gradient(transparent calc(100% - 72px), var(--inv-bg)),
+    radial-gradient(85% 55% at 50% 62%, var(--inv-glow), transparent), var(--inv-bg);
+}
+.frame[data-style="luci"] .column {
+  /* the sunset starts under the last text, where the garden is */
+  --w: min(1vw, 4.6px);
+  background: linear-gradient(var(--inv-bg) calc(100% - 42 * var(--w)), var(--inv-edge) calc(100% - 13 * var(--w)));
+}
+/* On a phone the drawing and the buttons are one sheet. */
+@media (max-width: 559px) {
+  .layer:is([data-style="fioritura"], [data-style="fedi"], [data-style="champagne"]) {
+    background: var(--inv-bg);
+  }
+}
+@media (min-width: 560px) and (min-height: 560px) {
+  .layer .frame {
+    padding-top: 28px;
+  }
+  .layer .column {
+    border-radius: 18px;
+  }
+  .layer .frame:not([data-style="ceralacca"], [data-style="nero-oro"]) .column {
+    box-shadow: 0 18px 60px rgb(0 0 0 / 0.24);
+  }
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  flex: none;
+}
+
+/* ---- Text of the card ---- */
+
+.text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84cqw;
+  margin: auto;
+  text-align: center;
+}
+.phrase {
+  margin: 4cqw 0 0;
+  font-family: inherit;
+  font-size: max(13px, 3.5cqw);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.names {
+  width: 100%;
+  margin: 0;
+  font-size: calc(var(--names) * 1cqw);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+/* A name goes to a new line whole; only one longer than the line is broken. */
+.whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.couple {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 4.5cqw 0 0;
+  color: var(--inv-accent);
+  font-family: var(--couple-font), var(--font-invite-garamond), Georgia, serif;
+  font-size: calc(var(--couple) * 1cqw);
+  font-weight: 300;
+  line-height: 1;
+}
+.partner {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.amp {
+  margin: 0.02em 0 0.06em;
+  font-family: var(--font-invite-garamond), Georgia, serif;
+  font-size: 0.55em;
+  font-style: italic;
+}
+.when {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.rule {
+  width: 12cqw;
+  height: 1px;
+  margin: 4.5cqw 0 3.5cqw;
+  background: var(--inv-accent);
+}
+.day {
+  margin: 0;
+  color: var(--inv-accent);
+  font-size: max(14px, 4.1cqw);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.place {
+  max-width: 100%;
+  margin: 1.5cqw 0 0;
+  color: var(--inv-accent);
+  font-size: max(18px, 5.6cqw);
+  font-style: italic;
+  font-weight: 500;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* A miniature, not a page: everything shrinks together. */
+@container (max-width: 279px) {
+  .phrase {
+    font-size: 3.5cqw;
+  }
+  .day {
+    font-size: 4.1cqw;
+  }
+  .place {
+    font-size: 5.6cqw;
+  }
+}
+
+/* ---- Ceralacca, Nero e oro ---- */
+
+.scatter {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+.paper {
+  position: relative;
+  width: 92cqw;
+  margin: 4cqw auto -6cqw;
+  padding: 17cqw 4cqw 11cqw;
+  background: var(--inv-bg);
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.14),
+    0 18px 36px rgb(0 0 0 / 0.26);
+}
+.frame[data-style="ceralacca"] .paper::before {
+  content: "";
+  position: absolute;
+  inset: 3cqw;
+  border: 1px solid var(--inv-edge);
+  outline: 1px solid var(--inv-edge);
+  outline-offset: -5px;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.frame[data-style="nero-oro"] .paper::before {
+  content: "";
+  position: absolute;
+  inset: 3cqw;
+  border: 1px solid var(--inv-edge);
+  /* the corners are drawn apart */
+  outline: 1px solid var(--inv-edge);
+  outline-offset: calc(-1.33cqw - 1px);
+  clip-path: polygon(10cqw 0, calc(100% - 10cqw) 0, calc(100% - 10cqw) 10cqw, 100% 10cqw, 100% calc(100% - 10cqw), calc(100% - 10cqw) calc(100% - 10cqw), calc(100% - 10cqw) 100%, 10cqw 100%, 10cqw calc(100% - 10cqw), 0 calc(100% - 10cqw), 0 10cqw, 10cqw 10cqw);
+  pointer-events: none;
+}
+.corner {
+  position: absolute;
+  width: 10cqw;
+  height: 10cqw;
+}
+.corner[data-at^="t"] {
+  top: 3cqw;
+}
+.corner[data-at^="b"] {
+  bottom: 3cqw;
+}
+.corner[data-at$="l"] {
+  left: 3cqw;
+}
+.corner[data-at$="r"] {
+  right: 3cqw;
+}
+.corner[data-at="tr"] {
+  transform: scaleX(-1);
+}
+.corner[data-at="bl"] {
+  transform: scaleY(-1);
+}
+.corner[data-at="br"] {
+  transform: scale(-1);
+}
+.seal {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  width: 21cqw;
+  height: 21cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.35));
+}
+.paper > .seal {
+  top: -9cqw;
+}
+.mark {
+  font-family: var(--font-invite-garamond), Georgia, serif;
+  font-size: 27px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* ---- Closed ---- */
+
+.closed {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  padding: 72px 0 12px;
+}
+.closed .names {
+  width: 84cqw;
+  margin: 6cqw auto 0;
+}
+.envelope {
+  position: relative;
+  width: 88cqw;
+  margin: 0 auto;
+  padding: 50cqw 5cqw 7cqw;
+  background: var(--inv-bg);
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.16),
+    0 16px 34px rgb(0 0 0 / 0.28);
+}
+.frame[data-style="nero-oro"] .envelope {
+  outline: 1px solid var(--inv-edge);
+  outline-offset: -1px;
+}
+.envelope .names {
+  width: 100%;
+  margin: 0;
+}
+.flap {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 40cqw;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.18));
+}
+.envelope .seal {
+  top: 25cqw;
+}
+.first {
+  position: relative;
+  width: 100%;
+}
+.frame[data-style="fioritura"] .first {
+  width: 66cqw;
+  margin: 0 auto;
+}
+.frame[data-style="fedi"] .first {
+  width: 88cqw;
+  margin: 0 auto;
+}
+
+/* ---- Other styles ---- */
+
+.garland,
+.garlandLow {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.16));
+}
+.garland,
+.garlandLow {
+  overflow: visible;
+}
+.garland {
+  margin-bottom: -4cqw;
+}
+.garlandLow {
+  margin-top: -4cqw;
+}
+.frame[data-style="fioritura"] .text {
+  padding: 2cqw 0;
+}
+.frame[data-style="fedi"] .text {
+  margin-top: 0;
+  padding-bottom: 8cqw;
+}
+.frame[data-style="fedi"] .column > .art {
+  width: 62cqw;
+  margin: auto auto 3cqw;
+  padding-top: 5cqw;
+}
+.frame[data-style="champagne"] .column > .art {
+  width: 70cqw;
+  margin: auto auto 0;
+  padding-top: 5cqw;
+}
+.frame[data-style="champagne"] .text {
+  margin-top: 3cqw;
+  padding-bottom: 8cqw;
+}
+.bubblesTop,
+.bubblesLow {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.bubblesTop {
+  top: 0;
+}
+.bubblesLow {
+  bottom: 0;
+}
+.strings {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+.closed > .strings {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.garden {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+.frame[data-style="luci"] .text {
+  padding: 3cqw 0 4cqw;
+}
+.frame[data-style="luci"] .closed {
+  justify-content: flex-end;
+  padding: 40cqw 0 0;
+}
+.frame[data-style="luci"] .closed .names {
+  order: -1;
+  margin: auto auto 8cqw;
+}
+
+/* Phone on its side: two columns, the page scrolls. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .layer .cardView .column {
+    justify-content: center;
+    max-width: 720px;
+  }
+  .layer .cardView .text {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    column-gap: 4cqw;
+  }
+  .layer .cardView .when {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+  }
+  .layer .cardView .rule {
+    display: none;
+  }
+  .layer .cardView .phrase {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .layer .cardView .names {
+    font-size: calc(var(--names) * 0.55cqw);
+  }
+  .layer .cardView .couple {
+    margin-top: 10px;
+    font-size: calc(var(--couple) * 0.44cqw);
+  }
+  .layer .cardView .day {
+    font-size: 17px;
+  }
+  .layer .cardView .place {
+    margin-top: 8px;
+    font-size: 24px;
+  }
+  /* the garden is smaller here: the sunset too, never behind the texts */
+  .layer .cardView .frame[data-style="luci"] .column {
+    --w: 3.2px;
+  }
+  .layer .cardView .bubblesTop,
+  .layer .cardView .bubblesLow,
+  .layer .cardView .scatter,
+  .layer .cardView .garlandLow {
+    display: none;
+  }
+  .layer .cardView .paper {
+    margin: 48px auto 8px;
+    padding: 50px 4cqw 34px;
+  }
+  .layer .cardView .paper::before {
+    inset: 12px;
+  }
+  .layer .cardView .corner {
+    display: none;
+  }
+  .layer .cardView .paper::before {
+    clip-path: none;
+  }
+  .layer .cardView .seal {
+    top: -34px;
+    width: 72px;
+    height: 72px;
+  }
+  .layer .cardView .garland,
+  .layer .cardView .garden,
+  .layer .cardView .strings {
+    width: 46cqw;
+    margin: 0 auto;
+  }
+  .layer .cardView .column > .art {
+    width: 24cqw;
+    margin: 0 auto;
+    padding-top: 12px;
+  }
+  /* The animation keeps the whole height, the buttons stand at its side. */
+  .canvas {
+    top: 12px;
+    left: 34%;
+    height: calc(100dvh - 24px);
+  }
+  .layer[data-phase="opening"] .foot,
+  .layer[data-phase="open"] .foot,
+  .layer[data-invite="ready"] .foot {
+    inset: 0 0 0 62%;
+    align-items: center;
+    padding: 16px;
+  }
+}

@@ -107,3 +107,10 @@ Nota di follow-up, senza modificare le decisioni sopra:
 - `rsvp_submit` controlla la chiusura della scadenza prima della validazione e non consuma il limite (P4); `rsvp_page` aggiunge solo la chiave `deadline`. Le altre chiavi restano le stesse.
 - Il gettone di concorrenza delle risposte è `updated_at`, non `version` (ADR-0004). Il gettone della sola scadenza è `deadline_version` in `rsvp_settings`.
 - Il link non cambia: la scadenza è in SQL, con la stessa regola (`private.rsvp_deadline_closed`) per stato, pagina e invio.
+
+## Nota del 2026-12-23 (FEAT-2026-026, uscita 2): terzo bersaglio e chiave `invitation`
+
+Senza modificare le decisioni sopra:
+- **Terzo bersaglio.** Oltre al gruppo e alla persona, un link può valere per un **invito** di un gruppo diviso ("Scegli tu"). La regola su chi copre un link sta in un solo posto, `private.rsvp_targets` (ADR-0011); stato, pagina, creazione dei link e `rsvp_cover` ne derivano. Il token resta derivato dal link come prima.
+- **`rsvp_page` ha una chiave in più, `invitation`**, sempre presente: `null` se il link non ha il segno "mandato" (`rsvp_links.invite_at`) o mancano i nomi degli sposi; altrimenti un insieme chiuso di chiavi (stile, colori, frase, orario, ordine dei nomi, id già presenti nella pagina). `pickPage` scarta le chiavi sconosciute. Il resto delle chiavi, la CSP e le intestazioni sono quelle di prima. Dettagli in [Sicurezza](../technical/sicurezza.md#invito-animato-sulla-pagina-pubblica-feat-2026-026).
+- **Nessun privilegio nuovo** per `anon` né per `service_role`: `rsvp_page` resta solo di `service_role`.

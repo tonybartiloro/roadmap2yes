@@ -1,7 +1,7 @@
-import type { GiftReservation } from "@/domain/gifts";
 import { failure, GiftsLoadError, NOT_MIGRATED_CODES } from "./data";
 import type {
   Db,
+  GiftChoice,
   GiftsResult,
   GiftsVersionedResult,
   RemovedReservation,
@@ -27,15 +27,18 @@ type ListRow = {
   created_at: string;
   label: string | null;
   active: boolean | null;
+  /** Absent before the divisions of a group (M1). */
+  split_id?: string | null;
 };
 
-function reservationFromRow(r: ListRow): GiftReservation {
+function reservationFromRow(r: ListRow): GiftChoice {
   return {
     id: r.id,
     itemId: r.item_id,
     kind: r.kind === "fund" ? "fund" : "item",
     groupId: r.group_id,
     guestId: r.guest_id,
+    splitId: r.split_id ?? null,
     createdAt: r.created_at,
     label: r.label,
     active: r.active,
@@ -94,6 +97,7 @@ export async function removeReservation(
     kind: string;
     group_id: string | null;
     guest_id: string | null;
+    split_id?: string | null;
   };
   return {
     ok: true,
@@ -102,6 +106,7 @@ export async function removeReservation(
       kind: v.kind === "fund" ? "fund" : "item",
       groupId: v.group_id,
       guestId: v.guest_id,
+      splitId: v.split_id ?? null,
     },
   };
 }
@@ -109,12 +114,19 @@ export async function removeReservation(
 /** "Annulla" of a removal. Never overwrites: `item_taken`, `item_deleted`, `target_gone` say why not. */
 export async function restoreReservation(
   db: Db,
-  target: { itemId: string; groupId: string | null; guestId: string | null },
+  target: {
+    itemId: string;
+    groupId: string | null;
+    guestId: string | null;
+    splitId?: string | null;
+  },
 ): Promise<GiftsResult<{ reservationId: string }>> {
   const done = await db.rpc("gift_reservation_restore", {
     p_item_id: target.itemId,
     p_group_id: target.groupId as string,
     p_guest_id: target.guestId as string,
+    // omitted (not null) when absent: an older database has no such argument
+    ...(target.splitId ? { p_split_id: target.splitId } : {}),
   });
   if (done.error) return failure(done.error, { reservationRestore: true });
   return { ok: true, data: { reservationId: (done.data as { id: string }).id } };

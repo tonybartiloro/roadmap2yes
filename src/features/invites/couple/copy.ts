@@ -1,0 +1,47 @@
+import { TEXT_LIMITS, type Placeholder, type TextField, type TextProblem } from "@/domain/invites";
+
+/** Words of the Inviti tab that are not in a component (design 2.1, 3.1, 3.2). */
+
+export const COPY = {
+  opensWhenSent: "Gli invitati vedono l'invito quando lo mandi.",
+  appliesNow: "Le modifiche valgono subito anche nella pagina degli inviti già mandati.",
+  trial: "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
+  readOnly: "Puoi vedere gli inviti, non cambiarli.",
+  saved: "Salvato",
+  undo: "Annulla",
+  saveError: "Non sono riuscito a salvare. Riprova.",
+  retry: "Riprova",
+  loadError: "Non sono riuscito a caricare gli inviti. Riprova.",
+  reset: "Torna al testo predefinito",
+  sample: "Nomi di esempio, non sono veri",
+  previewing: "Preparo l'anteprima…",
+  stillOnly:
+    "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
+} as const;
+
+const NOUN: Partial<Record<Placeholder, string>> = {
+  "{sposi}": "il nome degli sposi",
+  "{data}": "la data",
+  "{ora}": "l'ora",
+  "{luogo}": "il luogo",
+};
+
+/** The text under a field that cannot be saved (design 2.1, "Frase non valida"). */
+export function problemText(problem: TextProblem, field: TextField): string {
+  switch (problem.reason) {
+    case "unknown_placeholder":
+      return `«${problem.token ?? ""}» non lo conosco: scegli dai pulsanti.`;
+    case "too_long":
+      return `Troppo lunga: massimo ${TEXT_LIMITS[field]} caratteri.`;
+    case "multi_line":
+      return "La frase sta su una sola riga: togli gli a capo.";
+    case "control_char":
+      return "C'è un carattere che non posso salvare: toglilo.";
+  }
+}
+
+export function missingText(token: Placeholder): string {
+  return `La frase usa ${NOUN[token] ?? token}, che non c'è ancora: finché non c'è, l'invito mostra la frase predefinita. Puoi salvarla lo stesso.`;
+}
+
+export const counter = (used: number, field: TextField): string => `${used} di ${TEXT_LIMITS[field]} caratteri`;

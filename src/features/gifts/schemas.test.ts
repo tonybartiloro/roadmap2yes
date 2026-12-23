@@ -52,6 +52,10 @@ describe("guests' choices schemas (AC1, AC9-AC11)", () => {
     expect(ok({ itemId: A, groupId: null, guestId: null })).toBe(false);
     expect(ok({ itemId: A, groupId: B, guestId: B })).toBe(false);
     expect(ok({ itemId: "x", groupId: B, guestId: null })).toBe(false);
+    // an invitation of a divided group is the third kind of recipient, alone as well
+    expect(ok({ itemId: A, groupId: null, guestId: null, splitId: B })).toBe(true);
+    expect(ok({ itemId: A, groupId: B, guestId: null, splitId: B })).toBe(false);
+    expect(ok({ itemId: A, groupId: null, guestId: null, splitId: null })).toBe(false);
     const both = schemas.restoreReservation.safeParse({ itemId: A, groupId: B, guestId: B });
     expect(firstMessage(both)).toBe(MESSAGES.invalid);
   });

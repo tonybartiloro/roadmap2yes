@@ -1,0 +1,386 @@
+"use client";
+
+import {
+  Component,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import type { InviteContent } from "@/domain/invites";
+import { inviteFonts } from "../fonts";
+import { Answered, useReportAnswered } from "./answered";
+import { InviteCard, InviteClosed } from "./InviteCard";
+import { EARLY_SCRIPT, NO_SCRIPT_CSS, readEarly } from "./early";
+import { createInvitePlayer, motionChoice, type InvitePlayer } from "./player";
+import { START_LIMIT_MS, initialState, layerReducer, type LayerEvent, type LayerState } from "./state";
+import { toneCssVariables } from "./tones";
+import styles from "./invite.module.css";
+
+/**
+ * The invitation over the answers page (design 2.6). It wraps the WHOLE page (shell and "skip to content" link
+ * included): what is inside becomes `inert` while the invitation is shown. If the layer breaks, the page stays.
+ */
+export type InviteStageProps = Readonly<{
+  /** The invitations of this link, the one to show first at index 0. Two = mixed group. */
+  invitations: readonly [InviteContent] | readonly [InviteContent, InviteContent];
+  /** `invite` = shown on arrival; `page` = the page as today, the invitation only from `ReviewInviteButton`. */
+  arrival: "invite" | "page";
+  /** "Risposte entro il 12 giugno.", or null when there is no deadline or it has passed. */
+  deadlineLine: string | null;
+  /** Someone has already answered, or answers are closed: the last button says "Torna alla pagina", not "Rispondi". */
+  answered: boolean;
+  /** Server only decides it: `isTestClockAllowed()`. Puts `window.r2yInvite` there for the e2e tests. */
+  testHooks?: boolean;
+  children: ReactNode;
+}>;
+
+/** What the e2e tests can use, only with `testHooks`. */
+export type InviteTestHooks = Pick<InvitePlayer, "freeze" | "stats">;
+
+const Review = createContext<((opener: HTMLElement) => void) | null>(null);
+export { useReportAnswered };
+
+/** "Rivedi l'invito", at the top of the page. Nothing without an `InviteStage` around it. */
+export function ReviewInviteButton({ className }: { className?: string }) {
+  const review = useContext(Review);
+  if (!review) return null;
+  return (
+    <button
+      type="button"
+      data-invite-review=""
+      onClick={(event) => review(event.currentTarget)}
+      className={
+        className ??
+        "border-border bg-card text-foreground inline-flex min-h-11 items-center self-start rounded-md border px-4 font-semibold"
+      }
+    >
+      Rivedi l&apos;invito
+    </button>
+  );
+}
+
+export function InviteStage({ invitations, arrival, deadlineLine, answered, testHooks = false, children }: InviteStageProps) {
+  const [state, dispatch] = useReducer(layerReducer, arrival, initialState);
+  const [answeredNow, reportAnswered] = useReducer(() => true, false);
+  const hydrated = useHydrated();
+  const page = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const wasShown = useRef(false);
+  /** The layer is really in the page: only then the page below may be `inert` (SEC2-3). */
+  const [mounted, setMounted] = useState(false);
+  /** How many times the layer broke: after the first "Rivedi" shows the still card, after the second it goes away. */
+  const [failures, setFailures] = useState(0);
+  const open = state.shown && mounted;
+
+  const review = useMemo(
+    () =>
+      failures > 1
+        ? null
+        : (from: HTMLElement) => {
+            opener.current = from;
+            dispatch({ type: "review", motion: failures > 0 ? "no" : motionChoice() });
+          },
+    [failures],
+  );
+  const onBroken = () => {
+    setFailures((count) => count + 1);
+    setMounted(false);
+    dispatch({ type: "close" });
+  };
+
+  // After the page is no longer `inert`: before that it cannot take the focus.
+  useEffect(() => {
+    if (open) {
+      wasShown.current = true;
+      const root = document.documentElement;
+      const before = root.style.overflow;
+      root.style.overflow = "hidden";
+      return () => {
+        root.style.overflow = before;
+      };
+    }
+    // broken before it was in the page: the focus is moved only if it got lost
+    const lost = failures > 0 && document.activeElement === document.body;
+    if (!wasShown.current && !lost) return;
+    wasShown.current = false;
+    if (state.review && opener.current?.isConnected) {
+      opener.current.focus();
+      return;
+    }
+    const title = page.current?.querySelector<HTMLElement>("h1") ?? page.current?.querySelector<HTMLElement>("main");
+    if (!title) return;
+    if (!title.hasAttribute("tabindex")) title.tabIndex = -1;
+    title.focus();
+  }, [open, state.review, failures]);
+
+  return (
+    <Review.Provider value={review}>
+      <noscript>
+        <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT_CSS }} />
+      </noscript>
+      <LayerBoundary key={failures} onError={onBroken}>
+        {state.shown ? (
+          <Layer
+            state={state}
+            dispatch={dispatch}
+            invitations={invitations}
+            deadlineLine={deadlineLine}
+            answered={answered || answeredNow}
+            testHooks={testHooks}
+            hydrated={hydrated}
+            onMounted={setMounted}
+          />
+        ) : null}
+      </LayerBoundary>
+      <div ref={page} inert={open} data-invite-page="">
+        <Answered.Provider value={reportAnswered}>{children}</Answered.Provider>
+      </div>
+    </Review.Provider>
+  );
+}
+
+const noChange = () => () => {};
+const useHydrated = () =>
+  useSyncExternalStore(
+    noChange,
+    () => true,
+    () => false,
+  );
+
+/** The layer breaks: nothing in its place, and the parent gives the page back with a new boundary (`key`). */
+class LayerBoundary extends Component<{ onError: () => void; children: ReactNode }, { broken: boolean }> {
+  override state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  override componentDidCatch() {
+    this.props.onError();
+  }
+  override render() {
+    return this.state.broken ? null : this.props.children;
+  }
+}
+
+const SEE_ALSO = {
+  wedding: { label: "Vedi anche l'invito al matrimonio", href: "?invito=matrimonio" },
+  party: { label: "Vedi anche l'invito al party", href: "?invito=party" },
+} as const;
+
+type LayerProps = Readonly<{
+  state: LayerState;
+  dispatch: (event: LayerEvent) => void;
+  invitations: InviteStageProps["invitations"];
+  deadlineLine: string | null;
+  answered: boolean;
+  testHooks: boolean;
+  hydrated: boolean;
+  onMounted: (mounted: boolean) => void;
+}>;
+
+function Layer({ state, dispatch, invitations, deadlineLine, answered, testHooks, hydrated, onMounted }: LayerProps) {
+  const { phase, engine, current } = state;
+  const content = invitations[current] ?? invitations[0];
+  const other = invitations.length > 1 ? invitations[current === 0 ? 1 : 0] : undefined;
+  const titleId = useId();
+  const layer = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const player = useRef<InvitePlayer | null>(null);
+  /** Where the focus goes as soon as the invitation can be read. */
+  const focusNext = useRef<"text" | "title" | null>(state.review ? "text" : null);
+  /** When the guest asked for the animation, on the clock of `performance.now()`. */
+  const asked = useRef(0);
+  const closed = phase === "closed";
+
+  useLayoutEffect(() => {
+    onMounted(true);
+    return () => onMounted(false);
+  }, [onMounted]);
+
+  // Before the paint that follows hydration: whoever has already tapped "Salta" must not see the layer again.
+  useLayoutEffect(() => {
+    const node = layer.current;
+    if (!node) return;
+    if (state.review) {
+      asked.current = performance.now();
+      return;
+    }
+    const early = readEarly(node);
+    if (early?.act === "leave") {
+      dispatch({ type: "close" });
+      return;
+    }
+    dispatch({ type: "start", motion: motionChoice() });
+    if (early) {
+      asked.current = early.at;
+      focusNext.current = "text";
+      dispatch({ type: "open" });
+    }
+    // once, on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const running = engine !== "off";
+  useEffect(() => {
+    if (!running || !host.current) return;
+    const mine = createInvitePlayer(host.current, {
+      fonts: inviteFonts,
+      onReady: () => dispatch({ type: "ready" }),
+      onReadable: () => dispatch({ type: "readable" }),
+      onFail: () => dispatch({ type: "failed" }),
+    });
+    player.current = mine;
+    if (testHooks) {
+      const hooks: InviteTestHooks = { freeze: mine.freeze, stats: mine.stats };
+      (window as { r2yInvite?: InviteTestHooks }).r2yInvite = hooks;
+    }
+    return () => {
+      mine.dispose();
+      player.current = null;
+    };
+  }, [running, testHooks, dispatch]);
+
+  useEffect(() => {
+    if (running) player.current?.show(content);
+  }, [running, content]);
+
+  useEffect(() => {
+    if (phase === "opening") player.current?.play();
+    if (phase !== "waiting") return;
+    const left = asked.current + START_LIMIT_MS - performance.now();
+    const timer = setTimeout(() => dispatch({ type: "failed" }), Math.max(0, left));
+    return () => clearTimeout(timer);
+  }, [phase, current, dispatch]);
+
+  useEffect(() => {
+    if (layer.current) layer.current.scrollTop = 0;
+    // Until it can be read the focus waits on the dialog: "Apri" is gone, the text would be read too soon.
+    const readable = phase === "open" || phase === "still";
+    if (!readable || !focusNext.current) {
+      if (!layer.current?.contains(document.activeElement) || (phase !== "closed" && !readable))
+        layer.current?.focus({ preventScroll: true });
+      return;
+    }
+    const target = focusNext.current === "text" ? text.current : title.current;
+    focusNext.current = null;
+    target?.focus({ preventScroll: true });
+  }, [phase, current]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dispatch({ type: "close" });
+      if (event.key !== "Tab" || !layer.current) return;
+      // The page below is inert; without this the focus would go to the browser's bar.
+      const stops = [...layer.current.querySelectorAll<HTMLElement>("a, button")].filter(
+        (node) => node.checkVisibility?.() ?? true,
+      );
+      const edge = event.shiftKey ? stops[0] : stops.at(-1);
+      const next = event.shiftKey ? stops.at(-1) : stops[0];
+      if (document.activeElement !== edge) return;
+      event.preventDefault();
+      next?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [dispatch]);
+
+  const leave = (event: MouseEvent) => {
+    event.preventDefault();
+    dispatch({ type: "close" });
+  };
+  const open = () => {
+    asked.current = performance.now();
+    focusNext.current = "text";
+    dispatch({ type: "open" });
+  };
+  const seeOther = (event: MouseEvent) => {
+    event.preventDefault();
+    asked.current = performance.now();
+    focusNext.current = "title";
+    dispatch({ type: "switch", to: current === 0 ? 1 : 0 });
+  };
+
+  return (
+    <>
+      <div
+        ref={layer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={styles.layer}
+        style={toneCssVariables(content.style, content.colors)}
+        data-invite-layer=""
+        data-style={content.style}
+        data-phase={phase}
+        data-invite={engine}
+        data-extras={deadlineLine || other ? "" : undefined}
+        data-hydrated={hydrated ? "true" : undefined}
+        // `data-phase` and `style` may have been changed by the early script
+        suppressHydrationWarning
+      >
+        <div className={styles.topBar} data-part="skip">
+          <a href="#contenuto" data-act="leave" onClick={leave} className={styles.skip}>
+            Salta
+          </a>
+        </div>
+        <div className={styles.closedView} data-part="closed">
+          <InviteClosed content={content} silent={!closed} />
+        </div>
+        <div className={styles.cardView} data-part="card">
+          <InviteCard content={content} titleId={titleId} titleRef={title} textRef={text} />
+        </div>
+        <div ref={host} className={styles.canvas} aria-hidden="true" data-part="canvas" />
+        {closed || (phase === "waiting" && !state.auto) ? (
+          <div className={`${styles.foot} ${styles.openFoot}`} data-part="closed">
+            <button
+              type="button"
+              data-act="open"
+              onClick={open}
+              className={styles.primary}
+              aria-disabled={phase === "waiting" || undefined}
+            >
+              Apri
+            </button>
+          </div>
+        ) : null}
+        {/* always there, shown by the CSS: also without JavaScript and before hydration */}
+        <div className={styles.foot} data-part="foot">
+          <div className={styles.panel}>
+            {deadlineLine ? <p>{deadlineLine}</p> : null}
+            <button type="button" data-act="leave" onClick={leave} className={styles.primary}>
+              {answered ? "Torna alla pagina" : "Rispondi"}
+            </button>
+            {other ? (
+              <a href={SEE_ALSO[other.event].href} onClick={seeOther} className={styles.also}>
+                {SEE_ALSO[other.event].label}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <EarlyScript />
+    </>
+  );
+}
+
+/** Runs while the browser reads the page; React never runs it again (plain text in the browser). */
+function EarlyScript() {
+  return (
+    <script
+      type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+      suppressHydrationWarning
+      dangerouslySetInnerHTML={{ __html: EARLY_SCRIPT }}
+    />
+  );
+}

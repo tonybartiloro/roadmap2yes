@@ -99,6 +99,33 @@ describe("tables read with the secret key", () => {
     }
   });
 
+  it.each([
+    {
+      file: "20261223100000_rsvp_splits.sql",
+      some: ["public.rsvp_splits", "public.rsvp_set_split"],
+      // the two RPCs of the gifts are the ones of before with one more column or argument: same privileges
+      replaced: ["public.gift_reservations_list", "public.gift_reservation_restore"],
+    },
+    {
+      file: "20261223200000_invite_settings.sql",
+      some: ["public.invite_settings", "public.invite_texts", "public.rsvp_open_invite"],
+      // as above: one more argument
+      replaced: ["public.rsvp_mark_shared"],
+    },
+  ])("$file gives service_role nothing, and says so (the local stack grants by default)", ({ file, some, replaced }) => {
+    const sql = read(`supabase/migrations/${file}`).replace(/--.*$/gm, "");
+    const statements = sql.split(";");
+    expect(statements.filter((s) => /\bto\s+[^;]*\bservice_role\b/i.test(s))).toEqual([]);
+    const revoked = statements
+      .filter((s) => /^\s*revoke all on\b[\s\S]*\bservice_role\s*$/i.test(s))
+      .join("\n");
+    const created = [
+      ...sql.matchAll(/create\s+(?:table|function)\s+((?:public|private)\.\w+)/gi),
+    ].map((m) => m[1]!);
+    expect(created).toEqual(expect.arrayContaining(some));
+    expect(created.filter((name) => !replaced.includes(name) && !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
+  });
+
   it("no migration gives service_role a direct write, every table at once, or default privileges", () => {
     const toService = migrations
       .split(";")

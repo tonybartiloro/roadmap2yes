@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { stackEnv } from "../../support/supabase";
+import { createUser, signInAs, stackEnv } from "../../support/supabase";
 
 /**
  * ORACLE of the PostgREST-level matrix (plan 3.1) and the CATALOG it is checked against.
@@ -504,6 +504,49 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  // FEAT-2026-026 (T1, ADR-0011): invitations of a group, who is in them, the order of the names. SELECT-only
+  // (written by rsvp_set_split / rsvp_set_name_order); the secret key has NO privilege on them (see loadCatalog).
+  rsvp_splits: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  rsvp_split_people: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  rsvp_name_order: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  // FEAT-2026-026 (T2): the choices and the texts of the invitations, as above (invite_settings_save, invite_text_save)
+  invite_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  invite_texts: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -567,6 +610,11 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   email_service_clear: "user", // FEAT-2026-026
   email_service_read: "service", // FEAT-2026-026: the only door to secret_box, secret key only
   email_service_report: "service", // FEAT-2026-026: marks a refused access, secret key only
+  rsvp_set_split: "user", // FEAT-2026-026: the couple's session only, not even the secret key (SESSION_ONLY)
+  rsvp_set_name_order: "user", // FEAT-2026-026: as above
+  invite_settings_save: "user", // FEAT-2026-026: as above
+  invite_text_save: "user", // FEAT-2026-026: as above
+  rsvp_open_invite: "user", // FEAT-2026-026: as above
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -584,6 +632,15 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   job_sent_item_keys: "service",
   job_unsubscribe: "service",
 };
+
+/** Functions the secret key must NOT execute (FEAT-2026-026: M1-M4 give `service_role` nothing new). */
+export const SESSION_ONLY: ReadonlySet<string> = new Set([
+  "rsvp_set_split",
+  "rsvp_set_name_order",
+  "invite_settings_save",
+  "invite_text_save",
+  "rsvp_open_invite",
+]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };
 type OpenApi = {
@@ -673,9 +730,22 @@ export function catalogFromOpenApi(raw: OpenApi): Catalog {
   return { tables: tables.sort(), functions: functions.sort(), columns, args, raw };
 }
 
-/** Catalog of `public` as the secret key sees it. */
+/**
+ * Catalog of `public`: what the secret key sees PLUS what a signed-in user sees. PostgREST hides what the
+ * caller has no privilege on, and since FEAT-2026-026 the secret key has none on some objects: the union still
+ * holds everything any API role can reach, so a new table or function cannot escape the matrix.
+ */
 export async function loadCatalog(): Promise<Catalog> {
-  return catalogFromOpenApi(await fetchOpenApi(stackEnv().secretKey));
+  const { secretKey, publishableKey } = stackEnv();
+  const session = (await (await signInAs(await createUser())).auth.getSession()).data.session!;
+  const [service, user] = await Promise.all([
+    fetchOpenApi(secretKey),
+    fetchOpenApi(publishableKey, session.access_token),
+  ]);
+  return catalogFromOpenApi({
+    paths: { ...user.paths, ...service.paths },
+    definitions: { ...user.definitions, ...service.definitions },
+  });
 }
 
 /** supabase-js cannot type a table name known only at runtime: this is the narrow loose shape. */

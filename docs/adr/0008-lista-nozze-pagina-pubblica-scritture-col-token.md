@@ -98,3 +98,7 @@
 ## Nota del 2026-12-20: l'interruttore parte acceso
 
 Il rilascio al buio del punto 1 è stato tolto, per decisione dello sviluppatore: l'app non è ancora distribuita agli invitati, quindi non c'è niente da proteggere. Ora **nessuna riga in `gift_settings` vuol dire lista visibile** (`visible` ha default `true`, e `rsvp_page` e `rsvp_gift_choose` leggono la riga assente come acceso). Resta tutto il resto: si spegne con una riga `visible = false`, riaccenderlo chiede conferma e una lista senza voci vive non mostra nulla. La migrazione `20261219100000_gift_reservations.sql` è stata modificata sul posto, perché non era ancora rilasciata.
+
+## Nota del 2026-12-23 (FEAT-2026-026, uscita 2): prenotazioni per invito
+
+Senza modificare le decisioni sopra: una prenotazione appartiene al destinatario, e ora il destinatario può essere anche un **invito** di un gruppo diviso. `gift_reservations.split_id` affianca `group_id` e `guest_id` (esattamente uno dei tre, con indici unici parziali); il limite di 5 regali conta per invito. Le funzioni dei regali (`gift_live_choices`, `rsvp_gifts_json`, `rsvp_gift_choose`, `gift_reservations_list`, `gift_reservation_restore`) sono state riscritte con lo stesso contratto più `split_id`. Quando la persona il cui link un invito usa esce dall'invito o viene eliminata per sempre, i regali che aveva prenotato restano o passano all'invito (ADR-0011). Il codice vecchio su schema nuovo non mostra i regali di un invito e non annulla "Togli" su di essi.

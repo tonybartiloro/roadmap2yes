@@ -21,13 +21,15 @@ const actions = vi.hoisted(() => ({
   markSharedAction: vi.fn(),
   unmarkSharedAction: vi.fn(),
   setGroupModeAction: vi.fn(),
+  setSplitAction: vi.fn(),
+  setNameOrderAction: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { toast } from "sonner";
-import { GroupModeDialog, modeConsequence } from "./GroupModeDialog";
+import { changeImpactText, GroupModeDialog } from "./GroupModeDialog";
 import { LinkSheet } from "./LinkSheet";
 import { QueueSheet } from "./QueueSheet";
 import type { LinkState, Recipient, RsvpLink, RsvpSnapshot } from "./view";
@@ -431,74 +433,128 @@ describe("LinkSheet", () => {
   });
 });
 
-describe("GroupModeDialog", () => {
-  function dialog(mode: "together" | "separate" = "together") {
+describe("GroupModeDialog (AC17)", () => {
+  function dialog(
+    mode: "together" | "separate" | "custom" = "together",
+    impact: { stop: number; needed: number } = { stop: 0, needed: 0 },
+  ) {
     const onOpenChange = vi.fn();
+    const onChooseSplit = vi.fn();
+    const impactOf = vi.fn(() => impact);
     render(
       <GroupModeDialog
         groupId={GROUP_ID}
         groupName="Famiglia Rossi"
         version={3}
         mode={mode}
-        people={4}
-        personalLinks={4}
-        groupLink
+        impactOf={impactOf}
+        onChooseSplit={onChooseSplit}
         onOpenChange={onOpenChange}
       />,
     );
-    return onOpenChange;
+    return { onOpenChange, onChooseSplit, impactOf };
   }
+  const radio = (name: string) => screen.getByRole("radio", { name });
 
-  it("writes the real number and starts with the focus on Annulla", async () => {
-    dialog();
-    expect(screen.getByText(/servono 4 link nuovi/)).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Annulla")));
-  });
-
-  it("names only the consequences that exist (DES-52, REV-28)", () => {
-    const c = (to: "together" | "separate", personalLinks: number, groupLink: boolean) =>
-      modeConsequence(to, { people: 4, personalLinks, groupLink });
-    expect(c("together", 4, false)).toContain("i 4 link personali smettono di funzionare");
-    expect(c("together", 1, false)).toContain("il link personale smette di funzionare");
-    expect(c("together", 0, false)).toBe(
-      'Passando a "insieme" basta un solo link per il gruppo. Nessun link da disattivare.',
+  it("offers the three choices, the current one checked and focused, nothing to save yet", async () => {
+    dialog("separate");
+    expect(screen.getAllByRole("radio").map((r) => r.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
+    expect(radio("Insieme")).toBeTruthy();
+    expect(radio("Scegli tu")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(radio("Ognuno per sé")));
+    expect((screen.getByRole("button", { name: "Salva" }) as HTMLButtonElement).disabled).toBe(
+      true,
     );
-    expect(c("together", 0, false)).not.toMatch(/\b0\b/);
-    expect(c("separate", 0, true)).toContain("il link del gruppo smette di funzionare");
-    expect(c("separate", 0, false)).not.toContain("link del gruppo");
-    expect(c("separate", 0, false)).toContain("Nessun link da disattivare");
   });
 
-  it("a network failure is said in words and nothing changes", async () => {
-    actions.setGroupModeAction.mockRejectedValue(new Error("offline"));
-    const onOpenChange = dialog();
-    await userEvent.click(screen.getByRole("button", { name: /Passa a ognuno per sé/ }));
-    expect(await screen.findByText(/Controlla la connessione/)).toBeTruthy();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
-  });
-
-  it("confirms with the version the person saw", async () => {
-    actions.setGroupModeAction.mockResolvedValue(ok({ version: 4 }));
-    const onOpenChange = dialog();
-    await userEvent.click(screen.getByRole("button", { name: /Passa a ognuno per sé/ }));
-    expect(actions.setGroupModeAction).toHaveBeenCalledWith({
+  it("saves a change with no link sent at once, with the version the person saw", async () => {
+    actions.setSplitAction.mockResolvedValue(ok({ version: 4, splits: [] }));
+    const { onOpenChange } = dialog();
+    await userEvent.click(radio("Ognuno per sé"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(actions.setSplitAction).toHaveBeenCalledWith({
       groupId: GROUP_ID,
       version: 3,
       mode: "separate",
     });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("shows a failure in words and stays open", async () => {
-    actions.setGroupModeAction.mockResolvedValue({
-      ok: false,
-      code: "x",
-      message: "Non ci sono riuscito.",
-    });
-    const onOpenChange = dialog("separate");
-    await userEvent.click(screen.getByRole("button", { name: /Passa a insieme/ }));
-    expect(await screen.findByText("Non ci sono riuscito.")).toBeTruthy();
+  it("asks first when links already sent stop, with both numbers, and saves on Cambia", async () => {
+    actions.setSplitAction.mockResolvedValue(ok({ version: 4, splits: [] }));
+    dialog("together", { stop: 2, needed: 4 });
+    await userEvent.click(radio("Ognuno per sé"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(actions.setSplitAction).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        "Cambiando, 2 link già mandati smettono di funzionare e ne servono 4 nuovi. Le risposte date restano alle persone.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Non ora")));
+    await userEvent.click(screen.getByRole("button", { name: "Cambia" }));
+    expect(actions.setSplitAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("Non ora goes back to the choices and saves nothing", async () => {
+    dialog("together", { stop: 1, needed: 1 });
+    await userEvent.click(radio("Ognuno per sé"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await userEvent.click(screen.getByRole("button", { name: "Non ora" }));
+    expect(radio("Ognuno per sé").getAttribute("aria-checked")).toBe("true");
+    expect(actions.setSplitAction).not.toHaveBeenCalled();
+  });
+
+  it("words the two numbers in the singular and with nothing to create", () => {
+    expect(changeImpactText({ stop: 1, needed: 1 })).toBe(
+      "Cambiando, 1 link già mandato smette di funzionare e ne serve 1 nuovo. Le risposte date restano alle persone.",
+    );
+    expect(changeImpactText({ stop: 3, needed: 0 })).toContain("e non ne servono di nuovi");
+  });
+
+  it("Scegli tu hands over to the division and saves nothing here", async () => {
+    const { onChooseSplit } = dialog();
+    await userEvent.click(radio("Scegli tu"));
+    await userEvent.click(screen.getByRole("button", { name: "Dividi il gruppo" }));
+    expect(onChooseSplit).toHaveBeenCalledTimes(1);
+    expect(actions.setSplitAction).not.toHaveBeenCalled();
+  });
+
+  it("a group already divided can open the division again", async () => {
+    const { onChooseSplit } = dialog("custom");
+    await userEvent.click(screen.getByRole("button", { name: "Dividi il gruppo" }));
+    expect(onChooseSplit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a network failure is said in words and nothing changes", async () => {
+    actions.setSplitAction.mockRejectedValue(new Error("offline"));
+    const { onOpenChange } = dialog();
+    await userEvent.click(radio("Ognuno per sé"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(await screen.findByText(/Controlla la connessione/)).toBeTruthy();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it("a partner who wrote first: the message stays, the page reloads, the choice is kept", async () => {
+    actions.setSplitAction.mockResolvedValue({
+      ok: false,
+      code: "group_changed",
+      message: "Il tuo partner ha appena cambiato questo gruppo. Ho ricaricato la pagina.",
+    });
+    const { onOpenChange } = dialog();
+    await userEvent.click(radio("Ognuno per sé"));
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Il tuo partner ha appena cambiato",
+    );
+    expect(nav.refresh).toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(radio("Ognuno per sé").getAttribute("aria-checked")).toBe("true");
   });
 });
 
