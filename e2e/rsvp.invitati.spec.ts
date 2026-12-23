@@ -246,9 +246,10 @@ test("'Nuovo link' and 'Revoca link' ask first; the old link is dead at once, th
   const kept = await db().from("rsvp_responses").select("status, diet").eq("id", mario);
   expect(kept.data).toEqual([{ status: "yes", diet: ["vegan"] }]);
 
-  // the label survives a reopened sheet, and a new link works again
+  // the row says it too, whose button becomes "Nuovo link"; the label survives a reopened sheet, and a new link works again
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  await expect(row(page, "Mario Verdi")).toContainText("Il link non funziona più");
+  await page.getByRole("button", { name: "Nuovo link per Mario Verdi" }).click();
   await sheet(page).getByRole("button", { name: "Crea un nuovo link" }).click();
   await expect(sheet(page).getByRole("button", { name: "Copia link" })).toBeVisible();
   const again = (await currentRsvpLink(w, { guestId: mario }))!;

@@ -14,8 +14,8 @@ import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { beforeHydration } from "./support/hydration";
-import { openQueue, queueAt } from "./support/chat";
-import { queueTitle, whatsappTextOf, withoutShare } from "./support/inviti";
+import { openQueue, phone, queueAt } from "./support/chat";
+import { queueTitle, whatsappTextOf } from "./support/inviti";
 import {
   addGiftItem,
   addGuest,
@@ -307,6 +307,7 @@ test("RSVP queue: Manda solo il messaggio is WhatsApp only where there is no Web
   page,
   context,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await context.route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "ok" }));
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const { recipients } = await seedQueueRecipients(w);
@@ -326,7 +327,8 @@ test("RSVP queue: Manda solo il messaggio is WhatsApp only where there is no Web
   ).toHaveCount(0);
 
   // the panel of the system cannot be answered from here: the taps are tried without it
-  await page.addInitScript(withoutShare);
+  // the videos of the queue are not looked at here: a machine with no GPU would hold the page for seconds at each one
+  await phone(page, { share: "none" });
   await page.reload();
   const queue = await openQueue(page);
   const heading = queueTitle(queue);
