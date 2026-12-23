@@ -166,6 +166,20 @@ describe("player", () => {
     expect(drawn.at(-1)).toBe(4.4);
     expect(frames.size).toBe(0);
   });
+  it("while it plays, a freeze past the end counts as played to the end; before the opening it does not", async () => {
+    const { player, onReadable, onEnd } = setup();
+    player.show(wedding);
+    await settle();
+    loads[0]!.resolve({ length: 10, readable: 6, poster: 9 });
+    await settle();
+    player.freeze(40);
+    expect(onReadable).not.toHaveBeenCalled();
+    expect(onEnd).not.toHaveBeenCalled();
+    player.play();
+    player.freeze(40);
+    expect(onReadable).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("motionChoice", () => {

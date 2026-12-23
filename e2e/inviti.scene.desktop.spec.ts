@@ -148,6 +148,7 @@ test("showing the second invitation of a mixed family frees the first: textures 
   const one = await stats(page);
   await layer.getByRole("button", { name: "Apri" }).click();
   await expect.poll(() => layer.getAttribute("data-phase")).toMatch(/^(opening|open|still)$/);
+  await freeze(page, 40); // straight to the end: playing it takes minutes on a machine with no GPU
   await expect
     .poll(() => layer.getAttribute("data-phase"), { timeout: 60_000 })
     .toMatch(/^(open|still)$/);

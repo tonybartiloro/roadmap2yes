@@ -13,7 +13,7 @@ export type InvitePlayer = Readonly<{
   /** Opens it from the start; called again, it starts over. `onEnd` when it stands on the readable invitation. */
   play(): void;
   dispose(): void;
-  /** Test hook: stands at `t` seconds and stays there. */
+  /** Test hook: stands at `t` seconds and stays there. While it plays, a `t` past the end counts as played to the end. */
   freeze(t: number): void;
   /** Test hook: also after `dispose`, where the textures must be zero. */
   stats(): StageStats | null;
@@ -154,10 +154,17 @@ export function createInvitePlayer(host: HTMLElement, options: PlayerOptions): I
     freeze(at) {
       if (over || state === "loading") return;
       cancelAnimationFrame(frame);
+      const finished = state === "playing" && at >= length;
       state = "frozen";
       t = at;
       time = Math.max(0, at) + 1;
       draw();
+      if (over || !finished) return;
+      if (!told) {
+        told = true;
+        options.onReadable?.();
+      }
+      options.onEnd?.();
     },
     stats: () => stage?.stats() ?? null,
   };
