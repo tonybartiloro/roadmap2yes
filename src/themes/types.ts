@@ -16,6 +16,10 @@ export interface ThemeTokens {
   border: Hex;
   /** Border of form fields (>=3:1). */
   input: Hex;
+  /** Background for people and news only, never a state. */
+  soft: Hex;
+  /** Background of the Home header, behind the roses. */
+  paper: Hex;
 }
 
 /** Semantic tokens shared by every theme, recomputed per mode (design §5.2). */
@@ -26,6 +30,12 @@ export interface SemanticTokens {
   warningForeground: Hex;
   destructive: Hex;
   destructiveForeground: Hex;
+  /** Background under `destructive` (wine) text. */
+  wineSoft: Hex;
+  /** Waiting, estimated, provisional: graphic only, never text (use `goldText`). */
+  gold: Hex;
+  goldText: Hex;
+  goldSoft: Hex;
 }
 
 export interface Theme {
