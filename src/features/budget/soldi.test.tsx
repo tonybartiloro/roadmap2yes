@@ -358,6 +358,21 @@ describe("review code-1", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 640));
   });
 
+  it("REV-13: the browser's own restoring is never switched off", async () => {
+    vi.stubGlobal("scrollTo", vi.fn());
+    window.history.scrollRestoration = "auto";
+    const click = (href: string) => userEvent.click(document.querySelector(`a[href="${href}"]`)!);
+    const view = render(shell(snapshot()));
+    await click("/budget/costi");
+    expect(window.history.scrollRestoration).toBe("auto");
+    await click("/budget/location");
+    nav.segment = "location";
+    view.rerender(shell(snapshot()));
+    expect(window.history.scrollRestoration).toBe("auto");
+    view.unmount();
+    expect(window.history.scrollRestoration).toBe("auto");
+  });
+
   it("REV-2: paid beyond the agreed is not called agreed, in the card and in the notice", () => {
     render(
       <BudgetOverview snapshot={paidMore()} today={TODAY} canWrite costs={ready(1_000_000)} />,

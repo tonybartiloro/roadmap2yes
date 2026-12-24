@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -82,16 +83,14 @@ export function MoneyShell({
   const onCategory = segment !== null;
 
   // A phone goes back to where it left /budget: "Indietro" is a link like any other, and the
-  // browser's own restoring (switched off for these two entries) can use the short page's.
+  // browser's own back restores a position taken from the short category page. Put back once, a
+  // frame after the list is there again, so after the browser; no browser setting is touched.
   const leftAt = useRef<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (segment !== null || leftAt.current === null) return;
     const top = leftAt.current;
     leftAt.current = null;
-    requestAnimationFrame(() => {
-      window.scrollTo(0, top);
-      window.history.scrollRestoration = "auto";
-    });
+    requestAnimationFrame(() => window.scrollTo(0, top));
   }, [segment]);
 
   // The column has its own scroll: a new category starts at its top.
@@ -106,9 +105,8 @@ export function MoneyShell({
         data-wide
         onClickCapture={(event) => {
           const link = (event.target as Element).closest('a[href^="/budget/"]');
-          if (!link || onCategory || isWideNow()) return;
-          leftAt.current = window.scrollY;
-          window.history.scrollRestoration = "manual";
+          const toCategory = link && !link.getAttribute("href")!.startsWith("/budget/costi");
+          if (toCategory && !onCategory && !isWideNow()) leftAt.current = window.scrollY;
         }}
         className="flex flex-col gap-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start xl:grid-cols-[360px_minmax(0,1fr)] min-[105rem]:grid-cols-[420px_400px_minmax(0,1fr)]"
       >
