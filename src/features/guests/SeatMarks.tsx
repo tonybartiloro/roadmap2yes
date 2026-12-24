@@ -4,8 +4,8 @@ import type { Footprint, TableShape } from "@/domain/guests";
 const INSET = 0.75;
 const MARK = 0.9;
 /** On screen the chairs stand around the table top: nearer the edge of the box, a little bigger. */
-const AROUND = 0.55;
-const AROUND_MARK = 1;
+export const AROUND = 0.55;
+export const AROUND_MARK = 1;
 /** Above this many seats the bigger mark would cover its neighbours. */
 const BIG_MARK_SEATS = 20;
 /** A number inside a mark is readable from this size. */
