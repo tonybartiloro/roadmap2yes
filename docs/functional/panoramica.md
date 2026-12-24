@@ -24,7 +24,7 @@ Il menu di navigazione cambia con la larghezza dello schermo.
 
 **Regali** è la lista dei regali e delle quote che desiderate, quelli che arrivano (anche le buste), cosa è promesso e chi dovete ancora ringraziare. Vedi [Lista nozze](lista-nozze.md).
 
-**Opzioni** (con l'icona a ingranaggio, o il titolo "Opzioni" nella pagina Altro sul computer) raccoglie la **Guida**, cioè queste stesse pagine lette dentro l'app, poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
+**Opzioni** (una voce del menu sul computer, una parte della pagina **Altro** sul telefono) raccoglie la **Guida**, cioè queste stesse pagine lette dentro l'app, poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
 
 ## Testata e Aiuto
 
