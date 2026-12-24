@@ -14,6 +14,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, test, uniqueIp } from "./support/fixtures";
+import { personInvite } from "./support/guests";
 import {
   addGuest,
   addGuestGroup,
@@ -103,7 +104,10 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
 
   await setNow(context, baseURL!, "2027-10-03T10:00:00Z");
   await page.goto("/invitati");
-  await page.getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
+  // a person on their own: the invitation and its state are in their column (their sheet on a phone)
+  const openSaraLink = async () =>
+    (await personInvite(page, "Sara Bianchi")).getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
+  await openSaraLink();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText(/Da condividere\. Scade il 3 ottobre 2027\./)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Nuovo link" })).toBeVisible();
@@ -111,10 +115,9 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
 
   await setNow(context, baseURL!, "2027-10-04T10:00:00Z");
   await page.goto("/invitati");
-  await expect(page.getByTestId("guest-row").filter({ hasText: "Sara Bianchi" })).toContainText(
-    "Scaduto il 3 ottobre 2027",
-  );
-  await page.getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
+  const expired = await personInvite(page, "Sara Bianchi");
+  await expect(expired).toContainText(/scaduto il 3 ottobre 2027/i);
+  await expired.getByRole("button", { name: "Invia il link di Sara Bianchi" }).click();
   await expect(
     sheet.getByText(
       "Scaduto il 3 ottobre 2027. Se sposti la data, i link tornano a funzionare da soli.",
@@ -142,9 +145,9 @@ test("couple side: 'Scade il', then 'Scaduto il' with no creation or rotation; m
   // the date moves: the list says the link works again (still "Da condividere"), the link opens
   await moveDate(w, LATER);
   await page.goto("/invitati");
-  const row = page.getByTestId("guest-row").filter({ hasText: "Sara Bianchi" });
-  await expect(row).toContainText("Da condividere");
-  await expect(row).not.toContainText("Scaduto");
+  const invite = await personInvite(page, "Sara Bianchi");
+  await expect(invite).toContainText(/da condividere/i);
+  await expect(invite).not.toContainText(/scaduto/i);
   expect((await page.request.get(link.path)).status()).toBe(200);
 });
 
@@ -239,18 +242,18 @@ test("couple side: 'stasera alle 23:59' at 23:30, 'Risposte chiuse il 12 giu' at
   await page.getByLabel("Rispondono entro il", { exact: true }).fill("2027-06-12");
   await expect(page.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
   await page.getByRole("button", { name: "Salva", exact: true }).click();
-  await expect(card.getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
+  await expect(card.getByText("Le risposte si chiudono stasera alle 23:59").filter({ visible: true })).toBeVisible();
 
   // 00:30 of the 13th: the same deadline reads as closed
   await setNow(context, baseURL!, "2027-06-12T22:30:00Z");
   await page.goto("/invitati");
-  await expect(card.getByText("Risposte chiuse il 12 giu")).toBeVisible();
+  await expect(card.getByText("Risposte chiuse il 12 giu").filter({ visible: true })).toBeVisible();
 
   // and the 12th cannot be chosen any more: the field refuses it with the fixed text
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
   await page.getByRole("button", { name: "Togli la scadenza" }).click();
-  await expect(card.getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
+  await expect(card.getByText(/Nessuna scadenza/).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Scadenza delle risposte" }).click();
   await page.getByLabel("Rispondono entro il", { exact: true }).fill("2027-06-12");

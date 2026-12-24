@@ -8,6 +8,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openAllGroups, openGroupChoice } from "./support/guests";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
 import { phone } from "./support/chat";
@@ -595,7 +596,7 @@ test("the order of the names: 'Sposta su' and 'Sposta giù' in the sheet, the sa
   const f = await seedInvited({ names: ["Anna", "Luca", "Marta"] });
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
-  await page.getByRole("button", { name: `Invia il link di Famiglia Esempio` }).click();
+  await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   const sheet = page.getByRole("dialog", { name: "Link di Famiglia Esempio" });
   await sheet.getByRole("button", { name: "Sposta i nomi" }).click();
   const order = page.getByRole("dialog", { name: "Sposta i nomi" });
@@ -618,6 +619,7 @@ test("dividing a group: 'Scegli tu', move a name, confirm with the numbers, one 
   const problems = watchProblems(page);
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
+  await openAllGroups(page);
   await page.getByRole("button", { name: "Azioni del gruppo Famiglia Esempio" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Come rispondono" }).click();
   const choice = page.getByRole("alertdialog");
@@ -722,7 +724,7 @@ test("send from the sheet: nothing opens the invitation before, Copia link makes
   await openGuest();
   await expect(layerOf(guest.page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Invia il link di Famiglia Esempio" }).click();
+  await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   const sheet = page.getByRole("dialog", { name: "Link di Famiglia Esempio" });
   await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toBeVisible();
   await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(
@@ -777,7 +779,7 @@ test("send with Condividi (the share stubbed): a cancelled share leaves the link
       },
     });
   });
-  await page.getByRole("button", { name: "Invia il link di Famiglia Esempio" }).click();
+  await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   const sheet = page.getByRole("dialog", { name: "Link di Famiglia Esempio" });
   await sheet.getByRole("button", { name: "Condividi" }).click();
   await expect
@@ -880,7 +882,7 @@ test("a link of before (shared when there were no invitations) keeps today's pag
   await expect(
     page.getByTestId("guest-group").filter({ hasText: "Famiglia Esempio" }),
   ).toContainText(/Condiviso il \d+ \w+, senza invito/);
-  await page.getByRole("button", { name: "Invia il link di Famiglia Esempio" }).click();
+  await openGroupChoice(page, "Famiglia Esempio", "Invia il link di Famiglia Esempio");
   await expect(page.getByRole("dialog", { name: "Link di Famiglia Esempio" })).toContainText(
     "Ha il link di prima: mandandogli l'invito vedrà l'invito animato.",
   );

@@ -1,32 +1,42 @@
 # FEAT-2026-031: qa review, round 1
 
-Verdict: changes requested (provisional: full suite still running)
-Scope reviewed: Soldi, Tavoli/Sala, Persone. Product code at 89cbdbc1; specs e2e/**.
+Verdict: changes requested (one unmet AC: QA-1; QA-2 to decide)
+Scope reviewed: Soldi, Tavoli/Sala, Persone, full e2e suite. Product code at 89cbdbc1; specs e2e/**.
 
 ## Results by part
 | Part | Result | Commits |
 |---|---|---|
-| Soldi (build 7017378d) | budget, costs, home, cache, layout 164/164; degraded Soldi 11/11; a11y/themes subset 40 passed, 12 skipped; new Soldi checks 6 pass, 2 red (D1, D2, later fixed by the developer: see full suite) | 6c9673f, 92604d3 |
-| Tavoli/Sala (build 22b36d47) | tavoli/sala 27/27; new checks 15/15 (one flaky read of mine fixed, 6/6 repeated); QA-9 drag writes only the moved table; 16-table room no overlap at 1024/1440; print, focus, keyboard, axe; no product defect | 9f8c6d4f, 22b36d47, 9c66674c |
-| Persone (build 89cbdbc1) | 10/10 one-click save (slow, two in a row, conflict, failure, Annulla, search then "Viene", filter, double clicks, read only); nine widths full, couple only, three without group; alignment 1024-1920; email on | 0b3391b5 |
+| Soldi (build 7017378d) | budget, costs, home, cache, layout 164/164; new checks found two defects (payment amount edge; phone return from "da stimare"), both fixed by the developer and green in the full suite | 6c9673f, 92604d3 |
+| Tavoli/Sala (build 22b36d47) | 27/27; new checks green (drag writes only the moved table; dense room 1024/1440; print; focus; keyboard; axe). No product defect | 9f8c6d4f, 22b36d47, 9c66674c |
+| Persone (89cbdbc1) | 10/10 one-click save (slow, two in a row, conflict, failure, Annulla, search then "Viene", filter, double clicks, read only); nine widths full, couple only, three without group; alignment 1024-1920; email on | 0b3391b5 and last commit |
+
+## Full suite (89cbdbc1, 2 workers)
+| Projects | First run | After spec updates, only failed tests again |
+|---|---|---|
+| mobile | 478 passed, 41 failed, 3 skipped | all passed |
+| desktop | 335 passed, 8 failed, 1 not run | 6 + the unrun one passed; 2 stay red (QA-2, 500 guests) |
+| degraded, email-off, email-app, time, webkit-smoke | 67 passed, 7 failed, 4 not run | all passed |
+
+Failures other than QA-1/2 and the 500 guests were old locators of the previous Persone screen (mostly `inviti.*`, `cross-browser`, `rsvp.time`, `save-the-date`). The QA-1 test is new and was run alone, after the suite.
+
+Flaky: `invitati.desktop.spec.ts:63` (conflict) failed once in the desktop run waiting for hydration (`support/hydration.ts:37`, 5 s) on a loaded machine; passed alone.
+
+## Assertions that changed because the screen changed
+Group buttons: open the group on a phone; the link is in "Azioni" when "Manda l'invito" is first (buttons side by side on phone and computer). Person rows: no link buttons; "Condiviso il" read in the person's sheet or column. Chips "N sì"; totals, "Per lato", diet summary in "Dettagli" on a phone. Font floor of the card 14 px (inputs 16). `early-typing` guest search at 768 px (plan). Desktop columns: 7 tracks (initials + 6).
 
 ## Findings
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
-| QA-1 | should | `src/features/guests/GuestsScreen.tsx:672` (`!selecting`) | Phone: Persone, "Altro", "Seleziona": the "Cerca" lens disappears, so a search cannot be started while selecting (it could before). Workaround: open "Cerca" first. Design line 143 removes only "+" and "Manda gli inviti" | "Seleziona tutti i N filtrati" is unreachable from selection mode | keep the lens while selecting | | ❌ |
-| QA-2 | note | `invitati.desktop.spec.ts:99` RED | 768 px, search "Esempio", person "Bartolomeo Esempio-Montefiascone": the name wraps on 3 lines, row 88 px (limit 80, other rows 59) | rows were kept short (DES-03) | more room for the name column, or the developer accepts 88 px for very long names | | ❌ |
-| QA-3 | note | by code reading: `invitati/page.tsx:58`, `home/InvitesTile.tsx:29` | `/invitati?vista=inviti` (Home tile) opens Persone, not Inviti (seen in a screenshot run). Same code on 578ad79: not from this feature | wrong tab from Home | separate fix | | ❌ |
+| QA-1 | should | `nuova-grafica-2.spec.ts`, "list begins within 422 px" RED | 390x844, no notices, links already sent: the first row starts at 475 px. Steps: one group, open `/invitati`. The send button ("Manda in chat") between summary and filters takes the room; filters start at 417 | AC4 / design V1 | move or shrink the send button on a phone, or the developer accepts | | ❌ |
+| QA-2 | note | `invitati.desktop.spec.ts:99` RED | 768 px, search "Esempio": "Bartolomeo Esempio-Montefiascone" wraps on 3 lines, row 88 px (limit 80, others 59) | DES-03 kept rows short | more room for the name, or accept for very long names | | ❌ |
+| QA-3 | should | `GuestsScreen.tsx:672` (`!selecting`) | Phone: "Altro", "Seleziona": the "Cerca" lens disappears, a search cannot be started while selecting (it could before). Design line 143 removes only "+" and "Manda gli inviti" | "Seleziona tutti i N filtrati" unreachable from selection mode | keep the lens; `invitati.mobile` REV-24 opens the field first until then | | ❌ |
+| QA-4 | note | by reading: `invitati/page.tsx:58`, `home/InvitesTile.tsx:29` | `/invitati?vista=inviti` (Home tile) opens Persone (seen while taking pictures). Same code on 578ad79: not from this feature | wrong tab from Home | separate fix | | ❌ |
 
-## 500 guests (AC12, limit 1 s, unchanged)
-This machine, one worker, two runs of 3 loads. 89cbdbc1: 2144-2350 ms, open group 9-11 ms. 578ad79: 2126-2443 ms, open group 11 ms. No regression; the limit fails here on both. Not measured on CI.
-
-## Full suite
-On 89cbdbc1, `--workers 2`.
-- mobile: 478 passed, 41 failed, 3 skipped (38.5 min). All 41 wait on the old Persone screen (group closed on a phone, buttons in it, search behind the lens), mostly `inviti.*` specs which part 2b had not touched. No product defect seen among them. Specs updated, rerun pending.
-- desktop, other projects: running.
+## 500 guests (AC12, limit 1 s, unchanged, RED)
+This machine, alone, 3 loads per run: 89cbdbc1 2144-2482 ms, 578ad79 2126-2443 ms; open group 7-11 ms on both. In the loaded full run 3065-3315 ms. No regression; the limit is not met here on either. 1200 guests: passed (search 36 ms).
 
 ## AC coverage
-AC1 ✅ (nuova-grafica-2, updated specs) · AC2 ✅ · AC3 ✅ (nine widths) · AC4 pending (test written, not yet run) · AC5 ✅ (Persone on a computer, 10 tests) · AC6 ✅ · AC7 ✅ (Home and Soldi same figure) · AC8 ✅ (legend) · AC9 pending full suite (D2) · AC10 ✅ except D1 pending full suite · AC11 pending full suite (axe) · AC12 ❌ here (see above) · AC13 pending full suite (degraded)
+AC1 ✅ (specs updated, nuova-grafica-2) · AC2 ✅ · AC3 ✅ (nine widths) · AC4 ❌ (QA-1) · AC5 ✅ (10 tests) · AC6 ✅ · AC7 ✅ · AC8 ✅ · AC9 ✅ · AC10 ✅ · AC11 ✅ (axe, widths) · AC12 ❌ on this machine (same as before the feature) · AC13 ✅ (degraded, rsvp)
 
 ## Unverified
-Full suite; AC4 test; screenshots not compared with the drawings; 500-guest time on CI; real devices.
+500 guests on CI; `old-schema*` projects (not run); real devices; pictures not compared with the drawings.

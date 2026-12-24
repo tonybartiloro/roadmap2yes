@@ -73,3 +73,33 @@ export async function personInvite(page: Page, name: string): Promise<Locator> {
   await expect(column.getByRole("heading", { name })).toBeVisible();
   return column;
 }
+
+/** Opens every closed group of the list: on a phone they start closed, with their buttons and rows. */
+export async function openAllGroups(page: Page): Promise<void> {
+  await expect(page.getByTestId("guest-group").first()).toBeVisible();
+  const closed = page.getByTestId("guest-group").locator('h2 button[aria-expanded="false"]').filter({ visible: true });
+  for (let left = await closed.count(); left > 0; left--) await tapOwned(closed.first());
+  await expect(closed).toHaveCount(0);
+}
+
+/** One action of a group: its first button in the open header, otherwise inside its "Azioni". */
+export async function openGroupChoice(page: Page, group: string, label: string): Promise<void> {
+  await openAllGroups(page);
+  const button = page.getByRole("button", { name: label, exact: true });
+  if ((await page.getByTestId("guest-group").getByRole("button", { name: label, exact: true }).count()) === 0) {
+    await tapOwned(page.getByRole("button", { name: `Azioni del gruppo ${group}` }));
+  }
+  await tapOwned(button.filter({ visible: true }).first());
+}
+
+/**
+ * One action of an invitation: of a group (its header, or its "Azioni"), or of a person on their own
+ * (their sheet on a phone, their column on a computer). `person` is the button's name there.
+ */
+export async function openInvitationChoice(page: Page, name: string, label: string, person: string | RegExp): Promise<void> {
+  await openAllGroups(page);
+  if (await page.getByRole("heading", { level: 2, name: new RegExp(`^${name}\\b`) }).count()) {
+    return openGroupChoice(page, name, label);
+  }
+  await tapOwned((await personInvite(page, name)).getByRole("button", { name: person, exact: true }));
+}

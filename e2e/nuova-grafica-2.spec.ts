@@ -1390,7 +1390,7 @@ async function seedPersoneFull(more: Parameters<typeof seedWedding>[0] = {}) {
   await addGuest(w, { firstName: "Bartolomeo", lastName: "Esempio-Montefiascone", category: "child", side: "A" });
   await coupleAnswer(w, ids.Anna!, "yes");
   await coupleAnswer(w, ids.Bruno!, "no");
-  return { w, ids };
+  return { w, ids, groupId };
 }
 
 /** Where the drawn text starts, inside an element that also holds other things. */
@@ -1542,9 +1542,9 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
 });
 
 test("Persone on a phone, 390x844 without notices: the list begins within 422 px (AC4)", async ({ page }) => {
-  const { w, ids } = await seedPersoneFull();
+  const { w, groupId } = await seedPersoneFull();
   // links already sent: the usual state, without the card's "no link yet" line
-  await addRsvpLink(w, { guestId: ids.Anna! }, { shared: true });
+  await addRsvpLink(w, { groupId }, { shared: true });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/invitati");

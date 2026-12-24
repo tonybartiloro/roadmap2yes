@@ -13,6 +13,7 @@ import { FORM_COPY, PREVIEW_COPY } from "@/features/email-texts/copy";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openPerson, personInvite, summaryDetail } from "./support/guests";
 import { beforeHydration } from "./support/hydration";
 import { openQueue, phone, queueAt } from "./support/chat";
 import { queueTitle, whatsappTextOf } from "./support/inviti";
@@ -239,7 +240,8 @@ test("RSVP: the link sheet of Invitati opens and loads the link without errors",
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(`console: ${message.text()}`);
   });
-  await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  // a person on their own: the link is in their sheet
+  await (await personInvite(page, "Mario Verdi")).getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "Link di Mario Verdi" })).toBeVisible();
   await expect(sheet.getByLabel("Messaggio")).toHaveValue(
@@ -275,17 +277,21 @@ test("RSVP tools: the Presenze card filters, the dietary summary opens, the shee
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
   const card = page.getByTestId("presence-card").filter({ visible: true });
   // the 2 spouses are Sì too (R-06): 11 adults, and the infant takes a seat
-  await expect(card).toContainText(
+  // on a phone the detail of the yes and the dietary summary are in "Dettagli"
+  await expect(await summaryDetail(page)).toContainText(
     new RegExp(
       `${d.counts.yesAdults} adulti\\s*·\\s*${d.counts.yesChildren} bambini\\s*·\\s*${d.counts.yesInfants} neonato\\s*·\\s*${d.counts.seats} posti`,
     ),
   );
-  await card.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card.getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }).click();
   await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
     `${d.counts.yes} di ${d.counts.total} persone`,
   );
-  await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
-  await expect(page.getByText(`4 persone su ${d.counts.yes} con preferenze`)).toBeVisible();
+  await summaryDetail(page);
+  await page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true }).click();
+  await expect(page.getByText(`4 persone su ${d.counts.yes} con preferenze`).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Mostra nell'elenco" }).click();
   await expect(page.getByTestId("guests-count").filter({ visible: true })).toHaveText(
     `4 di ${d.counts.total} persone`,
@@ -402,9 +408,9 @@ test("RSVP PR2: deadline sheet, Segna presenza, manual answer, and the closed gu
   await expect(page.getByText("2 persone segnate Sì. 1 era già Sì, non toccata.")).toBeVisible();
   // the list behind has refreshed: the sheet then carries the token of the answer just written
   await expect(page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" })).toContainText(
-    "Sì",
+    "Viene",
   );
-  await page.getByTestId("guest-row").filter({ hasText: "Marta Rossi" }).click();
+  await openPerson(page, "Marta Rossi");
   const presence = page.getByRole("dialog").getByRole("group", { name: "Presenza" });
   await presence.locator("label").filter({ hasText: /^No$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();

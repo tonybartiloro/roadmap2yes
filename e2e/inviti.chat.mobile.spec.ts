@@ -28,6 +28,7 @@ import {
   videoReady,
 } from "./support/chat";
 import { createUser, expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openGroupChoice } from "./support/guests";
 import { tapOwned } from "./support/hydration";
 import {
   chooseLook,
@@ -459,7 +460,7 @@ test("a private address in the couple's phrase stops every send, in the sheet, i
   await page.keyboard.press("Escape");
   await expect(inviteSheet(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: `Invia il link di ${GROUP}` }).click();
+  await openGroupChoice(page, GROUP, `Invia il link di ${GROUP}`);
   const link = page.getByRole("dialog", { name: `Link di ${GROUP}` });
   await expect(link.getByRole("alert").filter({ hasText: words })).toBeVisible();
   await expect(link.getByRole("button", { name: /^Copia link$|^Condividi$/ })).toHaveCount(0);
@@ -498,7 +499,7 @@ test("the sheet of the link right after Annulla: a tap on Copia link copies, or 
   await phone(page);
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   await enter(page, f);
-  await tapOwned(page.getByRole("button", { name: `Invia il link di ${GROUP}` }));
+  await openGroupChoice(page, GROUP, `Invia il link di ${GROUP}`);
   const link = page.getByRole("dialog", { name: `Link di ${GROUP}` });
   const copy = link.getByRole("button", { name: "Copia link" });
   await copy.click();
@@ -1005,7 +1006,7 @@ test("a read-only member opens Inviti mandati and Com'era, and finds nothing to 
     await expect(page.getByRole("button", { name: /^Manda l'invito|^Invia il link/ })).toHaveCount(
       0,
     );
-    await page.getByRole("button", { name: `Inviti mandati a ${GROUP}` }).click();
+    await openGroupChoice(page, GROUP, `Inviti mandati a ${GROUP}`);
     const archive = page.getByRole("dialog", { name: "Inviti mandati" });
     await archive.getByRole("button", { name: /Chat · per Anna e Luca · da Jolanda/ }).click();
     await expect(archive).toContainText("Hai mandato solo il messaggio");

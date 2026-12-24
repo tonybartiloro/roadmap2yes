@@ -21,6 +21,7 @@ import {
   test,
   uniqueIp,
 } from "./support/fixtures";
+import { openGroup } from "./support/guests";
 import { tapOwned } from "./support/hydration";
 import { noSidewaysScroll, seedInvited } from "./support/inviti";
 import {
@@ -704,7 +705,6 @@ test.describe("things that sit side by side line up", () => {
 
   test("Invitati: the buttons of a group are in line; search, 'Filtri' and 'Altro' are as tall", async ({
     page,
-    isMobile,
   }) => {
     const w = await seedWedding({ templateTasks: false });
     const group = await addGuestGroup(w, "Famiglia Verdi");
@@ -712,34 +712,36 @@ test.describe("things that sit side by side line up", () => {
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/invitati");
     const card = page.getByTestId("guest-group").filter({ hasText: "Famiglia Verdi" });
+    await openGroup(page, "Famiglia Verdi"); // closed on a phone, its buttons with it
     const menu = await box(card.getByRole("button", { name: "Azioni del gruppo Famiglia Verdi" }));
     const send = await box(card.getByRole("button", { name: "Invia il link di Famiglia Verdi" }));
     const edge = await box(card);
     expect(edge.right - menu.right).toBeGreaterThanOrEqual(8);
     expect(send.height).toBe(menu.height);
-    if (isMobile) expect(Math.abs(send.right - menu.right)).toBeLessThanOrEqual(1);
-    else {
-      expect(Math.abs(send.middle - menu.middle)).toBeLessThanOrEqual(1);
-      expect(send.right).toBeLessThan(menu.x);
-    }
-    // Three buttons in the narrowest wide layout: still one line, inside the card, title readable.
+    // phone and computer alike (FEAT-2026-031, D 3): the button and "Azioni" side by side
+    expect(Math.abs(send.middle - menu.middle)).toBeLessThanOrEqual(1);
+    expect(send.right).toBeLessThan(menu.x);
+    // With a link, in the narrowest wide layout: still one line, inside the card, title readable.
     await addRsvpLink(w, { groupId: group });
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.reload();
     const row = await Promise.all(
-      [/^Manda l'invito a/, /^Invia il link di/, /^Azioni del gruppo/].map((name) =>
+      [/^Manda l'invito a/, /^Azioni del gruppo/].map((name) =>
         box(card.getByRole("button", { name })),
       ),
     );
     for (const button of row)
       expect(Math.abs(button.middle - row[0]!.middle)).toBeLessThanOrEqual(1);
-    expect(row[2]!.right).toBeLessThan((await box(card)).right);
+    expect(row[1]!.right).toBeLessThan((await box(card)).right);
     expect((await box(card.getByRole("heading", { level: 2 }))).width).toBeGreaterThan(200);
     const search = await box(page.getByRole("searchbox"));
     for (const name of [/^Filtri/, "Altro"]) {
       const button = await box(page.getByRole("main").getByRole("button", { name }).first());
       expect([button.y, button.height]).toEqual([search.y, search.height]);
     }
+    // the link is one tap further, in "Azioni"
+    await card.getByRole("button", { name: "Azioni del gruppo Famiglia Verdi" }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Invia il link di Famiglia Verdi" })).toBeVisible();
   });
 
   test("Inviti: the cards share their edges, the preview starts where 'Aspetto' does, the send buttons are centred", async ({

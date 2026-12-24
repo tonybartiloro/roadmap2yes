@@ -104,6 +104,8 @@ test("guest search and decision note see the early text", async ({ page }) => {
   await addGuest(w, { firstName: "Anna" });
   await addGuest(w, { firstName: "Luca" });
   await loginAs(page, w.wedding.founder, uniqueIp());
+  // on a phone the field is behind the lens (plan FEAT-2026-031): same check from 768 px, where it shows at once
+  await page.setViewportSize({ width: 768, height: 900 });
   await beforeHydration(page, "/invitati", () => page.locator("#guest-search").fill("Luca"));
   await expect(page.locator("#guest-search")).toHaveValue("Luca");
   await expect(page.getByText("Anna", { exact: true }).filter({ visible: true })).toHaveCount(0);

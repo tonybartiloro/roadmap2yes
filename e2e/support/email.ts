@@ -5,6 +5,7 @@ import { loginAs } from "./auth";
 import { PIXEL_CALLS } from "./chat";
 import { expect, serviceClient, uniqueIp } from "./fixtures";
 import { tapOwned } from "./hydration";
+import { openInvitationChoice } from "./guests";
 import { seedInvited, type InvitedFamily } from "./inviti";
 import { APP_MAILPIT_URL, listMessagesTo } from "./mailbox";
 
@@ -409,7 +410,8 @@ export const sendButton = (sheet: Locator) =>
 
 /** "Manda per email" of a recipient, from its row. */
 export async function openEmailSheet(page: Page, name: string): Promise<Locator> {
-  await tapOwned(page.getByRole("button", { name: `Manda per email a ${name}`, exact: true }));
+  // a group's button is in its open header; a person's is in their sheet, without their name
+  await openInvitationChoice(page, name, `Manda per email a ${name}`, /^Manda per email/);
   const sheet = emailSheet(page);
   // with the real animation and no graphics card the page is still for some seconds
   await expect(sheet).toBeVisible({ timeout: 30_000 });

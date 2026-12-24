@@ -228,14 +228,14 @@ test.describe("new code on the old schema (P12)", () => {
       await expect(menu.getByRole("button", { name: "Scadenza delle risposte" })).toHaveCount(0);
       await menu.getByRole("button", { name: "Seleziona" }).click();
       const bar = page.getByTestId("selection-bar");
+      await (await import("./support/guests")).openAllGroups(page); // closed on a phone
       await page.getByRole("checkbox", { name: "Seleziona Anna Rossi" }).check();
       await expect(bar.getByRole("button", { name: "Assegna a gruppo" })).toBeVisible(); // the R-03 bar
       await expect(bar.getByRole("button", { name: "Segna presenza" })).toHaveCount(0);
       await bar.getByRole("button", { name: "Fine" }).click();
 
       // the person sheet shows the answer read-only: no way to change it
-      await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
-      const sheet = page.getByRole("dialog");
+      const sheet = await (await import("./support/guests")).openPerson(page, "Anna Rossi");
       await expect(sheet.getByRole("heading", { name: "Presenza" })).toBeVisible();
       await expect(sheet.getByText(/^Ultima risposta: .+, dall'invitato$/)).toBeVisible();
       await expect(sheet.getByRole("radio", { name: "In attesa" })).toHaveCount(0); // (the "Lato" radios stay)
