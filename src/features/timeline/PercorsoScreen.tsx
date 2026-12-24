@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ConflictDialog } from "@/components/ConflictDialog";
@@ -90,11 +90,14 @@ export function PercorsoScreen({
   today,
   previewId,
   emailEnabled,
+  openTaskId = null,
 }: {
   data: PercorsoData;
   today: PlainDate;
   previewId: string | null;
   emailEnabled: boolean;
+  /** `?compito=<id>` (Home "Apri"): that task's sheet is open from the start; unknown ids do nothing. */
+  openTaskId?: string | null;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -102,11 +105,15 @@ export function PercorsoScreen({
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sheet, setSheet] = useState<
     { kind: "none" } | { kind: "new" } | { kind: "task"; id: string }
-  >({ kind: "none" });
+  >(() => (openTaskId ? { kind: "task", id: openTaskId } : { kind: "none" }));
   const opener = useRef<{ el: HTMLElement | null; taskId: string | null }>({
     el: null,
-    taskId: null,
+    taskId: openTaskId,
   });
+  // Once that sheet is closed the address is the plain Percorso again: a reload does not reopen it.
+  useEffect(() => {
+    if (openTaskId && sheet.kind === "none") window.history.replaceState(null, "", PERCORSO_HREF);
+  }, [openTaskId, sheet.kind]);
   const [sheetSaving, setSheetSaving] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);

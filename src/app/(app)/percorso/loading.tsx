@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+
 /** Skeleton rows while the Percorso loads (design §4). Static, no animation loop. */
 export default function Loading() {
   return (
@@ -7,7 +9,7 @@ export default function Loading() {
       aria-live="polite"
       data-testid="percorso-loading"
     >
-      <h1 className="text-[28px] leading-[34px]">Percorso</h1>
+      <PageHeader title="Percorso" help="/percorso" className="mb-0 md:mb-0" />
       <p className="sr-only">Sto caricando il Percorso…</p>
       <div className="flex flex-col gap-2" aria-hidden>
         {Array.from({ length: 5 }, (_, index) => (

@@ -53,7 +53,7 @@ const ok = <T,>(data: T) => ({ ok: true as const, data });
 
 function renderScreen(
   overrides: Partial<PercorsoData> = {},
-  props: { previewId?: string | null; emailEnabled?: boolean } = {},
+  props: { previewId?: string | null; emailEnabled?: boolean; openTaskId?: string } = {},
 ) {
   return render(
     <PercorsoScreen
@@ -61,6 +61,7 @@ function renderScreen(
       today={TODAY}
       previewId={props.previewId ?? null}
       emailEnabled={props.emailEnabled ?? true}
+      openTaskId={props.openTaskId ?? null}
     />,
   );
 }
@@ -749,5 +750,25 @@ describe("scenario selector and preview (AC32)", () => {
       { previewId: "p1" },
     );
     expect(screen.getByTestId("preview-banner").textContent).toContain("calcolata dal 1 mag");
+  });
+});
+
+describe('?compito= (Home "Apri")', () => {
+  const tasks = [task("soon", { dueDate: at(3), title: "Prenotare la sala" })];
+
+  it("opens that task's sheet; closing it leaves the plain address", async () => {
+    window.history.replaceState(null, "", "/percorso?compito=soon");
+    renderScreen({ tasks }, { openTaskId: "soon" });
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("heading", { name: "Prenotare la sala" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("");
+  });
+
+  it("an unknown id shows the normal Percorso", () => {
+    renderScreen({ tasks }, { openTaskId: "no-such-task" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Prenotare la sala")).toBeTruthy();
   });
 });
