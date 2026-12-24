@@ -342,6 +342,7 @@ test.describe("alignment on a computer (AC10)", () => {
     const { w } = await seedFull(2_000_000);
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/budget");
+    await expect(total(page).getByRole("listitem")).toHaveCount(4); // allInnerTexts does not wait
     const legend = await total(page).getByRole("listitem").allInnerTexts();
     const euro = (text: string) => Number(/€\s([\d.]+)/.exec(text)![1]!.replaceAll(".", ""));
     expect(legend.map((l) => l.replace(/\s*€.*$/s, ""))).toEqual([
