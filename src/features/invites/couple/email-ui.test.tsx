@@ -496,7 +496,7 @@ describe("Manda a tutti (AC13, AC15)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("tocca Interrompi prima di uscire");
     answer(OK);
     await screen.findByTestId("run-summary");
-    expect(asks()).toBe(false);
+    await waitFor(() => expect(asks()).toBe(false)); // the guard goes away just after the summary is drawn
   });
 
   it("a refused way out says why, and Riprova shows that it is reading", async () => {
