@@ -486,6 +486,24 @@ describe("Fatto (AC6)", () => {
     await waitFor(() => expect(timeline.setTaskStatusAction).toHaveBeenCalledTimes(3));
   });
 
+  it("the only step: 'Annulla' before the page has changed frees 'Fatto' (REV-80)", async () => {
+    timeline.setTaskStatusAction.mockResolvedValueOnce(ok(3)).mockResolvedValueOnce(ok(4));
+    timeline.setTaskStatusAction.mockResolvedValueOnce(ok(5));
+    const user = userEvent.setup();
+    show({ steps: one });
+    await user.click(fatto());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(fatto().disabled).toBe(true);
+    toast.mock.calls[0]![1]!.action!.onClick();
+    await waitFor(() => expect(fatto().disabled).toBe(false));
+    await user.click(fatto());
+    expect(timeline.setTaskStatusAction).toHaveBeenLastCalledWith({
+      id: "t1",
+      expectedVersion: 4,
+      done: true,
+    });
+  });
+
   it("a double tap sends once", async () => {
     let answer!: (value: unknown) => void;
     timeline.setTaskStatusAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));

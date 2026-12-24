@@ -88,7 +88,7 @@ export function TodoCard({
     if (conflict) router.refresh();
   }
 
-  async function undo(task: { id: string; version: number }, name: string) {
+  async function undo(task: { key: string; id: string; version: number }, name: string) {
     try {
       const result = await setTaskStatusAction({
         id: task.id,
@@ -99,6 +99,10 @@ export function TodoCard({
       written.current.set(task.id, result.data.version);
       // back at once, also while the page still has it as it was before "Fatto"
       setHidden((now) => now.filter((tag) => !tag.startsWith(`${task.id}@`)));
+      // the only step never left the card, so no change of step frees its "Fatto" (REV-80)
+      if (busy.current === task.key) busy.current = null;
+      if (focusAfter.current === task.key) focusAfter.current = null;
+      setSaving((now) => (now?.key === task.key ? null : now));
       setStatus(`«${name}» è di nuovo da fare.`);
     } catch {
       fail(false);
@@ -146,7 +150,8 @@ export function TodoCard({
         duration: UNDO_TOAST_MS,
         action: {
           label: "Annulla",
-          onClick: () => void undo({ id, version: result.data.version }, current.title),
+          onClick: () =>
+            void undo({ key: current.key, id, version: result.data.version }, current.title),
         },
       });
     } catch {
