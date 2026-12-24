@@ -52,14 +52,9 @@ function leavingText(people: readonly Parameters<typeof fullName>[0][]): string 
 }
 
 /**
- * Multiple selection (AC7): "{n} selezionati", "Seleziona tutti i {m} filtrati", then Assegna a
- * gruppo, Elimina and Fine. Both actions end in a toast with "Annulla" (done by the screen).
- * "Assegna a tavolo" appears only when a live table exists; `extraActions` is a further slot.
- * With `onMarkPresence` the two assignments move under "Assegna…" (DES-72); the sheets are the same.
- */
-/**
  * Room at the end of the list, as tall as the bar really is: its rows wrap differently with other
  * fonts, text sizes and widths, and a fixed amount left the last person under it.
+ * It never shrinks while selecting: the rows would move under the finger.
  */
 function useBarHeight() {
   const bar = useRef<HTMLDivElement>(null);
@@ -67,13 +62,21 @@ function useBarHeight() {
   useEffect(() => {
     const el = bar.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    const observer = new ResizeObserver(() =>
+      setHeight((known = 0) => Math.max(known, el.offsetHeight)),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
   return { bar, height };
 }
 
+/**
+ * Multiple selection (AC7): "{n} selezionati", "Seleziona tutti i {m} filtrati", then Assegna a
+ * gruppo, Elimina and Fine. Both actions end in a toast with "Annulla" (done by the screen).
+ * "Assegna a tavolo" appears only when a live table exists; `extraActions` is a further slot.
+ * With `onMarkPresence` the two assignments move under "Assegna…" (DES-72); the sheets are the same.
+ */
 export function SelectionBar({
   selectedCount,
   filteredCount,
