@@ -44,14 +44,14 @@ export function BudgetOverview({
   snapshot,
   today,
   costs,
-  canWrite = true,
+  canWrite,
   selectedId = null,
 }: {
   snapshot: BudgetSnapshot;
   today: PlainDate;
   /** The "Costi stimati" card (FEAT-2026-013); absent = no card. */
   costs?: CostsSummary;
-  canWrite?: boolean;
+  canWrite: boolean;
   /** The category shown on the right (computer only). */
   selectedId?: string | null;
 }) {
@@ -100,6 +100,7 @@ export function BudgetOverview({
 
       <MoneyNotice
         outlook={outlook}
+        agreedCents={totals.agreed}
         estimateCents={estimate.state === "ready" ? estimate.cents : null}
         canWrite={canWrite}
         onBudget={() => setSheet("total")}
@@ -163,12 +164,14 @@ export function BudgetOverview({
 /** Over the budget, or close to it: the first thing of the page. */
 function MoneyNotice({
   outlook,
+  agreedCents,
   estimateCents,
   canWrite,
   onBudget,
   onCategories,
 }: {
   outlook: MoneyOutlook;
+  agreedCents: number;
   estimateCents: number | null;
   canWrite: boolean;
   onBudget: () => void;
@@ -179,6 +182,12 @@ function MoneyNotice({
   const isOver = state === "over";
   // Which figure goes beyond: the estimate only when it is more than what is committed.
   const fromEstimate = estimateCents !== null && estimateCents > paid + toPay;
+  const above = `il budget di ${formatEuroNb(over)}.`;
+  // Who has paid beyond what was agreed is told of both, not of the agreed alone.
+  const committed =
+    paid + toPay > agreedCents
+      ? `Tra pagato e da pagare superate ${above}`
+      : `Il concordato supera ${above}`;
   return (
     <div
       data-testid="money-notice"
@@ -191,7 +200,9 @@ function MoneyNotice({
       <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:justify-between lg:gap-4">
         <p className="font-semibold">
           {isOver
-            ? `${fromEstimate ? "La stima" : "Il concordato"} supera il budget di ${formatEuroNb(over)}.`
+            ? fromEstimate
+              ? `La stima supera ${above}`
+              : committed
             : `Siete vicini al budget: restano ${formatEuroNb(free)}.`}
         </p>
         {isOver ? (

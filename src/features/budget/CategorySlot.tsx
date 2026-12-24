@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useWide } from "@/components/SideColumn";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/button";
 import { CategoryDetail } from "./CategoryDetail";
 import { CategorySheet } from "./CategorySheet";
 import { useMoney } from "./MoneyShell";
+import { useSteadyWide } from "./use-steady-wide";
 
 /**
  * The category column. `id` is the one of `/budget/[id]`; `null` on `/budget`, where only a
@@ -16,7 +16,7 @@ import { useMoney } from "./MoneyShell";
  */
 export function CategorySlot({ id }: { id: string | null }) {
   const { snapshot, today, canWrite, selectedId } = useMoney();
-  const wide = useWide();
+  const wide = useSteadyWide();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
 

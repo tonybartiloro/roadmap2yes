@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronDown, Clock } from "lucide-react";
 import { MONTHS_LONG, formatLongDate, plural } from "@/components/format";
+import { useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import type { UpcomingPayment } from "@/domain/budget";
 import { parsePlainDate, type PlainDate } from "@/lib/dates/plain-date";
@@ -34,6 +35,8 @@ export function UpcomingCard({
   onPaid: (payment: PaymentView) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Below 1024 px the link opens a page, which starts at its top.
+  const wide = useWide();
   const money = euroList(upcoming.map((p) => p.amountCents));
   const more = (count: number) => (count === 1 ? "Altro 1 pagamento" : `Altri ${count} pagamenti`);
 
@@ -49,7 +52,7 @@ export function UpcomingCard({
           <p data-testid="upcoming-empty">Nessun pagamento in programma.</p>
         </div>
       ) : (
-        <ul className="mt-2 flex flex-1 flex-col" data-testid="upcoming-payments">
+        <ul className="mt-2 flex flex-col" data-testid="upcoming-payments">
           {upcoming.map((payment, index) => {
             const row = payments.find((p) => p.id === payment.paymentId);
             const first = index === 0;
@@ -67,18 +70,21 @@ export function UpcomingCard({
                   Segna pagato
                 </Button>
               ) : null;
+            // One line: the category gives way first; the whole text is one tap away.
             const about = (
-              <span className="text-muted-foreground truncate text-sm" title={detail}>
-                {detail}
+              <span className="text-muted-foreground flex min-w-0 text-sm" title={detail}>
+                <span className="min-w-0 truncate">{payment.itemDescription}</span>
+                <span className="min-w-0 shrink-[1000] truncate whitespace-pre">
+                  {" · "}
+                  {payment.categoryName}
+                </span>
               </span>
             );
             return (
               <li
                 key={payment.paymentId}
                 className={cn(
-                  // The rows share the height the card has to spare, each with its words in the middle.
                   first && "flex flex-col rounded-[18px] px-4 py-3",
-                  "justify-center lg:flex-1",
                   first && (payment.overdue ? "bg-wine-soft" : "bg-gold-soft"),
                   !first && "border-border flex-col border-b py-2 last:border-b-0",
                   !first && (open ? "flex" : index < 3 ? "hidden lg:flex" : "hidden"),
@@ -100,7 +106,7 @@ export function UpcomingCard({
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                       <Link
                         href={`/budget/${payment.categoryId}`}
-                        scroll={false}
+                        scroll={!wide}
                         aria-label={row ? `${title} · ${payment.itemDescription}` : undefined}
                         className="focus-visible:ring-ring -my-2.5 flex min-h-11 min-w-0 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
                       >
@@ -135,32 +141,35 @@ export function UpcomingCard({
           })}
         </ul>
       )}
-      {upcoming.length > 1 ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className={cn(
-            "text-primary focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none",
-            upcoming.length <= 3 && "lg:hidden",
-          )}
-        >
-          {open ? (
-            "Mostra meno"
-          ) : (
-            <>
-              <span className="lg:hidden">{more(upcoming.length - 1)}</span>
-              <span className="hidden lg:inline">{more(upcoming.length - 3)}</span>
-            </>
-          )}
-          <ChevronDown aria-hidden className={cn("size-5", open && "rotate-180")} />
-        </button>
-      ) : null}
-      {upcoming.length > 0 ? (
-        <p className="text-muted-foreground mt-1 text-sm">
-          {plural(upcoming.length, "pagamento", "pagamenti")} da fare, in ordine di scadenza.
-        </p>
-      ) : null}
+      {/* At the foot of a card made taller by the total beside it. */}
+      <div className="mt-auto">
+        {upcoming.length > 1 ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className={cn(
+              "text-primary focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none",
+              upcoming.length <= 3 && "lg:hidden",
+            )}
+          >
+            {open ? (
+              "Mostra meno"
+            ) : (
+              <>
+                <span className="lg:hidden">{more(upcoming.length - 1)}</span>
+                <span className="hidden lg:inline">{more(upcoming.length - 3)}</span>
+              </>
+            )}
+            <ChevronDown aria-hidden className={cn("size-5", open && "rotate-180")} />
+          </button>
+        ) : null}
+        {upcoming.length > 0 ? (
+          <p className="text-muted-foreground mt-1 text-sm">
+            {plural(upcoming.length, "pagamento", "pagamenti")} da fare, in ordine di scadenza.
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }

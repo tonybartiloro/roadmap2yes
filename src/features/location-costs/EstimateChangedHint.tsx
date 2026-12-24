@@ -69,7 +69,10 @@ export function ChangedNotice({
   partnerName,
   refreshCodes = [],
   focusAfterUpdate,
+  readOnly = false,
 }: {
+  /** Who may not write reads the notice, without the command and its dialog. */
+  readOnly?: boolean;
   /**
    * Opt-in: where the focus goes once the update went through (the notice is gone by then), found
    * from the notice's own element. Without it the focus is not moved (the location's behaviour).
@@ -140,11 +143,16 @@ export function ChangedNotice({
         className="border-border border-l-warning flex flex-col items-start gap-2 rounded-md border border-l-4 p-3"
       >
         <p className="break-words tabular-nums">{message}</p>
-        <Button type="button" variant="outline" onClick={() => setAsking(true)}>
-          Aggiorna il previsto
-        </Button>
+        {readOnly ? null : (
+          <Button type="button" variant="outline" onClick={() => setAsking(true)}>
+            Aggiorna il previsto
+          </Button>
+        )}
       </div>
-      <Dialog open={asking} onOpenChange={(next) => (pending ? undefined : setAsking(next))}>
+      <Dialog
+        open={asking && !readOnly}
+        onOpenChange={(next) => (pending ? undefined : setAsking(next))}
+      >
         <DialogContent
           onCloseAutoFocus={(event) => {
             // The button that opened it is gone after a successful update.
@@ -191,7 +199,9 @@ export function EstimateChangedHint({
   option,
   context,
   partnerName,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   place: "card" | "budget";
   item: HintItem;
   option: HintOption | null;
@@ -232,6 +242,7 @@ export function EstimateChangedHint({
       }
       toastText={`Previsto aggiornato a ${fresh}`}
       partnerName={partnerName}
+      readOnly={readOnly}
     />
   );
 }

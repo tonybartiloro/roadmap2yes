@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type Ref } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
 import { categoryIcon } from "@/components/category-icon";
+import { useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { categoryAmount, type BudgetTotals, type CategoryTotals } from "@/domain/budget";
 import type { Cents } from "@/lib/money";
@@ -23,6 +24,20 @@ export function categoryLines(snapshot: BudgetSnapshot, totals: BudgetTotals): C
     .toSorted((a, b) => b.amount - a.amount);
 }
 
+/** A phone waits for the category page: the tapped row says so (the column needs no sign). */
+function RowPending() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span
+      role="status"
+      className="bg-primary/10 pointer-events-none absolute inset-0 animate-pulse motion-reduce:animate-none lg:hidden"
+    >
+      <span className="sr-only">Apro la categoria…</span>
+    </span>
+  );
+}
+
 export function CategoriesCard({
   snapshot,
   lines,
@@ -39,6 +54,8 @@ export function CategoriesCard({
   onAdd: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
+  // Below 1024 px a row opens a page, which starts at its top.
+  const wide = useWide();
   // All still at zero: nothing to fold away.
   const someWeigh = lines.some((c) => c.amount > 0);
   const shown = someWeigh ? lines.filter((c) => c.amount > 0) : lines;
@@ -81,7 +98,7 @@ export function CategoriesCard({
       <li key={line.categoryId}>
         <Link
           href={`/budget/${line.categoryId}`}
-          scroll={false}
+          scroll={!wide}
           aria-current={current ? "true" : undefined}
           data-testid={`category-${view?.defaultKey ?? line.categoryId}`}
           className={cn(
@@ -126,6 +143,7 @@ export function CategoriesCard({
               {rest ? ` · ${rest}` : ""}
             </span>
           </span>
+          <RowPending />
         </Link>
       </li>
     );

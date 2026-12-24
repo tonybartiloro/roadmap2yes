@@ -43,6 +43,9 @@ import { PaymentSheet } from "./PaymentSheet";
 import type { BudgetSnapshot, ItemView, LinkedCostView, PaymentView } from "./types";
 import { usePaymentActions } from "./use-payment-actions";
 
+/** Past the closing of a sheet, which gives the focus back to its own trigger. */
+const FOCUS_AFTER_MS = 100;
+
 type Sheet =
   | { kind: "category" }
   | { kind: "item"; item: ItemView | null }
@@ -58,13 +61,13 @@ export function CategoryDetail({
   snapshot,
   categoryId,
   today,
-  canWrite = true,
+  canWrite,
   wide = false,
 }: {
   snapshot: BudgetSnapshot;
   categoryId: string;
   today: PlainDate;
-  canWrite?: boolean;
+  canWrite: boolean;
   /** In the right column of a computer: one card with an `h2`, not a page. */
   wide?: boolean;
 }) {
@@ -122,6 +125,25 @@ export function CategoryDetail({
     else toast(`«${name}» è tornata.`);
   }
 
+  /** The row after the deleted one (or before it): taken while both are still in the list. */
+  function neighbourRow(): HTMLElement | null {
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[aria-labelledby="categories-heading"] a[href^="/budget/"]',
+      ),
+    ];
+    const at = rows.findIndex((a) => a.getAttribute("href") === `/budget/${categoryId}`);
+    return rows[at + 1] ?? rows[at - 1] ?? null;
+  }
+
+  /** The deleted category takes the focus with it: after the dialogs have given theirs back. */
+  function focusRow(row: HTMLElement | null) {
+    if (!wide) return;
+    setTimeout(() => {
+      (row?.isConnected ? row : document.getElementById("categories-heading"))?.focus();
+    }, FOCUS_AFTER_MS);
+  }
+
   function deleteCategory() {
     if (items.length > 0) setSheet({ kind: "move" });
     else if (costCount > 0) setConfirming(true);
@@ -130,6 +152,7 @@ export function CategoryDetail({
 
   async function removeEmptyCategory() {
     if (!category) return;
+    const row = neighbourRow();
     const result = await removeCategoryAction({
       categoryId: category.id,
       version: category.version,
@@ -144,6 +167,7 @@ export function CategoryDetail({
       duration: UNDO_MS,
       action: { label: "Annulla", onClick: () => undoCategory(result.data.version, name) },
     });
+    focusRow(row);
     router.push("/budget");
   }
 
@@ -151,6 +175,7 @@ export function CategoryDetail({
     if (!category) return { ok: false, code: "unknown", message: "" } as const;
     const { name } = category;
     const target = snapshot.categories.find((c) => c.id === toId)?.name ?? "l'altra categoria";
+    const row = neighbourRow();
     const result = await moveAndDeleteCategoryAction({ fromId: category.id, toId });
     if (!result.ok) {
       // After a partial success the page must show the items where they are now.
@@ -173,6 +198,7 @@ export function CategoryDetail({
         },
       },
     );
+    focusRow(row);
     router.push("/budget");
     return result;
   }
@@ -192,7 +218,12 @@ export function CategoryDetail({
     return (
       <>
         {state === "stale" && cents !== null ? (
-          <CostChangedHint item={item} cents={cents} partnerName={snapshot.partnerName} />
+          <CostChangedHint
+            item={item}
+            cents={cents}
+            partnerName={snapshot.partnerName}
+            readOnly={!canWrite}
+          />
         ) : null}
         {note ? (
           // Same as the location's state text: a polite status, read with the item.
@@ -225,6 +256,7 @@ export function CategoryDetail({
         option={location}
         context={snapshot.estimateContext}
         partnerName={snapshot.partnerName}
+        readOnly={!canWrite}
       />
     );
   };
@@ -245,6 +277,10 @@ export function CategoryDetail({
   const amount = categoryAmount(snapshot.items, category.id);
   const share = totals.assigned === null ? null : shareOf(amount, totals.assigned);
   const over = totals.assigned === null ? 0 : Math.max(0, amount - totals.assigned);
+
+  // In the column the category is an h2: what is inside it goes one level down.
+  const ItemsHeading = wide ? "h3" : "h2";
+  const ItemName = wide ? "h4" : "h3";
 
   const actions = canWrite ? (
     <div className="flex flex-wrap gap-2">
@@ -331,10 +367,12 @@ export function CategoryDetail({
               {share === null ? "" : `${share}% di ${money(totals.assigned)}`}
               {over > 0 ? (
                 <span className="text-destructive font-semibold">
-                  {" · "}oltre di {money(over)}
+                  {share === null ? "" : " · "}oltre di {money(over)}
                 </span>
               ) : null}
-              {totals.paid > 0 ? ` · ${money(totals.paid)} pagati` : ""}
+              {totals.paid > 0
+                ? `${share === null && over === 0 ? "" : " · "}${money(totals.paid)} pagati`
+                : ""}
             </p>
           </div>
         )}
@@ -345,9 +383,9 @@ export function CategoryDetail({
 
       <section aria-labelledby="items-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="items-heading" className={CARD_TITLE}>
+          <ItemsHeading id="items-heading" className={CARD_TITLE}>
             Voci
-          </h2>
+          </ItemsHeading>
           {canWrite ? (
             <Button
               type="button"
@@ -386,7 +424,9 @@ export function CategoryDetail({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col">
-                      <h3 className="font-semibold [overflow-wrap:anywhere]">{item.description}</h3>
+                      <ItemName className="font-semibold [overflow-wrap:anywhere]">
+                        {item.description}
+                      </ItemName>
                       <p className="text-muted-foreground text-sm">
                         {STATUS_LABELS[item.status]}
                         {item.locationOptionId ? " · dalla location scelta" : ""}
@@ -402,9 +442,7 @@ export function CategoryDetail({
                     </div>
                   </div>
 
-                  <div className={cn("contents", !canWrite && "[&_button]:hidden")}>
-                    {hintFor(item)}
-                  </div>
+                  {hintFor(item)}
 
                   {itemPayments.length > 0 ? (
                     <ul className="border-border flex flex-col border-t" aria-label="Pagamenti">
@@ -461,7 +499,8 @@ export function CategoryDetail({
                           {canWrite ? (
                             <div
                               className={cn(
-                                "flex justify-end",
+                                // the icon, not its 44 px target, ends under the amounts
+                                "-mr-3 flex justify-end",
                                 wide
                                   ? "col-start-3 row-span-2 row-start-1"
                                   : "col-start-2 row-start-1",

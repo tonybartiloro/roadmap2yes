@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  barModel,
   budgetTotals,
   budgetWarnings,
   currentTotal,
@@ -207,36 +206,6 @@ describe("warnings (AC37, PO-7)", () => {
         categories: [cat("c1", "Catering", 2_000_000), cat("c2", "Fiori", 500_000)],
       }),
     ).toEqual([]);
-  });
-});
-
-describe("bars (AC37)", () => {
-  it("gives rounded percentages and the text equivalent", () => {
-    expect(barModel(620, 0, 1000)).toMatchObject({
-      agreedPercent: 62,
-      agreedWidth: 62,
-      overflow: false,
-      text: "62% concordato",
-    });
-    expect(barModel(620, 300, 1000).text).toBe("62% concordato, 30% pagato");
-  });
-
-  it("clamps the fill but keeps the real percentage when over", () => {
-    expect(barModel(1200, 0, 1000)).toMatchObject({
-      agreedPercent: 120,
-      agreedWidth: 100,
-      overflow: true,
-      text: "120% concordato",
-    });
-  });
-
-  it("handles no assigned amount", () => {
-    expect(barModel(0, 0, null).text).toBe("Niente di concordato");
-    expect(barModel(500, 0, 0)).toMatchObject({
-      agreedPercent: null,
-      overflow: false,
-      text: "Nessun importo assegnato",
-    });
   });
 });
 

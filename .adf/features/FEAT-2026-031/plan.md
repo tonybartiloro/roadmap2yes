@@ -221,6 +221,7 @@ La prova dei 500 si lancia già in T3; se la macchina è lenta decide la CI. `ca
 | 3 | §5 non dice quando la scelta di `/budget` cambia | fissata all'apertura | la colonna non cambia mentre si modifica una voce |
 | 4 | non parla della larghezza della scheda Inviti | cornice unica a 1456 px | la testata non si sposta cambiando linguetta |
 | 5 | §5: "costi non leggibili" come stima parziale | Soldi mostra solo il budget, senza frase; Home il suo errore di oggi | "manca ancora qualche dato" sarebbe falso |
+| 6 | §5: "Non assegnato" solo se > 0 | scritto sempre, anche a € 0 | come oggi |
 
 ## Decisioni, modifiche ed esito
 Decisioni e modifiche in `log.md`; l'esito si scrive qui alla fine di F5.

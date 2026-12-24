@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
-import { useWide } from "@/components/SideColumn";
+import { isWideNow } from "@/components/SideColumn";
 import { Skeleton } from "@/components/Skeleton";
 import { budgetTotals } from "@/domain/budget";
 import type { CostsSummary } from "@/features/other-costs/types";
@@ -20,6 +20,7 @@ import { BudgetOverview } from "./BudgetOverview";
 import { categoryLines } from "./CategoriesCard";
 import { budgetInput } from "./model";
 import type { BudgetSnapshot } from "./types";
+import { useSteadyWide } from "./use-steady-wide";
 
 export interface Money {
   snapshot: BudgetSnapshot;
@@ -60,7 +61,7 @@ export function MoneyShell({
   const router = useRouter();
   const pathname = usePathname();
   const segment = useSelectedLayoutSegment();
-  const wide = useWide();
+  const wide = useSteadyWide();
   const hydrated = useHydrated();
 
   // A layout is not read again on navigation: ask, so the partner's changes arrive as before.
@@ -79,10 +80,29 @@ export function MoneyShell({
   const selectedId = segment ?? kept;
 
   const onCategory = segment !== null;
+
+  // A phone goes back to where it left /budget, "Indietro" being a link like any other.
+  const leftAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (segment !== null || leftAt.current === null) return;
+    window.scrollTo(0, leftAt.current);
+    leftAt.current = null;
+  }, [segment]);
+
+  // The column has its own scroll: a new category starts at its top.
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (column.current) column.current.scrollTop = 0;
+  }, [selectedId]);
+
   return (
     <MoneyContext.Provider value={{ snapshot, today, canWrite, selectedId }}>
       <div
         data-wide
+        onClickCapture={(event) => {
+          const link = (event.target as Element).closest('a[href^="/budget/"]');
+          if (link && !onCategory && !isWideNow()) leftAt.current = window.scrollY;
+        }}
         className="flex flex-col gap-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start xl:grid-cols-[360px_minmax(0,1fr)] min-[105rem]:grid-cols-[420px_400px_minmax(0,1fr)]"
       >
         {!onCategory || wide ? (
@@ -101,8 +121,10 @@ export function MoneyShell({
           </>
         )}
         <div
+          ref={column}
           className={cn(
-            "min-w-0",
+            // Always in view beside a long list; the padding leaves room for the card's shadow.
+            "min-w-0 lg:sticky lg:top-2 lg:-m-2 lg:max-h-[calc(100dvh-1rem)] lg:self-start lg:overflow-y-auto lg:p-2",
             !onCategory && "hidden lg:block",
             // before the rest is mounted the column is not where it will be: not shown yet
             onCategory && !hydrated && "lg:invisible",

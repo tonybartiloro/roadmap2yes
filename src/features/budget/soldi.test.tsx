@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,14 @@ const nav = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
   segment: null as string | null,
+  pending: false,
+}));
+// What the links ask of the router, readable on the anchor.
+vi.mock("next/link", () => ({
+  default: ({ scroll, href, ...props }: { scroll?: boolean; href: string }) => (
+    <a href={href} data-scroll={String(scroll ?? true)} {...props} />
+  ),
+  useLinkStatus: () => ({ pending: nav.pending }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: nav.refresh, push: nav.push }),
@@ -14,25 +22,40 @@ vi.mock("next/navigation", () => ({
   useSelectedLayoutSegment: () => nav.segment,
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
-vi.mock("./actions", () => ({}));
+const actions = vi.hoisted(() => ({
+  removeCategoryAction: vi.fn(),
+}));
+vi.mock("./actions", () => actions);
 vi.mock("@/features/location-costs/actions", () => ({}));
 vi.mock("@/features/other-costs/actions", () => ({}));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { BudgetOverview } from "./BudgetOverview";
+import { CategoryDetail } from "./CategoryDetail";
 import { CategorySlot } from "./CategorySlot";
 import { MoneyShell } from "./MoneyShell";
 import type { BudgetSnapshot, ItemView } from "./types";
 
 let wide = false;
+const listeners = new Set<() => void>();
+/** The window crosses 1024 px. */
+const resize = (to: boolean) =>
+  act(() => {
+    wide = to;
+    listeners.forEach((fn) => fn());
+  });
 beforeEach(() => {
   vi.clearAllMocks();
   nav.segment = null;
+  nav.pending = false;
   wide = false;
+  listeners.clear();
   vi.stubGlobal("matchMedia", () => ({
-    matches: wide,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    get matches() {
+      return wide;
+    },
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
   }));
 });
 afterEach(cleanup);
@@ -95,7 +118,9 @@ const text = () => document.body.textContent!.replaceAll("\u00a0", " ");
 
 describe("the total (design §5)", () => {
   it("what is left, the legend adding up to the budget", () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} costs={ready(1_200_000)} />);
+    render(
+      <BudgetOverview snapshot={snapshot()} today={TODAY} canWrite costs={ready(1_200_000)} />,
+    );
     expect(screen.getByRole("heading", { name: "Vi restano" })).toBeTruthy();
     expect(screen.getByTestId("money-headline").textContent).toBe("€\u00a08.000");
     expect(text()).toContain("di € 20.000 · spesa stimata € 12.000");
@@ -104,7 +129,9 @@ describe("the total (design §5)", () => {
   });
 
   it("over: the notice first, the amount over, never a negative number", () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} costs={ready(2_016_800)} />);
+    render(
+      <BudgetOverview snapshot={snapshot()} today={TODAY} canWrite costs={ready(2_016_800)} />,
+    );
     expect(screen.getByTestId("money-notice").textContent).toContain(
       "La stima supera il budget di €\u00a0168.",
     );
@@ -114,7 +141,9 @@ describe("the total (design §5)", () => {
   });
 
   it("near: from 95 per cent", () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} costs={ready(1_900_000)} />);
+    render(
+      <BudgetOverview snapshot={snapshot()} today={TODAY} canWrite costs={ready(1_900_000)} />,
+    );
     expect(screen.getByTestId("money-notice").textContent).toContain(
       "Siete vicini al budget: restano €\u00a01.000.",
     );
@@ -129,6 +158,7 @@ describe("the total (design §5)", () => {
       <BudgetOverview
         snapshot={snapshot()}
         today={TODAY}
+        canWrite
         costs={{ ...ready(1), state, totalCents: state === "no_location" ? "1" : null }}
       />,
     );
@@ -139,7 +169,9 @@ describe("the total (design §5)", () => {
   });
 
   it("unreadable costs: the budget alone, no sentence about the estimate", () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} costs={{ status: "error" }} />);
+    render(
+      <BudgetOverview snapshot={snapshot()} today={TODAY} canWrite costs={{ status: "error" }} />,
+    );
     expect(screen.getByRole("heading", { name: "Budget" })).toBeTruthy();
     expect(text()).not.toMatch(/Stima parziale|Ancora nessun costo/);
   });
@@ -151,6 +183,7 @@ describe("the total (design §5)", () => {
           items: [{ ...item("b", "location", 900_000), status: "agreed", agreedCents: 1_500_000 }],
         })}
         today={TODAY}
+        canWrite
         costs={ready(1_200_000)}
       />,
     );
@@ -163,7 +196,7 @@ describe("the total (design §5)", () => {
 
 describe("categories (design §5)", () => {
   it("biggest first, the ones at zero folded away until asked", async () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} />);
+    render(<BudgetOverview snapshot={snapshot()} today={TODAY} canWrite />);
     const names = () =>
       screen.queryAllByTestId(/^category-(fiori|catering|location)$/).map((l) => l.dataset.testid);
     expect(names()).toEqual(["category-location", "category-catering"]);
@@ -172,7 +205,7 @@ describe("categories (design §5)", () => {
   });
 
   it("all at zero: nothing is folded", () => {
-    render(<BudgetOverview snapshot={snapshot({ items: [] })} today={TODAY} />);
+    render(<BudgetOverview snapshot={snapshot({ items: [] })} today={TODAY} canWrite />);
     expect(screen.queryByRole("button", { name: /ancora da stimare/ })).toBeNull();
     expect(screen.getByTestId("category-fiori")).toBeTruthy();
   });
@@ -184,6 +217,7 @@ describe("categories (design §5)", () => {
           items: [item("a", "catering", 300_050), item("b", "location", 900_000)],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     expect(screen.getAllByTestId("category-key-number").map((n) => n.textContent)).toEqual([
@@ -279,5 +313,116 @@ describe("MoneyShell (plan §3)", () => {
       screen.getByRole("heading", { name: "Nessuna categoria: aggiungi la prima." }),
     ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Aggiungi categoria" })).toHaveLength(2);
+  });
+});
+
+const paidMore = () =>
+  snapshot({
+    items: [{ ...item("b", "location", 1_000_000), status: "agreed", agreedCents: 1_000_000 }],
+    payments: [
+      {
+        id: "p",
+        itemId: "b",
+        kind: "deposit",
+        amountCents: 1_200_000,
+        dueDate: null,
+        paid: true,
+        paidOn: "2026-11-01",
+        version: 1,
+      },
+    ],
+  });
+
+describe("review code-1", () => {
+  it("REV-1: a phone's links open the page at its top, a computer's keep the scroll", () => {
+    const rows = () => document.querySelector('a[href="/budget/location"]');
+    const view = render(shell(snapshot()));
+    expect(rows()?.getAttribute("data-scroll")).toBe("true");
+    view.unmount();
+    wide = true;
+    render(shell(snapshot()));
+    expect(rows()?.getAttribute("data-scroll")).toBe("false");
+  });
+
+  it("REV-1: back on /budget a phone is where it left it", async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    vi.stubGlobal("scrollY", 640);
+    const view = render(shell(snapshot()));
+    await userEvent.click(document.querySelector('a[href="/budget/location"]')!);
+    nav.segment = "location";
+    view.rerender(shell(snapshot()));
+    expect(scrollTo).not.toHaveBeenCalled();
+    nav.segment = null;
+    view.rerender(shell(snapshot()));
+    expect(scrollTo).toHaveBeenCalledWith(0, 640);
+  });
+
+  it("REV-2: paid beyond the agreed is not called agreed, in the card and in the notice", () => {
+    render(
+      <BudgetOverview snapshot={paidMore()} today={TODAY} canWrite costs={ready(1_000_000)} />,
+    );
+    expect(text()).toContain("Tra pagato e da pagare sono € 12.000, più dei Costi stimati");
+    expect(text()).not.toContain("Avete concordato");
+    cleanup();
+    render(
+      <BudgetOverview
+        snapshot={{ ...paidMore(), versions: snapshot({}, 1_100_000).versions }}
+        today={TODAY}
+        canWrite
+        costs={ready(1_000_000)}
+      />,
+    );
+    expect(screen.getByTestId("money-notice").textContent).toContain(
+      "Tra pagato e da pagare superate il budget di",
+    );
+  });
+
+  it("REV-7: deleting from the column leaves the focus on the next row", async () => {
+    wide = true;
+    actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 2 } });
+    nav.segment = "catering";
+    render(shell(snapshot()));
+    // biggest first: Location, Catering, then Fiori in the fold
+    await userEvent.click(screen.getByRole("button", { name: /ancora da stimare/ }));
+    nav.segment = "fiori";
+    cleanup();
+    render(shell(snapshot()));
+    await userEvent.click(screen.getByTestId("category-delete"));
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("href")).toBe("/budget/catering"),
+    );
+  });
+
+  it("REV-8: the column stays while a dialog is open, whatever the window does", async () => {
+    wide = true;
+    render(shell(snapshot()));
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+    resize(false);
+    expect(screen.getByTestId("budget-category-location")).toBeTruthy();
+    dialog.remove();
+    await waitFor(() => expect(screen.queryByTestId("budget-category-location")).toBeNull());
+  });
+
+  it("REV-9: the tapped row says it is opening", () => {
+    nav.pending = true;
+    render(shell(snapshot()));
+    expect(screen.getAllByRole("status")[0]!.textContent).toContain("Apro la categoria");
+  });
+
+  it("REV-12: phone line without an amount to compare; headings one level down in the column", () => {
+    const zero = snapshot({
+      categories: [{ ...category("location", "Location", 0), assignedCents: 0 }],
+    });
+    render(<CategoryDetail snapshot={zero} categoryId="location" today={TODAY} canWrite />);
+    expect(screen.getByTestId("bar-text").textContent!.replaceAll("\u00a0", " ")).toBe(
+      "oltre di € 9.000",
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Voci" })).toBeTruthy();
+    cleanup();
+    render(<CategoryDetail snapshot={zero} categoryId="location" today={TODAY} canWrite wide />);
+    expect(screen.getByRole("heading", { level: 3, name: "Voci" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: "Voce b" })).toBeTruthy();
   });
 });
