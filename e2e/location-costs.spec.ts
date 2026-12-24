@@ -622,9 +622,11 @@ test.describe("Porta in Soldi and the changed estimate (AC10-AC12)", () => {
     expect(agreed.error).toBeNull();
     await page.reload();
     // anchor first: the item rendered as agreed, then the notice must be absent
-    await expect(page.getByTestId(`item-${itemId}`).filter({ visible: true })).toContainText(
-      "Concordato € 11.000",
-    );
+    const agreedRow = page.getByTestId(`item-${itemId}`).filter({ visible: true });
+    await expect(
+      agreedRow.getByText("Concordato · dalla location scelta", { exact: true }),
+    ).toBeVisible();
+    await expect(agreedRow.getByText("€ 11.000", { exact: true })).toBeVisible();
     await expect(page.getByTestId("estimate-changed").filter({ visible: true })).toHaveCount(0);
   });
 
@@ -781,7 +783,7 @@ test.describe("Porta in Soldi and the changed estimate (AC10-AC12)", () => {
     const categoryId = (await linkedBudgetItems(w, rosaId))[0]!.category_id;
     const removeInBudget = async () => {
       await page.goto(`/budget/${categoryId}`);
-      await page.getByRole("button", { name: "Elimina «Location: Villa Rosa»" }).click();
+      await page.getByRole("button", { name: "Elimina la voce «Location: Villa Rosa»" }).click();
       await expect.poll(async () => (await linkedBudgetItems(w, rosaId)).length).toBe(0);
     };
     const toasts = page.getByRole("region", { name: /Notifications/ });

@@ -106,7 +106,11 @@ test.describe("total and versions (AC33)", () => {
     await expect(page.getByTestId("budget-history")).toContainText("Regalo dei nonni");
     // over the total: warm warning with icon + text, never alarm red wording
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("budget-warnings")).toContainText(/oltre/);
+    // FEAT-2026-031: over the whole budget is now the notice on top, not a line of the warnings
+    await expect(page.getByTestId("money-notice")).toContainText(
+      "Il concordato supera il budget di € 3.000.",
+    );
+    await expect(page.getByTestId("money-headline")).toHaveText(/3\.000/);
     await noOverflow(page);
   });
 });
@@ -163,7 +167,10 @@ test.describe("amount input (AC38)", () => {
 });
 
 test.describe("categories (AC34)", () => {
-  test("11 Italian default categories; add one; unassigned always visible", async ({ page }) => {
+  test("11 Italian default categories; add one; unassigned always visible", async ({
+    page,
+    isMobile,
+  }) => {
     const w = await seedWedding({ budgetCents: 2_000_000 });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/budget");
@@ -183,7 +190,12 @@ test.describe("categories (AC34)", () => {
       await expect(page.getByRole("link", { name: new RegExp(name) }).first()).toBeVisible();
     }
     await expect(page.getByTestId("budget-unassigned")).toBeVisible();
-    await page.getByRole("button", { name: "Aggiungi categoria" }).click();
+    // FEAT-2026-031: a phone adds from the "+" of the header, a computer also from the card
+    const inCard = page.getByRole("button", { name: "Aggiungi categoria", exact: true });
+    if (isMobile) {
+      await expect(inCard).toBeHidden();
+      await page.getByRole("button", { name: "Aggiungi una categoria" }).click();
+    } else await inCard.click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nome").fill("Animazione bimbi");
     await dialog.getByLabel("Assegnato (facoltativo)").fill("500");
@@ -308,10 +320,17 @@ test.describe("items, payments, bars and warnings (AC35, AC36, AC37)", () => {
     await expect(page.getByTestId("sum-remaining")).toContainText(/6\.500/);
     // upcoming payments: only the unpaid one is "to pay"; ordered by due date when several
     await expect(page.getByTestId("upcoming-payments")).toContainText("Menu per 80 persone");
-    // bar with its text equivalent: "Concordato € 9.500 di € 20.000" and a percent value
-    const bar = page.locator("[data-slot=budget-bar]").first();
-    await expect(bar).toContainText(/Concordato/);
-    await expect(bar.getByRole("progressbar")).toHaveAttribute("aria-valuetext", /\d+%|Concordato/);
+    // bar with its text equivalent: the bar is decorative, the written legend carries the figures
+    const total = page.locator('section[aria-labelledby="total-heading"]');
+    await expect(total.locator("[data-slot=stacked-bar]")).toBeVisible();
+    await expect(total.getByRole("listitem")).toHaveText([
+      /^Pagato\s*€\s3\.000$/,
+      /^Concordato da pagare\s*€\s6\.500$/,
+      // no estimate: what is left of € 20.000 is not agreed yet
+      /^Non ancora concordato\s*€\s10\.500$/,
+    ]);
+    await expect(page.getByTestId("sum-agreed")).toContainText(/9\.500/);
+    await expect(page.getByTestId("budget-total")).toContainText(/20\.000/);
     await noOverflow(page);
   });
 
@@ -342,7 +361,12 @@ test.describe("items, payments, bars and warnings (AC35, AC36, AC37)", () => {
       .from("budget_versions")
       .insert({ wedding_id: w.weddingId, total_cents: 1_000_000, reason: "test" });
     await page.reload();
-    await expect(page.getByTestId("budget-warnings")).toContainText(/oltre/);
+    await expect(page.getByTestId("money-notice")).toContainText(
+      "Il concordato supera il budget di € 1.200.",
+    );
+    // said once: the category keeps its own line, the total one is not repeated below
+    await expect(warnings).toContainText("Sei oltre di € 1.200 su Catering");
+    await expect(warnings).not.toContainText("oltre il totale");
   });
 });
 
@@ -372,13 +396,15 @@ test.describe("item linked to a location (AC11)", () => {
     // the Budget has not moved by itself, whatever the estimate says
     await page.goto(`/budget/${locationCategory}`);
     const row = page.getByTestId(`item-${itemId}`).filter({ visible: true });
-    await expect(row).toContainText("Previsto € 10.000");
+    // FEAT-2026-031: the state is on its own line, the amount beside the name
+    await expect(row.getByText("Previsto · dalla location scelta", { exact: true })).toBeVisible();
+    await expect(row.getByText("€ 10.000", { exact: true })).toBeVisible();
     await expect(row.getByTestId("estimate-changed")).toContainText(
       "La stima della location è cambiata: € 10.900 (in Soldi € 10.000)",
     );
 
     // the same notice inside the item sheet
-    await row.getByRole("button", { name: "Modifica «Location: Villa Rosa»" }).click();
+    await row.getByRole("button", { name: "Modifica la voce «Location: Villa Rosa»" }).click();
     const sheet = page.getByRole("dialog");
     await expect(sheet.getByTestId("estimate-changed")).toBeVisible();
     await sheet.getByRole("button", { name: "Aggiorna il previsto" }).click();
@@ -390,7 +416,8 @@ test.describe("item linked to a location (AC11)", () => {
     expect(after.data).toEqual({ planned_cents: 1_090_000, description: "Location: Villa Rosa", status: "planned" });
     await page.keyboard.press("Escape");
     await expect(row.getByTestId("estimate-changed")).toHaveCount(0);
-    await expect(row).toContainText("Previsto € 10.900");
+    await expect(row.getByText("Previsto · dalla location scelta", { exact: true })).toBeVisible();
+    await expect(row.getByText("€ 10.900", { exact: true })).toBeVisible();
 
     // "Concordato": no notice even when the estimate moves again
     const change = await w.wedding.founderClient.from("decision_options").update({ price_adult_cents: 11_000 }).eq("id", rosa);
@@ -401,9 +428,11 @@ test.describe("item linked to a location (AC11)", () => {
     expect(agreed.error).toBeNull();
     await page.reload();
     // anchor first: the item rendered as agreed, then the notice must be absent
-    await expect(page.getByTestId(`item-${itemId}`).filter({ visible: true })).toContainText(
-      "Concordato € 11.000",
-    );
+    const agreedRow = page.getByTestId(`item-${itemId}`).filter({ visible: true });
+    await expect(
+      agreedRow.getByText("Concordato · dalla location scelta", { exact: true }),
+    ).toBeVisible();
+    await expect(agreedRow.getByText("€ 11.000", { exact: true })).toBeVisible();
     await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
     await noOverflow(page);
   });

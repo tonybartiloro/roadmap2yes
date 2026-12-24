@@ -1144,3 +1144,67 @@ test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", (
     }
   });
 });
+
+/**
+ * FEAT-2026-031 (criteria 9 and 13): Soldi for who may read it and not write it shows the figures and
+ * no command. The proxy refuses `budget/write`; the data are the real ones.
+ */
+test.describe("Soldi read-only (FEAT-2026-031)", () => {
+  test("figures and categories are there, on a computer and on a phone, with no write command", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, readOnlyBudget: true });
+    try {
+      const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+      const catering = await seed.budgetCategoryId(w, "catering");
+      const item = await w.wedding.founderClient
+        .from("budget_items")
+        .insert({
+          wedding_id: w.weddingId,
+          category_id: catering,
+          description: "Menu",
+          status: "agreed",
+          planned_cents: 1_200_000,
+          agreed_cents: 1_200_000,
+        })
+        .select("id")
+        .single();
+      expect(item.error).toBeNull();
+      const paid = await w.wedding.founderClient.from("payments").insert({
+        wedding_id: w.weddingId,
+        item_id: item.data!.id,
+        kind: "deposit",
+        amount_cents: 100_000,
+        due_date: seed.romeDate(20),
+        paid: false,
+      });
+      expect(paid.error).toBeNull();
+      await loginAs(page, w.wedding.founder, uniqueIp());
+
+      const commands = page
+        .getByRole("main")
+        .getByRole("button", { name: /Aggiungi|Modifica|Elimina|Segna pagato|Registra|Cambia il budget|Aggiorna/ });
+      for (const [width, height] of [
+        [1280, 800],
+        [390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto("/budget");
+        await expect(page.getByTestId("money-notice")).toContainText("supera il budget di € 2.000");
+        await expect(page.getByTestId("upcoming-payments")).toContainText("Menu");
+        await expect(page.getByRole("button", { name: "Storico" })).toBeVisible();
+        await expect(commands).toHaveCount(0);
+        await page.goto(`/budget/${catering}`);
+        await expect(page.getByTestId(`item-${item.data!.id}`)).toContainText("Menu");
+        await expect(commands).toHaveCount(0);
+      }
+      expect(proxy.refused(), "the proxy did refuse the write permission").toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
