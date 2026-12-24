@@ -43,6 +43,11 @@ function block(selector: string, declarations: ReadonlyArray<readonly [string, s
   return `${selector} {\n${lines.join("\n")}\n}\n`;
 }
 
+/** `latin-ext` first: it has no fallback face, and `latin` characters are outside its range. */
+function headingStack(face: string): string {
+  return `var(${fontVariableName(`${face} ext`)}), var(${fontVariableName(face)}), Georgia, serif`;
+}
+
 function tokenDeclarations(tokens: ThemeTokens, mode: ThemeMode): Array<[string, string]> {
   const all: Record<string, string> = {
     ...tokens,
@@ -69,11 +74,8 @@ export function generateThemesCss(themes: readonly Theme[]): string {
   for (const theme of themes) {
     parts.push(
       block(`[data-theme="${theme.id}"]`, [
-        ["--font-heading", `var(${fontVariableName(theme.fonts.heading)}), Georgia, serif`],
-        [
-          "--font-heading-italic",
-          `var(${fontVariableName(`${theme.fonts.heading} italic`)}), Georgia, serif`,
-        ],
+        ["--font-heading", headingStack(theme.fonts.heading)],
+        ["--font-heading-italic", headingStack(`${theme.fonts.heading} italic`)],
         [
           "--font-body",
           `var(${fontVariableName(theme.fonts.body)}), ui-sans-serif, system-ui, sans-serif`,

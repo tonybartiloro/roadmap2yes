@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APPROVED_THEME_IDS, DEFAULT_THEME_ID, getTheme, resolveThemeId } from "./approved";
@@ -87,30 +87,40 @@ describe("theme resolution (DB, cookie, default)", () => {
 describe("font declarations", () => {
   const source = readFileSync(join(process.cwd(), "src/themes/fonts.ts"), "utf8");
 
-  it("fonts.ts declares every family with the weights of font-specs.ts", () => {
-    for (const [family, weights] of Object.entries(FONT_WEIGHTS)) {
-      const call = family.replace(/ /g, "_");
-      const pattern = new RegExp(
-        `${call}\\(\\{[^}]*weight: \\[${weights.map((w) => `"${w}"`).join(", ")}\\][^}]*variable: "${fontVariableName(family)}"`,
-      );
-      expect(source, family).toMatch(pattern);
-    }
+  it("fonts.ts declares Figtree with the weights of font-specs.ts", () => {
+    const weights = FONT_WEIGHTS["Figtree"]!.map((w) => `"${w}"`).join(", ");
+    expect(source).toMatch(
+      new RegExp(`Figtree\\(\\{[^}]*weight: \\[${weights}\\][^}]*variable: "--font-figtree"`),
+    );
   });
 
-  it("declares each italic in a call of its own", () => {
-    for (const [family, weights] of Object.entries(FONT_ITALIC_WEIGHTS)) {
-      const pattern = new RegExp(
-        `${family.replace(/ /g, "_")}\\(\\{[^}]*weight: \\[${weights.map((w) => `"${w}"`).join(", ")}\\][^}]*style: \\["italic"\\][^}]*variable: "${fontVariableName(`${family} italic`)}"`,
-      );
-      expect(source, family).toMatch(pattern);
-    }
-  });
+  // Local files with their own family names, so the invitations' Cormorant cannot replace ours.
+  it.each([
+    ["Cormorant Garamond", "600", "normal", ""],
+    ["Cormorant Garamond", "500", "italic", " italic"],
+  ])(
+    "fonts.ts serves %s %s %s from its own files, latin and latin-ext",
+    (family, weight, style, suffix) => {
+      const specs = style === "italic" ? FONT_ITALIC_WEIGHTS : FONT_WEIGHTS;
+      expect(specs[family]).toEqual([weight]);
+      for (const subset of ["", " ext"]) {
+        const variable = fontVariableName(`${family}${suffix}${subset}`);
+        const call = source
+          .split("localFont(")
+          .find((part) => part.includes(`variable: "${variable}"`));
+        expect(call, variable).toContain(`weight: "${weight}"`);
+        expect(call, variable).toContain(`style: "${style}"`);
+        expect(call, variable).toContain('prop: "unicode-range"');
+        const file = /src: "\.\/(files\/[^"]+\.woff2)"/.exec(call ?? "")?.[1] ?? "";
+        expect(existsSync(join(process.cwd(), "src/themes", file)), file).toBe(true);
+      }
+    },
+  );
 
-  it("uses latin, swap and no preload everywhere", () => {
-    const count = Object.keys(FONT_WEIGHTS).length + Object.keys(FONT_ITALIC_WEIGHTS).length;
-    expect(source.match(/subsets: \["latin"\]/g)).toHaveLength(count);
-    expect(source.match(/display: "swap"/g)).toHaveLength(count);
-    expect(source.match(/preload: false/g)).toHaveLength(count);
+  it("uses swap and no preload everywhere, latin only from Google", () => {
+    expect(source.match(/subsets: \["latin"\]/g)).toHaveLength(1);
+    expect(source.match(/display: "swap"/g)).toHaveLength(5);
+    expect(source.match(/preload: false/g)).toHaveLength(5);
   });
 
   it("every theme stays within 4 faces (static upper bound)", () => {
