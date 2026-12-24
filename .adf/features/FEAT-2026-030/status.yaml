@@ -3,7 +3,7 @@ id: FEAT-2026-030
 title: "Pagina Inviti rifatta e Manda una prova"
 type: feature
 size: M
-phase: F3
+phase: F5
 branch: feature/FEAT-2026-030-pagina-inviti
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
