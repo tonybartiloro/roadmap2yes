@@ -45,6 +45,7 @@ import {
   type TouchHit,
   touchingPairsOf,
   useVista,
+  VistaSwitch,
   type MoveRequest,
 } from "./RoomView";
 import type { ScreenSheet } from "./screen-types";
@@ -140,6 +141,8 @@ export function GuestsScreen({
   // the row chosen for the right column
   const [personId, setPersonId] = useState<string | null>(null);
   const [tableId, setTableId] = useState<string | null>(null);
+  // a table just created from Elenco, chosen as soon as the screen has read it
+  const [createdTable, setCreatedTable] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const wide = useWide();
 
@@ -176,6 +179,10 @@ export function GuestsScreen({
     splitReady,
     roomReady,
   } = model;
+  if (createdTable && tables.some((t) => t.id === createdTable)) {
+    setCreatedTable(null);
+    setTableId(createdTable);
+  }
   const [tab, setTab] = useState<"people" | "tables" | "invites">(
     openSaveTheDate && invites ? "invites" : "people",
   );
@@ -194,6 +201,7 @@ export function GuestsScreen({
   const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
   const moveCount = useRef(0);
+  const formOpener = useRef<HTMLElement | null>(null);
   const touchTracker = useRef(createTouchTracker());
   // held here, above the tab: drafts and "Per chi" survive Persone and Tavoli (AC7)
   const invitesDraft = useInvitesDraft(
@@ -496,8 +504,13 @@ export function GuestsScreen({
   }
 
   function refocusTable(id: string) {
-    // After the sheet's own focus return (it runs first), only if the table is still there.
+    const opener = formOpener.current;
+    formOpener.current = null;
+    // After the sheet's own focus return (it runs first), and only if that found nowhere to go. A
+    // form opened from the column goes back to its button, else to the table on the map.
     setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (opener?.isConnected) return opener.focus();
       document.querySelector<HTMLElement>(`[data-table-id="${id}"]`)?.focus();
     }, 50);
   }
@@ -660,6 +673,12 @@ export function GuestsScreen({
               </TabsTrigger>
             ) : null}
           </TabsList>
+          {shownTab === "tables" ? (
+            // under the tabs on a phone, beside them from 1024 px: CSS only, so nothing moves (AC3)
+            <div className="lg:order-2 print:hidden">
+              <VistaSwitch vista={vista} onChange={changeVista} />
+            </div>
+          ) : null}
           <TabsContent value="people" className="flex flex-col gap-4 lg:order-4 lg:w-full">
             <InviteListContext value={inviteList}>
               <PeoplePane
@@ -698,19 +717,22 @@ export function GuestsScreen({
               roomReady={roomReady}
               actions={actions}
               vista={vista}
-              onVista={changeVista}
               tableId={tableId}
               onTable={setTableId}
               onOpen={(table) =>
                 isWideNow() ? setTableId(table.id) : setSheet({ kind: "table", table })
               }
-              onForm={(table) =>
+              onForm={(table) => {
+                formOpener.current =
+                  table && document.activeElement instanceof HTMLElement
+                    ? document.activeElement
+                    : null;
                 setSheet(
                   table
                     ? { kind: "table", table, formOnly: true }
                     : { kind: "table", table: null, fromRoom: vista === "sala" },
-                )
-              }
+                );
+              }}
               onDelete={askDeleteTable}
               onMove={startMove}
               focusRequest={focusRequest}
@@ -782,6 +804,8 @@ export function GuestsScreen({
         onDeleteTable={askDeleteTable}
         onDeleteGuest={deleteGuest}
         onTableCreated={(id) => {
+          // from Elenco it is only chosen; from the Sala it also takes the focus on the map
+          if (vista !== "sala") return setCreatedTable(id);
           moveCount.current += 1;
           setFocusRequest({ id, n: moveCount.current });
         }}

@@ -388,12 +388,8 @@ export function GuestsSheets({
           onDelete={onDeleteTable}
           onStale={stale}
           readOnly={!canWriteTables}
-          {...(sheet.fromRoom
-            ? {
-                placeOnCreate: true,
-                onCreated: onTableCreated,
-              }
-            : {})}
+          {...(sheet.fromRoom ? { placeOnCreate: true } : {})}
+          onCreated={onTableCreated}
           {...(sheet.formOnly ? { formOnly: true } : {})}
           witnesses={
             sheet.table ? (

@@ -1,45 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId } from "react";
 import { useRouter } from "next/navigation";
 import { useWide } from "@/components/SideColumn";
-import { RoomView, VistaSwitch } from "./RoomView";
+import { RoomView } from "./RoomView";
 import type { TablesPaneProps } from "./screen-types";
 import { TableList } from "./TableList";
 import { orderTables, useChosenTable } from "./TableOrder";
 import { TableOverStrip } from "./TableOverStrip";
 import { TablePanel } from "./TablePanel";
 import { TablesTab } from "./TablesTab";
-
-/**
- * From 1024 px "Elenco · Sala" sits next to the tabs, in the row of the title: a node right after the
- * tab list, so the keyboard order follows the eye. `null` below, where it stays in the pane.
- */
-function useSlotByTabs(wide: boolean) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // a ref callback: it runs when the pane is in the document, and again when the width class changes
-  const root = useCallback(
-    (pane: HTMLElement | null) => {
-      const list = wide
-        ? pane
-            ?.closest('[role="tabpanel"]')
-            ?.parentElement?.querySelector(':scope > [role="tablist"]')
-        : null;
-      if (!list) return;
-      const node = document.createElement("div");
-      node.className = "lg:order-2 print:hidden";
-      list.after(node);
-      setSlot(node);
-      return () => {
-        node.remove();
-        setSlot(null);
-      };
-    },
-    [wide],
-  );
-  return [root, slot] as const;
-}
 
 /**
  * After a delete the focus would be lost: it goes to the table now chosen (its card, on the map or
@@ -67,7 +37,6 @@ export function TablesPane({
   roomReady,
   actions,
   vista,
-  onVista,
   tableId,
   onTable,
   onOpen,
@@ -82,7 +51,6 @@ export function TablesPane({
   const router = useRouter();
   const wide = useWide();
   const titleId = useId();
-  const [root, slot] = useSlotByTabs(wide);
   const ordered = orderTables(tables);
   const chosenId = useChosenTable(
     ordered.map((t) => t.id),
@@ -120,11 +88,9 @@ export function TablesPane({
     />
   ) : null;
   const strip = <TableOverStrip tables={ordered} occupancies={occupancies} onOpen={onOpen} />;
-  const vistaSwitch = <VistaSwitch vista={vista} onChange={onVista} />;
 
   return (
-    <div ref={root} className="flex flex-col gap-4">
-      {slot ? createPortal(vistaSwitch, slot) : vistaSwitch}
+    <div className="flex flex-col gap-4">
       {sala ? (
         <RoomView
           tables={tables}

@@ -77,8 +77,6 @@ export interface TablesPaneProps {
   roomReady: boolean;
   actions: ReturnType<typeof useGuestActions>;
   vista: Vista;
-  /** "Elenco · Sala": also keeps the screen on "Tavoli". */
-  onVista: (next: Vista) => void;
   tableId: string | null;
   onTable: (id: string | null) => void;
   /** The sheet on a phone, the choice on a computer. */
