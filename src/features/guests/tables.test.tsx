@@ -60,6 +60,7 @@ vi.stubGlobal("matchMedia", (query: string) => ({
 import { toast, Toaster } from "sonner";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
+import { successorTable } from "./TableOrder";
 import { waitForToastTimers } from "../../../tests/support/toasts";
 
 waitForToastTimers();
@@ -302,6 +303,73 @@ describe("tables (AC14-AC16)", () => {
       expect(screen.getByText(/Questo gruppo non ha ancora persone/)).toBeTruthy();
       expect(actions.bulkGuestsAction).not.toHaveBeenCalled();
     });
+  });
+
+  describe("on a computer: the chosen table in the right column", () => {
+    const narrow = window.matchMedia;
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ ...narrow(query), matches: true }));
+    });
+    afterEach(() => {
+      vi.stubGlobal("matchMedia", narrow);
+    });
+
+    const open = async (guests: GuestView[], tables: TableView[]) => {
+      renderScreen({ guests, tables });
+      await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+    };
+    const column = () => within(screen.getByTestId("table-panel"));
+
+    it("chooses the spouses' table, then the clicked one, and the focus stays on its card", async () => {
+      await open(
+        [],
+        [tbl("t1", "Anna", 8), { ...tbl("t2", "Zeta", null), spouses: true, shape: "rect" }],
+      );
+      expect(screen.getByRole("region", { name: "Zeta" })).toBeTruthy();
+      const card = screen.getByRole("button", { name: /^Anna/ });
+      await userEvent.click(card);
+      expect(card.getAttribute("aria-current")).toBe("true");
+      expect(document.activeElement).toBe(card);
+      expect(screen.getByRole("region", { name: "Anna" })).toBeTruthy();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("'Nome, forma, capienza' opens the sheet with the form only", async () => {
+      await open([guest({ tableId: "t1" })], [tbl("t1", "Rossi", 8)]);
+      await userEvent.click(screen.getByRole("button", { name: "Nome, forma, capienza" }));
+      const sheet = within(screen.getByRole("dialog"));
+      expect(sheet.getByRole("textbox", { name: "Nome del tavolo" })).toBeTruthy();
+      expect(sheet.queryByRole("button", { name: "Aggiungi persone" })).toBeNull();
+      expect(sheet.queryByRole("button", { name: "Elimina il tavolo" })).toBeNull();
+    });
+
+    it("a person's commands are under '⋯'", async () => {
+      actions.assignGuestAction.mockResolvedValue({ ok: true, data: undefined });
+      const mario = guest({ firstName: "Mario", tableId: "t1" });
+      await open([mario], [tbl("t1", "Rossi", 8)]);
+      await userEvent.click(column().getByRole("button", { name: "Azioni per Mario Rossi" }));
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Rimuovi dal tavolo Mario Rossi" }),
+      );
+      expect(actions.assignGuestAction).toHaveBeenCalledWith({ guestId: mario.id, tableId: null });
+    });
+
+    it("'Apri il Tavolo …' chooses the first table with too many people", async () => {
+      const seated = [1, 2, 3].map(() => guest({ tableId: "t2" }));
+      await open(seated, [tbl("t1", "Anna", 8), tbl("t2", "3", 2)]);
+      const strip = within(screen.getByTestId("over-strip"));
+      expect(screen.getByText("Il Tavolo 3 ha una persona in più.")).toBeTruthy();
+      expect(screen.getByText("3 persone per 2 posti.")).toBeTruthy();
+      await userEvent.click(strip.getByRole("button", { name: "Apri il Tavolo 3" }));
+      expect(screen.getByRole("region", { name: "3" })).toBeTruthy();
+    });
+  });
+
+  it("after a delete the column takes the next table of the list", () => {
+    expect(successorTable(["a", "b", "c"], "b", ["a", "c"])).toBe("c");
+    expect(successorTable(["a", "b", "c"], "c", ["a", "b"])).toBe("b");
+    expect(successorTable([], null, ["a"])).toBe("a");
+    expect(successorTable(["a"], "a", [])).toBeNull();
   });
 
   it("deleting a group for good says how many people stay without a group", async () => {

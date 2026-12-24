@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Trash2, TriangleAlert } from "lucide-react";
+import { Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { overText, type GuestTable, type Occupancy } from "@/domain/guests";
+import { cn } from "@/lib/utils";
 import { assignGuestAction } from "./actions";
 import { ChangeSeatDialog } from "./ChangeSeatDialog";
 import type { GuestView, TableView } from "./data";
@@ -26,6 +27,10 @@ export interface TableSeatsProps extends Pick<
   onStale: () => void;
   /** `WitnessesSwitch`, drawn only for the table of the spouses. */
   witnesses?: ReactNode;
+  /** The right column: short rows with "⋯", smaller buttons. */
+  compact?: boolean;
+  /** "Nome, forma, capienza" (the column: the sheet has the form under the seats). */
+  onEdit?: (() => void) | undefined;
 }
 
 /**
@@ -45,9 +50,12 @@ export function TableSeats({
   onDone,
   onStale,
   witnesses,
+  compact = false,
+  onEdit,
 }: TableSeatsProps) {
   const [adding, setAdding] = useState<"people" | "group" | null>(null);
   const [changing, setChanging] = useState<GuestView | null>(null);
+  const titleId = useId();
   const spousesTable = table.spouses === true;
   const members = guests.filter((g) => g.tableId === table.id);
   const over = occupancy ? overText(occupancy) : null;
@@ -58,10 +66,19 @@ export function TableSeats({
     else toast(`${fullName(guest)} non è più al tavolo.`);
   }
 
+  function closeChange() {
+    const id = changing?.id;
+    setChanging(null);
+    // in the column the dialog was opened by a menu item that is gone: back to its "⋯"
+    if (compact) {
+      setTimeout(() => document.querySelector<HTMLElement>(`[data-seat-more="${id}"]`)?.focus(), 50);
+    }
+  }
+
   return (
     <>
-      <section aria-labelledby="table-members" className="flex flex-col gap-2">
-        <h3 id="table-members" className="text-lg font-semibold">
+      <section aria-labelledby={titleId} className="flex flex-col gap-2">
+        <h3 id={titleId} className={cn("text-lg font-semibold", compact && "sr-only")}>
           Posti
         </h3>
         {over ? (
@@ -76,6 +93,7 @@ export function TableSeats({
           tables={tables}
           numbered={table.shape !== undefined}
           readOnly={!canWrite}
+          compact={compact}
           onAdd={() => setAdding("people")}
           onChangeSeat={setChanging}
           onRemove={(g) => void remove(g)}
@@ -91,7 +109,7 @@ export function TableSeats({
                 Aggiungi persone
               </Button>
               <Button type="button" variant="outline" onClick={() => setAdding("group")}>
-                Aggiungi un gruppo intero
+                {compact ? "Un gruppo intero" : "Aggiungi un gruppo intero"}
               </Button>
               {onMove ? (
                 <Button type="button" variant="outline" onClick={() => onMove(table.id)}>
@@ -99,13 +117,19 @@ export function TableSeats({
                 </Button>
               ) : null}
             </div>
+            {onEdit ? (
+              <Button type="button" variant="ghost" className="self-start px-3" onClick={onEdit}>
+                <Pencil aria-hidden />
+                Nome, forma, capienza
+              </Button>
+            ) : null}
             {spousesTable ? (
               <p className="text-muted-foreground text-sm">Il tavolo degli sposi non si elimina.</p>
             ) : (
               <Button
                 type="button"
-                variant="outline"
-                className="text-destructive justify-start"
+                variant={compact ? "ghost" : "outline"}
+                className={cn("text-destructive", compact ? "self-start px-3" : "justify-start")}
                 onClick={() => onDelete(table)}
               >
                 <Trash2 aria-hidden />
@@ -136,9 +160,9 @@ export function TableSeats({
           guest={changing}
           tables={tables}
           guests={guests}
-          onClose={() => setChanging(null)}
+          onClose={closeChange}
           onDone={() => {
-            setChanging(null);
+            closeChange();
             onDone();
           }}
           onStale={onStale}

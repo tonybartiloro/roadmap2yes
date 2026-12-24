@@ -26,9 +26,9 @@ export function UnplacedList({
     <section
       aria-labelledby="unplaced-title"
       data-testid="unplaced"
-      className="flex flex-col gap-2 print:hidden"
+      className="bg-card shadow-card flex flex-col gap-2 rounded-lg p-4 lg:p-5 print:hidden"
     >
-      <h2 id="unplaced-title" className="text-lg font-semibold">
+      <h2 id="unplaced-title" className="text-base">
         Da posizionare ({items.length})
       </h2>
       <p className="text-muted-foreground text-base">

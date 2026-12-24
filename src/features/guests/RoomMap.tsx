@@ -32,6 +32,7 @@ export function RoomMap({
   showNames,
   canWrite,
   canDrag,
+  selectedId = null,
   onOpen,
   onDrop,
   onRefuse,
@@ -44,6 +45,8 @@ export function RoomMap({
   showNames: boolean;
   canWrite: boolean;
   canDrag: boolean;
+  /** The table of the right column. */
+  selectedId?: string | null;
   onOpen: (item: RoomItem) => void;
   onDrop: (item: RoomItem, to: { x: number; y: number }) => void;
   onRefuse: () => void;
@@ -92,7 +95,7 @@ export function RoomMap({
       data-testid="room-map"
       // The outline is a ring (no layout): a border would take 2 px of the width and a 288 px
       // container would give cells of 5.96 px, a smallest table of 23.8 px (DESV-8).
-      className="bg-muted ring-input relative aspect-[8/5] w-full rounded-md ring-1 print:hidden"
+      className="bg-muted ring-input lg:bg-background lg:ring-border relative aspect-[8/5] w-full rounded-md ring-1 lg:bg-[radial-gradient(var(--border)_1px,transparent_1px)] lg:bg-[length:16px_16px] print:hidden"
     >
       {ordered.map((item) => {
         const taken = moving?.id === item.table.id;
@@ -104,6 +107,7 @@ export function RoomMap({
             at={at}
             cellPx={cellPx}
             showNames={showNames}
+            selected={item.table.id === selectedId}
             moving={taken ? moving : null}
             blocked={taken && move.blocked}
             tabIndex={item.table.id === tabbable ? 0 : -1}

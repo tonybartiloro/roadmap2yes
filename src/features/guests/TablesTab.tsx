@@ -1,16 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Plus, Table2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { SideColumn, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import type { Occupancy } from "@/domain/guests";
 import type { TableView } from "./data";
 import { TableCard } from "./TableCard";
+import { orderTables } from "./TableOrder";
 
 /**
  * The "Elenco" of the tables (AC14, AC16). With no table it is a calm empty state with "Crea
- * tavolo"; with tables, a grid of cards (the wedding-party table first, then by name), the same
- * button on top and, below, "Ti servono altri tavoli? Creali quando vuoi.". Read only: no button.
+ * tavolo"; with tables, the button, the over-capacity strip and a grid of cards, with the chosen
+ * table on the right from 1024 px. Read only: no button.
  */
 export function TablesTab({
   tables,
@@ -18,20 +21,24 @@ export function TablesTab({
   onCreate,
   onOpen,
   readOnly = false,
+  chosenId = null,
+  strip,
+  panel,
+  panelTitleId = "",
 }: {
   tables: readonly TableView[];
   occupancies: ReadonlyMap<string, Occupancy>;
   onCreate: () => void;
   onOpen: (table: TableView) => void;
   readOnly?: boolean;
+  chosenId?: string | null;
+  strip?: ReactNode;
+  /** The chosen table, for the right column. */
+  panel?: ReactNode;
+  panelTitleId?: string;
 }) {
-  const live = tables
-    .filter((t) => !t.deletedAt)
-    .toSorted(
-      (a, b) =>
-        Number(b.spouses === true) - Number(a.spouses === true) ||
-        a.name.localeCompare(b.name, "it"),
-    );
+  const wide = useWide();
+  const live = orderTables(tables);
 
   if (live.length === 0) {
     return (
@@ -53,27 +60,45 @@ export function TablesTab({
     <div className="flex flex-col gap-4" data-testid="tables-tab">
       {readOnly ? null : (
         <div>
-          <Button type="button" variant="outline" onClick={onCreate}>
+          <Button type="button" variant={wide ? "default" : "outline"} onClick={onCreate}>
             <Plus aria-hidden />
             Crea tavolo
           </Button>
         </div>
       )}
-      <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {live.map((table) => {
-          const occupancy = occupancies.get(table.id);
-          return (
-            <li key={table.id}>
-              {occupancy ? (
-                <TableCard table={table} occupancy={occupancy} onOpen={() => onOpen(table)} />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {readOnly ? null : (
-        <p className="text-muted-foreground">Ti servono altri tavoli? Creali quando vuoi.</p>
-      )}
+      {strip}
+      <div className="lg:flex lg:items-start lg:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] lg:gap-4">
+            {live.map((table) => {
+              const occupancy = occupancies.get(table.id);
+              return (
+                <li key={table.id}>
+                  {occupancy ? (
+                    <TableCard
+                      table={table}
+                      occupancy={occupancy}
+                      current={wide && table.id === chosenId}
+                      onOpen={() => onOpen(table)}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {readOnly ? null : (
+            <p className="text-muted-foreground">Ti servono altri tavoli? Creali quando vuoi.</p>
+          )}
+        </div>
+        {panel ? (
+          <SideColumn
+            labelledBy={panelTitleId}
+            className="bg-card shadow-card rounded-lg p-5 lg:w-80 lg:shrink-0 xl:w-[380px]"
+          >
+            {panel}
+          </SideColumn>
+        ) : null}
+      </div>
     </div>
   );
 }

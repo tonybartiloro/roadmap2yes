@@ -125,6 +125,7 @@ export function MapTable({
   at,
   cellPx,
   showNames,
+  selected = false,
   moving,
   blocked: wouldOverlap,
   tabIndex,
@@ -143,6 +144,8 @@ export function MapTable({
   at: Rect;
   cellPx: number;
   showNames: boolean;
+  /** The table of the right column. */
+  selected?: boolean;
   /** Set on the table that is taken. */
   moving: Moving | null;
   blocked: boolean;
@@ -203,6 +206,7 @@ export function MapTable({
         type="button"
         data-table-id={item.table.id}
         aria-label={accessibleName(item, roomy, { ...fit, count: showCount })}
+        aria-current={selected ? "true" : undefined}
         tabIndex={tabIndex}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
@@ -221,7 +225,13 @@ export function MapTable({
           className={cn(
             "bg-card text-card-foreground absolute inset-px border",
             shape === "round" ? "rounded-full" : "rounded-md",
-            taken || drag.dragging ? "border-primary border-[3px]" : "border-input",
+            taken || drag.dragging
+              ? "border-primary border-[3px]"
+              : selected
+                ? "border-primary border-[3px]"
+                : item.over > 0
+                  ? "border-destructive border-2"
+                  : "border-input",
             (clash || touches) && "border-dashed",
           )}
         />
