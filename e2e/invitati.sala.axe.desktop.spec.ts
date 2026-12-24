@@ -66,13 +66,16 @@ test("4 themes x light/dark: axe on the Sala, a table's panel and 'Cambia posto'
       await check(`${at} / Sala`);
 
       await mapTable(page, "Tavolo 1").click();
-      await expect(page.getByRole("dialog").getByRole("list", { name: "Posti" })).toBeVisible();
-      await check(`${at} / pannello`);
+      const panel = page.getByTestId("table-panel");
+      await expect(panel.getByRole("list", { name: "Posti" })).toBeVisible();
+      await check(`${at} / colonna`);
 
-      await page.getByRole("dialog").getByRole("button", { name: "Cambia posto Anna Prova" }).click();
-      await expect(page.getByRole("dialog").last().getByRole("heading", { name: "Cambia posto" })).toBeVisible();
+      await panel.getByRole("button", { name: "Azioni per Anna Prova" }).click();
+      await expect(page.getByRole("menuitem", { name: "Cambia posto Anna Prova" })).toBeVisible();
+      await check(`${at} / menu della persona`);
+      await page.getByRole("menuitem", { name: "Cambia posto Anna Prova" }).click();
+      await expect(page.getByRole("dialog").getByRole("heading", { name: "Cambia posto" })).toBeVisible();
       await check(`${at} / Cambia posto`);
-      await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
