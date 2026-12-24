@@ -65,7 +65,12 @@ export function useGuestEmails({
     if (!canEmail || !source || source.recipients.length === 0) return null;
     const plan = emailPlan(source.recipients, source.context);
     if (plan.expired) return null;
-    return { left: plan.jobs.length, started: emailsStarted(source.context.latest), onOpen: onSendAll };
+    return {
+      left: plan.jobs.length,
+      started: emailsStarted(source.context.latest),
+      others: plan.outdated.length + plan.chat.length,
+      onOpen: onSendAll,
+    };
   }, [canEmail, source, onSendAll]);
   /** The words of the emails are choices of the couple: there for who only reads, and whatever the ledger says. */
   const tab: TabEmail | undefined = invites?.email ? { service, toAll } : undefined;

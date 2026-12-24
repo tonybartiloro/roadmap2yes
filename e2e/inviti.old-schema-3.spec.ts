@@ -30,7 +30,7 @@ async function enter(page: Page, f: InvitedFamily) {
 
 /** Nothing of release 4 on this screen. */
 async function noEmails(page: Page) {
-  await expect(page.getByRole("button", { name: /^Manda per email|^Manda a tutti|^Riprendi/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Manda per email|^Manda a tutti|^Riprendi|^Manda gli inviti/ })).toHaveCount(0);
   await expect(page.getByText(/email agli invitati|per email/i)).toHaveCount(0);
 }
 
@@ -53,7 +53,9 @@ test("the list and the Inviti tab open with no error, the numbers are right, and
   await noEmails(page);
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
   await expect(page.getByTestId("invite-counts")).toHaveText("Mandati 0 · Da mandare 1");
-  await page.getByRole("button", { name: "Messaggi" }).click();
+  // chat alone: one button, no menu
+  await expect(page.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Modifica il messaggio" }).click();
   await expect(page.getByLabel("Messaggio in chat")).toBeVisible();
   await expect(page.getByLabel(/dell'email/)).toHaveCount(0);
   await noEmails(page);

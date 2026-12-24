@@ -385,7 +385,10 @@ test("with no save the date sent, the invitation leaves with the same steps and 
   const entry = page.getByTestId("std-entry");
   await expect(entry).toContainText("Facoltativo");
   // the only mention of the save the date is its own quiet entry point
-  await expect(page.getByText(/save the date/i).filter({ visible: true })).toHaveCount(1);
+  const mentions = page.getByText(/save the date/i).filter({ visible: true });
+  await expect(mentions).toHaveCount(await entry.getByText(/save the date/i).filter({ visible: true }).count());
+  await expect(entry.getByRole("heading", { level: 2, name: "Save the date" })).toBeVisible();
+  await expect(page.getByTestId("inv-std-changed")).toHaveCount(0);
   await expect(entry.getByRole("button", { name: "Prepara il save the date" })).toBeVisible();
   await expect(entry.getByRole("note")).toHaveCount(0);
   await expect(entry.getByRole("alert")).toHaveCount(0);
@@ -448,6 +451,11 @@ test("the date changes after a send: said in Riepilogo and in the sheet, the mes
   await page.reload();
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
   await expect(page.getByTestId("std-entry-changed")).toHaveText(`${CHANGED}. Mandatene uno nuovo.`);
+  // said in the Riepilogo too, with the way to the box
+  const notice = page.getByTestId("inv-std-changed");
+  await expect(notice).toContainText(`${CHANGED}. Mandatene uno nuovo.`);
+  await notice.getByRole("button", { name: "Vai al save the date" }).click();
+  await expect(page.locator("#inv-std")).toBeFocused();
   expect(await sends(f)).toHaveLength(1); // nothing left by itself
   sheet = await openFromInvites(page);
   await expect(sheet.getByTestId("std-changed")).toHaveText(`${CHANGED}. Mandatene uno nuovo.`);
@@ -464,6 +472,7 @@ test("the date changes after a send: said in Riepilogo and in the sheet, the mes
   await expect(sheet.getByTestId("std-changed")).toHaveCount(0);
   await close(page);
   await expect(page.getByTestId("std-entry-changed")).toHaveCount(0);
+  await expect(page.getByTestId("inv-std-changed")).toHaveCount(0);
 });
 
 test("the date changes with the sheet open: back in view, the card and the message are the new ones and the old video is gone (BR4)", async ({

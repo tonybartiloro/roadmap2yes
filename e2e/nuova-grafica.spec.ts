@@ -21,6 +21,8 @@ import {
   test,
   uniqueIp,
 } from "./support/fixtures";
+import { tapOwned } from "./support/hydration";
+import { noSidewaysScroll, seedInvited } from "./support/inviti";
 import {
   addGiftItem,
   addGuest,
@@ -740,6 +742,50 @@ test.describe("things that sit side by side line up", () => {
     }
   });
 
+  test("Inviti: the cards share their edges, the preview starts where 'Aspetto' does, the send buttons are centred", async ({
+    page,
+  }) => {
+    const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
+    await page.emulateMedia({ reducedMotion: "reduce" }); // the still card: the drawing is not looked at
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    for (const width of [1280, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/invitati");
+      await tapOwned(page.getByRole("tab", { name: "Inviti", exact: true }));
+      const tab = page.getByTestId("invites-tab");
+      const summary = await box(tab.locator('section[aria-labelledby="inv-summary"] > div').first());
+      const preview = await box(tab.locator("div.shadow-card").filter({ has: page.getByLabel("Per chi") }));
+      const cards = await Promise.all(
+        ["inv-look", "inv-words", "inv-messages", "inv-std-title"].map((id) =>
+          box(tab.locator(`section[aria-labelledby="${id}"]`)),
+        ),
+      );
+      const same = (a: number, b: number, what: string) =>
+        expect(Math.abs(a - b), `${what} at ${width} px`).toBeLessThanOrEqual(1);
+      const look = cards[0]!;
+      for (const card of cards) {
+        same(card.x, summary.x, "left edge of a card");
+        same(card.right, look.right, "right edge of a card");
+      }
+      if (width >= 1024) {
+        same(preview.y, look.y, "top of the preview column");
+        same(preview.right, summary.right, "right edge of the preview column");
+        expect(preview.x, `two columns at ${width} px`).toBeGreaterThan(look.right);
+      } else {
+        same(preview.x, summary.x, "left edge of the preview");
+        same(preview.right, summary.right, "right edge of the preview");
+        same(look.right, summary.right, "right edge of 'Aspetto'");
+        expect(preview.y + preview.height, `the preview comes first at ${width} px`).toBeLessThan(look.y);
+      }
+      const send = await box(tab.getByRole("button", { name: "Manda gli inviti" }));
+      if (width >= 768) same(send.middle, summary.middle, "'Manda gli inviti' in the middle of its card");
+      else same(send.x + send.width / 2, summary.x + summary.width / 2, "'Manda gli inviti' centred");
+      const trial = await box(tab.getByRole("button", { name: "Manda una prova" }));
+      same(trial.x + trial.width / 2, preview.x + preview.width / 2, "'Manda una prova' centred");
+      await noSidewaysScroll(page);
+    }
+  });
+
   test("Inviti: nothing of the page covers the invitation at full screen; names of colours stay in their box", async ({
     page,
   }) => {
@@ -748,10 +794,15 @@ test.describe("things that sit side by side line up", () => {
     for (const width of [390, 768, 1000, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/invitati");
-      await page.getByRole("tab", { name: "Inviti", exact: true }).click();
       const tab = page.getByTestId("invites-tab");
-      const spilling = await tab
-        .getByRole("radiogroup", { name: /^Colori di/ })
+      // a tap before React has the tab does nothing: repeated until it opens
+      await expect(async () => {
+        await page.getByRole("tab", { name: "Inviti", exact: true }).click();
+        await expect(tab).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
+      await expect(colours.getByRole("radio")).toHaveCount(4);
+      const spilling = await colours
         .locator("label")
         .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
       expect(spilling, `colours at ${width} px`).toBe(0);

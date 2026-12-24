@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Maximize2, RotateCcw, X } from "lucide-react";
+import { LoaderCircle, Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
+import { cn } from "@/lib/utils";
 import { inviteFonts } from "../fonts";
 import { InviteCard } from "../public/InviteCard";
 import { createInvitePlayer, motionChoice, type InvitePlayer } from "../public/player";
@@ -46,7 +47,10 @@ export function InvitePreview({
   label = "Anteprima dell'invito",
   factory = createInvitePlayer,
   readMotion = motionChoice,
+  look,
 }: {
+  /** "panel" = the column of the Inviti tab (FEAT-2026-030): heading for readers only. Absent = as in the sheets. */
+  look?: "panel";
   content: InviteContent;
   heading: string;
   /** Accessible name of the section. */
@@ -190,9 +194,13 @@ export function InvitePreview({
   }, [full]);
 
   const message = busy ? COPY.videoBusy : phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
+  const panel = look === "panel";
+  // In the panel nothing may move the buttons while the picture is getting ready: a tap would miss them. So "loading"
+  // is a sign on the picture (its words stay for screen readers), and what stays goes under the buttons.
+  const loading = panel && phase === "loading" && !busy;
   return (
-    <section aria-label={label} className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-base font-medium">{heading}</h3>
+    <section aria-label={label} className={cn("flex min-w-0 flex-col", panel ? "gap-3" : "gap-2")}>
+      <h3 className={panel ? "sr-only" : "text-base font-medium"}>{heading}</h3>
       {names ? <p className="text-muted-foreground text-sm">{names}</p> : null}
       <div
         ref={layer}
@@ -217,24 +225,47 @@ export function InvitePreview({
           </Button>
         ) : null}
         <div
-          className="relative mx-auto overflow-hidden rounded-lg border"
-          style={{ aspectRatio: "4 / 5", width: full ? "min(100%, calc(85dvh * 0.8))" : "min(100%, calc(60dvh * 0.8))" }}
+          className={cn(
+            "relative mx-auto overflow-hidden border",
+            panel && !full
+              ? "w-64 max-w-full rounded-[18px] lg:w-[min(100%,max(300px,calc((100dvh_-_390px)*0.8)))]"
+              : "rounded-lg",
+          )}
+          style={{
+            aspectRatio: "4 / 5",
+            ...(panel && !full ? {} : { width: full ? "min(100%, calc(85dvh * 0.8))" : "min(100%, calc(60dvh * 0.8))" }),
+          }}
           data-testid="invite-preview"
         >
           <Picture content={content} shown={phase === "ready"} host={host} />
+          {loading ? (
+            <span aria-hidden className="bg-card text-foreground shadow-card absolute right-3 bottom-3 z-10 grid size-9 place-items-center rounded-full">
+              <LoaderCircle className="size-5 motion-safe:animate-spin" />
+            </span>
+          ) : null}
         </div>
       </div>
-      <p id={status} role="status" className="text-muted-foreground min-h-5 text-sm">
+      <p
+        id={status}
+        role="status"
+        className={!panel ? "text-muted-foreground min-h-5 text-sm" : loading || !message ? "sr-only" : "text-muted-foreground order-last text-sm"}
+      >
         {message}
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11" aria-describedby={status} disabled={busy} onClick={review}>
+      <div
+        className={
+          panel
+            ? "grid grid-cols-1 gap-2 min-[22.5rem]:grid-cols-[2fr_3fr] md:grid-cols-2 lg:grid-cols-[2fr_3fr] min-[73.75rem]:grid-cols-2"
+            : "flex flex-wrap gap-2"
+        }
+      >
+        <Button type="button" variant="outline" className={cn("min-h-11", panel && "px-2")} aria-describedby={status} disabled={busy} onClick={review}>
           <RotateCcw aria-hidden className="size-4" /> Rivedi
         </Button>
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
+          className={cn("min-h-11", panel && "px-2")}
           ref={opener}
           onClick={() => setFull(true)}
         >

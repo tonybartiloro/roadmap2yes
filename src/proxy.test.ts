@@ -14,8 +14,10 @@ const rsvpGate = vi.fn();
 vi.mock("@/features/auth/guards", () => ({ evaluateGuards }));
 const rsvpLoadPage = vi.fn();
 vi.mock("@/features/rsvp/public-rpc", () => ({ rsvpGate, rsvpLoadPage }));
+vi.mock("server-only", () => ({}));
 
 const { proxy } = await import("./proxy");
+const { sealPageTicket } = await import("@/features/invites/test/ticket");
 
 function request(path: string): NextRequest {
   return new NextRequest(new URL(path, "http://localhost:3000"));
@@ -501,5 +503,64 @@ describe("proxy: RSVP gate on /rsvp/{token} (AC10)", () => {
       await proxy(withClock());
       expect(Math.abs(nowGiven().getTime() - Date.now())).toBeLessThan(5000);
     });
+  });
+});
+
+describe("proxy: test page of an invitation (FEAT-2026-030)", () => {
+  const SECRET = "test-secret-0123456789abcdef0123456789";
+  const seal = (themeId: string, at = new Date()) =>
+    sealPageTicket(
+      {
+        event: "wedding",
+        style: "ceralacca",
+        palette: 1,
+        people: [{ firstName: "Marta", category: "adult" }],
+        couple: ["Jolanda", "Tito"],
+        date: null,
+        time: null,
+        location: null,
+        phrase: null,
+        responsesUntil: null,
+        themeId,
+      },
+      at,
+      { RSVP_LINK_SECRET: SECRET },
+    )!;
+  const theme = "x-middleware-request-x-r2y-theme";
+
+  beforeEach(() => {
+    vi.stubEnv("RSVP_LINK_SECRET", SECRET);
+  });
+
+  it("takes the theme from the ticket, with no database, and the headers of the real page", async () => {
+    const response = await proxy(request(`/rsvp/prova/${seal("velluto")}`));
+    expect(response.status).toBe(200);
+    expect(response.headers.get(theme)).toBe("velluto");
+    expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(rsvpGate).not.toHaveBeenCalled();
+    expect(rsvpLoadPage).not.toHaveBeenCalled();
+  });
+
+  it("an altered ticket is the neutral 404 of a dead link", async () => {
+    const good = seal("velluto");
+    const altered = `${good.slice(0, 20)}${good[20] === "A" ? "B" : "A"}${good.slice(21)}`;
+    for (const path of [`/rsvp/prova/${altered}`, "/rsvp/prova/abc"]) {
+      const response = await proxy(request(path));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    }
+    expect(rsvpGate).not.toHaveBeenCalled();
+  });
+
+  it("an expired ticket goes through (the page says it), with no theme even if a client sends one", async () => {
+    const old = seal("velluto", new Date(Date.now() - 73 * 60 * 60 * 1000));
+    const forged = new NextRequest(new URL(`/rsvp/prova/${old}`, "http://localhost:3000"), {
+      headers: { "x-r2y-theme": "velluto" },
+    });
+    const response = await proxy(forged);
+    expect(response.status).toBe(200);
+    expect(response.headers.get(theme)).toBeNull();
   });
 });

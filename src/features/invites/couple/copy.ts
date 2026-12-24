@@ -3,10 +3,11 @@ import { TEXT_LIMITS, joinNames, type Placeholder, type TextField, type TextProb
 /** Words of the Inviti tab that are not in a component (design 2.1, 3.1, 3.2). */
 
 export const COPY = {
-  opensWhenSent: "Gli invitati vedono l'invito quando lo mandi.",
-  appliesNow: "Le modifiche valgono subito anche nella pagina degli inviti già mandati.",
-  trial: "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
-  readOnly: "Puoi vedere gli inviti, non cambiarli.",
+  opensWhenSent: "Gli invitati vedono l'invito quando lo mandate.",
+  appliesNow: "Le scelte si salvano da sole e valgono subito anche per chi ha già il link.",
+  readOnly: "Potete vedere gli inviti, non cambiarli.",
+  chatArrives: "Così arriva in chat: il video, il messaggio e il link.",
+  testHint: "Arriva solo a voi. Non conta come invio.",
   saved: "Salvato",
   undo: "Annulla",
   saveError: "Non sono riuscito a salvare. Riprova.",
@@ -17,7 +18,7 @@ export const COPY = {
   previewing: "Preparo l'anteprima…",
   videoBusy: "L'animazione torna quando il video è pronto.",
   stillOnly:
-    "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
+    "L'animazione non parte su questo dispositivo. Questa è la versione ferma, la stessa che vedranno gli invitati.",
 } as const;
 
 /** The four texts of the couple: the label of the field, and how a sentence calls it. */

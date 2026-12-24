@@ -72,7 +72,7 @@ const NOUN: Readonly<Record<Placeholder, string>> = {
 
 export function textTrouble(input: Omit<Extract<EmailBlocked, { why: "text" }>, "kind" | "why">): Trouble {
   const name = TEXT_NAMES[input.field].subject;
-  const where = `${input.field === "phrase" ? "Aspetto" : "Messaggi"}, nella scheda Inviti (${input.event === "wedding" ? "Matrimonio" : "Party"})`;
+  const where = `${input.field === "phrase" ? "Cosa c'è scritto" : "Messaggi"}, nella scheda Inviti (${input.event === "wedding" ? "Matrimonio" : "Party"})`;
   const subject = name.charAt(0).toUpperCase() + name.slice(1);
   return {
     text:

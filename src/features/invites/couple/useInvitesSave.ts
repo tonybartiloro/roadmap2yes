@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { InviteEvent, TextField, TextReason } from "@/domain/invites";
+import { TEXT_FIELDS, type InviteEvent, type TextField, type TextReason } from "@/domain/invites";
 import { reloadInvitesAction, saveSettingsAction, saveTextAction } from "../actions";
 import {
+  DEFAULT_SETTINGS,
+  NO_TEXTS,
   SAVE_ERROR,
   type EditableText,
   type InviteSettings,
@@ -14,6 +16,7 @@ import {
   type SettingsPatch,
 } from "../data";
 import { COPY, problemText } from "./copy";
+import type { DraftKey } from "./use-invites-draft";
 
 /** What the tab shows as "saved": the choices and the texts with the versions the database gave. */
 export type Saved = Readonly<{ settings: InviteSettings; texts: InviteTexts }>;
@@ -22,7 +25,56 @@ export type Conflict =
   | Readonly<{ kind: "settings"; patch: SettingsPatch; theirs: InvitesData }>
   | Readonly<{ kind: "text"; event: InviteEvent; field: EditableText; value: string | null; theirs: InvitesData }>;
 
-export type Failed = Readonly<{ message: string; retry: () => void }>;
+/** `target`: what was being saved, so the error can be shown in its card. */
+export type Failed = Readonly<{ message: string; retry: () => void; target: "look" | "time" | "first" | DraftKey }>;
+
+/** What the holder of the drafts is told. */
+export type SaveListeners = Readonly<{
+  /** The texts with an unsaved draft, against these saved ones. */
+  dirty: (texts: InviteTexts) => ReadonlySet<DraftKey>;
+  /** Data read again came in; `dirty` = the drafts that are still a change. Called during render. */
+  onReread: (dirty: ReadonlySet<DraftKey>) => void;
+  /** "Annulla" of a conflict on a text: its draft goes. */
+  onDiscard: (key: DraftKey) => void;
+  onUndoText: (event: InviteEvent, field: EditableText, previous: string | null) => void;
+  onTextSaved: (event: InviteEvent, field: EditableText, value: string | null) => void;
+}>;
+
+function targetOf(patch: SettingsPatch): Failed["target"] {
+  if ("ceremony_time" in patch || "party_time" in patch) return "time";
+  return "first_partner" in patch ? "first" : "look";
+}
+
+/**
+ * Data read again, on top of what was saved: nothing enters if it holds an older version. A text with a draft keeps
+ * the version the draft started from, so that a change of the partner still ends in the conflict dialog.
+ */
+function reread(current: Saved, data: InvitesData, dirty: ReadonlySet<DraftKey>): Saved {
+  let older = data.settings.version < current.settings.version;
+  const texts = { wedding: { ...data.texts.wedding }, party: { ...data.texts.party } };
+  for (const event of ["wedding", "party"] as const) {
+    for (const field of TEXT_FIELDS) {
+      if (data.texts[event][field].version < current.texts[event][field].version) older = true;
+      if (dirty.has(`${event}.${field}`)) texts[event][field] = current.texts[event][field];
+    }
+  }
+  return older ? current : { settings: data.settings, texts };
+}
+
+/**
+ * The partner's version of everything, the newest of the two, except the texts in `keep`: a draft the dialog did not
+ * ask about stays on the version it started from, so that its own save asks too.
+ */
+function takeTheirs(current: Saved, theirs: InvitesData, keep: ReadonlySet<DraftKey>): Saved {
+  const texts = { wedding: { ...current.texts.wedding }, party: { ...current.texts.party } };
+  for (const event of ["wedding", "party"] as const) {
+    for (const field of TEXT_FIELDS) {
+      const read = theirs.texts[event][field];
+      if (!keep.has(`${event}.${field}`) && read.version >= current.texts[event][field].version) texts[event][field] = read;
+    }
+  }
+  return { settings: theirs.settings.version >= current.settings.version ? theirs.settings : current.settings, texts };
+}
 
 /** The patch that puts back what `patch` changed. A time that was not set goes back to `null` (no line). */
 export function inversePatch(settings: InviteSettings, patch: SettingsPatch): SettingsPatch {
@@ -70,11 +122,17 @@ function describe(result: SaveFailure): string {
 /**
  * Saves of the Inviti tab: every one names the version it saw, saves go one after the other, the screen shows the
  * choice at once and goes back if the save fails. A newer version (the partner saved first) is never overwritten
- * without the conflict dialog. `onAdopt` gets the data the screen must show again (after "Annulla" of a conflict
- * and after an undo), so the drafts follow.
+ * without the conflict dialog. `data` is what the page read last (null = nothing yet): read again, it enters when
+ * nothing is being saved. `on` keeps the drafts in step.
  */
-export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<InvitesData, "texts">) => void) {
-  const [saved, setSavedState] = useState<Saved>({ settings: initial.settings, texts: initial.texts });
+export function useInvitesSave(data: InvitesData | null, on: SaveListeners) {
+  const [state, setState] = useState(() => ({
+    seen: data,
+    saved: (data
+      ? { settings: data.settings, texts: data.texts }
+      : { settings: DEFAULT_SETTINGS, texts: NO_TEXTS }) as Saved,
+  }));
+  const { saved } = state;
   const ref = useRef(saved);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -83,9 +141,19 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
   /** Changes of the choices that are saved one after the other: each one knows the ones that follow it. */
   const pending = useRef<{ patch: SettingsPatch }[]>([]);
 
+  // during render, so that no frame shows the old values beside the new page
+  if (data && data !== state.seen && busy === 0) {
+    const dirty = on.dirty(saved.texts);
+    setState({ seen: data, saved: reread(saved, data, dirty) });
+    on.onReread(dirty);
+  }
+  useLayoutEffect(() => {
+    ref.current = saved;
+  }, [saved]);
+
   function set(next: Saved) {
     ref.current = next;
-    setSavedState(next);
+    setState((current) => ({ ...current, saved: next }));
   }
 
   function enqueue(job: () => Promise<void>) {
@@ -94,10 +162,15 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
   }
 
   /** Takes back ONLY the failed change, then either the conflict dialog or the error line with "Riprova". */
-  async function fail(result: SaveFailure, rollback: () => void, conflictOf: (theirs: InvitesData) => Conflict, retry: () => void) {
+  async function fail(
+    result: SaveFailure,
+    rollback: () => void,
+    conflictOf: (theirs: InvitesData) => Conflict,
+    again: Pick<Failed, "retry" | "target">,
+  ) {
     rollback();
     if (result.code !== "changed_elsewhere") {
-      setFailed({ message: describe(result), retry });
+      setFailed({ message: describe(result), ...again });
       return;
     }
     let theirs: InvitesData | null = null;
@@ -107,7 +180,7 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
       theirs = null;
     }
     if (theirs) setConflict(conflictOf(theirs));
-    else setFailed({ message: SAVE_ERROR, retry });
+    else setFailed({ message: SAVE_ERROR, ...again });
   }
 
   function changeSettings(patch: SettingsPatch, undoable = true) {
@@ -127,7 +200,7 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
           result,
           () => set({ ...ref.current, settings: applyPatch(ref.current.settings, back) }),
           (theirs) => ({ kind: "settings", patch, theirs }),
-          () => changeSettings(patch),
+          { retry: () => changeSettings(patch), target: targetOf(patch) },
         );
         return;
       }
@@ -150,9 +223,10 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
       const result = await safely(() => saveTextAction({ event, field, version, value }));
       if (!result.ok) {
         // a text is shown as typed and is not "saved" until it is: nothing to take back
-        await fail(result, () => {}, (theirs) => ({ kind: "text", event, field, value, theirs }), () =>
-          changeText(event, field, value),
-        );
+        await fail(result, () => {}, (theirs) => ({ kind: "text", event, field, value, theirs }), {
+          retry: () => changeText(event, field, value),
+          target: `${event}.${field}`,
+        });
         return;
       }
       const done = result as { value: string | null; version: number };
@@ -161,6 +235,7 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
         ...ref.current,
         texts: { ...texts, [event]: { ...texts[event], [field]: { value: done.value, version: done.version } } },
       });
+      on.onTextSaved(event, field, done.value);
       toast(COPY.saved, {
         ...(undoable
           ? {
@@ -168,10 +243,7 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
                 label: COPY.undo,
                 onClick: () => {
                   const previous = before.texts[event][field].value;
-                  const now = ref.current.texts;
-                  onAdopt({
-                    texts: { ...now, [event]: { ...now[event], [field]: { value: previous, version: now[event][field].version } } },
-                  });
+                  on.onUndoText(event, field, previous);
                   changeText(event, field, previous, false);
                 },
               },
@@ -181,14 +253,20 @@ export function useInvitesSave(initial: InvitesData, onAdopt: (data: Pick<Invite
     });
   }
 
-  /** "Salva comunque": the same change on top of what the partner saved. "Annulla": theirs replaces the screen. */
+  /**
+   * "Salva comunque": the same change on top of what the partner saved. "Annulla": theirs replaces what was asked
+   * about. Either way the other drafts stay as they are.
+   */
   function resolve(force: boolean) {
     const current = conflict;
     setConflict(null);
     if (!current) return;
-    set({ settings: current.theirs.settings, texts: current.theirs.texts });
+    const asked: DraftKey | null = current.kind === "text" ? `${current.event}.${current.field}` : null;
+    const keep = new Set(on.dirty(ref.current.texts));
+    if (asked) keep.delete(asked);
+    set(takeTheirs(ref.current, current.theirs, keep));
     if (!force) {
-      onAdopt(current.theirs);
+      if (asked) on.onDiscard(asked);
       return;
     }
     if (current.kind === "settings") changeSettings(current.patch, false);

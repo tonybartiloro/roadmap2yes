@@ -1,37 +1,47 @@
 "use client";
 
 import { useId } from "react";
-import Link from "next/link";
+import { RadioGroup as RadioPrimitive } from "radix-ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
 import { COPY } from "./copy";
-import { Choice } from "./StylePicker";
-import type { InviteCounts, Missing } from "./summary";
 import type { FirstPartner } from "../data";
+import type { Failed } from "./useInvitesSave";
 
-/** Riepilogo: the numbers, what is missing with the way to fix it, and the lines of the design. No switch (AC1). */
-export function SummaryBlock({ counts, missing, canWrite }: { counts: InviteCounts | null; missing: readonly Missing[]; canWrite: boolean }) {
+/** The shapes of the Inviti tab (FEAT-2026-030): one card, one card title, one field label, one segmented control. */
+export const CARD = "bg-card shadow-card flex min-w-0 flex-col gap-5 rounded-xl p-4 md:p-6";
+export const CARD_TITLE = "text-[23px] leading-7 font-semibold";
+export const FIELD_LABEL = "text-sm leading-5 font-semibold";
+export const SEGMENTS = "bg-muted grid grid-cols-2 gap-1 rounded-[16px] p-1";
+/** 36 px tall inside a 44 px box: the hit area reaches the edges of the box. */
+export const SEGMENT = cn(
+  "text-muted-foreground relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[12px]",
+  "px-2 py-1 text-center text-sm leading-5 font-semibold break-words after:absolute after:inset-x-0 after:-inset-y-1",
+  "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=checked]:bg-card data-[state=checked]:text-foreground",
+  "disabled:cursor-not-allowed disabled:opacity-60",
+);
+
+/** A save that failed, in the card that was touched (AC10). */
+export function SaveError({ failed, onClear }: { failed: Failed | null; onClear: () => void }) {
+  if (!failed) return null;
   return (
-    <div className="flex flex-col gap-3">
-      {counts ? (
-        <p className="text-lg font-medium" data-testid="invite-counts">
-          Mandati {counts.sent} · Da mandare {counts.toSend}
-          {counts.resend > 0 ? ` · Da rimandare ${counts.resend}` : ""}
-        </p>
-      ) : null}
-      {missing.map((item) => (
-        <div key={item.key} className="border-border flex flex-col items-start gap-1 rounded-md border p-3" data-testid={`missing-${item.key}`}>
-          <p>{item.text}</p>
-          <Link href={item.href} className="text-primary inline-flex min-h-11 items-center underline underline-offset-4">
-            {item.link}
-          </Link>
-        </div>
-      ))}
-      <p>{COPY.opensWhenSent}</p>
-      {canWrite ? <p className="text-muted-foreground">{COPY.trial}</p> : <p className="text-muted-foreground">{COPY.readOnly}</p>}
-    </div>
+    <Alert variant="destructive" role="alert">
+      <AlertDescription className="flex flex-col items-start gap-2">
+        <span>{failed.message}</span>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onClear();
+            failed.retry();
+          }}
+        >
+          {COPY.retry}
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -53,13 +63,15 @@ export function TimeField({
   const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor={id} className={FIELD_LABEL}>
+        {label}
+      </label>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <Input
           key={value ?? ""}
           id={id}
           type="time"
-          className="h-11 w-40"
+          className="w-36 px-3.5"
           defaultValue={value ?? ""}
           disabled={disabled}
           onBlur={(event) => {
@@ -69,7 +81,7 @@ export function TimeField({
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
         {value && !disabled ? (
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => onCommit(null)}>
+          <Button type="button" variant="ghost" className="px-0 hover:bg-transparent hover:underline" onClick={() => onCommit(null)}>
             Togli l&apos;ora
           </Button>
         ) : null}
@@ -92,24 +104,24 @@ export function FirstPartnerField({
 }) {
   const label = useId();
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <p id={label} className="text-base font-medium">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <p id={label} className={FIELD_LABEL}>
         Chi viene per primo
       </p>
-      <RadioGroup
+      <RadioPrimitive.Root
         aria-labelledby={label}
         value={String(first)}
         onValueChange={(next) => (next === "1" || next === "2") && onChange(next === "1" ? 1 : 2)}
-        className="grid-cols-1 sm:grid-cols-2"
+        className={SEGMENTS}
         disabled={disabled}
       >
-        <Choice value="1" checked={first === 1} disabled={disabled}>
-          <span className="font-medium break-words">{`${names[0]} e ${names[1]}`}</span>
-        </Choice>
-        <Choice value="2" checked={first === 2} disabled={disabled}>
-          <span className="font-medium break-words">{`${names[1]} e ${names[0]}`}</span>
-        </Choice>
-      </RadioGroup>
+        <RadioPrimitive.Item value="1" className={SEGMENT}>
+          {`${names[0]} e ${names[1]}`}
+        </RadioPrimitive.Item>
+        <RadioPrimitive.Item value="2" className={SEGMENT}>
+          {`${names[1]} e ${names[0]}`}
+        </RadioPrimitive.Item>
+      </RadioPrimitive.Root>
     </div>
   );
 }

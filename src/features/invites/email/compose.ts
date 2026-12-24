@@ -141,14 +141,8 @@ export async function composeEmail(
     subject: texts.data.find((t) => t.field === "subject")?.value,
     email: texts.data.find((t) => t.field === "email")?.value,
   };
-  const couple = content.couple.length;
-  const filled = { phrase: "", subject: "", email: "" };
-  for (const field of ["phrase", "subject", "email"] as const) {
-    const text = resolveText(event, field, custom[field], content.values, couple);
-    // BR5: the page falls back to the default text, an email does not leave
-    if (!text.ok) return blocked({ kind: "stop", why: "text", event, field, missing: text.missing, invalid: null });
-    filled[field] = text.text;
-  }
+  const made = emailOfCard({ content, custom, responsesUntil: settings.data?.responses_until, url: url.data.url, now });
+  if (!made.ok) return blocked(made.answer);
   return {
     ok: true,
     email: {
@@ -156,20 +150,52 @@ export async function composeEmail(
       content,
       words: { subject: custom.subject, email: custom.email, responsesUntil: settings.data?.responses_until },
       to: guest.data.email?.trim() || null,
-      templates: {
-        subject: custom.subject || defaultText(event, "subject", couple),
-        message: custom.email || defaultText(event, "email", couple),
-        phrase: custom.phrase || defaultText(event, "phrase", couple),
-      },
-      render: (updated) =>
-        renderGuestInvite({
-          content,
-          subject: filled.subject,
-          body: filled.email,
-          deadline: deadlineLine(settings.data?.responses_until, todayInRome(now)),
-          url: url.data.url,
-          updated,
-        }),
+      templates: made.templates,
+      render: made.render,
     },
+  };
+}
+
+/**
+ * The pure part, shared with "Manda una prova" (FEAT-2026-030): from the card and the couple's texts to the email.
+ * `subjectPrefix` is the "[Prova] " of a test.
+ */
+export function emailOfCard(input: {
+  content: InviteContent;
+  /** Empty = the default text. */
+  custom: Readonly<{ phrase?: string | null | undefined; subject?: string | null | undefined; email?: string | null | undefined }>;
+  responsesUntil: string | null | undefined;
+  url: string;
+  now: Date;
+  subjectPrefix?: string;
+}):
+  | { ok: true; templates: ComposedEmail["templates"]; render: ComposedEmail["render"] }
+  | { ok: false; answer: Extract<EmailBlocked, { why: "text" }> } {
+  const { content, custom } = input;
+  const { event } = content;
+  const couple = content.couple.length;
+  const filled = { phrase: "", subject: "", email: "" };
+  for (const field of ["phrase", "subject", "email"] as const) {
+    const text = resolveText(event, field, custom[field], content.values, couple);
+    // BR5: the page falls back to the default text, an email does not leave
+    if (!text.ok) return { ok: false, answer: { kind: "stop", why: "text", event, field, missing: text.missing, invalid: null } };
+    filled[field] = text.text;
+  }
+  return {
+    ok: true,
+    templates: {
+      subject: custom.subject || defaultText(event, "subject", couple),
+      message: custom.email || defaultText(event, "email", couple),
+      phrase: custom.phrase || defaultText(event, "phrase", couple),
+    },
+    render: (updated) =>
+      renderGuestInvite({
+        content,
+        subject: (input.subjectPrefix ?? "") + filled.subject,
+        body: filled.email,
+        deadline: deadlineLine(input.responsesUntil, todayInRome(input.now)),
+        url: input.url,
+        updated,
+      }),
   };
 }

@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
   SAMPLE_FAMILY,
   SAMPLE_COUPLE,
-  TEXT_FIELDS,
   buildInviteContent,
   cleanInviteText,
   coupleNames,
@@ -25,58 +21,68 @@ import {
   type PaletteNumber,
   type StyleId,
 } from "@/domain/invites";
-import { NativeSelect } from "@/features/decisions/form-bits";
 import type { GuestView } from "@/features/guests/data";
 import type { Recipient } from "@/features/rsvp/view";
-import type { EditableText, InviteTexts, InvitesData } from "../data";
-import { SaveTheDateBlock, type SaveTheDateEntry } from "../save-the-date/SaveTheDateBlock";
-import { FirstPartnerField, SummaryBlock, TimeField } from "./Blocks";
+import type { EditableText, InvitesData } from "../data";
+import {
+  changedSentence,
+  SAVE_THE_DATE_ID,
+  SaveTheDateBlock,
+  useSaveTheDateEntry,
+  type SaveTheDateEntry,
+} from "../save-the-date/SaveTheDateBlock";
+import type { TestScreen } from "../test/contract";
 import { TabConflict } from "./ConflictBlock";
-import { COPY, emailMissingText, missingText, problemText, TEXT_NAMES } from "./copy";
-import { EmailServiceNote, type EmailService } from "./EmailOffer";
-import { InvitePreview } from "./InvitePreview";
-import { PhraseField } from "./PhraseField";
-import { EventSwitch, StylePicker } from "./StylePicker";
-import { missingItems, previewOptions, type InviteCounts } from "./summary";
-import { useInvitesSave } from "./useInvitesSave";
+import { COPY, emailMissingText, missingText, problemText } from "./copy";
+import type { EmailService } from "./EmailOffer";
+import { EventTitles } from "./EventTitles";
+import { InvitesSkeleton } from "./InvitesSkeleton";
+import { LookCard } from "./LookCard";
+import { MessagesCard } from "./MessagesCard";
+import { PreviewColumn, SAMPLE } from "./PreviewColumn";
+import { sendChoices } from "./SendMenu";
+import { SummaryCard } from "./SummaryCard";
+import { missingItems, previewOptions, type InviteCounts, type PreviewOption } from "./summary";
+import { shownText, toSave, type InvitesDraft, type TextFieldState } from "./use-invites-draft";
+import { WordsCard } from "./WordsCard";
 
-const SAMPLE = "sample";
+/** The sheet of the test (video, email) comes only when it is opened. */
+const TestInviteSheet = lazy(() => import("./TestInviteSheet").then((m) => ({ default: m.TestInviteSheet })));
 
-/** What goes in the text field of one text: the saved text, or the default one when nothing is saved. */
-const shown = (saved: InviteTexts, event: InviteEvent, field: EditableText, coupleCount: number): string =>
-  saved[event][field].value ?? defaultText(event, field, coupleCount);
-
-type Drafts = Record<`${InviteEvent}.${EditableText}`, string>;
-
-function draftsOf(texts: InviteTexts, coupleCount: number): Drafts {
-  const out = {} as Drafts;
-  for (const event of ["wedding", "party"] as const) {
-    for (const field of TEXT_FIELDS) out[`${event}.${field}`] = shown(texts, event, field, coupleCount);
-  }
-  return out;
-}
-
-/** The text to save for a draft: null (= the default) when empty or equal to it; `undefined` when it cannot be saved. */
-function toSave(event: InviteEvent, field: EditableText, draft: string, coupleCount: number): string | null | undefined {
-  const cleaned = cleanInviteText(field, draft);
-  if (!cleaned.ok) return undefined;
-  return cleaned.value === null || cleaned.value === defaultText(event, field, coupleCount) ? null : cleaned.value;
-}
-
-/** "Manda a tutti" of the summary: the state of the service, and who is left. */
+/** The emails in "Manda gli inviti": the state of the service, and who is left. */
 export type TabEmail = Readonly<{
   /** Null = this person cannot send, or the ledger could not be read: the words are there, the commands are not. */
   service: EmailService | null;
   /** Null = nothing can leave now, and the lines above say why (no date, no couple, links over, nobody in the list). */
-  toAll: Readonly<{ left: number; started: boolean; onOpen: () => void }> | null;
+  toAll: Readonly<{
+    left: number;
+    started: boolean;
+    /** Who has an invitation already and can be included if the couple asks. */
+    others: number;
+    onOpen: () => void;
+  }> | null;
 }>;
 
+/** "Invia i link" of Persone: null = not for this person. */
+export type TabQueue = Readonly<{ onOpen: () => void }> | "expired" | null;
+
+/** Who the preview shows instead of the chosen recipient, who does not get the invitation of this event. */
+function notHereText(event: InviteEvent, chosen: PreviewOption, shown: PreviewOption | null): string {
+  const many = chosen.people.length > 1;
+  const names = shown ? shown.label : "nomi di esempio";
+  return event === "wedding"
+    ? `${chosen.label} ${many ? "vengono" : "viene"} solo al party. Per il matrimonio vedete ${names}.`
+    : `${chosen.label} non ${many ? "ricevono" : "riceve"} l'invito al party. Per il party vedete ${names}.`;
+}
+
 /**
- * The Inviti tab (design 2.1): Riepilogo, Aspetto, Messaggi. Every choice is saved at once; the two texts have their
- * own "Salva". The choices of the other partner are never overwritten without the conflict dialog.
+ * The Inviti tab (FEAT-2026-030): Riepilogo, Matrimonio | Party, then Aspetto, Cosa c'è scritto, Messaggi and the save
+ * the date, with the preview beside them. Every choice is saved at once; each text has its own "Salva". The choices of
+ * the other partner are never overwritten without the conflict dialog. Its state is `draft`, held above the tab.
  */
 export function InvitesTab({
   data,
+  draft,
   partnerA,
   partnerB,
   recipients,
@@ -84,6 +90,7 @@ export function InvitesTab({
   counts,
   onShowResend,
   email,
+  queue,
   canWrite,
   saveTheDate,
 }: {
@@ -93,7 +100,10 @@ export function InvitesTab({
   email?: TabEmail | undefined;
   /** Leads to the recipients "Da rimandare" in Persone; absent when nobody can say who they are. */
   onShowResend?: () => void;
+  /** The invitations in chat, one at a time. */
+  queue: TabQueue;
   data: InvitesData;
+  draft: InvitesDraft;
   partnerA: string | null;
   partnerB: string | null;
   recipients: readonly Recipient[];
@@ -102,39 +112,35 @@ export function InvitesTab({
   canWrite: boolean;
 }) {
   const couple = coupleNames(partnerA, partnerB, 1);
-  const [event, setEvent] = useState<InviteEvent>("wedding");
-  const [drafts, setDrafts] = useState<Drafts>(() => draftsOf(data.texts, couple.length));
-  const [remembered, setRemembered] = useState<Partial<Record<StyleId, PaletteNumber>>>(() => ({
-    [data.settings.weddingStyle as StyleId]: data.settings.weddingPalette as PaletteNumber,
-    [data.settings.partyStyle as StyleId]: data.settings.partyPalette as PaletteNumber,
-  }));
-  const [chosen, setChosen] = useState<string>("");
-  const [messagesOpen, setMessagesOpen] = useState(false);
-  const { saved, failed, clearFailed, conflict, saving, changeSettings, changeText, resolve } = useInvitesSave(data, (adopted) =>
-    setDrafts(draftsOf(adopted.texts, couple.length)),
-  );
+  const { event, chosen, dirty } = draft;
+  const { saved, conflict, saving, changeText, resolve } = draft.save;
   const { settings } = saved;
   const readOnly = !canWrite;
-  // "Da rimandare" compares the hours: once a new one is saved the page counts again, here and in Persone
-  const router = useRouter();
-  const newTimes =
-    !saving && (settings.ceremonyTime !== data.settings.ceremonyTime || settings.partyTime !== data.settings.partyTime);
-  useEffect(() => {
-    if (newTimes) router.refresh();
-  }, [newTimes, settings.ceremonyTime, settings.partyTime, router]);
 
-  const style = (event === "wedding" ? settings.weddingStyle : settings.partyStyle) as StyleId;
-  const palette = (event === "wedding" ? settings.weddingPalette : settings.partyPalette) as PaletteNumber;
-  const time = event === "wedding" ? settings.ceremonyTime : settings.partyTime;
+  const lookOf = (at: InviteEvent) => ({
+    style: (at === "wedding" ? settings.weddingStyle : settings.partyStyle) as StyleId,
+    palette: (at === "wedding" ? settings.weddingPalette : settings.partyPalette) as PaletteNumber,
+    time: at === "wedding" ? settings.ceremonyTime : settings.partyTime,
+  });
+  const { style, palette, time } = lookOf(event);
 
   const options = useMemo(() => previewOptions(recipients, guests, event), [recipients, guests, event]);
   const picked = chosen === SAMPLE ? null : (options.find((o) => o.id === chosen) ?? options[0] ?? null);
   const people = picked?.people ?? SAMPLE_FAMILY;
   const hasCouple = couple.length > 0;
+  // the choice stays: back on the other event it is shown again
+  const elsewhere =
+    chosen && chosen !== SAMPLE && !options.some((o) => o.id === chosen)
+      ? previewOptions(recipients, guests, event === "wedding" ? "party" : "wedding").find((o) => o.id === chosen)
+      : undefined;
 
-  const phraseDraft = drafts[`${event}.phrase`];
-  const chatDraft = drafts[`${event}.chat`];
-  const phraseSave = toSave(event, "phrase", phraseDraft, couple.length);
+  const textOf = (field: EditableText, at: InviteEvent = event) => shownText(draft, at, field, couple.length);
+  /** What the screen says for a text: the draft when it could be saved, else the saved one; null = the default. */
+  function customOf(field: EditableText): string | null {
+    const next = toSave(event, field, textOf(field), couple.length);
+    return next === undefined ? saved.texts[event][field].value : next;
+  }
+  const phrase = customOf("phrase");
   const input: InviteInput = {
     event,
     people,
@@ -146,19 +152,28 @@ export function InvitesTab({
     place: data.place,
     style,
     palette,
-    texts: { phrase: phraseSave ?? saved.texts[event].phrase.value },
+    texts: { phrase },
   };
   const content: InviteContent = useMemo(
     () => buildInviteContent(input)!,
     // the input is rebuilt every render from these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [event, people, partnerA, partnerB, hasCouple, settings, data.date, data.place, time, style, palette, phraseSave, saved.texts],
+    [event, people, partnerA, partnerB, hasCouple, settings, data.date, data.place, time, style, palette, phrase],
+  );
+  const cardOf = useCallback(
+    (nextStyle: StyleId, nextPalette: PaletteNumber) =>
+      buildInviteContent({ ...input, style: nextStyle, palette: nextPalette }),
+    // `content` changes exactly when the input does
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [content],
   );
   const values = textValues(input);
+  const finished = (field: "chat" | "subject" | "email") =>
+    renderTemplate(customOf(field) ?? defaultText(event, field, couple.length), values).text;
 
   /** Problem or missing data of a text, with the same words as the design. */
-  function check(field: EditableText, draft: string): { error?: string; warning?: string } {
-    const cleaned = cleanInviteText(field, draft);
+  function check(field: EditableText, text: string): { error?: string; warning?: string } {
+    const cleaned = cleanInviteText(field, text);
     if (!cleaned.ok) return { error: problemText(cleaned, field) };
     const { missing } = renderTemplate(cleaned.value ?? defaultText(event, field, couple.length), values);
     if (field === "subject" || field === "email") {
@@ -169,230 +184,148 @@ export function InvitesTab({
     return first ? { warning: missingText(first) } : {};
   }
 
-  function saveDraft(field: EditableText) {
-    const value = toSave(event, field, drafts[`${event}.${field}`], couple.length);
-    if (value !== undefined) changeText(event, field, value);
+  function fieldOf(field: EditableText): TextFieldState & { resettable: boolean } {
+    const text = textOf(field);
+    return {
+      value: text,
+      onChange: (next) => draft.setDraft(`${event}.${field}`, next),
+      ...check(field, text),
+      readOnly,
+      dirty: dirty.has(`${event}.${field}`),
+      resettable: text !== defaultText(event, field, couple.length),
+      saving,
+      onSave: () => {
+        const value = toSave(event, field, text, couple.length);
+        if (value !== undefined) changeText(event, field, value);
+      },
+      onReset: () => {
+        draft.setDraft(`${event}.${field}`, defaultText(event, field, couple.length));
+        changeText(event, field, null);
+      },
+    };
   }
 
-  function resetDraft(field: EditableText) {
-    setDrafts((d) => ({ ...d, [`${event}.${field}`]: defaultText(event, field, couple.length) }));
-    changeText(event, field, null);
+  const unsavedEvents = new Set([...dirty].map((key) => key.split(".")[0] as InviteEvent));
+
+  // the summary: who has an address among the people of the invitations, and the save the date that changed
+  const invited = new Set(recipients.flatMap((r) => r.memberIds));
+  const withAddress = guests.filter((g) => invited.has(g.id) && g.email?.trim()).length;
+  const std = useSaveTheDateEntry(saveTheDate);
+  function showSaveTheDate() {
+    const box = document.getElementById(SAVE_THE_DATE_ID);
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView?.({ block: "center" });
   }
 
-  function pick(next: StyleId, nextPalette: PaletteNumber) {
-    setRemembered((r) => ({ ...r, [next]: nextPalette }));
-    changeSettings(
-      event === "wedding"
-        ? { wedding_style: next, wedding_palette: nextPalette }
-        : { party_style: next, party_palette: nextPalette },
-    );
+  // "Manda una prova": what is on screen, drafts included (FEAT-2026-030)
+  const [testing, setTesting] = useState(false);
+  const testButton = useRef<HTMLButtonElement>(null);
+  const optionsOf = (at: InviteEvent) => previewOptions(recipients, guests, at);
+  function screenOf(at: InviteEvent, optionId: string): TestScreen {
+    const text = (field: EditableText) => {
+      const shown = textOf(field, at);
+      // a text that cannot be saved goes as typed: the server refuses it and says why
+      const next = toSave(at, field, shown, couple.length);
+      return next === undefined ? shown : next;
+    };
+    return {
+      event: at,
+      ...lookOf(at),
+      first: settings.firstPartner,
+      texts: { phrase: text("phrase"), chat: text("chat"), subject: text("subject"), email: text("email") },
+      guestIds: optionsOf(at).find((o) => o.id === optionId)?.guestIds ?? null,
+    };
   }
 
-  const unsavedChat = toSave(event, "chat", chatDraft, couple.length) !== saved.texts[event].chat.value;
-  const unsavedPhrase = phraseSave === undefined || phraseSave !== saved.texts[event].phrase.value;
-  const eventWord = event === "wedding" ? "matrimonio" : "party";
   const heading = `Anteprima per ${picked ? picked.label : joinNames(inviteNames(SAMPLE_FAMILY))}`;
 
   return (
-    <div className="flex flex-col gap-8" data-testid="invites-tab">
-      <section aria-labelledby="inv-summary" className="flex flex-col gap-3">
-        <h2 id="inv-summary" className="text-xl font-semibold">
-          Riepilogo
-        </h2>
-        <SummaryBlock counts={counts} missing={missingItems({ couple, date: data.date, place: data.place })} canWrite={canWrite} />
-        {counts && counts.resend > 0 && onShowResend ? (
-          <Button type="button" variant="outline" className="min-h-11 self-start" onClick={onShowResend}>
-            {`Vedi chi è da rimandare (${counts.resend})`}
-          </Button>
-        ) : null}
-        {canWrite && email?.service ? (
-          <>
-            <EmailServiceNote service={email.service} />
-            {email.service === "on" && email.toAll ? (
-              <Button type="button" className="min-h-11 self-start" onClick={email.toAll.onOpen}>
-                {email.toAll.started && email.toAll.left > 0
-                  ? `Riprendi (${email.toAll.left === 1 ? "1 rimasto" : `${email.toAll.left} rimasti`})`
-                  : "Manda a tutti"}
-              </Button>
-            ) : null}
-          </>
-        ) : null}
-        {saveTheDate ? <SaveTheDateBlock {...saveTheDate} canWrite={canWrite} /> : null}
-      </section>
+    <div className="flex flex-col gap-4" data-testid="invites-tab">
+      <SummaryCard
+        counts={counts}
+        missing={missingItems({ couple, date: data.date, place: data.place })}
+        onShowResend={onShowResend}
+        choices={sendChoices({ canWrite, counts, email, queue, withAddress })}
+        changed={std?.changed.map((line) => changedSentence(line, canWrite)) ?? []}
+        onShowSaveTheDate={showSaveTheDate}
+        service={canWrite ? (email?.service ?? null) : null}
+        linksExpired={queue === "expired"}
+      />
 
-      <section aria-labelledby="inv-look" className="flex flex-col gap-4">
-        <h2 id="inv-look" className="text-xl font-semibold">
-          Aspetto
-        </h2>
-        <p>{COPY.appliesNow}</p>
-        {/* narrow: choice, then its effect; wide: choices on the left, the preview stays in view on the right */}
-        <div className="grid gap-6 md:grid-cols-2 md:items-start">
-          <div className="md:col-start-1">
-            <EventSwitch event={event} onChange={setEvent} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3 md:sticky md:top-4 md:col-start-2 md:row-span-5 md:row-start-1">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor="inv-for">Per chi</Label>
-              <NativeSelect id="inv-for" value={picked ? picked.id : SAMPLE} onChange={(e) => setChosen(e.target.value)}>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-                <option value={SAMPLE}>{COPY.sample}</option>
-              </NativeSelect>
-            </div>
-            {picked && !hasCouple ? (
-              <p className="text-sm" data-testid="sample-couple">
-                Mancano i vostri nomi: qui vedi nomi di esempio.{" "}
-                <Link href="/altro/profili" className="text-primary underline underline-offset-4">
-                  Vai a Opzioni
-                </Link>
-              </p>
-            ) : null}
-            <InvitePreview content={content} heading={heading} {...(picked ? {} : { names: COPY.sample })} />
-          </div>
-          <div className="min-w-0 md:col-start-1">
-            <StylePicker event={event} style={style} palette={palette} remembered={remembered} onChange={pick} disabled={readOnly} />
-          </div>
-          <div className="min-w-0 md:col-start-1">
-            <PhraseField
-              field="phrase"
-              label="Frase dell'invito"
-              value={phraseDraft}
-              onChange={(next) => setDrafts((d) => ({ ...d, [`${event}.phrase`]: next }))}
-              {...check("phrase", phraseDraft)}
-              hint="{vi} diventa da solo «ti» o «vi»."
-              readOnly={readOnly}
-              dirty={unsavedPhrase}
-              saving={saving}
-              saveLabel="Salva la frase"
-              onSave={() => saveDraft("phrase")}
-              onReset={() => resetDraft("phrase")}
-            />
-          </div>
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 md:col-start-1">
-            <TimeField
-              label="Ora della cerimonia (facoltativa)"
-              value={settings.ceremonyTime}
-              disabled={readOnly}
-              onCommit={(next) => changeSettings({ ceremony_time: next })}
-            />
-            <TimeField
-              label="Ora del party (facoltativa)"
-              value={settings.partyTime}
-              disabled={readOnly}
-              onCommit={(next) => changeSettings({ party_time: next })}
-            />
-          </div>
-          {couple.length === 2 ? (
-            <div className="min-w-0 md:col-start-1">
-              <FirstPartnerField
-                first={settings.firstPartner}
-                names={[partnerA ?? "", partnerB ?? ""]}
-                disabled={readOnly}
-                onChange={(next) => changeSettings({ first_partner: next })}
-              />
-            </div>
-          ) : null}
-        </div>
-      </section>
+      <EventTitles
+        event={event}
+        onChange={draft.setEvent}
+        unsaved={unsavedEvents}
+        note={readOnly ? COPY.readOnly : COPY.appliesNow}
+      />
 
-      <section aria-labelledby="inv-messages" className="flex flex-col gap-3">
-        <h2 id="inv-messages" className="text-xl font-semibold">
-          <button
-            type="button"
-            aria-expanded={messagesOpen}
-            aria-controls="inv-messages-panel"
-            onClick={() => setMessagesOpen((open) => !open)}
-            className="focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none"
-          >
-            Messaggi
-            <ChevronDown aria-hidden className={`size-5 shrink-0 transition-transform ${messagesOpen ? "rotate-180" : ""}`} />
-          </button>
-        </h2>
-        <div id="inv-messages-panel" hidden={!messagesOpen} className={email ? "flex flex-col gap-6" : "flex flex-col gap-3"}>
-          <p className="text-muted-foreground">
-            {email
-              ? `Le parole per il ${eventWord}: in chat arrivano insieme al link, per email sopra il pulsante.`
-              : `Il messaggio in chat per il ${eventWord}: arriva insieme al link.`}
-          </p>
-          <PhraseField
-            field="chat"
-            label="Messaggio in chat"
-            value={chatDraft}
-            multiline
-            onChange={(next) => setDrafts((d) => ({ ...d, [`${event}.chat`]: next }))}
-            {...check("chat", chatDraft)}
+      {/* below 1024 px the preview comes first; above, it stays in view on the right */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start min-[73.75rem]:grid-cols-[minmax(0,1fr)_384px]">
+        <PreviewColumn
+          options={options}
+          picked={picked}
+          onPick={draft.setChosen}
+          hasCouple={hasCouple}
+          content={content}
+          heading={heading}
+          notHere={elsewhere ? notHereText(event, elsewhere, picked) : null}
+          onTest={canWrite ? () => setTesting(true) : null}
+          testRef={testButton}
+          testing={testing}
+          className="lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1"
+        />
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <LookCard draft={draft} readOnly={readOnly} cardOf={cardOf} />
+          <WordsCard
+            draft={draft}
+            phrase={fieldOf("phrase")}
+            names={couple.length === 2 ? [partnerA ?? "", partnerB ?? ""] : null}
             readOnly={readOnly}
-            dirty={unsavedChat}
-            saving={saving}
-            saveLabel="Salva il messaggio"
-            onSave={() => saveDraft("chat")}
-            onReset={() => resetDraft("chat")}
           />
-          {email
-            ? (["subject", "email"] as const).map((field) => {
-                const draft = drafts[`${event}.${field}`];
-                return (
-                  <PhraseField
-                    key={field}
-                    field={field}
-                    label={TEXT_NAMES[field].label}
-                    value={draft}
-                    multiline={field === "email"}
-                    onChange={(next) => setDrafts((d) => ({ ...d, [`${event}.${field}`]: next }))}
-                    {...check(field, draft)}
-                    {...(field === "email" ? { hint: "Il pulsante per aprire l'invito lo aggiunge l'app." } : {})}
-                    readOnly={readOnly}
-                    dirty={toSave(event, field, draft, couple.length) !== saved.texts[event][field].value}
-                    saving={saving}
-                    saveLabel={field === "email" ? "Salva il testo dell'email" : "Salva l'oggetto"}
-                    onSave={() => saveDraft(field)}
-                    onReset={() => resetDraft(field)}
-                  />
-                );
-              })
-            : null}
+          <MessagesCard
+            draft={draft}
+            content={content}
+            finished={{ chat: finished("chat"), subject: finished("subject"), email: finished("email") }}
+            withEmail={Boolean(email)}
+            readOnly={readOnly}
+            fieldOf={fieldOf}
+          />
+          {std ? <SaveTheDateBlock state={std} canWrite={canWrite} /> : null}
         </div>
-      </section>
+      </div>
 
-      {failed ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription className="flex flex-col items-start gap-2">
-            <span>{failed.message}</span>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => {
-                const retry = failed.retry;
-                clearFailed();
-                retry();
-              }}
-            >
-              {COPY.retry}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
       {conflict ? <TabConflict conflict={conflict} saving={saving} resolve={resolve} /> : null}
+      {testing ? (
+        <Suspense fallback={null}>
+          <TestInviteSheet
+            start={{ event, optionId: picked?.id ?? SAMPLE }}
+            optionsOf={optionsOf}
+            screenOf={screenOf}
+            unsaved={(at) => unsavedEvents.has(at)}
+            service={email?.service ?? null}
+            last={draft.sentTest}
+            onSent={draft.setSentTest}
+            onOpenChange={(open) => {
+              if (open) return;
+              setTesting(false);
+              // the sheet goes away with its own focus: back to the button that opened it
+              setTimeout(() => testButton.current?.focus(), 0);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
 
-/** Reading the choices failed (or is going on again): the three blocks as a skeleton, or the error with "Riprova". */
+/** Reading the choices failed (or is going on again): the page as a skeleton, or the error with "Riprova". */
 export function InvitesTabError() {
   const router = useRouter();
   const [pending, retry] = useTransition();
   return (
     <div className="flex flex-col gap-4" data-testid="invites-tab-error" aria-busy={pending || undefined}>
       {pending ? (
-        <div className="flex flex-col gap-4" data-testid="invites-skeleton">
-          {["Riepilogo", "Aspetto", "Messaggi"].map((name) => (
-            <div key={name} className="bg-muted h-24 animate-pulse rounded-md" aria-hidden />
-          ))}
-        </div>
+        <InvitesSkeleton />
       ) : (
         <Alert variant="destructive" role="alert">
           <AlertDescription className="flex flex-col items-start gap-2">

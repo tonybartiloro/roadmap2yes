@@ -1,0 +1,49 @@
+/*
+ * The band "È una prova" (FEAT-2026-030): always on screen, over the animated invitation too, and never on top of
+ * anything. Its height is fixed (two lines of small text, enough at 320 px) so that the page and the invitation
+ * layer can make room for it without JavaScript.
+ */
+.page {
+  --band: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: var(--band);
+}
+.band {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 70; /* the invitation layer is at 60 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--band);
+  padding: env(safe-area-inset-top) 16px 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* What gets the focus or is scrolled to stays below the band. */
+.page :global(*) {
+  scroll-margin-top: var(--band);
+}
+.page :global(a[href="#contenuto"]:focus) {
+  top: calc(var(--band) + 8px);
+}
+
+/* The invitation starts under the band ("Salta" with it). */
+.page :global([data-invite-layer]) {
+  top: var(--band);
+  height: calc(100vh - var(--band)); /* where `dvh` is unknown */
+  height: calc(100dvh - var(--band));
+}
+/* Where the drawing is sized on the screen's height (`invite.module.css`), take the band off. */
+@media (min-aspect-ratio: 70/100) {
+  .page :global([data-part="canvas"]) {
+    height: calc(100vh - var(--foot) - 20px - var(--band));
+    height: calc(100dvh - var(--foot) - 20px - var(--band));
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .page :global([data-part="canvas"]) {
+    height: calc(100vh - 24px - var(--band));
+    height: calc(100dvh - 24px - var(--band));
+  }
+}

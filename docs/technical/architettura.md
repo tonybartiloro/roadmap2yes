@@ -264,6 +264,15 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 - **Sezione nascosta**: "Storico delle modifiche" non viene mostrato (`stripChangelog`).
 - **Test che bloccano la CI**: vedi [Sviluppo locale e test](sviluppo-locale-e-test.md#documenti-della-guida).
 
+## Pagina Inviti e Manda una prova (FEAT-2026-030, ADR-0015)
+
+- **Stato sopra la linguetta.** `useInvitesDraft` (`src/features/invites/couple/use-invites-draft.ts`) vive in `GuestsScreen`, non in `InvitesTab`: evento, canale, "Per chi", colori ricordati, bozze e salvataggi. Le bozze sono solo le differenze con il testo salvato o predefinito. Cambiare linguetta (Persone, Tavoli) smonta `InvitesTab` ma non perde le bozze. `useInvitesSave` riprende i dati riletti dal server solo se nulla è in salvataggio e nessuna versione è più vecchia. `useUnsavedWarning` (`src/lib/hooks/use-unsaved-warning.ts`) mette l'avviso `beforeunload` finché ci sono bozze.
+- **Pagina a pezzi.** `InvitesTab` è diviso in `SummaryCard`, `LookCard`, `WordsCard`, `MessagesCard`, `PreviewColumn`, `InvitesSkeleton`, con `SendMenu` (Manda gli inviti), `EventTitles`, `FinishedMessage`. `StylePicker`, `PhraseField` e `InvitePreview` servono anche al save the date: le modifiche sono prop facoltative, senza le quali l'aspetto resta quello di prima.
+- **Foglio della prova.** `TestInviteSheet.tsx` e `use-test-invite.ts` lavorano nel browser. Il server compone da ciò che è sullo schermo: `prepareTestAction` (`src/features/invites/test/actions.ts`) → `prepare.ts`, che legge con il client dell'utente e controlla `guests/write`, senza scrivere né contare nulla. Il browser disegna video e GIF dalla risposta; il codice del foglio e del video si carica solo quando il foglio si apre.
+- **Animazione.** Una sola viva: `VideoBusy` ferma l'anteprima mentre il foglio della prova o l'invio delle email è aperto.
+- **Pagina di prova.** `src/app/(public)/rsvp/prova/[ticket]/page.tsx` disegna la vista dell'invitato (`GuestPageView`, `src/features/rsvp/public/`), la stessa della pagina vera. I dati vengono dal biglietto (`test/page-data.ts`); la risposta finta (`test/answer-action.ts`) non importa Supabase né `public-rpc`.
+- **Email di prova.** `POST /api/inviti/prova` e il contatore condiviso: vedi [Email e job](email-e-job.md). Il biglietto e il link: vedi [Sicurezza](sicurezza.md).
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -289,3 +298,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota |
 | 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` (nodemailer, TLS 465): senza chiave di idempotenza, un invio dall'esito incerto non si ripete |
 | 2026-12-24 | FEAT-2026-029 | Nuova sezione "Nuova grafica" (uscita 1): quattro temi e traduzione dei nomi tolti (ADR-0014), caratteri locali, `PageHeader`, `--bar-space`, rose della Home; menu sotto e sopra 1024 px |
+| 2026-12-24 | FEAT-2026-030 | Sezione "Pagina Inviti e Manda una prova": stato sopra la linguetta, `InvitesTab` diviso in pezzi, foglio della prova, pagina di prova senza database, email di prova |

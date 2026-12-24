@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, NO_TEXTS } from "@/features/invites/data";
@@ -11,7 +11,12 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }), To
 vi.mock("./actions", () => ({}));
 vi.mock("./seats-actions", () => ({}));
 vi.mock("@/features/rsvp/actions", () => ({}));
-vi.mock("@/features/invites/actions", () => ({}));
+const actions = vi.hoisted(() => ({ saveText: vi.fn(), saveSettings: vi.fn(), reload: vi.fn() }));
+vi.mock("@/features/invites/actions", () => ({
+  saveTextAction: actions.saveText,
+  saveSettingsAction: actions.saveSettings,
+  reloadInvitesAction: actions.reload,
+}));
 vi.mock("@/features/invites/fonts", () => ({ inviteFonts: { garamond: "serif", italiana: "serif" }, inviteFontClassName: "" }));
 vi.mock("@/features/invites/public/player", () => ({
   motionChoice: () => "reduced",
@@ -36,6 +41,25 @@ describe("Inviti next to Persone and Tavoli", () => {
     expect(await screen.findByRole("heading", { name: "Riepilogo" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Aspetto" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Messaggi" })).toBeTruthy();
+  });
+
+  it("after a save, Persone and back shows the saved text, and the next save names the new version", async () => {
+    actions.saveText.mockImplementation(async ({ value, version }: { value: string; version: number }) => ({
+      ok: true,
+      value,
+      version: version + 1,
+    }));
+    render(<GuestsScreen snapshot={snapshot} partners={{ a: "Jolanda", b: "Tito" }} canWrite invites={invites} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+    const phrase = async () => (await screen.findByLabelText("Frase dell'invito")) as HTMLTextAreaElement;
+    fireEvent.change(await phrase(), { target: { value: "Vi aspettiamo a Fiesole" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salva la frase" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Persone" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+    expect((await phrase()).value).toBe("Vi aspettiamo a Fiesole");
+    fireEvent.change(await phrase(), { target: { value: "Vi aspettiamo tutti" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salva la frase" }));
+    expect(actions.saveText.mock.calls.map(([call]) => call.version)).toEqual([0, 1]);
   });
 
   it("without the invitation tables there is no tab", () => {

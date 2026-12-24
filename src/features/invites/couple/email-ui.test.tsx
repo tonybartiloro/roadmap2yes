@@ -382,6 +382,12 @@ describe("Manda a tutti (AC13, AC15)", () => {
   const mails = (...ids: string[]) =>
     ledger(ids.map((id) => emailCopy({ id, firstName: nameOf(id), address: `${id}@example.test` })));
 
+  it("before the first send ever it proposes the test, not a made-up guest", async () => {
+    server.board.mockResolvedValue(board(mails()));
+    dialog();
+    expect(await screen.findByText("Prima del primo invio a tutti, usate Manda una prova.")).toBeTruthy();
+  });
+
   it("how many, who, who is out and why, then the outcome in plain numbers", async () => {
     server.board.mockResolvedValue(board(mails("marta")));
     dialog();
@@ -490,7 +496,7 @@ describe("Manda a tutti (AC13, AC15)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("tocca Interrompi prima di uscire");
     answer(OK);
     await screen.findByTestId("run-summary");
-    expect(asks()).toBe(false);
+    await waitFor(() => expect(asks()).toBe(false)); // the guard goes away just after the summary is drawn
   });
 
   it("a refused way out says why, and Riprova shows that it is reading", async () => {

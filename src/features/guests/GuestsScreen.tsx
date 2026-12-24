@@ -88,6 +88,9 @@ import { inviteRows, markText, recipientKey, type SentBook } from "@/features/in
 import { inviteCounts } from "@/features/invites/couple/summary";
 import { EmailOffer, type EmailService } from "@/features/invites/couple/EmailOffer";
 import { hadLink, recipientEmails } from "@/features/invites/couple/email-plan";
+import { InvitesSkeleton } from "@/features/invites/couple/InvitesSkeleton";
+import { useInvitesDraft } from "@/features/invites/couple/use-invites-draft";
+import { coupleNames } from "@/domain/invites";
 import { VideoBusy } from "@/features/invites/couple/video-busy";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
@@ -198,13 +201,7 @@ export interface RsvpProps {
  * The Inviti tab is its own chunk (fonts, preview): the list and the room never download it. While it comes,
  * the three blocks show as a skeleton (design 2.1, "Caricamento").
  */
-const TabSkeleton = () => (
-  <div className="flex flex-col gap-4" aria-busy="true" data-testid="invites-skeleton">
-    {[0, 1, 2].map((n) => (
-      <div key={n} className="bg-muted h-24 animate-pulse rounded-md" aria-hidden />
-    ))}
-  </div>
-);
+const TabSkeleton = () => <InvitesSkeleton busy />;
 const InvitesTab = dynamic(
   () => import("@/features/invites/couple/InvitesTab").then((m) => m.InvitesTab),
   {
@@ -343,6 +340,11 @@ export function GuestsScreen({
     [invites],
   );
   const sentBook = invites && invites.state !== "error" ? invites.sent : undefined;
+  // held here, above the tab: drafts and "Per chi" survive Persone and Tavoli (AC7)
+  const invitesDraft = useInvitesDraft(
+    invites && invites.state !== "error" ? invites.state : null,
+    coupleNames(invites?.partnerA ?? null, invites?.partnerB ?? null, 1).length,
+  );
   // AC12, AC16: the one mark of each recipient, from the last sends and the data of now.
   const marks = useMemo(
     () =>
@@ -956,6 +958,8 @@ export function GuestsScreen({
 
   return (
     <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen">
+      {/* from 1024 px title and sections share one row: the header and the tabs give their children to this box */}
+      <div className="lg:not-print:flex-row lg:not-print:flex-wrap lg:not-print:items-center flex flex-col gap-4 [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
       <PageHeader
         title="Invitati"
         help={
@@ -970,11 +974,11 @@ export function GuestsScreen({
             <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
           ) : null
         }
-        className="mb-0 md:mb-0 print:hidden"
+        className="lg:not-print:contents mb-0 md:mb-0 print:hidden"
       />
 
-      <Tabs value={shownTab} onValueChange={changeTab}>
-        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit print:hidden">
+      <Tabs value={shownTab} onValueChange={changeTab} className="lg:not-print:contents">
+        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit lg:order-2 lg:h-12 lg:p-0.5 print:hidden">
           <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
             Persone
           </TabsTrigger>
@@ -987,7 +991,7 @@ export function GuestsScreen({
             </TabsTrigger>
           ) : null}
         </TabsList>
-        <TabsContent value="people" className="flex flex-col gap-4">
+        <TabsContent value="people" className="flex flex-col gap-4 lg:order-4 lg:w-full">
           {isEmptyList(live) ? (
             <EmptyState
               icon={<UsersRound className="size-8" />}
@@ -1141,7 +1145,7 @@ export function GuestsScreen({
             </>
           )}
         </TabsContent>
-        <TabsContent value="tables">
+        <TabsContent value="tables" className="lg:order-4 lg:w-full">
           <div className="flex flex-col gap-4">
             <VistaSwitch vista={vista} onChange={changeVista} />
             {vista === "sala" ? (
@@ -1169,14 +1173,27 @@ export function GuestsScreen({
           </div>
         </TabsContent>
         {invites ? (
-          <TabsContent value="invites">
-            {invites.state === "error" ? (
+          <TabsContent value="invites" className="mt-1 md:mt-2 lg:order-4 lg:mt-0 lg:w-full">
+            {invites.state === "error" || !invitesDraft ? (
               <InvitesTabError />
             ) : (
               // the animations of the emails need the phone for themselves: the preview behind stays still
               <VideoBusy value={sheet?.kind === "emailAll"}>
                 <InvitesTab
                   data={invites.state}
+                  draft={invitesDraft}
+                  queue={
+                    !rsvp?.canWrite || !createAll
+                      ? null
+                      : queueExpired
+                        ? "expired"
+                        : {
+                            onOpen: () => {
+                              changeTab("people");
+                              setSheet({ kind: "queue" });
+                            },
+                          }
+                  }
                   partnerA={invites.partnerA}
                   partnerB={invites.partnerB}
                   recipients={model?.recipients ?? []}
@@ -1201,6 +1218,7 @@ export function GuestsScreen({
           </TabsContent>
         ) : null}
       </Tabs>
+      </div>
 
       {shownTab !== "invites" && isEmptyList(live) && deletedCount > 0 ? (
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "deleted" })}>

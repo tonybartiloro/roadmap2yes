@@ -50,7 +50,7 @@ vi.mock("../files/runner", () => ({
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 
-import { SaveTheDateBlock } from "./SaveTheDateBlock";
+import { SaveTheDateBlock, useSaveTheDateEntry, type SaveTheDateEntry } from "./SaveTheDateBlock";
 import type { People } from "./SaveTheDateSheet";
 
 const card = (extra: Partial<SentSaveTheDate> = {}): SentSaveTheDate => ({
@@ -84,11 +84,16 @@ const person = (name: string, group: string | null = null) => ({ id: name, name,
 const PEOPLE: People = { wedding: [person("Anna Prova", "Famiglia Prova"), person("Luca Prova")], party: [person("Marta")] };
 
 const shared = vi.fn();
-const view = (props: { data?: SaveTheDateData; canWrite?: boolean; people?: People } = {}) => {
+/** The box with its data, as the Inviti tab holds them. */
+function Block({ canWrite, ...entry }: SaveTheDateEntry & { canWrite: boolean }) {
+  const state = useSaveTheDateEntry(entry)!;
+  return <SaveTheDateBlock state={state} canWrite={canWrite} />;
+}
+const view =(props: { data?: SaveTheDateData; canWrite?: boolean; people?: People } = {}) => {
   const given = props.data ?? data();
   actions.load.mockResolvedValue(given);
   return render(
-    <SaveTheDateBlock data={given} people={props.people ?? PEOPLE} canWrite={props.canWrite ?? true} openOnMount />,
+    <Block data={given} people={props.people ?? PEOPLE} canWrite={props.canWrite ?? true} openOnMount />,
   );
 };
 const settle = () => act(async () => {});
@@ -411,7 +416,7 @@ describe("a send that could not be recorded (REV-3)", () => {
     await press("Manda solo il messaggio");
     await settle();
     out.unmount(); // the tab goes away; the phone keeps the send
-    render(<SaveTheDateBlock data={data()} people={PEOPLE} canWrite />);
+    render(<Block data={data()} people={PEOPLE} canWrite />);
     expect(screen.getByRole("alert").textContent).toContain("Non segnato.");
     await press("Prepara il save the date");
     await screen.findByTestId("save-the-date");
@@ -430,7 +435,7 @@ describe("a send that could not be recorded (REV-3)", () => {
     expect(stored).toContain(id);
     expect(stored).not.toContain("Anna");
     out.unmount();
-    render(<SaveTheDateBlock data={data({ cards: [card({ id })] })} people={PEOPLE} canWrite />);
+    render(<Block data={data({ cards: [card({ id })] })} people={PEOPLE} canWrite />);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
@@ -552,7 +557,7 @@ describe("the step (AC11)", () => {
 describe("loading", () => {
   it("a failed first read: the error, and Riprova", async () => {
     actions.load.mockResolvedValue(null);
-    render(<SaveTheDateBlock data="error" people={PEOPLE} canWrite openOnMount />);
+    render(<Block data="error" people={PEOPLE} canWrite openOnMount />);
     await screen.findByText(/Non sono riuscito a caricare il save the date/);
     actions.load.mockResolvedValue(data());
     await press("Riprova");
@@ -560,7 +565,7 @@ describe("loading", () => {
   });
 
   it("closed: the quiet entry point, Facoltativo, and nothing else", async () => {
-    render(<SaveTheDateBlock data={data()} people={PEOPLE} canWrite />);
+    render(<Block data={data()} people={PEOPLE} canWrite />);
     expect(screen.getByTestId("std-entry").textContent).toContain("Facoltativo");
     expect(screen.queryByRole("note")).toBeNull();
     expect(screen.queryByTestId("save-the-date")).toBeNull();

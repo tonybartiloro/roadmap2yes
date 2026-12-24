@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeInviteGif, withBlock } from "../../../../tests/support/invite-gif";
 import { MAX_EMAIL_BODY_BYTES, MAX_EMAIL_GIF_BYTES } from "./answer";
 import { isInviteGif } from "./gif-check";
-import { isSameOrigin, readEmailRequest } from "./request";
+import { isSameOrigin, readEmailRequest, readLimited } from "./request";
 
 const GIF = makeInviteGif();
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -62,6 +62,15 @@ function form(fields: Record<string, string> = {}, gif: Blob | null = new Blob([
 }
 const read = (body: BodyInit, headers: Record<string, string> = {}) =>
   readEmailRequest(new Request("http://localhost/x", { method: "POST", body, headers, duplex: "half" } as RequestInit));
+
+describe("readLimited", () => {
+  const post = (body: string) => new Request("http://localhost/x", { method: "POST", body });
+
+  it("the limit of the caller: at the limit it is read, one byte over is not", async () => {
+    expect(await readLimited(post("12345"), 5)).toEqual(new TextEncoder().encode("12345"));
+    expect(await readLimited(post("123456"), 5)).toBeNull();
+  });
+});
 
 describe("readEmailRequest", () => {
   it("the fields and the bytes, whatever the file is called", async () => {

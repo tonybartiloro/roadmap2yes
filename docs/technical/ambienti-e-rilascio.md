@@ -630,7 +630,7 @@ Due migrazioni additive: `20261223100000_rsvp_splits.sql` (M1) e `20261223200000
 - [ ] **Prima del merge**: CI verde con `e2e-full`, compresi `check:invite` e `check:fonts` dopo la build e il passo `old-schema` (codice nuovo su database di prima di M1). Round di sicurezza 2 senza punti bloccanti aperti. Si aspetta una decisione dello sviluppatore sul Gate C.
 - [ ] **Migrazioni e deploy partono insieme**: per qualche minuto il codice può essere avanti rispetto allo schema. È voluto e provato: sullo schema vecchio la scheda Inviti, "Scegli tu" e l'invito non compaiono, "Condiviso" va senza segno e la pagina dell'invitato è quella di sempre. Si segue `migrate` fino al verde.
 - [ ] **Subito dopo**, in sola lettura: aprire un link di **gruppo** e uno **personale già mandati**, e controllare che mostrino la pagina di sempre, con le stesse persone e gli stessi regali. Accesso regolare, nessun errore nei log di runtime.
-- [ ] **Prima di mandare inviti a invitati veri**: l'invitato finto della Guida ([Inviti](../functional/inviti.md)), con la propria email e il proprio telefono: anteprima, invio con Copia link, apertura da WhatsApp e da Safari, "Apri", "Salta", risposta; poi **Elimina definitivamente**.
+- [ ] **Prima di mandare inviti a invitati veri**: la prova della Guida ([Manda una prova](../functional/inviti.md#manda-una-prova)), con la propria email e il proprio telefono: anteprima, invio con Copia link, apertura da WhatsApp e da Safari, "Apri", "Salta", risposta. Da FEAT-2026-030 non serve più un invitato finto da eliminare.
 - [ ] **Rollback** (mai SQL in produzione): Instant Rollback di Vercel. Il codice precedente gira sullo schema nuovo: tutti i link aprono la pagina di sempre e i gruppi in "Scegli tu" si vedono "ognuno per sé" (link, risposte e regali funzionano), senza poterli gestire. Lo schema si corregge in avanti.
 - Il freno non è un interruttore: ogni errore del livello dell'invito riporta alla pagina di prima (carta ferma o risposte), poi resta il rollback.
 
@@ -651,7 +651,7 @@ Una migrazione **additiva**, `20261225100000_invite_emails.sql` (M4): cinque col
 - [ ] **Prima del merge**: CI verde con `e2e-full`, revisioni `security-4.md` e `code-4.md` chiuse, OK dello sviluppatore al Gate C.
 - [ ] **Migrazione e deploy partono insieme.** Il codice precedente continua a funzionare sullo schema nuovo: le risposte senza email sono identiche. Il codice nuovo sullo schema vecchio non mostra i comandi delle email. Si segue `migrate` fino al verde.
 - [ ] **Subito dopo**, in sola lettura: Invitati e la scheda Inviti si aprono, segni e archivio sono quelli di prima, un link già mandato apre la stessa pagina, nessun errore nei log.
-- [ ] **Prima di "Manda a tutti"**: lo sviluppatore fa le prove dell'uscita 4 di `.adf/features/FEAT-2026-026/manual-checks.md` con un invitato finto che ha il suo indirizzo, poi lo elimina definitivamente. Si rifanno se cambia il servizio.
+- [ ] **Prima di "Manda a tutti per email"**: lo sviluppatore fa la prova per email di [Manda una prova](../functional/inviti.md#manda-una-prova), con il proprio indirizzo, e controlla l'arrivo e il pulsante. Si rifà se cambia il servizio.
 - [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel all'uscita 3. Le email partite non si ritirano e i loro link continuano ad aprire l'invito. **Con il codice vecchio non si vedono**: le email in "Inviti mandati", "Non partita" e "Non sappiamo se è partita", "Manda per email", "Manda a tutti", oggetto e testo dell'email. "Da rimandare" guarda solo la chat; chi ha un'email inviata risulta "Condiviso il". I dati restano e riappaiono con il codice nuovo; "Elimina definitivamente" toglie ancora nomi e indirizzi. Lo schema si corregge in avanti.
 - **Freno senza rollback**: **Spegni le email** ferma anche i promemoria e il recupero del codice.
 
@@ -676,6 +676,15 @@ Una PR, con l'etichetta `e2e-full`. Nessuna migrazione, nessun interruttore: il 
 4. Un account con un tema tolto vede il tema più vicino e l'avviso in Aspetto; il valore nel database non cambia (vedi [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)).
 
 **Rollback.** Instant Rollback di Vercel, poi revert della PR. Non ci sono dati da ripristinare: chi aveva un tema lo ritrova, e una scelta fatta nel frattempo esiste anche nella versione precedente. Le email già mandate restano leggibili, perché i loghi non cambiano nome.
+
+## Rilascio di FEAT-2026-030 (pagina Inviti e Manda una prova)
+
+Nessuna migrazione, nessuna variabile nuova, nessun interruttore, nessuna dipendenza nuova: il link di prova usa `RSVP_LINK_SECRET`, già impostato (ADR-0015). Un solo rilascio, con l'etichetta `e2e-full`: il merge va in produzione, e si fa solo dopo il sì esplicito dello sviluppatore per quella PR.
+
+- [ ] **Prima del merge**: CI verde con `e2e-full`, controlli visivi e axe di `design.md` §8, OK dello sviluppatore al Gate C.
+- [ ] **Subito dopo**, senza scrivere dati: aprire Inviti da computer e telefono, le due linguette Matrimonio e Party, "A tutto schermo". Questi controlli non mandano nulla.
+- [ ] **Prima prova vera**: la fa lo sviluppatore, verso di sé, in chat e per email. Il contatore delle prove per email è condiviso con Servizio email (5 in 10 minuti, 20 in 24 ore).
+- [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel alla versione precedente. I link di prova smettono di aprirsi; nessun dato da sistemare, perché la prova non scrive nulla. Il contatore resta com'è.
 
 ## Rollback
 
@@ -732,8 +741,7 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-11-28 | FEAT-2026-005 | Checklist di rilascio R-07 PR2 (controlli 34-41): migrazione, approvazione di `migrate`, rollback con stato degradato (P13) (T19) |
 | 2026-11-29 | FEAT-2026-006 | Checklist di rilascio R-08 (controlli 42-51); corretto "con approvazione" di `migrate` (l'environment `production` non ha reviewer) (T13) |
 | 2026-12-20 | FEAT-2026-018 | Sezione Rilascio R-18: eccezione una tantum alla regola additiva (P1), conteggi prima del merge, controlli e rollback; regola sulle migrazioni e rimandi all'esportazione aggiornati |
-| 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi |
-| 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
+| 2026-12-20 | FEAT-2026-019 | Sezione Rilascio FEAT-2026-019: seconda eccezione una tantum alla regola additiva (colonne `import_batch_id` e `last_export_at`, con indici), conteggi prima del merge, controlli e rollback solo verso R-18 o successivi || 2026-12-21 | FEAT-2026-020 | Checklist Auth: via il template di recupero, SMTP sempre spento, durata del link 3600 s; "Attivare Resend" senza il passo SMTP e con la prova end-to-end del recupero; log `[recovery]` e `[email-texts]`; rollback con Resend acceso; regola per le migrazioni di proprietario su `email_texts`; sezione Rilascio R-16 con controlli in sola lettura |
 | 2026-12-22 | FEAT-2026-022 | Controllo settimanale solo sulla produzione; staging in pausa; permessi di lettura della chiave segreta |
 | 2026-12-22 | FEAT-2026-024 | CI senza test doppi; l'etichetta `e2e-full` si può mettere anche alla creazione della PR |
 | 2026-12-22 | FEAT-2026-025 | "Attivare Gmail (senza dominio)": tre variabili, prova, codici di errore |
@@ -743,3 +751,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |
 | 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback) |
 | 2026-12-24 | FEAT-2026-029 | Rilascio della nuova grafica, uscita 1: nessuna migrazione, nessun interruttore; controlli in sola lettura dopo il merge; rollback di Vercel; punto 14 della Guida aggiornato al menu nuovo |
+| 2026-12-24 | FEAT-2026-030 | Controlli 633 e 654 con "Manda una prova" al posto dell'invitato finto; sezione Rilascio di FEAT-2026-030: nessuna migrazione, controlli senza scrivere dati, prima prova della coppia, rollback |

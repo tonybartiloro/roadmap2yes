@@ -450,7 +450,7 @@ test("a private address in the couple's phrase stops every send, in the sheet, i
   if (saved.error) throw new Error(saved.error.message);
   await enter(page, f);
   const words =
-    "Nella frase dell'invito c'è un link: toglilo nella scheda Inviti, sotto Aspetto, poi manda l'invito.";
+    "Nella frase dell'invito c'è un link: toglilo nella scheda Inviti, sotto Cosa c'è scritto, poi manda l'invito.";
   const sheet = await openInviteSheet(page, GROUP);
   await expect(sheet.getByRole("alert").filter({ hasText: words })).toBeVisible();
   await expect(alone(sheet)).toBeDisabled();
@@ -830,7 +830,7 @@ test("the date changes after the video: Da rimandare with the reason in the list
   await expect(page.getByTestId("invite-counts")).toHaveText(
     "Mandati 0 · Da mandare 0 · Da rimandare 1",
   );
-  await page.getByRole("button", { name: "Vedi chi è da rimandare (1)" }).click();
+  await page.getByRole("button", { name: "1 da rimandare, vedi chi sono" }).click();
   await expect(row(page)).toContainText("Aveva la data 12 giugno 2028");
   // nothing left by itself, and the guest reads the new date already
   expect(await archiveOf(f)).toHaveLength(1);
