@@ -152,6 +152,13 @@ describe("StackedBar", () => {
     const { container } = render(<StackedBar segments={[segments[1]]} />);
     expect(container.querySelectorAll('[data-segment="rest"]')).toHaveLength(1);
   });
+
+  it("gives the place of the legend to `legend`, keeping the bar", () => {
+    const { container } = render(<StackedBar segments={segments} legend={<p>pastiglie</p>} />);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByText("pastiglie")).toBeTruthy();
+    expect(container.querySelector('[data-segment="yes"]')).toBeTruthy();
+  });
 });
 
 describe("NoticeRow", () => {

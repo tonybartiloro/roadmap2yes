@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { TONE_FILL, type Tone } from "./tone";
 
@@ -17,10 +18,13 @@ export function StackedBar({
   segments,
   total,
   className,
+  legend,
 }: {
   segments: readonly BarSegment[];
   total?: number;
   className?: string;
+  /** Takes the place of the written legend (e.g. filter chips); it has to say all the numbers. */
+  legend?: ReactNode;
 }) {
   const sum = segments.reduce((acc, s) => acc + Math.max(s.value, 0), 0);
   const rest = Math.max((total ?? sum) - sum, 0);
@@ -45,14 +49,18 @@ export function StackedBar({
           />
         ) : null}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-3.5 gap-y-0.5 text-sm">
-        {segments.map((s) => (
-          <li key={s.label} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={cn("size-[9px] rounded-full", TONE_FILL[s.tone])} />
-            {s.label}
-          </li>
-        ))}
-      </ul>
+      {legend !== undefined ? (
+        <div className="mt-3">{legend}</div>
+      ) : (
+        <ul className="mt-3 flex flex-wrap gap-x-3.5 gap-y-0.5 text-sm">
+          {segments.map((s) => (
+            <li key={s.label} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={cn("size-[9px] rounded-full", TONE_FILL[s.tone])} />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
