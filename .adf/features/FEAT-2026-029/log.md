@@ -2,13 +2,15 @@
 
 <!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
 
-## F0 intake — 2026-12-24
-- Request: {sentence or ticket link}
-- Size: {XS|S|M|L} — {reason}
-- Team: {roles}
-
 ## F0-F2, 2026-12-24
 - Request: nuova grafica dell'app, telefono e computer, in tre uscite; questa è la prima. Direzione approvata il 2026-12-23 ("Sì partiamo"); punti A-D il 2026-12-24 ("Vai avanti anche sul resto confermo tutto"). "io ti avevo chiesto entrambe": il computer conta quanto il telefono.
 - Size L: ogni pagina cambia aspetto. Nessuna migrazione, dipendenza o costo.
 - Gate A e B registrati su quelle parole; i punti del piano visibili alla coppia (anello "Soldi", "Opzioni" dentro Altro, icona e logo, pagina degli invitati) sono stati detti nello stesso giorno. La produzione avrà il suo sì.
 - Passo 1 in una copia di lavoro separata, da main; T4 aspetta il merge di FEAT-2026-028.
+
+## F3-F4, 2026-12-24
+- Costruita per compiti T1-T5 (temi, menu e componenti, Home, altre pagine, parole), poi unita al save the date già online.
+- Revisione del codice in due parti: `code-1` (temi, menu, Home) e `code-2` (altre pagine), 3 rilievi bloccanti e tutti gli altri chiusi in tre giri. Il più serio: senza location scelta la Home diceva "liberi" i soldi della location.
+- Prove: `qa-1`; controllo visivo: `design-1`. Correzioni venute da lì: il compito successivo appare 0,25 s dopo "Fatto" (era 1,25 s, di più con letture lente), anello delle risposte pieno per errore, rose tagliate, ritardi detti anche a parole.
+- Due prove della CI notturna di `main`, instabili senza scheda grafica, rese stabili qui (`inviti.public` "Salta, Escape and Back", `inviti.couple` AC19).
+- Guida e documenti aggiornati; ADR 0014.

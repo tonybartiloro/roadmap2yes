@@ -1,6 +1,6 @@
 # FEAT-2026-029 — revisione del codice, giro 1 (parte 1 di 2)
 
-Verdetto: **approved** (giro 2; al giro 1: 3 blocking, 6 should-fix, 4 nit, tutti chiusi)
+Verdetto: **approved** (giro 3: REV-80 chiuso; i 13 rilievi del giro 1 chiusi al giro 2)
 Ambito: commit 16fedcb, 858f038, a01326c, fcf6d60, b4fc332, 4c01f7d, 850e08f, 89724d2, c7e77c5, c7bbe0f, df19ff2 (temi, traduzione, caratteri, email, componenti, menu, Home).
 
 | ID | Severità | Punto | Problema | Conseguenza | Proposta | Response | Closed |
@@ -26,6 +26,15 @@ Nomi dei temi tolti: tradotti in lettura, mai riscritti (cookie e database solo 
 Rilievi chiusi sul codice e sulle prove; unit delle aree toccate: 645 verdi. Nessun rilievo nuovo.
 
 Richieste al database di una vista della Home (contate sulla nota del piano e sul codice, non misurate): i riquadri sono in `Suspense` e non fermano la prima schermata; i 6 permessi sono in parallelo. Sprechi piccoli: i 6 degli inviti sul telefono (accettato, REV-9), `budget_versions` letto due volte, permessi `guests` e `gifts` chiesti anche dal layout. Da verificare in browser (deduzione, non provata): dopo "Fatto" la risposta ridisegna tutta la Home e il compito nuovo può comparire solo quando anche i riquadri sono pronti.
+
+## Giro 3 (a5492c6, 0b35838, e77015b)
+Verdetto del giro: **approved** (1 should-fix, chiuso).
+
+| ID | Severità | Punto | Problema | Conseguenza | Proposta | Response | Closed |
+|---|---|---|---|---|---|---|---|
+| REV-80 | should-fix | `src/features/home/TodoCard.tsx:91-106` | Senza un passo successivo (`optimistic` falso), "Un attimo…" e la spunta si azzerano solo quando cambia `view.key` (o se il salvataggio fallisce); `undo` non li tocca. "Annulla" è disponibile circa 1 s o più prima della pagina (tempi in qa-1). Se si annulla in quella finestra, React unisce le due transizioni e la pagina senza il compito non viene mai disegnata: la chiave resta la stessa. Provato con due test usa e getta: scheda con la sola attività, Fatto, Annulla, poi la pagina nuova: pulsante "Fatto" `disabled` con la spunta; due transizioni di seguito sullo stesso stato non mostrano la prima. Non provato in browser. | Sull'ultima attività rimasta, dopo "Annulla" il compito è di nuovo da fare ma "Fatto" resta bloccato fino a un ricaricamento (stesso sintomo di REV-1, AC6). | In `undo` riuscito liberare anche quel passo: passargli `current.key`; se `busy.current` è quello, azzerare `busy` e `focusAfter`, e `setSaving((now) => (now?.key === key ? null : now))`. Test: un solo passo, Fatto, Annulla senza pagine in mezzo, di nuovo Fatto. | Fatto in 8bcaffb: `undo` libera `busy`, `focusAfter` e `saving` del suo passo; prova nuova. | ✅ |
+
+Controllato senza rilievi: scrittura fallita e conflitto (il compito torna, con messaggio e focus, anche se la scheda è già avanti), "Annulla" con un passo successivo, doppio tocco, pagine vecchie in arrivo (`id@versione`, versione scritta), sola lettura, `scroll-padding` per le aree di testo, riquadri di Altro (stessa lettura di `loadToThank`). e77015b: i casi cambiati provano quanto prima, con le differenze di significato elencate in qa-1. Unit delle aree toccate: 441 verdi. Non eseguiti build, e2e, integrazione. Poi rivisti 8bcaffb (REV-80) e 12fcd64 (compiti in ritardo scritti sotto l'anello): nessun rilievo; unit della Home: 103 verdi.
 
 ## Copertura AC (parte 1)
 AC1 sì · AC2 sì · AC3 sì (unit) · AC5 sì (unit) · AC6 sì (unit; in browser a QA) · AC9 sì dal codice (contrasto e tastiera in browser a QA) · AC10 parziale (solo colori e componenti; pagine alla parte 2) · AC11 sì dal codice (`check:fonts` e pesi non eseguiti: serve la build).
