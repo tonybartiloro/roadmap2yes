@@ -30,7 +30,7 @@ export function PeopleNumber({
   return (
     <p className="text-muted-foreground shrink-0 text-sm">
       <span aria-live="polite" data-testid="guests-count">
-        <span className="text-foreground font-heading block text-[52px] leading-[52px] font-semibold lining-nums">
+        <span className="text-foreground font-heading block text-[52px] leading-[46px] font-semibold md:leading-[52px] lining-nums">
           {text.slice(0, cut)}
         </span>
         {text.slice(cut)}

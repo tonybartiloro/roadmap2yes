@@ -116,6 +116,7 @@ export function GuestsScreen({
   invites,
   canWrite,
   initialVista = "lista",
+  openInvites = false,
   openSaveTheDate = false,
 }: {
   snapshot: GuestsSnapshot;
@@ -123,6 +124,8 @@ export function GuestsScreen({
   canWrite: boolean;
   /** `?vista` as the server saw it, so the first render already shows the right view (REV-39). */
   initialVista?: "lista" | "sala";
+  /** `?vista=inviti` (the tile of Home): the Inviti tab first. */
+  openInvites?: boolean;
   /** `?scheda=save-the-date`: the Inviti tab opens with the sheet of the save the date. */
   openSaveTheDate?: boolean;
   rsvp?: RsvpProps;
@@ -188,7 +191,7 @@ export function GuestsScreen({
     setTableId(createdTable);
   }
   const [tab, setTab] = useState<"people" | "tables" | "invites">(
-    openSaveTheDate && invites ? "invites" : "people",
+    (openInvites || openSaveTheDate) && invites ? "invites" : "people",
   );
   // asked by the address, once: closing the sheet takes it out, and coming back to the tab does not open it again
   const [askedSaveTheDate, setAskedSaveTheDate] = useState(openSaveTheDate);
@@ -658,7 +661,7 @@ export function GuestsScreen({
   return (
     <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen" data-wide="">
       {/* from 1024 px title and sections share one row: the header and the tabs give their children to this box */}
-      <div className="flex flex-col gap-4 lg:not-print:flex-row lg:not-print:flex-wrap lg:not-print:items-center [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
+      <div className="flex flex-col gap-3 md:gap-4 lg:not-print:flex-row lg:not-print:flex-wrap lg:not-print:items-center [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
         <PageHeader
           title="Invitati"
           help={
@@ -669,7 +672,7 @@ export function GuestsScreen({
                 : "/invitati"
           }
           action={
-            shownTab === "people" && !selecting ? (
+            shownTab === "people" ? (
               <div className="flex gap-2.5">
                 {isEmptyList(live) ? null : (
                   <Button
@@ -684,7 +687,7 @@ export function GuestsScreen({
                     <Search aria-hidden />
                   </Button>
                 )}
-                {canWrite ? (
+                {canWrite && !selecting ? (
                   <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
                 ) : null}
               </div>
@@ -696,7 +699,7 @@ export function GuestsScreen({
         <Tabs value={shownTab} onValueChange={changeTab} className="lg:not-print:contents">
           <TabsList
             aria-label="Sezioni"
-            className="h-14 w-full md:w-fit lg:order-2 lg:h-12 lg:p-0.5 print:hidden"
+            className="h-12 w-full p-0.5 md:w-fit lg:order-2 print:hidden"
           >
             <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
               Persone

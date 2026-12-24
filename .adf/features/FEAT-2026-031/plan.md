@@ -22,7 +22,7 @@ Percorsi: `gst/` = `src/features/guests/`, `bud/` = `src/features/budget/`, `dom
 1. **Funzioni.** Ogni riga di D §7 e della tabella "Dove vanno le funzioni di oggi" (§15) si raggiunge a 390 e a 1280 px, anche da tastiera. Stessi indirizzi: `/invitati`, `?vista=sala`, `?scheda=…`, `/budget`, `/budget/[id]`, `/budget/costi`.
 2. **Colonna di destra.** Sul computer una riga mostra persona, tavolo o categoria a destra; la riga scelta ha `aria-current="true"`, il focus resta lì, la colonna è una regione con nome e non è mai bianca. Sotto 1024 px si aprono i fogli e le pagine di oggi.
 3. **Un solo contenuto.** Sotto 1024 px il contenuto della colonna non è nel documento; a ogni larghezza nessun `id` doppio, un solo `h1` visibile, nessun errore di idratazione, CLS ≤ 0,02 all'apertura.
-4. **Persone.** Riepilogo, pastiglie, righe di gruppo e persona come D §3; a 390×844 senza avvisi la prima riga comincia entro 422 px.
+4. **Persone.** Riepilogo, pastiglie, righe di gruppo e persona come D §3; a 390×844 senza avvisi la prima riga comincia entro 436 px.
 5. **Presenza dalla colonna.** Salva, "Annulla" ripristina, conflitto ed errore non perdono nulla; sposi e sola lettura senza comando.
 6. **Tavoli e Sala.** Come D §4; ogni tavolo si riconosce per nome anche a 320 px; cambio posto, trascinamento, Sposta, testimoni e stampa funzionano come oggi.
 7. **Un solo conto.** Home e Soldi mostrano la stessa cifra nei casi: sotto, 95 %, 100 %, oltre, impegnato oltre la stima, parziale, senza location, senza budget. Mai un numero negativo, mai "100 %" quando si è oltre.
@@ -187,7 +187,7 @@ La prova dei 500 si lancia già in T3; se la macchina è lenta decide la CI. `ca
 | Unità | `outlook`: 0; 94,99 / 95 / 100 / 100,01 %; impegnato sopra, uguale e sotto la stima; pagato più del concordato; stima parziale, senza location, assente; budget assente e 0; somma delle parti = budget. `categoryAmount`: annullate, concordata senza importo. `rowColumns` per larghezza della lista | 7, 8, 10 | T2, T3 |
 | Componenti | con `matchMedia` finto: colonna assente se stretto, presente se largo; scelta iniziale, filtro, elimina e Annulla, selezione; presenza: salva, annulla, conflitto, errore, preferenze; `TableSeats` uguale in foglio e colonna; `MoneyShell`: categoria più alta tenuta, sola lettura | 2-6, 9, 13 | T2-T4 |
 | Integrazione | `loadMoney` e Soldi danno la stessa `MoneyOutlook` sullo stesso matrimonio | 7 | T2 |
-| Browser | `nuova-grafica-2.spec.ts`: sette larghezze; A1-A10 pieni e quasi vuoti; lista entro 422 px; tastiera; CLS; errori in console; id doppi; axe chiaro e scuro; sola lettura; Indietro fra categorie; modifica dell'altro partner visibile cambiando categoria | 1-3, 9-13 | T5 |
+| Browser | `nuova-grafica-2.spec.ts`: sette larghezze; A1-A10 pieni e quasi vuoti; lista entro 436 px; tastiera; CLS; errori in console; id doppi; axe chiaro e scuro; sola lettura; Indietro fra categorie; modifica dell'altro partner visibile cambiando categoria | 1-3, 9-13 | T5 |
 
 **Test esistenti che cambiano e come tengono il significato**
 
@@ -227,6 +227,7 @@ La prova dei 500 si lancia già in T3; se la macchina è lenta decide la CI. `ca
 | 5 | §5: "costi non leggibili" come stima parziale | Soldi mostra solo il budget, senza frase; Home il suo errore di oggi | "manca ancora qualche dato" sarebbe falso |
 | 6 | §5: "Non assegnato" solo se > 0 | scritto sempre, anche a € 0 | come oggi |
 | 7 | §3: chi non è più nel filtro lascia la colonna alla prima persona | dopo un salvataggio dalla colonna la persona resta finché non se ne sceglie un'altra | il tocco successivo non deve scrivere su un'altra persona (REV3, deciso dal coordinatore) |
+| 9 | V1: prima riga entro 422 px | entro 436 px | il logo vero, uguale in tutte le pagine, è 14 px più alto di quello del disegno |
 | 8 | §9: Presenza = gruppo di radio | tre pulsanti `aria-pressed` in un gruppo "Presenza di {nome}" | le frecce di un gruppo di radio scrivono senza conferma (REV3-4) |
 
 ## Decisioni, modifiche ed esito

@@ -62,6 +62,16 @@ describe("Inviti next to Persone and Tavoli", () => {
     expect(actions.saveText.mock.calls.map(([call]) => call.version)).toEqual([0, 1]);
   });
 
+  it("asked by the address (the tile of Home), the tab is the first one shown; without the tables it is Persone", () => {
+    const common = { snapshot, partners: { a: "Jolanda", b: "Tito" }, canWrite: true, openInvites: true };
+    const chosen = () => screen.getByRole("tab", { selected: true }).textContent;
+    const { unmount } = render(<GuestsScreen {...common} invites={invites} />);
+    expect(chosen()).toBe("Inviti");
+    unmount();
+    render(<GuestsScreen {...common} />);
+    expect(chosen()).toBe("Persone");
+  });
+
   it("without the invitation tables there is no tab", () => {
     render(<GuestsScreen snapshot={snapshot} partners={{ a: "Jolanda", b: "Tito" }} canWrite />);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Persone", "Tavoli"]);

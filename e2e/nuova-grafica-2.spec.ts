@@ -1541,7 +1541,7 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
   same(nearEmpty[1]!, whenFull[1]!, "list width, near-empty / full");
 });
 
-test("Persone on a phone, 390x844 without notices: the list begins within 422 px (AC4)", async ({ page }) => {
+test("Persone on a phone, 390x844 without notices: the list begins within 436 px (AC4)", async ({ page }) => {
   const { w, groupId } = await seedPersoneFull();
   // links already sent: the usual state, without the card's "no link yet" line
   await addRsvpLink(w, { groupId }, { shared: true });
@@ -1550,7 +1550,24 @@ test("Persone on a phone, 390x844 without notices: the list begins within 422 px
   await page.goto("/invitati");
   await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
   const first = await box(page.getByTestId("guest-group").first());
-  expect(first.y, "top of the list").toBeLessThanOrEqual(422);
+  // 422 of the drawing and the 14 px the real logo row takes more
+  expect(first.y, "top of the list").toBeLessThanOrEqual(436);
+
+  // the lens stays while selecting (QA-3)
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Seleziona" }).click();
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aggiungi", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cerca", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "Cerca per nome" })).toBeFocused();
+});
+
+test("the tile 'I vostri inviti' of Home opens the Inviti tab (QA-4)", async ({ page }) => {
+  const { w } = await seedPersoneFull();
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.goto("/");
+  await page.getByRole("link", { name: "I vostri inviti" }).click();
+  await expect(page.getByRole("tab", { name: "Inviti" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("Persone with the email service on: 'Manda per email' is offered for the group and in the card of a person; nothing is sent", async ({

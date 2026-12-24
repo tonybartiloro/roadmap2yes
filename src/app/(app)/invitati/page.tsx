@@ -56,6 +56,8 @@ export default async function GuestsRoute({
 }) {
   const query = await searchParams;
   const initialVista = query.vista === "sala" ? "sala" : "lista";
+  // the tile of Home
+  const openInvites = query.vista === "inviti";
   // the link of the step "Mandare il save the date"
   const openSaveTheDate = query.scheda === "save-the-date";
   const { db } = await pageContext();
@@ -97,6 +99,7 @@ export default async function GuestsRoute({
       snapshot={snapshot}
       canWrite={canWrite}
       initialVista={initialVista}
+      openInvites={openInvites}
       openSaveTheDate={openSaveTheDate}
       partners={names.shown}
       {...(rsvp ? { rsvp } : {})}

@@ -119,6 +119,16 @@ describe("/invitati and the invitations sent", () => {
     expect([await asked("save-the-date"), await asked("altro"), await asked()]).toEqual([true, false, false]);
   });
 
+  it("?vista=inviti (the tile of Home) opens the Inviti tab, Sala and the list do not", async () => {
+    const asked = async (vista?: string) => {
+      const page = (await GuestsRoute({ searchParams: Promise.resolve(vista ? { vista } : {}) })) as ReactElement<{
+        openInvites: boolean;
+      }>;
+      return page.props.openInvites;
+    };
+    expect([await asked("inviti"), await asked("sala"), await asked()]).toEqual([true, false, false]);
+  });
+
   it("the read fails, even by throwing: the same, with a fixed code in the log", async () => {
     reads.latest.mockResolvedValue({ ok: false, code: "invalid_answer" });
     const unread = await open();

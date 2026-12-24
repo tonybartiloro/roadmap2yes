@@ -268,7 +268,8 @@ export const GuestRow = memo(function GuestRow({
     </>
   );
   const box = cn(
-    "grid min-h-[58px] w-full min-w-0 items-center py-2 text-left text-base",
+    // in the columns a name on three lines still fits a row of 80 px
+    "grid min-h-[58px] w-full min-w-0 items-center py-2 text-left text-base @min-[640px]:py-[3px]",
     ROW_BOX,
     rowColumns(withGroup, withTable, Boolean(rsvp)),
   );

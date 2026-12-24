@@ -229,7 +229,7 @@ export function PresenceCard({
     <section
       aria-label={counts ? "Presenze" : "Riepilogo"}
       // less padding under the last row: its 44 px already leave room under the words
-      className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-[24px] p-4 pb-3 md:px-5 md:pt-[18px] md:pb-3"
+      className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-[24px] px-4 pt-3.5 pb-1 max-md:gap-1.5 md:px-5 md:pt-[18px] md:pb-3"
       data-testid={counts ? "presence-card" : "people-card"}
     >
       <div
@@ -268,7 +268,7 @@ export function PresenceCard({
           ) : null}
         </div>
       ) : null}
-      <div className="border-border flex flex-wrap items-center gap-x-6 border-t pt-1 max-md:justify-between md:gap-x-3 md:max-lg:flex-col md:max-lg:items-start min-[80rem]:gap-x-6 min-[105rem]:flex-col min-[105rem]:items-stretch">
+      <div className="border-border flex flex-wrap items-center gap-x-6 border-t md:pt-1 max-md:justify-between md:gap-x-3 md:max-lg:flex-col md:max-lg:items-start min-[80rem]:gap-x-6 min-[105rem]:flex-col min-[105rem]:items-stretch">
         {deadline ? (
           <>
             <div className="max-md:hidden">

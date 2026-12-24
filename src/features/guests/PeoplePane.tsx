@@ -175,9 +175,9 @@ export function PeoplePane({
   ].filter((q) => q.show);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] min-[80rem]:grid-cols-[minmax(0,1fr)_380px] min-[105rem]:grid-cols-[320px_minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_320px] min-[80rem]:grid-cols-[minmax(0,1fr)_380px] min-[105rem]:grid-cols-[320px_minmax(0,1fr)_380px]">
       <div
-        className="min-[105rem]:bg-card min-[105rem]:shadow-card relative flex flex-col gap-4 md:gap-0 lg:col-span-2 min-[105rem]:col-span-1 min-[105rem]:rounded-[24px] min-[105rem]:[&>section]:shadow-none"
+        className="min-[105rem]:bg-card min-[105rem]:shadow-card relative flex flex-col gap-3 md:gap-0 lg:col-span-2 min-[105rem]:col-span-1 min-[105rem]:rounded-[24px] min-[105rem]:[&>section]:shadow-none"
         data-testid="guests-summary"
       >
         <PresenceCard

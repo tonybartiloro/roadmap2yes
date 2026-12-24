@@ -590,7 +590,6 @@ test("at 320 px neither the add button nor the selection bar covers the last row
     "a fixed element over the last row",
   ).toBe(true);
 
-  await openSearch(page); // a phone has no lens while selecting (qa-1, QA finding): open the field first
   await openMenu(page, "Seleziona");
   await expect(page.getByTestId("selection-bar")).toBeVisible();
   expect(await clear(page.getByTestId("guest-row").last()), "bar over the last row").toBe(true);
