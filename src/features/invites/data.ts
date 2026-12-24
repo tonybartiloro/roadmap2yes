@@ -126,12 +126,34 @@ export function withCopies(state: InvitesData, copies: readonly { linkId: string
   return ids.size === state.openLinkIds.length ? state : { ...state, openLinkIds: [...ids] };
 }
 
+/** The chosen date and location: the first step of `readDateAndPlace`, also for the save the date. */
+export const chosenDateAndPlace = (db: Db) =>
+  db.from("decisions").select("key, chosen_option_id").in("key", ["date", "location"]).eq("status", "taken");
+
+/** The fixed date and the location behind the choices of `chosenDateAndPlace`. */
+export async function readDateAndPlace(db: Db, decisions: readonly { key: string; chosen_option_id: string | null }[]) {
+  const chosen = new Map(decisions.map((d) => [d.key, d.chosen_option_id]));
+  const dateOption = chosen.get("date") ?? null;
+  const placeOption = chosen.get("location") ?? null;
+  const [scenario, location] = await Promise.all([
+    dateOption ? db.from("date_scenarios").select("kind, date_from").eq("option_id", dateOption).maybeSingle() : null,
+    placeOption ? db.from("decision_options").select("title, comune").eq("id", placeOption).maybeSingle() : null,
+  ]);
+  if (scenario?.error || location?.error) throw new InvitesLoadError();
+  return {
+    /** `YYYY-MM-DD` of a fixed date; null when none is chosen or only a period. */
+    date: scenario?.data?.kind === "fixed" ? scenario.data.date_from : null,
+    datePeriod: scenario?.data?.kind === "period",
+    location: location?.data ?? null,
+  };
+}
+
 /** The choices, texts and what the invitation needs; `null` while the database has no M2 (the tab stays away). */
 export async function loadInvites(db: Db): Promise<InvitesData | null> {
   const [settings, texts, decisions, marked] = await Promise.all([
     db.from("invite_settings").select("*").maybeSingle(),
     db.from("invite_texts").select("event, field, value, version").in("field", [...TEXT_FIELDS]),
-    db.from("decisions").select("key, chosen_option_id").in("key", ["date", "location"]).eq("status", "taken"),
+    chosenDateAndPlace(db),
     // the links outgrow one response of the API: paged, with a unique order, as every other read of the list
     allPages((from, to) =>
       db.from("rsvp_links").select("id, shared_at, invite_marks").not("invite_at", "is", null).is("revoked_at", null).order("id").range(from, to),
@@ -146,14 +168,7 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
       throw new InvitesLoadError();
     }
   }
-  const chosen = new Map((decisions.data ?? []).map((d) => [d.key, d.chosen_option_id]));
-  const dateOption = chosen.get("date") ?? null;
-  const placeOption = chosen.get("location") ?? null;
-  const [scenario, location] = await Promise.all([
-    dateOption ? db.from("date_scenarios").select("kind, date_from").eq("option_id", dateOption).maybeSingle() : null,
-    placeOption ? db.from("decision_options").select("title, comune").eq("id", placeOption).maybeSingle() : null,
-  ]);
-  if (scenario?.error || location?.error) throw new InvitesLoadError();
+  const { date, datePeriod, location } = await readDateAndPlace(db, decisions.data ?? []);
 
   const saved: Record<InviteEvent, Record<EditableText, SavedText>> = {
     wedding: { ...NO_TEXTS.wedding },
@@ -180,9 +195,9 @@ export async function loadInvites(db: Db): Promise<InvitesData | null> {
         }) ?? DEFAULT_SETTINGS)
       : DEFAULT_SETTINGS,
     texts: saved,
-    date: scenario?.data?.kind === "fixed" ? scenario.data.date_from : null,
-    datePeriod: scenario?.data?.kind === "period",
-    place: location?.data ? placeLabel(location.data.title, location.data.comune) : null,
+    date,
+    datePeriod,
+    place: location ? placeLabel(location.title, location.comune) : null,
     openLinkIds: (marked.data ?? []).filter(sentOnLink).map((l) => l.id),
   };
 }
