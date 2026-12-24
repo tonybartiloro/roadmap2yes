@@ -1,6 +1,6 @@
 import { ROOM, type Rect } from "@/domain/guests";
 import type { RoomItem } from "./MapTable";
-import { AROUND, AROUND_MARK } from "./SeatMarks";
+import { AROUND, AROUND_MARK, seatPoints } from "./SeatMarks";
 
 /** What the map writes from 1024 px, and where: every name on the page is placed here, in one pass. */
 
@@ -57,6 +57,28 @@ export const mapCount = (item: RoomItem): string =>
 /** Width taken by "!" and "⇄" after the count. */
 const marksPx = (item: RoomItem) => (item.over > 0 ? 8 : 0) + (item.touching.length > 0 ? 12 : 0);
 
+/**
+ * Whether a name `width` px wide, on the line just above the centre, keeps its air from every chair
+ * of its own table, wherever the chairs are.
+ */
+function clearOfChairs(item: RoomItem, width: number, cellPx: number): boolean {
+  const { fp, seats } = item;
+  const radius = (AROUND_MARK / 2) * cellPx;
+  const pair = item.spouses && item.capacity === null && seats === 2;
+  // the ink of that line, in px from the centre of the table
+  const [top, bottom] = [-11, -2];
+  return (
+    width <= (fp.w - 2 * AROUND) * cellPx &&
+    seatPoints(item.table.shape ?? "round", seats, fp, AROUND, pair).every((chair) => {
+      const x = (chair.left / 100 - 0.5) * fp.w * cellPx;
+      const y = (chair.top / 100 - 0.5) * fp.h * cellPx;
+      const dx = Math.max(Math.abs(x) - width / 2, 0);
+      const dy = Math.max(top - y, 0, y - bottom);
+      return Math.hypot(dx, dy) - radius >= AIR_PX;
+    })
+  );
+}
+
 /** Which of name and count fit inside the table top. */
 export function insideFit(item: RoomItem, cellPx: number) {
   const fontPx = mapFontPx(cellPx);
@@ -65,13 +87,8 @@ export function insideFit(item: RoomItem, cellPx: number) {
   const w = (item.fp.w - clear) * cellPx;
   const h = (item.fp.h - clear) * cellPx;
   const round = (item.table.shape ?? "round") === "round";
-  // on a round table the chairs at the sides only reach the name, just above the centre, with their curve
-  const seat = (AROUND_MARK / 2) * cellPx;
-  const room = round
-    ? 2 * ((item.fp.w / 2 - AROUND) * cellPx - Math.sqrt(Math.max(0, seat ** 2 - 9)) - AIR_PX)
-    : w - 2 * AIR_PX;
   return {
-    name: h >= 2 * LINE_PX && textPx(mapName(item), fontPx) <= room,
+    name: h >= 2 * LINE_PX && clearOfChairs(item, textPx(mapName(item), fontPx) * 0.96, cellPx),
     count: h >= LINE_PX && textPx(mapCount(item), fontPx) + marksPx(item) <= w,
   };
 }
