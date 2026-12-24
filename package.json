@@ -87,6 +87,7 @@
     "check:flashes": "tsx scripts/invite-flashes/run.ts",
     "check:invite": "tsx scripts/check-invite-budget.ts",
     "invite:sheet": "tsx scripts/invite-sheet.ts",
+    "gen:roses": "tsx scripts/roses.ts",
     "check:test-emails": "tsx scripts/check-test-emails.ts",
     "format": "prettier --no-error-on-unmatched-pattern --write src scripts tests e2e .github \"*.{ts,mjs,json}\"",
     "format:check": "prettier --no-error-on-unmatched-pattern --check src scripts tests e2e .github \"*.{ts,mjs,json}\""
