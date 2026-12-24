@@ -28,3 +28,48 @@ export async function openPerson(page: Page, name: string): Promise<Locator> {
 
 /** The chosen table in the right column of a computer: its seats, as in the sheet of a phone. */
 export const tablePanel = (page: Page): Locator => page.getByTestId("table-panel");
+
+const widthOf = (page: Page) => page.viewportSize()!.width;
+
+/** Opens a group by its name: on a phone the groups start closed, their actions and rows with them. */
+export async function openGroup(page: Page, name: string): Promise<void> {
+  const toggle = page
+    .getByRole("heading", { level: 2, name: new RegExp(`^${name}\\b`) })
+    .getByRole("button");
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await tapOwned(toggle);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+/** The search field; on a phone it is behind the "Cerca" lens. */
+export async function openSearch(page: Page): Promise<Locator> {
+  const field = page.getByRole("searchbox", { name: "Cerca per nome" });
+  if (widthOf(page) < 768 && !(await field.isVisible())) {
+    await tapOwned(page.getByRole("button", { name: "Cerca", exact: true }));
+  }
+  await expect(field).toBeVisible();
+  return field;
+}
+
+/**
+ * Where the detail of the summary is (totals, "Per lato", "Riepilogo alimentare", the yes in detail):
+ * the card from 768 px, the "Presenze" sheet behind "Dettagli" on a phone.
+ */
+export async function summaryDetail(page: Page): Promise<Locator> {
+  if (widthOf(page) >= 768) return page.getByTestId("guests-summary");
+  const sheet = page.getByRole("dialog", { name: "Presenze" });
+  if (!(await sheet.isVisible())) {
+    await tapOwned(page.getByRole("button", { name: "Dettagli", exact: true }));
+  }
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Where the invitation of one person is: the column on a computer, their sheet on a phone. */
+export async function personInvite(page: Page, name: string): Promise<Locator> {
+  if (widthOf(page) < 1024) return openPerson(page, name);
+  await tapOwned(page.getByTestId("guest-row").filter({ hasText: name }).getByRole("button").first());
+  const column = page.locator('[data-slot="side-column"]');
+  await expect(column.getByRole("heading", { name })).toBeVisible();
+  return column;
+}

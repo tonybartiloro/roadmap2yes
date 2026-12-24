@@ -20,6 +20,7 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openGroup, openPerson, personInvite } from "./support/guests";
 import { cancelledSend, hydratedLayer, STILL_PREVIEW } from "./support/inviti";
 import {
   addGuest,
@@ -65,6 +66,10 @@ const statusOf = async (page: Page, path: string) =>
   ).status();
 /** The mark of who had a link that stopped working. */
 const DEAD = "Il link non funziona più";
+/** The same words in the card of a person. */
+const DEAD_PERSON = /link( personale)? non funziona più/i;
+/** The header of the group (the column of a computer repeats its button for the chosen person). */
+const header = (page: Page) => page.getByTestId("guest-group");
 const sharedAt = async (linkId: string) =>
   (await db().from("rsvp_links").select("shared_at").eq("id", linkId).single()).data?.shared_at;
 
@@ -86,9 +91,10 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   const w = await start(); // no date chosen: the sheet warns about it
   const { group } = await family(w);
   await open(page, w);
-  await expect(page.getByTestId("guest-group").getByText("Nessun link")).toBeVisible();
+  await openGroup(page, "Famiglia Rossi");
+  await expect(header(page).getByText("Nessun link").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
+  await header(page).getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
   const link = sheet(page);
   await expect(link.getByRole("heading", { name: "Link di Famiglia Rossi" })).toBeVisible();
   await expect(link.getByText("La data non è ancora decisa")).toBeVisible();
@@ -133,7 +139,7 @@ test("create a link, copy it, edit the WhatsApp message; the copied URL opens th
   ).toBeVisible();
   await expect.poll(() => sharedAt(made.linkId)).not.toBeNull();
   await page.keyboard.press("Escape");
-  await expect(page.getByText(/^Condiviso il \d/)).toBeVisible();
+  await expect(header(page).getByText(/^Condiviso il \d/)).toBeVisible();
 
   // what the guest gets from the copied link: the invitation with their names, then the page with the answers
   const guest = await context.newPage();
@@ -164,7 +170,7 @@ test("a cancelled share or a refused copy marks nothing; a completed share does 
       value: () => Promise.reject(new DOMException("denied", "NotAllowedError")),
     });
   });
-  await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  await (await personInvite(page, "Mario Verdi")).getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
   const link = sheet(page);
   await expect(link.getByTestId("invite-link-line")).toContainText(made.path);
 
@@ -213,10 +219,11 @@ test("'Nuovo link' and 'Revoca link' ask first; the old link is dead at once, th
   const old = await addRsvpLink(w, { guestId: mario }, { shared: true });
   await submitRsvp(old, [{ id: mario, status: "yes", diet: ["vegan"] }]);
   await open(page, w);
-  await expect(row(page, "Mario Verdi")).toContainText("Condiviso il");
+  const invite = await personInvite(page, "Mario Verdi");
+  await expect(invite).toContainText(/condiviso il \d/i);
   expect(await statusOf(page, old.path)).toBe(200);
 
-  await page.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
+  await invite.getByRole("button", { name: "Invia il link di Mario Verdi" }).click();
   const link = sheet(page);
   await link.getByRole("button", { name: "Nuovo link" }).click();
   await expect(confirmDialog(page)).toContainText(
@@ -248,8 +255,9 @@ test("'Nuovo link' and 'Revoca link' ask first; the old link is dead at once, th
 
   // the row says it too, whose button becomes "Nuovo link"; the label survives a reopened sheet, and a new link works again
   await page.keyboard.press("Escape");
-  await expect(row(page, "Mario Verdi")).toContainText("Il link non funziona più");
-  await page.getByRole("button", { name: "Nuovo link per Mario Verdi" }).click();
+  await page.reload();
+  await expect(row(page, "Mario Verdi")).toContainText(DEAD);
+  await (await personInvite(page, "Mario Verdi")).getByRole("button", { name: "Nuovo link per Mario Verdi" }).click();
   await sheet(page).getByRole("button", { name: "Crea un nuovo link" }).click();
   await expect(sheet(page).getByRole("button", { name: "Copia link" })).toBeVisible();
   const again = (await currentRsvpLink(w, { guestId: mario }))!;
@@ -292,6 +300,7 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   const shared = await addRsvpLink(w, { groupId: group }, { shared: true });
   await open(page, w);
   const menu = async () => {
+    await openGroup(page, "Famiglia Rossi");
     await page.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }).click();
     await sheet(page).getByRole("button", { name: "Come rispondono" }).click();
     await expect(confirmDialog(page)).toContainText("Famiglia Rossi");
@@ -313,10 +322,13 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   expect(await statusOf(page, shared.path)).toBe(404);
   // each person is a recipient on their own and the old shared link is gone: they need a new one. Not "Da rimandare",
   // which is an invitation with old data on a link that is good (FEAT-2026-026, AC12)
+  await openGroup(page, "Famiglia Rossi");
   for (const name of ["Anna Rossi", "Luca Rossi"]) {
     await expect(row(page, name)).toContainText(DEAD);
     await expect(row(page, name)).not.toContainText("Da rimandare");
-    await expect(page.getByRole("button", { name: `Nuovo link per ${name}` })).toBeVisible();
+    const invite = await personInvite(page, name);
+    await expect(invite.getByRole("button", { name: `Nuovo link per ${name}` })).toBeVisible();
+    if (page.viewportSize()!.width < 1024) await page.keyboard.press("Escape");
   }
 
   // a personal link sent to Anna, then back to "insieme": hers stops, the group's works again
@@ -333,8 +345,9 @@ test("a group's mode: 'ognuno per sé' kills the group link and asks for new one
   await expect(toasts(page).getByText("Ora il gruppo risponde insieme.")).toBeVisible();
   await expect.poll(() => statusOf(page, personal.path)).toBe(404);
   expect(await statusOf(page, shared.path)).toBe(200);
-  await expect(page.getByText(/^Condiviso il \d/)).toBeVisible();
-  await expect(page.getByText(DEAD)).toHaveCount(0);
+  await openGroup(page, "Famiglia Rossi");
+  await expect(header(page).getByText(/^Condiviso il \d/)).toBeVisible();
+  await expect(page.getByText(DEAD_PERSON)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Nuovo link per/ })).toHaveCount(0);
 });
 
@@ -351,7 +364,8 @@ test("a person moved out of a shared group shows 'Il link non funziona più'; th
   expect(moved.error).toBeNull();
   await open(page, w);
   await expect(row(page, "Marco Rossi")).toContainText(DEAD);
-  await expect(page.getByRole("button", { name: "Nuovo link per Marco Rossi" })).toBeVisible();
+  const invite = await personInvite(page, "Marco Rossi");
+  await expect(invite.getByRole("button", { name: "Nuovo link per Marco Rossi" })).toBeVisible();
   expect(await statusOf(page, shared.path)).toBe(200);
 });
 
@@ -365,6 +379,7 @@ test("delete a group, restore it, delete it for good; delete a person for good: 
   await open(page, w);
 
   const deleteGroup = async () => {
+    await openGroup(page, "Famiglia Rossi");
     await page.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }).click();
     await sheet(page).getByRole("button", { name: "Elimina gruppo" }).click();
     await confirmDialog(page).getByRole("button", { name: "Elimina gruppo" }).click();
@@ -399,7 +414,7 @@ test("delete a group, restore it, delete it for good; delete a person for good: 
 
   // a person: their answer goes with them
   expect((await db().from("rsvp_responses").select("id").eq("id", ids[0]!)).data).toHaveLength(1);
-  await row(page, "Anna Rossi").click();
+  await openPerson(page, "Anna Rossi");
   await sheet(page).getByRole("button", { name: "Elimina", exact: true }).click();
   await expect(row(page, "Anna Rossi")).toHaveCount(0);
   await expect(sheet(page)).toHaveCount(0);
@@ -429,16 +444,18 @@ test("presence in the list and the person sheet; a note with <script> is only te
   ]);
   await open(page, w);
 
-  const header = page.getByRole("heading", { level: 2, name: /Famiglia Rossi/ });
-  await expect(header).toContainText("1 sì · 1 no · 1 in attesa");
-  await expect(header).toHaveAccessibleName(
+  const title = page.getByRole("heading", { level: 2, name: /Famiglia Rossi/ });
+  // a phone writes the state of the group on its closed row; from there on the rows say it
+  if (page.viewportSize()!.width < 768) await expect(title.getByText("2 su 3")).toBeVisible();
+  await expect(title).toHaveAccessibleName(
     /^Famiglia Rossi, .*1 sì, 1 no, 1 in attesa, link condiviso il \d/,
   );
-  await expect(row(page, "Anna Rossi")).toContainText("Sì");
-  await expect(row(page, "Luca Rossi")).toContainText("No");
+  await openGroup(page, "Famiglia Rossi");
+  await expect(row(page, "Anna Rossi")).toContainText("Viene");
+  await expect(row(page, "Luca Rossi")).toContainText("Non viene");
   await expect(row(page, "Marta Rossi")).toContainText("In attesa");
 
-  await row(page, "Anna Rossi").click();
+  await openPerson(page, "Anna Rossi");
   const person = sheet(page);
   // R-07: with the permission to write, the sheet has the answer as fields (it was a read-only text)
   await expect(person.getByRole("group", { name: "Presenza" })).toBeVisible();
@@ -453,6 +470,6 @@ test("presence in the list and the person sheet; a note with <script> is only te
   ).toBeUndefined();
   expect(await person.locator("script").count()).toBe(0);
 
-  await person.getByRole("button", { name: "Apri link" }).click();
+  await person.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
   await expect(sheet(page).getByRole("heading", { name: "Link di Famiglia Rossi" })).toBeVisible();
 });

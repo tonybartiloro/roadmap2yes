@@ -18,22 +18,28 @@
 import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
-import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
-import { tablePanel } from "./support/guests";
+import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openGroup, tablePanel } from "./support/guests";
 import { tapOwned } from "./support/hydration";
+import { withPlannerReads } from "./support/reader";
 import {
   addGuest,
+  addGuestGroup,
   addGuestTable,
   addLocation,
   addOtherCost,
   addPlacedTable,
+  addRsvpLink,
   addTask,
   budgetCategoryId,
+  chooseDate,
   chooseLocationOption,
+  coupleAnswer,
   partyTableId,
   romeDate,
   seedWedding,
   setEstimateNumber,
+  storedAnswers,
   type SeededWedding,
 } from "./support/seed";
 
@@ -1109,4 +1115,455 @@ test("axe on Elenco, Sala and a table, light and dark, phone and computer", asyn
     await expect(page.getByTestId("room-view")).toBeVisible();
     await check(`Sala @${width}`);
   }
+});
+
+// ------------------------------------------------------------------------------------------- Persone
+
+const column = (page: Page) => page.locator('[data-slot="side-column"]');
+const personRow = (page: Page, name: string) =>
+  page.getByTestId("guest-row").filter({ hasText: name }).getByRole("button");
+const presenceGroup = (page: Page, name: string) =>
+  column(page).getByRole("group", { name: `Presenza di ${name} Prova` });
+const choice = (page: Page, name: string, value: "Viene" | "Non viene" | "In attesa") =>
+  presenceGroup(page, name).getByRole("button", { name: value, exact: true });
+
+/** The stored answer of a person: "yes", "no" or null (no answer). */
+async function answerOf(w: SeededWedding, id: string): Promise<string | null> {
+  return (await storedAnswers(w)).find((r) => r.id === id)?.status ?? null;
+}
+
+/** Four people of one group, alike, so that their cards are alike too. */
+async function seedPeople() {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  const groupId = await addGuestGroup(w, "Famiglia Prova");
+  const ids: Record<string, string> = {};
+  for (const firstName of ["Anna", "Bruno", "Carla", "Dario"]) {
+    ids[firstName] = await addGuest(w, { firstName, lastName: "Prova", groupId });
+  }
+  return { w, ids };
+}
+
+/** Holds the server actions of the page until `release` (the router's reads are not held). */
+async function holdWrites(page: Page) {
+  const waiting: Array<() => void> = [];
+  let open = false;
+  let seen = 0;
+  await page.route("**/invitati**", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST" || !request.headers()["next-action"]) return route.fallback();
+    seen += 1;
+    if (!open) await new Promise<void>((go) => waiting.push(go));
+    return route.fallback();
+  });
+  return {
+    seen: () => seen,
+    arrived: () => expect.poll(() => waiting.length).toBeGreaterThan(0),
+    release() {
+      open = true;
+      for (const go of waiting.splice(0)) go();
+    },
+  };
+}
+
+test.describe("Persone on a computer: 'Presenza' written with one click", () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } });
+
+  async function open(page: Page) {
+    const f = await seedPeople();
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    await page.goto("/invitati");
+    await tapOwned(personRow(page, "Anna Prova"));
+    await expect(presenceGroup(page, "Anna")).toBeVisible();
+    return f;
+  }
+
+  test("a slow answer and another person chosen meanwhile: the write lands on the first, the column shows the second", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    const gate = await holdWrites(page);
+    await choice(page, "Anna", "Viene").click();
+    await gate.arrived();
+    await expect(choice(page, "Anna", "Viene")).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "Anna", "Viene")).toHaveAttribute("aria-disabled", "true");
+    await personRow(page, "Bruno Prova").click();
+    await expect(choice(page, "Bruno", "In attesa")).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "Bruno", "In attesa")).not.toHaveAttribute("aria-disabled", "true");
+    gate.release();
+    await expect(page.getByText("Presenza di Anna Prova salvata.")).toBeVisible();
+    await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBe("yes");
+    expect(await answerOf(f.w, f.ids["Bruno"]!)).toBeNull();
+    await expect(personRow(page, "Anna Prova")).toContainText("Viene");
+    await expect(choice(page, "Bruno", "In attesa")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("two people in quick succession: each gets their own answer and their own toast", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    const gate = await holdWrites(page);
+    await choice(page, "Anna", "Viene").click();
+    await gate.arrived();
+    await personRow(page, "Bruno Prova").click();
+    await choice(page, "Bruno", "Non viene").click();
+    await expect(choice(page, "Bruno", "Non viene")).toHaveAttribute("aria-pressed", "true");
+    gate.release();
+    await expect(page.getByText("Presenza di Anna Prova salvata.")).toBeVisible();
+    await expect(page.getByText("Presenza di Bruno Prova salvata.")).toBeVisible();
+    await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBe("yes");
+    await expect.poll(() => answerOf(f.w, f.ids["Bruno"]!)).toBe("no");
+    expect(await answerOf(f.w, f.ids["Carla"]!)).toBeNull();
+    await expect(personRow(page, "Anna Prova")).toContainText("Viene");
+    await expect(personRow(page, "Bruno Prova")).toContainText("Non viene");
+  });
+
+  test("the partner wrote first: the dialog names the person, also when another one is shown; 'Annulla' keeps theirs, 'Salva comunque' writes mine", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    await coupleAnswer(f.w, f.ids["Anna"]!, "no");
+    const gate = await holdWrites(page);
+    await choice(page, "Anna", "Viene").click();
+    await gate.arrived();
+    await personRow(page, "Bruno Prova").click();
+    gate.release();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Il tuo partner ha modificato la presenza di Anna Prova");
+    await dialog.getByRole("button", { name: "Annulla" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await answerOf(f.w, f.ids["Anna"]!)).toBe("no");
+    expect(await answerOf(f.w, f.ids["Bruno"]!)).toBeNull();
+    await expect(personRow(page, "Anna Prova")).toContainText("Non viene");
+
+    await coupleAnswer(f.w, f.ids["Carla"]!, "no");
+    await personRow(page, "Carla Prova").click();
+    await choice(page, "Carla", "Viene").click();
+    await expect(dialog).toContainText("la presenza di Carla Prova");
+    await dialog.getByRole("button", { name: "Salva comunque" }).click();
+    await expect.poll(() => answerOf(f.w, f.ids["Carla"]!)).toBe("yes");
+    await expect(choice(page, "Carla", "Viene")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("the request fails: the value comes back and the message names the person", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    await page.route("**/invitati**", (route) =>
+      route.request().method() === "POST" ? route.abort("failed") : route.fallback(),
+    );
+    await choice(page, "Anna", "Viene").click();
+    await expect(
+      page.getByText("Non so se la presenza di Anna Prova è stata salvata. Controlla."),
+    ).toBeVisible();
+    await expect(choice(page, "Anna", "In attesa")).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "Anna", "Viene")).toHaveAttribute("aria-pressed", "false");
+    await expect(personRow(page, "Anna Prova")).toContainText("In attesa");
+    expect(await answerOf(f.w, f.ids["Anna"]!)).toBeNull();
+  });
+
+  test("'Annulla' of the toast puts the answer back, on screen and in the database", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    await choice(page, "Anna", "Non viene").click();
+    await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBe("no");
+    await personRow(page, "Bruno Prova").click(); // the toast is still about Anna
+    await page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Annulla" }).click();
+    await expect(page.getByText("Risposta di Anna Prova ripristinata.")).toBeVisible();
+    await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBeNull();
+    await expect(personRow(page, "Anna Prova")).toContainText("In attesa");
+    await personRow(page, "Anna Prova").click();
+    await expect(choice(page, "Anna", "In attesa")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("during a search the card follows the visible list: 'Viene' changes only the person it names (REV3-14)", async ({
+    page,
+  }) => {
+    const f = await open(page); // Anna in the column
+    await page.locator("#guest-search").fill("Bruno");
+    await expect(personRow(page, "Anna Prova")).toHaveCount(0);
+    const named = (await column(page).getByRole("heading", { level: 2 }).innerText()).trim();
+    expect(named).toBe("Bruno Prova");
+    await choice(page, "Bruno", "Viene").click();
+    await expect(page.getByText("Presenza di Bruno Prova salvata.")).toBeVisible();
+    const answers = await storedAnswers(f.w);
+    expect(answers.filter((r) => r.status !== null).map((r) => r.id)).toEqual([f.ids["Bruno"]]);
+  });
+
+  test("with the filter 'In attesa' the saved person stays in the column", async ({ page }) => {
+    const f = await open(page);
+    await page.getByTestId("quick-filters").getByRole("button", { name: "In attesa" }).click();
+    await personRow(page, "Bruno Prova").click();
+    await choice(page, "Bruno", "Viene").click();
+    await expect(page.getByText("Presenza di Bruno Prova salvata.")).toBeVisible();
+    await expect(personRow(page, "Bruno Prova")).toHaveCount(0); // out of the list
+    await expect(column(page).getByRole("heading", { name: "Bruno Prova" })).toBeVisible();
+    await expect(choice(page, "Bruno", "Viene")).toHaveAttribute("aria-pressed", "true");
+    expect(await answerOf(f.w, f.ids["Anna"]!)).toBeNull();
+  });
+
+  test("a double click on 'Presenza' writes once, for one person", async ({ page }) => {
+    const f = await open(page);
+    const gate = await holdWrites(page);
+    await choice(page, "Anna", "Viene").dblclick();
+    await gate.arrived();
+    gate.release();
+    await expect(page.getByText("Presenza di Anna Prova salvata.")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(gate.seen(), "writes sent").toBe(1);
+    const answers = await storedAnswers(f.w);
+    expect(answers.filter((a) => a.status !== null).map((a) => a.id)).toEqual([f.ids["Anna"]]);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
+
+  test("a double click on 'Elimina', and a click that lands on the next person's card, touch one person only", async ({
+    page,
+  }) => {
+    const f = await open(page);
+    const deleted = async () => {
+      const r = await serviceClient()
+        .from("guests")
+        .select("first_name")
+        .eq("wedding_id", f.w.weddingId)
+        .not("deleted_at", "is", null)
+        .order("first_name");
+      if (r.error) throw new Error(r.error.message);
+      return r.data.map((g) => g.first_name);
+    };
+    const remove = column(page).getByRole("button", { name: "Elimina", exact: true });
+    await remove.dblclick();
+    await expect(column(page).getByRole("heading", { name: "Bruno Prova" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await deleted()).toEqual(["Anna"]);
+
+    // the same pointer again as soon as the next card is there
+    await page.waitForTimeout(1_000); // Bruno's card is settled
+    const at = (await remove.boundingBox())!;
+    const point = [at.x + at.width / 2, at.y + at.height / 2] as const;
+    await page.mouse.click(...point);
+    await expect(column(page).getByRole("heading", { name: "Carla Prova" })).toBeVisible();
+    await page.mouse.click(...point);
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1_000);
+    expect(await deleted()).toEqual(["Anna", "Bruno"]);
+    // and the same point is really Carla's "Elimina": once settled, it works
+    await page.mouse.click(...point);
+    await expect.poll(deleted).toEqual(["Anna", "Bruno", "Carla"]);
+  });
+
+  test("read only: the answer is text, no 'Modifica', no 'Elimina', nothing to add or send", async ({
+    page,
+  }) => {
+    const { w, ids } = await seedPeople();
+    await coupleAnswer(w, ids["Anna"]!, "yes");
+    await withPlannerReads(async () => {
+      const reader = await createUser();
+      const m = await serviceClient()
+        .from("memberships")
+        .insert({ wedding_id: w.weddingId, user_id: reader.id, role: "planner" });
+      if (m.error) throw new Error(m.error.message);
+      await loginAs(page, reader, uniqueIp());
+      await page.goto("/invitati");
+      await tapOwned(personRow(page, "Anna Prova"));
+      await expect(column(page).getByRole("heading", { name: "Anna Prova" })).toBeVisible();
+      await expect(column(page)).toContainText("Viene");
+      await expect(column(page).getByRole("group", { name: /^Presenza di/ })).toHaveCount(0);
+      for (const name of [/^Modifica$/, /^Elimina$/, /^Invia/, /^Manda/])
+        await expect(column(page).getByRole("button", { name })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Aggiungi|^Invia|^Manda/ })).toHaveCount(0);
+    });
+  });
+});
+
+/** A wedding with groups, a table, sides, categories and emails (the local email service is on). */
+async function seedPersoneFull(more: Parameters<typeof seedWedding>[0] = {}) {
+  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" }, ...more });
+  const groupId = await addGuestGroup(w, "Famiglia Prova");
+  const table = await addGuestTable(w, "Tavolo Uno", { capacity: 8 });
+  const email = (name: string) => `${name.toLowerCase()}@example.test`;
+  const ids: Record<string, string> = {};
+  for (const [firstName, side] of [["Anna", "A"], ["Bruno", "B"], ["Carla", "both"]] as const) {
+    ids[firstName] = await addGuest(w, {
+      firstName, lastName: "Prova", side, groupId, tableId: table, email: email(firstName),
+    });
+  }
+  await addGuest(w, { firstName: "Bartolomeo", lastName: "Esempio-Montefiascone", category: "child", side: "A" });
+  await coupleAnswer(w, ids.Anna!, "yes");
+  await coupleAnswer(w, ids.Bruno!, "no");
+  return { w, ids };
+}
+
+/** Where the drawn text starts, inside an element that also holds other things. */
+const textX = (locator: Locator, text: string) =>
+  locator.evaluate((root, wanted) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf(wanted);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      const drawn = range.getBoundingClientRect();
+      // a screen-reader-only copy has a text rectangle too: its box is 1 px wide
+      let shown = true;
+      for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
+        const b = el.getBoundingClientRect();
+        if (getComputedStyle(el).position === "absolute" && b.width <= 1) shown = false;
+      }
+      if (shown && drawn.width > 1) return drawn.x;
+    }
+    throw new Error(`"${wanted}" is not drawn`);
+  }, text);
+
+test("Persone at nine widths, full, couple only and three people without group: nothing sideways, one h1, no double id, no console error, CLS <= 0.02", async ({
+  page,
+}) => {
+  const full = await seedPersoneFull();
+  const couple = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  const three = await seedWedding({ templateTasks: false });
+  for (const firstName of ["Anna", "Bruno", "Carla"]) await addGuest(three, { firstName, lastName: "Prova" });
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`${page.url()}: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+  await page.addInitScript(() => {
+    const seen = { value: 0 };
+    Object.assign(window, { cls: seen });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as Array<{ value: number; hadRecentInput: boolean }>) {
+        if (!entry.hadRecentInput) seen.value += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const faults: string[] = [];
+  for (const [label, w] of [["full", full.w], ["couple only", couple], ["three", three]] as const) {
+    await page.context().clearCookies();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const [width, height] of WIDTHS) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/invitati");
+      // with the couple only there may be no filters: wait for the page, not for the list
+      await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+      faults.push(...(await generalFaults(page, `${label} Persone @${width}x${height}`)));
+      const columns = await column(page).filter({ visible: true }).count();
+      // a column only on a computer (nobody to show in it: it may be absent)
+      if (width < 1024 && columns !== 0) faults.push(`${label} @${width}: ${columns} side columns`);
+    }
+  }
+  expect(faults, faults.join("\n")).toEqual([]);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("Persone, alignment: one left and right edge for the cards, rows on the header's columns, three columns from 1680 (A1-A4, A10)", async ({
+  page,
+}) => {
+  const full = await seedPersoneFull();
+  const couple = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+  const rows = () => page.getByTestId("guest-row");
+  const anna = () => rows().filter({ hasText: "Anna Prova" });
+  const listCard = () =>
+    page.getByTestId("quick-filters").locator("xpath=ancestor::div[contains(@class,'@container')][1]");
+
+  // phone: the summary card, the filters and the group card share both edges; names start at one x
+  await loginAs(page, full.w.wedding.founder, uniqueIp());
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/invitati");
+    await openGroup(page, "Famiglia Prova");
+    const summary = await box(page.getByTestId("presence-card").filter({ visible: true }));
+    for (const [what, locator] of [
+      ["list", listCard()],
+      ["group card", page.getByTestId("guest-group").first()],
+    ] as const) {
+      const found = await box(locator);
+      same(found.x, summary.x, `@${width} left of ${what}`);
+      same(found.right, summary.right, `@${width} right of ${what}`);
+    }
+    same(
+      await textX(page.getByRole("heading", { level: 2, name: /^Famiglia Prova/ }), "Famiglia Prova"),
+      await textX(anna(), "Anna Prova"),
+      `@${width} group name / person name`,
+    );
+  }
+
+  // computer: card and list, filters and rows, header and cells
+  for (const width of [1024, 1280, 1440, 1680, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/invitati");
+    await expect(anna()).toBeVisible();
+    const card = await box(page.getByTestId("guests-summary"));
+    const list = await box(listCard());
+    if (width < 1680) {
+      same(list.x, card.x, `@${width} left of the list card`);
+    } else {
+      // the card, not its section: the section is padded for focus rings and shadows
+      const side = await box(column(page).locator(".shadow-card").first());
+      same(list.y, card.y, `@${width} top of the list`);
+      same(side.y, card.y, `@${width} top of the side column`);
+      expect.soft(card.right, `@${width} summary before the list`).toBeLessThan(list.x);
+      expect.soft(list.right, `@${width} list before the column`).toBeLessThan(side.x);
+    }
+    const search = await box(page.locator("#guest-search"));
+    same((await box(page.getByTestId("quick-filters").getByRole("button").first())).x, search.x, `@${width} chips / search`);
+    const avatar = anna().getByRole("button").first().locator("[aria-hidden]").first();
+    same((await box(avatar)).x, search.x, `@${width} row avatar / search`);
+    const header = page.getByTestId("column-header").first();
+    if (await header.isVisible()) {
+      same(await textX(header, "Nome"), await textX(anna(), "Anna Prova"), `@${width} Nome`);
+      // the state starts with its dot: the whole element, not the word after it
+      const state = anna().getByRole("button").first().locator("span", { hasText: /^Viene$/ }).first();
+      const title = await box(header.getByText("Presenza", { exact: true }));
+      // under 480 px of list the answer is the last thing of the row, right aligned with its title
+      if (list.width < 480) same(title.right, (await box(state)).right, `@${width} Presenza, right edge`);
+      else same(title.x, (await box(state)).x, `@${width} Presenza`);
+      const table = header.getByText("Tavolo", { exact: true });
+      if (await table.isVisible()) same(await textX(table, "Tavolo"), await textX(anna(), "Tavolo Uno"), `@${width} Tavolo`);
+    }
+  }
+
+  // near-empty at 1920 (the couple and one person): the same widths as when full (A10)
+  const widths = async () => [
+    (await box(page.getByTestId("guests-summary"))).width,
+    (await box(listCard())).width,
+  ];
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/invitati");
+  await expect(anna()).toBeVisible();
+  const whenFull = await widths();
+  await addGuest(couple, { firstName: "Anna", lastName: "Prova" });
+  await page.context().clearCookies();
+  await loginAs(page, couple.wedding.founder, uniqueIp());
+  await page.goto("/invitati");
+  await expect(rows().first()).toBeVisible();
+  const nearEmpty = await widths();
+  same(nearEmpty[0]!, whenFull[0]!, "summary width, near-empty / full");
+  same(nearEmpty[1]!, whenFull[1]!, "list width, near-empty / full");
+});
+
+test("Persone on a phone, 390x844 without notices: the list begins within 422 px (AC4)", async ({ page }) => {
+  const { w, ids } = await seedPersoneFull();
+  // links already sent: the usual state, without the card's "no link yet" line
+  await addRsvpLink(w, { guestId: ids.Anna! }, { shared: true });
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/invitati");
+  await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
+  const first = await box(page.getByTestId("guest-group").first());
+  expect(first.y, "top of the list").toBeLessThanOrEqual(422);
+});
+
+test("Persone with the email service on: 'Manda per email' is offered for the group and in the card of a person; nothing is sent", async ({
+  page,
+}) => {
+  const { w } = await seedPersoneFull({ scenarios: [{ kind: "fixed", date_from: romeDate(200) }] });
+  await chooseDate(w); // an invitation can be sent only once the day is chosen
+  await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/invitati");
+  await tapOwned(personRow(page, "Anna Prova"));
+  await expect(column(page).getByRole("heading", { name: "Anna Prova" })).toBeVisible();
+  await expect(column(page).getByRole("button", { name: "Manda per email", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Azioni del gruppo Famiglia Prova" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Manda per email a Famiglia Prova" })).toBeVisible();
 });

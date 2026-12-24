@@ -218,7 +218,7 @@ test.describe("new code on the old schema (P12)", () => {
 
       // PR1 is intact: the card, its counts, the filters
       const card = page.getByTestId("presence-card").filter({ visible: true });
-      await expect(card.getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeVisible();
+      await expect(card.getByRole("button", { name: "1 sì, mostra solo loro" })).toBeVisible();
       // nothing of PR2: no deadline row, no notice, no deadline entry in Altro
       await expect(card.getByText(/scadenza|Risposte aperte|Risposte chiuse|stasera/i)).toHaveCount(0);
       await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);

@@ -22,6 +22,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { setNow } from "./support/clock";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openGroup, openPerson } from "./support/guests";
 import { queueTitle, STILL_PREVIEW, whatsappTextOf, withoutShare } from "./support/inviti";
 import {
   addGuest,
@@ -58,10 +59,12 @@ const as = async (page: Page, user: { email: string; code: string }) => {
 };
 const dialog = (page: Page) => page.getByRole("dialog");
 const alertDialog = (page: Page) => page.getByRole("alertdialog");
-const row = (page: Page, name: string) => page.getByTestId("guest-row").filter({ hasText: name });
 const altro = (page: Page) => page.getByRole("button", { name: "Altro", exact: true });
 const card = (page: Page) => page.getByTestId("presence-card").filter({ visible: true });
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
+/** The deadline as this width writes it (the other one is in the page, hidden). */
+const deadlineText = (page: Page, text: string | RegExp) =>
+  card(page).getByText(text).filter({ visible: true });
 const openMenu = async (page: Page, item: string | RegExp) => {
   await altro(page).click();
   await dialog(page).getByRole("button", { name: item }).click();
@@ -83,19 +86,26 @@ async function family(w: SeededWedding, names = ["Anna", "Luca"]) {
   return { group, ids, link };
 }
 
-test("the Presenze boxes: icon, word and number on one line, on a phone the word under them; nothing spills out", async ({
+test("the Presenze chips: dot, number and word on one line; nothing spills out", async ({
   page,
   isMobile,
 }) => {
   const w = await start();
   await addGuest(w, { firstName: "Anna", lastName: "Rossi" });
   await as(page, w.wedding.founder);
-  const boxes = card(page).getByTestId(/^presence-(yes|no|pending)$/);
-  await expect(boxes).toHaveCount(3);
+  const chips = card(page).getByTestId(/^presence-(yes|no|pending)$/);
+  await expect(chips).toHaveCount(3);
   await page.evaluate(() => document.fonts.ready);
-  // Large weddings: three digits in every box (only the drawing is under test, not the counts).
-  await boxes.evaluateAll((all) =>
-    all.forEach((box) => (box.lastElementChild!.textContent = "200")),
+  // Large weddings: three digits in every chip (only the drawing is under test, not the counts).
+  await chips.evaluateAll((all) =>
+    all.forEach((chip) => {
+      const pill = chip.firstElementChild!;
+      const word = { "presence-yes": "sì", "presence-no": "no", "presence-pending": "in attesa" }[
+        chip.getAttribute("data-testid")!
+      ];
+      [...pill.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).forEach((n) => n.remove());
+      pill.append(`200 ${word}`);
+    }),
   );
   const measure = async (width: number, textSize: string) => {
     await page.setViewportSize({ width, height: 800 });
@@ -104,43 +114,35 @@ test("the Presenze boxes: icon, word and number on one line, on a phone the word
       document.documentElement.style.fontSize = size;
       return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     }, textSize);
-    return boxes.evaluateAll((all) =>
-      all.map((box) => {
+    return chips.evaluateAll((all) =>
+      all.map((chip) => {
+        const pill = chip.firstElementChild!;
+        const outer = chip.closest("[data-testid=presence-card]")!.getBoundingClientRect();
+        const dot = pill.firstElementChild!.getBoundingClientRect();
         // The drawn text, not its element: a word can stick out of a box that is wide enough.
-        const textWidths = (el: Element) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return [...range.getClientRects()];
-        };
-        const outer = box.getBoundingClientRect();
-        const [icon, word, number] = [...box.children].map((el) => el.getBoundingClientRect());
-        const middle = (r: DOMRect) => r.top + r.height / 2;
+        const range = document.createRange();
+        range.selectNodeContents(pill.lastChild!);
+        const lines = [...range.getClientRects()];
+        const box = pill.getBoundingClientRect();
         return {
-          sameLine: icon!.right <= number!.left && Math.abs(middle(icon!) - middle(number!)) <= 1,
-          wordOnLine: Math.abs(middle(icon!) - middle(word!)) <= 1 && icon!.right <= word!.left,
-          wordUnder: word!.top >= icon!.bottom - 1,
+          oneLine:
+            lines.length === 1 &&
+            dot.right <= lines[0]!.left &&
+            Math.abs(dot.top + dot.height / 2 - (lines[0]!.top + lines[0]!.height / 2)) <= 1.5,
           inside:
-            box.scrollWidth <= box.clientWidth &&
-            textWidths(box).every((r) => r.left >= outer.left && r.right <= outer.right) &&
-            [icon!, word!, number!].every(
-              (r) => r.left >= outer.left && r.right <= outer.right && r.bottom <= outer.bottom,
-            ),
+            pill.scrollWidth <= pill.clientWidth &&
+            lines.every((r) => r.left >= box.left && r.right <= box.right + 0.5) &&
+            box.left >= outer.left &&
+            box.right <= outer.right,
         };
       }),
     );
   };
   for (const width of isMobile ? [320, 360, 390] : [768, 1280]) {
-    const phone = width < 640;
-    for (const box of await measure(width, "100%")) {
-      expect(box, `at ${width} px`).toEqual({
-        sameLine: true,
-        wordOnLine: !phone,
-        wordUnder: phone,
-        inside: true,
-      });
-    }
-    for (const box of await measure(width, "150%")) {
-      expect(box.inside, `at ${width} px, text at 150%`).toBe(true);
+    for (const size of ["100%", "150%"]) {
+      for (const chip of await measure(width, size)) {
+        expect(chip, `at ${width} px, text at ${size}`).toEqual({ oneLine: true, inside: true });
+      }
     }
   }
 });
@@ -155,7 +157,7 @@ test("a manual answer from the guest sheet: saved as 'da voi', also with the dea
   await setDeadlineOf(w, romeDate(-1)); // closed: the couple can still write (AC4)
   await as(page, w.wedding.founder);
 
-  await row(page, "Anna Rossi").click();
+  await openPerson(page, "Anna Rossi");
   await expect(dialog(page).getByText(/^Ultima risposta: .+, dall'invitato$/)).toBeVisible();
   const before = (await storedAnswers(w))[0]!;
   await dialog(page).getByLabel("Cognome").fill("Rossi-Bianchi");
@@ -164,7 +166,7 @@ test("a manual answer from the guest sheet: saved as 'da voi', also with the dea
   // the surname is not the answer: origin, date and token stay as the guest left them
   expect((await storedAnswers(w))[0]).toEqual(before);
 
-  await row(page, "Anna Rossi-Bianchi").click();
+  await openPerson(page, "Anna Rossi-Bianchi");
   await choose(page, "Sì");
   await dialog(page).getByLabel("Vegano").check();
   await dialog(page).getByLabel("Allergie o altro").fill("Niente arachidi");
@@ -178,7 +180,7 @@ test("a manual answer from the guest sheet: saved as 'da voi', also with the dea
       diet_note: "Niente arachidi",
       source: "couple",
     });
-  await row(page, "Anna Rossi-Bianchi").click();
+  await openPerson(page, "Anna Rossi-Bianchi");
   await expect(dialog(page).getByText(/^Ultima risposta: .+, da voi$/)).toBeVisible();
 });
 
@@ -193,7 +195,7 @@ test("two partners answer the same person: the second gets a dialog naming the f
   const jolanda = await newSession(browser, testInfo);
   await as(jolanda.page, w.partnerB!.user);
 
-  for (const p of [page, jolanda.page]) await row(p, "Luca Rossi").click();
+  for (const p of [page, jolanda.page]) await openPerson(p, "Luca Rossi");
   await choose(jolanda.page, "No");
   await dialog(jolanda.page).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(toasts(jolanda.page).getByText("Modifiche salvate.")).toBeVisible();
@@ -220,7 +222,7 @@ test("the guest answered meanwhile: the dialog says 'L'invitato' and the guest's
   const { ids, link } = await family(w);
   const [anna] = ids as [string, string];
   await as(page, w.wedding.founder);
-  await row(page, "Anna Rossi").click();
+  await openPerson(page, "Anna Rossi");
   await choose(page, "Sì");
   await submitRsvp(link, [{ id: anna, status: "no" }]); // the guest answers while the sheet is open
   await dialog(page).getByRole("button", { name: "Salva", exact: true }).click();
@@ -241,7 +243,7 @@ test("No clears the preferences with a warning; 'Annulla' brings back answer, pr
   const original = (await storedAnswers(w))[0]!;
   await as(page, w.wedding.founder);
 
-  await row(page, "Anna Rossi").click();
+  await openPerson(page, "Anna Rossi");
   await choose(page, "No");
   await expect(
     dialog(page).getByText("Le preferenze di Anna Rossi verranno cancellate."),
@@ -358,7 +360,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   const jolanda = await newSession(browser, testInfo);
   await setNow(jolanda.context, baseURL!, middayOf(TODAY));
   await as(jolanda.page, w.partnerB!.user);
-  await expect(card(page).getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
+  await expect(deadlineText(page, /Nessuna scadenza/)).toBeVisible();
 
   // Jolanda opens the sheet on the old state (no deadline) and keeps it open
   await openMenu(jolanda.page, "Scadenza delle risposte");
@@ -372,7 +374,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   await expect(sheet.getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
   await sheet.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(toasts(page).getByText("Scadenza salvata.")).toBeVisible();
-  await expect(card(page).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
+  await expect(deadlineText(page, "Le risposte si chiudono stasera alle 23:59")).toBeVisible();
 
   // Jolanda's sheet was opened before: her save is refused with the new date, nothing is overwritten
   await stale.getByLabel("Rispondono entro il", { exact: true }).fill(day(3));
@@ -381,15 +383,18 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
     stale.getByText(/^Il tuo partner ha appena cambiato la scadenza: ora è (?:il |l')/),
   ).toBeVisible();
   await expect(
-    card(jolanda.page).getByText("Le risposte si chiudono stasera alle 23:59"),
+    deadlineText(jolanda.page, "Le risposte si chiudono stasera alle 23:59"),
   ).toBeVisible();
   await jolanda.page.keyboard.press("Escape");
 
   // the link sheet says it too, to both
   for (const p of [page, jolanda.page]) {
     await p.reload();
-    await expect(card(p).getByText("Le risposte si chiudono stasera alle 23:59")).toBeVisible();
-    await p.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
+    await expect(deadlineText(p, "Le risposte si chiudono stasera alle 23:59")).toBeVisible();
+    await openGroup(p, "Famiglia Rossi");
+    // the invitation is the group's first button: the link sheet is in its "Azioni"
+    await p.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }).click();
+    await dialog(p).getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
     await expect(dialog(p).getByText("Le risposte si chiudono stasera alle 23:59.")).toBeVisible();
     await p.keyboard.press("Escape");
   }
@@ -411,7 +416,7 @@ test("the deadline 'today': both partners read 'stasera alle 23:59' in the card 
   // removing it
   await dialog(page).getByRole("button", { name: "Togli la scadenza" }).click();
   await expect(toasts(page).getByText("Scadenza tolta.")).toBeVisible();
-  await expect(card(page).getByText(/Nessuna scadenza delle risposte/)).toBeVisible();
+  await expect(deadlineText(page, /Nessuna scadenza/)).toBeVisible();
   await jolanda.context.close();
 });
 
