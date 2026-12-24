@@ -107,6 +107,48 @@ describe("Riepilogo", () => {
   });
 });
 
+describe("Save the date (facoltativo)", () => {
+  const people = { wedding: [{ id: "1", name: "Anna Prova", group: null }], party: [] };
+  const std = {
+    scope: "u1:w1",
+    couple: ["Jolanda", "Tito"],
+    date: "2027-09-03",
+    datePeriod: false,
+    town: "Fiesole",
+    looks: { wedding: { style: "ceralacca", palette: 1 }, party: { style: "nero-oro", palette: 1 } },
+    cards: [],
+    senders: {},
+    step: null,
+  } as const;
+  const tab = (saveTheDate?: { data: typeof std; people: typeof people }) => (
+    <InvitesTab
+      data={data()}
+      partnerA="Jolanda"
+      partnerB="Tito"
+      recipients={recipients}
+      guests={guests}
+      counts={{ sent: 1, toSend: 2, resend: 0 }}
+      canWrite
+      saveTheDate={saveTheDate}
+    />
+  );
+
+  it("never sent: a quiet entry point in the Riepilogo, and the numbers of the invitations as they were (AC8, AC12)", () => {
+    render(tab({ data: std, people }));
+    expect(screen.getByRole("button", { name: "Prepara il save the date" })).toBeTruthy();
+    expect(screen.getByTestId("std-entry").textContent).toContain("Facoltativo");
+    expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 2");
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(actions.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("without the archive in the database there is no entry point", () => {
+    render(tab());
+    expect(screen.queryByTestId("std-entry")).toBeNull();
+  });
+});
+
 describe("Aspetto", () => {
   it("a style is saved at once with its colour, and Annulla puts it back", async () => {
     actions.saveSettings.mockResolvedValue(saved({ weddingStyle: "fioritura" }));
