@@ -403,9 +403,13 @@ export function SeatList({
             {without.map((g) => (
               <li
                 key={g.id}
-                className="border-border flex flex-wrap items-center gap-x-2 border-b py-1 last:border-b-0"
+                className={cn(
+                  "border-border flex flex-wrap items-center gap-x-2",
+                  !compact && "border-b py-1 last:border-b-0",
+                )}
               >
-                <span className={compact ? "min-w-0 flex-1 break-words" : NAME_CLASS}>
+                {/* in the column the names start where those of the seats do */}
+                <span className={compact ? "min-w-0 flex-1 pl-13 break-words" : NAME_CLASS}>
                   {fullName(g)} {tags(g)}
                 </span>
                 {actions(g)}
