@@ -91,11 +91,14 @@ export function MoneyRing({ data }: { data: MoneyData }) {
 export function TasksRing({ progress }: { progress: TaskProgress }) {
   const { done, total, overdue } = progress;
   const icon = <CalendarCheck aria-hidden className="size-6" />;
+  const count = done > 0 ? `su ${total}` : `0 su ${total}`;
+  // the wine part of the ring is said in words too: with nothing done it would read as work done
+  const unit = total === 0 ? "da iniziare" : overdue > 0 ? `${count}, ${overdue} in ritardo` : count;
   return (
     <Ring
       href="/percorso"
       name="Attività"
-      unit={total > 0 ? (done > 0 ? `su ${total}` : `0 su ${total}`) : "da iniziare"}
+      unit={unit}
       value={done > 0 ? done : undefined}
       icon={icon}
       segments={[

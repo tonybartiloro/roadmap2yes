@@ -86,6 +86,7 @@ describe("rings", () => {
   it("tasks: done out of all; with none done it says '0 su 20' (DES-4)", () => {
     const view = render(<TasksRing progress={{ done: 6, total: 20, overdue: 2 }} />);
     expect(screen.getByText("Attività: 6 fatte su 20, 2 in ritardo")).toBeTruthy();
+    expect(screen.getByText("su 20, 2 in ritardo")).toBeTruthy(); // seen, not only read aloud: never by colour alone
     view.unmount();
     render(<TasksRing progress={{ done: 0, total: 20, overdue: 0 }} />);
     expect(screen.queryByText("0")).toBeNull();
