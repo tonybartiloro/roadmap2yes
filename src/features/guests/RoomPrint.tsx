@@ -71,7 +71,7 @@ export function RoomPrint({ items }: { items: readonly RoomItem[] }) {
                 shape={item.table.shape ?? "round"}
                 fp={item.fp}
                 seats={item.seats}
-                pair={item.capacity === null && item.seats === 2}
+                pair={item.spouses && item.capacity === null && item.seats === 2}
                 taken={item.takenSeats}
               />
             </div>

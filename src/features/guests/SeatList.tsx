@@ -141,6 +141,33 @@ export function SeatList({
   const seatlessId = useId();
   const origin = useRef<{ x: number; y: number } | null>(null);
   const active = useRef(false);
+  // the person of the last "⋯" used, with the seat they had: their row is about to change
+  const pending = useRef<{ id: string; seat: number | null } | null>(null);
+
+  // Every render: the answer of the server may come long after the command, or before the dialog closes.
+  useEffect(() => {
+    const was = pending.current;
+    if (!was) return;
+    const now = members.find((g) => g.id === was.id);
+    if (now && (now.seat ?? null) === was.seat) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const settle = (tries: number) => {
+      const held = document.activeElement;
+      if (held?.closest('[role="dialog"], [role="menu"]')) {
+        if (tries > 0) timer = setTimeout(() => settle(tries - 1), 100);
+        return;
+      }
+      pending.current = null;
+      if (held && held !== document.body) return;
+      const panel = document.querySelector('[data-testid="table-panel"]');
+      const target = now
+        ? panel?.querySelector<HTMLElement>(`[data-seat-more="${was.id}"]`)
+        : panel?.querySelector<HTMLElement>(`[data-seat-row="${was.seat}"] button`);
+      (target ?? panel?.querySelector<HTMLElement>("h2"))?.focus();
+    };
+    timer = setTimeout(() => settle(10), 80);
+    return () => clearTimeout(timer);
+  });
 
   useEffect(() => {
     if (!drag) return;
@@ -171,24 +198,31 @@ export function SeatList({
     );
   }
 
-  /** The row's "⋯" goes away with the person: the focus stays in the list, on the freed seat. */
-  function removeAndRefocus(g: GuestView) {
-    onRemove(g);
-    const seat = g.seat;
-    if (seat == null) return;
-    setTimeout(() => {
-      if (document.activeElement && document.activeElement !== document.body) return;
-      document.querySelector<HTMLElement>(`[data-seat-row="${seat}"] button`)?.focus();
-    }, 300);
-  }
-
   function menu(g: GuestView) {
-    return readOnly ? null : (
+    if (readOnly) return null;
+    const follow = () => {
+      pending.current = { id: g.id, seat: g.seat ?? null };
+    };
+    return (
       <SeatMenu
         id={g.id}
         name={fullName(g)}
-        onChangeSeat={numbered ? () => onChangeSeat(g) : undefined}
-        onRemove={isSpouse(g) ? undefined : () => removeAndRefocus(g)}
+        onChangeSeat={
+          numbered
+            ? () => {
+                follow();
+                onChangeSeat(g);
+              }
+            : undefined
+        }
+        onRemove={
+          isSpouse(g)
+            ? undefined
+            : () => {
+                follow();
+                onRemove(g);
+              }
+        }
       />
     );
   }

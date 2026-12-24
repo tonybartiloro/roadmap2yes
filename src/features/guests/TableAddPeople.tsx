@@ -279,7 +279,7 @@ export function TableAddPeople({
             <AlertDialogTitle>Alcuni sono già seduti</AlertDialogTitle>
             <AlertDialogDescription>
               {ask
-                ? `${ask.alreadyElsewhere.length} di loro sono ${elsewhereText(ask.alreadyElsewhere.map((x) => x.table))}: li sposto qui?`
+                ? `${ask.alreadyElsewhere.length} di loro ${ask.alreadyElsewhere.length === 1 ? "è" : "sono"} ${elsewhereText(ask.alreadyElsewhere.map((x) => x.table))}: li sposto qui?`
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>

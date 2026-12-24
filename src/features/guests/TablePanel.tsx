@@ -25,7 +25,12 @@ export function TablePanel({
     <div className="flex flex-col gap-3" data-testid="table-panel">
       <div>
         <div className="flex items-start justify-between gap-3">
-          <h2 id={titleId} className="text-section min-w-0 [overflow-wrap:anywhere]">
+          {/* focusable: where the focus lands when the row it was on is gone */}
+          <h2
+            id={titleId}
+            tabIndex={-1}
+            className="text-section min-w-0 [overflow-wrap:anywhere]"
+          >
             {table.name}
           </h2>
           {chip ? (

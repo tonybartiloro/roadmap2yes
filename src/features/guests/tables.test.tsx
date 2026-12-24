@@ -251,7 +251,7 @@ describe("tables (AC14-AC16)", () => {
 
     it("asks first when someone sits elsewhere, and 'Sposta' moves everybody", async () => {
       const { free, elsewhere } = await setup();
-      expect(screen.getByText("1 di loro sono già al tavolo Due: li sposto qui?")).toBeTruthy();
+      expect(screen.getByText("1 di loro è già al tavolo Due: li sposto qui?")).toBeTruthy();
       expect(actions.bulkGuestsAction).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole("button", { name: "Sposta" }));
       await waitFor(() =>
@@ -362,6 +362,51 @@ describe("tables (AC14-AC16)", () => {
       expect(screen.getByText("3 persone per 2 posti.")).toBeTruthy();
       await userEvent.click(strip.getByRole("button", { name: "Apri il Tavolo 3" }));
       expect(screen.getByRole("region", { name: "3" })).toBeTruthy();
+    });
+  });
+
+  describe("on a computer: the focus and the read-only column", () => {
+    const narrow = window.matchMedia;
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ ...narrow(query), matches: true }));
+    });
+    afterEach(() => {
+      vi.stubGlobal("matchMedia", narrow);
+    });
+
+    const view = (guests: GuestView[], canWrite = true) => (
+      <GuestsScreen
+        snapshot={{ guests, groups: [], tables: [{ ...tbl("t1", "Rossi", 8), shape: "round" }] }}
+        partners={PARTNERS}
+        canWrite={canWrite}
+      />
+    );
+    const column = () => within(screen.getByTestId("table-panel"));
+
+    it.each([
+      ["Rimuovi dal tavolo", false],
+      ["Cambia posto", true],
+    ])("'%s' answered late: the focus goes to the freed seat (REV2-2)", async (command, dialog) => {
+      actions.assignGuestAction.mockResolvedValue({ ok: true, data: undefined });
+      const mario = guest({ firstName: "Mario", tableId: "t1", seat: 1 });
+      const { rerender } = render(view([mario]));
+      await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+      await userEvent.click(column().getByRole("button", { name: "Azioni per Mario Rossi" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: `${command} Mario Rossi` }));
+      if (dialog) await userEvent.keyboard("{Escape}");
+      await new Promise((done) => setTimeout(done, 400));
+      rerender(view([{ ...mario, tableId: null, seat: null }]));
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute("aria-label")).toBe("Aggiungi al posto 1"),
+      );
+    });
+
+    it("read-only: the people, no command", async () => {
+      render(view([guest({ firstName: "Mario", tableId: "t1", seat: 1 })], false));
+      await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+      expect(column().getByText("Puoi guardare, non modificare.")).toBeTruthy();
+      expect(column().getByRole("list", { name: "Posti" }).textContent).toContain("Mario Rossi");
+      expect(column().queryByRole("button")).toBeNull();
     });
   });
 

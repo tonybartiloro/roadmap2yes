@@ -4,7 +4,8 @@ import { Heart } from "lucide-react";
 import { ROOM, canShowNames, nameSeats, type Footprint, type Rect } from "@/domain/guests";
 import { cn } from "@/lib/utils";
 import { SPOT_TAKEN, type GuestView, type TableView } from "./data";
-import { AROUND, AROUND_MARK, SeatMarks } from "./SeatMarks";
+import { LINE_PX, mapCount, mapFontPx, mapName, type MapLabel } from "./map-labels";
+import { SeatMarks } from "./SeatMarks";
 import { useTableDrag, type Moving } from "./use-room-move";
 
 /** One live table as the room sees it: footprint, seats, who sits where (built once in `RoomView`). */
@@ -36,8 +37,6 @@ export interface RoomItem {
 const RING_CELLS = 1.3;
 /** The table top is this many cells inside its box: the chairs stand around it. */
 const BODY_CELLS = 0.75;
-/** Text size 11 px with a 13 px line. */
-const LINE_PX = 13;
 /** Width of one character of the count (11 px tabular, with a little room). */
 const CHAR_PX = 6.2;
 
@@ -122,38 +121,6 @@ export function accessibleName(
 
 const pct = (value: number, of: number) => `${(value / of) * 100}%`;
 
-/** Text on the tables from 1024 px: one size for the whole map, smaller on a small map. */
-const mapFontPx = (cellPx: number) => (cellPx < 14 ? 10 : 11);
-/** Width of a semibold text, a little generous. */
-const textPx = (text: string, fontPx: number) => text.length * fontPx * 0.48;
-
-/** What the map writes on a table from 1024 px: the couple's own says "Sposi". */
-export const mapName = (item: RoomItem): string =>
-  item.spouses && /\bsposi$/i.test(item.label) ? "Sposi" : item.label;
-
-const mapCount = (item: RoomItem): string =>
-  item.capacity === null ? String(item.seated) : `${item.seated} / ${item.capacity}`;
-
-/** Which of name and count fit inside the table top. */
-export function insideFit(item: RoomItem, cellPx: number) {
-  const fontPx = mapFontPx(cellPx);
-  // what the chairs leave free: they rest a little on the rim of the table
-  const clear = 2 * (AROUND + AROUND_MARK / 2);
-  const w = (item.fp.w - clear) * cellPx;
-  const h = (item.fp.h - clear) * cellPx;
-  const round = (item.table.shape ?? "round") === "round";
-  // on a round table the chairs at the sides only reach the upper line with their curve
-  const seat = (AROUND_MARK / 2) * cellPx;
-  const room = round
-    ? 2 * ((item.fp.w / 2 - AROUND) * cellPx - Math.sqrt(Math.max(0, seat ** 2 - 25))) - 1
-    : w - 2;
-  const marks = (item.over > 0 ? 8 : 0) + (item.touching.length > 0 ? 12 : 0);
-  return {
-    name: h >= 2 * LINE_PX && textPx(mapName(item), fontPx) <= room,
-    count: h >= LINE_PX && textPx(mapCount(item), fontPx) + marks <= w,
-  };
-}
-
 /**
  * Below 1024 px one map has one kind of label: the names when every table has room for its own,
  * the short sign on all otherwise.
@@ -167,38 +134,6 @@ export function namesInside(items: readonly RoomItem[], cellPx: number): boolean
   });
 }
 
-/**
- * Where a name that does not fit goes, whole: under the table, else above, at its right or at its
- * left, the first that is inside the room and on no other table. In cells.
- */
-export function outsidePlace(
-  at: Rect,
-  size: { w: number; h: number },
-  others: readonly Rect[],
-): { x: number; y: number } {
-  const x = Math.min(Math.max(at.x + at.w / 2 - size.w / 2, 0), ROOM.cols - size.w);
-  const y = at.y + at.h / 2 - size.h / 2;
-  const below = { x, y: at.y + at.h };
-  const places = [
-    below,
-    { x, y: at.y - size.h },
-    { x: at.x + at.w, y },
-    { x: at.x - size.w, y },
-  ];
-  return (
-    places.find(
-      (p) =>
-        p.x >= 0 &&
-        p.y >= 0 &&
-        p.x + size.w <= ROOM.cols &&
-        p.y + size.h <= ROOM.rows &&
-        !others.some(
-          (o) => p.x < o.x + o.w && o.x < p.x + size.w && p.y < o.y + o.h && o.y < p.y + size.h,
-        ),
-    ) ?? below
-  );
-}
-
 export function MapTable({
   item,
   at,
@@ -206,6 +141,7 @@ export function MapTable({
   showNames,
   selected = false,
   labels = "sign",
+  label,
   moving,
   blocked: wouldOverlap,
   tabIndex,
@@ -228,6 +164,8 @@ export function MapTable({
   selected?: boolean;
   /** "full" from 1024 px (name and count), below it "name" or "sign", the same on the whole map. */
   labels?: "full" | "name" | "sign";
+  /** From 1024 px: where this name goes (`placeLabels`). */
+  label?: MapLabel | undefined;
   /** Set on the table that is taken. */
   moving: Moving | null;
   blocked: boolean;
@@ -254,7 +192,8 @@ export function MapTable({
   const clash = drag.blocked || (taken && wouldOverlap);
   const touches = item.touching.length > 0;
   const shape = item.table.shape ?? "round";
-  const full = labels === "full";
+  // no room for the name: this table shows the short sign, as on a phone
+  const full = labels === "full" && label?.kind !== "sign";
   const ring = bodyFit(item.fp, cellPx, item.spouses, countText(item, roomy).length);
   const fit = labels === "name" ? ring : { ...ring, label: false };
   // On a phone the round tables have no room for a name: a short mark, or they are all the same dot (FEAT-2026-027)
@@ -263,13 +202,14 @@ export function MapTable({
   // the glyphs are lower than their line, and the ring of a table for two is nearly empty: a little less room will do
   const inner = (side: number) => (side - 2 * RING_CELLS) * cellPx;
   const showMark =
-    !fit.label && inner(item.fp.h) >= 7.5 && inner(item.fp.w) + 4 >= (item.spouses ? 10 : mark.length * CHAR_PX);
+    !fit.label && inner(item.fp.h) >= 7.5 && /* 4.5: 12.399999999999999 is room enough for 12.4 */ inner(item.fp.w) + 4.5 >= (item.spouses ? 10 : mark.length * CHAR_PX);
   const showCount = fit.count && (!showMark || lines >= 2); // one line only: which table it is comes first
   // From 1024 px: name and count, inside the table top or, when they do not fit, whole outside it.
-  const inside = insideFit(item, cellPx);
   const name = mapName(item);
   const fontPx = mapFontPx(cellPx);
-  const countOutside = full && !inside.name && !inside.count;
+  const outside = full && label?.kind === "outside" ? label : null;
+  const inside = full && !outside;
+  const countOutside = outside?.count === true;
   const count = (
     <>
       {mapCount(item)}
@@ -285,23 +225,6 @@ export function MapTable({
       ) : null}
     </>
   );
-  let outside: { style: React.CSSProperties } | null = null;
-  if (full && !inside.name && cellPx > 0) {
-    const maxPx = Math.max(item.fp.w * cellPx + 32, 112);
-    const textWidth = textPx(name, fontPx);
-    const widthPx = Math.min(textWidth * 1.1 + 8, maxPx);
-    const heightPx = LINE_PX * (Math.ceil(textWidth / maxPx) + (countOutside ? 1 : 0));
-    const size = { w: widthPx / cellPx, h: heightPx / cellPx };
-    const p = outsidePlace(at, size, others);
-    outside = {
-      style: {
-        left: pct(p.x - at.x, at.w),
-        top: pct(p.y - at.y, at.h),
-        width: widthPx,
-        fontSize: fontPx,
-      },
-    };
-  }
   const status = refused
     ? SPOT_TAKEN
     : clash
@@ -372,7 +295,7 @@ export function MapTable({
             style={{ fontSize: fontPx }}
             className="tabular text-card-foreground absolute inset-0 flex flex-col items-center justify-center leading-[13px] whitespace-nowrap"
           >
-            {inside.name ? (
+            {inside ? (
               <span data-table-name className="font-semibold">
                 {name}{" "}
               </span>
@@ -412,10 +335,19 @@ export function MapTable({
         <span
           aria-hidden
           data-table-name
-          style={outside.style}
-          className="text-foreground pointer-events-none absolute z-10 text-center leading-[13px] font-semibold [overflow-wrap:anywhere]"
+          style={{
+            left: pct(outside.box.x - at.x, at.w),
+            top: pct(outside.box.y - at.y, at.h),
+            width: outside.box.w * cellPx,
+            fontSize: fontPx,
+          }}
+          className="text-foreground pointer-events-none absolute z-10 text-center leading-[13px] font-semibold"
         >
-          {name}
+          {outside.lines.map((line, i) => (
+            <span key={i} className="block whitespace-nowrap">
+              {line}
+            </span>
+          ))}
           {countOutside ? <span className="tabular block font-normal">{count}</span> : null}
         </span>
       ) : null}
@@ -434,7 +366,7 @@ export function MapTable({
         fp={item.fp}
         seats={item.seats}
         taken={item.takenSeats}
-        pair={item.capacity === null && item.seats === 2}
+        pair={item.spouses && item.capacity === null && item.seats === 2}
         cellPx={cellPx}
         {...(showNames
           ? { names: new Map([...item.shortNames].filter(([seat]) => shownNames.has(seat))) }

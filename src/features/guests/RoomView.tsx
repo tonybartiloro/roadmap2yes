@@ -30,9 +30,10 @@ import {
 } from "@/domain/guests";
 import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { SPOT_TAKEN, STALE_CODES, type GuestView, type TableView } from "./data";
+import { placeLabels, type MapLabel } from "./map-labels";
 import { namesInside, type RoomItem } from "./MapTable";
 import { MoveBar } from "./MoveBar";
-import { RoomMap } from "./RoomMap";
+import { RoomMap, roomOrder } from "./RoomMap";
 import { RoomPrint } from "./RoomPrint";
 import { placeTablesAction } from "./tables-actions";
 import { TouchBanner } from "./TouchBanner";
@@ -83,6 +84,9 @@ export function useVista(
 }
 
 const DRAGGABLE = "(min-width: 768px)";
+/** From here "I tavoli" is beside the map. */
+const LIST_ASIDE = "(min-width: 105rem)";
+const NO_LABELS: ReadonlyMap<string, MapLabel> = new Map();
 
 const NAMES_KEY = "sala-mostra-nomi";
 const namesListeners = new Set<() => void>();
@@ -342,6 +346,33 @@ function ReadyRoom({
   const pairs = touchingPairsOf(items);
   const spousesTable = unplaced.find((i) => i.spouses);
 
+  // The names, where they are drawn now (a table taken is where the hand holds it).
+  const aside = useMediaQuery(LIST_ASIDE);
+  const labels = computer
+    ? placeLabels(
+        roomOrder(items).map((item) => ({
+          item,
+          at:
+            move.moving?.id === item.table.id ? { ...item.fp, ...move.moving.at } : item.rect,
+        })),
+        cellPx,
+      )
+    : NO_LABELS;
+  // a table that shows only its sign: "I tavoli" must be on the page, under the map if not beside it
+  const namesMissing = !aside && [...labels.values()].some((l) => l.kind === "sign");
+
+  // Under 1280 the chosen table is below the map: it is brought into view.
+  function reveal() {
+    if (!computer) return;
+    setTimeout(
+      () =>
+        document
+          .querySelector('[data-testid="table-panel"]')
+          ?.scrollIntoView?.({ block: "nearest" }),
+      50,
+    );
+  }
+
   // "Sposta" from the panel or from the banner: the bar opens on that table.
   const { take } = move;
   useEffect(() => {
@@ -408,6 +439,7 @@ function ReadyRoom({
                 <Button
                   type="button"
                   variant="outline"
+                  data-create-table=""
                   className="lg:bg-primary lg:text-primary-foreground lg:hover:bg-primary/90 lg:border-primary"
                   onClick={onCreate}
                 >
@@ -436,7 +468,11 @@ function ReadyRoom({
               canDrag={canWrite && wide}
               selectedId={chosenId}
               labels={computer ? "full" : namesInside(items, cellPx) ? "name" : "sign"}
-              onOpen={(item) => onOpen(item.table)}
+              placed={labels}
+              onOpen={(item) => {
+                onOpen(item.table);
+                reveal();
+              }}
               onDrop={(item, to) => void move.commit(item, to)}
               onRefuse={refuse}
             >
@@ -499,9 +535,19 @@ function ReadyRoom({
               ) : null}
             </p>
           </div>
-          {strip}
+          {strip ? (
+            <div
+              className="contents"
+              onClick={(event) => {
+                if ((event.target as Element).closest("button")) reveal();
+              }}
+            >
+              {strip}
+            </div>
+          ) : null}
+          {namesMissing ? <div data-names-missing="">{list}</div> : null}
         </div>
-        {list}
+        {namesMissing ? null : list}
         {panel || unplaced.length > 0 ? (
           <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start xl:flex xl:w-[330px] xl:shrink-0">
             {panel ? (

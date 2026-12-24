@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Direction, Rect } from "@/domain/guests";
+import type { MapLabel } from "./map-labels";
 import { MapTable, type RoomItem } from "./MapTable";
 import type { useRoomMove } from "./use-room-move";
 
@@ -34,6 +35,7 @@ export function RoomMap({
   canDrag,
   selectedId = null,
   labels,
+  placed,
   onOpen,
   onDrop,
   onRefuse,
@@ -49,6 +51,8 @@ export function RoomMap({
   /** The table of the right column. */
   selectedId?: string | null;
   labels: "full" | "name" | "sign";
+  /** From 1024 px: the name of every table, placed in one pass. */
+  placed: ReadonlyMap<string, MapLabel>;
   onOpen: (item: RoomItem) => void;
   onDrop: (item: RoomItem, to: { x: number; y: number }) => void;
   onRefuse: () => void;
@@ -111,6 +115,7 @@ export function RoomMap({
             showNames={showNames}
             selected={item.table.id === selectedId}
             labels={labels}
+            label={placed.get(item.table.id)}
             moving={taken ? moving : null}
             blocked={taken && move.blocked}
             tabIndex={item.table.id === tabbable ? 0 : -1}

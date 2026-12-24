@@ -30,7 +30,12 @@ export function TableList({
     <section
       aria-labelledby="table-list-title"
       data-testid="table-list"
-      className={cn("bg-card shadow-card rounded-lg p-4 print:hidden", className)}
+      className={cn(
+        "bg-card shadow-card rounded-lg p-4 print:hidden",
+        className,
+        // shown also from 1024 px when the map could not write every name (`RoomView`)
+        "in-data-[names-missing]:block!",
+      )}
     >
       <h2 id="table-list-title" className="mb-2 text-base">
         I tavoli
