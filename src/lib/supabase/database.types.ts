@@ -977,6 +977,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sent_save_the_dates": {
+                  Row: {
+                    "channel": string,"couple": (string)[],"date": string,"event": string,"id": string,"message": string,"palette": number,"phrase": string,"sent_at": string,"sent_by": string,"style": string,"town": string | null,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel": string,"couple": (string)[],"date": string,"event": string,"id": string,"message": string,"palette": number,"phrase": string,"sent_at"?: string,"sent_by": string,"style": string,"town"?: string | null,"wedding_id": string
+                  }
+                  Update: {
+                    "channel"?: string,"couple"?: (string)[],"date"?: string,"event"?: string,"id"?: string,"message"?: string,"palette"?: number,"phrase"?: string,"sent_at"?: string,"sent_by"?: string,"style"?: string,"town"?: string | null,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sent_save_the_dates_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"task_suggestion_dismissals": {
                   Row: {
                     "dismissed_at": string,"dismissed_by": string | null,"id": string,"kind": string,"template_key": string,"wedding_id": string
@@ -1320,6 +1340,12 @@ isOneToOne: false
                            },
 "rsvp_unmark_shared":
 { Args: { "p_link_id": string,"p_previous": Json }; Returns: Json
+                           },
+"save_the_date_mark_sent":
+{ Args: { "p_card": Json,"p_id": string }; Returns: Json
+                           },
+"save_the_date_unmark_sent":
+{ Args: { "p_id": string }; Returns: Json
                            },
 "set_reference_scenario":
 { Args: { "p_option_id"?: string }; Returns: Json
