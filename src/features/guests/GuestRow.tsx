@@ -176,12 +176,22 @@ export const GuestRow = memo(function GuestRow({
       <span className="col-start-2 row-start-1 min-w-0 font-semibold [overflow-wrap:anywhere]">
         {name}
         {guest.spouse ? (
-          <span className="bg-muted ml-2 inline-flex items-center gap-1 rounded-full px-2 text-sm font-semibold whitespace-nowrap">
+          <span
+            className={cn(
+              "bg-muted ml-2 inline-flex items-center gap-1 rounded-full px-2 text-sm font-semibold whitespace-nowrap",
+              current && "bg-card",
+            )}
+          >
             <Heart aria-hidden className="size-3.5 shrink-0" />
             Sposi
           </span>
         ) : guest.witness ? (
-          <span className="bg-muted ml-2 inline-flex items-center rounded-full px-2 text-sm font-semibold whitespace-nowrap">
+          <span
+            className={cn(
+              "bg-muted ml-2 inline-flex items-center rounded-full px-2 text-sm font-semibold whitespace-nowrap",
+              current && "bg-card",
+            )}
+          >
             Testimone
           </span>
         ) : null}
