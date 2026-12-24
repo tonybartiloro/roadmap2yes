@@ -1,7 +1,7 @@
-# FEAT-2026-028: code review, rounds 1-2
+# FEAT-2026-028: code review, rounds 1-3
 
-Verdict: changes requested
-Scope reviewed: round 1 `git diff ae99d24..77ec009` (T1-T3); round 2 `77ec009..5271099` (537ce06 thumbnails, 5271099 fixes). Line numbers: REV-1 to 6 at 77ec009, REV-7 and 8 at 5271099.
+Verdict: approved
+Scope reviewed: round 1 `git diff ae99d24..77ec009` (T1-T3); round 2 `77ec009..5271099` (537ce06 thumbnails, 5271099 fixes); round 3 89462c9 (REV-7, REV-8) and ab4bd99 (QA-1, QA-2). Line numbers: REV-1 to 6 at 77ec009, REV-7 and 8 at 5271099.
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
@@ -11,20 +11,20 @@ Scope reviewed: round 1 `git diff ae99d24..77ec009` (T1-T3); round 2 `77ec009..5
 | REV-4 | should-fix | `SaveTheDateSheet.tsx:536-561`; `SaveTheDateSheet.test.tsx:129` | Without `navigator.share` (desktop) the WhatsApp link is a second write path, and no test reaches it: every test stubs `share`. | Missing test on a path that records a send. | One test without `navigator.share`: href has the message, one click writes one `message` row; not offered when the text is wrong. | Fixed 5271099: tests added. They exposed a real defect: the link was swapped for a disabled button during the tap, so it could record without opening WhatsApp. Records at the tap like the invitation, and now says that only WhatsApp was opened, with Annulla if it was not sent. | ✅ |
 | REV-5 | nit | `SentList.tsx:111`; `src/domain/invites/save-the-date.ts:210-221` | The "identical card" key is written twice. | A field added to one only gives duplicate React keys. | Export `sameCardKey` and use it. | Fixed 5271099. | ✅ |
 | REV-6 | nit | `copy.ts:43,61`; `data.ts:74` | `COPY.stepQuestion` is unused; `limitOf` needs no export; `{ ...row, version: row.version }` is just `row`. | Dead code. | Remove. | Fixed 5271099. | ✅ |
-| REV-7 | should-fix | `use-save-the-date.ts:56-61`; `SaveTheDateSheet.tsx:122-129` | On removal the sent templates go back as typed texts even when they are the default ones (also with the AC10 prefix). BR7 without a town, Annulla, then fill in the comune: the card shows it, the message still leaves it out. | A default turns into a pinned hand text: it no longer follows the town (BR1) or gets the AC10 prefix, and can keep an old prefix. | Restore only what differs from the default: same `isDefault` rule as `startingSaveTheDateTexts` (prefix stripped, both town variants, phrase too). Test: default send, Annulla, town added. | Fixed 89462c9: only hand-written phrase/message go back (same `isDefault` rule, now shared in the domain); a hand text goes back as sent. Test added. | ❌ |
-| REV-8 | should-fix | `use-save-the-date.ts:100-104,128-148` | A stored entry leaves only through a successful write or a late cancel. Answer lost (page reloaded while writing) but row written: the entry is only hidden. "Annulla" of that row, here or on the other phone, brings back "Non sono riuscito a segnare l'invio" with "Riprova", which writes the removed send again. | A cancelled send comes back; the list is never cleared (also a permanently refused card stays until sign-out). | In `remove` call `keep(key, id, null)`; drop from storage the entries whose id is in `cards`. A "Lascia perdere" button would cover the refused card. Test: stored entry + row, Annulla, no alert. | Fixed 89462c9: entry removed in `remove` and as soon as its id is in `cards`; a card refused for good (`invalid_card`) has "Lascia perdere" (`too_many_sent` stays retryable only). Tests added. | ❌ |
+| REV-7 | should-fix | `use-save-the-date.ts:56-61`; `SaveTheDateSheet.tsx:122-129` | On removal the sent templates go back as typed texts even when they are the default ones (also with the AC10 prefix). BR7 without a town, Annulla, then fill in the comune: the card shows it, the message still leaves it out. | A default turns into a pinned hand text: it no longer follows the town (BR1) or gets the AC10 prefix, and can keep an old prefix. | Restore only what differs from the default: same `isDefault` rule as `startingSaveTheDateTexts` (prefix stripped, both town variants, phrase too). Test: default send, Annulla, town added. | Fixed 89462c9: only hand-written phrase/message go back (same `isDefault` rule, now shared in the domain); a hand text goes back as sent. Test added. | ✅ |
+| REV-8 | should-fix | `use-save-the-date.ts:100-104,128-148` | A stored entry leaves only through a successful write or a late cancel. Answer lost (page reloaded while writing) but row written: the entry is only hidden. "Annulla" of that row, here or on the other phone, brings back "Non sono riuscito a segnare l'invio" with "Riprova", which writes the removed send again. | A cancelled send comes back; the list is never cleared (also a permanently refused card stays until sign-out). | In `remove` call `keep(key, id, null)`; drop from storage the entries whose id is in `cards`. A "Lascia perdere" button would cover the refused card. Test: stored entry + row, Annulla, no alert. | Fixed 89462c9: entry removed in `remove` and as soon as its id is in `cards`; a card refused for good (`invalid_card`) has "Lascia perdere" (`too_many_sent` stays retryable only). Tests added. | ✅ |
 
 ## AC coverage
-AC1 ✅ (sheet, PercorsoScreen, page tests) · AC2 ✅ (domain, sheet) · AC3 ✅ · AC4 ✅ (REV-7 after a removal) · AC5 partial: player mocked, "riduci movimento" left to T4 · AC6 ✅ · AC7 ✅ · AC8 ✅ (pgTAP fingerprint, `InviteCard` hashes, `scene/**` untouched) · AC9 ✅ · AC10 ✅ · AC11 ✅ · AC12 ✅ (InvitesTab; e2e in T4) · AC13 ✅
+AC1 ✅ (sheet, PercorsoScreen, page tests) · AC2 ✅ (domain, sheet) · AC3 ✅ · AC4 ✅ · AC5 partial in unit tests (player mocked; "riduci movimento" is e2e) · AC6 ✅ · AC7 ✅ · AC8 ✅ (pgTAP fingerprint, `InviteCard` hashes, `scene/**` untouched) · AC9 ✅ · AC10 ✅ · AC11 ✅ · AC12 ✅ · AC13 ✅
 
 ## Checked
 - Invitations: `scene/**`, `content.ts`, `texts.ts` untouched; `InviteCard` differs only for an empty place; `VideoBlock` extraction equivalent; `StylePicker` unchanged without `cardOf`.
-- Database (disposable local): anon and service_role nothing; authenticated has SELECT and the two DEFINER functions only; no trigger; `save_the_date.test.sql` 55/55, rolled back. Additive both ways. Not changed in round 2.
-- Stored unsaved sends: card only (no guest data beyond what a couple types in the message), keyed by user and wedding, removed at sign-out, same id on retry. `too_many_sent` is recoverable (Annulla, then Riprova); `invalid_card` is hardly reachable, the app checks what the database checks.
-- Unit tests of the touched areas at 5271099: 238/238. No new real name or venue.
+- Database (disposable local): anon and service_role nothing; authenticated has SELECT and the two DEFINER functions only; no trigger; `save_the_date.test.sql` 55/55, rolled back. Additive both ways. Not changed after round 1.
+- Stored unsaved sends: card only (no guest data beyond what a couple types in the message), keyed by user and wedding, removed at sign-out, same id on retry.
+- Unit tests of the save the date at ab4bd99: 77/77 (touched areas at 5271099: 238/238). No new real name or venue.
 
 ## Not verified
-Share and video on a real phone; the WhatsApp link in a browser (tried by the coordinator, Chromium and WebKit); the six scenes by eye; e2e, old-schema e2e, axe, 320 px; typecheck, lint, build; the whole pgTAP suite.
+Share and video on a real phone; the WhatsApp link in a browser (tried by the coordinator, Chromium and WebKit); the six scenes by eye; e2e (running by the coordinator), old-schema e2e, axe, 320 px; typecheck, lint, build; the whole pgTAP suite.
 
 ## Questions for the developer
 None.

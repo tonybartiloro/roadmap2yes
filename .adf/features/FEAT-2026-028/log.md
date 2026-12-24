@@ -11,3 +11,11 @@
 - Piano dell'architect: "Save the date" al posto dei nomi, scene degli inviti intatte; una tabella nuova, additiva; un foglio che riusa i pezzi di "Manda l'invito".
 - Gate B registrato sulle parole dello sviluppatore, dette prima del piano: "procedi a costruirlo", "Vai avanti anche sul resto confermo tutto". La tabella nuova e le decisioni P1-P3 gli vengono riportate prima del sì alla produzione, che resta suo.
 - P1 e P2 accettate; P3 cambiata: la bozza dei testi non si perde.
+
+## F3-F4 costruzione e guida, 2026-12-24
+- Costruito in quattro parti: regole e pezzi condivisi, tabella con permessi, tappa del Percorso, foglio con archivio. Le miniature degli stili mostrano la cartolina del save the date (537ce06).
+- Revisione (`reviews/code-1.md`): REV-1..8 corretti in 5271099 e 89462c9. "Annulla" non fa perdere i testi scritti a mano; un invio non registrato resta detto sul telefono, senza dati degli invitati, finché non si riprova.
+- Sospetto sul link WhatsApp dell'invito già online, sostituito durante il proprio tocco: provato lo stesso schema in Chromium, Chrome e WebKit, la pagina si apre e l'invio conta. Nessun difetto; Firefox non provato.
+- QA (`reviews/qa-1.md`): nessun difetto grave; QA-1 e QA-2 corretti in ab4bd99. Il test instabile di `share.test.ts` dipendeva da un timer di jsdom, non dall'app.
+- Guida e pagine tecniche: 0b11e56, 32d5215.
+- Non provato: telefono vero e chat vere (BR7).
