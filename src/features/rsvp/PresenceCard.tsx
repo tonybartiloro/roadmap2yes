@@ -35,7 +35,8 @@ const TOGGLES = [
 ] as const;
 
 /** A 44 px target; from 768 px a pill. */
-const CHIP = "inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold whitespace-nowrap";
+const CHIP =
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-semibold whitespace-nowrap";
 
 /** The row as one string: also its `aria-label` (the focus returns to it by that label). */
 export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>
