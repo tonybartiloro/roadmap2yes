@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Maximize2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { joinNames, type InviteContent, type Placeholder } from "@/domain/invites";
 import { SendNotes, SendPreview } from "@/features/rsvp/SendPanel";
@@ -14,7 +13,7 @@ import { formatSharedDay, whatsappHref, whatsappText } from "@/features/rsvp/vie
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
-import { createVideoRunner, type VideoRunner, type VideoState } from "../files/runner";
+import { createVideoRunner } from "../files/runner";
 import {
   canShareVideo,
   copyInTap,
@@ -24,7 +23,6 @@ import {
   shareVideo,
   type SendMark,
 } from "../files/share";
-import { inviteFonts } from "../fonts";
 import { InviteCard } from "../public/InviteCard";
 import { prepareInviteAction } from "../send-actions";
 import { LongNamesNotice } from "./LongNamesNotice";
@@ -41,6 +39,7 @@ import {
 } from "./send-invite";
 import { useInviteSend } from "./use-invite-send";
 import { VideoBusy } from "./video-busy";
+import { useVideo, VideoBlock } from "./VideoBlock";
 
 /** Words of design 2.4 and, where it has none, of the same tone. The queue says the same ones. */
 export const COPY = {
@@ -81,8 +80,6 @@ const NOUN: Record<Placeholder, string> = {
 export const phraseNote = (missing: readonly Placeholder[]) =>
   `La frase dell'invito usa ${joinNames(missing.map((token) => NOUN[token]))}, che non c'è ancora: senza non posso fare il video. Puoi mandare solo il messaggio.`;
 
-const IDLE: VideoState = { phase: "idle" };
-const STARTING: VideoState = { phase: "preparing", percent: 0 };
 export const canShareText = () =>
   typeof navigator !== "undefined" && typeof navigator.share === "function";
 
@@ -91,13 +88,16 @@ export function StillPreview({
   content,
   heading,
   note = COPY.stillPreview,
+  label = "Anteprima dell'invito",
 }: {
   content: InviteContent;
   heading: string;
   note?: string;
+  /** Accessible name of the section. */
+  label?: string;
 }) {
   return (
-    <section aria-label="Anteprima dell'invito" className="flex min-w-0 flex-col gap-2">
+    <section aria-label={label} className="flex min-w-0 flex-col gap-2">
       <h3 className="text-base font-medium">{heading}</h3>
       <div
         className="relative mx-auto overflow-hidden rounded-lg border"
@@ -124,39 +124,6 @@ export function StillPreview({
 const stillPreview = (content: InviteContent) => (
   <StillPreview content={content} heading={`Anteprima per ${content.namesText}`} />
 );
-
-/** The video of the invitation on screen; `wanted` null = none can be made. */
-function useVideo(wanted: InviteContent | null, createRunner: typeof createVideoRunner) {
-  const runner = useRef<VideoRunner | null>(null);
-  const [video, setVideo] = useState<VideoState>(IDLE);
-  /** "Annulla". Without it, idle is only the moment before the work starts. */
-  const [stopped, setStopped] = useState(false);
-  useEffect(() => {
-    const mine = createRunner({ fonts: inviteFonts });
-    runner.current = mine;
-    const off = mine.subscribe(() => setVideo(mine.state()));
-    return () => {
-      off();
-      mine.dispose();
-      runner.current = null;
-    };
-  }, [createRunner]);
-  useEffect(() => {
-    if (wanted) runner.current?.open(wanted);
-    else runner.current?.cancel();
-  }, [wanted, createRunner]);
-  return {
-    video: wanted && video.phase === "idle" && !stopped ? STARTING : video,
-    again: () => {
-      setStopped(false);
-      if (wanted) runner.current?.open(wanted);
-    },
-    cancel: () => {
-      setStopped(true);
-      runner.current?.cancel();
-    },
-  };
-}
 
 export type SendInviteSheetProps = {
   /** The working link of the recipient (one link sent = one copy). */
@@ -258,6 +225,12 @@ function OpenSheet({
   const { video, again, cancel } = useVideo(wanted, createRunner);
   const file = wanted && video.phase === "ready" ? video.file : null;
   const making = wanted !== null && video.phase === "preparing";
+  const videoWords = {
+    slow: COPY.slow,
+    unsupported: COPY.unsupported,
+    failed: COPY.videoFailed,
+    stopped: COPY.stopped,
+  };
   const slow = video.phase === "preparing" && video.slow === true;
 
   const starting = !prepared
@@ -365,15 +338,6 @@ function OpenSheet({
   }
 
   const names = joinNames([...firstNames]);
-  const percent = video.phase === "preparing" ? video.percent : 0;
-  /** Said out loud every quarter, not at every percent (design 6). */
-  const spoken = file
-    ? "Video pronto"
-    : making
-      ? percent < 25
-        ? "Preparo il video"
-        : `Preparo il video: ${Math.floor(percent / 25) * 25}%`
-      : "";
   const alertClass = "text-destructive text-base";
   const note = "border-border flex flex-col items-start rounded-md border p-3 text-base";
 
@@ -443,50 +407,7 @@ function OpenSheet({
             <SendPreview plan={plan} {...(making ? { still: stillPreview } : {})} />
 
             {wanted ? (
-              // as tall as the progress: the big button does not move when the video is ready
-              <div className="flex min-h-24 flex-col gap-2">
-                <p role="status" className={file ? "text-base font-medium" : "sr-only"}>
-                  {spoken}
-                </p>
-                {making ? (
-                  <>
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-base">{`Preparo il video… ${percent}%`}</p>
-                      <Button type="button" variant="outline" className="min-h-11" onClick={cancel}>
-                        Annulla
-                      </Button>
-                    </div>
-                    <Progress value={percent} aria-label="Preparo il video" />
-                    <p className="text-muted-foreground text-sm">Tieni aperta questa pagina.</p>
-                    {slow ? (
-                      <p role="status" className="text-base">
-                        {COPY.slow}
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-                {video.phase === "failed" ? (
-                  <p role="alert" className="text-base">
-                    {video.reason === "unsupported"
-                      ? COPY.unsupported
-                      : video.reason === "too-slow"
-                        ? COPY.slow
-                        : COPY.videoFailed}
-                  </p>
-                ) : null}
-                {video.phase === "idle" ? <p className="text-base">{COPY.stopped}</p> : null}
-                {video.phase === "idle" ||
-                (video.phase === "failed" && video.reason !== "unsupported") ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 self-start"
-                    onClick={again}
-                  >
-                    {video.phase === "idle" ? "Prepara il video" : "Riprova"}
-                  </Button>
-                ) : null}
-              </div>
+              <VideoBlock video={video} words={videoWords} onCancel={cancel} onAgain={again} />
             ) : null}
 
             {blocked ? null : (

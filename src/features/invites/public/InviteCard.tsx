@@ -111,7 +111,8 @@ export function InviteCard({ content, className, titleId, titleRef, textRef }: I
         <span className={styles.rule} aria-hidden="true" />
         <p className={styles.day}>{content.dayText}</p>
         {content.timeText ? <p className={styles.day}>{content.timeText}</p> : null}
-        <p className={styles.place}>{content.placeText}</p>
+        {/* empty only on a save the date without a town: an invitation always has "Luogo da confermare" */}
+        {content.placeText ? <p className={styles.place}>{content.placeText}</p> : null}
       </div>
     </div>
   );

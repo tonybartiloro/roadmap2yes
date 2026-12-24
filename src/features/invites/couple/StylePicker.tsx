@@ -29,10 +29,10 @@ export function Choice({ value, checked, disabled, children }: { value: string; 
 }
 
 /** Matrimonio | Party. */
-export function EventSwitch({ event, onChange, disabled }: { event: InviteEvent; onChange: (event: InviteEvent) => void; disabled?: boolean }) {
+export function EventSwitch({ event, onChange, disabled, label = "Invito per" }: { event: InviteEvent; onChange: (event: InviteEvent) => void; disabled?: boolean; label?: string }) {
   return (
     <RadioGroup
-      aria-label="Invito per"
+      aria-label={label}
       value={event}
       onValueChange={(next) => (next === "wedding" || next === "party") && onChange(next)}
       className="grid-cols-2"
@@ -90,6 +90,7 @@ export function StylePicker({
   remembered,
   onChange,
   disabled,
+  note = "Stile e colori valgono per tutti gli inviti di questo evento.",
 }: {
   event: InviteEvent;
   style: StyleId;
@@ -97,6 +98,8 @@ export function StylePicker({
   remembered: Readonly<Partial<Record<StyleId, PaletteNumber>>>;
   onChange: (style: StyleId, palette: PaletteNumber) => void;
   disabled?: boolean;
+  /** The line under the colours: what the choice is for. */
+  note?: string;
 }) {
   const current = STYLES[style];
   const off = disabled ? { disabled } : {};
@@ -158,7 +161,7 @@ export function StylePicker({
           })}
         </RadioGroup>
       </div>
-      <p className="text-muted-foreground text-sm">Stile e colori valgono per tutti gli inviti di questo evento.</p>
+      <p className="text-muted-foreground text-sm">{note}</p>
     </div>
   );
 }
