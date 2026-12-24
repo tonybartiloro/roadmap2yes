@@ -355,7 +355,7 @@ describe("review code-1", () => {
     expect(scrollTo).not.toHaveBeenCalled();
     nav.segment = null;
     view.rerender(shell(snapshot()));
-    expect(scrollTo).toHaveBeenCalledWith(0, 640);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 640));
   });
 
   it("REV-2: paid beyond the agreed is not called agreed, in the card and in the notice", () => {

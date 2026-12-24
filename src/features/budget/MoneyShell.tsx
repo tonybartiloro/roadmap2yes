@@ -81,12 +81,15 @@ export function MoneyShell({
 
   const onCategory = segment !== null;
 
-  // A phone goes back to where it left /budget, "Indietro" being a link like any other.
+  // A phone goes back to where it left /budget: "Indietro" is a link like any other, and the
+  // browser's own back restores a position taken from the short category page.
   const leftAt = useRef<number | null>(null);
   useEffect(() => {
     if (segment !== null || leftAt.current === null) return;
-    window.scrollTo(0, leftAt.current);
+    const top = leftAt.current;
     leftAt.current = null;
+    // the next frame: after the browser's own restoring
+    requestAnimationFrame(() => window.scrollTo(0, top));
   }, [segment]);
 
   // The column has its own scroll: a new category starts at its top.
