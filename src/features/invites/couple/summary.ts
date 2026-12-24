@@ -64,7 +64,13 @@ export function missingItems(input: { couple: readonly string[]; date: string | 
   return out;
 }
 
-export type PreviewOption = Readonly<{ id: string; label: string; people: readonly InvitePerson[] }>;
+export type PreviewOption = Readonly<{
+  id: string;
+  label: string;
+  people: readonly InvitePerson[];
+  /** The guests behind `people`, in the same order. */
+  guestIds: readonly string[];
+}>;
 
 /**
  * The recipients the preview can use, with the first names of THAT invitation (never the group's name, BR1).
@@ -79,14 +85,15 @@ export function previewOptions(
   const byId = new Map(guests.map((g) => [g.id, g]));
   return recipients.flatMap((recipient) => {
     // `memberIds` is already in the one order of the names (REV2-4): its index is the position.
-    const people = recipient.memberIds
+    const coming = recipient.memberIds
       .map((id, position) => ({ guest: byId.get(id), position }))
       .filter(
         (m): m is { guest: GuestView; position: number } =>
           m.guest !== undefined && (event === "wedding" ? m.guest.partyOnly !== true : m.guest.partyOnly === true),
-      )
-      .map(({ guest, position }) => ({ firstName: guest.firstName, category: guest.category, position }));
+      );
+    const people = coming.map(({ guest, position }) => ({ firstName: guest.firstName, category: guest.category, position }));
     const label = joinNames(inviteNames(people));
-    return label === "" ? [] : [{ id: `${recipient.kind}:${recipient.id}`, label, people }];
+    const guestIds = coming.map((m) => m.guest.id);
+    return label === "" ? [] : [{ id: `${recipient.kind}:${recipient.id}`, label, people, guestIds }];
   });
 }

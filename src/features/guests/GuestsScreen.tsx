@@ -88,6 +88,9 @@ import { inviteRows, markText, recipientKey, type SentBook } from "@/features/in
 import { inviteCounts } from "@/features/invites/couple/summary";
 import { EmailOffer, type EmailService } from "@/features/invites/couple/EmailOffer";
 import { hadLink, recipientEmails } from "@/features/invites/couple/email-plan";
+import { InvitesSkeleton } from "@/features/invites/couple/InvitesSkeleton";
+import { useInvitesDraft } from "@/features/invites/couple/use-invites-draft";
+import { coupleNames } from "@/domain/invites";
 import { VideoBusy } from "@/features/invites/couple/video-busy";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
@@ -198,13 +201,7 @@ export interface RsvpProps {
  * The Inviti tab is its own chunk (fonts, preview): the list and the room never download it. While it comes,
  * the three blocks show as a skeleton (design 2.1, "Caricamento").
  */
-const TabSkeleton = () => (
-  <div className="flex flex-col gap-4" aria-busy="true" data-testid="invites-skeleton">
-    {[0, 1, 2].map((n) => (
-      <div key={n} className="bg-muted h-24 animate-pulse rounded-md" aria-hidden />
-    ))}
-  </div>
-);
+const TabSkeleton = () => <InvitesSkeleton busy />;
 const InvitesTab = dynamic(
   () => import("@/features/invites/couple/InvitesTab").then((m) => m.InvitesTab),
   {
@@ -343,6 +340,11 @@ export function GuestsScreen({
     [invites],
   );
   const sentBook = invites && invites.state !== "error" ? invites.sent : undefined;
+  // held here, above the tab: drafts and "Per chi" survive Persone and Tavoli (AC7)
+  const invitesDraft = useInvitesDraft(
+    invites && invites.state !== "error" ? invites.state : null,
+    coupleNames(invites?.partnerA ?? null, invites?.partnerB ?? null, 1).length,
+  );
   // AC12, AC16: the one mark of each recipient, from the last sends and the data of now.
   const marks = useMemo(
     () =>
@@ -1170,13 +1172,26 @@ export function GuestsScreen({
         </TabsContent>
         {invites ? (
           <TabsContent value="invites">
-            {invites.state === "error" ? (
+            {invites.state === "error" || !invitesDraft ? (
               <InvitesTabError />
             ) : (
               // the animations of the emails need the phone for themselves: the preview behind stays still
               <VideoBusy value={sheet?.kind === "emailAll"}>
                 <InvitesTab
                   data={invites.state}
+                  draft={invitesDraft}
+                  queue={
+                    !rsvp?.canWrite || !createAll
+                      ? null
+                      : queueExpired
+                        ? "expired"
+                        : {
+                            onOpen: () => {
+                              changeTab("people");
+                              setSheet({ kind: "queue" });
+                            },
+                          }
+                  }
                   partnerA={invites.partnerA}
                   partnerB={invites.partnerB}
                   recipients={model?.recipients ?? []}

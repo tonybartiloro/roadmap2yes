@@ -69,6 +69,13 @@ describe("previewOptions", () => {
     expect(previewOptions(recipients, people, "wedding").map((o) => o.label)).toEqual(["Luca, Marta e Nina"]);
   });
 
+  it("carries the guests behind the names, one for one", () => {
+    const [option] = previewOptions(recipients, people, "wedding");
+    expect(option!.guestIds.map((id) => people.find((g) => g.id === id)!.firstName)).toEqual(
+      option!.people.map((p) => p.firstName),
+    );
+  });
+
   it("the party is for those invited to the party alone", () => {
     expect(previewOptions(recipients, people, "party").map((o) => o.label)).toEqual(["Paolo"]);
   });

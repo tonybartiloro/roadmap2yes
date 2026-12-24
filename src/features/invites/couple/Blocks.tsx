@@ -1,39 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup } from "@/components/ui/radio-group";
-import { COPY } from "./copy";
 import { Choice } from "./StylePicker";
-import type { InviteCounts, Missing } from "./summary";
 import type { FirstPartner } from "../data";
-
-/** Riepilogo: the numbers, what is missing with the way to fix it, and the lines of the design. No switch (AC1). */
-export function SummaryBlock({ counts, missing, canWrite }: { counts: InviteCounts | null; missing: readonly Missing[]; canWrite: boolean }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {counts ? (
-        <p className="text-lg font-medium" data-testid="invite-counts">
-          Mandati {counts.sent} · Da mandare {counts.toSend}
-          {counts.resend > 0 ? ` · Da rimandare ${counts.resend}` : ""}
-        </p>
-      ) : null}
-      {missing.map((item) => (
-        <div key={item.key} className="border-border flex flex-col items-start gap-1 rounded-md border p-3" data-testid={`missing-${item.key}`}>
-          <p>{item.text}</p>
-          <Link href={item.href} className="text-primary inline-flex min-h-11 items-center underline underline-offset-4">
-            {item.link}
-          </Link>
-        </div>
-      ))}
-      <p>{COPY.opensWhenSent}</p>
-      {canWrite ? <p className="text-muted-foreground">{COPY.trial}</p> : <p className="text-muted-foreground">{COPY.readOnly}</p>}
-    </div>
-  );
-}
 
 /**
  * An optional time, `HH:MM`. It is saved when the person leaves the field (a half-typed time is never saved);

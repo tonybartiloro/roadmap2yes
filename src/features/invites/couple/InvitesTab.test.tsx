@@ -3,8 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GuestView } from "@/features/guests/data";
 import type { Recipient } from "@/features/rsvp/view";
+import { coupleNames } from "@/domain/invites";
 import { DEFAULT_SETTINGS, NO_TEXTS, type InvitesData } from "../data";
-import { InvitesTab } from "./InvitesTab";
+import { InvitesTab as Tab } from "./InvitesTab";
+import { useInvitesDraft } from "./use-invites-draft";
 
 const actions = vi.hoisted(() => ({ saveSettings: vi.fn(), saveText: vi.fn(), reload: vi.fn() }));
 vi.mock("../actions", () => ({
@@ -38,6 +40,12 @@ const guest = (id: string, firstName: string): GuestView =>
   ({ id, firstName, lastName: "Prova", category: "adult", deletedAt: null, version: 1 }) as GuestView;
 const recipients: Recipient[] = [{ kind: "group", id: "g", name: "Famiglia Prova", memberIds: ["1", "2"] }];
 const guests = [guest("1", "Anna"), guest("2", "Luca")];
+
+/** The tab with its state, as the page holds it. */
+function InvitesTab(props: Omit<Parameters<typeof Tab>[0], "draft" | "queue">) {
+  const draft = useInvitesDraft(props.data, coupleNames(props.partnerA, props.partnerB, 1).length)!;
+  return <Tab {...props} draft={draft} queue={null} />;
+}
 
 const view = (props: { data?: InvitesData; canWrite?: boolean; a?: string | null; b?: string | null } = {}) =>
   render(
@@ -371,11 +379,11 @@ describe("Messaggi e anteprima", () => {
       );
 
     it("Manda a tutti; once somebody got it, Riprendi with who is left; when nothing can leave, neither", () => {
-      const { unmount } = withEmail({ service: "on", toAll: { left: 3, started: false, onOpen } });
+      const { unmount } = withEmail({ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } });
       fireEvent.click(screen.getByRole("button", { name: "Manda a tutti" }));
       expect(onOpen).toHaveBeenCalledTimes(1);
       unmount();
-      const next = withEmail({ service: "on", toAll: { left: 1, started: true, onOpen } });
+      const next = withEmail({ service: "on", toAll: { left: 1, started: true, others: 0, onOpen } });
       expect(screen.getByRole("button", { name: "Riprendi (1 rimasto)" })).toBeTruthy();
       next.unmount();
       withEmail({ service: "on", toAll: null });
@@ -387,7 +395,7 @@ describe("Messaggi e anteprima", () => {
       expect(screen.getByText(/Le email agli invitati non sono accese\. Puoi mandare il link in chat/)).toBeTruthy();
       expect(screen.getByRole("link", { name: "Vai a Servizio email" }).getAttribute("href")).toBe("/altro/servizio-email");
       unmount();
-      withEmail({ service: "on", toAll: { left: 3, started: false, onOpen } }, { canWrite: false });
+      withEmail({ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } }, { canWrite: false });
       expect(screen.queryByRole("button", { name: "Manda a tutti" })).toBeNull();
     });
 
