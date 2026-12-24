@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { peopleSummary, SIDE_KEYS, type GuestCounts, type SideKey } from "@/domain/guests";
 import { plural } from "@/components/format";
@@ -27,7 +27,7 @@ export function PeopleNumber({
   const text = peopleSummary(shown.total, total.total);
   const cut = text.indexOf(" ");
   return (
-    <p className="text-muted-foreground shrink-0 text-sm md:max-w-44">
+    <p className="text-muted-foreground shrink-0 text-sm md:max-w-56">
       <span aria-live="polite" data-testid="guests-count">
         <span className="text-foreground font-heading block text-[52px] leading-[52px] font-semibold lining-nums">
           {text.slice(0, cut)}
@@ -37,7 +37,18 @@ export function PeopleNumber({
           <span className="max-md:sr-only">, di cui {partyOnly} solo al party</span>
         ) : null}
       </span>
-      <span className="max-md:sr-only"> · {breakdown(shown)}</span>
+      <span className="max-md:sr-only">
+        {" "}
+        ·{" "}
+        {breakdown(shown)
+          .split(" · ")
+          .map((part, i, all) => (
+            <Fragment key={part}>
+              <span className="whitespace-nowrap">{part}</span>
+              {i < all.length - 1 ? " · " : ""}
+            </Fragment>
+          ))}
+      </span>
     </p>
   );
 }

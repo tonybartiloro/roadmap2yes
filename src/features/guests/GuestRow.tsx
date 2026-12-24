@@ -157,7 +157,7 @@ export const GuestRow = memo(function GuestRow({
   const details = (
     <>
       {selecting ? (
-        <span className="col-start-1 row-span-2 row-start-1 grid justify-center">
+        <span className="col-start-1 row-span-2 row-start-1 grid justify-center @min-[640px]:row-span-1">
           <Checkbox
             checked={selected}
             onCheckedChange={(next) => onSelect(guest.id, next === true)}
@@ -168,7 +168,7 @@ export const GuestRow = memo(function GuestRow({
         <Avatar
           text={initials(guest)}
           className={cn(
-            "col-start-1 row-span-2 row-start-1 justify-self-center",
+            "col-start-1 row-span-2 row-start-1 justify-self-center @min-[640px]:row-span-1",
             current && "bg-card",
           )}
         />
@@ -189,7 +189,7 @@ export const GuestRow = memo(function GuestRow({
       <span className="text-muted-foreground col-start-2 row-start-2 flex min-w-0 flex-wrap text-sm @min-[480px]:contents">
         <span className="contents @min-[480px]:col-start-2 @min-[480px]:row-start-2 @min-[480px]:block @min-[640px]:contents">
           <span className={`${CELL} @min-[640px]:col-start-3`}>{type || "Adulto"}</span>
-          <Sep className="sr-only @min-[400px]:not-sr-only @min-[640px]:sr-only" />
+          <Sep className="sr-only @min-[400px]:not-sr-only @min-[400px]:mx-1 @min-[640px]:sr-only" />
           <span className={`${CELL} sr-only @min-[400px]:not-sr-only @min-[640px]:col-start-4`}>
             {side}
           </span>
@@ -203,7 +203,9 @@ export const GuestRow = memo(function GuestRow({
         {withTable && tableLabel ? (
           <>
             <Sep className="@min-[480px]:sr-only" />
-            <span className={`${CELL} @min-[480px]:col-start-3 @min-[480px]:row-start-1 ${table}`}>
+            <span
+              className={`${CELL} @min-[480px]:col-start-3 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[640px]:row-span-1 ${table}`}
+            >
               {tableLabel}
             </span>
           </>
@@ -225,7 +227,7 @@ export const GuestRow = memo(function GuestRow({
             tone={rsvp.presence}
             text={PRESENCE_VIEW[rsvp.presence].text}
             className={cn(
-              "col-start-3 row-span-2 row-start-1 justify-self-end @min-[480px]:row-span-1 @min-[480px]:justify-self-start",
+              "col-start-3 row-span-2 row-start-1 justify-self-end @min-[480px]:justify-self-start @min-[640px]:row-span-1",
               withTable ? "@min-[480px]:col-start-4" : "@min-[480px]:col-start-3",
               COL_START[last - 1],
             )}

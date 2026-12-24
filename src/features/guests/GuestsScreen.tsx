@@ -621,13 +621,13 @@ export function GuestsScreen({
           }
           action={
             shownTab === "people" && !selecting ? (
-              <>
+              <div className="flex gap-2.5">
                 {isEmptyList(live) ? null : (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
-                    className="rounded-full md:hidden"
+                    className="bg-card shadow-card rounded-full md:hidden"
                     aria-label="Cerca"
                     onClick={openSearch}
                   >
@@ -637,7 +637,7 @@ export function GuestsScreen({
                 {canWrite ? (
                   <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
                 ) : null}
-              </>
+              </div>
             ) : null
           }
           className="mb-0 md:mb-0 lg:not-print:contents print:hidden"

@@ -38,8 +38,9 @@ function Disclosure({
             : "text-primary focus-visible:ring-ring -ml-2 flex min-h-11 items-center gap-1 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none"
         }
       >
-        <Chevron aria-hidden className="size-5 shrink-0" />
+        {inRow ? null : <Chevron aria-hidden className="size-5 shrink-0" />}
         {label}
+        {inRow ? <Chevron aria-hidden className="size-4 shrink-0" /> : null}
       </button>
       <div id={panelId} hidden={!open} className={inRow ? "order-2 basis-full" : ""}>
         {open ? children : null}

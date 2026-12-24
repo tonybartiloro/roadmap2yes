@@ -184,9 +184,9 @@ export function PeoplePane({
   ].filter((q) => q.show);
 
   return (
-    <div className="grid items-start gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_380px] min-[1680px]:grid-cols-[320px_minmax(0,1fr)_380px] lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] min-[80rem]:grid-cols-[minmax(0,1fr)_380px] min-[105rem]:grid-cols-[320px_minmax(0,1fr)_380px]">
       <div
-        className="min-[1680px]:bg-card min-[1680px]:shadow-card relative flex flex-col gap-4 min-[1680px]:col-span-1 min-[1680px]:rounded-[24px] md:gap-0 lg:col-span-2 min-[1680px]:[&>section]:shadow-none"
+        className="min-[105rem]:bg-card min-[105rem]:shadow-card relative flex flex-col gap-4 md:gap-0 lg:col-span-2 min-[105rem]:col-span-1 min-[105rem]:rounded-[24px] min-[105rem]:[&>section]:shadow-none"
         data-testid="guests-summary"
       >
         <PresenceCard
@@ -215,7 +215,7 @@ export function PeoplePane({
         />
         <SendMenu
           choices={send}
-          className="min-[1680px]:static min-[1680px]:mx-[22px] min-[1680px]:mb-[18px] min-[1680px]:w-auto md:absolute md:top-[18px] md:right-[22px]"
+          className="md:absolute md:top-[18px] md:right-[22px] min-[105rem]:static min-[105rem]:mx-[22px] min-[105rem]:mb-[18px] min-[105rem]:w-auto"
         />
       </div>
 
@@ -379,7 +379,11 @@ export function PeoplePane({
         {wide ? null : selection}
       </div>
 
-      <SideColumn labelledBy={PERSON_TITLE_ID}>
+      <SideColumn
+        labelledBy={PERSON_TITLE_ID}
+        // its own scroll, with room around for the shadow of the card
+        className="lg:top-2 lg:-mx-4 lg:-mt-2 lg:-mb-6 lg:max-h-[calc(100dvh-0.5rem)] lg:px-4 lg:pt-2 lg:pb-6"
+      >
         {handlers.selecting ? (
           wide ? (
             selection
@@ -432,10 +436,10 @@ export function PeoplePane({
                 }
               />
             ) : null}
-            <div className="flex flex-wrap items-center gap-x-6">
+            <div className="flex flex-col">
               <SideSummary bySide={bySide} partners={partners} />
-              {dietSummary(false)}
             </div>
+            <div className="flex flex-col">{dietSummary(true)}</div>
           </div>
         </PanelContent>
       </Sheet>

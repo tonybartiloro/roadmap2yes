@@ -225,8 +225,8 @@ export function PresenceCard({
       data-testid={counts ? "presence-card" : "people-card"}
     >
       <div
-        className={`flex flex-col gap-x-4 gap-y-2 min-[360px]:flex-row min-[360px]:items-start min-[1680px]:flex-col md:gap-x-6 ${
-          action ? "min-[1680px]:pr-0 md:pr-[15rem]" : ""
+        className={`flex flex-col gap-x-4 gap-y-2 min-[22.5rem]:flex-row min-[22.5rem]:items-start md:gap-x-6 min-[105rem]:flex-col ${
+          action ? "md:pr-[15rem] min-[105rem]:pr-0" : ""
         }`}
       >
         {lead}
