@@ -107,7 +107,7 @@ Cormorant Garamond 600 e 500 corsivo; Figtree 400 e 600. **Mai Cormorant sotto 2
 |---|---|
 | sotto 768 | Barra staccata dal bordo: 12 px ai lati e sotto + area sicura, alta 66, massimo 460. **Home, Percorso, Invitati, Soldi, Altro** |
 | 768-1023 e telefono in orizzontale | Colonna da 84 px con le stesse 5 voci; a 390 px di altezza entrano tutte |
-| da 1024 | Menu da 228 px: nomi della coppia, Home, Percorso, Invitati, Soldi, **Regali, Data e location, Opzioni**; in fondo il logo |
+| da 1024 | Menu da 228 px: nomi della coppia, Home, Percorso, Invitati, Soldi, **Regali, Data e location, Opzioni**; in cima il logo (vedi "Logo e nome") |
 
 - Voce attiva: fondo `muted`, grassetto, `aria-current="page"`. Dentro Regali o Data e location, sotto 1024 px resta accesa Altro con `aria-current="true"`.
 - "Soldi" e "Data e location" sono solo i nomi: gli indirizzi restano `/budget` e `/scelte`. Cambiano anche i titoli delle pagine e i testi della guida.
@@ -124,7 +124,7 @@ Cormorant Garamond 600 e 500 corsivo; Figtree 400 e 600. **Mai Cormorant sotto 2
 Dalla Home il conto dei giorni porta a `/scelte/date` con un tocco, come "Cambia riferimento" oggi.
 
 ## 5. Testata delle pagine
-`PageHeader`: titolo h1 a sinistra, a destra **Aiuto** e poi **+**. Sostituisce `AppHeader` (il logo passa in fondo al menu e in Info) e le testate scritte a mano.
+`PageHeader`: titolo h1 a sinistra, a destra **Aiuto** e poi **+**. Sostituisce `AppHeader` (per il logo vedi "Logo e nome") e le testate scritte a mano.
 - Aiuto: tondo 44 px, fondo `card`, `aria-label="Aiuto"`, stesse destinazioni di `HELP_PAGES`.
 - "+": tondo pieno `primary`; da 768 px diventa "+ Aggiungi". Il nome letto dice cosa aggiunge ("Aggiungi un regalo"). Assente in sola lettura.
 - Pagine interne: a sinistra freccia "Indietro" 44 px con il nome della sezione letto. Massimo due azioni; le altre nella pagina.
@@ -328,3 +328,13 @@ Pastiglie di Invitati: Tutti, In attesa, Senza tavolo, Con diete, Inviti da mand
 - [ ] A 1024, 1280, 1440, 1920: nessuno scorrimento laterale né testo tagliato; colonne come in tabella.
 - [ ] Ogni funzione della tabella è raggiungibile, anche da tastiera; sola lettura senza comandi di scrittura.
 - [ ] Sala a 1024: nomi dei tavoli e posti leggibili. Stati vuoti della colonna di destra con un invito, mai bianchi.
+
+## Logo e nome (2026-12-24, osservazione dello sviluppatore)
+"il nome roadmap2yes è buttato in mezzo alla barra sinistra e abbiamo anche perso il logo per strada". Vince su ogni riga precedente che mette il logo in fondo al menu o lo toglie.
+| Larghezza | Dove | Come |
+|---|---|---|
+| da 1024 | **in cima al menu** | `Logo` (simbolo e nome) alto 28, colore `primary`, porta alla Home; sotto un filo `border`, poi i nomi della coppia (Cormorant 23/26), poi le voci. Niente in fondo |
+| 768-1023 e telefono in orizzontale | in cima alla colonna | solo il simbolo (`Mark`, 28), con nome accessibile "roadmap2yes, home"; a 390 px di altezza devono entrare ancora tutte le voci |
+| sotto 768, Home | in alto a sinistra sulla testata, alla stessa altezza di Aiuto | pastiglia `card` alta 44, `Logo` 22 |
+| sotto 768, altre pagine | sopra il titolo | riga alta 40-44 con `Logo` 22, senza fondo; scorre con la pagina |
+Un solo logo visibile per pagina, un solo collegamento alla Home con quel nome per i lettori di schermo. Bozzetto: `mock.html`, `mock-computer.html`, foglio `logo.png`.

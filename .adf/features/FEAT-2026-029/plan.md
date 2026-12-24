@@ -83,7 +83,8 @@ Regole centrali, senza riscrivere le pagine:
 La larghezza massima resta 1120 px; solo la Home arriva a 1456.
 
 ### 5. Menu, testata, Altro
-- Un solo `<nav data-app-nav>`. Regali, Data e location e Opzioni solo da 1024 px, Altro solo sotto: due collegamenti distinti, perché `aria-current` cambia con la larghezza. Nomi della coppia letti nel layout insieme ai permessi; se mancano, il logo. Vale la larghezza, non l'orientamento.
+- Un solo `<nav data-app-nav>`. Regali, Data e location e Opzioni solo da 1024 px, Altro solo sotto: due collegamenti distinti, perché `aria-current` cambia con la larghezza. Nomi della coppia letti nel layout insieme ai permessi; se mancano, la riga dei nomi non c'è. Vale la larghezza, non l'orientamento.
+- **Logo e nome sempre visibili**, in cima (`design.md`, "Logo e nome"): `Logo` nel menu da 1024 px, `Mark` nella colonna, riga sopra il titolo in `PageHeader` e pastiglia sulla testata della Home sul telefono. `src/components/brand/**` si riusa com'è.
 - `PageHeader({ title, back?: { href, label }, help?: HelpRoute, action?: ReactNode })`. `AppHeader` si toglie.
 - Altro: due schede con "3 da ringraziare" e la scelta presa, lette a parte (se falliscono resta solo il titolo). Da 1024 px i tre gruppi Voi, Matrimonio, Email di `mock-computer.html`.
 
@@ -192,5 +193,6 @@ Niente confronto automatico di immagini: i caratteri cambiano tra Mac e CI e dar
 ## Change log
 | Date | Change | Why | Approved by |
 |---|---|---|---|
+| 2026-12-24 | Logo e nome in cima al menu e alle pagine, non in fondo | osservazione dello sviluppatore sui disegni | sviluppatore |
 
 ## Outcome
