@@ -70,9 +70,6 @@ function currentOf(pathname: string, item: NavItem): "page" | "true" | undefined
   return item.within?.some(matches) ? "true" : undefined;
 }
 
-/** Narrow column on a phone held sideways: the items get closer so that all of them show. */
-const SHORT = "max-lg:md:[@media(max-height:500px)]:";
-
 /**
  * One `<nav data-app-nav>`: a floating bottom bar under 768 px, a column from 768 px, the menu with
  * the logo and the couple's names from 1024 px. The width decides, not the orientation.
@@ -96,7 +93,7 @@ export function AppNav({
         "bg-card shadow-bar fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30 mx-auto h-[66px] max-w-[460px] rounded-xl px-1",
         "md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:flex md:h-auto md:w-[84px] md:max-w-none md:flex-col md:overflow-y-auto md:rounded-none md:bg-transparent md:px-1.5 md:py-3 md:shadow-none",
         "lg:w-[228px] lg:px-3.5 lg:pt-5 lg:pb-[18px] print:hidden",
-        `${SHORT}py-1.5`,
+        "max-lg:md:[@media(max-height:500px)]:py-1.5",
       )}
     >
       <BrandLink variant="nav" className="lg:mb-2" />
@@ -108,7 +105,7 @@ export function AppNav({
       <ul
         className={cn(
           "flex h-full md:mt-1.5 md:h-auto md:flex-col md:gap-1.5 lg:mt-0 lg:gap-1",
-          `${SHORT}mt-0 ${SHORT}gap-0.5`,
+          "max-lg:md:[@media(max-height:500px)]:mt-0 max-lg:md:[@media(max-height:500px)]:gap-0.5",
         )}
       >
         {NAV_ITEMS.filter((item) => !hiddenHrefs.includes(item.href)).map((item) => {
@@ -129,7 +126,7 @@ export function AppNav({
                 className={cn(
                   "text-muted-foreground flex h-full flex-col items-center justify-center gap-0.5 rounded-[20px] text-xs leading-4 whitespace-nowrap",
                   "md:h-[62px] md:rounded-md lg:h-auto lg:min-h-[46px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
-                  `${SHORT}h-[58px]`,
+                  "max-lg:md:[@media(max-height:500px)]:h-[58px]",
                   current ? "text-primary lg:bg-muted font-semibold" : "hover:text-foreground",
                 )}
               >
