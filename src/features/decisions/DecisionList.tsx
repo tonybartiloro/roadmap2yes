@@ -29,17 +29,20 @@ export function DecisionList({ items }: { items: readonly DecisionListItem[] }) 
               className="border-border bg-card hover:bg-muted focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none"
             >
               <Icon aria-hidden className="text-primary size-6 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="font-semibold break-words">{item.question}</span>
-                <span className="text-muted-foreground text-sm">
-                  {item.chosenText
-                    ? item.chosenText
-                    : item.optionCount === 0
-                      ? "Nessuna opzione ancora"
-                      : plural(item.optionCount, "opzione", "opzioni")}
+              {/* narrow phones: the state goes under the question instead of squeezing it */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
+                  <span className="font-semibold break-words">{item.question}</span>
+                  <span className="text-muted-foreground text-sm">
+                    {item.chosenText
+                      ? item.chosenText
+                      : item.optionCount === 0
+                        ? "Nessuna opzione ancora"
+                        : plural(item.optionCount, "opzione", "opzioni")}
+                  </span>
                 </span>
+                <StatusBadge state={item.state} />
               </span>
-              <StatusBadge state={item.state} />
               <ChevronRight aria-hidden className="text-muted-foreground size-5 shrink-0" />
             </Link>
           </li>

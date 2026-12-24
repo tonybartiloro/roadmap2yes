@@ -2,14 +2,20 @@
 import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ gifts: true, toThank: vi.fn(), decisions: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  gifts: true,
+  loadGifts: vi.fn(),
+  summary: vi.fn(),
+  decisions: vi.fn(),
+}));
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/components/nav-visibility", () => ({
   navVisibility: async () => ({ guests: true, gifts: mocks.gifts }),
 }));
-vi.mock("@/features/home/box-data", () => ({ loadToThank: mocks.toThank }));
+vi.mock("@/features/gifts/data", () => ({ loadGifts: mocks.loadGifts }));
+vi.mock("@/domain/gifts", () => ({ giftsSummary: mocks.summary }));
 vi.mock("@/features/decisions/data", () => ({ loadDecisionList: mocks.decisions }));
 vi.mock("@/features/auth/SignOutButton", () => ({ SignOutButton: () => <button>Esci</button> }));
 
@@ -31,7 +37,8 @@ const card = (doc: Document, href: string) =>
 
 beforeEach(() => {
   mocks.gifts = true;
-  mocks.toThank.mockResolvedValue(3);
+  mocks.loadGifts.mockResolvedValue({ items: [], received: [] });
+  mocks.summary.mockReturnValue({ toThank: 3, itemCount: 5 });
   mocks.decisions.mockResolvedValue([
     { key: "location", chosenText: "Tenuta di Castelvecchio" },
     { key: "date", chosenText: "3 set 2027" },
@@ -45,6 +52,18 @@ describe("Altro", () => {
     expect(card(doc, "/scelte")).toContain("Data e location3 set 2027, Tenuta di Castelvecchio");
   });
 
+  it.each([
+    [2, "2 voci in lista"],
+    [1, "1 voce in lista"],
+    [0, "Nessuna voce in lista"],
+  ])(
+    "with nobody to thank and %i in the list the Regali card still says something",
+    async (itemCount, line) => {
+      mocks.summary.mockReturnValue({ toThank: 0, itemCount });
+      expect(card(await render(), "/regali")).toContain(`Regali${line}`);
+    },
+  );
+
   it("without the gifts permission there is no Regali card", async () => {
     mocks.gifts = false;
     const doc = await render();
@@ -53,7 +72,7 @@ describe("Altro", () => {
   });
 
   it("a read that fails, or has nothing to say, leaves the title alone", async () => {
-    mocks.toThank.mockRejectedValue(new Error("down"));
+    mocks.loadGifts.mockRejectedValue(new Error("down"));
     mocks.decisions.mockResolvedValue([]);
     const doc = await render();
     expect(new Set(card(doc, "/regali"))).toEqual(new Set(["Regali"]));

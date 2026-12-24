@@ -181,13 +181,19 @@ export function ThemeGallery({ onSave, retiredName, className }: ThemeGalleryPro
         </div>
       ) : null}
 
-      <div role="group" aria-label="Aspetto chiaro o scuro" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Aspetto chiaro o scuro"
+        className="grid grid-cols-3 gap-2 sm:flex"
+      >
         {MODES.map((option) => (
           <Button
             key={option.value}
             type="button"
             variant={modePreference === option.value ? "default" : "outline"}
             aria-pressed={modePreference === option.value}
+            // three equal columns on a phone: a long label wraps inside its button
+            className="h-auto min-h-[46px] px-1 py-2 text-sm leading-5 whitespace-normal sm:px-5 sm:text-base"
             onClick={() => setModePreference(option.value)}
           >
             {option.label}

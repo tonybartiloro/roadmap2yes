@@ -2,17 +2,23 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Gift, MapPin, type LucideIcon } from "lucide-react";
+import { plural } from "@/components/format";
 import { navVisibility } from "@/components/nav-visibility";
+import { giftsSummary } from "@/domain/gifts";
 import { loadDecisionList } from "@/features/decisions/data";
 import type { Db as DecisionsDb } from "@/features/decisions/data";
-import { loadToThank } from "@/features/home/box-data";
+import { loadGifts } from "@/features/gifts/data";
 import { createClient } from "@/lib/supabase/server";
 
 /** What a card says under its title; a failed read leaves the title alone. */
-async function toThank(): Promise<string | null> {
+async function gifts(): Promise<string | null> {
   try {
-    const count = await loadToThank(await createClient());
-    return count > 0 ? `${count} da ringraziare` : null;
+    const { items, received } = await loadGifts(await createClient());
+    const { toThank, itemCount } = giftsSummary(items, received);
+    if (toThank > 0) return `${toThank} da ringraziare`;
+    return itemCount > 0
+      ? `${plural(itemCount, "voce", "voci")} in lista`
+      : "Nessuna voce in lista";
   } catch {
     return null;
   }
@@ -69,9 +75,9 @@ const GRID = "grid grid-cols-2 gap-3 lg:hidden";
 /** Which cards there are depends on the gifts permission, read here so the options never wait. */
 async function Cards() {
   await connection();
-  const { gifts } = await navVisibility(await createClient());
+  const visible = await navVisibility(await createClient());
   const cards = [
-    ...(gifts ? [{ href: "/regali", title: "Regali", icon: Gift, read: toThank }] : []),
+    ...(visible.gifts ? [{ href: "/regali", title: "Regali", icon: Gift, read: gifts }] : []),
     { href: "/scelte", title: "Data e location", icon: MapPin, read: chosen },
   ];
   return (

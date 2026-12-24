@@ -26,9 +26,7 @@ const NO_RESERVATIONS: ReservationsSnapshot = { ready: false, visible: false, ro
 
 type Section = "items" | "received";
 
-/** Active tab: bold + bar (like the nav bar); the inactive ones are regular and muted. */
-const TAB =
-  "h-11 flex-1 md:flex-none rounded-none border-b-2 border-transparent font-normal data-[state=active]:border-primary data-[state=active]:bg-background data-[state=active]:font-bold";
+const TAB = "h-11 flex-1 md:flex-none";
 const HIDE_INACTIVE = "data-[state=inactive]:hidden lg:data-[state=inactive]:block";
 
 function Header() {
