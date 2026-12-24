@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Maximize2, RotateCcw, X } from "lucide-react";
+import { LoaderCircle, Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
 import { cn } from "@/lib/utils";
@@ -195,6 +195,9 @@ export function InvitePreview({
 
   const message = busy ? COPY.videoBusy : phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
   const panel = look === "panel";
+  // In the panel nothing may move the buttons while the picture is getting ready: a tap would miss them. So "loading"
+  // is a sign on the picture (its words stay for screen readers), and what stays goes under the buttons.
+  const loading = panel && phase === "loading" && !busy;
   return (
     <section aria-label={label} className={cn("flex min-w-0 flex-col", panel ? "gap-3" : "gap-2")}>
       <h3 className={panel ? "sr-only" : "text-base font-medium"}>{heading}</h3>
@@ -235,10 +238,18 @@ export function InvitePreview({
           data-testid="invite-preview"
         >
           <Picture content={content} shown={phase === "ready"} host={host} />
+          {loading ? (
+            <span aria-hidden className="bg-card text-foreground shadow-card absolute right-3 bottom-3 z-10 grid size-9 place-items-center rounded-full">
+              <LoaderCircle className="size-5 motion-safe:animate-spin" />
+            </span>
+          ) : null}
         </div>
       </div>
-      {/* in the panel an empty line takes no room */}
-      <p id={status} role="status" className={panel && !message ? "sr-only" : "text-muted-foreground min-h-5 text-sm"}>
+      <p
+        id={status}
+        role="status"
+        className={!panel ? "text-muted-foreground min-h-5 text-sm" : loading || !message ? "sr-only" : "text-muted-foreground order-last text-sm"}
+      >
         {message}
       </p>
       <div

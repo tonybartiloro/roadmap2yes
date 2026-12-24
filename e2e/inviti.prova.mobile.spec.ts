@@ -224,7 +224,8 @@ test("every channel sends what is on screen, drafts included, and changes nothin
     );
     await openSheet(page);
     await sheet(page).getByLabel("A quale indirizzo").fill(to);
-    await sheet(page).getByRole("button", { name: "Manda la prova" }).click();
+    // same invitation, just sent: the sheet still says so, and offers another one (REV-7)
+    await sheet(page).getByRole("button", { name: "Manda un'altra prova" }).click();
     await expect(result(page)).toContainText("Per ora le prove per email sono finite", { timeout: 90_000 });
     await expect(sheet(page).getByRole("button", { name: "Manda la prova" })).toBeDisabled();
     expect(await mailsAt(to)).toHaveLength(1);

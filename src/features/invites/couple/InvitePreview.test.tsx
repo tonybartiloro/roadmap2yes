@@ -87,7 +87,7 @@ describe("InvitePreview", () => {
   it("a phone that cannot play it keeps the still card and says so", () => {
     view("yes");
     act(() => on.onFail?.());
-    expect(screen.getByRole("status").textContent).toContain("L'animazione non parte su questo telefono");
+    expect(screen.getByRole("status").textContent).toContain("L'animazione non parte su questo dispositivo");
   });
 
   it("another invitation is shown to the same player after a pause", () => {
@@ -168,6 +168,19 @@ describe("InvitePreview", () => {
     expect(screen.getByRole("status").className).toBe("sr-only");
     rerender(<InvitePreview content={content} heading="Anteprima per Marta" factory={factory} readMotion={() => "reduced"} />);
     expect(screen.getByRole("heading", { name: "Anteprima per Marta" }).className).not.toBe("sr-only");
+  });
+
+  it("in the panel getting ready never moves the buttons: a sign on the picture, and what stays goes under them", () => {
+    render(<InvitePreview look="panel" content={content} heading="Anteprima per Marta" factory={factory} readMotion={() => "yes"} />);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Preparo l'anteprima…");
+    expect(status.className).toBe("sr-only");
+    expect(screen.getByTestId("invite-preview").querySelector(".lucide-loader-circle")).toBeTruthy();
+    act(() => on.onReady?.());
+    expect(status.className).toBe("sr-only");
+    expect(screen.getByTestId("invite-preview").querySelector(".lucide-loader-circle")).toBeNull();
+    act(() => on.onFail?.());
+    expect(status.className).toContain("order-last");
   });
 
   it("full screen closes with Escape and the player is given back on unmount", () => {

@@ -48,7 +48,8 @@ export function EventTitles({
           </RadioPrimitive.Item>
         ))}
       </RadioPrimitive.Root>
-      <span id={`${id}-unsaved`} className="sr-only">
+      {/* only the description of a title with a draft: `hidden`, or reading down the page would always meet it */}
+      <span id={`${id}-unsaved`} hidden>
         testo non salvato
       </span>
       {note ? (

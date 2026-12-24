@@ -794,8 +794,12 @@ test.describe("things that sit side by side line up", () => {
     for (const width of [390, 768, 1000, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/invitati");
-      await page.getByRole("tab", { name: "Inviti", exact: true }).click();
       const tab = page.getByTestId("invites-tab");
+      // a tap before React has the tab does nothing: repeated until it opens
+      await expect(async () => {
+        await page.getByRole("tab", { name: "Inviti", exact: true }).click();
+        await expect(tab).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
       const colours = tab.getByRole("radiogroup", { name: "Colori", exact: true });
       await expect(colours.getByRole("radio")).toHaveCount(4);
       const spilling = await colours

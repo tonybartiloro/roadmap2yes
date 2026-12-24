@@ -340,6 +340,8 @@ describe("Frase", () => {
     expect(screen.getByRole("button", { name: "Torna al testo predefinito" })).toBeTruthy();
     expect(within(screen.getByRole("radio", { name: "Matrimonio" })).getByTestId("unsaved-dot")).toBeTruthy();
     expect(within(screen.getByRole("radio", { name: "Party" })).queryByTestId("unsaved-dot")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Matrimonio", description: "testo non salvato" })).toBeTruthy();
+    expect(screen.getByText("testo non salvato", { selector: "span" }).hidden).toBe(true); // never met reading down the page
   });
 
   it("the buttons put the data where the cursor is", () => {

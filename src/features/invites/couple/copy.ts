@@ -18,7 +18,7 @@ export const COPY = {
   previewing: "Preparo l'anteprima…",
   videoBusy: "L'animazione torna quando il video è pronto.",
   stillOnly:
-    "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
+    "L'animazione non parte su questo dispositivo. Questa è la versione ferma, la stessa che vedranno gli invitati.",
 } as const;
 
 /** The four texts of the couple: the label of the field, and how a sentence calls it. */

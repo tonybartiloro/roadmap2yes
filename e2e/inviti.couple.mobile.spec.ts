@@ -400,7 +400,7 @@ test("the preview: the card with the real names, 'Rivedi' and 'A tutto schermo' 
     const said = await preview.getByRole("status").innerText();
     return canvases === 1
       ? "canvas"
-      : canvases === 0 && /non parte su questo telefono/.test(said)
+      : canvases === 0 && /non parte su questo dispositivo/.test(said)
         ? "fallback"
         : "pending";
   };
@@ -455,7 +455,7 @@ test("the preview without WebGL is the still card with the sentence that says so
   const preview = tab(page).getByRole("region", { name: "Anteprima dell'invito" });
   await expect(preview).toContainText("Anna e Luca");
   await expect(preview.getByRole("status")).toHaveText(
-    "L'animazione non parte su questo telefono. Questa è la versione ferma, la stessa che vedranno gli invitati.",
+    "L'animazione non parte su questo dispositivo. Questa è la versione ferma, la stessa che vedranno gli invitati.",
     { timeout: 40_000 },
   );
   await expect(preview.getByRole("button", { name: "Rivedi" })).toBeVisible();
