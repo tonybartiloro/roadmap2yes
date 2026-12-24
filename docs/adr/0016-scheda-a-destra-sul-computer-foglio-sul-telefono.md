@@ -37,4 +37,3 @@
 Prove previste dal piano di FEAT-2026-031 (`plan.md`, piano dei test):
 - Unit, in `src/components/SideColumn.test.tsx`: colonna assente se lo schermo è stretto, presente se è largo (con `matchMedia` finto).
 - Componenti: `src/features/guests/person-column.test.tsx` (scelta iniziale, filtro, elimina e Annulla, presenza che salva, annulla, conflitto ed errore); `tables.test.tsx` e `shell-tables.test.tsx` (`TableSeats` uguale nel foglio e nel pannello); `src/features/budget/components.test.tsx` e `layout.test.tsx` (categoria più alta tenuta, sola lettura, `seedMissing` legato al permesso).
-- Browser: `e2e/nuova-grafica-2.spec.ts` (sette larghezze, CLS ≤ 0,02, id doppi, tastiera, "Indietro" fra categorie). To be confirmed: la verifica di QA è ancora da fare.

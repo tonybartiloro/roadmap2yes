@@ -69,17 +69,20 @@ Sul computer, a destra della lista, c'è la scheda della persona scelta. All'ape
 
 La scheda mostra: iniziali, nome, gruppo e ruolo (per esempio "Testimone"), poi **Presenza**, Tipo, Lato, Tavolo ("Tavolo 2, posto 3" o "Senza tavolo"), Viene a (solo con la colonna del party), Telefono, Email, Dieta e Note. Le righe senza valore non compaiono.
 
-- **Presenza con un tocco.** Toccate **Viene**, **Non viene** o **In attesa** e la risposta è salvata subito, senza un pulsante **Salva**. Compare "Presenza salvata." con **Annulla** per circa 10 secondi: **Annulla** riporta la risposta com'era. Sotto la presenza c'è "Ultima risposta: 12 dic, da voi" (o "dall'invitato").
+- **Presenza con un tocco.** Toccate **Viene**, **Non viene** o **In attesa** e la risposta è salvata subito, senza un pulsante **Salva**. Compare "Presenza di {nome} salvata." con **Annulla** per circa 10 secondi: **Annulla** riporta la risposta com'era, e vale solo per quella persona. Se il salvataggio non riesce, la risposta precedente torna e un messaggio lo dice. Sotto la presenza c'è "Ultima risposta: 12 dic, da voi" (o "dall'invitato").
+- **Resta sulla scheda.** Dopo un salvataggio la persona resta scelta anche se non corrisponde più al filtro o alla ricerca.
 - **Preferenze.** Se la persona è segnata come "Viene" con preferenze alimentari e cambiate la presenza, l'app chiede prima: "Cambi la presenza?" con "Le preferenze di {nome} verranno cancellate.", e i pulsanti **Cambia** e **Annulla**.
 - **Conflitto ed errore.** Se la risposta è cambiata nel frattempo, compare il dialogo di conflitto. Se il salvataggio non riesce, la scelta torna com'era e non si perde nulla.
 - **Modifica** apre il modulo della persona, lo stesso del telefono, con **Elimina** in fondo. Le altre modifiche (nome, tipo, lato, tavolo, dieta, note) si fanno lì.
-- **Il suo invito** è il blocco con l'invito di quella persona: stato dell'invito, **Manda l'invito**, **Manda per email**, il link e **Inviti mandati**, come nel menu del gruppo.
+- **Il suo invito** è il blocco con l'invito di quella persona: la riga "Invito: risponde con il gruppo {nome}" (o "Invito: risponde con {nome}" se in "Scegli tu"), poi **Manda l'invito**, **Manda per email**, il link e **Inviti mandati**, come nel menu del gruppo.
 - **Elimina** passa alla persona successiva (o precedente) e riporta il fuoco sulla sua riga. **Annulla** la riporta.
 - **Selezione multipla.** Quando selezionate più persone, al posto della scheda c'è la barra della selezione. **Fine** riporta la scheda di prima.
 - **Sola lettura.** Vedete la presenza come testo, senza i pulsanti. Non ci sono **Modifica** né **Elimina**.
 - **Sposi.** La presenza dice "Sì" con la nota dei due sposi. Non ci sono **Elimina** né il blocco dell'invito.
 
 Con la tastiera la riga è un pulsante: Invio o spazio la scelgono, e il fuoco resta sulla riga. Un collegamento "Vai alla scheda di {nome}" sta prima della lista; in fondo alla scheda c'è "Torna alla lista".
+
+Nella lista, la colonna Tavolo dice "Senza tavolo" per chi deve ancora un posto, e "—" per chi viene solo al party. Sul telefono il foglio **Presenze** (con **Dettagli**) apre anche i totali per adulti, bambini e neonati.
 
 Sul telefono la persona si apre nel suo foglio, come prima: presenza, preferenze e data dell'ultima risposta si cambiano lì, con **Salva**.
 
