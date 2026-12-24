@@ -81,10 +81,10 @@ test("on the day itself the countdown says so; after it, it says how long ago (A
   await loginAs(page, w.wedding.founder, uniqueIp());
   await setNow(context, baseURL!, "2027-09-03T10:00:00Z");
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Conto alla rovescia" })).toContainText("È oggi!");
+  await expect(page.getByRole("region", { name: "Conto alla rovescia" })).toContainText("Oggi sposi");
   await setNow(context, baseURL!, "2027-09-06T10:00:00Z");
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Conto alla rovescia" })).toContainText(
-    /Sono passati 3 giorni/,
+    /3 giorni da sposi/,
   );
 });

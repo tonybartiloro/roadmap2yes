@@ -57,7 +57,7 @@ export function SafeLink({ href }: { href: string | null }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary inline-flex max-w-full items-center gap-1 underline underline-offset-4"
+      className="text-primary -my-2.5 inline-flex min-h-11 max-w-full items-center gap-1 underline underline-offset-4"
     >
       {/* a long address has no space to break at: it breaks anywhere instead of widening the page */}
       <span className="min-w-0 wrap-anywhere">{host}</span>
@@ -101,7 +101,7 @@ export function OptionCard({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="min-w-0 text-[22px] leading-7 font-semibold break-words">{option.title}</h2>
+        <h2 className="text-section min-w-0 font-semibold break-words">{option.title}</h2>
         {chosen ? (
           <Badge>
             <Check aria-hidden className="size-4" />

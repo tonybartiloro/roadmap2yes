@@ -105,7 +105,10 @@ export function ScenarioEditor({
                       value={value}
                       data-testid={`scenario-kind-${value}`}
                     />
-                    <Label htmlFor={`${kindId}-${value}`} className="font-normal">
+                    <Label
+                      htmlFor={`${kindId}-${value}`}
+                      className="flex min-h-11 items-center font-normal"
+                    >
                       {text}
                     </Label>
                   </div>

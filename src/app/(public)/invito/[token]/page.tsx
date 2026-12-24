@@ -35,7 +35,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   if (peek.ok) {
     return (
       <PublicShell>
-        <h1 className="font-heading mb-2 text-[28px] leading-9" data-testid="invite-title">
+        <h1 className="font-heading text-page mb-2" data-testid="invite-title">
           {peek.inviterName
             ? `${peek.inviterName} ti ha invitato a organizzare il matrimonio insieme.`
             : "Ti hanno invitato a organizzare il matrimonio insieme."}
@@ -49,7 +49,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   if (peek.error !== "invalid_link") {
     return (
       <PublicShell>
-        <h1 className="font-heading mb-4 text-[28px] leading-9">Un attimo</h1>
+        <h1 className="font-heading text-page mb-4">Un attimo</h1>
         <p className="text-muted-foreground mb-8" data-testid="invite-unavailable">
           {UNAVAILABLE}
         </p>
@@ -59,7 +59,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
 
   return (
     <PublicShell>
-      <h1 className="font-heading mb-4 text-[28px] leading-9">Invito non valido</h1>
+      <h1 className="font-heading text-page mb-4">Invito non valido</h1>
       <p className="mb-2" data-testid="invite-invalid">
         {INVITE_LINK_INVALID}
       </p>

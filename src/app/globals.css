@@ -8,7 +8,8 @@
 /*
  * Every colour comes from the theme tokens (src/app/themes.css, generated). `inline` keeps the
  * utilities pointing at the CSS variables, so the active `[data-theme]` (also on a gallery card)
- * decides the value. `accent` is graphic only: `text-accent` is banned by lint.
+ * decides the value. `accent` and `gold` are graphic only: `text-accent` and `text-gold` are banned
+ * by lint.
  */
 @theme inline {
   --color-background: var(--background);
@@ -31,14 +32,38 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-soft: var(--soft);
+  --color-paper: var(--paper);
+  --color-wine-soft: var(--wine-soft);
+  --color-gold: var(--gold);
+  --color-gold-text: var(--gold-text);
+  --color-gold-soft: var(--gold-soft);
 
-  --radius-sm: calc(var(--radius) - 8px);
-  --radius-md: calc(var(--radius) - 4px);
+  /* 8, 14, 20, 24 px. Buttons are round (`rounded-full`). */
+  --radius-sm: calc(var(--radius) - 12px);
+  --radius-md: calc(var(--radius) - 6px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  --shadow-card: var(--card-shadow);
+  --shadow-bar: var(--bar-shadow);
+
+  /* Page title (36/40, 44/48 from 1024 px) and highlighted title (27/30). */
+  --text-page: var(--page-title-size);
+  --text-page--line-height: var(--page-title-leading);
+  --text-section: 1.6875rem;
+  --text-section--line-height: 1.875rem;
+
   --font-sans: var(--font-body);
   --font-heading: var(--font-heading);
+}
+
+/* Cormorant 500 italic ("giorni al sì"): its own face, so its own class. */
+@utility font-heading-italic {
+  font-family: var(--font-heading-italic);
+  font-style: italic;
+  font-weight: 500;
+  font-feature-settings: "lnum" 1;
 }
 
 @layer base {
@@ -46,9 +71,49 @@
     border-color: var(--border);
   }
 
+  :root {
+    --page-title-size: 2.25rem;
+    --page-title-leading: 2.5rem;
+    /* Room taken by the floating navigation bar; anything fixed or sticky at the bottom uses it. */
+    --bar-space: 0px;
+    /* Room taken by a message at the bottom, while it is shown. */
+    --toast-space: 0px;
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
+    --bar-shadow: 0 2px 6px rgb(0 0 0 / 0.1), 0 12px 32px rgb(0 0 0 / 0.18);
+  }
+
+  [data-mode="dark"] {
+    --card-shadow: 0 0 #0000;
+    --bar-shadow: 0 0 0 1px var(--border), 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+
+  @media (min-width: 64rem) {
+    :root {
+      --page-title-size: 2.75rem;
+      --page-title-leading: 3rem;
+    }
+  }
+
+  /* Bar 66 px, 12 px under it and 12 px above, plus the safe area. Only where the bar exists. */
+  @media (width < 48rem) {
+    html:has([data-app-nav]) {
+      --bar-space: calc(90px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  /*
+   * A message with "Annulla" stays for some seconds above the bar, over the last control of a page
+   * scrolled to its end. While it is there the page can scroll past it (two lines of text at most).
+   */
+  @media screen and (width < 48rem) {
+    html:has([data-sonner-toast][data-y-position="bottom"]:not([data-removed="true"])) {
+      --toast-space: 5.5rem;
+    }
+  }
+
   html {
     /* Focus must not be hidden by the fixed navigation bar or the preview banner (design §8). */
-    scroll-padding-bottom: 6rem;
+    scroll-padding-bottom: calc(var(--bar-space) + var(--toast-space) + 1rem);
     scroll-padding-top: 4rem;
     -webkit-text-size-adjust: 100%;
   }
@@ -58,13 +123,14 @@
     scroll-padding-top: 14rem;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 48rem) {
     html:has([data-preview-banner]) {
       scroll-padding-top: 8rem;
     }
   }
 
   body {
+    padding-bottom: var(--toast-space);
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
@@ -79,9 +145,16 @@
     font-weight: var(--font-heading-weight, 600);
   }
 
+  /* Lining figures; a feature setting, because `tabular-nums` would drop `font-variant-numeric`. */
+  h1,
+  h2,
+  .font-heading {
+    font-feature-settings: "lnum" 1;
+  }
+
   h1 {
-    font-size: 1.75rem;
-    line-height: 2.125rem;
+    font-size: var(--page-title-size);
+    line-height: var(--page-title-leading);
   }
 
   h2 {
@@ -109,4 +182,24 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+@layer components {
+  /*
+   * Hand-written cards: the border is now almost the background (1.1:1), the shadow separates them.
+   * To remove when the pages are redone with `Card` (release 3).
+   */
+  .bg-card.border.rounded-lg {
+    box-shadow: var(--card-shadow);
+  }
+}
+
+/*
+ * Cormorant is never used under 20 px: every h3, and any title with a smaller size, is in Figtree.
+ * Unlayered on purpose: it must win over `font-heading` and the weight utilities.
+ */
+h3,
+:is(h1, h2, .font-heading):is(.text-xs, .text-sm, .text-base, .text-lg, [class*="text-[1"]) {
+  font-family: var(--font-body);
+  font-weight: 600;
 }

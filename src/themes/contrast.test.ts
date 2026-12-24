@@ -52,7 +52,7 @@ describe("theme contrast gate (generated themes.css, light and dark)", () => {
   const generated = parseGenerated();
 
   it("covers all approved themes in both modes", () => {
-    expect(APPROVED_THEME_IDS).toHaveLength(12);
+    expect(APPROVED_THEME_IDS).toHaveLength(4);
     for (const id of APPROVED_THEME_IDS) {
       expect(generated.has(`${id}:light`), `${id} light`).toBe(true);
       expect(generated.has(`${id}:dark`), `${id} dark`).toBe(true);
@@ -76,6 +76,24 @@ describe("theme contrast gate (generated themes.css, light and dark)", () => {
       });
     }
   }
+
+  it("checks the new backgrounds and the gold graphics", () => {
+    const checked = new Set(REQUIRED_PAIRS.map((pair) => `${pair.fg}/${pair.bg}`));
+    for (const pair of [
+      "foreground/soft",
+      "mutedForeground/soft",
+      "primary/soft",
+      "destructive/soft",
+      "destructive/wineSoft",
+      "goldText/goldSoft",
+      "foreground/paper",
+      "gold/background",
+      "gold/card",
+    ]) {
+      expect(checked.has(pair), pair).toBe(true);
+    }
+    expect(checked.has("gold/muted")).toBe(false);
+  });
 
   it("keeps checking the pairs the Guide renderer uses (links, prose, tables, code)", () => {
     const checked = new Set(REQUIRED_PAIRS.map((pair) => `${pair.fg}/${pair.bg}`));

@@ -32,6 +32,8 @@ export interface ReferenceData {
   readonly setBy: string | null;
   /** Candidate location linked to the reference date (AC60). */
   readonly locationName: string | null;
+  /** The reference is a period ("Tra maggio e giugno 2028"): the countdown is to its first day. */
+  readonly period?: { readonly from: PlainDate; readonly to: PlainDate } | null;
 }
 
 export interface StepsData {
@@ -44,10 +46,34 @@ export interface StepsData {
   readonly hasPartnerTasks: boolean;
   /** When the primary step is empty: "Il prossimo passo è «…», tra 6 settimane." */
   readonly quiet: string;
+  /** Every live task of the wedding, both partners: the "Attività" ring and "Avete fatto tutto". */
+  readonly progress: TaskProgress;
+}
+
+export interface TaskProgress {
+  readonly done: number;
+  readonly total: number;
+  /** Still to do and past their date. */
+  readonly overdue: number;
+}
+
+/**
+ * What the viewer may see and do on the Home (`has_permission`). Only what is shown depends on it
+ * (RLS decides the data): a failed check reads as "may read" and "may not write".
+ */
+export interface HomeAccess {
+  readonly readTasks: boolean;
+  readonly writeTasks: boolean;
+  readonly readBudget: boolean;
+  readonly readGuests: boolean;
+  readonly readGifts: boolean;
+  readonly invite: boolean;
 }
 
 export interface PaymentsData {
   readonly upcoming: readonly UpcomingPayment[];
+  /** Every dated payment still to make, for after the wedding. */
+  readonly open: readonly UpcomingPayment[];
   /** No budget total yet: the empty state offers to set one. */
   readonly budgetDefined: boolean;
 }
@@ -57,6 +83,13 @@ export interface HomeData {
   readonly mySlot: Slot | null;
   readonly myName: string;
   readonly partnerName: string;
+  /** "Jolanda & Tito"; one name if the other is missing, `null` with none. */
+  readonly coupleName: string | null;
+  /** First and second partner by slot, as the invitation preview names them. */
+  readonly inviteNames: { readonly first: string | null; readonly second: string | null };
+  /** The partner has an account of their own (no "Invita …" row then). */
+  readonly partnerJoined: boolean;
+  readonly access: HomeAccess;
   readonly today: PlainDate;
   readonly visit: VisitState;
   readonly reference: Section<ReferenceData>;

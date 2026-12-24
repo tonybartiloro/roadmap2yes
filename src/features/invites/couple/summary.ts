@@ -50,7 +50,7 @@ export function missingItems(input: { couple: readonly string[]; date: string | 
       key: "date",
       text: "La data non è ancora scelta: l'invito dirà Data da confermare. Video ed email non partono.",
       href: "/scelte/date",
-      link: "Vai a Scelte",
+      link: "Vai a Data e location",
     });
   }
   if (input.place === null) {
@@ -58,7 +58,7 @@ export function missingItems(input: { couple: readonly string[]; date: string | 
       key: "place",
       text: "Il luogo non è ancora scelto: l'invito dirà Luogo da confermare.",
       href: "/scelte/location",
-      link: "Vai a Scelte",
+      link: "Vai a Data e location",
     });
   }
   return out;

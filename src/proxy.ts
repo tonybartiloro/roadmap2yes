@@ -15,7 +15,7 @@ import { neutralHtml } from "@/features/rsvp/neutral-html";
 import { rsvpGate, rsvpLoadPage } from "@/features/rsvp/public-rpc";
 import { isRsvpTokenShape } from "@/features/rsvp/token";
 import { resolveNow, TEST_NOW_COOKIE } from "@/lib/clock";
-import { isApprovedThemeId } from "@/themes/approved";
+import { currentThemeId } from "@/themes/approved";
 
 /**
  * Edge of every request (Next 16 "proxy"): refreshes the Supabase session, resolves the claims
@@ -235,8 +235,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         });
         return decorate(blocked, pathname, cookiesToSet, "no-referrer");
       }
-      const themeId = gate?.themeId;
-      if (isApprovedThemeId(themeId)) forwarded.set(THEME_HEADER, themeId);
+      const themeId = currentThemeId(gate?.themeId);
+      if (themeId) forwarded.set(THEME_HEADER, themeId);
       // Gate answered "no theme" = a link that does not work (`weddings.theme_id` is not null): ask
       // the page RPC once (it counts the failed lookup, BR9) and answer the neutral 404 here, because
       // `notFound()` gives an empty body without JS. A working link never gets here, so the page's own

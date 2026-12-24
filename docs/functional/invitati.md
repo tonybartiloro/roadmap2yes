@@ -1,6 +1,6 @@
 # Invitati
 
-La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, divisi in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla barra in basso con la voce **Invitati**.
+La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adulti, bambini e neonati, divisi in gruppi (per esempio una famiglia). Ti serve a sapere quante persone aspettarvi, per scegliere location e catering. Si apre dalla voce **Invitati** del menu: in basso sul telefono, a sinistra sul computer.
 
 ## Le schede
 
@@ -78,7 +78,7 @@ I due sposi sono nella lista come invitati, perché pagano anche loro. Li ricono
 - Con **Assegna… > Viene a** cambi più persone insieme. Prima del bottone **Segna** leggi l'esito: "12 cambiano, 3 hanno già questo valore, 2 sposi saltati". Se qualcuno era seduto, il foglio elenca chi lascia il tavolo. Dopo, **Annulla** per almeno 8 secondi riporta segno, tavolo e posto.
 - In **Nuovo gruppo**, "Viene a" in cima vale per tutte le righe, e ogni riga ha l'interruttore **Solo al party**.
 - In Presenze e nella lista la persona porta il segno **Solo al party**, scritto in testo. Nel filtro **Viene a** trovi solo loro.
-- Con "Solo al party" le stime contano queste persone a parte: vedi [Scelte](scelte.md#numero-per-le-stime).
+- Con "Solo al party" le stime contano queste persone a parte: vedi [Data e location](scelte.md#numero-per-le-stime).
 
 ## Presenze e link
 
@@ -184,3 +184,4 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" in elenco, "Da rimandare" con il motivo e nel filtro, copie degli inviti ed Elimina definitivamente |
 | 2026-12-23 | FEAT-2026-026 | Scheda Inviti; "Come rispondono" con "Scegli tu"; una riga di link per ogni invito di un gruppo diviso; "senza invito" negli stati; invitato finto da eliminare definitivamente |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione CSV tolte (R-18): sezioni "Importare un elenco" ed "Esportare gli invitati", "Importa" tolto dallo stato vuoto |
+| 2026-12-24 | FEAT-2026-029 | Voce "Invitati" nel menu, senza più la barra in basso su computer; "Data e location" al posto di "Scelte" nei rimandi |

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { dismissWelcomeAction } from "./actions";
+import { CARD } from "./card";
 import { useLocalFlag } from "./local-flag";
 
 /**
@@ -35,9 +36,9 @@ export function WelcomeCard({
   return (
     <section
       aria-labelledby="home-welcome"
-      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+      className={`${CARD} flex min-w-0 flex-col gap-3 p-[18px] lg:p-[26px]`}
     >
-      <h2 id="home-welcome" className="text-[22px] leading-7 font-semibold">
+      <h2 id="home-welcome" className="text-section [overflow-wrap:anywhere]">
         {name ? `Ciao ${name}, ti stavamo aspettando` : "Ciao, ti stavamo aspettando"}
       </h2>
       <p>

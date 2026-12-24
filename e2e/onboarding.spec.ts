@@ -26,7 +26,7 @@ const skip = (page: Page) => page.getByTestId("step-skip");
 /** After "Concludi": the summary (if it stays) or the home; ends on the home either way. */
 async function landOnHome(page: Page) {
   const summary = page.getByTestId("onboarding-summary");
-  const home = page.getByRole("heading", { name: /^Ciao/ });
+  const home = page.getByTestId("home-hero");
   // (the summary may flash for a few ms before the redirect, see QA-2: never click it blindly)
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline && !(await home.isVisible().catch(() => false))) {
@@ -136,7 +136,7 @@ test.describe("full onboarding", () => {
 
     // 8. theme
     await expect(progress(page)).toHaveText("Passo 8 di 8");
-    await page.getByRole("radio", { name: /Sera/ }).click();
+    await page.getByRole("radio", { name: /^Velluto/ }).click();
     await page.getByRole("button", { name: "Usa questo tema" }).click();
     await expect(page.getByText("Tema applicato.").first()).toBeVisible();
     await page.getByTestId("step-finish").click();
@@ -153,7 +153,7 @@ test.describe("full onboarding", () => {
     expect(wedding.data?.rite).toBe("religioso");
     expect(wedding.data?.guest_band).toBe("50_80");
     expect(wedding.data?.region).toBe("Toscana");
-    expect(wedding.data?.theme_id).toBe("sera");
+    expect(wedding.data?.theme_id).toBe("velluto");
     expect(wedding.data?.onboarding_completed_at).not.toBeNull();
     const weddingId = wedding.data!.id;
     const partners = await serviceClient()
@@ -187,13 +187,13 @@ test.describe("full onboarding", () => {
     expect(total.data?.[0]?.total_cents).toBe(2_500_000);
 
     // the home
-    await expect(page.getByRole("heading", { name: /Ciao Tito/ })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "sera");
+    await expect(page.getByRole("heading", { level: 1, name: /Tito/ })).toBeAttached();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
 
     // B enters with the code A generated (AC4): A's space, never a new one
     const b = await newSession(browser, testInfo);
     expect(await loginAs(b.page, { email: partnerEmail, code }, uniqueIp())).toBe("/");
-    await expect(b.page.locator("html")).toHaveAttribute("data-theme", "sera"); // AC49: same theme for both
+    await expect(b.page.locator("html")).toHaveAttribute("data-theme", "velluto"); // AC49: same theme for both
     await b.context.close();
   });
 
@@ -243,7 +243,7 @@ test.describe("full onboarding", () => {
     await loginAs(page, founder, uniqueIp());
     await skipEverything(page, "Giulia");
     await landOnHome(page);
-    await expect(page.getByText("data da decidere", { exact: false }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Quando vi sposate?" }).or(page.getByText("Quando vi sposate?", { exact: true })).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Scegli la data" }).first()).toBeVisible();
     // the Percorso opens with the date-independent milestones, including "Scegli il rito" in Adesso
     await page.goto("/percorso");

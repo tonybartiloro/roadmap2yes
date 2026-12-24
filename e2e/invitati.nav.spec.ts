@@ -1,5 +1,5 @@
 /**
- * QA T8 (FEAT-2026-003 AC23): the six-item bar with Invitati, Guida reachable from Opzioni, the
+ * QA T8 (FEAT-2026-003 AC23): the bar with Invitati (five items; seven from 1024 px, FEAT-2026-029), Guida reachable from Opzioni, the
  * "Aiuto" link in every section header, and the `family` user (no `guests` permission) who sees no
  * Invitati item and finds the "Questo spazio e su invito" panel at /invitati. The label-width
  * matrix (12 themes x 3 widths) stays in guida.nav.spec.ts: nothing is doubled here.
@@ -12,7 +12,8 @@ import { addFamilyMember, seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
-const BAR = ["Home", "Percorso", "Scelte", "Budget", "Invitati", "Regali", OPTIONS_SECTION_LABEL];
+const BAR = ["Home", "Percorso", "Invitati", "Soldi", "Altro"];
+const MENU = ["Home", "Percorso", "Invitati", "Soldi", "Regali", "Data e location", OPTIONS_SECTION_LABEL];
 const nav = (page: import("@playwright/test").Page) =>
   page.getByRole("navigation", { name: "Principale" });
 
@@ -20,14 +21,14 @@ const nav = (page: import("@playwright/test").Page) =>
 const measureBar = async () => {
   await document.fonts.ready;
   const bar = document.querySelector('nav[aria-label="Principale"]')!;
-  const links = [...bar.querySelectorAll("a")];
+  const links = [...bar.querySelectorAll("li a")].filter((a) => a.getClientRects().length > 0);
   return {
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     barOverflow: bar.scrollWidth - bar.clientWidth,
     barRight: bar.getBoundingClientRect().right,
     viewport: innerWidth,
     items: links.map((a) => {
-      const label = a.querySelector("span:not([aria-hidden])") as HTMLElement;
+      const label = a.querySelector(":scope > span:last-child") as HTMLElement;
       const range = document.createRange();
       range.selectNodeContents(label);
       const style = getComputedStyle(label);
@@ -45,8 +46,8 @@ const measureBar = async () => {
   };
 };
 
-for (const theme of ["essenziale", "provenza"] as const) {
-  test(`AC1: 7 items at 320/360/375 px, whole labels, 44 px targets, 11 px minimum, nothing sideways (${theme}, QA-6)`, async ({
+for (const theme of ["giardino", "provenza"] as const) {
+  test(`AC1: 5 items at 320/360/375 px and 7 at 1280, whole labels, 44 px targets, 11 px minimum, nothing sideways (${theme}, QA-6)`, async ({
     page,
   }) => {
     const w = await seedWedding({ templateTasks: false });
@@ -59,12 +60,10 @@ for (const theme of ["essenziale", "provenza"] as const) {
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const links = nav(page).getByRole("link");
-      await expect(links).toHaveCount(7);
+      // the logo link of the menu is hidden on a phone: these are the items only
+      await expect(links).toHaveCount(5);
       await expect(links).toHaveText(BAR);
-      await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveAttribute(
-        "href",
-        "/regali",
-      );
+      await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveCount(0);
       await expect(nav(page).getByRole("link", { name: "Guida" })).toHaveCount(0);
       const m = await page.evaluate(measureBar);
       const at = `${theme} @${width}`;
@@ -80,6 +79,15 @@ for (const theme of ["essenziale", "provenza"] as const) {
         expect(item.font, `${at}: "${item.text}" font size`).toBeGreaterThanOrEqual(11);
       }
     }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const items = nav(page).locator("li").getByRole("link");
+    await expect(items).toHaveText(MENU);
+    await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveAttribute(
+      "href",
+      "/regali",
+    );
+    await expect(nav(page).getByRole("link", { name: "Guida" })).toHaveCount(0);
   });
 }
 
@@ -89,6 +97,7 @@ test("AC1: a family user (no gifts/read) has no Regali item and /regali shows 'Q
   const w = await seedWedding({ templateTasks: false });
   const family = await addFamilyMember(w);
   await loginAs(page, family.user, uniqueIp());
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await expect(nav(page).getByRole("link", { name: "Regali", exact: true })).toHaveCount(0);
   await page.goto("/regali");
@@ -98,6 +107,7 @@ test("AC1: a family user (no gifts/read) has no Regali item and /regali shows 'Q
 
 test("Guida is a distinct card at the top of Opzioni and opens the guide; Opzioni stays current", async ({
   page,
+  isMobile,
 }) => {
   const w = await seedWedding({ templateTasks: false });
   await loginAs(page, w.wedding.founder, uniqueIp());
@@ -109,7 +119,7 @@ test("Guida is a distinct card at the top of Opzioni and opens the guide; Opzion
   await expect(page).toHaveURL(/\/guida$/);
   await expect(page.locator("h1")).toHaveText("Guida");
   await expect(
-    nav(page).getByRole("link", { name: OPTIONS_SECTION_LABEL, exact: true }),
+    nav(page).getByRole("link", { name: isMobile ? "Altro" : OPTIONS_SECTION_LABEL, exact: true }),
   ).toHaveAttribute("aria-current", "page");
 });
 

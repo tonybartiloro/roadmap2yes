@@ -17,7 +17,7 @@ export default function ScelteError({
   if (classifyDbError(error)) throw error;
   return (
     <ErrorState
-      title="Non riesco a mostrarti le scelte"
+      title="Non riesco a mostrarti Data e location"
       description="Quello che avevi salvato non è andato perso. Riprova."
       onRetry={reset}
     />

@@ -803,7 +803,7 @@ export function GuestSheet({
                     disabled={!canEdit}
                     onCheckedChange={(checked) => set("witness", checked === true)}
                   />
-                  <Label htmlFor="guest-witness" className="flex-1 py-2 text-base font-normal">
+                  <Label htmlFor="guest-witness" className="flex-1 py-2.5 text-base font-normal">
                     Testimone
                   </Label>
                 </div>

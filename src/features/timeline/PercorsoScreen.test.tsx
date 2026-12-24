@@ -53,7 +53,7 @@ const ok = <T,>(data: T) => ({ ok: true as const, data });
 
 function renderScreen(
   overrides: Partial<PercorsoData> = {},
-  props: { previewId?: string | null; emailEnabled?: boolean } = {},
+  props: { previewId?: string | null; emailEnabled?: boolean; openTaskId?: string } = {},
 ) {
   return render(
     <PercorsoScreen
@@ -61,6 +61,7 @@ function renderScreen(
       today={TODAY}
       previewId={props.previewId ?? null}
       emailEnabled={props.emailEnabled ?? true}
+      openTaskId={props.openTaskId ?? null}
     />,
   );
 }
@@ -749,5 +750,57 @@ describe("scenario selector and preview (AC32)", () => {
       { previewId: "p1" },
     );
     expect(screen.getByTestId("preview-banner").textContent).toContain("calcolata dal 1 mag");
+  });
+});
+
+describe('?compito= (Home "Apri")', () => {
+  const tasks = [task("soon", { dueDate: at(3), title: "Prenotare la sala" })];
+
+  it("opens that task's sheet; closing it leaves the plain address", async () => {
+    window.history.replaceState(null, "", "/percorso?compito=soon");
+    renderScreen({ tasks }, { openTaskId: "soon" });
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("heading", { name: "Prenotare la sala" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("");
+  });
+
+  it("an unknown id shows the normal Percorso", () => {
+    renderScreen({ tasks }, { openTaskId: "no-such-task" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Prenotare la sala")).toBeTruthy();
+  });
+
+  it("a deleted task does not open, not even once it is restored", () => {
+    const gone = task("soon", { dueDate: at(3), title: "Prenotare la sala", deleted: true });
+    const screenOf = (tasks: PercorsoData["tasks"]) => (
+      <PercorsoScreen
+        data={makeData({ tasks })}
+        today={TODAY}
+        previewId={null}
+        emailEnabled
+        openTaskId="soon"
+      />
+    );
+    const view = render(screenOf([gone]));
+    view.rerender(screenOf([{ ...gone, deleted: false }]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("advice saved before the sections were renamed (FEAT-2026-029)", () => {
+  it("saving another field never sends the hint, old or translated", async () => {
+    const advice =
+      "Controlla in Budget quali pagamenti restano e quando. Prepara contanti o bonifici e chi li consegna il giorno stesso.";
+    renderScreen({ tasks: [task("soon", { dueDate: at(3), title: "Saldi", advice })] });
+    await userEvent.click(screen.getByTestId("task-title"));
+    await userEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    await userEvent.type(screen.getByDisplayValue("Saldi"), " fornitori");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(actions.updateTaskAction).toHaveBeenCalled());
+    const sent = JSON.stringify(actions.updateTaskAction.mock.calls);
+    expect(sent).toContain("Saldi fornitori");
+    expect(sent).not.toMatch(/advice|Controlla in/);
   });
 });

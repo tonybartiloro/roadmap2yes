@@ -104,12 +104,12 @@ function control(
   );
 }
 
-const bring = () => screen.getByRole("button", { name: "Porta nel Budget" });
-const dialog = () => screen.getByRole("dialog", { name: "Porta nel Budget" });
+const bring = () => screen.getByRole("button", { name: "Porta in Soldi" });
+const dialog = () => screen.getByRole("dialog", { name: "Porta in Soldi" });
 
-describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
+describe("BudgetLinkControl: Porta in Soldi (AC10)", () => {
   it.each([
-    ["empty", { prices: NO_PRICES }, "Inserisci i costi per portare la stima nel Budget."],
+    ["empty", { prices: NO_PRICES }, "Inserisci i costi per portare la stima in Soldi."],
     [
       "unavailable",
       { context: ctx({ counts: null }) },
@@ -129,7 +129,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
           cost({ id: "b", name: "B", amountCents: 1 }),
         ],
       },
-      "Il totale supera il limite del Budget (€ 1 miliardo).",
+      "Il totale supera il limite del budget (€ 1 miliardo).",
     ],
   ])("%s: aria-disabled, focusable, reason read, no dialog", async (_name, over, reason) => {
     const user = userEvent.setup();
@@ -185,7 +185,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
       "Previsto €\u00a09.000 · per 92 persone",
     );
     expect(d.getByText("Gli extra a scelta (€ 1.500) non sono contati")).toBeTruthy();
-    expect(d.getByText(/Il Budget non cambia da solo/)).toBeTruthy();
+    expect(d.getByText(/Il budget non cambia da solo/)).toBeTruthy();
     expect(d.queryByText(/Incompleta/)).toBeNull();
     // opening the dialog writes nothing
     expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
@@ -201,9 +201,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     const d = within(dialog());
     expect(d.getByText("Incompleta: manca il prezzo a persona")).toBeTruthy();
     expect(d.getByTestId("bring-amount").textContent).toContain("Previsto €\u00a02.000");
-    expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
-      false,
-    );
+    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("reminds the other location already in the Budget", async () => {
@@ -212,19 +210,19 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     await user.click(bring());
     expect(
       within(dialog()).getByText(
-        "Hai già «Location: Villa Y» nel Budget: annullala dal Budget se non serve più.",
+        "Hai già «Location: Villa Y» in Soldi: annullala da lì se non serve più.",
       ),
     ).toBeTruthy();
   });
 
-  it("confirms with the amount shown, once even on a double click, then offers 'Vedi nel Budget'", async () => {
+  it("confirms with the amount shown, once even on a double click, then offers 'Vedi in Soldi'", async () => {
     const user = userEvent.setup();
     let resolve!: (v: unknown) => void;
     mocks.bringToBudgetAction.mockReturnValue(new Promise((r) => (resolve = r)));
     control({ costItems: [FIREWORKS] });
     await user.click(bring());
     await user.selectOptions(within(dialog()).getByLabelText("Categoria"), "cat-a");
-    const confirm = within(dialog()).getByRole("button", { name: "Porta nel Budget" });
+    const confirm = within(dialog()).getByRole("button", { name: "Porta in Soldi" });
     await user.dblClick(confirm);
     expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1);
     expect(mocks.bringToBudgetAction).toHaveBeenCalledWith({
@@ -235,45 +233,45 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     });
     expect(within(dialog()).getByRole("button", { name: "Un attimo…" })).toBeTruthy();
     resolve({ ok: true, data: { itemId: "i", categoryId: "cat-a", version: 1 } });
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Portata nel Budget"));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Portata in Soldi"));
     expect(mocks.refresh).toHaveBeenCalled();
-    const open = screen.getByRole("link", { name: "Vedi nel Budget" });
+    const open = screen.getByRole("link", { name: "Vedi in Soldi" });
     expect(open.getAttribute("href")).toBe("/budget/cat-a");
-    expect(screen.getByText("È nel Budget: € 9.000 previsti")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Porta nel Budget" })).toBeNull();
+    expect(screen.getByText("È in Soldi: € 9.000 previsti")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
   });
 
-  it("'già nel Budget' (the other partner was first): says so and closes", async () => {
+  it("'già in Soldi' (the other partner was first): says so and closes", async () => {
     const user = userEvent.setup();
     mocks.bringToBudgetAction.mockResolvedValue({
       ok: false,
       code: "already_linked",
-      message: "È già nel Budget.",
+      message: "È già in Soldi.",
     });
     control();
     await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("È già nel Budget"));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("È già in Soldi"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
   it.each([
-    ["location_not_chosen", "Solo la location scelta si porta nel Budget.", null],
-    ["unknown", "Non è stato possibile portarla nel Budget. Riprova.", null],
+    ["location_not_chosen", "Solo la location scelta si porta in Soldi.", null],
+    ["unknown", "Non è stato possibile portarla in Soldi. Riprova.", null],
     [
       "forbidden",
-      "Non puoi modificare il Budget.",
-      "Non puoi modificare il Budget: chiedi a Jolanda.",
+      "Non puoi modificare il budget.",
+      "Non puoi modificare il budget: chiedi a Jolanda.",
     ],
   ])("%s: the message stays in the dialog, the dialog stays open", async (code, message, shown) => {
     const user = userEvent.setup();
     mocks.bringToBudgetAction.mockResolvedValue({ ok: false, code, message });
     control();
     await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
     expect((await within(dialog()).findByRole("alert")).textContent).toBe(shown ?? message);
-    expect(screen.queryByRole("link", { name: "Vedi nel Budget" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Vedi in Soldi" })).toBeNull();
   });
 
   it("without any category the server creates the defaults (no select, categoryId null)", async () => {
@@ -285,7 +283,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     control({ categories: [] });
     await user.click(bring());
     expect(within(dialog()).queryByLabelText("Categoria")).toBeNull();
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
     await waitFor(() =>
       expect(mocks.bringToBudgetAction).toHaveBeenCalledWith(
         expect.objectContaining({ categoryId: null }),
@@ -302,7 +300,7 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     expect(mocks.bringToBudgetAction).not.toHaveBeenCalled();
   });
 
-  it("after 'Porta' the focus goes to 'Vedi nel Budget', not to the page top (REV-34)", async () => {
+  it("after 'Porta' the focus goes to 'Vedi in Soldi', not to the page top (REV-34)", async () => {
     const user = userEvent.setup();
     mocks.bringToBudgetAction.mockResolvedValue({
       ok: true,
@@ -310,12 +308,12 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
     });
     control();
     await user.click(bring());
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
-    const link = await screen.findByRole("link", { name: "Vedi nel Budget" });
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
+    const link = await screen.findByRole("link", { name: "Vedi in Soldi" });
     await waitFor(() => expect(document.activeElement).toBe(link));
   });
 
-  it("an existing link: 'È nel Budget' and 'Vedi nel Budget', no Porta (AC10, AC12)", () => {
+  it("an existing link: 'È in Soldi' and 'Vedi in Soldi', no Porta (AC10, AC12)", () => {
     control({
       link: {
         id: "item",
@@ -328,11 +326,11 @@ describe("BudgetLinkControl: Porta nel Budget (AC10)", () => {
         locationOptionId: OPTION_ID,
       },
     });
-    expect(screen.getByText("È nel Budget: € 8.000 previsti")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vedi nel Budget" }).getAttribute("href")).toBe(
+    expect(screen.getByText("È in Soldi: € 8.000 previsti")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vedi in Soldi" }).getAttribute("href")).toBe(
       "/budget/cat-loc",
     );
-    expect(screen.queryByRole("button", { name: "Porta nel Budget" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Porta in Soldi" })).toBeNull();
   });
 });
 
@@ -374,7 +372,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
   it.each(["card", "budget"] as const)("%s: the notice shows both amounts", (place) => {
     hint({ place });
     expect(
-      screen.getByText("La stima della location è cambiata: € 9.000 (nel Budget € 8.000)"),
+      screen.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Aggiorna il previsto" })).toBeTruthy();
   });
@@ -471,7 +469,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
     await user.click(screen.getByRole("button", { name: "Sì, aggiorna" }));
     await waitFor(() =>
       expect(mocks.toast.error).toHaveBeenCalledWith(
-        "Non puoi modificare il Budget: chiedi a Jolanda.",
+        "Non puoi modificare il budget: chiedi a Jolanda.",
       ),
     );
     mocks.updatePlannedFromEstimateAction.mockResolvedValueOnce({
@@ -517,7 +515,7 @@ describe("EstimateChangedHint: la stima è cambiata (AC11, AC12)", () => {
       },
     });
     expect(
-      screen.getByText("La stima della location è cambiata: € 2.000 (nel Budget € 8.000)"),
+      screen.getByText("La stima della location è cambiata: € 2.000 (in Soldi € 8.000)"),
     ).toBeTruthy();
   });
 
@@ -552,7 +550,7 @@ const partyCtx = (over: Partial<EstimateContext> = {}): EstimateContext =>
     ...over,
   });
 
-describe("Porta nel Budget with the party part (AC15)", () => {
+describe("Porta in Soldi with the party part (AC15)", () => {
   it("proposes the total with the party part and 'per 92 persone + 30 solo al party'", async () => {
     const user = userEvent.setup();
     control({ partyPrices: PARTY_PRICES, context: partyCtx() });
@@ -560,7 +558,7 @@ describe("Porta nel Budget with the party part (AC15)", () => {
     expect(within(dialog()).getByTestId("bring-amount").textContent).toBe(
       "Previsto € 10.200 · per 92 persone + 30 solo al party",
     );
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
     await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
     expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_020_000 });
   });
@@ -593,9 +591,7 @@ describe("Porta nel Budget with the party part (AC15)", () => {
     const d = within(dialog());
     expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
     expect(d.getByText(text)).toBeTruthy();
-    expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
-      false,
-    );
+    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("with 0 party people the dialog is as before even with a party price", async () => {
@@ -629,7 +625,7 @@ describe("EstimateChangedHint with the party part (AC15, BR6)", () => {
       context: partyCtx(),
     });
     expect(
-      screen.getByText("La stima della location è cambiata: € 10.200 (nel Budget € 9.000)"),
+      screen.getByText("La stima della location è cambiata: € 10.200 (in Soldi € 9.000)"),
     ).toBeTruthy();
   });
 
@@ -708,13 +704,13 @@ const manualParty = (partyAdults: number): Partial<EstimateContext> => ({
   },
 });
 
-describe("Porta nel Budget with a cost that also counts the party (R-17, AC6)", () => {
+describe("Porta in Soldi with a cost that also counts the party (R-17, AC6)", () => {
   it("proposes the total with the party part of the cost, same header", async () => {
     const user = userEvent.setup();
     control({ partyPrices: PARTY_PRICES, costItems: [LIT], context: partyCtx() });
     await user.click(bring());
     expect(amount()).toBe("Previsto € 10.800 · per 92 persone + 30 solo al party");
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
     await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
     expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 1_080_000 });
   });
@@ -785,13 +781,13 @@ const opsCtx = (operators: number): EstimateContext => ctx({ operatorsReady: tru
 const amount = () =>
   (within(dialog()).getByTestId("bring-amount").textContent ?? "").replaceAll(NBSP, " ");
 
-describe("Porta nel Budget with operators (AC9)", () => {
+describe("Porta in Soldi with operators (AC9)", () => {
   it("proposes the total with the operators and 'per 92 persone · 5 operatori'", async () => {
     const user = userEvent.setup();
     control({ operatorPriceCents: 3_500, context: opsCtx(5) });
     await user.click(bring());
     expect(amount()).toBe("Previsto € 9.175 · per 92 persone · 5 operatori");
-    await user.click(within(dialog()).getByRole("button", { name: "Porta nel Budget" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Porta in Soldi" }));
     await waitFor(() => expect(mocks.bringToBudgetAction).toHaveBeenCalledTimes(1));
     expect(mocks.bringToBudgetAction.mock.calls[0]![0]).toMatchObject({ plannedCents: 917_500 });
   });
@@ -813,9 +809,7 @@ describe("Porta nel Budget with operators (AC9)", () => {
     const d = within(dialog());
     expect(d.getAllByText(/Incompleta/)).toHaveLength(1);
     expect(d.getByText("Incompleta: manca il prezzo operatori")).toBeTruthy();
-    expect(d.getByRole("button", { name: "Porta nel Budget" }).hasAttribute("disabled")).toBe(
-      false,
-    );
+    expect(d.getByRole("button", { name: "Porta in Soldi" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("combined with the main price: one message for both", async () => {
@@ -856,7 +850,7 @@ describe("EstimateChangedHint: the six causes of a changed estimate (AC9, QA-17)
       context: opsCtx(operators),
     });
     expect(
-      screen.getByText(new RegExp(`La stima della location è cambiata: ${total} \\(nel Budget`)),
+      screen.getByText(new RegExp(`La stima della location è cambiata: ${total} \\(in Soldi`)),
     ).toBeTruthy();
   });
 
@@ -894,7 +888,7 @@ describe("ReopenSheet: the Budget item stays (DES-F8)", () => {
     const { rerender } = render(
       <ReopenSheet open onOpenChange={() => {}} onConfirm={vi.fn()} type="location" />,
     );
-    expect(screen.queryByText(/La voce nel Budget resta com'è\./)).toBeNull();
+    expect(screen.queryByText(/La voce in Soldi resta com'è\./)).toBeNull();
     rerender(
       <ReopenSheet
         open
@@ -904,6 +898,6 @@ describe("ReopenSheet: the Budget item stays (DES-F8)", () => {
         budgetItemStays
       />,
     );
-    expect(screen.getByText(/La voce nel Budget resta com'è\./)).toBeTruthy();
+    expect(screen.getByText(/La voce in Soldi resta com'è\./)).toBeTruthy();
   });
 });

@@ -98,7 +98,7 @@ export function SendNotes({ plan, oldLink }: { plan: SendPlan; oldLink: boolean 
         <div role="note" className={note}>
           <p>{PLACE_NOT_CHOSEN}</p>
           <Link href="/scelte/location" className={linkClass}>
-            Vai a Scelte
+            Vai a Data e location
           </Link>
         </div>
       ) : null}

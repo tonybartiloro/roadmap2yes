@@ -14,8 +14,8 @@ Convenzioni per chi scrive qui:
 | [Accesso e codici](accesso-e-codici.md) | Entrare, cambiare il codice, codice dimenticato, invitare il partner |
 | [Onboarding](onboarding.md) | Le 8 domande iniziali |
 | [Percorso](percorso.md) | Le tappe, le scadenze, il riferimento e l'anteprima |
-| [Scelte](scelte.md) | Decisioni, date, location, confronto e riaperture |
-| [Budget](budget.md) | Totale, categorie, voci e pagamenti |
+| [Data e location](scelte.md) | Decisioni, date, location, confronto e riaperture |
+| [Soldi](budget.md) | Budget totale, categorie, voci e pagamenti |
 | [Invitati](invitati.md) | Persone, gruppi, sposi, conteggi per lato, filtri, eliminati di recente |
 | [Sala e posti](sala-e-posti.md) | La sala con i tavoli, lo spostamento, i posti numerati, il Tavolo degli sposi e i testimoni |
 | [Conferme di presenza](conferme-di-presenza.md) | Il link per gli invitati, le risposte, gli stati dei link e la scadenza |
@@ -25,7 +25,7 @@ Convenzioni per chi scrive qui:
 | [Opzioni](opzioni.md) | Guida, profili, impostazioni, aspetto, promemoria, Esci |
 | [Promemoria email](promemoria-email.md) | Email accese e spente |
 | [Servizio email](servizio-email.md) | Da dove partono le email: guide per Gmail e per Resend, cambiare, spegnere |
-| [Temi e aspetto](temi-e-aspetto.md) | I 12 temi e il chiaro/scuro |
+| [Temi e aspetto](temi-e-aspetto.md) | I 4 temi, il tema che non c'è più e il chiaro/scuro |
 | [Servizio in pausa](servizio-in-pausa.md) | Cosa vedi se il servizio non risponde |
 
 ## Storico delle modifiche
@@ -44,3 +44,4 @@ Convenzioni per chi scrive qui:
 | 2026-12-23 | FEAT-2026-026 | [Inviti](inviti.md) e [Servizio email](servizio-email.md) con le email agli invitati (uscita 4) |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina [Inviti](inviti.md); [Invitati](invitati.md) e [Conferme di presenza](conferme-di-presenza.md) con "Scegli tu" e l'invito animato |
 | 2026-12-20 | FEAT-2026-018 | Pagina Esportazione tolta (R-18): niente più download dei dati dall'app; la Guida non promette copie di sicurezza |
+| 2026-12-24 | FEAT-2026-029 | Nuova grafica: nomi "Soldi" e "Data e location" (indirizzi invariati), quattro temi, Home e menu nuovi, pagina Altro; [Temi e aspetto](temi-e-aspetto.md), [Home e Novità](home-e-novita.md), [Opzioni](opzioni.md), [Panoramica](panoramica.md), [Soldi](budget.md) e [Data e location](scelte.md) riscritte o aggiornate |

@@ -311,6 +311,11 @@ describe("proxy: RSVP gate on /rsvp/{token} (AC10)", () => {
     expect(theme(response)).toBe("velluto");
   });
 
+  it("forwards a removed theme name translated (FEAT-2026-029 AC1)", async () => {
+    rsvpGate.mockResolvedValue({ blocked: false, retryAfterSeconds: 0, themeId: "toscana" });
+    expect(theme(await proxy(request(`/rsvp/${TOKEN}`)))).toBe("velluto");
+  });
+
   it("ignores a theme id that is not approved, and a gate that fails or times out (fail-open)", async () => {
     rsvpGate.mockResolvedValue({ blocked: false, retryAfterSeconds: 0, themeId: "<x>" });
     expect(theme(await proxy(request(`/rsvp/${TOKEN}`)))).toBeNull();

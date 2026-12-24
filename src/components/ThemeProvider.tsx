@@ -14,6 +14,7 @@ import {
   DEFAULT_THEME_ID,
   MODE_STORAGE_KEY,
   THEME_COOKIE,
+  currentThemeId,
   getTheme,
   isApprovedThemeId,
 } from "@/themes/approved";
@@ -121,7 +122,7 @@ export function ThemeProvider({
   initialThemeId: string;
   children: ReactNode;
 }) {
-  const safeInitial = isApprovedThemeId(initialThemeId) ? initialThemeId : DEFAULT_THEME_ID;
+  const safeInitial = currentThemeId(initialThemeId) ?? DEFAULT_THEME_ID;
   const [savedThemeId, setSavedThemeId] = useState(safeInitial);
   const [activeThemeId, setActiveThemeId] = useState(safeInitial);
 
@@ -146,8 +147,14 @@ export function ThemeProvider({
   const mode = resolveMode(modePreference, prefersDark);
 
   // The inline script already set `data-mode` before the first paint; keep it in step afterwards.
+  // Read the device here, not `mode`: while hydrating, `mode` is still the server's "light", and
+  // writing it would flash the light theme (and download the light rose) in dark mode.
   useEffect(() => {
-    document.documentElement.setAttribute("data-mode", mode);
+    const prefersDarkNow = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute(
+      "data-mode",
+      resolveMode(readModePreference(), prefersDarkNow),
+    );
     syncThemeColor();
   }, [mode]);
 

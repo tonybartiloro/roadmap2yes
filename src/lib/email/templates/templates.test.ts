@@ -57,6 +57,22 @@ describe("logo", () => {
     }
   });
 
+  it.each([
+    ["essenziale", "giardino"],
+    ["art-deco", "giardino"],
+    ["rosa-antico", "velluto"],
+    ["toscana", "velluto"],
+    ["boho", "velluto"],
+    ["sera", "velluto"],
+    ["vivace", "velluto"],
+    ["amalfi", "mediterraneo"],
+  ])("uses the logo of the shown theme for the removed %s", (saved, shown) => {
+    const html = render(saved);
+    expectOnlyLogoImg(html);
+    expect(html).toContain(`src="${SITE}/brand/email/logo-${shown}.png"`);
+    expect(html).toContain(`color:${getTheme(shown).light.primary}`);
+  });
+
   it("takes the logo host from the configured site URL", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://other.example.test/");
     expect(render("giardino")).toContain('src="https://other.example.test/brand/email/logo-giardino.png"');

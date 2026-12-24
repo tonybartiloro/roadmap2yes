@@ -57,7 +57,7 @@ Mandano gli inviti dallo schermo, mai il job. Le tiene `sent_invites`, non `noti
 
 - **Dove**: `renderLayout` in `src/lib/email/templates/layout.ts` mette in cima alla card un `<img>` con `src` = `{siteUrl}/brand/email/logo-{themeId}.png`, 280×66 mostrato a 140×33, `alt="roadmap2yes"`. Il nome in fondo al piè di pagina resta.
 - **Input**: `LayoutInput` accetta `siteUrl?` (default `readSiteUrl()` in `src/lib/app-config.ts`, come i link delle email) e `themeId?`. I tre template (invito, promemoria, avvisi) inoltrano `themeId` come già fanno con `palette`. La palette delle email resta Giardino.
-- **Tema assente o sconosciuto**: `giardino`. L'id non entra mai nell'URL senza essere controllato contro i temi approvati (`isApprovedThemeId`).
+- **Tema assente o sconosciuto**: `giardino`. L'id non entra mai nell'URL senza essere controllato contro i temi approvati (`isApprovedThemeId`). Dal FEAT-2026-029 un nome dei dodici tolti si traduce nel tema più vicino prima di quel controllo (`currentThemeId` in `approved.ts`, [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)): il valore salvato non viene riscritto.
 - **Da dove arriva il tema**:
   - job giornaliero: `WeddingJobData.themeId?` letto da `loadWeddingData` in `src/features/jobs/supabase-job-db.ts` (una query in più, `weddings.theme_id`);
   - azioni con utente collegato (invito del partner, codice temporaneo, cambio email): `getActiveThemeId()` (`src/themes/server.ts`), passato a `src/features/invitations/service.ts` tramite `deps.themeId` e direttamente in `src/features/auth/actions.ts`.

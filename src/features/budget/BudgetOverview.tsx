@@ -8,7 +8,7 @@ import { BudgetBar } from "@/components/BudgetBar";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { AddButton } from "@/components/AddButton";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -55,18 +55,19 @@ export function BudgetOverview({
 
   return (
     <div className="flex flex-col gap-6" data-testid="budget-overview">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl leading-8 font-semibold">Budget</h1>
-          <div className="flex shrink-0 items-center gap-1">
-            <HelpLink route="/budget" />
+      <div>
+        <PageHeader
+          title="Soldi"
+          help="/budget"
+          className="mb-1 md:mb-1"
+          action={
             <AddButton
               label="Aggiungi una categoria"
               testId="category-add"
               onClick={() => setSheet("category")}
             />
-          </div>
-        </div>
+          }
+        />
         <p className="text-muted-foreground">
           Quanto spendere, dove e quando pagare: tutto in un posto, con lo storico delle modifiche.
         </p>
@@ -200,7 +201,7 @@ export function BudgetOverview({
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={`/budget/${payment.categoryId}`}
-                      className="text-primary inline-flex min-h-11 items-center truncate underline underline-offset-4"
+                      className="text-primary inline-flex min-h-11 items-center break-words underline underline-offset-4"
                     >
                       {payment.itemDescription}
                     </Link>

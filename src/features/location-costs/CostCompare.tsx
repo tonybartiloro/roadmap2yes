@@ -172,10 +172,10 @@ export function CostCompare({
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="border-border rounded-lg border p-4"
+      className="bg-card border-border rounded-lg border p-4"
       data-testid="cost-compare"
     >
-      <summary className="min-h-11 cursor-pointer py-2 text-[22px] leading-7 font-semibold">
+      <summary className="font-heading text-section min-h-11 cursor-pointer py-2 font-semibold">
         Costi a confronto
       </summary>
       <div className="flex flex-col gap-3 pt-2">

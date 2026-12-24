@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 export default function GuidePageNotFound() {
   return (
     <div className="flex max-w-xl flex-col items-start gap-4">
-      <h1 className="font-heading text-[28px] leading-9">Pagina non trovata</h1>
+      <h1 className="font-heading text-page">Pagina non trovata</h1>
       <p className="text-muted-foreground">
         Questa pagina della Guida non esiste (più). Torna all&apos;elenco e cerca da lì.
       </p>

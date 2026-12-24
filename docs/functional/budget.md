@@ -1,6 +1,8 @@
-# Budget
+# Soldi
 
-Il budget è uno solo per la coppia. Ha un **totale**, una ripartizione per **categoria** e, dentro ogni categoria, delle **voci** con i loro **pagamenti**.
+Soldi è la sezione dove seguite il budget: il numero che vi siete dati per il matrimonio. Il budget è uno solo per la coppia. Ha un **totale**, una ripartizione per **categoria** e, dentro ogni categoria, delle **voci** con i loro **pagamenti**.
+
+Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget** ("Budget totale", "Cambia il budget"). Le location e i costi portati qui hanno i comandi "Porta in Soldi" e "Vedi in Soldi".
 
 ## Le parole del budget
 
@@ -34,51 +36,51 @@ L'app vi avvisa quando qualcosa non torna. Gli avvisi sono sempre con icona e te
 - avete già pagato più di quanto concordato: l'app chiede conferma;
 - riducete il totale sotto il concordato: l'app vi informa, senza bloccarvi.
 
-## Una location nel Budget
+## Una location in Soldi
 
-Una location scelta si può portare nel Budget come voce. Dalla sua card in Scelte premete **Porta nel Budget**. L'app apre una conferma con:
+Una location scelta si può portare in Soldi come voce. Dalla sua card in **Data e location** premete **Porta in Soldi**. L'app apre una conferma con:
 
 - **Categoria**: "Location" di default, che potete cambiare. Se la categoria "Location" non c'è più, la predefinita è la prima categoria.
 - **Descrizione**: "Location: {nome}", che non si modifica.
-- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque. Il previsto comprende anche i costi "A quantità" contati.
+- **Previsto**: il totale stimato senza gli extra a scelta, con "per N persone + M solo al party" (con zero solo al party, "per N persone" come prima). Il previsto include anche il prezzo party, le persone solo al party che i costi a persona contano con "Conta anche chi viene solo al party" acceso, i costi "A quantità" contati e gli operatori contati, con la loro riga "Operatori" (vedi la sezione Operatori più avanti). Se ci sono extra, la conferma dice quanto valgono e che non sono contati. Se la stima è incompleta, la conferma lo segnala, ma potete portarla comunque.
 
-Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi nel Budget**, che apre la voce. Il Budget non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
+Solo con **Conferma** nasce la voce, con stato **Previsto** e collegata alla location. Senza conferma non cambia nulla. Da quel momento la card mostra **Vedi in Soldi**, che apre la voce. Soldi non cambia da solo: né quando modificate i prezzi, né quando scegliete un'altra location.
 
 Alcune regole:
 
-- Una location ha al massimo una voce nel Budget. Se ne esiste già una per un'altra location, la conferma ve lo ricorda. Se due partner confermano quasi insieme, il secondo vede "È già nel Budget".
-- Il comando è disattivato, con il motivo scritto sotto, se la stima è vuota ("Inserisci i costi per portare la stima nel Budget."), se il numero di persone non è disponibile, o se il totale supera il limite del Budget: "Il totale supera il limite del Budget (€ 1 miliardo)."
-- Solo la location scelta si porta nel Budget.
-- Chi ha solo lettura sul Budget riceve "Non puoi modificare il Budget: chiedi a {partner}."
+- Una location ha al massimo una voce in Soldi. Se ne esiste già una per un'altra location, la conferma ve lo ricorda. Se due partner confermano quasi insieme, il secondo vede "È già in Soldi".
+- Il comando è disattivato, con il motivo scritto sotto, se la stima è vuota ("Inserisci i costi per portare la stima in Soldi."), se il numero di persone non è disponibile, o se il totale supera il limite del budget: "Il totale supera il limite del budget (€ 1 miliardo)."
+- Solo la location scelta si porta in Soldi.
+- Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
 ## Stima cambiata
 
-Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, prezzo operatori, costi, numero di persone, anche solo al party, o operatori aggiunti, tolti, eliminati, ripristinati, resi facoltativi o contati), sia la voce del Budget sia la card della location mostrano:
+Quando la voce è ancora **Previsto** e la stima della location cambia (prezzi, prezzo party, prezzo operatori, costi, numero di persone, anche solo al party, o operatori aggiunti, tolti, eliminati, ripristinati, resi facoltativi o contati), sia la voce in Soldi sia la card della location mostrano:
 
-"La stima della location è cambiata: € 10.200 (nel Budget € 9.600)", con il pulsante **Aggiorna il previsto**.
+"La stima della location è cambiata: € 10.200 (in Soldi € 9.600)", con il pulsante **Aggiorna il previsto**.
 
-**Aggiorna il previsto** chiede conferma con i due importi ("Il previsto passa da € 9.600 a € 10.200?"). Solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto del Budget. Le voci **Concordato** o **Annullata** non mostrano l'avviso. Il previsto nel Budget è sempre quello che avete confermato: la stima attuale serve solo a mostrare la differenza.
+**Aggiorna il previsto** chiede conferma con i due importi ("Il previsto passa da € 9.600 a € 10.200?"). Solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso. Il previsto in Soldi è sempre quello che avete confermato: la stima attuale serve solo a mostrare la differenza.
 
 ## Location non più scelta o eliminata
 
 Se riaprite la scelta, scartate la location o la eliminate, la voce resta com'è, con il testo "La location collegata non è più scelta" oppure "La location collegata è stata eliminata". In questi casi non c'è **Aggiorna il previsto**.
 
-Se scegliete un'altra location e la portate nel Budget, la conferma ricorda la voce precedente: potete annullarla dal Budget se non serve più. Se eliminate la voce, la location si può portare di nuovo. L'**Annulla** del Budget, che ripristina una voce eliminata, ripristina anche il collegamento: se nel frattempo la stessa location è già nel Budget, l'app lo segnala con "Questa location è già nel Budget con un'altra voce."
+Se scegliete un'altra location e la portate in Soldi, la conferma ricorda la voce precedente: potete annullarla da Soldi se non serve più. Se eliminate la voce, la location si può portare di nuovo. L'**Annulla** di Soldi, che ripristina una voce eliminata, ripristina anche il collegamento: se nel frattempo la stessa location è già in Soldi, l'app lo segnala con "Questa location è già in Soldi con un'altra voce."
 
-Previsto, concordato e pagamenti si modificano nel Budget come per ogni altra voce.
+Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce.
 
 ## Costi stimati
 
-Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro il Budget. Nella pagina Budget trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire") e, se ci sono, "N stime cambiate". Dalla card della location scelta, in Scelte, c'è anche il link **Altri costi della coppia**.
+Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro Soldi. Nella pagina Soldi trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire") e, se ci sono, "N stime cambiate". Dalla card della location scelta, in Data e location, c'è anche il link **Altri costi della coppia**.
 
-La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. **← Budget** torna al Budget.
+La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. La freccia **Indietro** in alto torna a Soldi.
 
 ### Aggiungere un costo
 
 Premete **Aggiungi un costo** e compilate il foglio:
 
 - **Nome**: obbligatorio, fino a 80 caratteri.
-- **Categoria**: una delle categorie del Budget non eliminate. Non ce n'è una preselezionata.
+- **Categoria**: una delle categorie di Soldi non eliminate. Non ce n'è una preselezionata.
 - **Come si paga**: scegliete uno dei tre tipi. Dopo la scelta compaiono solo i campi di quel tipo:
   - **A persona**: un importo a persona per adulti e bambini. I neonati e chi viene solo al party non contano. **Bambini** è facoltativo: vuoto vuol dire come gli adulti.
   - **Una volta sola**: una cifra unica, per esempio il servizio di un fotografo a forfait.
@@ -89,7 +91,7 @@ Sotto i campi trovate la sezione **Operatori** (vedi sotto), anche su un costo n
 
 Con **Salva** il costo è salvato. Gli errori compaiono accanto al campo, e al salvataggio un riepilogo dice cosa manca.
 
-Per modificare un costo toccate la sua riga. Per eliminarlo usate **Elimina** in fondo al foglio: l'app chiede conferma, il costo esce dai totali e compare **Annulla** per riportarlo. Se il costo è già nel Budget, la voce resta lì: la togliete da lì.
+Per modificare un costo toccate la sua riga. Per eliminarlo usate **Elimina** in fondo al foglio: l'app chiede conferma, il costo esce dai totali e compare **Annulla** per riportarlo. Se il costo è già in Soldi, la voce resta lì: la togliete da lì.
 
 Potete avere fino a **100 costi**: quelli eliminati non contano. Al limite **Aggiungi un costo** è disattivato con il motivo "Hai raggiunto i 100 costi.", e anche **Annulla** di un costo eliminato viene rifiutato con lo stesso motivo.
 
@@ -100,10 +102,10 @@ Ogni riga mostra il calcolo, per esempio "Fotografo · una volta sola · € 2.5
 Il totale somma la location e i costi contati:
 
 - **Con una location scelta**: "Totale stimato € 31.500", con sotto "Location {nome} € 22.000 · Altri costi € 9.500" e il link **Vedi la location**. La location conta senza i suoi extra a scelta, come nel suo totale stimato, e include la riga degli operatori contati, se ci sono.
-- **Senza location scelta**: una riga per ogni location candidata non scartata né eliminata, con "{nome} € T" e sotto "location € A + altri costi € B". Prima le complete dalla più economica, poi le **Incompleta**, poi quelle senza cifra. Senza candidate: "Nessuna location ancora: conta solo gli altri costi".
+- **Senza location scelta**: il totale si chiama **Totale senza la location**, e compare una riga per ogni location candidata non scartata né eliminata, con "{nome} € T" e sotto "location € A + altri costi € B". Prima le complete dalla più economica, poi le **Incompleta**, poi quelle senza cifra. Senza candidate: "Nessuna location ancora: conta solo gli altri costi".
 - **Con costi facoltativi**: sotto il totale compare "Con gli extra a scelta: € Y", che include anche i costi spenti della location. Senza facoltativi la riga non c'è.
 
-Il numero di persone è quello delle stime della location, lo stesso di Scelte: **Cambia** nella pagina lo cambia per tutto il matrimonio, anche per le location.
+Il numero di persone è quello delle stime della location, lo stesso di Data e location: **Cambia** nella pagina lo cambia per tutto il matrimonio, anche per le location.
 
 Quando il totale non si può calcolare, l'app non scrive una cifra grande né "€ 0", né usa un numero di persone di ripiego. Scrive il motivo e mostra a parte le parti che conosce, per esempio "Una volta sola e a quantità € 2.300":
 
@@ -111,34 +113,34 @@ Quando il totale non si può calcolare, l'app non scrive una cifra grande né "�
 - **Numero non disponibile**: il numero di persone non si legge, oppure ci sono costi "A persona" e il numero manca;
 - **Location non disponibile**: senza il permesso di leggere la location, la pagina mostra "Totale senza la location" con i soli costi.
 
-### Porta nel Budget
+### Porta in Soldi
 
-Un costo contato si può portare nel Budget, come la location. Sulla sua riga premete **Porta nel Budget**. La conferma mostra:
+Un costo contato si può portare in Soldi, come la location. Sulla sua riga premete **Porta in Soldi**. La conferma mostra:
 
 - **Categoria**: quella del costo, che potete cambiare.
 - **Descrizione**: il nome del costo.
 - **Previsto**: l'importo calcolato, con "per N persone" per i costi a persona.
 - Le voci già presenti in quella categoria, per esempio "In Foto e video c'è già: Fotografo € 2.000".
 
-Solo con **Conferma** nasce una voce **Previsto** collegata al costo. Da quel momento la riga mostra "È nel Budget: € X previsti" e **Vedi nel Budget**. Un costo ha al massimo una voce viva nel Budget: se due partner confermano quasi insieme, il secondo vede "È già nel Budget".
+Solo con **Conferma** nasce una voce **Previsto** collegata al costo. Da quel momento la riga mostra "È in Soldi: € X previsti" e **Vedi in Soldi**. Un costo ha al massimo una voce viva in Soldi: se due partner confermano quasi insieme, il secondo vede "È già in Soldi".
 
-I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale". Il comando è disattivato con il motivo se il costo supera il limite del Budget ("Il costo supera il limite del Budget (€ 1 miliardo).") o se il numero di persone non è disponibile. Chi ha solo lettura sul Budget riceve "Non puoi modificare il Budget: chiedi a {partner}."
+I costi facoltativi non hanno il comando: la riga dice "Prima contalo nel totale". Il comando è disattivato con il motivo se il costo supera il limite del budget ("Il costo supera il limite del budget (€ 1 miliardo).") o se il numero di persone non è disponibile. Chi ha solo lettura su Soldi riceve "Non puoi modificare il budget: chiedi a {partner}."
 
 ### La stima è cambiata
 
-Se la voce è ancora **Previsto** e l'importo calcolato del costo cambia (importi, tipo, quantità o numero di persone), sia la riga del costo sia la voce del Budget mostrano "La stima è cambiata: € Y (nel Budget € X)" con il pulsante **Aggiorna il previsto**. Il pulsante chiede conferma con i due importi, e solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto del Budget. Le voci **Concordato** o **Annullata** non mostrano l'avviso.
+Se la voce è ancora **Previsto** e l'importo calcolato del costo cambia (importi, tipo, quantità o numero di persone), sia la riga del costo sia la voce in Soldi mostrano "La stima è cambiata: € Y (in Soldi € X)" con il pulsante **Aggiorna il previsto**. Il pulsante chiede conferma con i due importi, e solo con **Sì** il previsto cambia. Se nel frattempo la voce è stata modificata, compare il dialogo di conflitto di Soldi. Le voci **Concordato** o **Annullata** non mostrano l'avviso.
 
 Se il costo viene eliminato o non è più contato, la voce resta con "Il costo collegato è stato eliminato" (o "…non è più contato"), senza **Aggiorna il previsto**. Se eliminate la voce, il costo si può portare di nuovo.
 
-Il Budget non cambia mai da solo: né quando modificate un costo, né quando cambiate la location. Previsto, concordato e pagamenti si modificano nel Budget come per ogni altra voce.
+Soldi non cambia mai da solo: né quando modificate un costo, né quando cambiate la location. Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce.
 
 ### Categoria eliminata: Senza categoria
 
-Eliminare una categoria del Budget non elimina i suoi costi. Quando la eliminate, la conferma dice quanti costi stimati andranno in **Senza categoria**: "N costi stimati andranno in Senza categoria." Quei costi restano in un gruppo **Senza categoria**, in fondo alla pagina, e per salvarne una modifica l'app chiede prima **Scegli una nuova categoria**. Anche spostare le voci del Budget con "Sposta in…" non sposta i costi.
+Eliminare una categoria di Soldi non elimina i suoi costi. Quando la eliminate, la conferma dice quanti costi stimati andranno in **Senza categoria**: "N costi stimati andranno in Senza categoria." Quei costi restano in un gruppo **Senza categoria**, in fondo alla pagina, e per salvarne una modifica l'app chiede prima **Scegli una nuova categoria**. Anche spostare le voci di Soldi con "Sposta in…" non sposta i costi.
 
 ### Operatori
 
-Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del fornitore, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Scelte](scelte.md#operatori-nel-totale)).
+Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non invitati. Li scrivete nel foglio del fornitore, nella sezione **Operatori**, e il loro prezzo agevolato lo scrivete nella location (vedi [Data e location](scelte.md#operatori-nel-totale)).
 
 - **Solo il ruolo**: scrivete il ruolo, per esempio Fotografo o DJ, obbligatorio e fino a 60 caratteri. Non scrivete il nome di una persona. L'app suggerisce Fotografo, Aiuto fotografo, DJ e Videomaker, ma il testo resta libero.
 - **Aggiungi, modifica, elimina**: **Aggiungi un operatore** apre il campo Ruolo. Ogni riga ha **Modifica** e **Elimina**. Eliminare un operatore mostra, dentro la sezione, "Operatore eliminato: DJ." con **Annulla** per riportarlo; il messaggio resta qualche secondo o fino alla prossima azione.
@@ -151,8 +153,8 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 
 ### Permessi
 
-- Con la sola lettura sul Budget vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
-- Aggiungere, modificare, eliminare un costo, portarlo nel Budget o aggiornare il previsto richiede il permesso di scrivere sul Budget. Cambiare il numero di persone richiede il permesso di scrivere sulle decisioni.
+- Con la sola lettura su Soldi vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
+- Aggiungere, modificare, eliminare un costo, portarlo in Soldi o aggiornare il previsto richiede il permesso di scrivere su Soldi. Cambiare il numero di persone richiede il permesso di scrivere su Data e location.
 - Senza il permesso di scrittura i comandi restano visibili, e l'app mostra "Non puoi modificare i costi.".
 
 ## Pagamenti in arrivo
@@ -169,3 +171,4 @@ Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo d
 | 2026-11-29 | FEAT-2026-007 | Previsto della location comprende i costi "A quantità" contati; modifica di prezzo unitario, quantità, tipo o "Contalo nel totale" dà "La stima della location è cambiata" |
 | 2026-12-10 | FEAT-2026-013 | Nuova sezione [Costi stimati](#costi-stimati): costi oltre la location, totale, "Porta nel Budget", "La stima è cambiata" e "Aggiorna il previsto", "Senza categoria" |
 | 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori |
+| 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location |

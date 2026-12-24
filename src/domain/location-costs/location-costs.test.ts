@@ -560,7 +560,7 @@ describe("budget link (PO-1, DES-17, AC10-AC12)", () => {
     );
     expect(canBring(over, true)).toEqual({ ok: false, reason: "too_large" });
     expect(BRING_BLOCK_TEXT.too_large).toBe(
-      "Il totale supera il limite del Budget (€ 1 miliardo).",
+      "Il totale supera il limite del budget (€ 1 miliardo).",
     );
   });
 

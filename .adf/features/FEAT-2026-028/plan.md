@@ -130,3 +130,8 @@ Tutto in locale, con Jolanda, Tito, Anna, Luca, Marta e Paolo.
 |---|---|---|---|
 
 ## Outcome
+
+- Online dal 2026-12-24 con la PR #44 (squash 301d6df), sì esplicito. Migrazione `20261226100000_save_the_date.sql` applicata da `migrate`, deploy riuscito, nessun errore a runtime nei primi minuti.
+- Dati di produzione: conteggio e impronta di ogni tabella uguali prima e dopo; tabella nuova vuota; permessi come da piano (solo la sessione della coppia legge e chiama le funzioni).
+- Scheda aperta in produzione in sola lettura: cartolina, stili e testi giusti.
+- Aperto: telefono vero e WhatsApp (BR7), a cura della coppia. Città scelta dopo l'invio: nessun avviso.

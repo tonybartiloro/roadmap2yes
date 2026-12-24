@@ -11,7 +11,7 @@ export const MILESTONES: readonly Milestone[] = [
     version: 1,
     title: "Scegliere data e location",
     advice:
-      "Tutto il resto ruota attorno a questa scelta. Confronta le opzioni in Scelte e registra la decisione quando l'avete presa. Spunta questa tappa solo allora.",
+      "Tutto il resto ruota attorno a questa scelta. Confronta le opzioni in Data e location e registra la decisione quando l'avete presa. Spunta questa tappa solo allora.",
     category: "location",
     offset: null,
     rites: ["civile", "religioso", "simbolico", "unknown"],
@@ -440,7 +440,7 @@ export const MILESTONES: readonly Milestone[] = [
     version: 1,
     title: "Preparare i saldi ai fornitori",
     advice:
-      "Controlla in Budget quali pagamenti restano e quando. Prepara contanti o bonifici e chi li consegna il giorno stesso.",
+      "Controlla in Soldi quali pagamenti restano e quando. Prepara contanti o bonifici e chi li consegna il giorno stesso.",
     category: "organizzazione",
     offset: { weeks: 1 },
     rites: ["civile", "religioso", "simbolico", "unknown"],

@@ -180,7 +180,10 @@ export function GroupModeDialog({
               {CHOICES.filter((c) => splitReady || c.value !== "custom").map((c) => (
                 <div key={c.value} className="flex min-h-11 items-center gap-3">
                   <RadioGroupItem id={`mode-${c.value}`} value={c.value} />
-                  <Label htmlFor={`mode-${c.value}`} className="flex-1 py-2 text-base font-normal">
+                  <Label
+                    htmlFor={`mode-${c.value}`}
+                    className="flex-1 py-2.5 text-base font-normal"
+                  >
                     {c.label}
                   </Label>
                 </div>

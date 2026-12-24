@@ -2,17 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/ErrorState";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 
 /** Invitati failed to load (also: schema not migrated yet): the error card with "Riprova". */
 export function LoadError({ notMigrated = false }: { notMigrated?: boolean }) {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-4" data-testid="guests-error">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <HelpLink route="/invitati" />
-      </div>
+      <PageHeader title="Invitati" help="/invitati" className="mb-0 md:mb-0" />
       <ErrorState
         title="Non riesco a caricare gli invitati"
         description={

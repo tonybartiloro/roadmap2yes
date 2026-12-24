@@ -16,10 +16,10 @@ const sheetVariants = cva(
   {
     variants: {
       side: {
-        bottom: "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-lg border-t",
+        bottom: "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-xl border-t",
         right: "inset-y-0 right-0 h-full w-3/4 max-w-sm border-l",
         left: "inset-y-0 left-0 h-full w-3/4 max-w-sm border-r",
-        top: "inset-x-0 top-0 max-h-[90dvh] rounded-b-lg border-b",
+        top: "inset-x-0 top-0 max-h-[90dvh] rounded-b-xl border-b",
       },
     },
     defaultVariants: { side: "bottom" },
@@ -44,7 +44,7 @@ function SheetContent({
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className="text-foreground hover:bg-muted focus-visible:ring-ring absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none">
+        <SheetPrimitive.Close className="text-foreground hover:bg-muted focus-visible:ring-ring absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none">
           <X className="size-5" aria-hidden="true" />
           <span className="sr-only">Chiudi</span>
         </SheetPrimitive.Close>
@@ -77,7 +77,7 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPr
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-[22px] leading-7 font-semibold", className)}
+      className={cn("text-section font-semibold", className)}
       {...props}
     />
   );

@@ -310,85 +310,146 @@ describe("ServiceDownPage", () => {
 });
 
 describe("AppNav", () => {
-  it("lists the seven sections and marks the current one", () => {
+  const wide = (link: HTMLElement) => link.closest("li")!.className.includes("hidden lg:block");
+  const narrow = (link: HTMLElement) => link.closest("li")!.className.includes("lg:hidden");
+  const items = () => screen.getAllByRole("link").filter((link) => link.closest("li"));
+  const at = (path: string) => {
+    mockPathname = path;
     render(<AppNav />);
-    const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual([
+  };
+  const lit = () =>
+    items()
+      .filter((link) => link.getAttribute("aria-current"))
+      .map((link) => [link.textContent, link.getAttribute("aria-current")]);
+
+  afterEach(() => {
+    mockPathname = "/percorso/oggi";
+  });
+
+  it("lists the sections, five below 1024 px and seven from 1024 px, and marks the current one", () => {
+    render(<AppNav />);
+    expect(screen.getByRole("navigation", { name: "Principale" })).toBeTruthy();
+    expect(
+      items()
+        .filter((link) => !wide(link))
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Percorso", "Invitati", "Soldi", "Altro"]);
+    expect(
+      items()
+        .filter((link) => !narrow(link))
+        .map((link) => link.textContent),
+    ).toEqual([
       "Home",
       "Percorso",
-      "Scelte",
-      "Budget",
       "Invitati",
+      "Soldi",
       "Regali",
+      "Data e location",
       OPTIONS_SECTION_LABEL,
     ]);
-    expect(screen.getByRole("navigation", { name: "Principale" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Percorso" }).getAttribute("aria-current")).toBe(
       "page",
     );
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("link", { name: "Soldi" }).getAttribute("href")).toBe("/budget");
+    expect(screen.getByRole("link", { name: "Data e location" }).getAttribute("href")).toBe(
+      "/scelte",
+    );
   });
 
-  it("marks Opzioni, the last item, active on a guide page", () => {
-    mockPathname = "/guida/budget";
-    try {
-      render(<AppNav />);
-      const links = screen.getAllByRole("link");
-      expect(links).toHaveLength(7);
-      const last = links[6]!;
-      expect(last.textContent).toBe(OPTIONS_SECTION_LABEL);
-      expect(last.getAttribute("aria-current")).toBe("page");
-      expect(
-        screen.getByRole("link", { name: "Percorso" }).getAttribute("aria-current"),
-      ).toBeNull();
-    } finally {
-      mockPathname = "/percorso/oggi";
-    }
+  it.each([
+    ["/", [["Home", "page"]]],
+    ["/percorso", [["Percorso", "page"]]],
+    ["/invitati", [["Invitati", "page"]]],
+    ["/budget", [["Soldi", "page"]]],
+    ["/budget/costi", [["Soldi", "page"]]],
+    ["/budget/abc", [["Soldi", "page"]]],
+    [
+      "/regali",
+      [
+        ["Regali", "page"],
+        ["Altro", "true"],
+      ],
+    ],
+    [
+      "/regali/anteprima",
+      [
+        ["Regali", "page"],
+        ["Altro", "true"],
+      ],
+    ],
+    [
+      "/scelte",
+      [
+        ["Data e location", "page"],
+        ["Altro", "true"],
+      ],
+    ],
+    [
+      "/scelte/date",
+      [
+        ["Data e location", "page"],
+        ["Altro", "true"],
+      ],
+    ],
+    ...["/altro", "/altro/aspetto", "/guida", "/guida/budget"].map(
+      (path) =>
+        [
+          path,
+          [
+            [OPTIONS_SECTION_LABEL, "page"],
+            ["Altro", "page"],
+          ],
+        ] as const,
+    ),
+  ] as const)("on %s lights the right item", (path, expected) => {
+    at(path);
+    expect(lit()).toEqual(expected);
   });
 
-  it("marks Invitati active on /invitati and leaves it out without the guests permission", () => {
-    mockPathname = "/invitati";
-    try {
-      const { unmount } = render(<AppNav />);
-      expect(screen.getByRole("link", { name: "Invitati" }).getAttribute("aria-current")).toBe(
-        "page",
-      );
-      unmount();
-      render(<AppNav hiddenHrefs={["/invitati"]} />);
-      expect(screen.getAllByRole("link")).toHaveLength(6);
-      expect(screen.queryByRole("link", { name: "Invitati" })).toBeNull();
-    } finally {
-      mockPathname = "/percorso/oggi";
-    }
+  it("leaves Invitati out without the guests permission", () => {
+    render(<AppNav hiddenHrefs={["/invitati"]} />);
+    expect(screen.queryByRole("link", { name: "Invitati" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Regali" })).toBeTruthy();
+    expect(items()).toHaveLength(7);
   });
 
-  it("marks Regali active on /regali and leaves it out independently of Invitati", () => {
-    mockPathname = "/regali";
-    try {
-      const { unmount } = render(<AppNav />);
-      expect(screen.getByRole("link", { name: "Regali" }).getAttribute("href")).toBe("/regali");
-      expect(screen.getByRole("link", { name: "Regali" }).getAttribute("aria-current")).toBe(
-        "page",
-      );
-      unmount();
-      render(<AppNav hiddenHrefs={["/regali"]} />);
-      expect(screen.queryByRole("link", { name: "Regali" })).toBeNull();
-      expect(screen.getByRole("link", { name: "Invitati" })).toBeTruthy();
-    } finally {
-      mockPathname = "/percorso/oggi";
-    }
+  it("leaves Regali out independently of Invitati", () => {
+    render(<AppNav hiddenHrefs={["/regali"]} />);
+    expect(screen.queryByRole("link", { name: "Regali" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Invitati" })).toBeTruthy();
   });
 
-  it("applies the seven-item bar rule (DES-9): growing items, no wrap, 11 px then 12 px", () => {
+  it("starts with one link to Home carrying the logo, hidden on the phone bar", () => {
+    render(<AppNav />);
+    const brand = screen.getByRole("link", { name: "roadmap2yes, home" });
+    expect(screen.getAllByRole("link")[0]).toBe(brand);
+    expect(brand.getAttribute("href")).toBe("/");
+    expect(brand.className).toContain("hidden");
+    expect(brand.className).toContain("md:inline-flex");
+    expect(brand.querySelectorAll("svg[aria-hidden]")).toHaveLength(2);
+  });
+
+  it("writes the couple's names on the computer menu only, and no empty row without them", () => {
+    const { unmount } = render(<AppNav names="Massimiliano & Maria Francesca" />);
+    const row = screen.getByText("Massimiliano & Maria Francesca");
+    expect(row.className).toContain("hidden");
+    expect(row.className).toContain("lg:block");
+    expect(row.className).toContain("[overflow-wrap:anywhere]");
+    unmount();
+    render(<AppNav names={null} />);
+    expect(screen.getByRole("navigation").querySelector("p")).toBeNull();
+  });
+
+  it("five-item bar (DES-9): equal items, no wrap, 12 px", () => {
     render(<AppNav />);
     const link = screen.getByRole("link", { name: "Percorso" });
     const li = link.closest("li")!;
-    for (const cls of ["flex-auto", "min-w-11", "whitespace-nowrap"]) {
+    for (const cls of ["flex-1", "min-w-0"]) {
       expect(li.className).toContain(cls);
     }
-    expect(li.className).not.toContain("flex-1");
-    expect(link.className).toContain("text-[11px]");
-    expect(link.className).toContain("min-[360px]:text-xs");
+    expect(link.className).toContain("whitespace-nowrap");
+    expect(link.className).toContain("text-xs");
   });
 
   it("matches paths by section", () => {

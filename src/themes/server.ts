@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { DEFAULT_THEME_ID, THEME_COOKIE, isApprovedThemeId, resolveThemeId } from "./approved";
+import { DEFAULT_THEME_ID, THEME_COOKIE, currentThemeId, resolveThemeId } from "./approved";
 
 /**
  * Where the wedding's theme comes from (DB). Kept behind a function type so T2/T10 can replace
@@ -46,7 +46,7 @@ export const lookupWeddingThemeFromDb: WeddingThemeLookup = async () => {
       .maybeSingle();
     if (error) return null; // outage or application error: both fall back safely
     const themeId = (row as { theme_id?: unknown } | null)?.theme_id;
-    return isApprovedThemeId(themeId) ? themeId : null;
+    return currentThemeId(themeId);
   } catch {
     return null;
   }
@@ -66,9 +66,9 @@ export async function getActiveThemeId(
   try {
     const requestHeaders = await headers();
     // The proxy sets it only for a working RSVP link: it wins over everything (public page, no
-    // session, no DB lookup) and only an approved id counts.
-    const fromProxy = requestHeaders.get(THEME_HEADER);
-    if (isApprovedThemeId(fromProxy)) return fromProxy;
+    // session, no DB lookup) and only a known name counts.
+    const fromProxy = currentThemeId(requestHeaders.get(THEME_HEADER));
+    if (fromProxy) return fromProxy;
     fromCookie = (await cookies()).get(THEME_COOKIE)?.value;
     backendDown = requestHeaders.has(BACKEND_HEADER);
   } catch {

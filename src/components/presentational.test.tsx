@@ -1,8 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Countdown as CountdownValue } from "@/domain/home";
 import { BudgetBar } from "./BudgetBar";
-import { Countdown, countdownText } from "./Countdown";
 import {
   DateScenarioList,
   scenarioDateText,
@@ -11,61 +9,6 @@ import {
 } from "./DateScenarioList";
 import { EmptyState } from "./EmptyState";
 import { ReferenceBadge } from "./ReferenceBadge";
-
-const provisional: CountdownValue = {
-  kind: "provisional",
-  date: "2027-09-03",
-  days: 284,
-  weeks: 40,
-  phase: "upcoming",
-};
-
-describe("Countdown", () => {
-  it("uses the approved copy", () => {
-    expect(countdownText(provisional)).toBe("Se fosse il 3 settembre 2027: mancano 284 giorni");
-    expect(countdownText({ ...provisional, kind: "definitive" })).toBe(
-      "Mancano 284 giorni (40 settimane)",
-    );
-    expect(countdownText({ ...provisional, kind: "definitive", days: 1, weeks: 0 })).toBe(
-      "Manca 1 giorno (0 settimane)",
-    );
-    expect(countdownText({ kind: "none" })).toBe("Data da decidere");
-  });
-
-  it("today and past follow design §7.1 (plural verb, months over 60 days)", () => {
-    const today = { ...provisional, days: 0, weeks: 0, phase: "today" as const };
-    expect(countdownText({ ...today, kind: "definitive" })).toBe("È oggi!");
-    expect(countdownText(today)).toBe("Se fosse il 3 settembre 2027: sarebbe oggi");
-    const past = (days: number, kind: "definitive" | "provisional") =>
-      countdownText({ ...provisional, kind, days: -days, weeks: 0, phase: "past" });
-    expect(past(1, "definitive")).toBe("È passato 1 giorno");
-    expect(past(5, "definitive")).toBe("Sono passati 5 giorni");
-    expect(past(5, "provisional")).toBe("La data del 3 settembre 2027 è passata");
-    expect(past(60, "provisional")).toBe("La data del 3 settembre 2027 è passata");
-    expect(past(548, "provisional")).toBe("La data del 3 settembre 2027 è passata da 18 mesi");
-    expect(past(548, "provisional")).not.toMatch(/548/);
-  });
-
-  it("shows the change-reference link only when there is a reference", () => {
-    const withLink = renderToStaticMarkup(
-      <Countdown value={provisional} changeReferenceHref="/scelte/data" />,
-    );
-    expect(withLink).toContain('href="/scelte/data"');
-    expect(
-      renderToStaticMarkup(<Countdown value={{ kind: "none" }} changeReferenceHref="/x" />),
-    ).not.toContain("Cambia riferimento");
-  });
-
-  it("shows the reference badge and the linked location, and is not a live region", () => {
-    const html = renderToStaticMarkup(<Countdown value={provisional} locationName="Mamma Rosa" />);
-    expect(html).toContain("Riferimento · provvisorio");
-    expect(html).toContain("Mamma Rosa");
-    expect(html).not.toContain("aria-live");
-    expect(renderToStaticMarkup(<Countdown value={{ kind: "none" }} />)).not.toContain(
-      "Riferimento",
-    );
-  });
-});
 
 describe("ReferenceBadge", () => {
   it("says provisional or definitive in text and adds who set it (AC60 location too)", () => {

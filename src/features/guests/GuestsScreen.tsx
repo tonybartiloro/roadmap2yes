@@ -25,7 +25,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { plural } from "@/components/format";
 import { AddButton } from "@/components/AddButton";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -312,7 +312,9 @@ export function GuestsScreen({
     () => (hasTables ? new Map(liveTables.map((t) => [t.id, tableLabel(t.name)])) : null),
     [hasTables, liveTables],
   );
-  const [tab, setTab] = useState<"people" | "tables" | "invites">(openSaveTheDate && invites ? "invites" : "people");
+  const [tab, setTab] = useState<"people" | "tables" | "invites">(
+    openSaveTheDate && invites ? "invites" : "people",
+  );
   // asked by the address, once: closing the sheet takes it out, and coming back to the tab does not open it again
   const [askedSaveTheDate, setAskedSaveTheDate] = useState(openSaveTheDate);
   function closeSaveTheDate() {
@@ -953,28 +955,23 @@ export function GuestsScreen({
   }
 
   return (
-    // Room under the list for the (up to three rows tall) selection bar.
-    <div
-      className={`flex flex-col gap-4 ${selecting ? "pb-44" : "pb-4"}`}
-      data-testid="guests-screen"
-    >
-      <div className="flex items-center justify-between gap-2 print:hidden">
-        <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <div className="flex shrink-0 items-center gap-1">
-          <HelpLink
-            route={
-              vista === "sala"
-                ? "/invitati?vista=sala"
-                : shownTab === "invites"
-                  ? "/invitati?vista=inviti"
-                  : "/invitati"
-            }
-          />
-          {shownTab === "people" && !selecting ? (
+    <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen">
+      <PageHeader
+        title="Invitati"
+        help={
+          vista === "sala"
+            ? "/invitati?vista=sala"
+            : shownTab === "invites"
+              ? "/invitati?vista=inviti"
+              : "/invitati"
+        }
+        action={
+          shownTab === "people" && !selecting ? (
             <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+        className="mb-0 md:mb-0 print:hidden"
+      />
 
       <Tabs value={shownTab} onValueChange={changeTab}>
         <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit print:hidden">

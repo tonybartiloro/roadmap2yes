@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Info } from "lucide-react";
+import { Info } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { GiftsLoadError, loadGifts } from "@/features/gifts/data";
 import { guestView } from "@/features/gifts/guest-preview";
@@ -37,14 +37,11 @@ export default async function GuestPreviewRoute() {
   const gifts = guestView(items, received, reservations.rows);
   return (
     <div className="flex max-w-xl min-w-0 flex-col gap-4 pb-12">
-      <Link
-        href="/regali"
-        className="text-primary inline-flex min-h-11 items-center gap-2 self-start font-semibold underline-offset-4 hover:underline"
-      >
-        <ArrowLeft aria-hidden className="size-5" />
-        Lista nozze
-      </Link>
-      <h1 className="font-heading text-[28px] leading-9">Come la vede un invitato</h1>
+      <PageHeader
+        title="Come la vede un invitato"
+        back={{ href: "/regali", label: "Lista nozze" }}
+        className="mb-0 md:mb-0"
+      />
       <Alert role="status">
         <Info aria-hidden className="size-5" />
         <AlertDescription className="flex flex-col gap-1">

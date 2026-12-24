@@ -148,7 +148,7 @@ export function RunSummary({ done }: { done: readonly DoneJob[] }) {
 /** "Senza indirizzo (3)": the number first, the names on a tap. */
 export function NameGroup({ label, entries }: { label: string; entries: readonly { key: string; text: string }[] }) {
   return (
-    <details className="border-border rounded-md border">
+    <details className="border-input rounded-md border">
       <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-base focus-visible:ring-2 focus-visible:outline-none">
         <span className="min-w-0">{`${label} (${entries.length})`}</span>
         <span aria-hidden className="text-muted-foreground text-sm">

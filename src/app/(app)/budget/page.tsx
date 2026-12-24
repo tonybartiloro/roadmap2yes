@@ -4,7 +4,7 @@ import { loadBudget } from "@/features/budget/data";
 import { pageContext } from "@/features/budget/server";
 import { loadCostsSummary } from "@/features/other-costs/reads";
 
-export const metadata: Metadata = { title: "Budget" };
+export const metadata: Metadata = { title: "Soldi" };
 
 export default async function BudgetRoute() {
   const { db, userId, today } = await pageContext();

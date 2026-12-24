@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, MailX } from "lucide-react";
+import { MailX } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PageHeader } from "@/components/PageHeader";
 import { EmailTextForm } from "@/features/email-texts/EmailTextForm";
 import { SecurityEmailView } from "@/features/email-texts/SecurityEmailView";
 import {
@@ -39,7 +39,7 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
   if (snapshot.ready && !snapshot.allowed) {
     return (
       <div className="flex max-w-xl flex-col gap-2" data-testid={INVITE_ONLY_COPY.testId}>
-        <h1 className="text-2xl leading-8 font-semibold">{INVITE_ONLY_COPY.title}</h1>
+        <h1 className="font-heading text-page">{INVITE_ONLY_COPY.title}</h1>
         <p className="text-muted-foreground text-lg">{INVITE_ONLY_COPY.body}</p>
       </div>
     );
@@ -50,14 +50,11 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
 
   return (
     <div className="flex max-w-xl min-w-0 flex-col gap-4">
-      <Link
-        href="/altro/testi-email"
-        className="text-primary inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline"
-      >
-        <ArrowLeft aria-hidden className="size-5" />
-        {LIST_COPY.backToList}
-      </Link>
-      <h1 className="font-heading text-[28px] leading-9">{entry.name}</h1>
+      <PageHeader
+        title={entry.name}
+        back={{ href: "/altro/testi-email", label: LIST_COPY.backToList }}
+        className="mb-0 md:mb-0"
+      />
       {entry.kind === "temp_code" || entry.kind === "email_changed" ? (
         <>
           {!emailEnabled ? (

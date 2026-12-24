@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { KeyRound } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChangeCodeForm, ChangeEmailForm } from "@/features/auth/AccountForms";
 import { SignOutButton } from "@/features/auth/SignOutButton";
@@ -39,7 +40,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="flex max-w-xl flex-col gap-8">
-      <h1 className="font-heading text-[28px] leading-9">Il tuo accesso</h1>
+      <PageHeader
+        title="Il tuo accesso" // a forced code change keeps the person here: no way back to offer
+        {...(forced ? {} : { back: { href: "/altro", label: "Opzioni" } })}
+        className="mb-0 md:mb-0"
+      />
 
       {forced ? (
         <Alert variant="warning" data-testid="forced-change-banner">

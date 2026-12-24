@@ -5,7 +5,7 @@ import { Popover } from "radix-ui";
 import { Info } from "lucide-react";
 import { formatShortDate } from "@/components/format";
 import { AddButton } from "@/components/AddButton";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { ReferenceBadge } from "@/components/ReferenceBadge";
 import { Button } from "@/components/ui/button";
 import { COPY } from "./copy";
@@ -96,18 +96,20 @@ export function PercorsoHeader({
   const { reference } = view;
   const line = referenceLine(view);
   return (
-    <header className="flex flex-col gap-3" data-testid="percorso-header">
-      <div className="flex items-center justify-between gap-2">
-        <h1 id="percorso-title" tabIndex={-1} className="min-w-0 text-[28px] leading-[34px]">
-          Percorso
-        </h1>
-        <div className="flex shrink-0 items-center gap-1">
-          <HelpLink route="/percorso" />
-          {onAdd ? (
-            <AddButton label="Aggiungi un compito" testId="task-add" onClick={onAdd} />
-          ) : null}
-        </div>
-      </div>
+    <div className="flex flex-col gap-3" data-testid="percorso-header">
+      <PageHeader
+        title={
+          // focus comes back here when a task is gone (PercorsoScreen)
+          <span id="percorso-title" tabIndex={-1}>
+            {COPY.title}
+          </span>
+        }
+        help="/percorso"
+        action={
+          onAdd ? <AddButton label="Aggiungi un compito" testId="task-add" onClick={onAdd} /> : null
+        }
+        className="mb-0 md:mb-0"
+      />
 
       {reference ? (
         <div className="flex flex-col gap-2" data-testid="reference-status">
@@ -153,6 +155,6 @@ export function PercorsoHeader({
           partnerName={partnerName}
         />
       </div>
-    </header>
+    </div>
   );
 }

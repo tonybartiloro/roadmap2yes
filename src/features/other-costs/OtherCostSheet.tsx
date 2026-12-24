@@ -434,7 +434,7 @@ export function OtherCostSheet({
             <AlertDialogTitle>Eliminare «{cost?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
               Esce dal totale. Subito dopo puoi annullare.
-              {linked ? " La voce nel Budget resta: la togli da lì." : ""}
+              {linked ? " La voce in Soldi resta: la togli da lì." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

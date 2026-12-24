@@ -3,7 +3,7 @@
  *
  * AC map
  *  - AC49  the couple's theme is chosen in Aspetto, saved on the WEDDING, applied at once and seen
- *          by the other partner; 12 themes are offered
+ *          by the other partner; 4 themes are offered (FEAT-2026-029)
  *  - AC52  Promemoria: two switches, each person decides for themselves
  *  - AC16/AC48  changing the rite in Impostazioni leaves tasks untouched and offers
  *          "Suggerimenti da rivedere" in the Percorso (nothing added or removed by itself)
@@ -18,12 +18,21 @@ import { seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 60_000 });
 
-test("the index lists every area and 'Esci'", async ({ page }) => {
+test("the index lists every area and 'Esci'", async ({ page, isMobile }) => {
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro");
   // the Guida card comes first (it left the bar, FEAT-2026-003 AC23)
-  await expect(page.getByRole("main").locator('a[href="/guida"] + ul')).toHaveCount(1);
+  const main = page.getByRole("main");
+  const guide = (await main.locator('a[href="/guida"]').boundingBox())!;
+  const firstRow = (await main.locator('a[href="/altro/account"]').boundingBox())!;
+  expect(guide.y + guide.height).toBeLessThanOrEqual(firstRow.y);
+  // FEAT-2026-029: Regali and Data e location are cards of "Altro" below 1024 px, menu items above
+  const hub = isMobile ? page.getByTestId("altro-cards") : page.getByRole("navigation");
+  for (const name of [/Regali/, /Data e location/]) {
+    await expect(hub.getByRole("link", { name })).toBeVisible();
+  }
+  if (!isMobile) await expect(page.getByTestId("altro-cards")).toBeHidden();
   for (const name of [
     "Guida",
     "Il tuo accesso",
@@ -99,43 +108,47 @@ test("/altro/esporta is gone: 404 when signed in, the login redirect when signed
   expect(new URL(page.url()).pathname).toBe("/altro/esporta");
 });
 
-test("the section is named by the constant: H1, nav item, aria-current, no 'Altro' item (AC7)", async ({
+test("the section is named by the width: 'Altro' below 1024 px, the constant above (H1, nav item, aria-current)", async ({
   page,
+  isMobile,
 }) => {
+  // FEAT-2026-029: on a phone the item and the title are "Altro"; on a computer they are "Opzioni"
+  const label = isMobile ? "Altro" : OPTIONS_SECTION_LABEL;
+  const other = isMobile ? OPTIONS_SECTION_LABEL : "Altro";
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
   for (const route of ["/altro", "/altro/aspetto"]) {
     await page.goto(route);
     const nav = page.getByRole("navigation", { name: "Principale" });
-    const item = nav.getByRole("link", { name: OPTIONS_SECTION_LABEL, exact: true });
+    const item = nav.getByRole("link", { name: label, exact: true });
     await expect(item, route).toHaveAttribute("href", "/altro");
     await expect(item, route).toHaveAttribute("aria-current", "page");
-    await expect(nav.getByRole("link", { name: "Altro", exact: true }), route).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: other, exact: true }), route).toHaveCount(0);
   }
   await page.goto("/altro");
-  await expect(page.locator("h1")).toHaveText(OPTIONS_SECTION_LABEL);
+  await expect(page.locator("h1")).toHaveText(label, { useInnerText: true });
   await expect(page).toHaveTitle(new RegExp(`^${OPTIONS_SECTION_LABEL}`));
   // the back link of a sub-page and the old name
   await page.goto("/altro/profili");
-  await expect(page.getByRole("link", { name: `Torna a ${OPTIONS_SECTION_LABEL}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Indietro: ${OPTIONS_SECTION_LABEL}` })).toBeVisible();
   await expect(page.getByText(/Torna ad Altro|Altro >/)).toHaveCount(0);
 });
 
-test("Aspetto: 12 themes, chosen for the couple, seen by the partner (AC49)", async ({
+test("Aspetto: 4 themes, chosen for the couple, seen by the partner (AC49)", async ({
   page,
   browser,
 }, testInfo) => {
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/altro/aspetto");
-  await expect(page.getByRole("radiogroup", { name: "Tema" }).getByRole("radio")).toHaveCount(12);
+  await expect(page.getByRole("radiogroup", { name: "Tema" }).getByRole("radio")).toHaveCount(4);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "giardino");
-  await page.getByRole("radio", { name: /Toscana/ }).click();
+  await page.getByRole("radio", { name: /Velluto/ }).click();
   // provisional first: applied to the whole interface, "Nulla è salvato"
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "toscana");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
   await page.getByRole("button", { name: "Annulla" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "giardino");
-  await page.getByRole("radio", { name: /Toscana/ }).click();
+  await page.getByRole("radio", { name: /Velluto/ }).click();
   await page.getByRole("button", { name: "Usa questo tema" }).click();
   await expect(page.getByText("Tema applicato.").first()).toBeVisible();
   const saved = await serviceClient()
@@ -143,11 +156,11 @@ test("Aspetto: 12 themes, chosen for the couple, seen by the partner (AC49)", as
     .select("theme_id")
     .eq("id", w.weddingId)
     .single();
-  expect(saved.data?.theme_id).toBe("toscana");
+  expect(saved.data?.theme_id).toBe("velluto");
 
   const b = await newSession(browser, testInfo);
   await loginAs(b.page, w.partnerB!.user, uniqueIp());
-  await expect(b.page.locator("html")).toHaveAttribute("data-theme", "toscana");
+  await expect(b.page.locator("html")).toHaveAttribute("data-theme", "velluto");
   await b.context.close();
 });
 

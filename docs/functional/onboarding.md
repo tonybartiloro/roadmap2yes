@@ -13,7 +13,7 @@ Il primo partner che entra compila l'onboarding per entrambi: sono 8 schermate, 
 | 5 | Quanti invitati pensate di avere? | Una fascia: fino a 50, 50–80, 80–120, oltre, non lo so. |
 | 6 | Quanto pensate di spendere in tutto? | Totale in euro, facoltativo. |
 | 7 | Che stile e che luogo sognate? | Uno stile (classico, rustico, boho, moderno, intimo, festa grande, destination, altro) con una nota libera, regione e comune. |
-| 8 | Scegli l'aspetto della tua app | Uno dei 12 temi. Predefinito: Giardino. |
+| 8 | Scegli l'aspetto della tua app | Uno dei 4 temi. Predefinito: Giardino. |
 
 ## Come funziona
 
@@ -41,3 +41,4 @@ Quando cambiate la data o il rito più avanti, l'app non cancella nulla: propone
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" |
 | 2026-11-25 | FEAT-2026-003 | La fascia di invitati è calcolata dalla lista, quando esistono invitati |
+| 2026-12-24 | FEAT-2026-029 | Scelta del tema: quattro temi al posto di dodici |

@@ -1,12 +1,19 @@
 # Opzioni
 
-Opzioni (l'icona a ingranaggio) raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria e testi delle email.
+Opzioni raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria e testi delle email.
+
+Dove si trova dipende dallo schermo:
+
+- **Sul telefono** (e sui tablet stretti) la voce è **Altro**, l'ultima della barra. Nella pagina Altro ci sono due schede grandi, **Regali** e **Data e location**, poi la Guida e l'elenco delle opzioni, sotto il titolo "Opzioni", ed Esci in fondo.
+- **Sul computer** (da 1024 px) il menu ha la voce **Opzioni**. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email**. Regali e Data e location sono nel menu, e non nella pagina Altro.
+
+Gli indirizzi delle pagine sono gli stessi su telefono e computer, quindi un collegamento a una pagina di Opzioni funziona sempre.
 
 Ogni sezione dell'app ha in alto il link **Aiuto**: apre la pagina della Guida di quella sezione. Nelle pagine di Opzioni il link c'è solo dove esiste una pagina della Guida dedicata.
 
 ## Guida
 
-In cima a Opzioni c'è la carta **Guida** ("Come si usa roadmap2yes, passo passo"). Apre queste stesse pagine, lette dentro l'app: se non sai dove trovare qualcosa, parti da lì. Non è più una voce della barra in basso.
+In cima a Opzioni c'è la carta **Guida** ("Come si usa roadmap2yes, passo passo"). Apre queste stesse pagine, lette dentro l'app: se non sai dove trovare qualcosa, parti da lì. Non è una voce a parte del menu.
 
 ## Profili
 
@@ -30,7 +37,7 @@ Qui trovate lo stato dell'invito al partner (in attesa, accettato, scaduto, revo
 
 ## Aspetto
 
-Il tema (uno dei 12) e il modo chiaro, scuro o di sistema. Vedi [Temi e aspetto](temi-e-aspetto.md).
+Il tema (uno dei 4) e il modo chiaro, scuro o di sistema. Se avevate un tema che non c'è più, qui trovate l'avviso con il pulsante **Tieni** seguito dal nome del tema che vedete. Vedi [Temi e aspetto](temi-e-aspetto.md).
 
 ## Promemoria
 
@@ -70,3 +77,4 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-12-20 | FEAT-2026-018 | Sezione Esporta tolta (R-18): niente più download dei dati dall'app |
 | 2026-12-22 | FEAT-2026-026 | Nuova voce "Servizio email" sotto "Testi delle email" |
 | 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla |
+| 2026-12-24 | FEAT-2026-029 | Opzioni in Altro sul telefono e nel menu sul computer, in tre gruppi; tema scelto tra quattro |

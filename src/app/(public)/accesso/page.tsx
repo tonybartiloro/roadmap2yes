@@ -29,7 +29,7 @@ export default async function AccessPage() {
   await connection();
   return (
     <PublicShell>
-      <h1 className="font-heading mb-6 text-[28px] leading-9">Entra in roadmap2yes</h1>
+      <h1 className="font-heading text-page mb-6">Entra in roadmap2yes</h1>
       <LoginForm emailEnabled={emailNotOff(await loadEmailState())} />
     </PublicShell>
   );

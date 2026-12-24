@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import {
   ChangePendingEmailForm,
@@ -70,7 +70,11 @@ export default async function InvitePage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-8">
-      <h1 className="font-heading text-[28px] leading-9">Invito al partner</h1>
+      <PageHeader
+        title="Invito al partner"
+        back={{ href: "/altro", label: "Opzioni" }}
+        className="mb-0 md:mb-0"
+      />
 
       <section aria-labelledby="invite-section-state" className="flex flex-col gap-2">
         <h2 id="invite-section-state" className="text-xl font-semibold">
@@ -175,12 +179,6 @@ export default async function InvitePage() {
           <TemporaryCodeForm partnerName={name} subject={subject} />
         </section>
       ) : null}
-
-      <p>
-        <Link href="/altro" className="text-primary underline underline-offset-4">
-          Torna a Opzioni
-        </Link>
-      </p>
     </div>
   );
 }

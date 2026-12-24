@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
 import { nameBook, type PartnerRow } from "@/features/decisions/model";
 import { pageContext } from "@/features/budget/server";
 import { OtherCostsPage } from "@/features/other-costs/OtherCostsPage";
@@ -18,14 +18,12 @@ export default async function OtherCostsRoute() {
 
   if (!page.ready) {
     return (
-      <div className="flex flex-col gap-3" data-testid="other-costs-unavailable">
-        <Link
-          href="/budget"
-          className="text-primary inline-flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          ← Budget
-        </Link>
-        <h1 className="text-2xl leading-8 font-semibold">Costi stimati</h1>
+      <div className="flex flex-col" data-testid="other-costs-unavailable">
+        <PageHeader
+          title="Costi stimati"
+          back={{ href: "/budget", label: "Soldi" }}
+          help="/budget"
+        />
         <p className="text-muted-foreground">
           I costi stimati non sono ancora disponibili. Riprova tra poco.
         </p>

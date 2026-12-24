@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import {
   CalendarCheck,
   Gift,
   Home,
-  Scale,
-  Settings,
+  MapPin,
+  Menu,
+  SlidersHorizontal,
   UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLink } from "./BrandLink";
 import { GIFTS_HREF, GUESTS_HREF } from "./nav-routes";
 import { OPTIONS_SECTION_LABEL } from "./section-label";
 
@@ -20,19 +23,41 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Other path prefixes that make this item the active one (the guide lives under Opzioni). */
+  /** `wide`: only from 1024 px; `narrow`: only below. Unset: always. */
+  only?: "wide" | "narrow";
+  /** Other path prefixes that make this item the current page (the guide lives under Opzioni). */
   alsoActiveOn?: readonly string[];
+  /** Sections reached through this item: it stays lit, as `aria-current="true"`. */
+  within?: readonly string[];
 }
 
-/** The seven sections (design §1). The guide is a card in "Opzioni", not a bar item. */
+/**
+ * Five items below 1024 px, seven from 1024 px (design §4). "Altro" and "Opzioni" are the same
+ * address but two links, because what is lit changes with the width. Section names only: the
+ * addresses stay `/budget`, `/scelte`, `/altro`.
+ */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/percorso", label: "Percorso", icon: CalendarCheck },
-  { href: "/scelte", label: "Scelte", icon: Scale },
-  { href: "/budget", label: "Budget", icon: Wallet },
   { href: GUESTS_HREF, label: "Invitati", icon: UsersRound },
-  { href: GIFTS_HREF, label: "Regali", icon: Gift },
-  { href: "/altro", label: OPTIONS_SECTION_LABEL, icon: Settings, alsoActiveOn: ["/guida"] },
+  { href: "/budget", label: "Soldi", icon: Wallet },
+  { href: GIFTS_HREF, label: "Regali", icon: Gift, only: "wide" },
+  { href: "/scelte", label: "Data e location", icon: MapPin, only: "wide" },
+  {
+    href: "/altro",
+    label: OPTIONS_SECTION_LABEL,
+    icon: SlidersHorizontal,
+    only: "wide",
+    alsoActiveOn: ["/guida"],
+  },
+  {
+    href: "/altro",
+    label: "Altro",
+    icon: Menu,
+    only: "narrow",
+    alsoActiveOn: ["/guida"],
+    within: [GIFTS_HREF, "/scelte"],
+  },
 ];
 
 export function isActivePath(pathname: string, href: string): boolean {
@@ -40,50 +65,89 @@ export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function currentOf(pathname: string, item: NavItem): "page" | "true" | undefined {
+  const matches = (prefix: string) => isActivePath(pathname, prefix);
+  if (matches(item.href) || item.alsoActiveOn?.some(matches)) return "page";
+  return item.within?.some(matches) ? "true" : undefined;
+}
+
 /**
- * One `<nav>`: fixed bottom bar under 768 px, left rail from 768 px (icons + labels from 1024 px).
- * On a phone held sideways the rail is lower than its items: they get closer, and it scrolls if they still do not fit.
- * Targets are at least 44 px; text and icon together, active state not only by colour (bold + bar).
+ * One `<nav data-app-nav>`: a floating bottom bar under 768 px, a column from 768 px, the menu with
+ * the logo and the couple's names from 1024 px. The width decides, not the orientation.
+ * `--bar-space` in globals.css keeps content, focus and toasts clear of the bar.
  */
 export function AppNav({
-  items: allItems = NAV_ITEMS,
+  names,
   hiddenHrefs = [],
 }: {
-  items?: readonly NavItem[];
+  /** "Jolanda & Tito"; without it there is no names row. */
+  names?: string | null;
   /** Routes left out (no read permission on guests / gifts). */
   hiddenHrefs?: readonly string[];
 }) {
   const pathname = usePathname();
-  const items = allItems.filter((item) => !hiddenHrefs.includes(item.href));
+  // On focus a browser scrolls a text area only until its caret shows, and the rest may stay under
+  // the floating bar: the whole field is asked for (`scroll-padding` in globals.css clears the bar).
+  useEffect(() => {
+    const reveal = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLTextAreaElement) target.scrollIntoView?.({ block: "nearest" });
+    };
+    document.addEventListener("focusin", reveal);
+    return () => document.removeEventListener("focusin", reveal);
+  }, []);
   return (
     <nav
+      data-app-nav
       aria-label="Principale"
-      className="border-border bg-card fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-20 md:border-t-0 md:border-r md:overflow-y-auto md:pb-0 lg:w-56 print:hidden"
+      className={cn(
+        "bg-card shadow-bar fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30 mx-auto h-[66px] max-w-[460px] rounded-xl px-1",
+        "md:inset-y-0 md:right-auto md:left-0 md:mx-0 md:flex md:h-auto md:w-[84px] md:max-w-none md:flex-col md:overflow-y-auto md:rounded-none md:bg-transparent md:px-1.5 md:py-3 md:shadow-none",
+        "lg:w-[228px] lg:px-3.5 lg:pt-5 lg:pb-[18px] print:hidden",
+        "max-lg:md:[@media(max-height:500px)]:py-1.5",
+      )}
     >
-      <ul className="flex md:flex-col md:gap-1 md:p-2 md:pt-6 lg:p-4 lg:pt-6 md:[@media(max-height:500px)]:gap-0 md:[@media(max-height:500px)]:pt-2">
-        {items.map(({ href, label, icon: Icon, alsoActiveOn }) => {
-          const active =
-            isActivePath(pathname, href) ||
-            (alsoActiveOn ?? []).some((prefix) => isActivePath(pathname, prefix));
+      <BrandLink variant="nav" className="lg:mb-2" />
+      {names ? (
+        <p className="font-heading border-border mb-[18px] hidden shrink-0 border-t px-3 pt-3.5 text-[23px] leading-[26px] font-semibold text-balance [overflow-wrap:anywhere] lg:block">
+          {names}
+        </p>
+      ) : null}
+      <ul
+        className={cn(
+          "flex h-full md:mt-1.5 md:h-auto md:flex-col md:gap-1.5 lg:mt-0 lg:gap-1",
+          "max-lg:md:[@media(max-height:500px)]:mt-0 max-lg:md:[@media(max-height:500px)]:gap-0.5",
+        )}
+      >
+        {NAV_ITEMS.filter((item) => !hiddenHrefs.includes(item.href)).map((item) => {
+          const { href, label, icon: Icon, only } = item;
+          const current = currentOf(pathname, item);
           return (
-            <li key={href} className="min-w-11 flex-auto whitespace-nowrap md:flex-none">
+            <li
+              key={label}
+              className={cn(
+                "min-w-0 flex-1 md:flex-none",
+                only === "wide" && "hidden lg:block",
+                only === "narrow" && "lg:hidden",
+              )}
+            >
               <Link
                 href={href}
-                aria-current={active ? "page" : undefined}
+                aria-current={current}
                 className={cn(
-                  "text-muted-foreground relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] tracking-tight min-[360px]:text-xs md:min-h-14 md:rounded-md md:px-1 md:[@media(max-height:500px)]:min-h-11 md:tracking-normal lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
-                  active && "text-primary font-semibold",
-                  !active && "hover:text-foreground",
+                  "text-muted-foreground flex h-full flex-col items-center justify-center gap-0.5 rounded-[20px] text-xs leading-4 whitespace-nowrap",
+                  "md:h-[62px] md:rounded-md lg:h-auto lg:min-h-[46px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base",
+                  "max-lg:md:[@media(max-height:500px)]:h-[58px]",
+                  current ? "text-primary lg:bg-muted font-semibold" : "hover:text-foreground",
                 )}
               >
                 <span
-                  aria-hidden
                   className={cn(
-                    "bg-primary absolute top-0 h-0.5 w-8 rounded-full md:top-3 md:[@media(max-height:500px)]:top-1.5 md:left-0 md:h-8 md:w-0.5 lg:h-6",
-                    !active && "hidden",
+                    "grid h-7 w-[46px] place-items-center rounded-md lg:h-auto lg:w-auto lg:bg-transparent",
+                    current && "bg-muted",
                   )}
-                />
-                <Icon aria-hidden className="size-6 shrink-0" />
+                >
+                  <Icon aria-hidden className="size-[22px] shrink-0" />
+                </span>
                 <span>{label}</span>
               </Link>
             </li>

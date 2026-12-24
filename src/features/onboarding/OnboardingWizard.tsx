@@ -163,7 +163,7 @@ export function OnboardingWizard({
       <h1
         ref={heading}
         tabIndex={-1}
-        className="font-heading text-[28px] leading-9 outline-none"
+        className="text-page outline-none"
         data-testid="onboarding-title"
       >
         {STEP_TITLES[step]}

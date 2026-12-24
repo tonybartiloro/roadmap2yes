@@ -353,7 +353,7 @@ function PartnerForm({
             <Label
               key={mode.value}
               htmlFor={`partner-mode-${mode.value}`}
-              className="border-border bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal"
+              className="border-input bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal"
             >
               <RadioGroupItem
                 id={`partner-mode-${mode.value}`}
@@ -648,7 +648,7 @@ function BudgetForm({
           save({ text: next });
         }}
         error={error}
-        hint="Facoltativo: lo potrai cambiare quando vuoi, anche dal Budget."
+        hint="Facoltativo: lo potrai cambiare quando vuoi, anche da Soldi."
         name="budgetTotal"
       />
       <FailureNote failure={ctx.failure} />

@@ -6,10 +6,10 @@ import { Label } from "./label";
 import { Progress } from "./progress";
 
 describe("ui base components", () => {
-  it("Button renders a real <button> with a 44 px touch target by default", () => {
+  it("Button renders a real <button> with a touch target over 44 px by default", () => {
     const html = renderToStaticMarkup(<Button>Salva</Button>);
     expect(html).toContain("<button");
-    expect(html).toContain("h-11");
+    expect(html).toContain("h-[46px]");
     expect(html).toContain("Salva");
   });
 

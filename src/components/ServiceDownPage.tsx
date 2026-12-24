@@ -71,8 +71,8 @@ export function ServiceDownPage({ reason }: { reason: DbErrorKind }) {
         </Button>
       </div>
       {reason === "paused" ? (
-        <details className="border-border rounded-md border p-3">
-          <summary className="min-h-6 cursor-pointer font-semibold">
+        <details className="border-border rounded-md border px-3 py-1">
+          <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
             Per chi gestisce l&apos;app
           </summary>
           <p className="text-muted-foreground mt-2">

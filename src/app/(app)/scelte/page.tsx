@@ -1,21 +1,18 @@
 import type { Metadata } from "next";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { loadDecisionList } from "@/features/decisions/data";
 import { DecisionList } from "@/features/decisions/DecisionList";
 import { pageContext } from "@/features/decisions/server";
 
-export const metadata: Metadata = { title: "Scelte" };
+export const metadata: Metadata = { title: "Data e location" };
 
 export default async function ScelteRoute() {
   const { db } = await pageContext();
   const items = await loadDecisionList(db);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl leading-8 font-semibold">Scelte</h1>
-          <HelpLink route="/scelte" />
-        </div>
+      <div>
+        <PageHeader title="Data e location" help="/scelte" className="mb-1 md:mb-1" />
         <p className="text-muted-foreground">
           Le decisioni grandi, una alla volta: confronta le opzioni, scegli e, se serve, riapri.
         </p>

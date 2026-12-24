@@ -343,7 +343,7 @@ function Form({
         />
         <p>
           <Link href="/scelte/date" className="text-primary underline underline-offset-4">
-            Aggiungi, cambia o scegli le date in Scelte
+            Aggiungi, cambia o scegli le date in Data e location
           </Link>
         </p>
       </section>
@@ -359,7 +359,7 @@ function Form({
         <p className="text-muted-foreground">
           {view.budgetCents === null
             ? "Non è ancora stato definito."
-            : `Ora è ${formatEuro(view.budgetCents)}. Ogni modifica resta nello storico del Budget.`}
+            : `Ora è ${formatEuro(view.budgetCents)}. Ogni modifica resta nello storico del budget.`}
         </p>
         <MoneyInput
           label="Nuovo totale"

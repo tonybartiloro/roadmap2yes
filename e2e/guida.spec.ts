@@ -70,23 +70,26 @@ test.describe("index and menu (AC1)", () => {
     }
   });
 
-  test("Guida is not a bar item: 'Opzioni' is the active one on the index and on a page", async ({
+  test("Guida is not a bar item: 'Opzioni' ('Altro' on a phone) is the active one on the index and on a page", async ({
     page,
+    isMobile,
   }) => {
     await enter(page);
+    const last = isMobile ? "Altro" : "Opzioni";
     for (const route of ["/guida", "/guida/budget", "/guida/xyz"]) {
       await page.goto(route);
-      const links = nav(page).getByRole("link");
-      await expect(links, route).toHaveCount(7);
+      // the items only: from 768 px the menu has the logo link too
+      const links = nav(page).locator("li").getByRole("link");
+      await expect(links, route).toHaveCount(isMobile ? 5 : 7);
       await expect(nav(page).getByRole("link", { name: "Guida" }), route).toHaveCount(0);
-      const last = links.last();
-      await expect(last, route).toHaveText("Opzioni");
-      await expect(last, route).toHaveAttribute("aria-current", "page");
-      await expect(nav(page).locator('[aria-current="page"]'), route).toHaveCount(1);
+      await expect(links.last(), route).toHaveText(last);
+      await expect(links.last(), route).toHaveAttribute("aria-current", "page");
+      // the hidden twin ("Altro" or "Opzioni") is current too: count what is on screen
+      await expect(nav(page).locator('[aria-current="page"]').filter({ visible: true }), route).toHaveCount(1);
     }
     // and not active elsewhere
     await page.goto("/budget");
-    await expect(nav(page).getByRole("link", { name: "Opzioni" })).not.toHaveAttribute(
+    await expect(nav(page).getByRole("link", { name: last })).not.toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -220,7 +223,7 @@ test.describe("reading at 320 px (AC2, AC6)", () => {
     );
   });
 
-  test("touch targets are at least 44 px: Guida card, nav item, card, '← Guida', 'Torna alla Guida'", async ({
+  test("touch targets are at least 44 px: Guida card, nav item, card, 'Indietro: Guida', 'Torna alla Guida'", async ({
     page,
   }) => {
     await enter(page);
@@ -231,12 +234,12 @@ test.describe("reading at 320 px (AC2, AC6)", () => {
     ).toBeGreaterThanOrEqual(44);
     await page.goto("/guida");
     expect(
-      await heights(page, nav(page).getByRole("link", { name: "Opzioni" })),
+      await heights(page, nav(page).getByRole("link", { name: "Altro" })), // 320 px: "Altro"
     ).toBeGreaterThanOrEqual(44);
     expect(await heights(page, page.locator("main ul li a").first())).toBeGreaterThanOrEqual(44);
 
     await page.goto("/guida/budget");
-    for (const name of ["← Guida", "Torna alla Guida"]) {
+    for (const name of ["Indietro: Guida", "Torna alla Guida"]) {
       const link = page.getByRole("main").getByRole("link", { name });
       expect(await heights(page, link), name).toBeGreaterThanOrEqual(44);
     }

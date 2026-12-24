@@ -249,7 +249,7 @@ test.describe("logged header [S2]", () => {
       "/altro/info",
     ];
 
-    test("every route has one visible banner with a link to Home, no logo heading, the h1 below it, nothing sideways (AC3)", async ({
+    test("every route has one visible logo link to Home (in the banner, on the Home on the hero), no logo heading, the h1 below it, nothing sideways (AC3)", async ({
       page,
       isMobile,
     }) => {
@@ -260,25 +260,36 @@ test.describe("logged header [S2]", () => {
       for (const route of ROUTES) {
         await page.goto(route);
         await page.waitForLoadState("networkidle");
+        // FEAT-2026-029: the Home carries the logo on its own header, every other page in the banner
+        const onHome = route === "/";
         const banner = bannerOf(page);
         const count = await banner.count();
-        if (count !== 1) {
+        if (count !== (onHome ? 0 : 1)) {
           failures.push(`${route}: ${count} visible banners`);
           continue;
         }
-        const link = banner.getByRole("link", { name: "roadmap2yes, home" });
-        if ((await link.count()) !== 1) failures.push(`${route}: no single "roadmap2yes, home" link`);
-        else if ((await link.getAttribute("href")) !== "/") failures.push(`${route}: link is not "/"`);
+        const link = page.getByRole("link", { name: "roadmap2yes, home" });
+        if ((await link.count()) !== 1) {
+          failures.push(`${route}: no single "roadmap2yes, home" link`);
+          continue;
+        }
+        if (!onHome && (await banner.getByRole("link", { name: "roadmap2yes, home" }).count()) !== 1)
+          failures.push(`${route}: the logo link is not in the banner`);
+        if ((await link.getAttribute("href")) !== "/") failures.push(`${route}: link is not "/"`);
         const logoHeadings = await page.getByRole("heading", { name: NAME }).count();
         if (logoHeadings) failures.push(`${route}: the logo is a heading`);
         const h1 = page.getByRole("heading", { level: 1 }).filter({ visible: true });
         if ((await h1.count()) !== 1) failures.push(`${route}: ${await h1.count()} visible h1`);
         else {
-          const b = (await banner.boundingBox())!;
+          const b = (await (onHome ? link : banner).boundingBox())!;
           const t = (await h1.boundingBox())!;
-          if (b.height > 48) failures.push(`${route}: header is ${b.height}px high`);
+          // design "Logo e nome": a 44 px row, 6 px under the top edge
+          if (b.height > 50) failures.push(`${route}: header is ${b.height}px high`);
           if (t.y < b.y + b.height - 1) failures.push(`${route}: the h1 is under the header`);
-          const position = await banner.evaluate((el) => getComputedStyle(el).position);
+          // on the Home the logo is placed over the hero, which scrolls with the page
+          const position = onHome
+            ? await link.evaluate((el) => (getComputedStyle(el).position === "fixed" ? "fixed" : ""))
+            : await banner.evaluate((el) => getComputedStyle(el).position);
           if (["fixed", "sticky"].includes(position)) failures.push(`${route}: header is ${position}`);
         }
         const side = await overflow(page);
@@ -287,7 +298,7 @@ test.describe("logged header [S2]", () => {
       expect(failures, failures.join("\n")).toEqual([]);
       // the h1 of the pages is the one of today
       await page.goto("/scelte");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Scelte");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Data e location");
       await page.goto("/altro/info");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Info");
       await expect(page.getByTestId("info-app-name")).toHaveText(NAME);
@@ -301,26 +312,28 @@ test.describe("logged header [S2]", () => {
       const w = await seedWedding();
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/budget");
-      await bannerOf(page).getByRole("link", { name: "roadmap2yes, home" }).click();
+      await page.getByRole("link", { name: "roadmap2yes, home" }).click();
       await expect(page).toHaveURL(/\/$/);
       // decorative inside the link: no img with the name next to the link name (said once)
       await expect(page.getByRole("img", { name: NAME })).toHaveCount(0);
     });
   });
 
-  test("desktop: the header is aligned to the left edge of main (AC3)", async ({ page, isMobile }) => {
+  test("desktop: the logo is at the top of the menu, left of main, and there is no header row (AC3)", async ({ page, isMobile }) => {
     test.skip(isMobile, "desktop project only");
     const w = await seedWedding();
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/budget");
     await page.waitForLoadState("networkidle");
-    await expect(bannerOf(page)).toHaveCount(1);
-    const banner = (await bannerOf(page).boundingBox())!;
+    await expect(bannerOf(page)).toHaveCount(0);
+    const menu = page.getByRole("navigation", { name: "Principale" });
+    await expect(page.getByRole("link", { name: "roadmap2yes, home" })).toHaveCount(1);
+    const link = (await menu.getByRole("link", { name: "roadmap2yes, home" }).boundingBox())!;
     const main = (await page.locator("main").boundingBox())!;
-    const link = (await bannerOf(page).getByRole("link", { name: "roadmap2yes, home" }).boundingBox())!;
-    expect(banner.height).toBeLessThanOrEqual(48);
-    expect(Math.abs(link.x - main.x)).toBeLessThanOrEqual(32); // same column (px-8 of main)
-    expect(link.x).toBeGreaterThanOrEqual(main.x);
+    const first = (await menu.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
+    expect(link.x + link.width).toBeLessThanOrEqual(main.x);
+    expect(link.y + link.height).toBeLessThanOrEqual(first.y);
+    expect(link.height).toBeGreaterThanOrEqual(44);
   });
 
   for (const scheme of ["light", "dark"] as const) {
@@ -337,7 +350,7 @@ test.describe("logged header [S2]", () => {
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/budget");
       await expect(page.locator("html")).toHaveAttribute("data-theme", THEME);
-      const logo = bannerOf(page).locator("svg").first();
+      const logo = page.getByRole("link", { name: "roadmap2yes, home" }).locator("svg:visible");
       await expect(logo).toBeVisible();
       expect(await colorOf(logo)).toBe(await tokenColor(page, "--primary"));
     });

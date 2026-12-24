@@ -69,7 +69,7 @@ export function ReopenSheet({
             {type === "date"
               ? "Le opzioni tornano in gioco. Lo stesso scenario resta il riferimento, ma provvisorio, finché non scegliete di nuovo."
               : "Le opzioni tornano in gioco. La scelta di prima resta nello storico, con il tuo motivo."}
-            {budgetItemStays ? " La voce nel Budget resta com'è." : ""}
+            {budgetItemStays ? " La voce in Soldi resta com'è." : ""}
           </SheetDescription>
         </SheetHeader>
 

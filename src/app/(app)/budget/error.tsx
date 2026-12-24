@@ -17,7 +17,7 @@ export default function BudgetError({
   if (classifyDbError(error)) throw error;
   return (
     <ErrorState
-      title="Non riesco a mostrarti il budget"
+      title="Non riesco a mostrarti la pagina Soldi"
       description="Quello che avevi salvato non è andato perso. Riprova."
       onRetry={reset}
     />

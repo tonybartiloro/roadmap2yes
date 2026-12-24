@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -49,6 +49,26 @@ function leavingText(people: readonly Parameters<typeof fullName>[0][]): string 
   const rest = people.length - names.length;
   const lead = people.length === 1 ? "Lascia il tavolo" : "Lasciano il tavolo";
   return `${lead}: ${names.join(", ")}${rest > 0 ? ` e altri ${rest}` : ""}.`;
+}
+
+/**
+ * Room at the end of the list, as tall as the bar really is: its rows wrap differently with other
+ * fonts, text sizes and widths, and a fixed amount left the last person under it.
+ * It never shrinks while selecting: the rows would move under the finger.
+ */
+function useBarHeight() {
+  const bar = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setHeight((known = 0) => Math.max(known, el.offsetHeight)),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { bar, height };
 }
 
 /**
@@ -111,6 +131,7 @@ export function SelectionBar({
   onMarkPresence?: () => void;
   extraActions?: React.ReactNode;
 }) {
+  const { bar, height } = useBarHeight();
   const [menu, setMenu] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [seating, setSeating] = useState(false);
@@ -148,295 +169,299 @@ export function SelectionBar({
   }
 
   return (
-    <div
-      role="region"
-      aria-label="Azioni sulla selezione"
-      className="border-border bg-card fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1 border-t p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem] md:rounded-lg md:border"
-      data-testid="selection-bar"
-    >
-      {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
-      <p role="status" aria-live="polite" className="sr-only">
-        {plan
-          ? `${outcomeText(plan)}${plan.leavingTable.length > 0 ? ` ${leavingText(plan.leavingTable)}` : ""}`
-          : ""}
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-base font-semibold">
-          {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
+    <>
+      <div aria-hidden className="h-52 print:hidden" style={{ height }} />
+      <div
+        ref={bar}
+        role="region"
+        aria-label="Azioni sulla selezione"
+        className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+        data-testid="selection-bar"
+      >
+        {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
+        <p role="status" aria-live="polite" className="sr-only">
+          {plan
+            ? `${outcomeText(plan)}${plan.leavingTable.length > 0 ? ` ${leavingText(plan.leavingTable)}` : ""}`
+            : ""}
         </p>
-        <Button type="button" variant="ghost" onClick={allSelected ? onClear : onSelectAll}>
-          {allSelected
-            ? "Deseleziona tutti"
-            : `Seleziona tutti i ${filteredCount}${filtering ? " filtrati" : ""}`}
-        </Button>
-      </div>
-      {tooMany ? (
-        <p role="alert" className="text-sm">
-          {SELECTION_TOO_LARGE}
-        </p>
-      ) : none ? (
-        <p className="text-muted-foreground text-sm">
-          Scegli almeno una persona per usare le azioni.
-        </p>
-      ) : null}
-      {/* From 768 px the panel is 28 rem: a 2 x 2 grid, never one button alone on a second row. */}
-      <div className="flex flex-wrap gap-2 md:grid md:grid-cols-2">
-        {onMarkPresence ? (
-          <>
-            <Button type="button" disabled={none || busy} onClick={onMarkPresence}>
-              Segna presenza
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              aria-haspopup="dialog"
-              disabled={noChange || busy}
-              onClick={() => setMenu(true)}
-            >
-              Assegna…
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={noChange || busy}
-              onClick={() => setAssigning(true)}
-            >
-              Assegna a gruppo
-            </Button>
-            {canSeat ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-base font-semibold">
+            {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
+          </p>
+          <Button type="button" variant="ghost" onClick={allSelected ? onClear : onSelectAll}>
+            {allSelected
+              ? "Deseleziona tutti"
+              : `Seleziona tutti i ${filteredCount}${filtering ? " filtrati" : ""}`}
+          </Button>
+        </div>
+        {tooMany ? (
+          <p role="alert" className="text-sm">
+            {SELECTION_TOO_LARGE}
+          </p>
+        ) : none ? (
+          <p className="text-muted-foreground text-sm">
+            Scegli almeno una persona per usare le azioni.
+          </p>
+        ) : null}
+        {/* From 768 px the panel is 28 rem: a 2 x 2 grid, never one button alone on a second row. */}
+        <div className="flex flex-wrap gap-2 md:grid md:grid-cols-2">
+          {onMarkPresence ? (
+            <>
+              <Button type="button" disabled={none || busy} onClick={onMarkPresence}>
+                Segna presenza
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-haspopup="dialog"
+                disabled={noChange || busy}
+                onClick={() => setMenu(true)}
+              >
+                Assegna…
+              </Button>
+            </>
+          ) : (
+            <>
               <Button
                 type="button"
                 variant="outline"
                 disabled={noChange || busy}
-                onClick={() => setSeating(true)}
+                onClick={() => setAssigning(true)}
               >
-                Assegna a tavolo
+                Assegna a gruppo
               </Button>
-            ) : null}
-            {onSetParty ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={noChange || busy}
-                onClick={() => setPartyOpen(true)}
-              >
-                Viene a
-              </Button>
-            ) : null}
-          </>
-        )}
-        {extraActions}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={noChange || busy}
-          className="text-destructive"
-          onClick={onDelete}
-        >
-          Elimina
-        </Button>
-        <Button type="button" onClick={onDone}>
-          Fine
-        </Button>
-      </div>
-
-      <Sheet open={menu} onOpenChange={setMenu}>
-        <PanelContent aria-describedby={undefined}>
-          <SheetHeader>
-            <SheetTitle>Assegna</SheetTitle>
-            <SheetDescription className="sr-only">Scegli un&apos;azione</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="justify-start"
-              onClick={() => {
-                setMenu(false);
-                setAssigning(true);
-              }}
-            >
-              Assegna a gruppo
-            </Button>
-            {canSeat ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="justify-start"
-                onClick={() => {
-                  setMenu(false);
-                  setSeating(true);
-                }}
-              >
-                Assegna a tavolo
-              </Button>
-            ) : null}
-            {onSetParty ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="justify-start"
-                onClick={() => {
-                  setMenu(false);
-                  setPartyOpen(true);
-                }}
-              >
-                Viene a
-              </Button>
-            ) : null}
-          </div>
-        </PanelContent>
-      </Sheet>
-
-      <Sheet open={partyOpen} onOpenChange={setPartyOpen}>
-        <PanelContent aria-describedby={undefined}>
-          <SheetHeader>
-            <SheetTitle>Viene a</SheetTitle>
-            <SheetDescription className="sr-only">
-              Scegli se le persone scelte vengono a tutto o solo al party.
-            </SheetDescription>
-          </SheetHeader>
-          <RadioGroup
-            aria-label="Viene a"
-            value={partyValue ? "party" : "all"}
-            onValueChange={(next) => setPartyValue(next === "party")}
-            className="gap-0"
-          >
-            {[
-              { value: "all", label: "Tutto" },
-              { value: "party", label: "Solo al party" },
-            ].map((option) => (
-              <div key={option.value} className="flex min-h-11 items-center gap-3">
-                <RadioGroupItem id={`party-bulk-${option.value}`} value={option.value} />
-                <Label
-                  htmlFor={`party-bulk-${option.value}`}
-                  className="flex-1 py-2 text-base font-normal"
+              {canSeat ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={noChange || busy}
+                  onClick={() => setSeating(true)}
                 >
-                  {option.label}
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-          {plan ? (
-            <div className="flex flex-col gap-2 text-base">
-              <p>{outcomeText(plan)}</p>
-              {plan.leavingTable.length > 0 ? <p>{leavingText(plan.leavingTable)}</p> : null}
-            </div>
-          ) : null}
-          <SheetFooter>
-            <Button
-              type="button"
-              disabled={busy || plan === null || plan.changing.length === 0}
-              onClick={() =>
-                void onSetParty?.(partyValue).then((ok) => {
-                  if (ok) setPartyOpen(false);
-                })
-              }
-            >
-              {busy ? "Un attimo…" : "Segna"}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setPartyOpen(false)}>
-              Annulla
-            </Button>
-          </SheetFooter>
-        </PanelContent>
-      </Sheet>
+                  Assegna a tavolo
+                </Button>
+              ) : null}
+              {onSetParty ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={noChange || busy}
+                  onClick={() => setPartyOpen(true)}
+                >
+                  Viene a
+                </Button>
+              ) : null}
+            </>
+          )}
+          {extraActions}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={noChange || busy}
+            className="text-destructive"
+            onClick={onDelete}
+          >
+            Elimina
+          </Button>
+          <Button type="button" onClick={onDone}>
+            Fine
+          </Button>
+        </div>
 
-      <Sheet open={assigning} onOpenChange={setAssigning}>
-        <PanelContent aria-describedby="assign-hint">
-          <SheetHeader>
-            <SheetTitle>Assegna a gruppo</SheetTitle>
-            <SheetDescription id="assign-hint">
-              {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno nel gruppo
-              scelto.
-              {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
-            </SheetDescription>
-          </SheetHeader>
-          <GroupPicker
-            groups={groups}
-            value={choice}
-            onChange={setChoice}
-            error={error}
-            allowNone={false}
-          />
-          {failure ? (
-            <p role="alert" className="text-destructive text-base">
-              {failure}
-            </p>
-          ) : null}
-          <SheetFooter>
-            <Button type="button" disabled={busy} onClick={() => void assign()}>
-              {busy ? "Un attimo…" : "Assegna"}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setAssigning(false)}>
-              Annulla
-            </Button>
-          </SheetFooter>
-        </PanelContent>
-      </Sheet>
-
-      <Sheet open={seating} onOpenChange={setSeating}>
-        <PanelContent aria-describedby="seat-bar-hint">
-          <SheetHeader>
-            <SheetTitle>Assegna a tavolo</SheetTitle>
-            <SheetDescription id="seat-bar-hint">
-              {nobodySeats ? (
-                "Chi viene solo al party non ha posto a tavola: nessuno da far sedere."
-              ) : (
-                <>
-                  {plural(selectedCount - skippedSpouses - skippedParty, "persona", "persone")}{" "}
-                  andranno al tavolo scelto. Se è pieno puoi andare oltre la capienza: lo vedrai
-                  scritto.
-                  {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
-                  {skippedParty > 0 ? ` ${partySkippedText(skippedParty)}.` : ""}
-                </>
-              )}
-            </SheetDescription>
-          </SheetHeader>
-          <Field label="Tavolo" error={tableError}>
-            {(control) => (
-              <NativeSelect
-                {...control}
-                value={tableId}
-                onChange={(event) => setTableId(event.target.value)}
+        <Sheet open={menu} onOpenChange={setMenu}>
+          <PanelContent aria-describedby={undefined}>
+            <SheetHeader>
+              <SheetTitle>Assegna</SheetTitle>
+              <SheetDescription className="sr-only">Scegli un&apos;azione</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-start"
+                onClick={() => {
+                  setMenu(false);
+                  setAssigning(true);
+                }}
               >
-                <option value="" disabled>
-                  Scegli un tavolo
-                </option>
-                {tables.map((table) => (
-                  <option key={table.id} value={table.id}>
-                    {table.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
-          </Field>
-          <SheetFooter>
-            <Button
-              type="button"
-              disabled={busy || nobodySeats}
-              onClick={() => {
-                if (tableId === "") return setTableError("Scegli un tavolo.");
-                setTableError(undefined);
-                void onAssignTable?.(tableId).then((ok) => {
-                  if (ok) {
-                    setSeating(false);
-                    setTableId("");
-                  }
-                });
-              }}
+                Assegna a gruppo
+              </Button>
+              {canSeat ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => {
+                    setMenu(false);
+                    setSeating(true);
+                  }}
+                >
+                  Assegna a tavolo
+                </Button>
+              ) : null}
+              {onSetParty ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => {
+                    setMenu(false);
+                    setPartyOpen(true);
+                  }}
+                >
+                  Viene a
+                </Button>
+              ) : null}
+            </div>
+          </PanelContent>
+        </Sheet>
+
+        <Sheet open={partyOpen} onOpenChange={setPartyOpen}>
+          <PanelContent aria-describedby={undefined}>
+            <SheetHeader>
+              <SheetTitle>Viene a</SheetTitle>
+              <SheetDescription className="sr-only">
+                Scegli se le persone scelte vengono a tutto o solo al party.
+              </SheetDescription>
+            </SheetHeader>
+            <RadioGroup
+              aria-label="Viene a"
+              value={partyValue ? "party" : "all"}
+              onValueChange={(next) => setPartyValue(next === "party")}
+              className="gap-0"
             >
-              {busy ? "Un attimo…" : "Assegna"}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setSeating(false)}>
-              Annulla
-            </Button>
-          </SheetFooter>
-        </PanelContent>
-      </Sheet>
-    </div>
+              {[
+                { value: "all", label: "Tutto" },
+                { value: "party", label: "Solo al party" },
+              ].map((option) => (
+                <div key={option.value} className="flex min-h-11 items-center gap-3">
+                  <RadioGroupItem id={`party-bulk-${option.value}`} value={option.value} />
+                  <Label
+                    htmlFor={`party-bulk-${option.value}`}
+                    className="flex-1 py-2.5 text-base font-normal"
+                  >
+                    {option.label}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+            {plan ? (
+              <div className="flex flex-col gap-2 text-base">
+                <p>{outcomeText(plan)}</p>
+                {plan.leavingTable.length > 0 ? <p>{leavingText(plan.leavingTable)}</p> : null}
+              </div>
+            ) : null}
+            <SheetFooter>
+              <Button
+                type="button"
+                disabled={busy || plan === null || plan.changing.length === 0}
+                onClick={() =>
+                  void onSetParty?.(partyValue).then((ok) => {
+                    if (ok) setPartyOpen(false);
+                  })
+                }
+              >
+                {busy ? "Un attimo…" : "Segna"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setPartyOpen(false)}>
+                Annulla
+              </Button>
+            </SheetFooter>
+          </PanelContent>
+        </Sheet>
+
+        <Sheet open={assigning} onOpenChange={setAssigning}>
+          <PanelContent aria-describedby="assign-hint">
+            <SheetHeader>
+              <SheetTitle>Assegna a gruppo</SheetTitle>
+              <SheetDescription id="assign-hint">
+                {plural(selectedCount - skippedSpouses, "persona", "persone")} andranno nel gruppo
+                scelto.
+                {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
+              </SheetDescription>
+            </SheetHeader>
+            <GroupPicker
+              groups={groups}
+              value={choice}
+              onChange={setChoice}
+              error={error}
+              allowNone={false}
+            />
+            {failure ? (
+              <p role="alert" className="text-destructive text-base">
+                {failure}
+              </p>
+            ) : null}
+            <SheetFooter>
+              <Button type="button" disabled={busy} onClick={() => void assign()}>
+                {busy ? "Un attimo…" : "Assegna"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setAssigning(false)}>
+                Annulla
+              </Button>
+            </SheetFooter>
+          </PanelContent>
+        </Sheet>
+
+        <Sheet open={seating} onOpenChange={setSeating}>
+          <PanelContent aria-describedby="seat-bar-hint">
+            <SheetHeader>
+              <SheetTitle>Assegna a tavolo</SheetTitle>
+              <SheetDescription id="seat-bar-hint">
+                {nobodySeats ? (
+                  "Chi viene solo al party non ha posto a tavola: nessuno da far sedere."
+                ) : (
+                  <>
+                    {plural(selectedCount - skippedSpouses - skippedParty, "persona", "persone")}{" "}
+                    andranno al tavolo scelto. Se è pieno puoi andare oltre la capienza: lo vedrai
+                    scritto.
+                    {skippedSpouses > 0 ? ` ${spousesSkippedText(skippedSpouses)}.` : ""}
+                    {skippedParty > 0 ? ` ${partySkippedText(skippedParty)}.` : ""}
+                  </>
+                )}
+              </SheetDescription>
+            </SheetHeader>
+            <Field label="Tavolo" error={tableError}>
+              {(control) => (
+                <NativeSelect
+                  {...control}
+                  value={tableId}
+                  onChange={(event) => setTableId(event.target.value)}
+                >
+                  <option value="" disabled>
+                    Scegli un tavolo
+                  </option>
+                  {tables.map((table) => (
+                    <option key={table.id} value={table.id}>
+                      {table.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </Field>
+            <SheetFooter>
+              <Button
+                type="button"
+                disabled={busy || nobodySeats}
+                onClick={() => {
+                  if (tableId === "") return setTableError("Scegli un tavolo.");
+                  setTableError(undefined);
+                  void onAssignTable?.(tableId).then((ok) => {
+                    if (ok) {
+                      setSeating(false);
+                      setTableId("");
+                    }
+                  });
+                }}
+              >
+                {busy ? "Un attimo…" : "Assegna"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setSeating(false)}>
+                Annulla
+              </Button>
+            </SheetFooter>
+          </PanelContent>
+        </Sheet>
+      </div>
+    </>
   );
 }

@@ -60,7 +60,8 @@ export function TaskGroup({
     <span className="flex items-center gap-2">
       <span>{title}</span>
       <span
-        className="text-muted-foreground text-base font-normal"
+        // a number inside the Cormorant title: in the body font (Cormorant never under 20 px)
+        className="text-muted-foreground font-sans text-base font-normal"
         data-testid={`group-count-${id}`}
       >
         ({rows.length})
@@ -74,7 +75,7 @@ export function TaskGroup({
       aria-labelledby={`${bodyId}-title`}
       className="flex flex-col gap-3"
     >
-      <h2 id={`${bodyId}-title`} className="text-[22px] leading-7">
+      <h2 id={`${bodyId}-title`} className="text-section">
         {collapsible ? (
           <button
             type="button"

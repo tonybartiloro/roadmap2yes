@@ -575,7 +575,7 @@ export function OptionFormSheet({
                   label="Collegata a una location (facoltativo)"
                   hint={
                     locationChoices.length === 0
-                      ? "Nessuna location candidata: aggiungine una da Scelte > Location."
+                      ? "Nessuna location candidata: aggiungine una da Data e location > Location."
                       : "Il collegamento è solo un'indicazione: scegliere la data non sceglie la location."
                   }
                 >

@@ -25,8 +25,8 @@ const COPY: Record<UnsubscribableKind, { question: string; effect: string; done:
 };
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#fbf7f0;--fg:#2b2a26;--primary:#43573f;--on-primary:#fbf7f0;--muted:#5d5a52}
-@media(prefers-color-scheme:dark){:root{--bg:#171611;--fg:#f2ede2;--primary:#a9c3a5;--on-primary:#1a2418;--muted:#c9c3b4}}
+:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23;--primary:#2f5141;--on-primary:#ffffff;--muted:#5a665e}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--fg:#f0f2ea;--primary:#a9cdb4;--on-primary:#12211a;--muted:#a2ada4}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{padding:24px 24px 0;font-size:22px;color:var(--primary)}
@@ -35,7 +35,7 @@ main{max-width:36rem;margin:0 auto;padding:40px 24px}
 h1{font-size:24px;line-height:1.3;margin:0 0 12px}
 p{margin:0 0 16px}
 .muted{color:var(--muted)}
-button,a.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+button,a.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
 a{color:var(--primary)}
 `;

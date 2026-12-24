@@ -8,7 +8,7 @@ import type { Hex } from "@/themes/types";
 /**
  * FEAT-2026-010 AC15, DES-29, QA-7: axe checks the contrast of TEXT, not the 3:1 of the lines and
  * fills of the Sala (table border, free seat outline, taken seat, room frame). So the pairs the Sala
- * draws are computed here over the GENERATED themes.css, in the 12 themes, light and dark:
+ * draws are computed here over the GENERATED themes.css, in the 4 themes, light and dark:
  *  - `border-input` (table border, free seat, labels, frame `ring-input`) against `card` (the table
  *    face and the seat labels), `muted` (the room floor) and `background` (the Elenco around it);
  *  - `bg-primary` (taken seat, the dragged table border) against the same three, and its text
@@ -35,9 +35,9 @@ const themes = parse();
 const SURFACES = ["card", "muted", "background"] as const;
 const keys = APPROVED_THEME_IDS.flatMap((id) => [`${id}:light`, `${id}:dark`]);
 
-describe("AC15, DES-29: the Sala's lines and fills reach 3:1 in all 12 themes, light and dark", () => {
-  it("has the 12 themes in both modes", () => {
-    expect(APPROVED_THEME_IDS).toHaveLength(12);
+describe("AC15, DES-29: the Sala's lines and fills reach 3:1 in all 4 themes, light and dark", () => {
+  it("has the 4 themes in both modes", () => {
+    expect(APPROVED_THEME_IDS).toHaveLength(4);
     for (const k of keys) expect(themes.has(k), k).toBe(true);
   });
 

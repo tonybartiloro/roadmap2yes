@@ -6,10 +6,10 @@ export default function BudgetCategoryNotFound() {
   return (
     <EmptyState
       title="Questa categoria non c'è più"
-      description="Forse è stata eliminata o il link non è valido. Torna al budget e riparti da lì."
+      description="Forse è stata eliminata o il link non è valido. Torna a Soldi e riparti da lì."
       action={
         <Button asChild>
-          <Link href="/budget">Vai al budget</Link>
+          <Link href="/budget">Vai a Soldi</Link>
         </Button>
       }
     />

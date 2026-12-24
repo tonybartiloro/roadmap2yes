@@ -41,8 +41,8 @@ export {
 type DbError = { message: string; code?: string };
 
 const GENERIC_SAVE = "Non sono riuscito a salvare. Riprova tra un attimo.";
-const GENERIC_BRING = "Non è stato possibile portarla nel Budget. Riprova.";
-const BUDGET_DENIED = "Non puoi modificare il Budget.";
+const GENERIC_BRING = "Non è stato possibile portarla in Soldi. Riprova.";
+const BUDGET_DENIED = "Non puoi modificare il budget.";
 
 function fail(code: string, message: string): ActionResult<never> {
   return { ok: false, code, message };
@@ -145,10 +145,10 @@ export async function setEstimate(
 function bringFailure(error: DbError): ActionResult<never> {
   const net = infra(error);
   if (net) return net;
-  if (error.code === "23505") return fail("already_linked", "È già nel Budget.");
+  if (error.code === "23505") return fail("already_linked", "È già in Soldi.");
   if (error.code === "42501") return fail("forbidden", BUDGET_DENIED);
   if ((error.message ?? "").trim() === "location_not_chosen") {
-    return fail("location_not_chosen", "Solo la location scelta si porta nel Budget.");
+    return fail("location_not_chosen", "Solo la location scelta si porta in Soldi.");
   }
   const mapped = mapBudgetError(error);
   return mapped.code === "unknown" || mapped.code === "invalid_amount"

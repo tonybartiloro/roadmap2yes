@@ -7,22 +7,31 @@ export const SEMANTIC: Readonly<Record<ThemeMode, SemanticTokens>> = {
   light: {
     success: "#2F6B4F",
     successForeground: "#FFFFFF",
-    warning: "#7A4A00",
+    warning: "#7A5200",
     warningForeground: "#FFFFFF",
-    destructive: "#A23B3B",
+    destructive: "#8C2238",
     destructiveForeground: "#FFFFFF",
+    wineSoft: "#F7E1DE",
+    gold: "#A67620",
+    goldText: "#7A5200",
+    goldSoft: "#F6EAD0",
   },
   dark: {
     success: "#8FD1AE",
     successForeground: "#0F2A1D",
-    warning: "#F2C46D",
+    warning: "#EBCB8B",
     warningForeground: "#2B1B00",
-    destructive: "#F0A3A3",
+    destructive: "#F0A3AD",
     destructiveForeground: "#2A1010",
+    wineSoft: "#3B2429",
+    gold: "#E2BD74",
+    goldText: "#EBCB8B",
+    goldSoft: "#372F1E",
   },
 };
 
-export const RADIUS = "12px";
+/** Radius of a card; `globals.css` derives 8, 14 and 24 px from it. */
+export const RADIUS = "20px";
 
 /** camelCase token name to the CSS custom property. */
 export function cssVarName(token: string): string {
@@ -32,6 +41,11 @@ export function cssVarName(token: string): string {
 function block(selector: string, declarations: ReadonlyArray<readonly [string, string]>): string {
   const lines = declarations.map(([name, value]) => `  ${name}: ${value};`);
   return `${selector} {\n${lines.join("\n")}\n}\n`;
+}
+
+/** `latin-ext` first: it has no fallback face, and `latin` characters are outside its range. */
+function headingStack(face: string): string {
+  return `var(${fontVariableName(`${face} ext`)}), var(${fontVariableName(face)}), Georgia, serif`;
 }
 
 function tokenDeclarations(tokens: ThemeTokens, mode: ThemeMode): Array<[string, string]> {
@@ -60,7 +74,8 @@ export function generateThemesCss(themes: readonly Theme[]): string {
   for (const theme of themes) {
     parts.push(
       block(`[data-theme="${theme.id}"]`, [
-        ["--font-heading", `var(${fontVariableName(theme.fonts.heading)}), Georgia, serif`],
+        ["--font-heading", headingStack(theme.fonts.heading)],
+        ["--font-heading-italic", headingStack(`${theme.fonts.heading} italic`)],
         [
           "--font-body",
           `var(${fontVariableName(theme.fonts.body)}), ui-sans-serif, system-ui, sans-serif`,

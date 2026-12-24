@@ -46,8 +46,8 @@ describe("missingItems", () => {
   it("lists what is missing, with the link to fix it", () => {
     expect(missingItems({ couple: [], date: null, place: null }).map((m) => [m.key, m.link])).toEqual([
       ["couple", "Vai a Opzioni"],
-      ["date", "Vai a Scelte"],
-      ["place", "Vai a Scelte"],
+      ["date", "Vai a Data e location"],
+      ["place", "Vai a Data e location"],
     ]);
     expect(missingItems({ couple: ["Jolanda"], date: "2027-09-03", place: "Villa dei Cipressi, Fiesole" })).toEqual([]);
   });

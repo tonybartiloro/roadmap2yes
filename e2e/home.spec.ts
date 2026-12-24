@@ -2,10 +2,10 @@
  * QA T17c: the Home (plan rows "Conto alla rovescia, Prossimo passo", "Novità e benvenuto").
  *
  * AC map
- *  - AC26  countdown: provisional label "Se fosse il …", "Data da decidere" without any date, a
- *          definitive count once the date is chosen, the linked location shown (AC60)
+ *  - AC26  countdown (FEAT-2026-029 header): "se fosse il …" while provisional, with the linked location
+ *          (AC60); "Quando vi sposate?" without any date; a definitive count once the date is chosen
  *          (the Europe/Rome midnight and DST edges live in home.time.spec.ts)
- *  - AC27  "Prossimo passo": one main step and at most two more, blocking decision first
+ *  - AC27  "Da fare adesso": one main step and at most two more behind "Poi: …", blocking decision first
  *  - AC36  upcoming payments within 14 days are highlighted
  *  - AC41  the partner's first visit shows the welcome card ("Ho capito" persists); afterwards
  *          "Novità dall'ultimo accesso" lists what the other partner did
@@ -18,7 +18,7 @@ import { sql } from "../tests/acceptance/support/sql";
 test.describe.configure({ timeout: 60_000 });
 
 test.describe("countdown (AC26, AC60)", () => {
-  test("provisional date, the badge says so; no date at all says 'Data da decidere'", async ({
+  test("provisional date, the badge says so; no date at all asks 'Quando vi sposate?'", async ({
     page,
   }) => {
     const w = await seedWedding({
@@ -27,10 +27,18 @@ test.describe("countdown (AC26, AC60)", () => {
         { kind: "fixed", date_from: romeDate(800), label: "Autunno" },
       ],
     });
+    // the location of the reference scenario is named with the provisional date (AC60)
+    const villa = await addLocation(w, "Villa Rosa");
+    const linked = await w.wedding.founderClient
+      .from("date_scenarios")
+      .update({ location_option_id: villa })
+      .eq("wedding_id", w.weddingId);
+    expect(linked.error).toBeNull();
     await loginAs(page, w.wedding.founder, uniqueIp());
     const countdown = page.getByRole("region", { name: "Conto alla rovescia" });
-    await expect(countdown).toContainText("Se fosse il");
-    await expect(countdown).toContainText(/mancano 4\d\d giorni/);
+    await expect(countdown).toContainText("se fosse il");
+    await expect(countdown).toContainText(/Mancano 4\d\d giorni/);
+    await expect(countdown).toContainText("Villa Rosa");
     await expect(countdown).toContainText(/provvisori/i);
 
     const empty = await seedWedding({ scenarios: [] });
@@ -41,13 +49,13 @@ test.describe("countdown (AC26, AC60)", () => {
     const p2 = await other.newPage();
     await loginAs(p2, empty.wedding.founder, uniqueIp());
     await expect(p2.getByRole("region", { name: "Conto alla rovescia" })).toContainText(
-      "Data da decidere",
+      "Quando vi sposate?",
     );
     await expect(p2.getByRole("link", { name: "Scegli la data" }).first()).toBeVisible();
     await other.close();
   });
 
-  test("a chosen date is definitive and shows days AND weeks; the linked location is named", async ({
+  test("a chosen date is definitive: days to the day, its date, nothing provisional", async ({
     page,
   }) => {
     const w = await seedWedding({
@@ -72,9 +80,9 @@ test.describe("countdown (AC26, AC60)", () => {
     });
     await loginAs(page, w.wedding.founder, uniqueIp());
     const countdown = page.getByRole("region", { name: "Conto alla rovescia" });
-    await expect(countdown).toContainText(/Mancano 400 giorni \(57 settimane\)/);
-    await expect(countdown).toContainText(/definitiv/i);
-    await expect(countdown).toContainText("Villa Rosa");
+    await expect(countdown).toContainText(/Mancano 400 giorni al sì, \p{L}+ \d{1,2} \p{L}+ \d{4}/u);
+    await expect(countdown).not.toContainText(/provvisori|se fosse/i);
+    await expect(countdown.getByRole("link")).toHaveAttribute("href", "/scelte/date");
   });
 });
 
@@ -93,14 +101,22 @@ test.describe("next step (AC27)", () => {
     await addTask(w, { title: "Scaduto due", due: romeDate(-6) });
     await addTask(w, { title: "Scaduto tre", due: romeDate(-7) });
     await loginAs(page, w.wedding.founder, uniqueIp());
-    const card = page.getByRole("region", { name: "Prossimo passo" });
-    await expect(card.getByRole("heading", { level: 3 })).toHaveCount(1);
-    await expect(card.getByRole("heading", { level: 3 })).toContainText(/data/i);
-    expect(await card.getByRole("listitem").count()).toBeLessThanOrEqual(2);
+    const card = page.getByRole("region", { name: "Da fare adesso" });
+    await expect(card.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(card.getByRole("heading", { level: 2 })).toContainText(/data/i);
+    // a decision has no "Fatto": it is done by choosing
+    await expect(card.getByRole("button", { name: "Fatto" })).toHaveCount(0);
+    await card.getByRole("button", { name: /^Poi / }).click();
+    const more = page.getByRole("dialog").getByRole("listitem");
+    await expect(more).toHaveCount(2);
   });
 
-  test("payments due within 14 days are in evidence", async ({ page }) => {
-    const w = await seedWedding({ budgetCents: 2_000_000 });
+  test("payments due within 14 days are in evidence", async ({ page, isMobile }) => {
+    // with a date: without one the computer layout shows the same card as the phone
+    const w = await seedWedding({
+      budgetCents: 2_000_000,
+      scenarios: [{ kind: "fixed", date_from: romeDate(400), label: "Primavera" }],
+    });
     const cat = (
       await serviceClient()
         .from("budget_categories")
@@ -140,8 +156,12 @@ test.describe("next step (AC27)", () => {
       },
     ]);
     await loginAs(page, w.wedding.founder, uniqueIp());
-    const payments = page.getByRole("region", { name: /Pagamenti in evidenza/ });
-    await expect(payments).toContainText("Pagamenti in evidenza (1)");
+    // on a phone their own card; on a computer inside "Soldi"
+    const payments = page.getByRole("region", { name: isMobile ? "Pagamenti vicini" : "Soldi" });
+    await expect(payments).toContainText("Pagamenti vicini");
+    await expect(payments.getByRole("link").filter({ hasText: "Menu" })).toHaveCount(1);
+    // the one due in 60 days is not there
+    await expect(payments).not.toContainText(/6\.000/);
     await expect(payments).toContainText("Menu");
     await expect(payments).toContainText(/3\.000/);
   });
@@ -191,7 +211,9 @@ test.describe("welcome and news (AC41)", () => {
     // and B opens the home again
     const b = await newSession(browser, testInfo);
     await loginAs(b.page, w.partnerB!.user, uniqueIp());
-    const news = b.page.getByRole("region", { name: /Novità dall'ultimo accesso/ });
+    // one row with how many there are; the list is in a sheet
+    await b.page.getByRole("button", { name: /^\d+ novità/ }).click();
+    const news = b.page.getByRole("dialog", { name: "Novità dall'ultimo accesso" });
     await expect(news).toBeVisible();
     await expect(news).toContainText(/Tito/);
     await expect(news).toContainText(/location/i);

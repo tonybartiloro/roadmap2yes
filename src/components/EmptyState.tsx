@@ -20,7 +20,7 @@ export function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "border-border bg-card flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center",
+        "bg-card shadow-card flex flex-col items-center gap-3 rounded-lg p-8 text-center lg:rounded-xl",
         className,
       )}
     >
@@ -29,7 +29,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-[22px] leading-7">{title}</h2>
+      <h2 className="text-section">{title}</h2>
       {description ? <p className="text-muted-foreground max-w-prose">{description}</p> : null}
       {action ? <div className="mt-1">{action}</div> : null}
     </div>

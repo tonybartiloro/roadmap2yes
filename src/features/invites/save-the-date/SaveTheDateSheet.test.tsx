@@ -168,7 +168,7 @@ describe("what the sheet shows", () => {
   it("no fixed date or no couple: the reason with where to go, and nothing can leave", async () => {
     await open({ data: data({ date: null, couple: [] }) });
     expect(screen.getByRole("link", { name: "Vai a Opzioni" }).getAttribute("href")).toBe("/altro/profili");
-    expect(screen.getByRole("link", { name: "Vai a Scelte" }).getAttribute("href")).toBe("/scelte/date");
+    expect(screen.getByRole("link", { name: "Vai a Data e location" }).getAttribute("href")).toBe("/scelte/date");
     for (const name of ["Prepara il video", "Manda solo il messaggio", "Copia messaggio"]) {
       expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
     }

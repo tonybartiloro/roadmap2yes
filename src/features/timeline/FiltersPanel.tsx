@@ -88,7 +88,7 @@ function RadioRow<T extends string>({
             <RadioGroupItem id={`${groupId}-${option.value}`} value={option.value} />
             <Label
               htmlFor={`${groupId}-${option.value}`}
-              className="flex-1 py-2 text-base font-normal"
+              className="flex-1 py-2.5 text-base font-normal"
             >
               {option.label}
             </Label>

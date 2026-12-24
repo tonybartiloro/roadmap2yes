@@ -484,7 +484,7 @@ export function QueueSlot({
                       href="/scelte/date"
                       className="text-primary inline-flex min-h-11 items-center underline underline-offset-4"
                     >
-                      Vai a Scelte
+                      Vai a Data e location
                     </Link>
                   </div>
                 ) : dateChosen ? null : (

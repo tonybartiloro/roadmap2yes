@@ -374,7 +374,7 @@ test.describe("item linked to a location (AC11)", () => {
     const row = page.getByTestId(`item-${itemId}`).filter({ visible: true });
     await expect(row).toContainText("Previsto € 10.000");
     await expect(row.getByTestId("estimate-changed")).toContainText(
-      "La stima della location è cambiata: € 10.900 (nel Budget € 10.000)",
+      "La stima della location è cambiata: € 10.900 (in Soldi € 10.000)",
     );
 
     // the same notice inside the item sheet

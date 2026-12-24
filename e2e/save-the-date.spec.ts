@@ -546,13 +546,13 @@ test("a placeholder that does not exist here or a text too long stops the send a
   await stopped();
 });
 
-test("without a date there is nothing to send, with the reason and the way to Scelte (BR2)", async ({ page }) => {
+test("without a date there is nothing to send, with the reason and the way to Data e location (BR2)", async ({ page }) => {
   await phone(page);
   const f = await seed({ date: false, guests: false });
   await enter(page, f);
   const sheet = await openFromInvites(page);
   await expect(sheet).toContainText("Senza la data non posso preparare la cartolina da mandare.");
-  await expect(sheet.getByRole("link", { name: "Vai a Scelte" }).first()).toHaveAttribute("href", "/scelte/date");
+  await expect(sheet.getByRole("link", { name: "Vai a Data e location" }).first()).toHaveAttribute("href", "/scelte/date");
   await expect(button(sheet, "Prepara il video")).toBeDisabled();
   await expect(button(sheet, "Manda solo il messaggio")).toBeDisabled();
   // no guests: the wedding's version alone (AC1)

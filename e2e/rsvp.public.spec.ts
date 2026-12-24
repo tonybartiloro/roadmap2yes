@@ -438,10 +438,10 @@ test("a signed-in partner sees the page of the wedding the link belongs to (QA-1
   const { w, link } = await lone();
   await serviceClient().from("weddings").update({ theme_id: "velluto" }).eq("id", w.weddingId);
   const mine = await seedWedding({ templateTasks: false });
-  await serviceClient().from("weddings").update({ theme_id: "toscana" }).eq("id", mine.weddingId);
+  await serviceClient().from("weddings").update({ theme_id: "mediterraneo" }).eq("id", mine.weddingId);
   await loginAs(page, mine.wedding.founder, uniqueIp());
   await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "toscana");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "mediterraneo");
   await page.goto(link.path);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "velluto");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tito e Jolanda si sposano");

@@ -6,24 +6,56 @@ La Home risponde a una domanda: cosa dobbiamo fare adesso?
 
 Dall'alto in basso:
 
-1. **Il saluto** e il conto alla rovescia. Se la data è definitiva: "Mancano 284 giorni (40 settimane)" con il badge "definitiva". Se è solo di riferimento: "Se fosse il 3 settembre 2027: mancano 284 giorni" con il badge "provvisoria". Se non c'è ancora nessuna data: "Data da decidere", con il pulsante "Scegli la data". Il conto alla rovescia si aggiorna una volta al giorno.
-2. **Prossimo passo**: una card principale e al massimo due secondarie. L'ordine è: la decisione bloccante aperta (la data, poi la location), i compiti scaduti, i pagamenti entro 14 giorni, i compiti entro 30 giorni.
-3. **Pagamenti in evidenza** (quelli entro 14 giorni).
-4. **Novità** dall'ultima volta che avete aperto l'app.
+1. **La testata**, con il nome della coppia, il conto dei giorni e la data. Se la data è definitiva: "Mancano 254 giorni al sì" e sotto il giorno, per esempio "venerdì 3 settembre 2027". Se è solo provvisoria: "254 giorni, se fosse" con "Data provvisoria". Se non c'è ancora nessuna data: "Quando vi sposate?", con il pulsante **Scegli la data**. Il conto si aggiorna ogni giorno.
+2. **Da fare adesso**: il compito più urgente, con il suo titolo, un dettaglio e due pulsanti (vedi sotto). Una riga "Poi: …" dice qual è il prossimo.
+3. **Tre riquadri di stato**: **Risposte**, **Soldi** e **Attività**. Sul computer diventano **Risposte**, **Soldi** e **I vostri inviti**.
+4. **Una riga di novità**, o l'invito "Invita Tito" se il partner non ha ancora accesso.
+5. **Pagamenti vicini**, solo se ce ne sono: sul computer stanno dentro il riquadro **Soldi**.
 
-Per impostazione predefinita la Home mostra le cose vostre e quelle di entrambi. Con "Mostra anche i compiti di {partner}" vedete anche quelli dell'altro.
+Sul telefono la testata ha le rose del vostro tema, il nome della coppia, il logo e il pulsante **Aiuto**.
 
-Se le email dell'app sono spente, la Home mostra un avviso discreto che ve lo dice (vedi [Promemoria email](promemoria-email.md)).
+Se le email dell'app sono spente o guaste, la Home mostra un avviso con il suo pulsante **Controlla** (vedi [Promemoria email](promemoria-email.md)).
 
-## Novità
+### Da fare adesso
 
-Novità riassume cosa ha fatto l'altro partner dall'ultima visita. Include:
+Ogni compito ha due pulsanti:
+
+- **Fatto** segna il compito come completato. Compare la conferma "Fatto" con **Annulla**, per tornare indietro subito. Se il salvataggio non riesce, il compito torna com'era e l'app dice "Non sono riuscito a salvare. Riprova.". Un doppio tocco invia una sola volta.
+- **Apri** vi porta al compito nel [Percorso](percorso.md), già aperto, da dove potete leggere le note e cambiare le date. Le decisioni e i pagamenti hanno solo **Apri**: "Fatto" vale per le attività del Percorso.
+
+Un compito in ritardo porta la scritta "In ritardo dal 3 settembre" in colore vino, con un'icona. La frase "Hai ancora tempo per recuperare" non compare più su ogni riga.
+
+Quando non c'è niente di urgente, la Home dice "Per ora niente di urgente" e vi mostra il prossimo passo con la sua data. Quando avete fatto tutto, dice "Avete fatto tutto" con il conto "20 attività su 20" e il pulsante **Apri il Percorso**.
+
+### I riquadri
+
+- **Risposte** conta solo gli invitati: quanti hanno detto sì, no e quanti aspettano. La coppia non entra nel conto. Se non c'è ancora nessun invitato, il riquadro dice "Invitati, aggiungi".
+- **Soldi** mostra la stima rispetto al budget. Finché non c'è una location scelta, il totale si chiama "Totale senza la location", perché manca una voce. Se la stima supera il budget, il riquadro è pieno in colore vino e dice di quanto: "oltre di € 168". Se il budget non è ancora stato scritto, dice "Budget, da definire".
+- **I vostri inviti** mostra l'invito animato con i colori che avete scelto (vedi [Inviti](inviti.md)). Non c'è sul telefono.
+
+**Oggi sposi** compare solo quando la data è definitiva e il giorno è arrivato: la Home mostra l'ora se c'è, il luogo e "74 persone vi aspettano". Niente compiti, anelli o avvisi.
+
+Dopo il matrimonio la Home conta i giorni da sposi e mostra "Da ringraziare: 3 regali", che porta a [Lista nozze](lista-nozze.md).
+
+### Chi può solo leggere
+
+Con il solo permesso di lettura non vedete **Fatto** e non c'è il pulsante **+**. Se non potete leggere un riquadro, questo non compare: gli altri si allargano.
+
+### Se un pezzo non si carica
+
+Ogni pezzo della Home si carica da solo. Se uno non riesce, solo quel pezzo dice che non si legge e ha il pulsante **Riprova**; il resto della pagina resta leggibile.
+
+### Novità
+
+Le novità non stanno più sulla Home in forma piena. Quando ce ne sono, la riga dice "5 novità" (il numero cambia) e apre un foglio con quello che ha fatto l'altro partner dall'ultima visita. Il foglio include:
 
 - le decisioni prese, riaperte o con una nota nuova;
 - il riferimento cambiato e le scadenze ricalcolate;
 - le modifiche agli account (per esempio "Giulia ha impostato un codice temporaneo per Marco"). Non vedrete mai il codice, solo l'evento.
 
-Alla prima visita del secondo partner, al posto di Novità compare la carta "Ciao {nome}, ti stavamo aspettando": un invito a dare un'occhiata al Percorso e a controllare i propri dati. Si chiude con "Ho capito" e non torna.
+Nel foglio c'è anche l'interruttore "Mostra anche i compiti di {partner}": per impostazione predefinita la Home mostra le cose vostre e quelle di entrambi, e con l'interruttore vedete anche quelle dell'altro.
+
+Alla prima visita del secondo partner, prima di "Da fare adesso" compare la carta "Ciao {nome}, ti stavamo aspettando": un invito a dare un'occhiata al Percorso e a controllare i propri dati. Si chiude con "Ho capito" e non torna.
 
 ## Storico delle modifiche
 
@@ -31,3 +63,4 @@ Alla prima visita del secondo partner, al posto di Novità compare la carta "Cia
 |---|---|---|
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18) |
+| 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio |

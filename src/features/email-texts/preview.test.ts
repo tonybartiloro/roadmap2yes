@@ -64,7 +64,9 @@ describe("renderPreview", () => {
   });
 
   it("the theme only changes the logo", () => {
-    expect(ok("invite", undefined, "sera").html).toContain("logo-sera.png");
+    expect(ok("invite", undefined, "provenza").html).toContain("logo-provenza.png");
+    // A removed name as still saved: the logo of the theme shown (FEAT-2026-029 AC1).
+    expect(ok("invite", undefined, "sera").html).toContain("logo-velluto.png");
     expect(ok("invite").html).toContain("logo-giardino.png");
   });
 
@@ -103,7 +105,7 @@ describe("previewEmailText", () => {
     const r = await previewEmailText(db, "invite", undefined, NOW);
     expect(r).toMatchObject({ ok: true });
     expect(from.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["weddings"]);
-    expect(r.ok && r.html).toContain("logo-sera.png");
+    expect(r.ok && r.html).toContain("logo-velluto.png"); // saved "sera", translated
   });
 
   it("a failed theme read costs only the logo colour", async () => {

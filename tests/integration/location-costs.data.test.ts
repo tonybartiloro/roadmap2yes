@@ -445,7 +445,7 @@ describe("location costs: bring to Budget and link", () => {
     expect(await bring(id)).toMatchObject({
       ok: false,
       code: "already_linked",
-      message: "È già nel Budget.",
+      message: "È già in Soldi.",
     });
     expect(await loadBudgetLinks(db(), wedding.weddingId)).toHaveLength(1);
   });
@@ -508,7 +508,7 @@ describe("location costs: bring to Budget and link", () => {
     ).toMatchObject({
       ok: false,
       code: "location_not_chosen",
-      message: "Solo la location scelta si porta nel Budget.",
+      message: "Solo la location scelta si porta in Soldi.",
     });
     expect(
       await bringToBudget(d, {
@@ -711,7 +711,7 @@ describe("location costs: old schema, read-only roles and guards of the linked i
     ).toMatchObject({
       ok: false,
       code: "forbidden",
-      message: "Non puoi modificare il Budget.",
+      message: "Non puoi modificare il budget.",
     });
     expect(
       await updatePlannedFromEstimate(denied, wedding.founder.id, {
@@ -739,7 +739,7 @@ describe("location costs: old schema, read-only roles and guards of the linked i
     ).toMatchObject({
       ok: false,
       code: "no_category",
-      message: "Non è stato possibile portarla nel Budget. Riprova.",
+      message: "Non è stato possibile portarla in Soldi. Riprova.",
     });
     expect(await loadLiveCategories(d, w.weddingId)).toEqual([]);
   }, 60_000);

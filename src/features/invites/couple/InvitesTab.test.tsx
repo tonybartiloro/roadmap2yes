@@ -95,7 +95,7 @@ describe("Riepilogo", () => {
   it("says what is missing with the link to fix it", () => {
     view({ data: data({ date: null, place: null }), a: null, b: null });
     expect(screen.getByTestId("missing-couple").textContent).toContain("Scrivi almeno il nome di uno sposo");
-    expect(within(screen.getByTestId("missing-date")).getByRole("link", { name: "Vai a Scelte" }).getAttribute("href")).toBe("/scelte/date");
+    expect(within(screen.getByTestId("missing-date")).getByRole("link", { name: "Vai a Data e location" }).getAttribute("href")).toBe("/scelte/date");
     expect(screen.getByTestId("missing-place").textContent).toContain("Luogo da confermare");
   });
 

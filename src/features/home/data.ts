@@ -8,6 +8,7 @@ import {
   type PaymentKind,
 } from "@/domain/budget";
 import { countdown, type OpenDecision, type PendingPayment } from "@/domain/home";
+import { coupleTitle } from "@/components/couple-names";
 import {
   buildNews,
   type AccountEventEntry,
@@ -27,7 +28,9 @@ import { classifyDbError } from "@/lib/supabase/errors";
 import { rowToTask } from "@/features/timeline/model";
 import {
   buildSteps,
+  heroState,
   needsRegister,
+  taskProgress,
   reconcileVisit,
   visitFromRow,
   type HomeTask,
@@ -35,6 +38,7 @@ import {
 } from "./model";
 import type {
   ActionResult,
+  HomeAccess,
   HomeData,
   PaymentsData,
   Person,
@@ -158,7 +162,9 @@ interface DecisionFacts {
   readonly options: readonly { id: string; decision_id: string; title: string; status: string }[];
   readonly scenarios: readonly {
     option_id: string;
+    kind: string;
     date_from: string;
+    date_to: string | null;
     location_option_id: string | null;
   }[];
   readonly referenceEvents: readonly { option_id: string | null; actor_id: string | null }[];
@@ -168,7 +174,7 @@ async function loadDecisionFacts(db: Db): Promise<DecisionFacts> {
   const [decisions, options, scenarios] = await Promise.all([
     db.from("decisions").select("id, key, status"),
     db.from("decision_options").select("id, decision_id, title, status").is("deleted_at", null),
-    db.from("date_scenarios").select("option_id, date_from, location_option_id"),
+    db.from("date_scenarios").select("option_id, kind, date_from, date_to, location_option_id"),
   ]);
   const decisionRows = must(decisions, "decisioni");
   const dateDecision = decisionRows.find((d) => d.key === "date");
@@ -281,17 +287,21 @@ function referenceSection(
 
   let setBy: string | null = null;
   let locationName: string | null = null;
+  let period: ReferenceData["period"] = null;
   if (resolved) {
     if (resolved.source === "manual") {
       const event = facts.referenceEvents.find((e) => e.option_id === resolved.scenarioId);
       const actor = people.find((p) => p.userId !== null && p.userId === event?.actor_id);
       setBy = actor ? displayName(nameParts(actor)) : null;
     }
-    const linked = rows.find((r) => r.scenario.option_id === resolved.scenarioId)?.scenario
-      .location_option_id;
+    const scenario = rows.find((r) => r.scenario.option_id === resolved.scenarioId)?.scenario;
+    const linked = scenario?.location_option_id;
     locationName = (linked && optionById.get(linked)?.title) || null;
+    if (scenario?.kind === "period" && scenario.date_to && isPlainDate(scenario.date_to)) {
+      period = { from: resolved.date, to: scenario.date_to };
+    }
   }
-  return { value: countdown(resolved, today), setBy, locationName };
+  return { value: countdown(resolved, today), setBy, locationName, period };
 }
 
 async function stepsSection(
@@ -300,10 +310,14 @@ async function stepsSection(
   budget: BudgetFacts,
   mySlot: Slot | null,
   today: PlainDate,
+  noDate: boolean,
 ): Promise<StepsData> {
   const openDecisions: OpenDecision[] = facts.decisions.flatMap((d): OpenDecision[] => {
     if (d.status !== "open") return [];
-    if (d.key === "date") return [{ id: d.id, kind: "date", title: "Scegli la data" }];
+    // With no date at all the header already asks for it: the card does not ask a second time.
+    if (d.key === "date") {
+      return noDate ? [] : [{ id: d.id, kind: "date", title: "Scegli la data" }];
+    }
     if (d.key === "location") return [{ id: d.id, kind: "location", title: "Scegli la location" }];
     return [];
   });
@@ -323,8 +337,12 @@ async function stepsSection(
     id: p.paymentId,
     title: p.itemDescription,
     dueDate: p.dueDate,
+    amountCents: p.amountCents,
   }));
-  return buildSteps({ openDecisions, tasks, payments, mySlot, today });
+  return {
+    ...buildSteps({ openDecisions, tasks, payments, mySlot, today }),
+    progress: taskProgress(tasks, today),
+  };
 }
 
 const ACCOUNT_KINDS: readonly string[] = [
@@ -466,8 +484,37 @@ async function paymentsSection(budget: BudgetFacts, today: PlainDate): Promise<P
       withinDays: PAYMENT_WINDOW_DAYS,
       limit: PAYMENT_LIMIT,
     }),
+    open: upcomingPayments(budget, today),
     budgetDefined: budget.budgetDefined,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Permissions
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * One `has_permission` per thing the Home shows or offers. An error reads as "may read" (the reads
+ * themselves are filtered by RLS) and "may not write".
+ */
+export async function loadAccess(db: Db, weddingId: string): Promise<HomeAccess> {
+  const can = async (area: string, action: "read" | "write", onError: boolean) => {
+    const { data, error } = await db.rpc("has_permission", {
+      p_wedding_id: weddingId,
+      p_area: area,
+      p_action: action,
+    });
+    return error ? onError : data === true;
+  };
+  const [readTasks, writeTasks, readBudget, readGuests, readGifts, invite] = await Promise.all([
+    can("tasks", "read", true),
+    can("tasks", "write", false),
+    can("budget", "read", true),
+    can("guests", "read", true),
+    can("gifts", "read", true),
+    can("invitations", "write", false),
+  ]);
+  return { readTasks, writeTasks, readBudget, readGuests, readGifts, invite };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -485,6 +532,12 @@ export interface LoadHomeOptions {
  * Everything the Home shows, as the signed-in user sees it. `null` = no wedding yet. A failing
  * block becomes `{ ok: false }` (the page keeps the rest); an outage or the basics failing throw.
  */
+/** As the invitation names them (Invitati): a real name, never a stand-in. */
+function nameInSlot(people: readonly Person[], slot: "A" | "B"): string | null {
+  const person = people.find((p) => p.slot === slot);
+  return displayName(nameParts(person), "") || null;
+}
+
 export async function loadHomeData(
   db: Db,
   userId: string,
@@ -495,11 +548,13 @@ export async function loadHomeData(
   if (wedding.error) throw new HomeLoadError("nozze", wedding.error);
   if (!wedding.data) return null;
 
-  const [partnerRows, visit] = await Promise.all([
+  const [partnerRows, visit, access] = await Promise.all([
     db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
     registerVisit(db, userId, options.nowMs ?? Date.now()),
+    loadAccess(db, wedding.data.id),
   ]);
-  const people: Person[] = must(partnerRows, "partner").map((p) => ({
+  const partners = must(partnerRows, "partner");
+  const people: Person[] = partners.map((p) => ({
     userId: p.user_id,
     slot: p.slot === "B" ? "B" : "A",
     firstName: p.first_name,
@@ -517,9 +572,16 @@ export async function loadHomeData(
   budget.catch(() => undefined);
 
   const manualReferenceId = wedding.data.manual_reference_option_id;
+  const referenceOf = async () => referenceSection(await facts, manualReferenceId, people, today);
   const [reference, steps, payments, news] = await Promise.all([
-    section(async () => referenceSection(await facts, manualReferenceId, people, today)),
-    section(async () => stepsSection(db, await facts, await budget, mySlot, today)),
+    section(referenceOf),
+    section(async () => {
+      // while the header asks for the date, the card goes on to the next step (design §6)
+      const reference = await referenceOf();
+      const state = heroState(reference.value, reference.period);
+      const noDate = state === "none" || state === "period" || state === "expired";
+      return stepsSection(db, await facts, await budget, mySlot, today, noDate);
+    }),
     section(async () => paymentsSection(await budget, today)),
     section(async () =>
       visit.previousSeenAt === null
@@ -533,6 +595,10 @@ export async function loadHomeData(
     mySlot,
     myName: displayName(nameParts(me), ""),
     partnerName: displayName(nameParts(partner)),
+    coupleName: coupleTitle(partners),
+    inviteNames: { first: nameInSlot(people, "A"), second: nameInSlot(people, "B") },
+    partnerJoined: people.some((p) => p.userId !== null && p.userId !== userId),
+    access,
     today,
     visit,
     reference,

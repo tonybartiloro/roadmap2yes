@@ -20,11 +20,14 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * Percorso (design §3.4). Dynamic server component: it reads the session and the clock, loads the
  * data with the user's JWT (RLS is the only authorization) and hands it to the client screen.
  * `?anteprima=<option id>` is the preview state (design §3.8); it never writes anything.
+ * `?compito=<task id>` opens that task (Home "Apri").
  */
 export default async function PercorsoPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const raw = params["anteprima"];
-  const previewId = typeof raw === "string" && raw.length > 0 && raw.length <= 64 ? raw : null;
+  const idParam = (value: string | string[] | undefined): string | null =>
+    typeof value === "string" && value.length > 0 && value.length <= 64 ? value : null;
+  const previewId = idParam(params["anteprima"]);
+  const openTaskId = idParam(params["compito"]);
 
   const supabase = (await createClient()) as unknown as SupabaseClient<Database>;
   const { data: auth } = await supabase.auth.getClaims();
@@ -52,6 +55,7 @@ export default async function PercorsoPage({ searchParams }: { searchParams: Sea
       data={data}
       today={today}
       previewId={previewId}
+      openTaskId={openTaskId}
       emailEnabled={emailNotOff(await loadEmailState())}
     />
   );

@@ -1,6 +1,6 @@
 /**
  * QA T12 (FEAT-2026-010 AC15, DES-29, DESV-2, project `desktop`): axe on the Sala, on a table's panel and on
- * "Cambia posto", in the 12 themes, light and dark. Each check starts the same way: reduced motion, the mouse
+ * "Cambia posto", in the 4 themes, light and dark. Each check starts the same way: reduced motion, the mouse
  * at (0,0) (no hover state), `?vista=sala`, the theme from the wedding row, and waits for the animations to
  * end (the panels fade in for 0.4 s). `label-content-name-mismatch` (2.5.3) is switched on by name:
  * the accessible name of a table must start with the text it shows (DESV-2). The 3:1 of the lines and fills
@@ -15,20 +15,8 @@ import { mapTable, openRoom, ROOM_URL } from "./support/sala";
 
 test.describe.configure({ timeout: 600_000 });
 
-const THEMES = [
-  "giardino",
-  "sera",
-  "mediterraneo",
-  "toscana",
-  "essenziale",
-  "rosa-antico",
-  "art-deco",
-  "boho",
-  "provenza",
-  "vivace",
-  "velluto",
-  "amalfi",
-];
+// the four themes of FEAT-2026-029; the eight removed names are translated (nuova-grafica.spec.ts)
+const THEMES = ["giardino", "velluto", "mediterraneo", "provenza"];
 
 async function axe(page: Page): Promise<AxeFinding[]> {
   await expect
@@ -46,7 +34,7 @@ async function axe(page: Page): Promise<AxeFinding[]> {
   }));
 }
 
-test("12 themes x light/dark: axe on the Sala, a table's panel and 'Cambia posto'; the table names match what they show", async ({
+test("4 themes x light/dark: axe on the Sala, a table's panel and 'Cambia posto'; the table names match what they show", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false });

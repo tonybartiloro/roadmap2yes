@@ -30,23 +30,18 @@ export function costLinkState(
 }
 
 export type CostBringBlock =
-  | "no_schema"
-  | "not_counted"
-  | "no_people"
-  | "unavailable"
-  | "too_large";
+  "no_schema" | "not_counted" | "no_people" | "unavailable" | "too_large";
 
 export type CanBringCost =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: CostBringBlock };
+  { readonly ok: true } | { readonly ok: false; readonly reason: CostBringBlock };
 
 /** Reasons shown under the disabled "Porta nel Budget" (`aria-describedby`, DES-15). */
 export const COST_BRING_BLOCK_TEXT: Record<CostBringBlock, string> = {
-  no_schema: "Per ora non si può portare nel Budget.",
+  no_schema: "Per ora non si può portare in Soldi.",
   not_counted: "Prima contalo nel totale",
   no_people: "Persone da indicare",
   unavailable: "Numero non disponibile",
-  too_large: "Il costo supera il limite del Budget (€ 1 miliardo).",
+  too_large: "Il costo supera il limite del budget (€ 1 miliardo).",
 };
 
 /**
@@ -68,7 +63,7 @@ export function canBringCost(
 
 /** "La stima è cambiata: € Y (nel Budget € X)" (AC12). */
 export function costChangedText(totalCents: bigint, plannedCents: number): string {
-  return `La stima è cambiata: ${formatEuroBig(totalCents)} (nel Budget ${formatEuroNb(plannedCents)})`;
+  return `La stima è cambiata: ${formatEuroBig(totalCents)} (in Soldi ${formatEuroNb(plannedCents)})`;
 }
 
 /** The "Aggiorna il previsto" toast (AC12). */

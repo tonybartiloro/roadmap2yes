@@ -110,7 +110,7 @@ export function SuggestionsCard({
       data-testid="suggestions-card"
       className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
     >
-      <h2 id="suggestions-title" className="flex items-center gap-2 text-[22px] leading-7">
+      <h2 id="suggestions-title" className="text-section flex items-center gap-2">
         <Lightbulb aria-hidden className="size-5" />
         Suggerimenti da rivedere
       </h2>
@@ -207,7 +207,7 @@ export function RecentlyDeleted({
   if (tasks.length === 0) return null;
   return (
     <section data-testid="recently-deleted" className="flex flex-col gap-3">
-      <h2 className="text-[22px] leading-7">
+      <h2 className="text-section">
         <button
           type="button"
           aria-expanded={open}
