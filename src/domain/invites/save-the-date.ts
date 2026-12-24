@@ -187,18 +187,26 @@ export function saveTheDateContent(
 
 export type SaveTheDatePerson = Readonly<{ id: string; name: string; group: string | null }>;
 
-/** Each person in one version only, in the order given; no spouses and nobody deleted. */
+const byName = (a: string, b: string) => a.localeCompare(b, "it", { sensitivity: "base" });
+
+/** Each person in one version only; no spouses and nobody deleted. Group by group, then by name; no group comes last. */
 export function saveTheDatePeople(
   guests: readonly Guest[],
   groups: readonly GuestGroup[],
 ): Readonly<Record<InviteEvent, readonly SaveTheDatePerson[]>> {
   const groupNames = new Map(groups.filter((g) => !g.deletedAt).map((g) => [g.id, g.name]));
   const people: Record<InviteEvent, SaveTheDatePerson[]> = { wedding: [], party: [] };
-  for (const guest of guestsBesidesSpouses(guests)) {
+  const groupOf = (guest: Guest) => (guest.groupId && groupNames.get(guest.groupId)) || null;
+  const sorted = guestsBesidesSpouses(guests).toSorted((a, b) => {
+    const [x, y] = [groupOf(a), groupOf(b)];
+    if (x !== y) return x === null ? 1 : y === null ? -1 : byName(x, y);
+    return byName(a.lastName ?? "", b.lastName ?? "") || byName(a.firstName, b.firstName);
+  });
+  for (const guest of sorted) {
     people[guest.partyOnly === true ? "party" : "wedding"].push({
       id: guest.id,
       name: cleanName(`${guest.firstName} ${guest.lastName ?? ""}`),
-      group: (guest.groupId && groupNames.get(guest.groupId)) || null,
+      group: groupOf(guest),
     });
   }
   return people;

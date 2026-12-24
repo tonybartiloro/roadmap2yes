@@ -61,7 +61,8 @@ function Sent({ card }: { card: SentSaveTheDate }) {
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="std-sent-copy">
       {content ? (
-        <div className="relative mx-auto aspect-[4/5] w-full max-w-72 overflow-y-auto rounded-lg border">
+        // as tall as the card: date and town are read without scrolling inside a box (QA-2)
+        <div className="relative mx-auto w-full max-w-72 overflow-hidden rounded-lg border">
           <InviteCard content={content} />
         </div>
       ) : null}

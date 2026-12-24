@@ -168,7 +168,7 @@ async function fits(page: Page, root: Locator, selector: string) {
 
 test("from the step to the chat: the card, the video, one message, the row, Com'era, Annulla, and the step marked done by hand (AC1, AC2, AC6, AC7, AC9, AC11)", async ({
   page,
-}) => {
+}, info) => {
   await phone(page);
   const f = await seed({ step: true });
   const problems = watchProblems(page);
@@ -188,12 +188,8 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   await expect(audience).toContainText("Matrimonio: 2 persone");
   await expect(audience).toContainText("L'app non sa a chi è arrivata");
   await button(audience, "Vedi i nomi").click();
-  // the order of the names is not fixed today (QA-1 of reviews/qa-1.md): who is there, and nobody else
-  await expect(audience.getByRole("listitem")).toHaveCount(2);
-  expect((await audience.getByRole("listitem").allTextContents()).toSorted()).toEqual([
-    `Anna Esempio · ${GROUP}`,
-    `Luca Esempio · ${GROUP}`,
-  ]);
+  // by name inside the group, and nobody else (QA-1)
+  await expect(audience.getByRole("listitem")).toHaveText([`Anna Esempio · ${GROUP}`, `Luca Esempio · ${GROUP}`]);
   await version(sheet, "Party");
   await expect(audience).toContainText("Party: 1 persona");
   await expect(audience.getByRole("listitem")).toHaveText([`Marta Esempio · ${GROUP}`]);
@@ -230,6 +226,9 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   await expect(copy).toContainText("Save the date");
   await expect(copy).toContainText(text);
   await expect(copy).toContainText("Mandato con il video.");
+  // the whole card is there, date and town too: nothing to scroll inside its box (QA-2)
+  expect(await copy.locator("> div").evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
+  await info.attach("com-era", { body: await copy.screenshot(), contentType: "image/png" });
 
   // AC11: sending did not complete the step; it is done only by the tap, with its Annulla
   expect(await stepStatus(f)).toBe("todo");

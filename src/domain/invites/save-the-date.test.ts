@@ -198,6 +198,20 @@ describe("who it is for (AC1, AC7)", () => {
     expect(saveTheDateVersions(people)).toEqual(["wedding", "party"]);
   });
 
+  it("lists the people group by group and then by name, whatever order they come in; no group last (QA-1)", () => {
+    const people = saveTheDatePeople(
+      [
+        guest("1", "Paolo", { groupId: null }),
+        guest("2", "Luca"),
+        guest("3", "Élodie", { lastName: "Bianchi" }),
+        guest("4", "Anna"),
+        guest("5", "Dario", { lastName: "Bianchi" }),
+      ],
+      groups,
+    );
+    expect(people.wedding.map((p) => p.name)).toEqual(["Anna", "Luca", "Dario Bianchi", "Élodie Bianchi", "Paolo"]);
+  });
+
   it("offers a version only when somebody is in it, the wedding with no guests", () => {
     expect(saveTheDateVersions({ wedding: [], party: [1] })).toEqual(["party"]);
     expect(saveTheDateVersions({ wedding: [1], party: [] })).toEqual(["wedding"]);

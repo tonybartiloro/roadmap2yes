@@ -50,3 +50,6 @@ Real phone and real chat apps (BR7), WebKit, `e2e-old-schema*`, the whole e2e su
 | Unit suite, after the `share.test.ts` fix | 4905 passed, 4 skipped |
 
 No app defect blocks the release.
+
+## Closing
+QA-1 fixed: people listed group by group, then by last and first name (`saveTheDatePeople`), unit and e2e test on the order. QA-2 fixed: the box is as tall as the card (`SentList.tsx`), e2e check that nothing scrolls inside it. `save-the-date.spec.ts` 28/28 after the fixes.
