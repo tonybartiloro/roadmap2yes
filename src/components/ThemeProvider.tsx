@@ -14,6 +14,7 @@ import {
   DEFAULT_THEME_ID,
   MODE_STORAGE_KEY,
   THEME_COOKIE,
+  currentThemeId,
   getTheme,
   isApprovedThemeId,
 } from "@/themes/approved";
@@ -121,7 +122,7 @@ export function ThemeProvider({
   initialThemeId: string;
   children: ReactNode;
 }) {
-  const safeInitial = isApprovedThemeId(initialThemeId) ? initialThemeId : DEFAULT_THEME_ID;
+  const safeInitial = currentThemeId(initialThemeId) ?? DEFAULT_THEME_ID;
   const [savedThemeId, setSavedThemeId] = useState(safeInitial);
   const [activeThemeId, setActiveThemeId] = useState(safeInitial);
 

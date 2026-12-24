@@ -31,13 +31,21 @@ const textPairs = (fgs: string[], bgs: string[]): PairSpec[] =>
   fgs.flatMap((fg) => bgs.map((bg) => ({ fg, bg, min: TEXT_MIN })));
 
 /**
- * Every pair the interface can render (design §5.2 + extended F2 check). Rule baked in:
- * `accent` is checked on `background` and `card` ONLY (never on `muted`, never as text).
+ * Every pair the interface can render (FEAT-2026-029 design §2). Rules baked in:
+ * `accent`/`gold` are checked on `background` and `card` ONLY (never on `muted`, never as text);
+ * `success` is not used on `soft`; on `paper` only `foreground` is used.
  */
 export const REQUIRED_PAIRS: readonly PairSpec[] = [
-  ...textPairs(["foreground"], ["background", "card", "muted"]),
-  ...textPairs(["mutedForeground"], ["background", "card", "muted"]),
-  ...textPairs(["primary"], ["background", "card", "muted"]),
+  ...textPairs(
+    ["foreground"],
+    ["background", "card", "muted", "soft", "paper", "wineSoft", "goldSoft"],
+  ),
+  ...textPairs(["mutedForeground"], ["background", "card", "muted", "soft"]),
+  ...textPairs(["primary"], ["background", "card", "muted", "soft"]),
+  ...textPairs(["destructive"], ["soft", "wineSoft"]),
+  ...textPairs(["goldText"], ["background", "card", "muted", "goldSoft"]),
+  { fg: "gold", bg: "background", min: UI_MIN },
+  { fg: "gold", bg: "card", min: UI_MIN },
   { fg: "primaryForeground", bg: "primary", min: TEXT_MIN },
   ...textPairs(["success", "warning", "destructive"], ["background", "card", "muted"]),
   { fg: "successForeground", bg: "success", min: TEXT_MIN },

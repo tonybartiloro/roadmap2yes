@@ -9,7 +9,9 @@ export const DEFAULT_THEME_ID = "giardino";
  * Removed themes that may still be saved (database, cookie): shown as the closest of the four
  * (FEAT-2026-029 plan, table 1). The saved name is never rewritten.
  */
-const RETIRED_THEMES: Readonly<Record<string, { readonly name: string; readonly shownAs: string }>> = {
+const RETIRED_THEMES: Readonly<
+  Record<string, { readonly name: string; readonly shownAs: string }>
+> = {
   essenziale: { name: "Essenziale", shownAs: "giardino" },
   "art-deco": { name: "Art déco", shownAs: "giardino" },
   "rosa-antico": { name: "Rosa antico", shownAs: "velluto" },

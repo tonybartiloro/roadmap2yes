@@ -57,7 +57,7 @@ function ThemeCard({
         data-theme={theme.id}
         data-mode={mode}
         className={cn(
-          "bg-background text-foreground border-border focus-visible:ring-ring block w-full rounded-lg border-2 p-4 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+          "bg-background text-foreground border-input focus-visible:ring-ring block w-full rounded-lg border-2 p-4 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
           checked && "border-primary",
         )}
         style={{ fontFamily: checked ? undefined : SYSTEM_BODY }}
@@ -81,7 +81,7 @@ function ThemeCard({
             <span className="bg-muted block h-2 flex-1 rounded-full" />
             <span className="bg-accent block h-2 w-6 rounded-full" />
           </span>
-          <span className="bg-primary text-primary-foreground inline-flex h-8 w-20 items-center self-start rounded-md"></span>
+          <span className="bg-primary text-primary-foreground inline-flex h-8 w-20 items-center self-start rounded-full"></span>
         </span>
         {checked ? (
           <span className="text-primary mt-3 flex items-center gap-1 text-sm font-semibold">
@@ -97,6 +97,8 @@ function ThemeCard({
 export interface ThemeGalleryProps {
   /** Saves the theme on the wedding (server action). The cookie is written by the gallery. */
   onSave: (themeId: string) => Promise<{ ok: boolean }>;
+  /** Label of the removed theme still saved on the wedding ("Toscana"): shows the notice. */
+  retiredName?: string | null;
   className?: string;
 }
 
@@ -105,7 +107,7 @@ export interface ThemeGalleryProps {
  * Touching a card applies it provisionally to the whole interface; "Usa questo tema" saves,
  * "Annulla" goes back to the saved one. Chiaro/scuro is a per-device preference.
  */
-export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
+export function ThemeGallery({ onSave, retiredName, className }: ThemeGalleryProps) {
   const {
     activeThemeId,
     savedThemeId,
@@ -119,6 +121,9 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
   } = useTheme();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Any saved choice replaces the removed name, so the notice is over.
+  const [chosen, setChosen] = useState(false);
+  const savedName = THEMES.find((t) => t.id === savedThemeId)?.name;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function move(from: number, delta: number) {
@@ -139,13 +144,14 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
     }
   }
 
-  async function save() {
+  async function save(themeId: string) {
     setSaving(true);
     setFailed(false);
     try {
-      const result = await onSave(activeThemeId);
+      const result = await onSave(themeId);
       if (result.ok) {
-        confirmSaved(activeThemeId);
+        confirmSaved(themeId);
+        setChosen(true);
         toast.success("Tema applicato.");
       } else {
         setFailed(true);
@@ -162,6 +168,18 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
       <p className="text-muted-foreground">
         Scegli lo stile della tua app. Lo puoi cambiare quando vuoi.
       </p>
+
+      {retiredName && !chosen && !isPreviewing ? (
+        <div className="bg-card border-border flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center">
+          <p className="flex-1">
+            {retiredName} non c&apos;è più. Ora vedete {savedName}, il più vicino: potete cambiarlo
+            quando volete.
+          </p>
+          <Button type="button" onClick={() => void save(savedThemeId)} disabled={saving}>
+            Tieni {savedName}
+          </Button>
+        </div>
+      ) : null}
 
       <div role="group" aria-label="Aspetto chiaro o scuro" className="flex flex-wrap gap-2">
         {MODES.map((option) => (
@@ -180,7 +198,7 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
       <div
         role="radiogroup"
         aria-label="Tema"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         {THEMES.map((theme, index) => (
           <ThemeCard
@@ -202,7 +220,7 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
         <div
           role="group"
           aria-label="Anteprima del tema"
-          className="border-border bg-card sticky bottom-24 z-20 flex flex-col gap-2 rounded-lg border p-3 shadow-md sm:flex-row sm:items-center md:bottom-4"
+          className="border-border bg-card sticky bottom-[calc(var(--bar-space)+1rem)] z-20 flex flex-col gap-2 rounded-lg border p-3 shadow-md sm:flex-row sm:items-center"
         >
           <p className="flex-1">
             Anteprima: <strong>{THEMES.find((t) => t.id === activeThemeId)?.name}</strong>. Nulla è
@@ -211,13 +229,13 @@ export function ThemeGallery({ onSave, className }: ThemeGalleryProps) {
           <Button type="button" variant="outline" onClick={cancelPreview} disabled={saving}>
             Annulla
           </Button>
-          <Button type="button" onClick={() => void save()} disabled={saving}>
+          <Button type="button" onClick={() => void save(activeThemeId)} disabled={saving}>
             Usa questo tema
           </Button>
         </div>
       ) : (
         <p className="sr-only" aria-live="polite">
-          Tema in uso: {THEMES.find((t) => t.id === savedThemeId)?.name}
+          Tema in uso: {savedName}
         </p>
       )}
       {failed ? (

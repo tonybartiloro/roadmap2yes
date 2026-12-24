@@ -23,24 +23,33 @@ beforeEach(() => {
 
 describe("getActiveThemeId (DB, cookie, giardino)", () => {
   it("uses the approved id from the database first", async () => {
-    cookieGet.mockReturnValue({ value: "boho" });
-    expect(await getActiveThemeId(async () => "sera")).toBe("sera");
+    cookieGet.mockReturnValue({ value: "mediterraneo" });
+    expect(await getActiveThemeId(async () => "provenza")).toBe("provenza");
+  });
+
+  it("translates a removed name from the database, the cookie and the proxy header", async () => {
+    cookieGet.mockReturnValue({ value: "provenza" });
+    expect(await getActiveThemeId(async () => "toscana")).toBe("velluto");
+    cookieGet.mockReturnValue({ value: "amalfi" });
+    expect(await getActiveThemeId(async () => null)).toBe("mediterraneo");
+    headerGet.mockReturnValue("art-deco");
+    expect(await getActiveThemeId(async () => "toscana")).toBe("giardino");
   });
 
   it("falls back to the cookie when the lookup returns null, rejects or throws", async () => {
     cookieGet.mockReturnValue({ value: "boho" });
-    expect(await getActiveThemeId(async () => null)).toBe("boho");
-    expect(await getActiveThemeId(() => Promise.reject(new Error("db down")))).toBe("boho");
+    expect(await getActiveThemeId(async () => null)).toBe("velluto");
+    expect(await getActiveThemeId(() => Promise.reject(new Error("db down")))).toBe("velluto");
     expect(
       await getActiveThemeId(() => {
         throw new Error("sync");
       }),
-    ).toBe("boho");
+    ).toBe("velluto");
   });
 
   it("ignores an unapproved db id and an invalid cookie", async () => {
     cookieGet.mockReturnValue({ value: "boho" });
-    expect(await getActiveThemeId(async () => "nope")).toBe("boho");
+    expect(await getActiveThemeId(async () => "nope")).toBe("velluto");
     cookieGet.mockReturnValue({ value: '"><script>' });
     expect(await getActiveThemeId(async () => "nope")).toBe("giardino");
     cookieGet.mockReturnValue(undefined);
@@ -68,7 +77,7 @@ describe("getActiveThemeId (DB, cookie, giardino)", () => {
     cookieGet.mockReturnValue({ value: "toscana" });
     const pending = getActiveThemeId(() => new Promise<string | null>(() => {}));
     await vi.advanceTimersByTimeAsync(LOOKUP_TIMEOUT_MS + 1);
-    expect(await pending).toBe("toscana");
+    expect(await pending).toBe("velluto");
   });
 });
 
@@ -85,9 +94,9 @@ describe("getActiveThemeId: x-r2y-theme (set by the proxy for an RSVP link)", ()
   it("is ignored when it is not an approved theme id", async () => {
     headerGet.mockReturnValue('"><script>');
     cookieGet.mockReturnValue({ value: "boho" });
-    expect(await getActiveThemeId(async () => "sera")).toBe("sera");
+    expect(await getActiveThemeId(async () => "sera")).toBe("velluto");
     headerGet.mockReturnValue("");
-    expect(await getActiveThemeId(async () => null)).toBe("boho");
+    expect(await getActiveThemeId(async () => null)).toBe("velluto");
   });
 });
 

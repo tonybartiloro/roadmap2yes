@@ -5,8 +5,14 @@ const FONTS = { heading: "Cormorant Garamond", body: "Figtree" } as const;
 /** `accent` is the gold of the whole app: the same in every theme (FEAT-2026-029 design §2). */
 const GOLD = { light: "#A67620", dark: "#E2BD74" } as const;
 
-const light = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({ ...tokens, accent: GOLD.light });
-const dark = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({ ...tokens, accent: GOLD.dark });
+const light = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({
+  ...tokens,
+  accent: GOLD.light,
+});
+const dark = (tokens: Omit<ThemeTokens, "accent">): ThemeTokens => ({
+  ...tokens,
+  accent: GOLD.dark,
+});
 
 /**
  * The four themes (FEAT-2026-029, design §2 and §9). Hex colours only; the CSS is generated from

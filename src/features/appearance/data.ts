@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
-import { isApprovedThemeId } from "@/themes/approved";
+import { currentThemeId } from "@/themes/approved";
 
 /**
  * Write of the wedding theme (AC49). Runs with the USER'S client: `weddings.theme_id` has a column
@@ -28,7 +28,9 @@ const GENERIC = "Non sono riuscito a salvare il tema. Riprova.";
  * messages leave this function (allowlist, never the database text).
  */
 export async function saveTheme(db: Db, themeId: string): Promise<SaveThemeResult> {
-  if (!isApprovedThemeId(themeId)) {
+  // All 12 names are accepted and stored as sent: a page of the previous version, still open, may
+  // send a removed one (it is translated when read).
+  if (currentThemeId(themeId) === null) {
     return { ok: false, code: "invalid", message: GENERIC };
   }
   const wedding = await db.from("weddings").select("id").limit(1).maybeSingle();
@@ -46,6 +48,12 @@ export async function saveTheme(db: Db, themeId: string): Promise<SaveThemeResul
     return { ok: false, code: "forbidden", message: FORBIDDEN };
   }
   return { ok: true };
+}
+
+/** The name as saved on the wedding (untranslated), for the notice of Aspetto; `null` if unknown. */
+export async function readSavedThemeName(db: Db): Promise<string | null> {
+  const wedding = await db.from("weddings").select("theme_id").limit(1).maybeSingle();
+  return wedding.error ? null : (wedding.data?.theme_id ?? null);
 }
 
 function failure(error: { code?: string }): SaveThemeResult {
