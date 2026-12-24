@@ -111,8 +111,7 @@ export function useInvitesDraft(data: InvitesData | null, coupleCount: number): 
       setDrafts(
         (current) => Object.fromEntries(Object.entries(current).filter(([key]) => dirty.has(key as DraftKey))) as Drafts,
       ),
-    // "Annulla" of a conflict: theirs replaces the screen
-    onDiscard: () => setDrafts({}),
+    onDiscard: (key) => setDraft(key, undefined),
     // "Annulla" of a saved text: the field shows the previous one at once
     onUndoText: (at, field, previous) => setDraft(`${at}.${field}`, previous ?? defaultText(at, field, coupleCount)),
     onTextSaved: (at, field, value) =>

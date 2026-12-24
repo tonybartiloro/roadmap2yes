@@ -137,11 +137,14 @@ export function TestInviteSheet({
   }, [service, noDate, emailBlocked, chatBlocked]);
 
   const limited = invite.limited && channel === "email";
-  const note: Note | null = failure
-    ? PREPARE_FAILURES[failure].note
-    : limited
-      ? LIMIT_NOTE
-      : (said?.note ?? (unsaved(event) ? DRAFT_NOTE : null));
+  // an email that left is never hidden by what happened to the page afterwards
+  const note: Note | null = said?.emailed
+    ? said.note
+    : failure
+      ? PREPARE_FAILURES[failure].note
+      : limited
+        ? LIMIT_NOTE
+        : (said?.note ?? (unsaved(event) ? DRAFT_NOTE : null));
 
   const change = (apply: () => void) => {
     invite.clear();
@@ -151,7 +154,13 @@ export function TestInviteSheet({
   const palette = STYLES[screen.style].palettes[screen.palette - 1]?.name;
 
   return (
-    <Sheet open onOpenChange={onOpenChange}>
+    <Sheet
+      open
+      onOpenChange={(next) => {
+        // closing now would lose whether the email left
+        if (next || !invite.leaving) onOpenChange(next);
+      }}
+    >
       <PanelContent
         aria-describedby={undefined}
         data-testid="test-invite"
@@ -351,7 +360,11 @@ export function TestInviteSheet({
             {channel === "video" && test && video.video.phase !== "ready" ? (
               <VideoBlock video={video.video} words={VIDEO_WORDS} onCancel={video.cancel} onAgain={video.again} />
             ) : null}
-            <div role="status">{note && note.tone !== "bad" ? <Outcome note={note} /> : null}</div>
+            <div role="status">
+              {/* the block above goes away when the video is ready: it is said from here */}
+              {channel === "video" && test && file ? <p className="sr-only">Video pronto</p> : null}
+              {note && note.tone !== "bad" ? <Outcome note={note} /> : null}
+            </div>
             {note?.tone === "bad" ? (
               <div role="alert">
                 <Outcome note={note} />

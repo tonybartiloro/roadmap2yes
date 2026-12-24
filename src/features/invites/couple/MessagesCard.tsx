@@ -88,14 +88,13 @@ export function MessagesCard({
   );
 
   return (
-    <section aria-labelledby="inv-messages" className={CARD}>
+    // `asked` is used once, at the first focus: another event mounts another field, which must not take it
+    <section aria-labelledby="inv-messages" className={CARD} onFocus={() => asked && setAsked(null)}>
       {withEmail ? (
         <TabsPrimitive.Root
           value={channel}
           onValueChange={(next) => {
-            if (next !== "chat" && next !== "email") return;
-            setAsked(null);
-            draft.setChannel(next);
+            if (next === "chat" || next === "email") draft.setChannel(next);
           }}
           className="flex min-w-0 flex-col gap-5"
         >

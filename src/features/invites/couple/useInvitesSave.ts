@@ -34,7 +34,8 @@ export type SaveListeners = Readonly<{
   dirty: (texts: InviteTexts) => ReadonlySet<DraftKey>;
   /** Data read again came in; `dirty` = the drafts that are still a change. Called during render. */
   onReread: (dirty: ReadonlySet<DraftKey>) => void;
-  onDiscard: () => void;
+  /** "Annulla" of a conflict on a text: its draft goes. */
+  onDiscard: (key: DraftKey) => void;
   onUndoText: (event: InviteEvent, field: EditableText, previous: string | null) => void;
   onTextSaved: (event: InviteEvent, field: EditableText, value: string | null) => void;
 }>;
@@ -58,6 +59,21 @@ function reread(current: Saved, data: InvitesData, dirty: ReadonlySet<DraftKey>)
     }
   }
   return older ? current : { settings: data.settings, texts };
+}
+
+/**
+ * The partner's version of everything, the newest of the two, except the texts in `keep`: a draft the dialog did not
+ * ask about stays on the version it started from, so that its own save asks too.
+ */
+function takeTheirs(current: Saved, theirs: InvitesData, keep: ReadonlySet<DraftKey>): Saved {
+  const texts = { wedding: { ...current.texts.wedding }, party: { ...current.texts.party } };
+  for (const event of ["wedding", "party"] as const) {
+    for (const field of TEXT_FIELDS) {
+      const read = theirs.texts[event][field];
+      if (!keep.has(`${event}.${field}`) && read.version >= current.texts[event][field].version) texts[event][field] = read;
+    }
+  }
+  return { settings: theirs.settings.version >= current.settings.version ? theirs.settings : current.settings, texts };
 }
 
 /** The patch that puts back what `patch` changed. A time that was not set goes back to `null` (no line). */
@@ -237,14 +253,20 @@ export function useInvitesSave(data: InvitesData | null, on: SaveListeners) {
     });
   }
 
-  /** "Salva comunque": the same change on top of what the partner saved. "Annulla": theirs replaces the screen. */
+  /**
+   * "Salva comunque": the same change on top of what the partner saved. "Annulla": theirs replaces what was asked
+   * about. Either way the other drafts stay as they are.
+   */
   function resolve(force: boolean) {
     const current = conflict;
     setConflict(null);
     if (!current) return;
-    set({ settings: current.theirs.settings, texts: current.theirs.texts });
+    const asked: DraftKey | null = current.kind === "text" ? `${current.event}.${current.field}` : null;
+    const keep = new Set(on.dirty(ref.current.texts));
+    if (asked) keep.delete(asked);
+    set(takeTheirs(ref.current, current.theirs, keep));
     if (!force) {
-      on.onDiscard();
+      if (asked) on.onDiscard(asked);
       return;
     }
     if (current.kind === "settings") changeSettings(current.patch, false);

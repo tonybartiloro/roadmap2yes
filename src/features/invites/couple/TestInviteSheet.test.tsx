@@ -27,6 +27,7 @@ import type { PreparedTest, TestScreen } from "../test/contract";
 import { LIMIT_NOTE } from "../test/copy";
 import type { PreviewOption } from "./summary";
 import { TestInviteSheet, type TestInviteSheetProps } from "./TestInviteSheet";
+import { forgetSentTest } from "./use-test-invite";
 
 const URL_ = "https://example.test/rsvp/prova/finto";
 const family = { id: "group:1", label: "Marta e Luca", people: [], guestIds: ["g1", "g2"] } as PreviewOption;
@@ -98,6 +99,7 @@ const ready = () => screen.findByText("[Prova] Ci sposiamo");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  forgetSentTest();
   actions.prepareTestAction.mockResolvedValue({ ok: true, test: prepared() });
   fetchMock.mockResolvedValue(reply({ kind: "sent" }));
   vi.stubGlobal("fetch", fetchMock);
@@ -160,6 +162,69 @@ describe("Manda una prova", () => {
     expect(await screen.findByText("Non so se è partita: guarda la casella.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Riprova" })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the outcome of an email is never lost (REV-7)", () => {
+    const leaving = () => {
+      let arrive!: (value: unknown) => void;
+      fetchMock.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      return { arrive: () => act(async () => arrive(reply({ kind: "sent" }))) };
+    };
+
+    it("while it is leaving the sheet does not close; then it says it left", async () => {
+      const request = leaving();
+      open();
+      await ready();
+      await press("Manda la prova");
+      await userEvent.keyboard("{Escape}");
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await request.arrive();
+      expect(await screen.findByText("Prova mandata a jolanda@example.test")).toBeTruthy();
+      await userEvent.keyboard("{Escape}");
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it("says it also when the page is read again while it leaves", async () => {
+      const request = leaving();
+      const view = open();
+      await ready();
+      await press("Manda la prova");
+      view.rerender(
+        <TestInviteSheet
+          start={{ event: "wedding", optionId: family.id }}
+          optionsOf={() => [family]}
+          screenOf={(event, id) => ({ ...screenOf(event, id), time: "17:00" })}
+          unsaved={() => false}
+          service="on"
+          onOpenChange={onOpenChange}
+          createRunner={runner("mp4")}
+          createGif={runner("gif")}
+        />,
+      );
+      await request.arrive();
+      expect(await screen.findByText("Prova mandata a jolanda@example.test")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Manda la prova" })).toBeNull();
+    });
+
+    it("opened again just after, it says one has just left and offers another, not the first", async () => {
+      open();
+      await ready();
+      await press("Manda la prova");
+      await screen.findByText("Prova mandata a jolanda@example.test");
+      cleanup();
+      open();
+      await ready();
+      expect(screen.getByText("Prova mandata a jolanda@example.test")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Manda un'altra prova" })).toBeTruthy();
+    });
+  });
+
+  it("says out loud that the video is ready (REV-9)", async () => {
+    open();
+    await ready();
+    await userEvent.click(radio(/Video/));
+    const said = await screen.findByText("Video pronto");
+    expect(said.closest('[role="status"]')).toBeTruthy();
   });
 
   it("explains both limits and turns the email button off; the chat still works", async () => {

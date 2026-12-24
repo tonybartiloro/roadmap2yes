@@ -32,6 +32,22 @@ import { GIF_TROUBLE } from "./email-words";
 const NO_MARK: SendMark = { done: async () => {}, cancel: async () => {} };
 
 type Read = Readonly<{ key: string; test: PreparedTest | null; failure: PrepareFailure | null }>;
+type Said = Readonly<{ key: string; note: Note; emailed: boolean }>;
+
+/**
+ * The last email that left, or may have: a sheet opened again soon after says so, and does not offer a first send.
+ * Kept in memory only, for the time of the limit of the test emails.
+ */
+let justLeft: Readonly<{ note: Note; at: number }> | null = null;
+
+/** Tests only. */
+export function forgetSentTest() {
+  justLeft = null;
+}
+
+function stillNews(): Said | null {
+  return justLeft && Date.now() - justLeft.at < LIMIT_WAIT_MS ? { key: "", note: justLeft.note, emailed: true } : null;
+}
 
 export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRunner) {
   const router = useRouter();
@@ -39,8 +55,10 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
   const key = JSON.stringify(screen);
   const [turn, setTurn] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
-  const [said, setSaid] = useState<{ key: string; note: Note; emailed: boolean } | null>(null);
+  const [said, setSaid] = useState<Said | null>(stillNews);
   const [busy, setBusy] = useState(false);
+  /** The request is on its way: the sheet stays until its answer. */
+  const [leaving, setLeaving] = useState(false);
   const [limited, setLimited] = useState(false);
   const [byHand, setByHand] = useState(false);
   const running = useRef(false);
@@ -106,10 +124,14 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
         gif.current = { of: test, file };
       }
       mine.signal.throwIfAborted();
+      setLeaving(true);
       const reply = await sendTestEmail({ ticket: test.email.ticket, to: address, gif: file });
+      const left = reply.kind === "sent" ? sentNote(address) : reply.kind === "uncertain" ? UNSURE_EMAIL : null;
+      // remembered even if the sheet is gone (the page was left while it travelled)
+      if (left) justLeft = { note: left, at: Date.now() };
       if (mine.signal.aborted) return;
-      if (reply.kind === "sent") say(sentNote(address), true);
-      else if (reply.kind === "uncertain") say(UNSURE_EMAIL, true);
+      if (left) say(left, true);
+      else if (reply.kind !== "refused") return;
       else if (reply.why === "limit") setLimited(true);
       else {
         say(refusedNote(reply.why));
@@ -121,6 +143,7 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
     } finally {
       running.current = false;
       setBusy(false);
+      setLeaving(false);
     }
   }
 
@@ -164,11 +187,15 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
       clear();
       setTurn((n) => n + 1);
     },
-    /** What was said about this test; `emailed` = the email left, or may have. */
-    said: said?.key === key ? said : null,
+    /**
+     * What was said about this test; `emailed` = the email left, or may have. That one stays also when the page is
+     * read again meanwhile: only a change made here takes it away.
+     */
+    said: said && (said.emailed || said.key === key) ? said : null,
     say,
     clear,
     busy,
+    leaving,
     limited,
     byHand,
     email,

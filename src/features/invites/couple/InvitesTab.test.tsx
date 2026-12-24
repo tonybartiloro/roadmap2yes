@@ -434,6 +434,39 @@ describe("Messaggi e anteprima", () => {
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
+  it("switching Matrimonio/Party or Chat/Email never takes the focus into a message field (REV-5)", () => {
+    render(
+      <InvitesTab
+        data={data()}
+        partnerA="Jolanda"
+        partnerB="Tito"
+        recipients={recipients}
+        guests={guests}
+        counts={null}
+        email={{ service: "on", toAll: null }}
+        canWrite
+      />,
+    );
+    const pick = (name: string) => {
+      const radio = screen.getByRole("radio", { name: new RegExp(name) });
+      focus(radio);
+      fireEvent.click(radio);
+      expect(document.activeElement).toBe(radio);
+    };
+    editMessage();
+    expect(document.activeElement).toBe(screen.getByLabelText("Messaggio in chat"));
+    pick("Party");
+    pick("Matrimonio");
+    emailTab();
+    editMessage();
+    expect(document.activeElement).toBe(screen.getByLabelText("Oggetto dell'email"));
+    pick("Party");
+    const chat = screen.getByRole("tab", { name: "Chat" });
+    focus(chat);
+    fireEvent.mouseDown(chat, { button: 0 });
+    expect(document.activeElement).toBe(chat);
+  });
+
   describe("emails to guests", () => {
     const onOpen = vi.fn();
     const withEmail = (email: Parameters<typeof InvitesTab>[0]["email"], more: { data?: InvitesData; canWrite?: boolean } = {}) =>

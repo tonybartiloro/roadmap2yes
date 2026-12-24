@@ -97,6 +97,56 @@ describe("useInvitesDraft", () => {
     expect(phraseOf(result).value).toBe("Del partner");
   });
 
+  describe("the dialog is about one field only (REV-6)", () => {
+    const theirs = (): InvitesData => {
+      const read = data("Sua frase", 1);
+      return { ...read, texts: { ...read.texts, wedding: { ...read.texts.wedding, chat: { value: "Suo messaggio", version: 1 } } } };
+    };
+    async function toDialog() {
+      actions.saveText.mockResolvedValue({ ok: false, code: "changed_elsewhere" });
+      actions.reload.mockResolvedValue(theirs());
+      const { result } = open();
+      act(() => {
+        at(result).setDraft("wedding.phrase", "Mia frase");
+        at(result).setDraft("wedding.chat", "Mio messaggio");
+      });
+      act(() => at(result).save.changeText("wedding", "phrase", "Mia frase"));
+      await waitFor(() => expect(at(result).save.conflict).not.toBeNull());
+      return result;
+    }
+
+    it("Salva comunque leaves the other draft on its own version: the partner's change there is asked too", async () => {
+      const result = await toDialog();
+      actions.saveText.mockResolvedValueOnce({ ok: true, value: "Mia frase", version: 2 });
+      act(() => at(result).save.resolve(true));
+      await waitFor(() => expect(at(result).drafts).toEqual({ "wedding.chat": "Mio messaggio" }));
+      expect(at(result).save.saved.texts.wedding.chat.version).toBe(0);
+      act(() => at(result).save.changeText("wedding", "chat", "Mio messaggio"));
+      await waitFor(() => expect(at(result).save.conflict?.kind).toBe("text"));
+      expect(actions.saveText.mock.calls.at(-1)![0]).toMatchObject({ field: "chat", version: 0 });
+    });
+
+    it("Annulla drops the draft of that field only", async () => {
+      const result = await toDialog();
+      act(() => at(result).save.resolve(false));
+      expect(at(result).drafts).toEqual({ "wedding.chat": "Mio messaggio" });
+      expect(phraseOf(result)).toEqual({ value: "Sua frase", version: 1 });
+      expect(at(result).save.saved.texts.wedding.chat.version).toBe(0);
+    });
+
+    it("Annulla of a choice keeps every draft", async () => {
+      actions.saveSettings.mockResolvedValue({ ok: false, code: "changed_elsewhere" });
+      actions.reload.mockResolvedValue(theirs());
+      const { result } = open();
+      act(() => at(result).setDraft("wedding.chat", "Mio messaggio"));
+      act(() => at(result).save.changeSettings({ wedding_palette: 2 }));
+      await waitFor(() => expect(at(result).save.conflict?.kind).toBe("settings"));
+      act(() => at(result).save.resolve(false));
+      expect(at(result).drafts).toEqual({ "wedding.chat": "Mio messaggio" });
+      expect(at(result).save.saved.texts.wedding.chat.version).toBe(0);
+    });
+  });
+
   it("Annulla of a saved text shows the previous one and leaves the other drafts", async () => {
     actions.saveText.mockImplementation(async ({ value, version }) => ({ ok: true, value, version: version + 1 }));
     const { result } = open(data("Prima", 1));
