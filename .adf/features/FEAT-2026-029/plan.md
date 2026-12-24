@@ -194,5 +194,6 @@ Niente confronto automatico di immagini: i caratteri cambiano tra Mac e CI e dar
 | Date | Change | Why | Approved by |
 |---|---|---|---|
 | 2026-12-24 | Logo e nome in cima al menu e alle pagine, non in fondo | osservazione dello sviluppatore sui disegni | sviluppatore |
+| 2026-12-24 | Cormorant Garamond servito da file locali (`next/font/local`, `src/themes/files/`) invece di due chiamate a `next/font/google` (§3) | gli inviti dichiarano la stessa famiglia con i file variabili e la Home ne carica il CSS: i nostri file venivano sostituiti (97 KB di caratteri sul telefono, ora 89-90 KB con la rosa) | Tech Lead |
 
 ## Outcome
