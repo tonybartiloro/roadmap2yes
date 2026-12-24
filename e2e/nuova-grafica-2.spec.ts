@@ -1,5 +1,5 @@
 /**
- * QA T5 (FEAT-2026-031): Soldi in the new look, measured in the browser. Invitati comes in part 2.
+ * QA T5 (FEAT-2026-031): Soldi, then Tavoli and Sala, in the new look, measured in the browser.
  *
  * AC map
  *  - AC2/AC9  the category column: chosen row, focus, Back, not found, deleted, partner's change
@@ -10,6 +10,8 @@
  *  - AC1      keyboard; phone: a category opens at its top and "Indietro" goes back to the place
  *  - AC11     axe, light and dark
  *  Read-only (AC13) is in `degraded.spec.ts`: it needs the proxy.
+ *  Tavoli (second part of the file): nine widths, names in a dense room, print (REV2-10), focus,
+ *  a table created from Elenco, the seat menu with the keyboard, axe.
  *
  * Every test sets its own widths: the file runs once, in the project of every PR (`mobile`).
  */
@@ -17,14 +19,18 @@ import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { tablePanel } from "./support/guests";
 import { tapOwned } from "./support/hydration";
 import {
   addGuest,
+  addGuestTable,
   addLocation,
   addOtherCost,
+  addPlacedTable,
   addTask,
   budgetCategoryId,
   chooseLocationOption,
+  partyTableId,
   romeDate,
   seedWedding,
   setEstimateNumber,
@@ -288,10 +294,13 @@ test.describe("alignment on a computer (AC10)", () => {
       await figureCells(page, at);
       await amountColumn(page.getByTestId("category-key-number"), `${at}, categories`, 4);
       await tapOwned(upcoming(page).getByRole("button", { name: /Altri 2 pagamenti/ }));
+      // the first payment has its own tinted box (its own padding), the others are rows under it
+      const payments = upcoming(page).locator("li");
+      await amountColumn(payments.first().getByText(EURO), `${at}, first payment`, 1);
       await amountColumn(
-        upcoming(page).locator("li").getByText(EURO),
-        `${at}, payments`,
-        5,
+        upcoming(page).locator("li:not(:first-child)").getByText(EURO),
+        `${at}, payments in rows`,
+        4,
       );
       // the items of the chosen category: Catering, the biggest
       await amountColumn(
@@ -486,6 +495,7 @@ test.describe("phone (AC1, AC3, AC9)", () => {
     await expect(page.getByRole("dialog").getByLabel("Nome")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(add).toBeFocused();
   });
 
   test("a category among those still to estimate: Back returns to the place", async ({ page }) => {
@@ -702,4 +712,400 @@ test("Home and Soldi write the same figure in every case (AC7)", async ({ page }
   );
   await expect(headline).toHaveText(/^€\s8\.000$/);
   await expect(total(page)).toContainText("Avete concordato € 12.000, più dei Costi stimati (€ 9.500)");
+});
+
+// ------------------------------------------------------------------------------------------- Tavoli
+
+const SALA = "/invitati?vista=sala";
+const LONG_TABLE = "Tavolo degli amici dell'università di Jolanda";
+
+async function seated(w: SeededWedding, tableId: string, count: number, from = 1): Promise<void> {
+  for (let i = from; i < from + count; i += 1) {
+    await addGuest(w, { firstName: `Ospite${i}`, lastName: "Finto", tableId });
+  }
+}
+
+/** Six tables with long names: one over capacity, one with no position, the spouses' own placed. */
+async function seedTables() {
+  const w = await seedWedding({ templateTasks: false });
+  const party = await partyTableId(w);
+  const put = await serviceClient().from("guest_tables").update({ pos_x: 20, pos_y: 1 }).eq("id", party);
+  expect(put.error).toBeNull();
+  const first = await addPlacedTable(w, "Tavolo 1", { x: 2, y: 2, capacity: 8 });
+  const over = await addPlacedTable(w, "Tavolo 2", { x: 36, y: 2, capacity: 2 });
+  await addPlacedTable(w, LONG_TABLE, { x: 2, y: 18, capacity: 10, shape: "rect" });
+  await addPlacedTable(w, "Parenti di Tito che arrivano da lontano", { x: 20, y: 18, capacity: 6 });
+  await addPlacedTable(w, "Tavolo dei colleghi", { x: null, y: null, capacity: 8 });
+  await seated(w, first, 3);
+  await seated(w, over, 3, 4);
+  return { w, first, over };
+}
+
+async function openTables(page: Page): Promise<void> {
+  await page.goto("/invitati");
+  await tapOwned(page.getByRole("tab", { name: "Tavoli" }));
+  await expect(page.getByTestId("tables-tab")).toBeVisible();
+}
+
+const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
+
+/** What must hold on every width, as for Soldi. */
+async function generalFaults(page: Page, at: string): Promise<string[]> {
+  await page.waitForLoadState("networkidle");
+  const found = await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((done) => setTimeout(done, 300));
+    const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
+    return {
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      h1: [...document.querySelectorAll("h1")].filter((el) => el.getClientRects().length > 0).length,
+      double: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))],
+      cls: (window as unknown as { cls: { value: number } }).cls.value,
+    };
+  });
+  const faults: string[] = [];
+  if (found.sideways > 0) faults.push(`${at}: scrolls sideways by ${found.sideways}px`);
+  if (found.h1 !== 1) faults.push(`${at}: ${found.h1} h1`);
+  if (found.double.length) faults.push(`${at}: double id ${found.double.join(", ")}`);
+  if (found.cls > 0.02) faults.push(`${at}: CLS ${found.cls.toFixed(3)}`);
+  return faults;
+}
+
+test("Tavoli and Sala at nine widths, full and near-empty: nothing sideways, one h1, no double id, no console error, `?vista=sala` CLS <= 0.02", async ({
+  page,
+}) => {
+  const full = await seedTables();
+  const empty = await seedWedding({ templateTasks: false });
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`${page.url()}: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+  await page.addInitScript(() => {
+    const seen = { value: 0 };
+    Object.assign(window, { cls: seen });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as Array<{
+        value: number;
+        hadRecentInput: boolean;
+      }>) {
+        if (!entry.hadRecentInput) seen.value += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const faults: string[] = [];
+  for (const [label, w] of [
+    ["full", full.w],
+    ["near-empty", empty],
+  ] as const) {
+    await page.context().clearCookies();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const [width, height] of WIDTHS) {
+      await page.setViewportSize({ width, height });
+      const column = width >= 1024 ? 1 : 0;
+
+      await page.goto(SALA);
+      await expect(page.getByTestId("room-view")).toBeVisible();
+      faults.push(...(await generalFaults(page, `${label} Sala @${width}x${height}`)));
+      const inSala = await tablePanel(page).count();
+      if (inSala !== column) faults.push(`${label} Sala @${width}: ${inSala} table columns`);
+
+      await openTables(page);
+      faults.push(...(await generalFaults(page, `${label} Elenco @${width}x${height}`)));
+      const inList = await tablePanel(page).count();
+      if (inList !== column) faults.push(`${label} Elenco @${width}: ${inList} table columns`);
+    }
+  }
+  expect(faults, faults.join("\n")).toEqual([]);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+/**
+ * The names drawn on the map that cover a chair, a count, another name or another table, or leave
+ * the room. Measured on the ink (text rectangles, round chairs), 1 px of tolerance.
+ */
+function nameFaults(page: Page) {
+  return page.getByTestId("room-map").evaluate((map) => {
+    type Box = { x: number; y: number; right: number; bottom: number };
+    const text = (el: Element): Box[] => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const found: Box[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent!.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        found.push(...range.getClientRects());
+      }
+      return found;
+    };
+    const overlap = (a: Box, b: Box) =>
+      Math.min(a.right, b.right) - Math.max(a.x, b.x) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 1;
+    const room = map.getBoundingClientRect();
+    const tables = [...map.querySelectorAll("[data-table-box]")].map((box) => {
+      const name = box.querySelector("[data-table-name]");
+      return {
+        id: box.getAttribute("data-table-box")!,
+        called: box.querySelector("button")!.getAttribute("aria-label")!.split(",")[0]!,
+        lines: name ? text(name) : [],
+        counts: [...box.querySelectorAll("[data-table-count]")].flatMap(text),
+        chairs: [...box.querySelectorAll("[data-mark]")].map((c) => c.getBoundingClientRect()),
+        top: box.querySelector("[data-table-top]")!.getBoundingClientRect(),
+      };
+    });
+    const faults: string[] = [];
+    for (const one of tables) {
+      for (const line of one.lines) {
+        if (
+          line.x < room.x - 1 ||
+          line.y < room.y - 1 ||
+          line.right > room.right + 1 ||
+          line.bottom > room.bottom + 1
+        ) {
+          faults.push(`${one.called}: name outside the room`);
+        }
+        for (const other of tables) {
+          const who = other === one ? "its own table" : other.called;
+          if (
+            other.chairs.some((c) => {
+              const cx = c.x + c.width / 2;
+              const cy = c.y + c.height / 2;
+              const dx = Math.max(line.x - cx, 0, cx - line.right);
+              const dy = Math.max(line.y - cy, 0, cy - line.bottom);
+              return Math.hypot(dx, dy) < c.width / 2 - 1;
+            })
+          ) {
+            faults.push(`${one.called}: name over a seat of ${who}`);
+          }
+          if (other === one) continue;
+          if (other.counts.some((c) => overlap(line, c))) faults.push(`${one.called}: name over the count of ${who}`);
+          if (other.lines.some((c) => overlap(line, c))) faults.push(`${one.called}: name over the name of ${who}`);
+          if (overlap(line, other.top)) faults.push(`${one.called}: name over ${who}`);
+        }
+      }
+    }
+    return {
+      faults: [...new Set(faults)],
+      tables: tables.length,
+      named: tables.filter((t) => t.lines.length > 0).length,
+      signs: tables.filter((t) => t.lines.length === 0).map((t) => t.id),
+    };
+  });
+}
+
+test.describe("Tavoli on a computer", () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 900 } });
+
+  /** 15 tables, five by three, long names, some full, one over. */
+  async function seedDense() {
+    const w = await seedWedding({ templateTasks: false });
+    const party = await partyTableId(w);
+    const gone = await serviceClient().from("guest_tables").update({ pos_x: 40, pos_y: 24 }).eq("id", party);
+    expect(gone.error).toBeNull();
+    const ids: string[] = [];
+    for (let n = 0; n < 15; n += 1) {
+      ids.push(
+        await addPlacedTable(w, `${LONG_TABLE} ${n + 1}`, {
+          x: (n % 5) * 8,
+          y: Math.floor(n / 5) * 8,
+          capacity: n % 3 === 0 ? 4 : 8,
+          shape: n % 4 === 0 ? "rect" : "round",
+        }),
+      );
+    }
+    await seated(w, ids[0]!, 6);
+    await seated(w, ids[7]!, 8, 7);
+    return { w, ids };
+  }
+
+  test("dense room with long names: no name over a seat, a count, another name or outside the room (1024, 1440)", async ({
+    page,
+  }) => {
+    const { w } = await seedDense();
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SALA);
+      await expect(page.getByTestId("room-map").locator("[data-table-count]").first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(async () => (await nameFaults(page)).tables, { message: `@${width}: all drawn` })
+        .toBe(16);
+      const found = await nameFaults(page);
+      expect.soft(found.faults, `@${width}\n${found.faults.join("\n")}`).toEqual([]);
+      // a table with no room for its name is told in full by "I tavoli"
+      if (found.signs.length > 0) {
+        const list = page.getByTestId("table-list");
+        await expect(list).toBeVisible();
+        for (const id of found.signs) await expect(list.locator(`[data-table-row="${id}"]`)).toContainText("Jolanda");
+      }
+      expect(found.named + found.signs.length).toBe(16);
+    }
+  });
+
+  test("print of the Sala: the room only; 'I tavoli', the strip and the column are not printed (REV2-10)", async ({
+    page,
+  }) => {
+    // packed, so that some names do not fit and "I tavoli" is shown at 1024 px too (the REV2-10 case)
+    const w = await seedWedding({ templateTasks: false });
+    const ids: string[] = [];
+    for (let n = 0; n < 30; n += 1) {
+      ids.push(
+        await addPlacedTable(w, `${LONG_TABLE} ${n + 1}`, {
+          x: (n % 8) * 6,
+          y: Math.floor(n / 8) * 6,
+          capacity: 8,
+        }),
+      );
+    }
+    await seated(w, ids[3]!, 10); // over capacity: the strip
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const width of [1024, 1680]) {
+      await page.emulateMedia({ media: "screen" });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SALA);
+      const list = page.getByTestId("table-list");
+      const strip = page.getByTestId("over-strip");
+      const column = page.locator('[data-slot="side-column"]');
+      for (const part of [list, strip, column]) await expect(part, `screen @${width}`).toBeVisible();
+      await page.emulateMedia({ media: "print" });
+      await expect(page.getByTestId("room-print")).toBeVisible();
+      for (const part of [list, strip, column]) await expect(part, `print @${width}`).toBeHidden();
+      await expect(page.getByRole("heading", { name: "I tavoli" })).toBeHidden();
+    }
+  });
+
+  test("focus: after 'Rimuovi', after closing 'Nome, forma, capienza' and after a delete it stays in place", async ({
+    page,
+  }) => {
+    const f = await seedTables();
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    for (const view of ["Elenco", "Sala"] as const) {
+      const anna = `Anna${view}`;
+      const table = await addPlacedTable(f.w, `Tavolo ${view}`, {
+        x: view === "Sala" ? 36 : 10,
+        y: view === "Sala" ? 18 : 10,
+        capacity: 4,
+      });
+      await addGuest(f.w, { firstName: anna, lastName: "Prova", tableId: table });
+      if (view === "Elenco") {
+        await openTables(page);
+        await page.locator(`[data-table-card="${table}"]`).click();
+      } else {
+        await page.goto(SALA);
+        await tapOwned(page.locator(`[data-table-id="${table}"]`));
+      }
+      const panel = tablePanel(page);
+      await expect(panel.getByRole("heading", { name: `Tavolo ${view}` })).toBeVisible();
+
+      const edit = panel.getByRole("button", { name: "Nome, forma, capienza" });
+      await edit.press("Enter");
+      await expect(page.getByRole("dialog").getByLabel("Nome del tavolo")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(edit, `${view}: after closing the form`).toBeFocused();
+      await edit.press("Enter");
+      await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(edit, `${view}: after saving the form`).toBeFocused();
+
+      await panel.getByRole("button", { name: `Azioni per ${anna} Prova` }).press("Enter");
+      await page.getByRole("menuitem", { name: `Rimuovi dal tavolo ${anna} Prova` }).press("Enter");
+      await expect(panel.getByRole("list", { name: "Posti" })).not.toContainText(anna);
+      await expect(
+        panel.getByRole("button", { name: "Aggiungi al posto 1" }),
+        `${view}: after removing the person, the "+" of the freed seat`,
+      ).toBeFocused();
+
+      await panel.getByRole("button", { name: "Elimina il tavolo" }).press("Enter");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Elimina il tavolo" }).press("Enter");
+      await expect(page.locator(`[data-table-card="${table}"], [data-table-id="${table}"]`)).toHaveCount(0);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const el = document.activeElement;
+              return el?.getAttribute("data-table-card") ?? el?.getAttribute("data-table-id") ?? el?.getAttribute("data-unplaced-id") ?? el?.tagName;
+            }),
+          { message: `${view}: after the delete the focus is on a table` },
+        )
+        .toMatch(/^[0-9a-f-]{36}$/);
+    }
+  });
+
+  test("a table created from Elenco becomes the chosen one", async ({ page }) => {
+    const f = await seedTables();
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    await openTables(page);
+    await page.locator(`[data-table-card="${f.over}"]`).click();
+    await expect(tablePanel(page).getByRole("heading", { name: "Tavolo 2" })).toBeVisible();
+    await page.getByRole("button", { name: "Crea tavolo" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Nome del tavolo").fill("Tavolo nuovo");
+    await form.getByRole("button", { name: "Crea tavolo" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(tablePanel(page).getByRole("heading", { name: "Tavolo nuovo" })).toBeVisible();
+    const current = page.locator('[data-testid="table-card"][aria-current="true"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toContainText("Tavolo nuovo");
+  });
+
+  test("the menu of a seat with the keyboard: open, move, Escape, 'Cambia posto' and back", async ({
+    page,
+  }) => {
+    const f = await seedTables();
+    await loginAs(page, f.w.wedding.founder, uniqueIp());
+    await openTables(page);
+    await page.locator(`[data-table-card="${f.first}"]`).click();
+    const more = tablePanel(page).getByRole("button", { name: "Azioni per Ospite1 Finto" });
+    const change = page.getByRole("menuitem", { name: "Cambia posto Ospite1 Finto" });
+    const remove = page.getByRole("menuitem", { name: "Rimuovi dal tavolo Ospite1 Finto" });
+
+    await more.press("Enter");
+    await expect(change).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(more).toBeFocused();
+
+    await more.press("Enter");
+    await expect(change).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Cambia posto" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(more).toBeFocused();
+  });
+});
+
+test("axe on Elenco, Sala and a table, light and dark, phone and computer", async ({ page }) => {
+  const f = await seedTables();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loginAs(page, f.w.wedding.founder, uniqueIp());
+  const check = async (where: string) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await animationsDone(page);
+      const findings = await axeFindings(page);
+      expect.soft(findings, `${where} ${colorScheme}\n${describeFindings(findings)}`).toEqual([]);
+    }
+  };
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await openTables(page);
+    await check(`Elenco @${width}`);
+    if (!isWide(page)) {
+      await page.locator(`[data-table-card="${f.over}"]`).click();
+      await expect(page.getByRole("dialog").getByRole("list", { name: "Posti" })).toBeVisible();
+      await check(`table sheet @${width}`);
+      await page.keyboard.press("Escape");
+    }
+    await page.goto(SALA);
+    await expect(page.getByTestId("room-view")).toBeVisible();
+    await check(`Sala @${width}`);
+  }
 });
