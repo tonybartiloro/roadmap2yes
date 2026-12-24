@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/components/app-name";
 import { readSiteUrl } from "@/lib/app-config";
-import { DEFAULT_THEME_ID, getTheme, isApprovedThemeId } from "@/themes/approved";
+import { DEFAULT_THEME_ID, currentThemeId, getTheme } from "@/themes/approved";
 import { THEMES } from "@/themes/catalog";
 import type { ThemeTokens } from "@/themes/types";
 import { escapeHtml, safeUrl } from "../escape";
@@ -31,13 +31,13 @@ export interface LayoutInput {
   button?: { label: string; url: string };
   /** Already-safe HTML. */
   footerHtml: string;
-  /** Wedding theme id: only the logo follows it (palette stays as given). Unknown -> Giardino. */
+  /** Saved theme name: only the logo follows it, translated (palette stays as given). Unknown -> Giardino. */
   themeId?: string;
 }
 
-/** Logo (source 280x66, shown at half size) for an approved theme; the id is validated first. */
+/** Logo (source 280x66, shown at half size) of the shown theme; the name is translated first. */
 function logoHtml(themeId: string | undefined): string {
-  const id = isApprovedThemeId(themeId) ? themeId : DEFAULT_THEME_ID;
+  const id = currentThemeId(themeId) ?? DEFAULT_THEME_ID;
   const src = `${readSiteUrl()}/brand/email/logo-${id}.png`;
   const altStyle = `color:${getTheme(id).light.primary};font:700 15px/33px ${HEADING_FONT}`;
   return `<img src="${escapeHtml(src)}" width="140" height="33" alt="${escapeHtml(APP_NAME)}" style="display:block;border:0;margin:0 0 20px;width:140px;height:33px;${altStyle}">`;

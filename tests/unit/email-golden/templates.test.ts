@@ -10,13 +10,14 @@ import {
   type DigestEmailInput,
   type ReminderEmailInput,
 } from "@/lib/email/templates";
-import { THEMES } from "@/themes/catalog";
+import { getTheme } from "@/themes/approved";
 
 /**
  * AC14 (FEAT-2026-020): the 5 emails the app composes today, captured BEFORE any refactor. Each case
  * compares the renderer output with a committed file (`fs` + `toBe`: no snapshot API, no `-u`, no
- * writer in this file). A change that is meant to alter an email must say so in review: these files
- * are never regenerated, and `git diff <capture commit> -- tests/unit/email-golden/files` stays empty.
+ * writer in this file). A change that is meant to alter an email must say so in review.
+ * FEAT-2026-029 regenerated them once: the difference is colours only (new Giardino palette and the
+ * logo of the shown theme).
  */
 const SITE = "https://app.example.test";
 const DIR = join(__dirname, "files", "templates");
@@ -26,8 +27,8 @@ function golden(name: string, rendered: unknown): void {
   expect(JSON.stringify(rendered, null, 2) + "\n").toBe(expected);
 }
 
-const theme = THEMES.find((t) => t.id === "art-deco")!;
-const THEMED = { themeId: theme.id, palette: theme.light };
+// A removed theme as still saved: translated to Giardino (FEAT-2026-029 AC1).
+const THEMED = { themeId: "art-deco", palette: getTheme("art-deco").light };
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE);

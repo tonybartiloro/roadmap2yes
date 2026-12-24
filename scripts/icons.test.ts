@@ -71,9 +71,7 @@ describe("naming and svg", () => {
     // Farthest corner of the drawn mark (rings reach x 6.5..57.5, y 4.75..57.5 of 64).
     const far = Math.max(
       ...[6.5, 57.5].flatMap((px) =>
-        [4.75, 57.5].map((py) =>
-          Math.hypot(Number(x) + px * box - c, Number(y) + py * box - c),
-        ),
+        [4.75, 57.5].map((py) => Math.hypot(Number(x) + px * box - c, Number(y) + py * box - c)),
       ),
     );
     expect(far).toBeLessThanOrEqual(0.4 * size);
@@ -107,9 +105,22 @@ describe("committed files", () => {
       expect(png[24]).toBe(8);
     });
   });
-  it("has one 280x66 logo per theme", () => {
-    for (const t of THEMES) {
-      const p = `public/brand/email/${logoFileName(t.id)}`;
+  // All 12: emails already received still load the logos of the removed themes.
+  it("has one 280x66 logo per theme name, removed ones included", () => {
+    const names = [
+      ...THEMES.map((t) => t.id),
+      "essenziale",
+      "art-deco",
+      "rosa-antico",
+      "toscana",
+      "boho",
+      "sera",
+      "vivace",
+      "amalfi",
+    ];
+    expect(new Set(names).size).toBe(12);
+    for (const name of names) {
+      const p = `public/brand/email/${logoFileName(name)}`;
       expect(existsSync(join(root, p))).toBe(true);
       expect(pngSize(read(p))).toEqual(LOGO_PNG);
     }
