@@ -2,17 +2,28 @@
 
 import { useId } from "react";
 import { ArrowUpDown, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { plural } from "@/components/format";
 import { countGuests, partyCount } from "@/domain/guests";
+import { useMediaQuery } from "@/features/timeline/use-media-query";
+import { cn } from "@/lib/utils";
 import { type OrderedPerson } from "@/features/rsvp/NameOrder";
 import { groupAccessibleName, type Recipient } from "@/features/rsvp/view";
 import type { GroupView, GuestView } from "./data";
 import { GroupHeader } from "./GroupHeader";
-import { GuestRow, rowColumns, rowGap } from "./GuestRow";
+import { GuestRow, ROW_BOX, rowColumns } from "./GuestRow";
 import { InvitationRows } from "./InvitationRows";
 import { useInviteRow } from "./InviteRowParts";
 import { NO_RSVP, type GroupRsvp, type GuestRsvp } from "./rsvp-model";
 import { ShowMore } from "./ShowMore";
-import { categorySummary, PAGE_SIZE, type PartnerNames, type Section } from "./view";
+import {
+  categorySummary,
+  groupAnswer,
+  groupTableText,
+  initials,
+  PAGE_SIZE,
+  type PartnerNames,
+  type Section,
+} from "./view";
 
 export interface ListState {
   /** Rows shown per list key (default one page). */
@@ -48,25 +59,31 @@ export interface ListHandlers {
   onAddToGroup: (group: GroupView) => void;
   onRename: (group: GroupView) => void;
   onDeleteGroup: (group: GroupView) => void;
+  /** The person shown in the right column. */
+  currentId?: string | null;
 }
 
 const keyOf = (id: string | null) => id ?? "none";
 
-/** Column titles from 768 px: decoration (`aria-hidden`), shown ONCE per list, not per group. */
+/** Column titles of a wide list: decoration (`aria-hidden`), shown ONCE per list, not per group. */
 function ColumnHeader({ handlers, withGroup }: { handlers: ListHandlers; withGroup: boolean }) {
   const withTable = handlers.tableLabels !== null;
-  // Rows keep the room of "Invia" on the right so the columns line up (DES-50).
-  const reserve = handlers.rsvp?.canWrite && !handlers.selecting;
   return (
     <div
       aria-hidden
-      className={`text-muted-foreground border-border hidden border-b py-1.5 text-sm font-semibold md:grid ${rowGap(Boolean(handlers.rsvp))} ${reserve ? "pr-[6.5rem] md:pr-[5.5rem]" : "pr-3"} ${handlers.selecting ? "md:pl-12" : "md:pl-3"} ${rowColumns(withGroup, withTable, Boolean(handlers.rsvp))}`}
+      data-testid="column-header"
+      className={cn(
+        "text-muted-foreground border-border hidden border-y py-2 text-sm font-semibold @min-[400px]:grid",
+        ROW_BOX,
+        rowColumns(withGroup, withTable, Boolean(handlers.rsvp)),
+      )}
     >
-      <span>Nome</span>
-      <span>Tipo</span>
-      <span>Lato</span>
-      {withGroup ? <span>Gruppo</span> : null}
-      {withTable ? <span>Tavolo</span> : null}
+      <i />
+      <span className="col-start-2">Nome</span>
+      <span className="hidden @min-[640px]:block">Tipo</span>
+      <span className="hidden @min-[640px]:block">Lato</span>
+      {withGroup ? <span className="hidden @min-[640px]:block">Gruppo</span> : null}
+      {withTable ? <span className="hidden @min-[480px]:block">Tavolo</span> : null}
       {handlers.rsvp ? <span>Presenza</span> : null}
     </div>
   );
@@ -109,17 +126,18 @@ function Rows({
               selecting={handlers.selecting}
               selected={handlers.selected.has(guest.id)}
               onSelect={handlers.onSelect}
+              current={handlers.currentId === guest.id}
               onOpen={handlers.onOpen}
               {...(entry ? { rsvp: entry } : {})}
-              {...(rsvp?.canWrite ? { reserveSend: true } : {})}
-              {...(rsvp?.canWrite && entry?.link ? { onSend: rsvp.onSend } : {})}
             />
           );
         })}
       </ul>
-      <div className="p-2">
-        <ShowMore remaining={guests.length - count} onClick={() => handlers.onShowMore(id)} />
-      </div>
+      {guests.length > count ? (
+        <div className="p-2">
+          <ShowMore remaining={guests.length - count} onClick={() => handlers.onShowMore(id)} />
+        </div>
+      ) : null}
     </>
   );
 }
@@ -139,7 +157,7 @@ export function FlatList({
   handlers: ListHandlers;
 }) {
   return (
-    <div className="border-border bg-card rounded-lg border" data-testid="guest-list-flat">
+    <div className={`${PHONE_CARD} md:overflow-visible`} data-testid="guest-list-flat">
       <ColumnHeader handlers={handlers} withGroup />
       <Rows
         id="flat"
@@ -153,15 +171,18 @@ export function FlatList({
   );
 }
 
+/** A list is a card of its own on a phone; from 768 px the pane around it is the card. */
+const PHONE_CARD = "max-md:bg-card max-md:shadow-card max-md:overflow-hidden max-md:rounded-[24px]";
+
 function SectionBlock({
   section,
-  open,
+  collapsed,
   state,
   partners,
   handlers,
 }: {
   section: Section;
-  open: boolean;
+  collapsed: boolean;
   state: ListState;
   partners: PartnerNames;
   handlers: ListHandlers;
@@ -170,7 +191,14 @@ function SectionBlock({
   const group = section.group;
   const rsvp = group ? handlers.rsvp?.groups.get(group.id) : undefined;
   const invite = useInviteRow(rsvp?.recipient);
-  const summary = [categorySummary(countGuests(section.members)), rsvp?.summary]
+  const wide = useMediaQuery("(min-width: 768px)");
+  // Never touched: closed above 100 people; else open from 768 px and, for a group, closed on a phone
+  // (the CSS does it, so the page does not jump).
+  const chosen = state.open[key];
+  const open = chosen ?? (!collapsed && (wide || group === null));
+  const mounted = chosen ?? !collapsed;
+  const summary = plural(section.members.length, "persona", "persone");
+  const spoken = [categorySummary(countGuests(section.members)), rsvp?.summary]
     .filter(Boolean)
     .join(" · ");
   const party = partyCount(section.members);
@@ -183,6 +211,10 @@ function SectionBlock({
       orderedPeople.set(g.id, { id: g.id, label: g.firstName });
     }
   }
+  const view = handlers.rsvp;
+  const answer = view
+    ? groupAnswer(section.members.map((m) => view.guests.get(m.id)?.presence ?? "pending"))
+    : null;
   const actions = group
     ? [
         {
@@ -225,7 +257,10 @@ function SectionBlock({
       ]
     : [];
   return (
-    <section className="border-border bg-card rounded-lg border" data-testid="guest-group">
+    <section
+      className={cn("border-border", !group && "max-md:mt-3 max-md:first:mt-0")}
+      data-testid="guest-group"
+    >
       <GroupHeader
         name={section.name}
         summary={summary}
@@ -234,46 +269,64 @@ function SectionBlock({
         onToggle={() => handlers.onToggle(key, !open)}
         controlsId={`list-${key}`}
         actions={actions}
+        loose={group === null}
+        avatars={group ? section.members.slice(0, 2).map((m) => initials(m).charAt(0)) : []}
+        table={group ? groupTableText(section.members, handlers.tableLabels) : null}
+        invitations={invitations.length}
+        answer={answer}
         {...(rsvp?.line
           ? {
               rsvp: {
-                accessibleName: groupAccessibleName(section.name, summary, rsvp.state, party),
+                accessibleName: groupAccessibleName(section.name, spoken, rsvp.state, party),
                 line: rsvp.line,
                 invite,
+                recipient: rsvp.recipient,
                 dead: rsvp.state?.kind === "resend",
                 onSend: sendable && handlers.rsvp ? () => handlers.rsvp?.onSend(sendable) : null,
               },
             }
           : {})}
       />
-      {open ? (
-        section.members.length === 0 ? (
-          <p id={`list-${key}`} className="text-muted-foreground p-3">
-            Nessuno qui: aggiungi persone.
-          </p>
-        ) : (
-          <>
-            {invitations.length > 0 && handlers.rsvp ? (
-              <InvitationRows
-                invitations={invitations}
-                people={orderedPeople}
-                canWrite={handlers.rsvp.canWrite}
-                onSend={handlers.rsvp.onSend}
-                {...(handlers.rsvp.canWrite && group
-                  ? { onSplit: () => handlers.rsvp?.onSplit(group) }
-                  : {})}
+      {mounted ? (
+        <div
+          className={cn(
+            chosen === undefined && group && "hidden md:block",
+            !group && PHONE_CARD,
+            "border-border max-md:border-t",
+            !group && "max-md:border-t-0",
+          )}
+        >
+          {section.members.length === 0 ? (
+            <p id={`list-${key}`} className="text-muted-foreground px-5 py-3">
+              Nessuno qui: aggiungi persone.
+            </p>
+          ) : (
+            <>
+              {invitations.length > 0 && handlers.rsvp ? (
+                <>
+                  <h3 className="px-3 pt-3 text-sm font-semibold">Inviti di questo gruppo</h3>
+                  <InvitationRows
+                    invitations={invitations}
+                    people={orderedPeople}
+                    canWrite={handlers.rsvp.canWrite}
+                    onSend={handlers.rsvp.onSend}
+                    {...(handlers.rsvp.canWrite && group
+                      ? { onSplit: () => handlers.rsvp?.onSplit(group) }
+                      : {})}
+                  />
+                </>
+              ) : null}
+              <Rows
+                id={key}
+                guests={section.members}
+                state={state}
+                partners={partners}
+                groupNames={null}
+                handlers={handlers}
               />
-            ) : null}
-            <Rows
-              id={key}
-              guests={section.members}
-              state={state}
-              partners={partners}
-              groupNames={null}
-              handlers={handlers}
-            />
-          </>
-        )
+            </>
+          )}
+        </div>
       ) : null}
     </section>
   );
@@ -294,24 +347,26 @@ export function GroupedList({
   handlers: ListHandlers;
 }) {
   const listId = useId();
+  const block = (section: Section) => (
+    <SectionBlock
+      key={keyOf(section.id)}
+      section={section}
+      collapsed={collapsed}
+      state={state}
+      partners={partners}
+      handlers={handlers}
+    />
+  );
+  const groups = sections.filter((s) => s.group);
   return (
-    <div className="flex flex-col gap-4" data-testid="guest-list" id={listId}>
-      <div className="hidden px-px md:block">
-        <ColumnHeader handlers={handlers} withGroup={false} />
-      </div>
-      {sections.map((section) => {
-        const key = keyOf(section.id);
-        return (
-          <SectionBlock
-            key={key}
-            section={section}
-            open={state.open[key] ?? !collapsed}
-            state={state}
-            partners={partners}
-            handlers={handlers}
-          />
-        );
-      })}
+    <div className="flex flex-col" data-testid="guest-list" id={listId}>
+      <ColumnHeader handlers={handlers} withGroup={false} />
+      {groups.length > 0 ? (
+        <div className={`divide-border flex flex-col divide-y ${PHONE_CARD}`}>
+          {groups.map(block)}
+        </div>
+      ) : null}
+      {sections.filter((s) => !s.group).map(block)}
     </div>
   );
 }

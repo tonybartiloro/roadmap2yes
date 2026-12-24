@@ -52,18 +52,26 @@ import {
   sameResponse,
 } from "@/features/rsvp/ResponseFields";
 import {
-  formatSharedDay as formatDay,
   restoreItemsOf,
   type Presence,
   type ResponseRow,
   type RsvpResponse,
 } from "@/features/rsvp/view";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { GuestInvite } from "./GuestInvite";
+import type { InviteChoice } from "./InviteRowParts";
 import { PARTY_HINT, PartyField } from "./PartyField";
 import { ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { useGuestActions } from "./use-guest-actions";
 import { useSetResponse } from "./use-set-response";
-import { fullName, liveGroupId, partyUndoEntry, type PartnerNames } from "./view";
+import {
+  fullName,
+  lastAnswer,
+  liveGroupId,
+  partyUndoEntry,
+  SPOUSE_PRESENCE,
+  type PartnerNames,
+} from "./view";
 import type { BulkPrevious } from "./data";
 
 /** "Presenza" of the person sheet (design §1.2, §3): read only unless `canWrite` and `writesReady`. */
@@ -71,8 +79,8 @@ export interface GuestSheetRsvp {
   presence: Presence;
   /** With `source` ("guest" | "couple") and `updatedAt` (opaque token, handed back as it is). */
   response: RsvpResponse | null;
-  /** "Invito: risponde con il gruppo Famiglia Rossi" and what "Apri link" opens. */
-  invite: { text: string; onOpen: () => void } | null;
+  /** "Invito: risponde con il gruppo Famiglia Rossi" and what can be done with it. */
+  invite: { text: string; choices: InviteChoice[] } | null;
   /** "Invito per email: inviata il 14 giugno"; `onOpen` leads to its sheet, null when none can leave. */
   email?: { text: string; onOpen: (() => void) | null } | null;
   /** The person has `guests/write`. */
@@ -84,38 +92,8 @@ export interface GuestSheetRsvp {
 const PARTIAL = (name: string) =>
   `I dati di ${name} sono salvati, la presenza no. Riprova a salvare.`;
 
-function lastAnswer(response: RsvpResponse): string {
-  const who = response.source === "couple" ? "da voi" : "dall'invitato";
-  return `Ultima risposta: ${formatDay(response.answeredAt)}, ${who}`;
-}
-
 const hasStoredPreferences = (row: ResponseRow): boolean =>
   row.status === "yes" && (row.diet.length > 0 || (row.diet_note ?? "").trim() !== "");
-
-function InviteRow({ rsvp: { invite, email } }: { rsvp: GuestSheetRsvp }) {
-  return (
-    <>
-      {invite ? (
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="text-base">{invite.text}</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={invite.onOpen}>
-            Apri link
-          </Button>
-        </div>
-      ) : null}
-      {email ? (
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="text-base [overflow-wrap:anywhere]">{email.text}</p>
-          {email.onOpen ? (
-            <Button type="button" variant="outline" className="min-h-11" onClick={email.onOpen}>
-              Apri l&apos;email
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </>
-  );
-}
 
 const PRESENCE_VIEW = {
   yes: { Icon: Check, text: "Sì" },
@@ -145,7 +123,7 @@ function PresenceSection({ rsvp, spouse }: { rsvp: GuestSheetRsvp; spouse: boole
       {spouse ? <p className="text-muted-foreground text-sm">{SPOUSE_PRESENCE}</p> : null}
       {prefs.length > 0 ? <p className="text-base">Preferenze: {prefs.join(", ")}</p> : null}
       {response ? <p className="text-muted-foreground text-sm">{lastAnswer(response)}</p> : null}
-      <InviteRow rsvp={rsvp} />
+      <GuestInvite rsvp={rsvp} />
     </section>
   );
 }
@@ -174,7 +152,6 @@ const SPOUSE_TYPE = "Gli sposi sono sempre adulti.";
 const SPOUSE_GROUP = "Gli sposi non fanno parte di un gruppo.";
 const SPOUSE_TABLE = "Gli sposi siedono sempre al loro tavolo.";
 const SPOUSE_WITNESS = "Gli sposi non sono testimoni.";
-const SPOUSE_PRESENCE = "La presenza degli sposi è sempre Sì.";
 const SPOUSE_DELETE = "Gli sposi non si possono eliminare.";
 
 const orNull = (text: string): string | null => (text.trim() === "" ? null : text.trim());
@@ -855,7 +832,7 @@ export function GuestSheet({
                 {saved ? (
                   <p className="text-muted-foreground text-sm">{lastAnswer(saved)}</p>
                 ) : null}
-                <InviteRow rsvp={rsvp} />
+                <GuestInvite rsvp={rsvp} />
               </fieldset>
             ) : guest && rsvp ? (
               <PresenceSection rsvp={rsvp} spouse={spouse} />

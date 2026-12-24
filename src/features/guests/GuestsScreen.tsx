@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { CalendarClock, CheckSquare, History, Link2, Send } from "lucide-react";
+import { CalendarClock, CheckSquare, History, Search, Link2, Send } from "lucide-react";
 import { AddButton } from "@/components/AddButton";
 import { plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
-import { isWideNow } from "@/components/SideColumn";
+import { isWideNow, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -29,6 +30,9 @@ import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { linkStateText, type Recipient, type RsvpSnapshot } from "@/features/rsvp/view";
 import type { GroupView, GuestView, GuestsSnapshot, TableView } from "./data";
 import type { MenuAction } from "./GroupHeader";
+import { inviteChoices } from "./InviteRowParts";
+import { sendChoices } from "@/features/invites/couple/SendMenu";
+import type { TabQueue } from "@/features/invites/couple/InvitesTab";
 import type { ListHandlers, ListState, RsvpListView } from "./GuestList";
 import type { GuestSheetRsvp } from "./GuestSheet";
 import { GuestsSheets } from "./GuestsSheets";
@@ -136,6 +140,8 @@ export function GuestsScreen({
   // the row chosen for the right column
   const [personId, setPersonId] = useState<string | null>(null);
   const [tableId, setTableId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const wide = useWide();
 
   const model = useGuestsModel({
     snapshot,
@@ -212,10 +218,10 @@ export function GuestsScreen({
       return next;
     });
   }, []);
-  const onOpen = useCallback(
-    (guest: GuestView) => setSheet({ kind: "guest", guest, groupId: null }),
-    [],
-  );
+  const onOpen = useCallback((guest: GuestView) => {
+    if (isWideNow()) setPersonId(guest.id);
+    else setSheet({ kind: "guest", guest, groupId: null });
+  }, []);
 
   const onSend = useCallback((recipient: Recipient) => setSheet({ kind: "link", recipient }), []);
   const canSendInvites = rsvp?.canWrite === true;
@@ -372,7 +378,14 @@ export function GuestsScreen({
     if (!guest || !rsvp || !entry) return undefined;
     const group = guest.groupId ? rsvpModel?.groups.get(guest.groupId) : undefined;
     const groupName = groups.find((g) => g.id === guest.groupId)?.name;
-    const open = (r: Recipient) => () => setSheet({ kind: "link", recipient: r });
+    const choices = (recipient: Recipient, dead: boolean) =>
+      inviteChoices({
+        recipient,
+        row: marks?.get(recipientKey(recipient)) ?? null,
+        list: inviteList,
+        dead,
+        onLink: canSendInvites ? onSend : null,
+      });
     let invite: GuestSheetRsvp["invite"] = null;
     if (entry.link) {
       const mark = marks?.get(recipientKey(entry.link.recipient))?.mark;
@@ -381,12 +394,12 @@ export function GuestsScreen({
           entry.link.state.kind === "resend"
             ? "Invito: il link personale non funziona più"
             : `Invito: link personale, ${(mark ? markText(mark) : linkStateText(entry.link.state)).toLowerCase()}`,
-        onOpen: open(entry.link.recipient),
+        choices: choices(entry.link.recipient, entry.link.state.kind === "resend"),
       };
     } else if (group?.recipient && groupName) {
       invite = {
         text: `Invito: risponde con il gruppo ${groupName}`,
-        onOpen: open(group.recipient),
+        choices: choices(group.recipient, group.state?.kind === "resend"),
       };
     } else {
       // "Scegli tu": the invitation the person is in (the group's name is never in an invitation)
@@ -396,7 +409,7 @@ export function GuestsScreen({
       if (own)
         invite = {
           text: `Invito: risponde con ${own.recipient.name}`,
-          onOpen: open(own.recipient),
+          choices: choices(own.recipient, own.state.kind === "resend"),
         };
     }
     const mail = emails.ofGuest(guest);
@@ -416,10 +429,37 @@ export function GuestsScreen({
     };
   }
 
-  const chosenPerson = live.find((g) => g.id === personId) ?? null;
   function deleteGuest(guest: GuestView) {
     setSheet(null);
     void actions.remove({ kind: "guest", id: guest.id, version: guest.version }, fullName(guest));
+  }
+
+  // the same choices and the same queue as the Inviti tab
+  const queue: TabQueue =
+    !rsvp?.canWrite || !createAll
+      ? null
+      : queueExpired
+        ? "expired"
+        : {
+            onOpen: () => {
+              changeTab("people");
+              setSheet({ kind: "queue" });
+            },
+          };
+  const invited = new Set(rsvpModel?.recipients.flatMap((r) => r.memberIds) ?? []);
+  const send = invites
+    ? sendChoices({
+        canWrite,
+        counts: inviteTotals,
+        email: emails.tab,
+        queue,
+        withAddress: live.filter((g) => invited.has(g.id) && g.email?.trim()).length,
+      })
+    : [];
+
+  function openSearch() {
+    flushSync(() => setSearchOpen(true));
+    document.getElementById("guest-search")?.focus();
   }
 
   function changeTab(next: string) {
@@ -500,8 +540,74 @@ export function GuestsScreen({
     });
   }
 
+  const selectionBar = selecting ? (
+    <SelectionBar
+      vertical={wide}
+      {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
+      tables={liveTables}
+      onAssignTable={(tableId) =>
+        run(async () => {
+          const name = tables.find((t) => t.id === tableId)?.name ?? "il tavolo";
+          const ok = await actions.bulk(
+            "assign_table",
+            selectedIds,
+            (n) => `${plural(n, "persona", "persone")} al tavolo «${name}».`,
+            tableId,
+          );
+          if (ok) stopSelecting();
+          return ok;
+        })
+      }
+      selectedCount={selectedIds.length}
+      skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
+      skippedParty={partyCount(selectedGuests)}
+      {...(canWrite && partyReady
+        ? {
+            partyPlan: (value: boolean) => planPartyChange(selectedGuests, value, tables),
+            onSetParty: (value: boolean) =>
+              run(async () => {
+                const ok = await actions.setParty(selectedIds, value);
+                if (ok) stopSelecting();
+                return ok;
+              }),
+          }
+        : {})}
+      onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
+      filteredCount={filtered.length}
+      filtering={filtering}
+      groups={groups}
+      busy={busy}
+      onSelectAll={() => setSelected(new Set(filtered.map((g) => g.id)))}
+      onClear={() => setSelected(new Set())}
+      onDone={stopSelecting}
+      onAssignGroup={(groupId) =>
+        run(async () => {
+          const name = groups.find((g) => g.id === groupId)?.name ?? "il gruppo";
+          const ok = await actions.bulk(
+            "assign_group",
+            selectedIds,
+            (n) => `${plural(n, "persona", "persone")} in «${name}».`,
+            groupId,
+          );
+          if (ok) stopSelecting();
+          return ok;
+        })
+      }
+      onDelete={() =>
+        void run(async () => {
+          const ok = await actions.bulk(
+            "delete",
+            selectedIds,
+            (n) => `${plural(n, "persona eliminata", "persone eliminate")}.`,
+          );
+          if (ok) stopSelecting();
+        })
+      }
+    />
+  ) : null;
+
   return (
-    <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen">
+    <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen" data-wide="">
       {/* from 1024 px title and sections share one row: the header and the tabs give their children to this box */}
       <div className="flex flex-col gap-4 lg:not-print:flex-row lg:not-print:flex-wrap lg:not-print:items-center [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
         <PageHeader
@@ -515,7 +621,23 @@ export function GuestsScreen({
           }
           action={
             shownTab === "people" && !selecting ? (
-              <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
+              <>
+                {isEmptyList(live) ? null : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="rounded-full md:hidden"
+                    aria-label="Cerca"
+                    onClick={openSearch}
+                  >
+                    <Search aria-hidden />
+                  </Button>
+                )}
+                {canWrite ? (
+                  <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
+                ) : null}
+              </>
             ) : null
           }
           className="mb-0 md:mb-0 lg:not-print:contents print:hidden"
@@ -551,11 +673,15 @@ export function GuestsScreen({
                 handlers={handlers}
                 personId={personId}
                 onPerson={setPersonId}
-                person={guestSheetRsvp(chosenPerson) ?? null}
+                personRsvp={guestSheetRsvp}
+                searchOpen={searchOpen}
+                onCloseSearch={() => {
+                  setSearchOpen(false);
+                  setFilters({ ...filters, query: "" });
+                }}
                 menu={menu}
-                send={[]}
-                // the selection bar stays at the bottom of the screen, below
-                selection={null}
+                send={send}
+                selection={selectionBar}
                 openSheet={setSheet}
                 askDelete={deleteGuest}
                 emptyExtra={emptyExtra}
@@ -603,18 +729,7 @@ export function GuestsScreen({
                   <InvitesTab
                     data={invites.state}
                     draft={invitesDraft}
-                    queue={
-                      !rsvp?.canWrite || !createAll
-                        ? null
-                        : queueExpired
-                          ? "expired"
-                          : {
-                              onOpen: () => {
-                                changeTab("people");
-                                setSheet({ kind: "queue" });
-                              },
-                            }
-                    }
+                    queue={queue}
                     partnerA={invites.partnerA}
                     partnerB={invites.partnerB}
                     recipients={rsvpModel?.recipients ?? []}
@@ -645,71 +760,6 @@ export function GuestsScreen({
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "deleted" })}>
           Eliminati di recente ({deletedCount})
         </Button>
-      ) : null}
-
-      {shownTab !== "people" ? null : selecting ? (
-        <SelectionBar
-          {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
-          tables={liveTables}
-          onAssignTable={(tableId) =>
-            run(async () => {
-              const name = tables.find((t) => t.id === tableId)?.name ?? "il tavolo";
-              const ok = await actions.bulk(
-                "assign_table",
-                selectedIds,
-                (n) => `${plural(n, "persona", "persone")} al tavolo «${name}».`,
-                tableId,
-              );
-              if (ok) stopSelecting();
-              return ok;
-            })
-          }
-          selectedCount={selectedIds.length}
-          skippedSpouses={selectedIds.filter((id) => spouseIds.has(id)).length}
-          skippedParty={partyCount(selectedGuests)}
-          {...(canWrite && partyReady
-            ? {
-                partyPlan: (value: boolean) => planPartyChange(selectedGuests, value, tables),
-                onSetParty: (value: boolean) =>
-                  run(async () => {
-                    const ok = await actions.setParty(selectedIds, value);
-                    if (ok) stopSelecting();
-                    return ok;
-                  }),
-              }
-            : {})}
-          onlySpouses={selectedIds.length > 0 && selectedIds.every((id) => spouseIds.has(id))}
-          filteredCount={filtered.length}
-          filtering={filtering}
-          groups={groups}
-          busy={busy}
-          onSelectAll={() => setSelected(new Set(filtered.map((g) => g.id)))}
-          onClear={() => setSelected(new Set())}
-          onDone={stopSelecting}
-          onAssignGroup={(groupId) =>
-            run(async () => {
-              const name = groups.find((g) => g.id === groupId)?.name ?? "il gruppo";
-              const ok = await actions.bulk(
-                "assign_group",
-                selectedIds,
-                (n) => `${plural(n, "persona", "persone")} in «${name}».`,
-                groupId,
-              );
-              if (ok) stopSelecting();
-              return ok;
-            })
-          }
-          onDelete={() =>
-            void run(async () => {
-              const ok = await actions.bulk(
-                "delete",
-                selectedIds,
-                (n) => `${plural(n, "persona eliminata", "persone eliminate")}.`,
-              );
-              if (ok) stopSelecting();
-            })
-          }
-        />
       ) : null}
 
       <GuestsSheets

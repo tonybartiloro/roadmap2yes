@@ -12,7 +12,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   usePathname: () => "/invitati",
 }));
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }), Toaster: () => null }));
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+  Toaster: () => null,
+}));
 vi.mock("./actions", () => ({}));
 vi.mock("./seats-actions", () => ({}));
 vi.mock("@/features/rsvp/actions", () => ({}));
@@ -20,10 +23,22 @@ vi.mock("@/features/invites/actions", () => ({}));
 vi.mock("@/features/invites/fonts", () => ({ inviteFonts: {}, inviteFontClassName: "" }));
 vi.mock("@/features/invites/public/player", () => ({
   motionChoice: () => "reduced",
-  createInvitePlayer: () => ({ show() {}, play() {}, dispose() {}, freeze() {}, stats: () => null }),
+  createInvitePlayer: () => ({
+    show() {},
+    play() {},
+    dispose() {},
+    freeze() {},
+    stats: () => null,
+  }),
 }));
 // the sheets have their own tests: here only what the screen hands to them
-type SheetProps = { linkId?: string; firstNames: string[]; onSplitGroup?: () => void; archive?: React.ReactNode; email?: React.ReactNode };
+type SheetProps = {
+  linkId?: string;
+  firstNames: string[];
+  onSplitGroup?: () => void;
+  archive?: React.ReactNode;
+  email?: React.ReactNode;
+};
 vi.mock("@/features/invites/couple/EmailStatus", () => ({
   EmailSheet: (p: { firstNames: string[]; jobs: { state: string }[] }) => (
     <p>{`email di ${p.firstNames.join()}: ${p.jobs.map((j) => (j.state === "chat" ? "sent-in-chat" : j.state)).join()}`}</p>
@@ -44,7 +59,11 @@ vi.mock("@/features/invites/couple/SendInviteSheet", () => ({
 }));
 vi.mock("@/features/invites/couple/SentInvites", () => ({
   SentInvites: (p: object) => <pre data-testid="archive">{JSON.stringify(p)}</pre>,
-  SentInvitesSheet: (p: object) => <pre role="dialog" aria-label="Inviti mandati">{JSON.stringify(p)}</pre>,
+  SentInvitesSheet: (p: object) => (
+    <pre role="dialog" aria-label="Inviti mandati">
+      {JSON.stringify(p)}
+    </pre>
+  ),
 }));
 vi.mock("@/features/rsvp/LinkSheet", () => ({
   LinkSheet: (p: SheetProps) => (
@@ -55,10 +74,19 @@ vi.mock("@/features/rsvp/LinkSheet", () => ({
   ),
 }));
 vi.mock("@/features/rsvp/SplitGroupSheet", () => ({
-  SplitGroupSheet: (p: { groupId: string }) => <div role="dialog" aria-label={`Divisione di ${p.groupId}`} />,
+  SplitGroupSheet: (p: { groupId: string }) => (
+    <div role="dialog" aria-label={`Divisione di ${p.groupId}`} />
+  ),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 afterEach(cleanup);
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -89,7 +117,12 @@ const link = (linkId: string, over: Partial<RsvpLink>): RsvpLink => ({
   createdAt: SENT,
   ...over,
 });
-const copyOf = (copyId: string, linkId: string, people: [string, string][], date: string): SentCopy => ({
+const copyOf = (
+  copyId: string,
+  linkId: string,
+  people: [string, string][],
+  date: string,
+): SentCopy => ({
   id: copyId,
   linkId,
   channel: "video",
@@ -102,7 +135,12 @@ const copyOf = (copyId: string, linkId: string, people: [string, string][], date
   date,
   time: null,
   place: null,
-  people: people.map(([guestId, firstName]) => ({ part: "wedding", guestId, firstName, address: null })),
+  people: people.map(([guestId, firstName]) => ({
+    part: "wedding",
+    guestId,
+    firstName,
+    address: null,
+  })),
 });
 
 /** Famiglia Prova (Anna, Luca): sent with another date. Sofia: sent, nothing changed. Marta: her link is dead. */
@@ -110,7 +148,12 @@ function screenProps(over: { canWrite?: boolean; sent?: boolean; splits?: boolea
   const { canWrite = true, sent = true, splits = true } = over;
   return {
     snapshot: {
-      guests: [person(ANNA, "Anna", "g1"), person(LUCA, "Luca", "g1"), person(SOFIA, "Sofia"), person(MARTA, "Marta")],
+      guests: [
+        person(ANNA, "Anna", "g1"),
+        person(LUCA, "Luca", "g1"),
+        person(SOFIA, "Sofia"),
+        person(MARTA, "Marta"),
+      ],
       groups: [{ id: "g1", name: "Famiglia Prova", deletedAt: null, version: 1 }],
       tables: [],
     } as never,
@@ -144,7 +187,15 @@ function screenProps(over: { canWrite?: boolean; sent?: boolean; splits?: boolea
             sent: {
               latest: {
                 copies: [
-                  copyOf("c1", "l1", [[ANNA, "Anna"], [LUCA, "Luca"]], "2027-06-12"),
+                  copyOf(
+                    "c1",
+                    "l1",
+                    [
+                      [ANNA, "Anna"],
+                      [LUCA, "Luca"],
+                    ],
+                    "2027-06-12",
+                  ),
                   copyOf("c2", "l2", [[SOFIA, "Sofia"]], "2027-06-19"),
                   copyOf("c3", "gone", [[MARTA, "Marta"]], "2027-06-12"),
                 ],
@@ -158,25 +209,49 @@ function screenProps(over: { canWrite?: boolean; sent?: boolean; splits?: boolea
   };
 }
 const button = (name: string | RegExp) => screen.queryByRole("button", { name });
-const rowOf = (name: string) => screen.getAllByTestId("guest-row").find((r) => r.textContent?.includes(name))!;
+const rowOf = (name: string) =>
+  screen.getAllByTestId("guest-row").find((r) => r.textContent?.includes(name))!;
+/** The sheet of one person, where "Il suo invito" is (design §7). */
+const openPerson = (name: string) =>
+  userEvent.click(within(rowOf(name)).getAllByRole("button")[0]!);
+/** "Azioni" of the group: everything after its first button. */
+const groupActions = () => userEvent.click(button("Azioni del gruppo Famiglia Prova")!);
+const openGroupLink = async () => {
+  await groupActions();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Invia il link di Famiglia Prova" }),
+  );
+};
 
 describe("one mark per recipient in the list (AC12, AC16)", () => {
-  it("Da rimandare with its reason, Condiviso, and Il link non funziona più", () => {
+  it("Da rimandare with its reason, Condiviso, and Il link non funziona più", async () => {
     render(<GuestsScreen {...screenProps()} />);
     const family = screen.getAllByTestId("guest-group")[0]!;
-    expect(within(family).getByText("Da rimandare")).toBeTruthy();
+    // the line of the invitation, and the line a closed group shows on a phone
+    expect(within(family).getAllByText("Da rimandare").length).toBeGreaterThan(0);
     expect(within(family).getByText("Aveva la data 12 giugno 2027")).toBeTruthy();
     expect(within(family).queryByText(/Condiviso/)).toBeNull();
     expect(button(/^Famiglia Prova, .*, da rimandare$/)).toBeTruthy();
-    expect(rowOf("Sofia").textContent).toContain("Condiviso il 20 dicembre");
+    // a good invitation has nothing to do: the row says nothing, the sheet of the person does
+    expect(rowOf("Sofia").textContent).not.toContain("Condiviso");
     expect(rowOf("Marta").textContent).toContain("Il link non funziona più");
-    expect(screen.getAllByText("Da rimandare")).toHaveLength(1);
+    expect(
+      screen.getAllByTestId("guest-group").filter((g) => g.textContent?.includes("Da rimandare")),
+    ).toHaveLength(1);
+    await openPerson("Sofia");
+    expect(screen.getByText("Invito: link personale, condiviso il 20 dicembre")).toBeTruthy();
   });
 
-  it("a good link has Manda l'invito and Link; a dead one Nuovo link and what was sent", () => {
+  it("a good link has Manda l'invito and Link; a dead one Nuovo link and what was sent", async () => {
     render(<GuestsScreen {...screenProps()} />);
     expect(button("Manda l'invito a Famiglia Prova")).toBeTruthy();
-    expect(button("Invia il link di Famiglia Prova")?.textContent).toBe("Link");
+    await groupActions();
+    expect(
+      (await screen.findByRole("button", { name: "Invia il link di Famiglia Prova" })).textContent,
+    ).toBe("Link");
+    cleanup();
+    render(<GuestsScreen {...screenProps()} />);
+    await openPerson("Marta");
     expect(button("Nuovo link per Marta Prova")).toBeTruthy();
     expect(button("Manda l'invito a Marta Prova")).toBeNull();
     expect(button("Inviti mandati a Marta Prova")).toBeTruthy();
@@ -195,13 +270,25 @@ describe("Scegli tu: one mark per invitation of the group", () => {
   /** Anna: sent with another date. Luca: sent, nothing changed. Sofia: her link is dead. Marta: never sent. */
   function divided(canWrite = true) {
     const base = screenProps({ canWrite });
-    const people = [person(ANNA, "Anna", "g1"), person(LUCA, "Luca", "g1"), person(SOFIA, "Sofia", "g1"), person(MARTA, "Marta", "g1")];
-    const splitOf = (splitId: string, guestId: string) => ({ id: splitId, groupId: "g1", originGuestId: null, guestIds: [guestId] });
+    const people = [
+      person(ANNA, "Anna", "g1"),
+      person(LUCA, "Luca", "g1"),
+      person(SOFIA, "Sofia", "g1"),
+      person(MARTA, "Marta", "g1"),
+    ];
+    const splitOf = (splitId: string, guestId: string) => ({
+      id: splitId,
+      groupId: "g1",
+      originGuestId: null,
+      guestIds: [guestId],
+    });
     return {
       ...base,
       snapshot: {
         guests: people,
-        groups: [{ id: "g1", name: "Famiglia Prova", deletedAt: null, version: 1, rsvpMode: "custom" }],
+        groups: [
+          { id: "g1", name: "Famiglia Prova", deletedAt: null, version: 1, rsvpMode: "custom" },
+        ],
         tables: [],
       } as never,
       rsvp: {
@@ -214,7 +301,12 @@ describe("Scegli tu: one mark per invitation of the group", () => {
             link("l4", { splitId: "s4", sharedAt: null, inviteAt: null }),
           ],
           resendGuestIds: [SOFIA],
-          splits: [splitOf("s1", ANNA), splitOf("s2", LUCA), splitOf("s3", SOFIA), splitOf("s4", MARTA)],
+          splits: [
+            splitOf("s1", ANNA),
+            splitOf("s2", LUCA),
+            splitOf("s3", SOFIA),
+            splitOf("s4", MARTA),
+          ],
         },
       },
       invites: {
@@ -237,13 +329,19 @@ describe("Scegli tu: one mark per invitation of the group", () => {
   const rows = () =>
     screen.getAllByTestId("invitation-row").map((r) => [
       r.querySelector("p + p")!.textContent,
-      ...within(r).queryAllByRole("button").map((b) => b.getAttribute("aria-label")),
+      ...within(r)
+        .queryAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
     ]);
 
   it("each row has its own mark, reason and buttons; the title of the group has none", () => {
     render(<GuestsScreen {...divided()} />);
     expect(rows()).toEqual([
-      ["Da rimandareAveva la data 12 giugno 2027", "Manda l'invito a Anna Prova", "Invia il link di Anna Prova"],
+      [
+        "Da rimandareAveva la data 12 giugno 2027",
+        "Manda l'invito a Anna Prova",
+        "Invia il link di Anna Prova",
+      ],
       ["Condiviso il 20 dicembre", "Manda l'invito a Luca Prova", "Invia il link di Luca Prova"],
       ["Il link non funziona più", "Inviti mandati a Sofia Prova", "Nuovo link per Sofia Prova"],
       ["Da condividere", "Manda l'invito a Marta Prova", "Invia il link di Marta Prova"],
@@ -265,7 +363,7 @@ describe("Scegli tu: one mark per invitation of the group", () => {
 describe("the sheets", () => {
   it("the sheet of the link gets the archive too, for its own Manda l'invito", async () => {
     render(<GuestsScreen {...screenProps()} />);
-    await userEvent.click(button("Invia il link di Famiglia Prova")!);
+    await openGroupLink();
     expect(JSON.parse((await screen.findByTestId("archive")).textContent!)).toMatchObject({
       guestIds: [ANNA, LUCA],
       disclosure: true,
@@ -275,7 +373,9 @@ describe("the sheets", () => {
   it("Manda l'invito opens the sending sheet on the link, with the archive of its people", async () => {
     render(<GuestsScreen {...screenProps()} />);
     await userEvent.click(button("Manda l'invito a Famiglia Prova")!);
-    expect((await screen.findByRole("dialog", { name: "Manda l'invito" })).textContent).toContain("l1 per Anna,Luca");
+    expect((await screen.findByRole("dialog", { name: "Manda l'invito" })).textContent).toContain(
+      "l1 per Anna,Luca",
+    );
     expect(JSON.parse(screen.getByTestId("archive").textContent!)).toEqual({
       guestIds: [ANNA, LUCA],
       sentAt: SENT,
@@ -290,7 +390,14 @@ describe("the sheets", () => {
     const base = screenProps();
     const opened = {
       ...base,
-      rsvp: { ...base.rsvp, snapshot: { ...base.rsvp.snapshot, links: [link("l1", { groupId: "g1", sharedAt: null })], resendGuestIds: [] } },
+      rsvp: {
+        ...base.rsvp,
+        snapshot: {
+          ...base.rsvp.snapshot,
+          links: [link("l1", { groupId: "g1", sharedAt: null })],
+          resendGuestIds: [],
+        },
+      },
       invites: {
         ...base.invites,
         state: { ...base.invites.state, openLinkIds: [] },
@@ -298,11 +405,18 @@ describe("the sheets", () => {
       },
     };
     render(<GuestsScreen {...opened} />);
-    expect(within(screen.getAllByTestId("guest-group")[0]!).getByText("Da condividere")).toBeTruthy();
+    expect(
+      within(screen.getAllByTestId("guest-group")[0]!).getByText("Da condividere"),
+    ).toBeTruthy();
     await userEvent.click(button("Manda l'invito a Famiglia Prova")!);
-    expect(JSON.parse((await screen.findByTestId("archive")).textContent!)).toMatchObject({ sentAt: null, open: true });
+    expect(JSON.parse((await screen.findByTestId("archive")).textContent!)).toMatchObject({
+      sentAt: null,
+      open: true,
+    });
     await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
-    expect((await screen.findByTestId("invite-counts")).textContent).toBe("Mandati 0 · Da mandare 3");
+    expect((await screen.findByTestId("invite-counts")).textContent).toBe(
+      "Mandati 0 · Da mandare 3",
+    );
   });
 
   it("a refresh without the last sends (that one read failed) does not take away the sheet at work (REV3-10)", async () => {
@@ -314,16 +428,23 @@ describe("the sheets", () => {
   });
 
   it("Dividi il gruppo opens the division, from the sending sheet and from the sheet of the link", async () => {
-    render(<GuestsScreen {...screenProps()} />);
-    for (const name of ["Manda l'invito a Famiglia Prova", "Invia il link di Famiglia Prova"]) {
-      await userEvent.click(button(name)!);
+    for (const open of [
+      () => userEvent.click(button("Manda l'invito a Famiglia Prova")!),
+      openGroupLink,
+    ]) {
+      render(<GuestsScreen {...screenProps()} />);
+      await open();
       await userEvent.click(await screen.findByRole("button", { name: "Dividi" }));
-      expect(screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label"))).toEqual(["Divisione di g1"]);
+      expect(screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label"))).toEqual([
+        "Divisione di g1",
+      ]);
+      cleanup();
     }
   });
 
   it("nothing to divide for a person alone, or on an old database", async () => {
     const { unmount } = render(<GuestsScreen {...screenProps()} />);
+    await openPerson("Sofia");
     await userEvent.click(button("Manda l'invito a Sofia Prova")!);
     expect(await screen.findByText("niente da dividere")).toBeTruthy();
     unmount();
@@ -337,18 +458,27 @@ describe("the sheets", () => {
     expect(button(/^(Manda l'invito|Invia il link|Nuovo link)/)).toBeNull();
     await userEvent.click(button("Inviti mandati a Famiglia Prova")!);
     const sheet = await screen.findByRole("dialog", { name: "Inviti mandati" });
-    expect(JSON.parse(sheet.textContent!)).toMatchObject({ guestIds: [ANNA, LUCA], firstNames: ["Anna", "Luca"] });
+    expect(JSON.parse(sheet.textContent!)).toMatchObject({
+      guestIds: [ANNA, LUCA],
+      firstNames: ["Anna", "Luca"],
+    });
   });
 });
 
 describe("emails to guests", () => {
   /** Sofia has an address; Anna and Luca do not. */
-  const withEmail = (service: "on" | "off" | "unknown", over: { canWrite?: boolean; date?: string | null } = {}) => {
+  const withEmail = (
+    service: "on" | "off" | "unknown",
+    over: { canWrite?: boolean; date?: string | null } = {},
+  ) => {
     const base = screenProps({ canWrite: over.canWrite ?? true });
     const { guests, ...rest } = base.snapshot as unknown as { guests: GuestView[] };
     return {
       ...base,
-      snapshot: { ...rest, guests: guests.map((g) => (g.id === SOFIA ? { ...g, email: "sofia@example.test" } : g)) } as never,
+      snapshot: {
+        ...rest,
+        guests: guests.map((g) => (g.id === SOFIA ? { ...g, email: "sofia@example.test" } : g)),
+      } as never,
       invites: {
         ...base.invites,
         email: service,
@@ -359,10 +489,9 @@ describe("emails to guests", () => {
 
   it("on: Manda per email where there is an address, and its sheet; elsewhere the sheet says what is missing", async () => {
     render(<GuestsScreen {...withEmail("on")} />);
-    expect(screen.getAllByRole("button", { name: /^Manda per email/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Manda per email a Sofia Prova",
-    ]);
-    await userEvent.click(button("Manda per email a Sofia Prova")!);
+    await openPerson("Sofia");
+    expect(screen.getAllByRole("button", { name: /^Manda per email/ })).toHaveLength(1);
+    await userEvent.click(button("Manda per email")!);
     expect(await screen.findByText("email di Sofia: sent-in-chat")).toBeTruthy();
     cleanup();
     render(<GuestsScreen {...withEmail("on")} />);
@@ -373,9 +502,11 @@ describe("emails to guests", () => {
 
   it("the sheet of the person says what became of it, and leads to the email", async () => {
     render(<GuestsScreen {...withEmail("on")} />);
-    await userEvent.click(within(rowOf("Sofia")).getAllByRole("button")[0]!);
-    expect(await screen.findByText("Email con l'invito: ha già l'invito in chat, dal 20 dicembre")).toBeTruthy();
-    await userEvent.click(button("Apri l'email")!);
+    await openPerson("Sofia");
+    expect(
+      await screen.findByText("Email con l'invito: ha già l'invito in chat, dal 20 dicembre"),
+    ).toBeTruthy();
+    await userEvent.click(button("Manda per email")!);
     expect(await screen.findByText(/^email di Sofia/)).toBeTruthy();
   });
 
@@ -384,15 +515,21 @@ describe("emails to guests", () => {
     ["unknown", {}],
     ["on", { canWrite: false }],
     ["on", { date: null }],
-  ] as const)("%s %o: nothing that cannot work is offered, and the chat stays", (service, over) => {
-    render(<GuestsScreen {...withEmail(service, over)} />);
-    expect(button(/^Manda per email/)).toBeNull();
-    if (!("canWrite" in over)) expect(button("Manda l'invito a Sofia Prova")).toBeTruthy();
-  });
+  ] as const)(
+    "%s %o: nothing that cannot work is offered, and the chat stays",
+    async (service, over) => {
+      render(<GuestsScreen {...withEmail(service, over)} />);
+      await openPerson("Sofia");
+      expect(button(/^Manda per email/)).toBeNull();
+      if (!("canWrite" in over)) expect(button("Manda l'invito a Sofia Prova")).toBeTruthy();
+    },
+  );
 
   it("subject and text of the email are there for who can only read, and when the sends could not be read (REV4-7)", async () => {
     const readOnly = withEmail("on", { canWrite: false });
-    const unread = Object.fromEntries(Object.entries(withEmail("on").invites).filter(([key]) => key !== "sent"));
+    const unread = Object.fromEntries(
+      Object.entries(withEmail("on").invites).filter(([key]) => key !== "sent"),
+    );
     for (const props of [readOnly, { ...withEmail("on"), invites: unread as never }]) {
       render(<GuestsScreen {...props} />);
       await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
@@ -428,7 +565,11 @@ describe("In chat, uno alla volta", () => {
     render(<GuestsScreen {...screenProps()} />);
     await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
     await userEvent.click(await screen.findByRole("button", { name: "Manda in chat" }));
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Persone", hidden: true }).getAttribute("aria-selected")).toBe("true"));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("tab", { name: "Persone", hidden: true }).getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 });
@@ -437,7 +578,9 @@ describe("Da rimandare of the summary", () => {
   it("the count, and the way to those recipients, by group, with the focus on the filter", async () => {
     render(<GuestsScreen {...screenProps()} />);
     await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
-    expect((await screen.findByTestId("invite-counts")).textContent).toBe("Mandati 1 · Da mandare 1 · Da rimandare 1");
+    expect((await screen.findByTestId("invite-counts")).textContent).toBe(
+      "Mandati 1 · Da mandare 1 · Da rimandare 1",
+    );
     await userEvent.click(button("1 da rimandare, vedi chi sono")!);
     expect(screen.getByRole("tab", { name: "Persone" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getAllByTestId("guest-group")).toHaveLength(1);
@@ -445,7 +588,9 @@ describe("Da rimandare of the summary", () => {
     expect(button("Manda l'invito a Famiglia Prova")).toBeTruthy();
     expect(screen.getAllByTestId("guest-row").map((r) => r.textContent)).toHaveLength(2);
     await waitFor(() =>
-      expect(document.activeElement?.getAttribute("aria-label")).toBe("Rimuovi filtro Link: Da rimandare"),
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(
+        "Rimuovi filtro Link: Da rimandare",
+      ),
     );
   });
 });

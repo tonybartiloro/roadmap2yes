@@ -172,6 +172,12 @@ describe("filters", () => {
     it("filters by the link state", () => {
       expect(filterGuests(all, { ...NO_FILTERS, link: "none" }, withRsvp)).toEqual([c]);
       expect(filterGuests(all, { ...NO_FILTERS, link: "shared" }, withRsvp)).toEqual([a, b]);
+      const sending = {
+        ...withRsvp,
+        rsvp: { ...withRsvp.rsvp, toSend: (id: string) => id === a.id },
+      };
+      expect(filterGuests(all, { ...NO_FILTERS, link: "to_send" }, sending)).toEqual([a]);
+      expect(filterGuests(all, { ...NO_FILTERS, link: "to_send" }, withRsvp)).toEqual([]);
     });
 
     it("does nothing without rsvp data", () => {

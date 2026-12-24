@@ -10,72 +10,85 @@ const sideKeyText = (key: SideKey, partners: PartnerNames) =>
   key === "none" ? "Non indicato" : sideText(key, partners);
 
 /**
- * One-line summary (AC8): "42 persone · 30 adulti · 8 bambini · 4 neonati"; with filters
- * "12 di 42 persone · ..." for the people shown. "Per lato" always counts the whole list.
- * Infants are in the total and have their own number. `extra` is the slot for the T9 table notice.
+ * The big number of the summary (AC8): "42 persone", with filters "12 di 42 persone"; from 768 px
+ * "· 30 adulti · 8 bambini · 4 neonati" under it, for the people shown. Infants are in the total.
  */
-export function Summary({
+export function PeopleNumber({
   total,
   shown,
-  bySide,
-  partners,
-  extra,
   partyOnly = 0,
 }: {
-  /** Among the people shown, those "Solo al party": "42 persone, di cui 10 solo al party". */
-  partyOnly?: number;
   total: GuestCounts;
   /** The people the current filters show (equal to `total` without filters). */
   shown: GuestCounts;
+  /** Among the people shown, those "Solo al party": "42 persone, di cui 10 solo al party". */
+  partyOnly?: number;
+}) {
+  const text = peopleSummary(shown.total, total.total);
+  const cut = text.indexOf(" ");
+  return (
+    <p className="text-muted-foreground shrink-0 text-sm md:max-w-44">
+      <span aria-live="polite" data-testid="guests-count">
+        <span className="text-foreground font-heading block text-[52px] leading-[52px] font-semibold lining-nums">
+          {text.slice(0, cut)}
+        </span>
+        {text.slice(cut)}
+        {partyOnly > 0 ? (
+          <span className="max-md:sr-only">, di cui {partyOnly} solo al party</span>
+        ) : null}
+      </span>
+      <span className="max-md:sr-only"> · {breakdown(shown)}</span>
+    </p>
+  );
+}
+
+/** "Per lato: Jolanda 44 · Tito 37", opening the numbers of each side (always over the whole list). */
+export function SideSummary({
+  bySide,
+  partners,
+  open: controlled,
+  onOpenChange,
+}: {
   bySide: Record<SideKey, GuestCounts>;
   partners: PartnerNames;
-  extra?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
   const panelId = useId();
+  const Chevron = open ? ChevronDown : ChevronRight;
+  const known = bySide.A.total + bySide.B.total > 0;
   return (
-    <section aria-label="Riepilogo" className="flex flex-col gap-2" data-testid="guests-summary">
-      <p className="text-base font-semibold">
-        <span aria-live="polite" data-testid="guests-count">
-          {peopleSummary(shown.total, total.total)}
-          {partyOnly > 0 ? `, di cui ${partyOnly} solo al party` : ""}
-        </span>
-        <span className="text-muted-foreground font-normal"> · {breakdown(shown)}</span>
-      </p>
-      {extra}
-      <div>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((current) => !current)}
-          className="text-primary focus-visible:ring-ring -ml-2 flex min-h-11 items-center gap-1 rounded-md px-2 focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {open ? (
-            <ChevronDown aria-hidden className="size-5" />
-          ) : (
-            <ChevronRight aria-hidden className="size-5" />
-          )}
-          Per lato
-        </button>
-        <ul
-          id={panelId}
-          hidden={!open}
-          className="border-border bg-card flex flex-col gap-1 rounded-lg border p-3"
-        >
-          {SIDE_KEYS.map((key) => {
-            const counts = bySide[key];
-            return (
-              <li key={key} className="flex flex-col text-base" data-testid={`side-${key}`}>
-                <span className="font-semibold">
-                  {sideKeyText(key, partners)}: {plural(counts.total, "persona", "persone")}
-                </span>
-                <span className="text-muted-foreground text-sm">{breakdown(counts)}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
+    <div className="contents">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => (onOpenChange ? onOpenChange(!open) : setOwn(!open))}
+        className="text-primary focus-visible:ring-ring order-1 flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Per lato
+        {known ? `: ${partners.a} ${bySide.A.total} · ${partners.b} ${bySide.B.total}` : ""}
+        <Chevron aria-hidden className="size-4 shrink-0" />
+      </button>
+      <ul
+        id={panelId}
+        hidden={!open}
+        className="border-border order-2 flex basis-full flex-col gap-1 rounded-lg border p-3"
+      >
+        {SIDE_KEYS.map((key) => {
+          const counts = bySide[key];
+          return (
+            <li key={key} className="flex flex-col text-base" data-testid={`side-${key}`}>
+              <span className="font-semibold">
+                {sideKeyText(key, partners)}: {plural(counts.total, "persona", "persone")}
+              </span>
+              <span className="text-muted-foreground text-sm">{breakdown(counts)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

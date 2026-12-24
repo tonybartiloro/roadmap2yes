@@ -38,8 +38,6 @@ export type ScreenSheet =
   | { kind: "queue" }
   | { kind: "markPresence" }
   | { kind: "deadline" }
-  /** "Presenze" (phone): not drawn yet. */
-  | { kind: "presence" }
   | null;
 
 export interface PeoplePaneProps {
@@ -54,8 +52,8 @@ export interface PeoplePaneProps {
   handlers: ListHandlers;
   personId: string | null;
   onPerson: (id: string | null) => void;
-  /** Presence and invitation of the chosen person. */
-  person: GuestSheetRsvp | null;
+  /** Presence and invitation of the person shown in the column. */
+  personRsvp: (guest: GuestView) => GuestSheetRsvp | undefined | null;
   menu: readonly MenuAction[];
   send: readonly SendChoice[];
   /** `SelectionBar`, when the pane places it (in the column). */
@@ -64,6 +62,9 @@ export interface PeoplePaneProps {
   askDelete: (guest: GuestView) => void;
   /** Extension point of the empty state. */
   emptyExtra?: ReactNode;
+  /** The lens of a phone: the search field is shown. */
+  searchOpen: boolean;
+  onCloseSearch: () => void;
 }
 
 export interface TablesPaneProps {

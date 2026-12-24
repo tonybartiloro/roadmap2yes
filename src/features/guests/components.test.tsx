@@ -172,7 +172,7 @@ describe("summary and empty state (AC1, AC8)", () => {
     expect(screen.getByTestId("guests-summary").textContent).toContain(
       "5 persone · 3 adulti · 1 bambino · 1 neonato",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Per lato/ }));
     expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
     expect(screen.getByTestId("side-none").textContent).toContain("Non indicato: 1 persona");
   });
@@ -192,9 +192,7 @@ describe("row accessible name (WCAG 2.5.3)", () => {
 
 describe("desktop columns (design 7, DES-03)", () => {
   const headers = (container: HTMLElement) =>
-    [...container.querySelectorAll("[aria-hidden=true].md\\:grid > span")].map(
-      (s) => s.textContent,
-    );
+    [...container.querySelectorAll("[data-testid=column-header] > span")].map((s) => s.textContent);
   it("shows the column header once for the whole grouped list, and keeps the separators in the DOM (REV-60, REV-62)", () => {
     const { container } = renderScreen({
       guests: [
@@ -203,8 +201,10 @@ describe("desktop columns (design 7, DES-03)", () => {
       ],
       groups: [group("g1", "Famiglia Rossi"), group("g2", "Famiglia Verdi")],
     });
-    expect(container.querySelectorAll("[aria-hidden=true].md\\:grid")).toHaveLength(1);
-    const sep = screen.getByRole("button", { name: /^Luca Rossi/ }).querySelector(".md\\:sr-only");
+    expect(container.querySelectorAll("[data-testid=column-header]")).toHaveLength(1);
+    const sep = screen
+      .getByRole("button", { name: /^Luca Rossi/ })
+      .querySelector('[class~="@min-[640px]:sr-only"]');
     expect(sep?.textContent).toBe("·");
   });
 
@@ -215,7 +215,7 @@ describe("desktop columns (design 7, DES-03)", () => {
     });
     expect(headers(container)).toEqual(["Nome", "Tipo", "Lato"]);
     const row = screen.getByTestId("guest-row");
-    expect(row.innerHTML).toContain("md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6.5rem)]");
+    expect(row.innerHTML).toContain("@min-[640px]:grid-cols-[40px_minmax(8rem,1fr)_5rem_6.5rem]");
     // an adult reads "Adulto" (visible from 768 px, screen reader below)
     expect(row.textContent).toContain("Bambino");
   });
@@ -246,8 +246,12 @@ describe("desktop columns (design 7, DES-03)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Seleziona Luca Rossi" }));
     expect(screen.getByText("1 selezionato")).toBeTruthy();
-    const header = container.querySelector("[aria-hidden=true].md\\:grid");
-    expect(header?.className).toContain("md:pl-12");
+    // the checkbox sits where the initials were: header and rows keep the same columns
+    const columns = (el: Element | null) =>
+      el?.className.split(" ").filter((c) => c.includes("grid-cols"));
+    expect(columns(container.querySelector("[data-testid=column-header]"))).toEqual(
+      columns(screen.getByTestId("guest-row").querySelector("label")),
+    );
   });
 });
 
@@ -259,7 +263,7 @@ describe("filters (AC9)", () => {
     const panel = screen.getByRole("dialog");
     await userEvent.click(within(panel).getByRole("button", { name: /Mostra 2 persone/ }));
     expect(screen.getByTestId("guests-count").textContent).toBe("2 di 5 persone");
-    await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Per lato/ }));
     expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
     await userEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Lato: Tito" }));
     expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
@@ -846,7 +850,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       }),
     });
     const toggle = screen.getByRole("button", { name: /^Famiglia Rossi, / });
-    expect(toggle.textContent).toContain("1 sì · 1 in attesa");
+    expect(toggle.textContent).toContain("1 su 2");
     expect(toggle.getAttribute("aria-label")).toBe(
       "Famiglia Rossi, 2 adulti, 1 sì, 1 in attesa, link condiviso il 8 gennaio",
     );
@@ -860,13 +864,16 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     const f = fixture();
     renderRsvp(f, { snapshot: snap({ responses: [answer(f.anna.id, "yes")] }) });
     expect(
-      within(screen.getByRole("button", { name: /^Anna Rossi/ })).getByText("Sì"),
+      within(screen.getByRole("button", { name: /^Anna Rossi/ })).getByText("Viene"),
     ).toBeTruthy();
     expect(
       within(screen.getByRole("button", { name: /^Paolo Rossi/ })).getByText("In attesa"),
     ).toBeTruthy();
+    // nothing to do: the row says nothing about the link, her sheet does
     const sara = screen.getByRole("button", { name: /^Sara Bianchi/ });
-    expect(within(sara).getByText("Nessun link")).toBeTruthy();
+    expect(within(sara).queryByText("Nessun link")).toBeNull();
+    await userEvent.click(sara);
+    expect(screen.getByText("Invito: link personale, nessun link")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Invia il link di Sara Bianchi" }));
     expect(await screen.findByText("Link di Sara Bianchi")).toBeTruthy();
   });
@@ -876,7 +883,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     renderRsvp(f, { snapshot: snap({ links: [link({ groupId: "g1" })] }) });
     expect(screen.getByText("Risponde ognuno per sé")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Invia il link di Amici" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Anna Rossi/ }));
     expect(screen.getByRole("button", { name: "Invia il link di Anna Rossi" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
     await userEvent.click(screen.getByRole("button", { name: "Come rispondono" }));
     // the three choices, the group's own mode checked (AC17)
@@ -999,7 +1008,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(within(section).getByText("Preferenze: Vegano")).toBeTruthy();
     expect(within(section).getByText(/Ultima risposta: 5 gennaio, dall'invitato/)).toBeTruthy();
     expect(within(section).getByText("Invito: risponde con il gruppo Famiglia Rossi")).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Apri link" })).toBeTruthy();
+    expect(
+      within(section).getByRole("button", { name: "Invia il link di Famiglia Rossi" }),
+    ).toBeTruthy();
   });
 
   describe("R-07 couple tools (AC1-AC3, AC8, AC12, AC13)", () => {
@@ -1012,19 +1023,19 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         }),
       });
       const card = screen.getByRole("region", { name: "Presenze" });
-      expect(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeTruthy();
+      expect(within(card).getByRole("button", { name: "1 sì, mostra solo loro" })).toBeTruthy();
       expect(
-        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+        within(card).getByRole("button", { name: "3 in attesa, mostra solo loro" }),
       ).toBeTruthy();
       expect(within(card).queryByText("Non hai ancora mandato nessun link")).toBeNull();
-      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      await userEvent.click(within(card).getByRole("button", { name: "1 sì, mostra solo loro" }));
       expect(screen.getByTestId("guests-count").textContent).toBe("1 di 5 persone");
       expect(screen.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeTruthy();
       // The numbers do not follow the filter (D3).
       expect(
-        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+        within(card).getByRole("button", { name: "3 in attesa, mostra solo loro" }),
       ).toBeTruthy();
-      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      await userEvent.click(within(card).getByRole("button", { name: "1 sì, mostra solo loro" }));
       expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
     });
 
@@ -1085,12 +1096,15 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         expect(screen.getByText(/Risposte aperte fino al 12 giu/)).toBeTruthy();
         cleanup();
         renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-01-10" }) });
-        expect(screen.getByText(/Le risposte si chiudono stasera alle 23:59/)).toBeTruthy();
+        // the row of the computer and the short line of the phone
+        expect(screen.getAllByText(/Le risposte si chiudono stasera alle 23:59/)).not.toHaveLength(
+          0,
+        );
         cleanup();
         renderRsvp(fixture(), {
           snapshot: ready({ responsesUntil: "2027-01-05", deadlineClosed: true }),
         });
-        expect(screen.getByText("Risposte chiuse il 5 gen")).toBeTruthy();
+        expect(screen.getAllByText("Risposte chiuse il 5 gen")).not.toHaveLength(0);
       });
 
       it("read only: the row is text (none without a deadline), no entry, no 'Segna presenza'", async () => {
@@ -1174,14 +1188,14 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
       expect(screen.getByTestId("filters-button").textContent).not.toMatch(/\(\d\)/);
-      await userEvent.click(screen.getByRole("button", { name: "In attesa 4, mostra solo loro" }));
+      await userEvent.click(screen.getByRole("button", { name: "4 in attesa, mostra solo loro" }));
       expect(screen.getByTestId("filters-button").textContent).toContain("(1)");
     });
 
     it("'Mostra nell'elenco' of the dietary summary sets the preferences filter", async () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
-      await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Riepilogo alimentare/ }));
       expect(screen.getByText("1 persona su 1 con preferenze")).toBeTruthy();
       await userEvent.click(screen.getByRole("button", { name: "Mostra nell'elenco" }));
       expect(
@@ -1216,7 +1230,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       renderRsvp(fixture(), { canWrite: false });
       expect(screen.getByRole("region", { name: "Presenze" })).toBeTruthy();
       expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Riepilogo alimentare" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^Riepilogo alimentare/ })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Invia i link" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Altro" }));
       expect(screen.queryByRole("button", { name: /^Invia i link/ })).toBeNull();

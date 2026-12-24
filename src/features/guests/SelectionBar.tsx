@@ -97,6 +97,7 @@ export function SelectionBar({
   skippedParty = 0,
   partyPlan,
   onSetParty,
+  vertical = false,
 }: {
   /** "Solo al party" among the selected: "Assegna a tavolo" says it leaves them out (AC6). */
   skippedParty?: number;
@@ -130,6 +131,8 @@ export function SelectionBar({
    */
   onMarkPresence?: () => void;
   extraActions?: React.ReactNode;
+  /** In the right column of the computer: a card with the buttons one under the other. */
+  vertical?: boolean;
 }) {
   const { bar, height } = useBarHeight();
   const [menu, setMenu] = useState(false);
@@ -170,12 +173,16 @@ export function SelectionBar({
 
   return (
     <>
-      <div aria-hidden className="h-52 print:hidden" style={{ height }} />
+      {vertical ? null : <div aria-hidden className="h-52 print:hidden" style={{ height }} />}
       <div
         ref={bar}
         role="region"
         aria-label="Azioni sulla selezione"
-        className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+        className={
+          vertical
+            ? "bg-card shadow-card flex flex-col gap-2 rounded-[24px] p-[22px]"
+            : "border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+        }
         data-testid="selection-bar"
       >
         {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
@@ -204,7 +211,11 @@ export function SelectionBar({
           </p>
         ) : null}
         {/* From 768 px the panel is 28 rem: a 2 x 2 grid, never one button alone on a second row. */}
-        <div className="flex flex-wrap gap-2 md:grid md:grid-cols-2">
+        <div
+          className={
+            vertical ? "flex flex-col gap-2" : "flex flex-wrap gap-2 md:grid md:grid-cols-2"
+          }
+        >
           {onMarkPresence ? (
             <>
               <Button type="button" disabled={none || busy} onClick={onMarkPresence}>

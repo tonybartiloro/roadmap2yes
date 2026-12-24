@@ -18,7 +18,7 @@ import { inviteCounts } from "@/features/invites/couple/summary";
 import type { InviteSendSource } from "@/features/rsvp/invite-send";
 import { deadlineRowText } from "@/features/rsvp/PresenceCard";
 import { buildRsvpIndex, dietSummary, presenceCounts, rsvpLookup } from "@/features/rsvp/summary";
-import { createAllTargets, dateNoticeCount, type Recipient } from "@/features/rsvp/view";
+import { createAllTargets, dateNoticeCount, linkOf, type Recipient } from "@/features/rsvp/view";
 import { todayInRome } from "@/lib/dates/plain-date";
 import { hasPartyColumn, hasSpouseColumns } from "./data";
 import type { GroupView, GuestView, GuestsSnapshot } from "./data";
@@ -127,19 +127,32 @@ export function useGuestsModel({
   );
   // The filter "Link: Da rimandare" finds the mark "Da rimandare". Who had a link that stopped working has no link
   // to use, so is found with "Nessun link".
+  const canFilterToSend = Boolean(rsvp && invites && invites.state !== "error");
   const lookup = useMemo(() => {
     if (!rsvpIndex || !rsvpModel) return null;
     const base = rsvpLookup(rsvpIndex);
     const resend = new Set(rsvpModel.recipients.filter(isResend).flatMap((r) => r.memberIds));
+    // the same invitations as "Da mandare" and "Da rimandare" of the Inviti tab
+    const sending = canFilterToSend
+      ? new Set(
+          rsvpModel.recipients
+            .filter((r) => {
+              const link = linkOf(r, rsvp!.snapshot.links);
+              return isResend(r) || !(link?.working && openLinks.has(link.id));
+            })
+            .flatMap((r) => r.memberIds),
+        )
+      : null;
     return {
       ...base,
+      ...(sending ? { toSend: (id: string) => sending.has(id) } : {}),
       link: (id: string) => {
         if (resend.has(id)) return "resend" as const;
         const kind = base.link(id);
         return kind === "resend" ? ("none" as const) : kind;
       },
     };
-  }, [rsvpIndex, rsvpModel, isResend]);
+  }, [rsvpIndex, rsvpModel, isResend, canFilterToSend, rsvp, openLinks]);
   const counts = useMemo(
     () => (rsvpIndex ? presenceCounts(live, rsvpIndex) : null),
     [live, rsvpIndex],
@@ -291,6 +304,7 @@ export function useGuestsModel({
     shownParty,
     splitReady,
     roomReady,
+    canFilterToSend,
   };
 }
 

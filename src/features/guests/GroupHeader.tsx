@@ -1,15 +1,29 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import type { InviteRow } from "@/features/invites/couple/marks";
+import { markText, type InviteRow } from "@/features/invites/couple/marks";
 import { PanelContent } from "@/features/timeline/PanelContent";
-import { InviteButton, linkButton, MarkLines, markSuffix } from "./InviteRowParts";
+import { plural } from "@/components/format";
+import type { Recipient } from "@/features/rsvp/view";
+import { cn } from "@/lib/utils";
+import { Avatar } from "./Avatar";
+import { StateText } from "./GuestRow";
+import {
+  inviteChoices,
+  InviteListContext,
+  MarkLines,
+  markSuffix,
+  needsAction,
+} from "./InviteRowParts";
+import type { GroupAnswer } from "./view";
 
 export interface MenuAction {
   label: string;
+  /** Accessible name when it says more than the text. */
+  name?: string;
   icon?: React.ReactNode;
   destructive?: boolean;
   /** Off, with the reason in `description`. */
@@ -29,8 +43,11 @@ export function ActionMenu({
   actions,
   className,
   id,
+  children,
 }: {
   id?: string;
+  /** The face of the trigger, instead of "…". */
+  children?: React.ReactNode;
   title: string;
   triggerLabel: string;
   actions: readonly MenuAction[];
@@ -50,7 +67,7 @@ export function ActionMenu({
         onClick={() => setOpen(true)}
         {...(className ? { className } : {})}
       >
-        <Ellipsis aria-hidden />
+        {children ?? <Ellipsis aria-hidden />}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <PanelContent aria-describedby={undefined}>
@@ -65,6 +82,7 @@ export function ActionMenu({
                   type="button"
                   variant="outline"
                   disabled={action.disabled ?? false}
+                  {...(action.name ? { "aria-label": action.name } : {})}
                   {...(action.description ? { "aria-describedby": `${menuId}-${index}` } : {})}
                   className={`justify-start ${action.destructive ? "text-destructive" : ""}`}
                   onClick={() => {
@@ -90,8 +108,10 @@ export function ActionMenu({
 }
 
 /**
- * Header of a group: an `h2` with the open/close button, the member summary and the group menu
- * (Aggiungi persona, Rinomina, Elimina gruppo). "Senza gruppo" has no menu.
+ * Header of a group: an `h2` with the open/close button and, beside or under it, the state of the
+ * invitation, one button and the menu "Azioni". In a narrow list (phone) it is a row with two
+ * initials, the answer in words and the buttons only once open; from 400 px of list a band with a
+ * chevron. "Senza gruppo" has no menu.
  */
 export function GroupHeader({
   name,
@@ -102,8 +122,14 @@ export function GroupHeader({
   actions,
   rsvp,
   partyOnly = 0,
+  avatars = [],
+  table = null,
+  invitations = 0,
+  answer = null,
+  loose = false,
 }: {
   name: string;
+  /** "4 persone". */
   summary: string;
   /** Live members "Solo al party": "Famiglia Rossi · 5 persone · 3 solo al party" (0 = nothing). */
   partyOnly?: number;
@@ -111,13 +137,23 @@ export function GroupHeader({
   onToggle: () => void;
   controlsId: string;
   actions: readonly MenuAction[];
-  /** Second line of the title: link state and "Invia" (design §1.2). */
+  /** One letter for each of the first two people. */
+  avatars?: readonly string[];
+  /** "Tavolo 2", only said where the rows are closed (phone). */
+  table?: string | null;
+  /** Invitations of a group in "Scegli tu". */
+  invitations?: number;
+  answer?: GroupAnswer | null;
+  /** "Senza gruppo". */
+  loose?: boolean;
   rsvp?: {
     /** "Famiglia Rossi, 2 sì, 1 in attesa, link condiviso il 12 marzo". */
     accessibleName: string;
     /** "Condiviso il 12 marzo" / "Risponde ognuno per sé". */
     line: string;
+    /** Opens the sheet of the link; null without the permission or without a recipient. */
     onSend: (() => void) | null;
+    recipient?: Recipient | null;
     /** The invitation of the group (mark, reason, what can be sent); null without the archive. */
     invite?: InviteRow | null;
     /** The link they had stopped working: the button makes a new one. */
@@ -125,69 +161,138 @@ export function GroupHeader({
   };
 }) {
   const titleId = useId();
+  const list = useContext(InviteListContext);
   const invite = rsvp?.invite ?? null;
-  const button = linkButton(name, invite, rsvp?.dead === true);
+  const [first, ...rest] = rsvp?.recipient
+    ? inviteChoices({
+        recipient: rsvp.recipient,
+        row: invite,
+        list,
+        dead: rsvp.dead === true,
+        onLink: rsvp.onSend,
+      })
+    : [];
+  const todo = invite && needsAction(invite) ? markText(invite.mark) : null;
+  // on a phone the line and the buttons come only with the open group
+  const shut = open ? "" : "@max-[400px]:hidden";
+  const menu: MenuAction[] = [
+    ...rest.map((c) => ({ label: c.text, name: c.label, onSelect: c.onSelect })),
+    ...actions,
+  ];
   return (
-    // Phone: title and menu, then state and buttons. From 768 px the state goes under the title and
-    // every button on one line at the far end, centred on the two.
-    <div
-      className={`bg-muted/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-2 pl-0 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-y-0 ${open ? "rounded-t-lg" : "rounded-lg"}`}
-    >
-      <h2 id={titleId} className="col-start-1 row-start-1 min-w-0 text-base font-semibold">
+    <div className="@min-[400px]:bg-muted/60 grid grid-cols-[minmax(0,1fr)_auto] items-center @min-[400px]:min-h-[52px] @min-[400px]:py-1.5 @min-[400px]:pr-3">
+      <h2
+        id={titleId}
+        className="col-span-2 min-w-0 text-base font-semibold @min-[400px]:col-span-1"
+      >
         <button
           type="button"
           aria-expanded={open}
           aria-controls={controlsId}
-          {...(rsvp ? { "aria-label": `${rsvp.accessibleName}${markSuffix(invite)}` } : {})}
+          {...(rsvp
+            ? {
+                "aria-label": `${rsvp.accessibleName}${markSuffix(invite)}${table ? `, ${table}` : ""}`,
+              }
+            : {})}
           onClick={onToggle}
-          className="focus-visible:ring-ring flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {open ? (
-            <ChevronDown aria-hidden className="size-5 shrink-0" />
-          ) : (
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
+          className={cn(
+            "focus-visible:ring-ring grid min-h-11 w-full grid-cols-[58px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 px-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[400px]:grid-cols-[40px_minmax(0,1fr)] @min-[400px]:gap-x-3 @min-[400px]:px-5",
+            !loose && "@max-[400px]:py-2.5",
           )}
-          <span className="min-w-0 break-words">
-            {name} <span className="text-muted-foreground font-normal">· {summary}</span>
-            {partyOnly > 0 ? (
-              <span className="text-muted-foreground font-normal">
-                {" "}
-                · {partyOnly} solo al party
-              </span>
+        >
+          <span aria-hidden className="flex justify-center @max-[400px]:justify-start">
+            <span className={cn("flex @min-[400px]:hidden", loose && "hidden")}>
+              {avatars.map((letter, i) => (
+                <Avatar
+                  key={i}
+                  text={letter}
+                  className={cn(
+                    "border-card size-[34px] border-2",
+                    i === 0 ? "bg-muted" : "-ml-2.5",
+                  )}
+                />
+              ))}
+            </span>
+            <ChevronDown
+              className={cn("size-5 shrink-0 @max-[400px]:hidden", !open && "-rotate-90")}
+            />
+          </span>
+          <span
+            className={cn(
+              "min-w-0 break-words",
+              loose && "@max-[400px]:col-span-2 @max-[400px]:col-start-1",
+            )}
+          >
+            <span>{name}</span>{" "}
+            <span
+              className={cn(
+                "text-muted-foreground text-sm font-normal",
+                !loose && "@max-[400px]:block",
+              )}
+            >
+              <span className={cn(!loose && "@max-[400px]:sr-only")}>· </span>
+              {summary}
+              {table ? <span className="@min-[400px]:hidden"> · {table}</span> : null}
+              {partyOnly > 0 ? <span> · {partyOnly} solo al party</span> : null}
+              {invitations > 0 ? <span> · {plural(invitations, "invito", "inviti")}</span> : null}
+            </span>
+            {todo && !open ? (
+              <span className="block text-sm font-bold @min-[400px]:hidden">{todo}</span>
             ) : null}
           </span>
+          {loose ? null : (
+            <>
+              <span className="@min-[400px]:hidden">
+                {answer ? <StateText tone={answer.tone} text={answer.text} /> : null}
+              </span>
+              <ChevronRight
+                aria-hidden
+                className={cn("size-4 shrink-0 @min-[400px]:hidden", open && "rotate-90")}
+              />
+            </>
+          )}
         </button>
       </h2>
       {rsvp ? (
-        // with two buttons they go under the text on a phone
-        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-2 pl-10 md:contents">
-          <p className="text-muted-foreground min-w-0 flex-1 basis-32 text-sm md:col-start-1 md:row-start-2 md:pl-10">
-            <MarkLines row={invite} state={rsvp.line} />
-          </p>
-          <div className="flex max-w-full flex-wrap gap-2 md:col-start-2 md:row-span-2 md:row-start-1">
-            <InviteButton row={invite} />
-            {rsvp.onSend ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 shrink-0 px-3"
-                aria-label={button.label}
-                onClick={rsvp.onSend}
-              >
-                {button.text}
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        <p
+          className={cn(
+            "text-muted-foreground border-border col-span-2 min-w-0 px-3 text-sm @max-[400px]:border-t @max-[400px]:pt-2.5 @min-[400px]:col-span-1 @min-[400px]:col-start-1 @min-[400px]:row-start-2 @min-[400px]:pr-0 @min-[400px]:pl-[72px]",
+            shut,
+          )}
+        >
+          <MarkLines row={invite} state={rsvp.line} />
+        </p>
       ) : null}
-      {/* last, as it is drawn from 768 px: the focus goes along the line (WCAG 2.4.3) */}
-      {actions.length > 0 ? (
-        <ActionMenu
-          title={name}
-          triggerLabel={`Azioni del gruppo ${name}`}
-          actions={actions}
-          className="col-start-2 row-start-1 md:col-start-3 md:row-span-2"
-        />
+      {first || menu.length > 0 ? (
+        <div
+          className={cn(
+            "col-span-2 flex flex-wrap items-center gap-2 px-3 py-1.5 @min-[400px]:col-span-1 @min-[400px]:col-start-2 @min-[400px]:row-span-2 @min-[400px]:row-start-1 @min-[400px]:justify-end @min-[400px]:p-0",
+            shut,
+          )}
+        >
+          {first ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="@min-[400px]:text-primary min-h-11 shrink-0 px-3 @min-[400px]:border-transparent @min-[400px]:bg-transparent"
+              aria-label={first.label}
+              onClick={first.onSelect}
+            >
+              {first.text}
+            </Button>
+          ) : null}
+          {menu.length > 0 ? (
+            <ActionMenu
+              title={name}
+              triggerLabel={`Azioni del gruppo ${name}`}
+              actions={menu}
+              className="text-primary @min-[400px]:text-foreground shrink-0 border-transparent bg-transparent @max-[400px]:w-auto @max-[400px]:px-3"
+            >
+              <Ellipsis aria-hidden className="@max-[400px]:hidden" />
+              <span className="@min-[400px]:hidden">Azioni</span>
+            </ActionMenu>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

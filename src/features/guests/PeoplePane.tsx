@@ -1,43 +1,64 @@
-import { useRef } from "react";
-import { TriangleAlert, UsersRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { TriangleAlert, UsersRound, X } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { Chip } from "@/components/Chip";
+import { SideColumn, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { isEmptyList, NO_FILTERS, partyCount } from "@/domain/guests";
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { activeFilterCount, isEmptyList, NO_FILTERS, partyCount } from "@/domain/guests";
+import { SendMenu } from "@/features/invites/couple/SendMenu";
 import { DateNotice } from "@/features/rsvp/DateNotice";
 import { DietSummary } from "@/features/rsvp/DietSummary";
-import { PresenceCard } from "@/features/rsvp/PresenceCard";
+import { DeadlineRow, PresenceCard, YesDetail } from "@/features/rsvp/PresenceCard";
+import { PanelContent } from "@/features/timeline/PanelContent";
+import { cn } from "@/lib/utils";
 import { FilterChips, FiltersSheet } from "./FiltersSheet";
 import { ActionMenu } from "./GroupHeader";
 import { FlatList, GroupedList } from "./GuestList";
+import { PERSON_TITLE_ID, PersonPanel } from "./PersonPanel";
 import type { PeoplePaneProps } from "./screen-types";
-import { Summary } from "./Summary";
-import { COLLAPSE_ABOVE } from "./view";
+import { PeopleNumber, SideSummary } from "./Summary";
+import { COLLAPSE_ABOVE, fullName } from "./view";
 
 /** The "Altro" button: `GuestsScreen` sends the focus back to it when a selection ends. */
 export const MENU_ID = "guests-menu";
 
-/** "Persone": summary, search, filters and the list. Wrapped by the screen in `InviteListContext`. */
+const CARD = "bg-card shadow-card rounded-[24px]";
+
+/** "Persone": summary, search, filters and the list; on a computer the chosen person at the right. */
 export function PeoplePane({
   model,
   partners,
+  canWrite,
   rsvp,
   filters,
   onFilters,
   list,
   handlers,
+  personId,
+  onPerson,
+  personRsvp,
   menu,
+  send,
   selection,
   openSheet,
+  askDelete,
   emptyExtra,
+  searchOpen,
+  onCloseSearch,
 }: PeoplePaneProps) {
+  const wide = useWide();
   const filtersButton = useRef<HTMLButtonElement>(null);
   const presenceTitleRef = useRef<HTMLHeadingElement>(null);
+  const [openPanel, setOpenPanel] = useState<"side" | "diet" | null>(null);
+  const [details, setDetails] = useState(false);
   const {
     groups,
     live,
     liveTables,
+    tableLabels,
     visible,
     total,
     shownCounts,
@@ -58,116 +79,262 @@ export function PeoplePane({
     flat,
     groupNames,
     sections,
+    canFilterToSend,
   } = model;
 
-  return (
-    <>
-      {isEmptyList(live) ? (
+  // The column: the chosen person while in the list, else the first one; after a delete the next one.
+  const order = filtering && !byRecipient ? flat : sections.flatMap((s) => s.members);
+  const found = order.findIndex((g) => g.id === personId);
+  const [at, setAt] = useState(0);
+  if (found >= 0 && found !== at) setAt(found);
+  const deleted = personId !== null && !live.some((g) => g.id === personId);
+  const current = order[found >= 0 ? found : deleted ? Math.min(at, order.length - 1) : 0] ?? null;
+  // a person just added (or brought back) is the one to show
+  const [known, setKnown] = useState(live);
+  if (known !== live) {
+    setKnown(live);
+    const ids = new Set(known.map((g) => g.id));
+    const added = live.filter((g) => !ids.has(g.id));
+    if (added.length === 1 && added[0]) onPerson(added[0].id);
+  }
+  const focusRow = useRef(false);
+  useEffect(() => {
+    if (!focusRow.current || !current) return;
+    focusRow.current = false;
+    document.querySelector<HTMLElement>(`button[data-guest-id="${current.id}"]`)?.focus();
+  }, [current]);
+
+  if (isEmptyList(live)) {
+    return (
+      <>
         <EmptyState
           icon={<UsersRound className="size-8" />}
           title="Ancora nessun invitato"
           description="Aggiungili uno alla volta."
           action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                type="button"
-                onClick={() => openSheet({ kind: "guest", guest: null, groupId: null })}
-              >
-                Aggiungi invitato
-              </Button>
-              {emptyExtra}
+            canWrite ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  type="button"
+                  onClick={() => openSheet({ kind: "guest", guest: null, groupId: null })}
+                >
+                  Aggiungi invitato
+                </Button>
+                {emptyExtra}
+              </div>
+            ) : undefined
+          }
+        />
+        {selection}
+      </>
+    );
+  }
+
+  const hasLinks = rsvp?.snapshot.links.some((l) => l.revokedAt === null) ?? false;
+  const dietSummary = (inRow: boolean) =>
+    diet ? (
+      <DietSummary
+        summary={diet}
+        onShowInList={() => {
+          setDetails(false);
+          onFilters({ ...filters, withDiet: true });
+        }}
+        inList={filters.withDiet}
+        {...(inRow
+          ? {
+              inRow: true,
+              open: openPanel === "diet",
+              onOpenChange: (open: boolean) => setOpenPanel(open ? "diet" : null),
+            }
+          : {})}
+      />
+    ) : null;
+  const personGroup = current?.groupId ? groups.find((g) => g.id === current.groupId) : undefined;
+  const seatText = () => {
+    if (!current || !tableLabels) return null;
+    const label = current.tableId ? tableLabels.get(current.tableId) : undefined;
+    if (!label) return "Senza tavolo";
+    return current.seat ? `${label}, posto ${current.seat}` : label;
+  };
+  const quick = [
+    {
+      label: "In attesa",
+      show: Boolean(counts),
+      on: visible.presence === "pending",
+      next: { presence: filters.presence === "pending" ? null : ("pending" as const) },
+    },
+    {
+      label: "Senza tavolo",
+      show: liveTables.length > 0,
+      on: visible.tableId === "none",
+      next: { tableId: filters.tableId === "none" ? null : "none" },
+    },
+    {
+      label: "Con diete",
+      show: Boolean(diet),
+      on: visible.withDiet,
+      next: { withDiet: !filters.withDiet },
+    },
+    {
+      label: "Inviti da mandare",
+      show: canFilterToSend,
+      on: visible.link === "to_send",
+      next: { link: filters.link === "to_send" ? null : ("to_send" as const) },
+    },
+  ].filter((q) => q.show);
+
+  return (
+    <div className="grid items-start gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_380px] min-[1680px]:grid-cols-[320px_minmax(0,1fr)_380px] lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div
+        className="min-[1680px]:bg-card min-[1680px]:shadow-card relative flex flex-col gap-4 min-[1680px]:col-span-1 min-[1680px]:rounded-[24px] md:gap-0 lg:col-span-2 min-[1680px]:[&>section]:shadow-none"
+        data-testid="guests-summary"
+      >
+        <PresenceCard
+          counts={rsvp ? counts : null}
+          hasLinks={hasLinks}
+          presence={visible.presence}
+          onPresenceChange={(presence) => onFilters({ ...filters, presence })}
+          {...(rsvp?.canWrite ? { onSendLinks: () => openSheet({ kind: "queue" }) } : {})}
+          {...(deadlineRow ? { deadline: deadlineRow } : {})}
+          titleRef={presenceTitleRef}
+          {...(canSetDeadline ? { onDeadline: () => openSheet({ kind: "deadline" }) } : {})}
+          {...(counts ? { onDetails: () => setDetails(true) } : {})}
+          action={send.length > 0}
+          lead={<PeopleNumber total={total} shown={shownCounts} partyOnly={shownParty} />}
+          extra={
+            <div className={counts ? "hidden md:contents" : "contents"}>
+              <SideSummary
+                bySide={bySide}
+                partners={partners}
+                open={openPanel === "side"}
+                onOpenChange={(open) => setOpenPanel(open ? "side" : null)}
+              />
+              {dietSummary(true)}
             </div>
           }
         />
-      ) : (
-        <>
-          <Summary
-            total={total}
-            shown={shownCounts}
-            bySide={bySide}
-            partners={partners}
-            partyOnly={shownParty}
-            extra={
-              overLine ? (
-                <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
-                  <TriangleAlert aria-hidden className="size-4 shrink-0" />
-                  {overLine}
-                </p>
-              ) : null
-            }
+        <SendMenu
+          choices={send}
+          className="min-[1680px]:static min-[1680px]:mx-[22px] min-[1680px]:mb-[18px] min-[1680px]:w-auto md:absolute md:top-[18px] md:right-[22px]"
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        {rsvp ? (
+          <DateNotice
+            count={noticeCount}
+            chosenAt={rsvp.snapshot.dateChosenAt ?? null}
+            canWrite={canWriteRsvp}
+            onFocusTarget={() => presenceTitleRef.current?.focus()}
           />
-          {counts && rsvp ? (
-            <PresenceCard
-              counts={counts}
-              hasLinks={rsvp.snapshot.links.some((l) => l.revokedAt === null)}
-              presence={visible.presence}
-              onPresenceChange={(presence) => onFilters({ ...filters, presence })}
-              {...(rsvp.canWrite ? { onSendLinks: () => openSheet({ kind: "queue" }) } : {})}
-              {...(deadlineRow ? { deadline: deadlineRow } : {})}
-              titleRef={presenceTitleRef}
-              {...(canSetDeadline ? { onDeadline: () => openSheet({ kind: "deadline" }) } : {})}
-            />
-          ) : null}
-          {rsvp ? (
-            <DateNotice
-              count={noticeCount}
-              chosenAt={rsvp.snapshot.dateChosenAt ?? null}
-              canWrite={canWriteRsvp}
-              onFocusTarget={() => presenceTitleRef.current?.focus()}
-            />
-          ) : null}
-          {diet ? (
-            <DietSummary
-              summary={diet}
-              onShowInList={() => onFilters({ ...filters, withDiet: true })}
-              inList={filters.withDiet}
-            />
-          ) : null}
-          {rsvp && !rsvp.canWrite ? (
-            <p className="text-muted-foreground text-base">Serve il permesso di modifica.</p>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <div role="search" className="min-w-0 flex-1">
+        ) : null}
+        {overLine ? (
+          <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
+            <TriangleAlert aria-hidden className="size-4 shrink-0" />
+            {overLine}
+          </p>
+        ) : null}
+        {rsvp && !rsvp.canWrite ? (
+          <p className="text-muted-foreground text-base">Serve il permesso di modifica.</p>
+        ) : null}
+
+        <div className="md:bg-card md:shadow-card @container flex min-w-0 flex-col gap-3 md:gap-0 md:overflow-hidden md:rounded-[24px]">
+          <div className="flex flex-wrap items-center gap-2 md:px-5 md:pt-[18px] md:pb-3.5">
+            <div
+              role="search"
+              className={cn(
+                "flex min-w-0 basis-full items-center gap-2 md:order-1 md:flex-1 md:basis-0",
+                !searchOpen && filters.query === "" && "max-md:hidden",
+              )}
+            >
               <Label htmlFor="guest-search" className="sr-only">
                 Cerca per nome
               </Label>
               <Input
                 id="guest-search"
                 type="search"
-                placeholder="Cerca"
+                placeholder="Cerca per nome"
                 autoComplete="off"
                 value={filters.query}
                 onChange={(event) => onFilters({ ...filters, query: event.target.value })}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0 md:hidden"
+                aria-label="Chiudi la ricerca"
+                onClick={onCloseSearch}
+              >
+                <X aria-hidden />
+              </Button>
             </div>
-            <FiltersSheet
+            <div className="shrink-0 md:order-2 [&>button]:rounded-full">
+              <FiltersSheet
+                filters={visible}
+                onChange={onFilters}
+                groups={groups}
+                tables={liveTables}
+                partners={partners}
+                matchCount={filtered.length}
+                rsvp={rsvp !== undefined}
+                triggerRef={filtersButton}
+                partyReady={partyReady}
+              />
+            </div>
+            <div
+              className="flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto p-0.5 md:order-4 md:basis-full md:flex-wrap"
+              data-testid="quick-filters"
+            >
+              <Chip
+                pressed={activeFilterCount(visible, rsvp !== undefined) === 0}
+                onPressedChange={() => onFilters({ ...NO_FILTERS, query: filters.query })}
+              >
+                Tutti
+              </Chip>
+              {quick.map((q) => (
+                <Chip
+                  key={q.label}
+                  pressed={q.on}
+                  onPressedChange={() => onFilters({ ...filters, ...q.next })}
+                >
+                  {q.label}
+                </Chip>
+              ))}
+            </div>
+            <div className="shrink-0 md:order-3 [&_button]:rounded-full">
+              <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
+            </div>
+          </div>
+          <div className="empty:hidden md:px-5 md:pb-3 [&:not(:has(*))]:hidden">
+            <FilterChips
               filters={visible}
-              onChange={onFilters}
               groups={groups}
               tables={liveTables}
               partners={partners}
-              matchCount={filtered.length}
-              rsvp={rsvp !== undefined}
-              triggerRef={filtersButton}
-              partyReady={partyReady}
+              onChange={onFilters}
+              returnFocus={filtersButton}
             />
-            <ActionMenu id={MENU_ID} title="Altro" triggerLabel="Altro" actions={menu} />
           </div>
-          <FilterChips
-            filters={visible}
-            groups={groups}
-            tables={liveTables}
-            partners={partners}
-            onChange={onFilters}
-            returnFocus={filtersButton}
-          />
 
           {partyNoTable > 0 ? (
-            <p className="text-muted-foreground text-base" data-testid="party-no-table">
+            <p
+              className="text-muted-foreground text-base md:px-5 md:pb-3"
+              data-testid="party-no-table"
+            >
               {partyNoTable === 1
                 ? "1 persona solo al party non ha tavolo."
                 : `${partyNoTable} persone solo al party non hanno tavolo.`}
             </p>
+          ) : null}
+          {wide && current && !handlers.selecting ? (
+            <button
+              type="button"
+              className="text-primary focus-visible:ring-ring sr-only rounded-md px-5 text-sm font-semibold focus-visible:not-sr-only focus-visible:min-h-11 focus-visible:ring-2"
+              onClick={() => document.getElementById(PERSON_TITLE_ID)?.focus()}
+            >
+              Vai alla scheda di {fullName(current)}
+            </button>
           ) : null}
           {filtered.length === 0 && visible.party === "party" && partyCount(live) === 0 ? (
             <EmptyState
@@ -197,7 +364,7 @@ export function PeoplePane({
               groupNames={groupNames}
               state={list}
               partners={partners}
-              handlers={handlers}
+              handlers={{ ...handlers, currentId: wide ? (current?.id ?? null) : null }}
             />
           ) : (
             <GroupedList
@@ -205,12 +372,73 @@ export function PeoplePane({
               collapsed={live.length > COLLAPSE_ABOVE && !byRecipient}
               state={list}
               partners={partners}
-              handlers={handlers}
+              handlers={{ ...handlers, currentId: wide ? (current?.id ?? null) : null }}
             />
           )}
-        </>
-      )}
-      {selection}
-    </>
+        </div>
+        {wide ? null : selection}
+      </div>
+
+      <SideColumn labelledBy={PERSON_TITLE_ID}>
+        {handlers.selecting ? (
+          wide ? (
+            selection
+          ) : null
+        ) : current ? (
+          <PersonPanel
+            key={current.id}
+            person={current}
+            rsvp={personRsvp(current) ?? null}
+            partners={partners}
+            groupName={personGroup?.name ?? null}
+            tableText={current.partyOnly === true ? null : seatText()}
+            withParty={partyReady}
+            canWrite={canWrite}
+            onEdit={() => {
+              onPerson(current.id);
+              openSheet({ kind: "guest", guest: current, groupId: null });
+            }}
+            onDelete={() => {
+              onPerson(current.id);
+              focusRow.current = true;
+              askDelete(current);
+            }}
+          />
+        ) : (
+          <p className={`${CARD} text-muted-foreground p-[22px]`}>
+            Scegliete una persona dalla lista.
+          </p>
+        )}
+      </SideColumn>
+
+      <Sheet open={details} onOpenChange={setDetails}>
+        <PanelContent className="max-h-[92dvh] overflow-y-auto" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>Presenze</SheetTitle>
+            <SheetDescription className="sr-only">Il dettaglio delle risposte</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3">
+            {counts ? <YesDetail counts={counts} /> : null}
+            {deadlineRow ? (
+              <DeadlineRow
+                deadline={deadlineRow}
+                onDeadline={
+                  canSetDeadline
+                    ? () => {
+                        setDetails(false);
+                        openSheet({ kind: "deadline" });
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
+            <div className="flex flex-wrap items-center gap-x-6">
+              <SideSummary bySide={bySide} partners={partners} />
+              {dietSummary(false)}
+            </div>
+          </div>
+        </PanelContent>
+      </Sheet>
+    </div>
   );
 }
