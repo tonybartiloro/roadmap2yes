@@ -31,6 +31,7 @@ import type { EmailService } from "./EmailOffer";
 import { TroubleText } from "./EmailPreviewBox";
 import { EMAIL_OFF, EMAIL_UNKNOWN, type Trouble } from "./email-words";
 import type { PreviewOption } from "./summary";
+import type { SentTest } from "./use-invites-draft";
 import { useKeyboardInset, useTestInvite } from "./use-test-invite";
 import { useVideo, VideoBlock } from "./VideoBlock";
 
@@ -43,6 +44,9 @@ export type TestInviteSheetProps = Readonly<{
   /** null = the emails are not available. */
   service: EmailService | null;
   onOpenChange: (open: boolean) => void;
+  /** The last email that left, kept by the tab so that it outlives the sheet. */
+  last?: SentTest | null;
+  onSent?: (sent: SentTest) => void;
 }>;
 
 type Props = TestInviteSheetProps &
@@ -82,6 +86,8 @@ export function TestInviteSheet({
   unsaved,
   service,
   onOpenChange,
+  last = null,
+  onSent,
   createRunner = createVideoRunner,
   createGif,
 }: Props) {
@@ -98,8 +104,8 @@ export function TestInviteSheet({
   const options = optionsOf(event);
   const optionId = wanted === SAMPLE ? SAMPLE : (options.find((o) => o.id === wanted)?.id ?? options[0]?.id ?? SAMPLE);
   const screen = screenOf(event, optionId);
-  const invite = useTestInvite(screen, createGif);
-  const { test, failure, said, busy } = invite;
+  const invite = useTestInvite(screen, { createGif, last, onSent });
+  const { test, failure, said, busy, restored } = invite;
   const inset = useKeyboardInset();
 
   const noDate = test !== null && !test.content.dateKnown;
@@ -138,13 +144,16 @@ export function TestInviteSheet({
 
   const limited = invite.limited && channel === "email";
   // an email that left is never hidden by what happened to the page afterwards
+  const draftNote = unsaved(event) ? DRAFT_NOTE : null;
+  // what left from a sheet closed since: only beside the very test that was sent, and never instead of other lines
+  const before = channel === "email" && !said ? restored : null;
   const note: Note | null = said?.emailed
     ? said.note
     : failure
       ? PREPARE_FAILURES[failure].note
       : limited
         ? LIMIT_NOTE
-        : (said?.note ?? (unsaved(event) ? DRAFT_NOTE : null));
+        : (said?.note ?? before ?? draftNote);
 
   const change = (apply: () => void) => {
     invite.clear();
@@ -364,6 +373,7 @@ export function TestInviteSheet({
               {/* the block above goes away when the video is ready: it is said from here */}
               {channel === "video" && test && file ? <p className="sr-only">Video pronto</p> : null}
               {note && note.tone !== "bad" ? <Outcome note={note} /> : null}
+              {before && note === before && draftNote ? <Outcome note={draftNote} /> : null}
             </div>
             {note?.tone === "bad" ? (
               <div role="alert">
@@ -409,7 +419,7 @@ export function TestInviteSheet({
       case "email": {
         if (limited) return button(WORDS.send);
         const send = () => void invite.email(to);
-        if (said?.emailed) return button(WORDS.sendAnother, send, true);
+        if (said?.emailed || before) return button(WORDS.sendAnother, send, true);
         return button(said?.note.tone === "bad" ? WORDS.retry : WORDS.send, send);
       }
       case "video":

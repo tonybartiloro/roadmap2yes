@@ -24,10 +24,9 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 import { sampleContent, type InviteEvent } from "@/domain/invites";
 import type { VideoRunner, VideoState } from "../files/runner";
 import type { PreparedTest, TestScreen } from "../test/contract";
-import { LIMIT_NOTE } from "../test/copy";
+import { DRAFT_NOTE, LIMIT_NOTE, PREPARE_FAILURES } from "../test/copy";
 import type { PreviewOption } from "./summary";
 import { TestInviteSheet, type TestInviteSheetProps } from "./TestInviteSheet";
-import { forgetSentTest } from "./use-test-invite";
 
 const URL_ = "https://example.test/rsvp/prova/finto";
 const family = { id: "group:1", label: "Marta e Luca", people: [], guestIds: ["g1", "g2"] } as PreviewOption;
@@ -99,7 +98,6 @@ const ready = () => screen.findByText("[Prova] Ci sposiamo");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  forgetSentTest();
   actions.prepareTestAction.mockResolvedValue({ ok: true, test: prepared() });
   fetchMock.mockResolvedValue(reply({ kind: "sent" }));
   vi.stubGlobal("fetch", fetchMock);
@@ -206,16 +204,58 @@ describe("Manda una prova", () => {
       expect(screen.queryByRole("button", { name: "Manda la prova" })).toBeNull();
     });
 
-    it("opened again just after, it says one has just left and offers another, not the first", async () => {
-      open();
+    /** Sends one, closes, and opens again with what the tab kept of it. */
+    async function reopened(over: Partial<TestInviteSheetProps> = {}) {
+      let kept: TestInviteSheetProps["last"] = null;
+      open({ onSent: (sent) => (kept = sent) });
       await ready();
       await press("Manda la prova");
       await screen.findByText("Prova mandata a jolanda@example.test");
       cleanup();
-      open();
+      open({ last: kept, ...over });
+    }
+    const outcome = () => screen.queryByText("Prova mandata a jolanda@example.test");
+    const first = () => screen.getByRole("button", { name: "Manda la prova" });
+
+    it("opened again on the same test, it says it left and offers another, with what was there to read", async () => {
+      await reopened({ unsaved: () => true });
       await ready();
-      expect(screen.getByText("Prova mandata a jolanda@example.test")).toBeTruthy();
+      expect(outcome()).toBeTruthy();
       expect(screen.getByRole("button", { name: "Manda un'altra prova" })).toBeTruthy();
+      expect(screen.getByText(/nessun invitato riceve nulla/)).toBeTruthy();
+      expect(screen.getByText(DRAFT_NOTE.title)).toBeTruthy();
+    });
+
+    it.each<[string, Partial<TestInviteSheetProps>]>([
+      ["event", { start: { event: "party", optionId: "sample" } }],
+      ["names", { start: { event: "wedding", optionId: nina.id } }],
+      ["style", { screenOf: (e, id) => ({ ...screenOf(e, id), style: "nero-oro" }) }],
+      ["palette", { screenOf: (e, id) => ({ ...screenOf(e, id), palette: 2 }) }],
+      ["texts", { screenOf: (e, id) => ({ ...screenOf(e, id), texts: { ...screenOf(e, id).texts, phrase: "Altra" } }) }],
+    ])("opens fresh, ready to send, on another test (%s)", async (_, over) => {
+      await reopened(over);
+      await ready();
+      expect(outcome()).toBeNull();
+      expect(first()).toBeTruthy();
+    });
+
+    it("opens fresh when what the invitation says changed meanwhile (date, place)", async () => {
+      actions.prepareTestAction
+        .mockResolvedValueOnce({ ok: true, test: prepared() })
+        .mockResolvedValue({ ok: true, test: prepared({ content: sampleContent("party", { style: "nero-oro", palette: 1 }) }) });
+      await reopened();
+      await ready();
+      expect(outcome()).toBeNull();
+      expect(first()).toBeTruthy();
+    });
+
+    it("never stands over a preparation that failed", async () => {
+      actions.prepareTestAction
+        .mockResolvedValueOnce({ ok: true, test: prepared() })
+        .mockResolvedValue({ ok: false, why: "too_many_names" });
+      await reopened();
+      expect(await screen.findByText(PREPARE_FAILURES.too_many_names.note.title)).toBeTruthy();
+      expect(outcome()).toBeNull();
     });
   });
 

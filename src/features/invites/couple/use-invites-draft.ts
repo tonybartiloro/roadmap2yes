@@ -12,9 +12,13 @@ import {
 } from "@/domain/invites";
 import { useUnsavedWarning } from "@/lib/hooks/use-unsaved-warning";
 import type { EditableText, InviteTexts, InvitesData } from "../data";
+import type { Note } from "../test/copy";
 import { useInvitesSave } from "./useInvitesSave";
 
 export type DraftKey = `${InviteEvent}.${EditableText}`;
+
+/** The last test email that left, or may have. `of`: exactly what was sent (the screen and what it said). */
+export type SentTest = Readonly<{ of: string; note: Note; at: number }>;
 
 /**
  * The state of the Inviti tab, held above it (FEAT-2026-030): it survives Persone and Tavoli. `drafts` are only the
@@ -32,6 +36,8 @@ export type InvitesDraft = Readonly<{
   dirty: ReadonlySet<DraftKey>;
   remembered: Readonly<Partial<Record<StyleId, PaletteNumber>>>;
   save: ReturnType<typeof useInvitesSave>;
+  sentTest: SentTest | null;
+  setSentTest(sent: SentTest): void;
 }>;
 
 type Drafts = InvitesDraft["drafts"];
@@ -99,6 +105,7 @@ export function useInvitesDraft(data: InvitesData | null, coupleCount: number): 
   const [channel, setChannel] = useState<"chat" | "email">("chat");
   const [chosen, setChosen] = useState("");
   const [drafts, setDrafts] = useState<Drafts>({});
+  const [sentTest, setSentTest] = useState<SentTest | null>(null);
 
   function setDraft(key: DraftKey, value: string | undefined) {
     setDrafts((current) => (value === undefined ? without(current, key) : { ...current, [key]: value }));
@@ -166,5 +173,7 @@ export function useInvitesDraft(data: InvitesData | null, coupleCount: number): 
     dirty,
     remembered,
     save,
+    sentTest,
+    setSentTest,
   };
 }

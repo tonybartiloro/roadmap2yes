@@ -303,6 +303,8 @@ export function InvitesTab({
             screenOf={screenOf}
             unsaved={(at) => unsavedEvents.has(at)}
             service={email?.service ?? null}
+            last={draft.sentTest}
+            onSent={draft.setSentTest}
             onOpenChange={(open) => {
               if (open) return;
               setTesting(false);

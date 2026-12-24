@@ -37,6 +37,27 @@ export function makeTestGif(
   });
 }
 
+/** The server stops at 60 s: past this no answer is coming (a dead connection, a phone that slept). */
+const GIVE_UP_MS = 75_000;
+
+/** Aborts after `GIVE_UP_MS` of clock: timers stand still while the phone sleeps, so waking looks at the clock too. */
+function deadline(): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController();
+  const end = Date.now() + GIVE_UP_MS;
+  const look = () => {
+    if (Date.now() >= end) controller.abort();
+  };
+  const timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
+  document.addEventListener("visibilitychange", look);
+  return {
+    signal: controller.signal,
+    done: () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+    },
+  };
+}
+
 /**
  * The answer is read at any status. Without one nobody knows whether the email left: `uncertain`, never tried again
  * from here. Only a 401 (no session) and a body refused for its size (413, from the platform) surely did not leave.
@@ -46,8 +67,9 @@ export async function sendTestEmail(input: { ticket: string; to: string; gif: Fi
   form.set("ticket", input.ticket);
   form.set("to", input.to.trim());
   form.set("gif", input.gif);
+  const { signal, done } = deadline();
   try {
-    const response = await fetch(TEST_EMAIL_URL, { method: "POST", body: form });
+    const response = await fetch(TEST_EMAIL_URL, { method: "POST", body: form, signal });
     const reply = (await response.json().catch(() => null)) as TestEmailReply | null;
     if (reply?.kind === "sent" || reply?.kind === "uncertain" || reply?.kind === "refused") return reply;
     // without a session the answer is a bare 401, refused before anything is read
@@ -55,5 +77,7 @@ export async function sendTestEmail(input: { ticket: string; to: string; gif: Fi
     return response.status === 413 ? { kind: "refused", why: "too_big" } : { kind: "uncertain" };
   } catch {
     return { kind: "uncertain" };
+  } finally {
+    done();
   }
 }

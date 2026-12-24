@@ -22,6 +22,7 @@ import {
   type PrepareFailure,
 } from "../test/copy";
 import { GIF_TROUBLE } from "./email-words";
+import type { SentTest } from "./use-invites-draft";
 
 /**
  * What happens in "Manda una prova": the preparation of what is on screen, and what each button does. NOTHING here
@@ -34,28 +35,30 @@ const NO_MARK: SendMark = { done: async () => {}, cancel: async () => {} };
 type Read = Readonly<{ key: string; test: PreparedTest | null; failure: PrepareFailure | null }>;
 type Said = Readonly<{ key: string; note: Note; emailed: boolean }>;
 
-/**
- * The last email that left, or may have: a sheet opened again soon after says so, and does not offer a first send.
- * Kept in memory only, for the time of the limit of the test emails.
- */
-let justLeft: Readonly<{ note: Note; at: number }> | null = null;
+/** What a test is: the screen and what the preparation says of it (the link and the ticket change every time). */
+const sentOf = (key: string, test: PreparedTest) => `${key} ${JSON.stringify(test.content)}`;
 
-/** Tests only. */
-export function forgetSentTest() {
-  justLeft = null;
-}
+const sent = (of: string, note: Note): SentTest => ({ of, note, at: Date.now() });
 
-function stillNews(): Said | null {
-  return justLeft && Date.now() - justLeft.at < LIMIT_WAIT_MS ? { key: "", note: justLeft.note, emailed: true } : null;
-}
-
-export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRunner) {
+export function useTestInvite(
+  screen: TestScreen,
+  {
+    createGif,
+    last,
+    onSent,
+  }: Readonly<{
+    createGif?: typeof createGifRunner | undefined;
+    last: SentTest | null;
+    onSent?: ((sent: SentTest) => void) | undefined;
+  }>,
+) {
   const router = useRouter();
   /** Everything that is sent comes from this: another event or other names are another test. */
   const key = JSON.stringify(screen);
   const [turn, setTurn] = useState(0);
   const [read, setRead] = useState<Read | null>(null);
-  const [said, setSaid] = useState<Said | null>(stillNews);
+  const [said, setSaid] = useState<Said | null>(null);
+  const [openedAt] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   /** The request is on its way: the sheet stays until its answer. */
   const [leaving, setLeaving] = useState(false);
@@ -127,8 +130,8 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
       setLeaving(true);
       const reply = await sendTestEmail({ ticket: test.email.ticket, to: address, gif: file });
       const left = reply.kind === "sent" ? sentNote(address) : reply.kind === "uncertain" ? UNSURE_EMAIL : null;
-      // remembered even if the sheet is gone (the page was left while it travelled)
-      if (left) justLeft = { note: left, at: Date.now() };
+      // kept even if the sheet is gone (the page was left while it travelled)
+      if (left) onSent?.(sent(sentOf(key, test), left));
       if (mine.signal.aborted) return;
       if (left) say(left, true);
       else if (reply.kind !== "refused") return;
@@ -192,6 +195,9 @@ export function useTestInvite(screen: TestScreen, createGif?: typeof createGifRu
      * read again meanwhile: only a change made here takes it away.
      */
     said: said && (said.emailed || said.key === key) ? said : null,
+    /** The outcome of this very test, sent from a sheet closed since, for the time of the limit of the emails. */
+    restored:
+      test && last && openedAt - last.at < LIMIT_WAIT_MS && last.of === sentOf(key, test) ? last.note : null,
     say,
     clear,
     busy,

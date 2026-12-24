@@ -627,6 +627,10 @@ describe("La pagina (FEAT-2026-030)", () => {
       guestIds: ["1", "2"],
     });
     expect(props.screenOf("party", "sample").guestIds).toBeNull();
+    // what left is kept with the tab's state, not with the sheet
+    const sent = { of: "x", note: { tone: "ok", title: "Prova mandata" }, at: 1 } as const;
+    act(() => props.onSent!(sent));
+    expect((sheet.props as TestInviteSheetProps).last).toEqual(sent);
     fireEvent.click(screen.getByRole("button", { name: "Chiudi la prova" }));
     await waitFor(() => expect(document.activeElement).toBe(open));
     expect(actions.saveText).not.toHaveBeenCalled();
