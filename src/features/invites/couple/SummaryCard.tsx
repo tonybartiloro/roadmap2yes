@@ -40,7 +40,7 @@ function Figures({ counts, onShowResend }: { counts: InviteCounts; onShowResend:
           resend ? "justify-between gap-2" : "gap-8",
         )}
       >
-        <Figure n={counts.sent} label="mandati" hidden />
+        <Figure n={counts.sent} label={counts.sent === 1 ? "mandato" : "mandati"} hidden />
         <Figure n={counts.toSend} label="da mandare" hidden />
         {!resend ? null : onShowResend ? (
           <button
@@ -107,17 +107,17 @@ export function SummaryCard({
       <h2 id="inv-summary" className="sr-only">
         Riepilogo
       </h2>
-      <div className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-xl p-4 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-1 md:px-6 min-[73.75rem]:flex-nowrap min-[73.75rem]:gap-x-8">
+      <div className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-xl p-4 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6 md:gap-y-1 md:px-6 min-[73.75rem]:flex min-[73.75rem]:flex-row min-[73.75rem]:gap-x-8">
         {counts ? <Figures counts={counts} onShowResend={onShowResend} /> : null}
         <p
           className={cn(
-            "text-muted-foreground text-sm leading-5 md:order-3 md:w-full min-[73.75rem]:order-none min-[73.75rem]:w-auto min-[73.75rem]:min-w-0 min-[73.75rem]:flex-1",
+            "text-muted-foreground text-sm leading-5 md:col-start-1 min-[73.75rem]:min-w-0 min-[73.75rem]:flex-1",
             counts && "border-border min-[73.75rem]:border-l min-[73.75rem]:pl-8",
           )}
         >
           {COPY.opensWhenSent}
         </p>
-        <SendMenu choices={choices} className="md:ml-auto" />
+        <SendMenu choices={choices} className="md:col-start-2 md:row-span-2 md:row-start-1 min-[73.75rem]:ml-auto" />
       </div>
       {missing.map((item) => (
         <Notice key={item.key} testId={`missing-${item.key}`} text={item.text}>

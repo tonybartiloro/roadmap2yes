@@ -14,7 +14,6 @@ export const COPY = {
   open: "Prepara il save the date",
   view: "Vedi il save the date",
   optional: "Facoltativo",
-  intro: "Una cartolina con la data, da mandare in chat prima dell'invito. Chi vuole manda subito l'invito.",
   sameForAll: "La cartolina è uguale per tutti: può andare a più chat e nelle chat di gruppo.",
   notTheParty: "Non mandare quella del matrimonio in una chat dove c'è chi è solo al party.",
   unknownReach: "L'app non sa a chi è arrivata: questo è solo l'elenco di chi la riguarda.",

@@ -130,7 +130,7 @@ test("the Inviti tab: three blocks in one column, the summary, the suggestion, n
     "Messaggi",
   ]);
   await expect(page.getByTestId("invite-counts")).toHaveText("Mandati 0 · Da mandare 1");
-  await expect(t).toContainText("Gli invitati vedono l'invito quando lo mandi.");
+  await expect(t).toContainText("Gli invitati vedono l'invito quando lo mandate.");
   await expect(t).toContainText(
     "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
   );

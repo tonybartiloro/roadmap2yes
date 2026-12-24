@@ -3,9 +3,8 @@ import { TEXT_LIMITS, joinNames, type Placeholder, type TextField, type TextProb
 /** Words of the Inviti tab that are not in a component (design 2.1, 3.1, 3.2). */
 
 export const COPY = {
-  opensWhenSent: "Gli invitati vedono l'invito quando lo mandi.",
+  opensWhenSent: "Gli invitati vedono l'invito quando lo mandate.",
   appliesNow: "Le scelte si salvano da sole e valgono subito anche per chi ha già il link.",
-  trial: "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
   readOnly: "Potete vedere gli inviti, non cambiarli.",
   chatArrives: "Così arriva in chat: il video, il messaggio e il link.",
   testHint: "Arriva solo a voi. Non conta come invio.",

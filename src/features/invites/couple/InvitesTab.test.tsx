@@ -85,7 +85,7 @@ describe("Riepilogo", () => {
   it("shows the numbers, the line of the design and no switch; no guest to invent (BR1)", () => {
     view();
     expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 2");
-    expect(screen.getByText("Gli invitati vedono l'invito quando lo mandi.")).toBeTruthy();
+    expect(screen.getByText("Gli invitati vedono l'invito quando lo mandate.")).toBeTruthy();
     expect(screen.queryByText(/invitato finto/)).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("note")).toBeNull();
