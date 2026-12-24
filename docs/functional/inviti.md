@@ -269,6 +269,118 @@ Se **qualcuno ha già risposto**, le risposte sono **chiuse** o l'invitato torna
 
 L'invitato non vede mai gli invitati o gli inviti degli altri, e la pagina non porta il nome del gruppo.
 
+## Save the date
+
+Il **save the date** è una cartolina con la data, che si manda in anticipo a chi deve organizzarsi per il giorno del matrimonio o della festa. Dice "segnatevi questa data". Non è l'invito: non chiede di rispondere, non ha i nomi degli invitati, né l'ora, né il programma, né un link per le risposte. L'invito con tutti i dettagli arriva dopo.
+
+**È facoltativo.** Non è un passaggio obbligatorio: se non lo volete, mandate direttamente l'invito. Gli inviti si preparano e si mandano come sempre, senza avvisi, conferme o passaggi in più. Nessun numero o elenco vi dice che il save the date manca.
+
+Lo trovate nel **Riepilogo** della scheda **Inviti**, sotto i conteggi, con il pulsante **Prepara il save the date** e la scritta **Facoltativo**. Lo stesso foglio si apre anche dalla tappa del Percorso (vedi [Percorso](percorso.md)).
+
+### Le due versioni
+
+- **Matrimonio**: per chi viene alla cerimonia.
+- **Party**: per chi è invitato solo alla festa. Dice "party" e non fa pensare alla cerimonia.
+
+La versione **Party** compare solo se almeno una persona è "Solo al party". La versione **Matrimonio** compare se almeno una persona è "Tutto". Senza invitati c'è solo il Matrimonio.
+
+Ogni versione ha la sua frase e il suo messaggio. Gli sposi, la data e il comune sono quelli che avete già scritto nell'app.
+
+### Che cosa c'è sulla cartolina
+
+- la scritta **Save the date**;
+- la frase, per esempio "Una data da segnare: ci sposiamo!";
+- i nomi degli sposi, nell'ordine scelto per gli inviti, per esempio "Jolanda e Tito";
+- il giorno, per esempio "sabato 12 giugno 2027";
+- il comune della location, per esempio "Fiesole", se l'avete scritto nella scheda della location.
+
+Se il comune non c'è, la riga non compare. Sulla cartolina non compaiono né nomi di invitati, né ora, né link.
+
+La cartolina è **uguale per tutti**: può andare a più chat insieme e nelle chat di gruppo. Non mandate quella del matrimonio in una chat dove c'è chi è solo al party: il foglio ve lo ricorda.
+
+### Stile e testi
+
+Scegliete uno dei tre stili dell'evento e una delle sue quattro varianti di colore. La prima volta si parte dallo stile dell'ultimo save the date mandato della stessa versione, oppure da quello scelto per l'invito. Lo stile del save the date **non cambia l'aspetto degli inviti**.
+
+Frase e messaggio sono già scritti e potete modificarli. **Torna al testo predefinito** li rimette come sono in partenza. Il messaggio predefinito dice la data e il comune, e rimanda l'invito a più avanti.
+
+- Se manca un dato che il testo usa (per esempio la data), l'app dice quale e non si può mandare finché non lo togliete o lo sistemate.
+- Se l'app non conosce un segnaposto, o se un testo è troppo lungo, il foglio dice perché.
+- Nel save the date non si possono usare **{nomi}**, **{vi}** e **{ora}**: la cartolina è uguale per tutti e non dice l'ora.
+
+### Prima di mandarlo: anteprima
+
+Prima di mandare vedete la cartolina animata e il messaggio esatto che parte. Con **Rivedi** la fate ripartire. Se il telefono riduce il movimento, o non riesce a fare l'animazione, vedete la cartolina ferma, con gli stessi contenuti.
+
+Mentre scegliete stile e frase l'anteprima resta viva. Se cambiate lo stile o la frase, il video già pronto si scarta; se cambiate solo il messaggio, il video resta.
+
+### Mandarlo dal telefono
+
+1. Toccate **Prepara il video** e aspettate che sia pronto.
+2. Controllate l'anteprima e il messaggio.
+3. Toccate **Manda in chat**. Si apre la condivisione del telefono con **un messaggio solo**: video e testo. Il testo è già copiato: se sotto il video non compare, incollatelo.
+4. Quando l'invio è partito, compare la riga in **Save the date mandati**.
+
+Lo stesso video si può rimandare quante volte volete finché il foglio è aperto, senza farlo di nuovo.
+
+### Mandarlo dal computer
+
+Dove il browser non sa condividere il video (di solito il computer), al posto di **Manda in chat** c'è **Scarica il video**. Il testo viene copiato nello stesso momento. Mandate voi il file in chat con il testo, poi tornate e toccate **L'ho mandato**. Solo allora l'invio risulta segnato.
+
+Per l'email l'app non manda nulla: scaricate il video e allegatelo voi, poi toccate **L'ho mandato**.
+
+Se il browser non sa condividere il testo, **Manda solo il messaggio** apre WhatsApp (la versione per il computer) con il messaggio pronto, e l'invio risulta segnato appena toccate. Se poi non l'avete mandato, tornate nel foglio e toccate **Annulla** nella riga (vedi sotto).
+
+**Copia messaggio** copia solo il testo. Copiare **non segna nulla**.
+
+Se il video non si può fare, il foglio lo dice e potete mandare solo il messaggio.
+
+### Save the date mandati
+
+Ogni invio segnato diventa una riga, con la versione, il giorno e l'ora, e chi l'ha segnato.
+
+- Le cartoline identiche si raggruppano. "dal 3 al 5 marzo" vuol dire che la stessa cartolina è partita più volte in quei giorni.
+- **Com'era** rivede la cartolina e il messaggio come sono partiti, anche se dopo avete cambiato tutto.
+- Chi ha solo il permesso di lettura vede l'anteprima e le cartoline mandate, ma non può mandare.
+
+### Annulla
+
+**Annulla**, accanto alla riga, toglie l'ultimo invio di quel gruppo, cioè il più recente. Se la stessa cartolina è partita tre volte, la riga passa da "dal 3 al 5 marzo" a "3 marzo"; quando non ne resta nessuna, la riga sparisce.
+
+**Annulla fa solo questo**:
+
+- toglie il segno dalla lista e dall'archivio;
+- **non ritira il messaggio**: se è già partito in chat, resta lì. Cancellatelo a mano dalla chat;
+- non tocca gli inviti, i link, né la tappa del Percorso;
+- se era l'ultima cartolina mandata di quella versione, i testi scritti a mano tornano nel foglio, come bozza.
+
+Se avete solo copiato il testo, o se la condivisione è stata annullata dal telefono, non c'è nessuna riga da annullare.
+
+### Hai finito?
+
+Dopo il primo invio il foglio propone **Hai finito? Segna la tappa come fatta**, con **Annulla**. Mandare il save the date **non completa la tappa da solo**: la segnate voi. Se il salvataggio della tappa fallisce, il foglio lo dice e l'invio resta segnato.
+
+### Se cambiano la data o il comune
+
+Se dopo aver mandato la cartolina cambiate la data o il comune, il foglio e il Riepilogo dicono, per esempio, "Il save the date che avete mandato diceva 12 giugno 2027", e propongono di mandarne uno nuovo. Il messaggio predefinito inizia allora con "Attenzione, è cambiato qualcosa: ", se ci sta nel limite di caratteri.
+
+- L'avviso sparisce quando mandate il nuovo save the date, oppure quando rimettete il dato com'era.
+- Se la cartolina mandata **non aveva** il comune, sceglierlo dopo non è un cambiamento e non fa comparire l'avviso.
+- Nulla parte da solo: il nuovo save the date lo mandate voi.
+
+### L'app non sa a chi è arrivato
+
+Il save the date non ha un link e non registra chi lo riceve. Il video esce dalla vostra chat e l'app non lo vede. L'elenco **A chi mandarlo**, nel foglio, mostra solo chi riguarda quella versione, con nomi e gruppi: è un elenco, non una lista di chi l'ha ricevuto. Per sapere chi l'ha ricevuto guardate le vostre chat.
+
+### Provarlo prima su di voi
+
+Prima di mandarlo agli altri, provate:
+
+1. Mandate la cartolina a voi stessi in chat, con il messaggio.
+2. Guardate il video e controllate che sotto ci sia il testo.
+3. Tornate nel foglio e, nella riga in **Save the date mandati**, toccate **Annulla**.
+4. Cancellate il messaggio dalla chat: **Annulla** toglie solo la riga, non ritira il messaggio.
+
 ## Provare con un invitato finto
 
 Prima di mandare inviti veri, provate come li vedranno gli altri, con un invitato finto che ha **la vostra email e il vostro telefono**:
@@ -283,6 +395,7 @@ Prima di mandare inviti veri, provate come li vedranno gli altri, con un invitat
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-24 | FEAT-2026-028 | Nuova sezione [Save the date](#save-the-date): cartolina facoltativa, versioni Matrimonio e Party, invio dal telefono e dal computer, "Save the date mandati", Annulla, avviso se cambia la data, prova su di voi |
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: invito per email con anteprima esatta, "Manda a tutti" con chi resta fuori, Interrompi e Riprendi, limite al giorno, esiti e che cosa fare, copie che restano nella posta inviata |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, solo messaggio, telefoni senza video, coda "Con il video", avviso oltre 12 nomi, Inviti mandati e "Com'era", Da rimandare, nomi scritti a mano nelle copie |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |

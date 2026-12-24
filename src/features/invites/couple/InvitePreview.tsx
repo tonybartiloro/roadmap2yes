@@ -43,11 +43,14 @@ export function InvitePreview({
   content,
   heading,
   names,
+  label = "Anteprima dell'invito",
   factory = createInvitePlayer,
   readMotion = motionChoice,
 }: {
   content: InviteContent;
   heading: string;
+  /** Accessible name of the section. */
+  label?: string;
   /** "Nomi di esempio, non sono veri" when the names are samples; empty otherwise. */
   names?: string;
   factory?: Factory;
@@ -174,7 +177,7 @@ export function InvitePreview({
 
   const message = busy ? COPY.videoBusy : phase === "loading" ? COPY.previewing : phase === "failed" ? COPY.stillOnly : "";
   return (
-    <section aria-label="Anteprima dell'invito" className="flex min-w-0 flex-col gap-2">
+    <section aria-label={label} className="flex min-w-0 flex-col gap-2">
       <h3 className="text-base font-medium">{heading}</h3>
       {names ? <p className="text-muted-foreground text-sm">{names}</p> : null}
       <div

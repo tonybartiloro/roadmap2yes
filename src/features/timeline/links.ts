@@ -13,6 +13,10 @@ export const GUESTS_TASK_KEYS: ReadonlySet<string> = new Set([
   "raccogli-conferme",
 ]);
 
+/** The task that opens the save the date (FEAT-2026-028), and the guest page part it links to. */
+export const SAVE_THE_DATE_TASK_KEY = "save-the-date";
+export const SAVE_THE_DATE_HREF = `${GUESTS_HREF}?scheda=save-the-date`;
+
 export const PERCORSO_HREF = "/percorso";
 
 /** `?anteprima=<option id>` preview URL (design §3.8): the state lives in the URL. */

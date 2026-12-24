@@ -29,6 +29,7 @@ import { NativeSelect } from "@/features/decisions/form-bits";
 import type { GuestView } from "@/features/guests/data";
 import type { Recipient } from "@/features/rsvp/view";
 import type { EditableText, InviteTexts, InvitesData } from "../data";
+import { SaveTheDateBlock, type SaveTheDateEntry } from "../save-the-date/SaveTheDateBlock";
 import { FirstPartnerField, SummaryBlock, TimeField } from "./Blocks";
 import { TabConflict } from "./ConflictBlock";
 import { COPY, emailMissingText, missingText, problemText, TEXT_NAMES } from "./copy";
@@ -84,7 +85,10 @@ export function InvitesTab({
   onShowResend,
   email,
   canWrite,
+  saveTheDate,
 }: {
+  /** The save the date (optional); absent on a database without its archive. */
+  saveTheDate?: SaveTheDateEntry | undefined;
   /** The emails to guests; absent on a database that does not have them yet. */
   email?: TabEmail | undefined;
   /** Leads to the recipients "Da rimandare" in Persone; absent when nobody can say who they are. */
@@ -213,6 +217,7 @@ export function InvitesTab({
             ) : null}
           </>
         ) : null}
+        {saveTheDate ? <SaveTheDateBlock {...saveTheDate} canWrite={canWrite} /> : null}
       </section>
 
       <section aria-labelledby="inv-look" className="flex flex-col gap-4">

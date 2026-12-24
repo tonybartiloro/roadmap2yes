@@ -57,6 +57,12 @@ test("the list and the Inviti tab open with no error, the numbers are right, and
   await expect(page.getByLabel("Messaggio in chat")).toBeVisible();
   await expect(page.getByLabel(/dell'email/)).toHaveCount(0);
   await noEmails(page);
+  // FEAT-2026-028: this database has no archive of the save the date either, so no entry point, also from its address
+  await expect(page.getByTestId("std-entry")).toHaveCount(0);
+  await page.goto("/invitati?scheda=save-the-date");
+  await expect(page.getByTestId("invite-counts")).toBeVisible();
+  await expect(page.getByTestId("std-entry")).toHaveCount(0);
+  await expect(page.getByTestId("save-the-date")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(578); -- generated per table: adding a table to the oracle changes this number (and must)
+select plan(587);-- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -108,6 +108,9 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('sent_invites', 'wedding_id', 'wedding_id', true, null, false, null, null),
   ('sent_invite_people', 'wedding_id', 'wedding_id', true, null, false, null, null);
+-- FEAT-2026-028: the archive of the save the date (SELECT-only: written by RPCs)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('sent_save_the_dates', 'wedding_id', 'wedding_id', true, null, false, null, null);
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -194,6 +197,8 @@ begin
   insert into public.sent_invite_people (wedding_id, sent_id, position, part, guest_id, first_name)
     select p_wedding, s.id, 1, 'wedding', g.id, g.first_name from public.sent_invites s join public.guests g on g.wedding_id = s.wedding_id
     where s.wedding_id = p_wedding and g.spouse is null;
+  insert into public.sent_save_the_dates (id, wedding_id, channel, event, style, palette, couple, date, phrase, message, sent_by)
+    values (gen_random_uuid(), p_wedding, 'video', 'wedding', 'fedi', 2, '{Jolanda,Tito}', '2031-06-12', 'Frase finta', 'Testo finto', p_founder);
   insert into public.location_estimates (wedding_id, source) values (p_wedding, 'guest_list');
   insert into public.gift_items (wedding_id, kind, name, amount_cents) values (p_wedding, 'fund', 'Viaggio', 500000);
   insert into public.gifts_received (wedding_id, item_id, giver, amount_cents, received_on)

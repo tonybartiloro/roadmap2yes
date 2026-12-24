@@ -3,21 +3,21 @@ id: FEAT-2026-027
 title: "Difetti di layout su telefono e computer"
 type: bugfix
 size: S
-phase: F3
+phase: done
 branch: feature/FEAT-2026-027-difetti-layout
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 gates:
   a_requirements: "approved 2026-12-23 by tonybartiloro"
   b_plan: "approved 2026-12-23 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-24 by tonybartiloro"
 environments:
   staging: not-applicable
-  production: pending
+  production: "deployed 2026-12-24"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/43"
   brief: ""
   plan: ""
   docs_functional: ""

@@ -122,6 +122,11 @@ describe("tables read with the secret key", () => {
       some: ["public.invite_email_claim", "public.invite_email_settle", "private.invite_email_slots"],
       replaced: [],
     },
+    {
+      file: "20261226100000_save_the_date.sql",
+      some: ["public.sent_save_the_dates", "public.save_the_date_mark_sent", "private.save_the_date_card"],
+      replaced: [],
+    },
   ])("$file gives service_role nothing, and says so (the local stack grants by default)", ({ file, some, replaced }) => {
     const sql = read(`supabase/migrations/${file}`).replace(/--.*$/gm, "");
     const statements = sql.split(";");

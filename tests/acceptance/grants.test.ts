@@ -112,6 +112,8 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "rsvp_open_invite",
       "rsvp_set_name_order",
       "rsvp_set_split",
+      "save_the_date_mark_sent",
+      "save_the_date_unmark_sent",
     ]);
   });
 

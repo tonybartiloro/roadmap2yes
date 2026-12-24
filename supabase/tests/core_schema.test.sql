@@ -42,6 +42,7 @@ select is(
     'rsvp_set_response(uuid,text,text[],text,timestamp with time zone)',
     'rsvp_set_split(uuid,integer,text,jsonb)',
     'rsvp_status(timestamp with time zone)', 'rsvp_unmark_shared(uuid,jsonb)',
+    'save_the_date_mark_sent(uuid,jsonb)', 'save_the_date_unmark_sent(uuid)',  -- FEAT-2026-028 (T1)
     'set_reference_scenario(uuid)', 'set_seat_witnesses(uuid,boolean,uuid[])', 'sync_my_email()', 'update_partner_email(text,text)',
     'upsert_partner_b(text,text,text,text)'
   ]::text[], 'authenticated can execute exactly the allowlist (T8/T9 extend it)');
