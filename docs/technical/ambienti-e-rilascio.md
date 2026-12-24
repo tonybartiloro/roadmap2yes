@@ -655,6 +655,17 @@ Una migrazione **additiva**, `20261225100000_invite_emails.sql` (M4): cinque col
 - [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel all'uscita 3. Le email partite non si ritirano e i loro link continuano ad aprire l'invito. **Con il codice vecchio non si vedono**: le email in "Inviti mandati", "Non partita" e "Non sappiamo se è partita", "Manda per email", "Manda a tutti", oggetto e testo dell'email. "Da rimandare" guarda solo la chat; chi ha un'email inviata risulta "Condiviso il". I dati restano e riappaiono con il codice nuovo; "Elimina definitivamente" toglie ancora nomi e indirizzi. Lo schema si corregge in avanti.
 - **Freno senza rollback**: **Spegni le email** ferma anche i promemoria e il recupero del codice.
 
+## Rilascio di FEAT-2026-028 (save the date)
+
+Una migrazione **additiva**, `20261226100000_save_the_date.sql` (M5): una tabella nuova, due funzioni pubbliche, una funzione privata. Nessuna riga, colonna o funzione esistente cambia. Nessun flag, nessuna variabile nuova, nessuna dipendenza nuova. Va dopo l'uscita 4 di FEAT-2026-026. Il save the date è facoltativo: senza di lui gli inviti funzionano come prima.
+
+- [ ] **Prima del merge**: CI verde con `e2e-full`, OK dello sviluppatore al Gate C. Le prove a vista delle sei cartoline sono in locale, con dati finti.
+- [ ] **Migrazione e deploy partono insieme.** Il codice nuovo sullo schema vecchio legge "non migrato": la scheda Inviti resta quella di oggi, senza il punto d'ingresso. Il codice vecchio, o una pagina rimasta aperta, sullo schema nuovo ignora la tabella. Si segue `migrate` fino al verde.
+- [ ] **L'anteprima della PR non ha la migrazione**: lì il punto d'ingresso non compare. La prova si fa in locale.
+- [ ] **Subito dopo**, in sola lettura: Invitati si apre; i numeri di "Mandati" e "Da mandare" sono quelli di prima del merge; un link già mandato apre la stessa pagina; nessun errore nei log.
+- [ ] **Poi la coppia** fa la prova dal proprio telefono, con se stessa: si manda la cartolina in chat, si tocca **Annulla** in "Save the date mandati" e si cancella il messaggio dalla chat (vedi [Inviti](../functional/inviti.md#save-the-date)).
+- [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel. La tabella resta, inutilizzata; le righe riappaiono con il codice nuovo. Lo schema si corregge in avanti.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -719,3 +730,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 3 (video in chat, M3 additiva, prove sul telefono, rollback) |
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |
+| 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback) |

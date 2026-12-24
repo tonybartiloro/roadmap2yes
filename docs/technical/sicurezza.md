@@ -443,6 +443,19 @@ Decisione: [ADR-0013](../adr/0013-inviti-mandati-ed-email-agli-invitati.md), pun
 
 **Dipendenza.** `gifenc` 1.0.3 (MIT, nessuna dipendenza) è fermo dal 2022: versione fissa, gira solo nel browser sui nostri pixel (SEC4-7).
 
+## Save the date (FEAT-2026-028)
+
+Migrazione `20261226100000_save_the_date.sql`, struttura in [Modello dati](modello-dati.md#save-the-date-m5-feat-2026-028).
+
+- **Che cosa si conserva.** Nomi degli sposi, data, comune, stile, colori, frase, messaggio, canale, chi e quando. **Nessun dato di invitati**: nessun nome, nessun link, nessun legame con `guests`, `rsvp_links` o `sent_invites`. Un nome scritto a mano nella frase o nel messaggio resta nell'archivio: è il residuo già noto per le copie degli inviti. Il video nasce nel browser e non passa dal server: arrivano solo i dati della cartolina.
+- **Chi legge.** Solo `authenticated` con `guests/read` del proprio matrimonio, sotto RLS. `anon` e `service_role` non ricevono nulla: `revoke all` da `public, anon, authenticated, service_role`, poi solo `select` ad `authenticated`.
+- **Chi scrive.** Nessuna scrittura diretta. `save_the_date_mark_sent` e `save_the_date_unmark_sent` sono `SECURITY DEFINER` con `search_path` fissato, chiedono `guests/write` e agiscono solo sul matrimonio del chiamante; `execute` solo ad `authenticated`.
+- **Nessun audit e nessuna Novità** su questa tabella (BR5): la funzione non scrive in `audit_log`, e nessun log riporta i testi o i nomi.
+- **Cancellazione.** "Elimina definitivamente" di un invitato non tocca questa tabella, perché non la lega a nessuna persona. "Annulla" cancella una sola riga, quella che l'utente sta annullando.
+- **Tetto** di 500 cartoline per matrimonio (`too_many_sent`), contato sotto un lock per matrimonio.
+- **Ripetizioni.** L'`id` nasce sul telefono: riprovare dopo una risposta persa non crea una seconda riga (`on conflict do nothing`).
+- **Residui accettati.** Ciò che è partito resta nelle chat. Un nome scritto a mano nei testi resta nelle righe anche dopo "Elimina definitivamente", come per gli inviti.
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -477,3 +490,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-23 | FEAT-2026-026 | Uscita 3 (ADR-0013): `sent_invites` e `sent_invite_people`, accessi, cancellazione, nessun audit, tetto di 5000 copie, video solo nel browser |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2 (ADR-0011, ADR-0012): `rsvp_targets` come unica regola, privilegi delle tabelle nuove, chiave `invitation` chiusa, segno `invite_at`, ganci di prova solo con `E2E_CLOCK`, residui SEC2-2 e SEC2-9 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |
+| 2026-12-24 | FEAT-2026-028 | Save the date: tabella `sent_save_the_dates` con lettura solo ad `authenticated` con `guests/read`, due funzioni `SECURITY DEFINER` con `guests/write`, nessun audit, nessun dato di invitati, tetto di 500 cartoline |
