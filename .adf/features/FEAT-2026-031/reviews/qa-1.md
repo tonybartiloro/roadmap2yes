@@ -21,7 +21,9 @@ Scope reviewed: Soldi, Tavoli/Sala, Persone. Product code at 89cbdbc1; specs e2e
 This machine, one worker, two runs of 3 loads. 89cbdbc1: 2144-2350 ms, open group 9-11 ms. 578ad79: 2126-2443 ms, open group 11 ms. No regression; the limit fails here on both. Not measured on CI.
 
 ## Full suite
-Running on 89cbdbc1: results to follow.
+On 89cbdbc1, `--workers 2`.
+- mobile: 478 passed, 41 failed, 3 skipped (38.5 min). All 41 wait on the old Persone screen (group closed on a phone, buttons in it, search behind the lens), mostly `inviti.*` specs which part 2b had not touched. No product defect seen among them. Specs updated, rerun pending.
+- desktop, other projects: running.
 
 ## AC coverage
 AC1 ✅ (nuova-grafica-2, updated specs) · AC2 ✅ · AC3 ✅ (nine widths) · AC4 pending (test written, not yet run) · AC5 ✅ (Persone on a computer, 10 tests) · AC6 ✅ · AC7 ✅ (Home and Soldi same figure) · AC8 ✅ (legend) · AC9 pending full suite (D2) · AC10 ✅ except D1 pending full suite · AC11 pending full suite (axe) · AC12 ❌ here (see above) · AC13 pending full suite (degraded)
