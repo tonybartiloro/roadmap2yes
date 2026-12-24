@@ -86,7 +86,6 @@ export function insideFit(item: RoomItem, cellPx: number) {
   const clear = 2 * (AROUND + AROUND_MARK / 2);
   const w = (item.fp.w - clear) * cellPx;
   const h = (item.fp.h - clear) * cellPx;
-  const round = (item.table.shape ?? "round") === "round";
   return {
     name: h >= 2 * LINE_PX && clearOfChairs(item, textPx(mapName(item), fontPx) * 0.96, cellPx),
     count: h >= LINE_PX && textPx(mapCount(item), fontPx) + marksPx(item) <= w,
