@@ -564,6 +564,15 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  // FEAT-2026-028: the archive of the save the date, as above (save_the_date_mark_sent, save_the_date_unmark_sent)
+  sent_save_the_dates: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -640,6 +649,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   invite_email_claim: "user", // FEAT-2026-026 (T25): as above
   invite_email_settle: "user", // FEAT-2026-026 (T25): as above
   invite_email_usage: "user", // FEAT-2026-026 (SEC4-4): as above
+  save_the_date_mark_sent: "user", // FEAT-2026-028: as above
+  save_the_date_unmark_sent: "user", // FEAT-2026-028: as above
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -673,6 +684,8 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "invite_email_claim",
   "invite_email_settle",
   "invite_email_usage",
+  "save_the_date_mark_sent",
+  "save_the_date_unmark_sent",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

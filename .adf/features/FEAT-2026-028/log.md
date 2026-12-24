@@ -23,3 +23,6 @@
 ## F3 prova completa, 2026-12-24
 - Suite e2e intera in locale, tre parti insieme: 863 passati, 2 falliti, poi verdi. (1) "500 guests" sotto 1 s: superato solo col computer carico; a macchina libera circa 730 ms contro i 690 di main. (2) "a text that needs the hour": il foglio dell'email si apriva prima della rilettura della pagina; corsa del test, con lo stesso codice di main (dove non è uscita in 30 prove); il database rifiuta comunque il doppio invio. Ora il test aspetta "Condiviso il", 96 su 96 sotto carico.
 - Inviti e save the date con disegno software (`--use-angle=swiftshader --disable-gpu`): 122 su 122.
+
+## F5 rilascio, 2026-12-24
+- PR #44. Primo giro della CI: rosso solo il job del database, perché la matrice dei permessi delle prove via API (`tests/acceptance/support/matrix.ts`) non conosceva la tabella e le due funzioni nuove. Dichiarate, con una riga vera nel seme e le prove che la chiave del server non le raggiunge: 742 su 742 in locale. I permessi nella migrazione erano già giusti.
