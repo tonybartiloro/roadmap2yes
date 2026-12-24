@@ -14,3 +14,4 @@
 - Prove: `qa-1`; controllo visivo: `design-1`. Correzioni venute da lì: il compito successivo appare 0,25 s dopo "Fatto" (era 1,25 s, di più con letture lente), anello delle risposte pieno per errore, rose tagliate, ritardi detti anche a parole.
 - Due prove della CI notturna di `main`, instabili senza scheda grafica, rese stabili qui (`inviti.public` "Salta, Escape and Back", `inviti.couple` AC19).
 - Guida e documenti aggiornati; ADR 0014.
+- Prova completa: 896 verdi, 3 rossi. Uno era vero: a 320 px il messaggio con "Annulla" copriva "Togli il filtro", ultimo della pagina; ora, finché c'è il messaggio, la pagina scorre oltre (`--toast-space`). "500 invitati sotto 1 s": con il computer carico (carico 22-26) `main` 1,8-2,5 s e questo ramo 2,3-2,5 s in prove alternate; decide la CI. La riga del logo a 320 px è verde da sola.

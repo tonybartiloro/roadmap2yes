@@ -76,6 +76,8 @@
     --page-title-leading: 2.5rem;
     /* Room taken by the floating navigation bar; anything fixed or sticky at the bottom uses it. */
     --bar-space: 0px;
+    /* Room taken by a message at the bottom, while it is shown. */
+    --toast-space: 0px;
     --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
     --bar-shadow: 0 2px 6px rgb(0 0 0 / 0.1), 0 12px 32px rgb(0 0 0 / 0.18);
   }
@@ -99,9 +101,19 @@
     }
   }
 
+  /*
+   * A message with "Annulla" stays for some seconds above the bar, over the last control of a page
+   * scrolled to its end. While it is there the page can scroll past it (two lines of text at most).
+   */
+  @media (width < 48rem) {
+    html:has([data-sonner-toast][data-y-position="bottom"]:not([data-removed="true"])) {
+      --toast-space: 5.5rem;
+    }
+  }
+
   html {
     /* Focus must not be hidden by the fixed navigation bar or the preview banner (design §8). */
-    scroll-padding-bottom: calc(var(--bar-space) + 1rem);
+    scroll-padding-bottom: calc(var(--bar-space) + var(--toast-space) + 1rem);
     scroll-padding-top: 4rem;
     -webkit-text-size-adjust: 100%;
   }
@@ -118,6 +130,7 @@
   }
 
   body {
+    padding-bottom: var(--toast-space);
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
