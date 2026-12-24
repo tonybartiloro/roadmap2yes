@@ -1,190 +1,177 @@
-import Link from "next/link";
-import { Countdown } from "@/components/Countdown";
-import { EmailOffBanner } from "@/components/EmailOffBanner";
-import { formatShortDate } from "@/components/format";
-import { HelpLink } from "@/components/HelpLink";
-import { Button } from "@/components/ui/button";
-import type { UpcomingPayment } from "@/domain/budget";
-import type { NewsItem } from "@/domain/news";
-import { todayInRome } from "@/lib/dates/plain-date";
-import { formatEuro } from "@/lib/money";
-import { showWelcome } from "./model";
-import { NextStepCard } from "./NextStepCard";
+import type { ReactNode } from "react";
+import { Gift, MailX, UserPlus } from "lucide-react";
+import { NoticeRow } from "@/components/NoticeRow";
+import { plural } from "@/components/format";
+import { Hero } from "./Hero";
+import { heroView, showWelcome, type HeroState } from "./model";
+import { NewsRow } from "./NewsRow";
 import { SectionError } from "./SectionError";
-import type { HomeData, PaymentsData, ReferenceData } from "./types";
+import { PaymentsCard } from "./Tiles";
+import { TodoCard } from "./TodoCard";
+import type { HomeData } from "./types";
 import { WelcomeCard } from "./WelcomeCard";
 
+/** What the app says about its emails (`loadEmailState`). */
+export type EmailNotice = "off" | "fault" | null;
+
 /**
- * The Home (design §3.3), top to bottom: greeting, countdown, "Prossimo passo", payments,
- * "Novità" (or the welcome card). A server component: every block already knows if it
- * loaded; a failed one shows its own error card and the others stay.
+ * The boxes that load on their own, each already wrapped in its `Suspense` by the page. `null` or
+ * absent = not for this viewer (no permission): the others widen.
  */
-export function HomeScreen({ data }: { data: HomeData }) {
-  const welcome = showWelcome(data.visit, data.mySlot);
-  const noDate = data.reference.ok && data.reference.data.value.kind === "none";
+export interface HomeSlots {
+  readonly rings?: ReactNode;
+  readonly tiles?: ReactNode;
+  readonly day?: ReactNode;
+  readonly thanks?: ReactNode;
+}
+
+/**
+ * The Home (design §6). One column on the phone; from 768 px the header beside "Da fare adesso";
+ * on a computer 12 columns. The order in the page is the reading order of the phone.
+ */
+export function HomeScreen({
+  data,
+  email = null,
+  slots = {},
+}: {
+  data: HomeData;
+  email?: EmailNotice;
+  slots?: HomeSlots;
+}) {
+  const view = data.reference.ok ? heroView(data.reference.data) : undefined;
+  const state: HeroState | undefined = view?.state;
+  const special = state === "today" || state === "after";
+  const noDate = state === "none";
+  const welcome = !special && showWelcome(data.visit, data.mySlot);
+  const payments = data.payments.ok ? data.payments.data : null;
+  const invite = !data.partnerJoined && data.access.invite && !special;
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-start justify-between gap-2">
-        <h1 className="text-2xl leading-8 font-semibold">
-          {data.myName
-            ? `Ciao ${data.myName}, ecco cosa ti aspetta oggi`
-            : "Ciao, ecco cosa ti aspetta oggi"}
-        </h1>
-        <HelpLink route="/" />
+    <div
+      data-wide=""
+      className="motion-safe:*:animate-in motion-safe:*:fade-in motion-safe:*:slide-in-from-bottom-2 grid grid-cols-[minmax(0,1fr)] gap-3 *:duration-500 md:grid-cols-2 md:gap-3.5 lg:grid-cols-12 lg:gap-4"
+    >
+      <div className="grid min-w-0 lg:col-span-7">
+        <Hero names={data.coupleName} {...(view ? { view } : {})} />
       </div>
 
-      <EmailOffBanner />
-
-      {/* Two stacked columns from 768 px (no shared rows, so no holes); one column below, in the
-          same reading order: countdown, next step, payments, news. */}
-      <div className="grid gap-6 md:grid-cols-2 md:items-start">
-        <div className="flex flex-col gap-6">
-          {data.reference.ok ? (
-            <ReferenceBlock reference={data.reference.data} />
-          ) : (
-            <SectionError title="Non riesco a mostrarti il conto alla rovescia" />
-          )}
-
-          {data.steps.ok ? (
-            <NextStepCard
-              steps={data.steps.data}
-              partnerName={data.partnerName}
-              noDate={noDate}
-              today={data.today}
+      {email && state !== "today" ? (
+        <div role="status" className="col-span-full min-w-0 md:-order-1">
+          {email === "fault" ? (
+            <NoticeRow
+              tone="fault"
+              icon={<MailX />}
+              title="Le email non partono."
+              href="/altro/servizio-email"
+              actionLabel="Controlla"
             />
           ) : (
-            <SectionError title="Non riesco a mostrarti il prossimo passo" />
+            <NoticeRow
+              icon={<MailX />}
+              title="Le email sono spente"
+              detail="I promemoria li trovi solo qui nell'app."
+            />
           )}
         </div>
+      ) : null}
 
-        <div className="flex flex-col gap-6">
-          {data.payments.ok ? (
-            <PaymentsBlock payments={data.payments.data} />
-          ) : (
-            <SectionError title="Non riesco a mostrarti i pagamenti" />
-          )}
+      <div className="flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4">
+        {view ? null : <SectionError title="Non riesco a mostrarti il conto alla rovescia" />}
+        {welcome ? (
+          <WelcomeCard userId={data.userId} name={data.myName} partnerName={data.partnerName} />
+        ) : null}
+        {state === "today" ? (
+          slots.day
+        ) : state === "after" ? (
+          <>
+            {slots.thanks}
+            <OpenPayments data={data} />
+          </>
+        ) : !data.access.readTasks ? null : data.steps.ok ? (
+          <div className="grid flex-1">
+            <TodoCard
+              steps={data.steps.data}
+              partnerName={data.partnerName}
+              today={data.today}
+              canWrite={data.access.writeTasks}
+            />
+          </div>
+        ) : (
+          <SectionError title="Non riesco a mostrarti il prossimo passo" />
+        )}
+      </div>
 
-          {welcome ? (
-            <WelcomeCard userId={data.userId} name={data.myName} partnerName={data.partnerName} />
-          ) : data.news.ok ? (
-            data.news.data === null ? null : (
-              <NewsBlock items={data.news.data} />
+      {special ? null : (
+        <>
+          {slots.rings ? (
+            <div
+              className={`col-span-full grid min-w-0 auto-cols-fr grid-flow-col gap-2.5 max-[319px]:grid-flow-row ${noDate ? "lg:gap-4" : "lg:hidden"}`}
+            >
+              {slots.rings}
+            </div>
+          ) : null}
+          {slots.tiles && !noDate ? (
+            <div className="col-span-full hidden min-w-0 auto-cols-fr grid-flow-col gap-4 lg:grid">
+              {slots.tiles}
+            </div>
+          ) : null}
+
+          {invite ? (
+            <NoticeRow
+              className="col-span-full"
+              icon={<UserPlus />}
+              title={`Invita ${data.partnerName}`}
+              detail="Così vedete insieme date, invitati e spese"
+              href="/altro/invito"
+            />
+          ) : null}
+          {welcome ? null : data.news.ok ? (
+            data.news.data === null || (invite && data.news.data.length === 0) ? null : (
+              <NewsRow className="col-span-full" items={data.news.data} />
             )
           ) : (
-            <SectionError title="Non riesco a mostrarti le novità" />
+            <div className="col-span-full">
+              <SectionError title="Non riesco a mostrarti le novità" />
+            </div>
           )}
-        </div>
-      </div>
+
+          {!data.access.readBudget ? null : !data.payments.ok ? (
+            <div className="col-span-full">
+              <SectionError title="Non riesco a mostrarti i pagamenti" />
+            </div>
+          ) : payments && payments.upcoming.length > 0 ? (
+            // on a computer they are inside "Soldi"
+            <PaymentsCard
+              className={`col-span-full ${noDate ? "" : "lg:hidden"}`}
+              title="Pagamenti vicini"
+              payments={payments.upcoming}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
-function ReferenceBlock({ reference }: { reference: ReferenceData }) {
-  const { value } = reference;
-  return (
-    <div className="flex flex-col gap-3">
-      <Countdown
-        value={value}
-        setBy={reference.setBy}
-        locationName={reference.locationName}
-        changeReferenceHref="/scelte/date"
-      />
-      {value.kind === "none" ? (
-        <Button asChild className="self-start">
-          <Link href="/scelte/date">Scegli la data</Link>
-        </Button>
-      ) : null}
-    </div>
-  );
+/** After the wedding: only what is still to pay. */
+function OpenPayments({ data }: { data: HomeData }) {
+  if (!data.access.readBudget) return null;
+  if (!data.payments.ok) return <SectionError title="Non riesco a mostrarti i pagamenti" />;
+  const { open } = data.payments.data;
+  return open.length > 0 ? <PaymentsCard title="Ancora da pagare" payments={open} /> : null;
 }
 
-function dueText(payment: UpcomingPayment): string {
-  const date = formatShortDate(payment.dueDate);
-  if (payment.overdue) return `Scaduto il ${date}`;
-  if (payment.daysUntil === 0) return "Scade oggi";
-  if (payment.daysUntil === 1) return "Scade domani";
-  return `Entro il ${date}`;
-}
-
-function PaymentsBlock({ payments }: { payments: PaymentsData }) {
+/** "Da ringraziare: 3 regali", after the wedding. */
+export function ThanksRow({ count }: { count: number }) {
   return (
-    <section
-      aria-labelledby="home-payments"
-      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
-    >
-      <h2 id="home-payments" className="text-[22px] leading-7 font-semibold">
-        Pagamenti in evidenza ({payments.upcoming.length})
-      </h2>
-      {payments.upcoming.length > 0 ? (
-        <ul className="flex flex-col gap-1">
-          {payments.upcoming.map((payment) => (
-            <li key={payment.paymentId}>
-              <Link
-                href="/budget"
-                className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-1 focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <span className="flex flex-col">
-                  <span className="font-semibold">{payment.itemDescription}</span>
-                  <span className="text-muted-foreground text-sm">
-                    {payment.categoryName} · {dueText(payment)}
-                  </span>
-                </span>
-                <span className="font-semibold tabular-nums">
-                  {formatEuro(payment.amountCents)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">
-          {payments.budgetDefined
-            ? "Nessun pagamento in programma nei prossimi 14 giorni."
-            : "Budget da definire. Parti da una cifra indicativa: potrai cambiarla."}
-        </p>
-      )}
-      {!payments.budgetDefined ? (
-        <Button asChild variant="outline" className="self-start">
-          <Link href="/budget">Definisci il budget</Link>
-        </Button>
-      ) : null}
-    </section>
-  );
-}
-
-function NewsBlock({ items }: { items: readonly NewsItem[] }) {
-  return (
-    <section
-      aria-labelledby="home-news"
-      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
-    >
-      <h2 id="home-news" className="text-[22px] leading-7 font-semibold">
-        Novità dall&apos;ultimo accesso
-      </h2>
-      {items.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-col">
-              <span>
-                {item.text}
-                {item.href ? (
-                  <>
-                    {" "}
-                    <Link href={item.href} className="text-primary underline underline-offset-4">
-                      Apri
-                    </Link>
-                  </>
-                ) : null}
-              </span>
-              <span className="text-muted-foreground text-sm">
-                {formatShortDate(todayInRome(new Date(item.at)))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">Nessuna novità dall&apos;ultima volta.</p>
-      )}
-    </section>
+    <NoticeRow
+      icon={<Gift />}
+      title={
+        count > 0
+          ? `Da ringraziare: ${plural(count, "regalo", "regali")}`
+          : "Regali: avete ringraziato tutti"
+      }
+      href="/regali"
+    />
   );
 }

@@ -20,7 +20,11 @@ export interface PendingPayment {
   readonly id: string;
   readonly title: string;
   readonly dueDate: PlainDate;
+  readonly amountCents?: number;
 }
+
+/** A task as the card needs it: `version` lets the Home mark it done without reading it again. */
+export type StepTask = TimelineTask & { readonly version?: number };
 
 export type NextStep =
   | {
@@ -34,6 +38,7 @@ export type NextStep =
       readonly id: string;
       readonly title: string;
       readonly dueDate: PlainDate;
+      readonly version?: number;
     }
   | {
       readonly kind: "payment";
@@ -41,12 +46,14 @@ export type NextStep =
       readonly title: string;
       readonly dueDate: PlainDate;
       readonly overdue: boolean;
+      readonly amountCents?: number;
     }
   | {
       readonly kind: "upcoming-task";
       readonly id: string;
       readonly title: string;
       readonly dueDate: PlainDate;
+      readonly version?: number;
     };
 
 export interface NextSteps {
@@ -58,7 +65,7 @@ export interface NextSteps {
 export interface NextStepInput {
   readonly openDecisions: readonly OpenDecision[];
   /** Tasks already filtered for the viewer (theirs + shared, per the Home toggle). */
-  readonly tasks: readonly TimelineTask[];
+  readonly tasks: readonly StepTask[];
   readonly payments: readonly PendingPayment[];
   readonly today: PlainDate;
 }
@@ -67,6 +74,14 @@ const priorityOf = (t: TimelineTask) =>
   (t.templateKey ? getMilestone(t.templateKey)?.priority : undefined) ?? USER_TASK_PRIORITY;
 
 const idOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The fields of a dated open task that a step carries. */
+const taskStep = (t: StepTask) => ({
+  id: t.id,
+  title: t.title,
+  dueDate: t.dueDate!,
+  ...(t.version === undefined ? {} : { version: t.version }),
+});
 
 /**
  * "Prossimo passo" (AC27): 1 primary + max 2 secondary, in this order:
@@ -93,9 +108,7 @@ export function nextSteps(input: NextStepInput): NextSteps {
         comparePlainDates(a.dueDate!, b.dueDate!) ||
         idOrder(a.id, b.id),
     )
-    .forEach((t) =>
-      steps.push({ kind: "overdue-task", id: t.id, title: t.title, dueDate: t.dueDate! }),
-    );
+    .forEach((t) => steps.push({ kind: "overdue-task", ...taskStep(t) }));
 
   [...payments]
     .filter((p) => diffDays(today, p.dueDate) <= PAYMENT_WINDOW_DAYS)
@@ -107,6 +120,7 @@ export function nextSteps(input: NextStepInput): NextSteps {
         title: p.title,
         dueDate: p.dueDate,
         overdue: comparePlainDates(p.dueDate, today) < 0,
+        ...(p.amountCents === undefined ? {} : { amountCents: p.amountCents }),
       }),
     );
 
@@ -121,9 +135,7 @@ export function nextSteps(input: NextStepInput): NextSteps {
         priorityOf(a) - priorityOf(b) ||
         idOrder(a.id, b.id),
     )
-    .forEach((t) =>
-      steps.push({ kind: "upcoming-task", id: t.id, title: t.title, dueDate: t.dueDate! }),
-    );
+    .forEach((t) => steps.push({ kind: "upcoming-task", ...taskStep(t) }));
 
   return {
     primary: steps[0] ?? null,

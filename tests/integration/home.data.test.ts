@@ -24,6 +24,14 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { addOption, chooseOption } from "@/features/decisions/data";
 import { dismissWelcomeAction } from "@/features/home/actions";
+import {
+  answersOf,
+  loadDay,
+  loadInvitesTile,
+  loadMoney,
+  loadPeople,
+  loadToThank,
+} from "@/features/home/box-data";
 import { dismissWelcome, loadHomeData, registerVisit } from "@/features/home/data";
 
 const TODAY = "2026-11-24";
@@ -166,6 +174,59 @@ describe("Home (T14) on the local stack", () => {
     expect(home.visit.previousSeenAt).toBeNull();
     expect(home.news).toEqual({ ok: true, data: null });
     expect(showWelcome(home.visit, home.mySlot)).toBe(false);
+  });
+
+  it("the header, the access and the boxes of the new Home (FEAT-2026-029)", async () => {
+    const home = await loadA(Date.now() + 60_000);
+    if (!home) throw new Error("no home");
+    expect(home.coupleName).toBe("Tito & Jolanda");
+    expect(home.partnerJoined).toBe(true);
+    expect(home.access).toEqual({
+      readTasks: true,
+      writeTasks: true,
+      readBudget: true,
+      readGuests: true,
+      readGifts: true,
+      invite: true,
+    });
+    expect(home.reference).toMatchObject({ ok: true, data: { period: null } });
+    if (!home.steps.ok || !home.payments.ok) throw new Error("block failed");
+    expect(home.steps.data.progress.done).toBe(0);
+    expect(home.steps.data.progress.overdue).toBeGreaterThanOrEqual(2);
+    expect(home.steps.data.progress.total).toBeGreaterThanOrEqual(2);
+    // The task step carries what "Fatto" needs.
+    const late = home.steps.data.mine.secondary.find((step) => step.kind === "overdue-task");
+    expect(late).toMatchObject({ version: 1 });
+    // Every dated payment still to make, also the far one.
+    expect(home.payments.data.open.map((payment) => payment.amountCents)).toEqual([150000, 800000]);
+
+    const people = await loadPeople(a, new Date(`${TODAY}T12:00:00Z`));
+    expect(answersOf(people)).toMatchObject({ invited: 0, yes: 2, no: 0, pending: 0, latest: [] });
+    const invites = await loadInvitesTile(a, people, { first: "Tito", second: "Jolanda" });
+    expect(invites).toMatchObject({ sent: 0, toSend: 0 });
+    const money = await loadMoney(a);
+    expect(money.budgetCents).toBe(2000000);
+    expect(await loadToThank(a)).toBe(0);
+    const day = await loadDay(a, "2027-09-03", Promise.resolve(people));
+    expect(day).toMatchObject({ time: null, guests: null });
+  });
+
+  it("who has answered, and whose link it was", async () => {
+    const other = await createWedding();
+    const group = await newGroup(other, "Famiglia Finta");
+    const ids = [await newPerson(other, "Ines", group), await newPerson(other, "Ugo", group)];
+    const link = await newLink(other, { groupId: group });
+    const sent = await submitRpc(
+      link.hash,
+      ids.map((guestId) => ({ id: guestId, status: "yes" })),
+    );
+    expect(sent.error).toBeNull();
+    const data = answersOf(await loadPeople(other.founderClient, new Date()));
+    // the two spouses count as coming, as in Invitati
+    expect(data).toMatchObject({ invited: 2, total: 4, yes: 4, no: 0, pending: 0 });
+    expect(data.latest).toEqual([
+      { name: "Famiglia Finta", yes: 2, no: 0, people: 2, fromGuest: true, daysAgo: 0 },
+    ]);
   });
 
   it("a reload in the same session does not register again (the news are not wiped)", async () => {
@@ -516,7 +577,15 @@ describe("Home (T14) on the local stack", () => {
     expect(back.news.data.map((n) => n.text)).toEqual([
       "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
-    for (const word of ["rsvp", "Famiglia Riservata", "Eva", "Ugo", "sesamo", "vegan", "scadenza"]) {
+    for (const word of [
+      "rsvp",
+      "Famiglia Riservata",
+      "Eva",
+      "Ugo",
+      "sesamo",
+      "vegan",
+      "scadenza",
+    ]) {
       expect(shown.toLowerCase(), word).not.toContain(word.toLowerCase());
     }
     const audit = await serviceClient()
@@ -527,9 +596,7 @@ describe("Home (T14) on the local stack", () => {
     expect(new Set((audit.data ?? []).map((r) => r.table_name))).toEqual(
       new Set(["rsvp_responses", "rsvp_settings"]),
     );
-    const answers = JSON.stringify(
-      audit.data!.filter((r) => r.table_name === "rsvp_responses"),
-    );
+    const answers = JSON.stringify(audit.data!.filter((r) => r.table_name === "rsvp_responses"));
     expect(answers).not.toMatch(/"(status|diet|diet_note)"/);
     expect(JSON.stringify(audit.data)).not.toContain("sesamo");
   });
@@ -579,7 +646,9 @@ describe("Home (T14) on the local stack", () => {
         p_kind: kind,
       });
     expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
-    expect((await choose(quota.data!.id, "reserve", "fund")).data).toMatchObject({ outcome: "joined" });
+    expect((await choose(quota.data!.id, "reserve", "fund")).data).toMatchObject({
+      outcome: "joined",
+    });
     expect((await choose(regalo.data!.id, "cancel")).data).toMatchObject({ outcome: "cancelled" });
     expect((await choose(regalo.data!.id, "reserve")).data).toMatchObject({ outcome: "reserved" });
     const mine = await serviceClient()
@@ -601,7 +670,14 @@ describe("Home (T14) on the local stack", () => {
       "Tito ha aggiunto il compito «Compito di Tito»",
     ]);
     // nothing about the choices: no reservation, participation, list switch or recipient name
-    for (const word of ["Famiglia Riservata", "Ines", "prenot", "partecip", "lista", "Frullatore"]) {
+    for (const word of [
+      "Famiglia Riservata",
+      "Ines",
+      "prenot",
+      "partecip",
+      "lista",
+      "Frullatore",
+    ]) {
       expect(shown.toLowerCase(), word).not.toContain(word.toLowerCase());
     }
     // the audit rows are there, and carry ids only: no name, no token, no hash

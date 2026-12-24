@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { countdown } from "@/domain/home";
 import {
   buildSteps,
+  heroView,
   needsRegister,
+  periodText,
+  taskProgress,
+  weekdayDate,
   quietMessage,
   reconcileVisit,
   SESSION_GAP_MS,
@@ -10,6 +15,7 @@ import {
   type HomeTask,
   type StateRow,
 } from "./model";
+import type { ReferenceData } from "./types";
 
 const TODAY = "2026-11-24";
 const NOW = Date.parse("2026-11-24T10:00:00Z");
@@ -133,41 +139,159 @@ describe("Prossimo passo, per person (design §3.3)", () => {
 });
 
 describe("quiet message", () => {
-  it("names the next task beyond the 30-day window, in weeks", () => {
+  it("names the next task beyond the 30-day window, in weeks and with its date", () => {
     const later = task({ id: "x", title: "Prenotare il fotografo", dueDate: "2027-01-05" });
     expect(quietMessage([later], TODAY)).toBe(
-      "Per ora niente di urgente. Il prossimo passo è «Prenotare il fotografo», tra 6 settimane.",
+      "Il prossimo passo è «Prenotare il fotografo», tra 6 settimane: entro il 5 gen 2027.",
     );
   });
 
-  it("is just the first sentence when there is nothing ahead", () => {
-    expect(quietMessage([], TODAY)).toBe("Per ora niente di urgente.");
+  it("is empty when there is nothing ahead", () => {
+    expect(quietMessage([], TODAY)).toBe("");
   });
 });
 
 describe("step view", () => {
-  it("links a decision to its page and a payment to the budget", () => {
+  it("links a decision to its page and a payment to the budget; neither can be marked done", () => {
     expect(
-      stepView({ kind: "decision", id: "1", title: "Scegli la data", decisionKind: "date" }, TODAY)
-        .href,
-    ).toBe("/scelte/date");
+      stepView({ kind: "decision", id: "1", title: "Scegli la data", decisionKind: "date" }, TODAY),
+    ).toMatchObject({ href: "/scelte/date", task: null });
     expect(
       stepView(
         { kind: "decision", id: "2", title: "Scegli la location", decisionKind: "location" },
         TODAY,
       ).href,
     ).toBe("/scelte/location");
-    expect(
-      stepView(
-        { kind: "payment", id: "3", title: "Acconto", dueDate: "2026-12-01", overdue: false },
-        TODAY,
-      ),
-    ).toMatchObject({ href: "/budget", detail: "Da pagare entro il 1 dic 2026" });
+    const payment = { kind: "payment", id: "3", title: "Acconto", dueDate: "2026-12-01" } as const;
+    expect(stepView({ ...payment, overdue: false }, TODAY)).toMatchObject({
+      href: "/budget",
+      detail: "Da pagare entro il 1 dicembre",
+      task: null,
+      late: false,
+    });
+    expect(stepView({ ...payment, overdue: true, amountCents: 500000 }, TODAY)).toMatchObject({
+      detail: "€\u00a05.000 scaduto il 1 dicembre",
+      late: true,
+    });
   });
 
-  it("says when a task is due", () => {
+  it("a task opens itself in the Percorso, carries its version and says when it is due", () => {
+    const soon = { kind: "upcoming-task", id: "4", title: "T", dueDate: "2026-11-25" } as const;
+    expect(stepView({ ...soon, version: 3 }, TODAY)).toMatchObject({
+      href: "/percorso?compito=4",
+      task: { id: "4", version: 3 },
+      detail: "Entro il 25 novembre (domani)",
+    });
     expect(
-      stepView({ kind: "upcoming-task", id: "4", title: "T", dueDate: "2026-11-25" }, TODAY).detail,
-    ).toBe("Scade il 25 nov 2026 (domani)");
+      stepView({ kind: "overdue-task", id: "5", title: "T", dueDate: "2025-09-03" }, TODAY),
+    ).toMatchObject({ late: true, detail: "In ritardo dal 3 settembre 2025" });
+  });
+});
+
+describe("tasks of the ring", () => {
+  it("counts the live tasks of both, the done ones and the late ones", () => {
+    const tasks = [
+      task({ id: "a", status: "done" }),
+      task({ id: "b", assignee: "B", dueDate: "2026-11-01" }),
+      task({ id: "c", dueDate: "2027-01-01" }),
+      task({ id: "d", deleted: true }),
+    ];
+    expect(taskProgress(tasks, TODAY)).toEqual({ done: 1, total: 3, overdue: 1 });
+  });
+});
+
+describe("header (design §6)", () => {
+  const reference = (date: string, over: Partial<ReferenceData> = {}, status = "definitive") => ({
+    value: countdown(
+      {
+        scenarioId: "s",
+        date,
+        isPeriod: false,
+        status: status as "definitive" | "provisional",
+        source: "automatic",
+      },
+      TODAY,
+    ),
+    setBy: null,
+    locationName: null,
+    ...over,
+  });
+
+  it("a chosen date: the days, the weekday, the whole sentence for screen readers", () => {
+    expect(heroView(reference("2027-09-03"))).toMatchObject({
+      state: "countdown",
+      headline: "283",
+      unit: "giorni al sì",
+      line: "venerdì 3 settembre 2027",
+      tag: null,
+      label: "Mancano 283 giorni al sì, venerdì 3 settembre 2027",
+    });
+  });
+
+  it("one day to go is singular", () => {
+    expect(heroView(reference("2026-11-25"))).toMatchObject({
+      headline: "1",
+      unit: "giorno al sì",
+      label: "Manca 1 giorno al sì, mercoledì 25 novembre 2026",
+    });
+  });
+
+  it("four figures", () => {
+    expect(heroView(reference("2030-05-01")).headline).toBe("1254");
+  });
+
+  it("a provisional date says so, with the linked place and who chose it", () => {
+    const view = heroView(
+      reference("2027-09-03", { locationName: "Mamma Rosa", setBy: "Tito" }, "provisional"),
+    );
+    expect(view).toMatchObject({
+      unit: "giorni, se fosse",
+      line: "il 3 settembre 2027",
+      tag: "Data provvisoria · Mamma Rosa · scelta da Tito",
+    });
+  });
+
+  it("a period", () => {
+    const period = { from: "2028-05-01", to: "2028-06-30" };
+    expect(heroView(reference("2028-05-01", { period }, "provisional")).line).toBe(
+      "Tra maggio e giugno 2028",
+    );
+    expect(periodText("2027-12-01", "2028-01-31")).toBe("Tra dicembre 2027 e gennaio 2028");
+    expect(periodText("2028-06-01", "2028-06-30")).toBe("A giugno 2028");
+  });
+
+  it("no date, a provisional date already past, the day, and after", () => {
+    const none = { value: { kind: "none" }, setBy: null, locationName: null } as const;
+    expect(heroView(none)).toMatchObject({
+      state: "none",
+      headline: "Quando vi sposate?",
+      unit: null,
+    });
+    expect(heroView(reference("2026-09-03", {}, "provisional"))).toMatchObject({
+      state: "expired",
+      headline: "Scegliete una nuova data",
+      line: "Il 3 settembre 2026 è passato.",
+    });
+    expect(heroView(reference(TODAY))).toMatchObject({ state: "today", headline: "Oggi sposi" });
+    expect(heroView(reference("2026-11-12"))).toMatchObject({
+      state: "after",
+      headline: "12",
+      unit: "giorni da sposi",
+    });
+  });
+
+  it("counts whole days across the clock change", () => {
+    const value = countdown(
+      {
+        scenarioId: "s",
+        date: "2027-03-29",
+        isPeriod: false,
+        status: "definitive",
+        source: "chosen",
+      },
+      "2027-03-27",
+    );
+    expect(heroView({ value, setBy: null, locationName: null }).headline).toBe("2");
+    expect(weekdayDate("2027-03-28")).toBe("domenica 28 marzo 2027");
   });
 });
