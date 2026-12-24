@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronRight, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -71,8 +71,9 @@ export function TodoCard({
   const shownKey = useRef(view?.key);
   const swappedAt = useRef(-Infinity);
 
-  // The answer of the action already carries the new Home, maybe before the action returns.
-  useEffect(() => {
+  // The answer of the action already carries the new Home, maybe before the action returns. Before
+  // the paint: a write failing right after the swap must already find the step that is shown.
+  useLayoutEffect(() => {
     shownKey.current = view?.key;
     if (focusAfter.current === null || focusAfter.current === view?.key) return;
     focusAfter.current = null;
