@@ -86,7 +86,7 @@ Costruito come budget e Percorso, senza dipendenze nuove. Le regole sui dati per
 | Dominio puro | `src/domain/guests` | Conteggi per categoria e lato, filtri, duplicati, validazioni, `bandOf`, occupazione dei tavoli. Nessuna chiamata di rete |
 | Letture | `src/features/guests/data.ts`, `tables-data.ts` | Gruppi, tavoli e invitati (anche eliminati) con `all-pages.ts`, ordinati per `id`, senza tetto. Una tabella non ancora migrata dà `not_migrated` |
 | Scritture | `actions.ts`, `tables-actions.ts` | Server action con zod e `ActionResult`. Modifiche da modulo con `versionedUpdate` e `ConflictDialog`; assegnazioni rapide con `update` diretto; massa e Annulla con `guests_bulk` e `guests_bulk_undo`; eliminazione logica con `deleted_at`; `DELETE` fisico solo per "Elimina definitivamente" e "Svuota" |
-| Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sette voci, con Regali (vedi [Lista nozze](#lista-nozze-gifts)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
+| Navigazione | `src/components/AppNav.tsx`, `HelpLink.tsx`, `src/app/(app)/layout.tsx` | Sotto 1024 px cinque voci (Home, Percorso, Invitati, Soldi, Altro); da 1024 sette, con Regali, Data e location e Opzioni (vedi [Lista nozze](#lista-nozze-gifts) e [Nuova grafica](#nuova-grafica-feat-2026-029-uscita-1)). Invitati è nascosta senza permesso `guests/read`; `/invitati` senza permesso mostra il pannello "Questo spazio è su invito" |
 
 Limiti per non rompere il rendering e il body delle server action:
 
@@ -105,7 +105,7 @@ Costruito come il modulo invitati: dominio puro, letture e scritture con server 
 | Letture | `src/features/gifts/data.ts` | `loadGifts` legge voci e ricevuti, eliminati compresi, con `allPages` e dedup per id, senza tetto. `loadGiverSuggestions` legge i nomi di invitati vivi e gruppi solo con `guests/read`; qualsiasi errore dà `[]`. Tabella assente: `not_migrated` |
 | Scritture | `actions.ts`, `schemas.ts`, `field-labels.ts` | Server action con zod. Modifiche con `versioned()` e `ConflictDialog` (valori leggibili da `field-labels.ts`); `mapGiftsError` traduce i codici stabili in messaggi fissi. "Oggi" da `getNow()` e `todayInRome`; `revalidatePath('/regali')` |
 | Interfaccia | `src/app/(app)/regali/` (`page`, `loading`, `error`), `src/features/gifts/` | `GiftsScreen` con riepilogo, schede "Lista" e "Ricevuti" (due colonne da 1024 px), pannelli, fogli e dialoghi |
-| Navigazione | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts` | Settima voce "Regali" (`GIFTS_HREF` = `/regali`), nascosta con `hiddenHrefs` (vedi sotto) |
+| Navigazione | `src/components/AppNav.tsx`, `nav-routes.ts`, `nav-visibility.ts` | Voce "Regali" (`GIFTS_HREF` = `/regali`), da 1024 px nel menu e sotto dentro "Altro"; nascosta con `hiddenHrefs` (vedi sotto) |
 
 Regole del modulo:
 
@@ -113,9 +113,9 @@ Regole del modulo:
 - **Limiti.** 200 voci vive e 1.000 ricevuti vivi, controllati dall'app con un conteggio prima dell'inserimento (BR8). Il database non li conta: due partner insieme possono superarli di uno, senza danni.
 - **Date.** "Non nel futuro" lo controlla l'app con `getNow()`. Il database controlla solo `thanked_on >= received_on` (P4).
 - **Link.** Il link è testo. Si apre con `<a target="_blank" rel="noopener noreferrer">` e mai con `next/link`, così non c'è prefetch.
-- **Dati di terzi.** Nessun legame con `guests`: "Da chi" è testo libero (BR6). Il Budget non viene toccato (BR7).
+- **Dati di terzi.** Nessun legame con `guests`: "Da chi" è testo libero (BR6). Soldi non viene toccato (BR7).
 
-**Barra.** `NAV_ITEMS` contiene "Regali" con l'icona `Gift`, tra "Invitati" e "Opzioni". `AppNav({hiddenHrefs})` nasconde le voci senza permesso. `navVisibility(db)` fa due `has_permission` in parallelo (`guests`, `gifts`), ciascuna per sé, con un tempo massimo di 1,5 s. È fail-open: solo un "no" esplicito nasconde una voce (P6). La regola di larghezza della barra (DES-9) è: `li` con `flex-auto min-w-11`, etichetta `whitespace-nowrap`, testo a 11 px sotto 360 px e 12 px da 360 px. A 320 px, nel caso peggiore (Work Sans), le voci occupano circa 315 px; misura da riverificare in F3.
+**Menu.** `NAV_ITEMS` contiene "Regali" con l'icona `Gift`, "Data e location" (`/scelte`) e "Opzioni" (`/altro`) solo da 1024 px, e "Altro" (`/altro`) solo sotto. Sono due collegamenti distinti verso `/altro`, perché `aria-current` cambia con la larghezza: vale la larghezza, non l'orientamento. Un solo `<nav data-app-nav>`. `AppNav({hiddenHrefs})` nasconde le voci senza permesso. `navVisibility(db)` fa due `has_permission` in parallelo (`guests`, `gifts`), ciascuna per sé, con un tempo massimo di 1,5 s. È fail-open: solo un "no" esplicito nasconde una voce (P6). La regola di larghezza della barra (DES-9) è: `li` con `flex-auto min-w-11`, etichetta `whitespace-nowrap`, testo a 11 px sotto 360 px e 12 px da 360 px. A 320 px, nel caso peggiore (Work Sans), le voci occupano circa 315 px; misura da riverificare in F3.
 
 **Compatibilità.** Codice nuovo su schema vecchio: `has_permission('gifts')` è falso, quindi la voce non compare; l'URL diretto mostra `not_migrated`. Codice vecchio su schema nuovo: le tabelle e le righe dei permessi vengono ignorate.
 
@@ -237,6 +237,19 @@ Il browser disegna la GIF, il server compone e manda. Esiti e trasporti in [Emai
 - **"Manda a tutti" è un ciclo del browser.** `couple/email-plan.ts` (puro) decide chi la riceve e chi resta fuori, `couple/email-run.ts` manda un indirizzo alla volta e prepara l'animazione del prossimo. Nessuna coda sul server: "Riprendi" riparte da ciò che dice il database, da qualunque dispositivo. Dopo una risposta persa si rilegge il registro, non si rimanda.
 - **Schema vecchio.** Senza la migrazione i comandi delle email non compaiono.
 
+## Nuova grafica (FEAT-2026-029, uscita 1)
+
+Decisioni: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md) per i temi tolti. Il resto è nel piano della feature.
+
+- **Temi.** `src/themes/types.ts` e `catalog.ts` hanno quattro temi (Giardino, Velluto, Mediterraneo, Provenza) con i colori in esadecimale; `accent` (l'oro) è uguale in tutti. `npm run gen:themes` rigenera `src/app/themes.css`; non si modifica a mano.
+- **Nomi tolti.** `src/themes/approved.ts`: la tabella `RETIRED_THEMES` mappa gli otto nomi tolti sul tema più vicino. `currentThemeId(value)` traduce il nome salvato, `retiredThemeName(value)` dà l'etichetta per l'avviso in Aspetto. `resolveThemeId` e `getTheme` chiamano la traduzione prima di `isApprovedThemeId`: senza, i nomi tolti cadrebbero tutti su Giardino. Il valore salvato non viene mai scritto da una lettura: il cookie si scrive solo in `confirmSaved`, il database solo in `saveTheme`.
+- **Caratteri.** Cormorant Garamond è servita da file locali (`next/font/local`, `src/themes/files/`): 600 e 500 corsivo, in due file separati. Figtree resta com'era. `check:fonts` misura il totale. Le classi `text-page` e `text-section` sono dichiarate anche in `src/lib/utils.ts`, altrimenti `cn()` le scambia per colori.
+- **Regole centrali.** `src/app/globals.css`: angoli da `--radius-*`, ombra ai riquadri scritti a mano (`.bg-card.border.rounded-lg`), h3 e titoli sotto 20 px in Figtree, `--bar-space` (66 px più 12 px più 12 px più area sicura), attiva solo con `html:has([data-app-nav])` sotto 768 px. Le sei misure "Spazio sotto" usano questa variabile.
+- **Testata.** `src/components/PageHeader.tsx` (`title`, `back`, `help`, `action`) sostituisce `AppHeader` su tutte le pagine. Il logo sta nel menu da 1024 px e sopra il titolo sotto.
+- **Home.** `src/features/home/`: `HomeScreen`, `TodoCard` ("Fatto", "Annulla", "Apri"), `Tiles` e `Rings` per i riquadri, `sections.tsx` con un `Suspense` e un `SectionError` per ogni blocco. "Fatto" chiama `setTaskStatusAction` con `expectedVersion`; "Apri" porta a `/percorso?compito=<id>` (`src/app/(app)/percorso/page.tsx`), che apre il foglio del compito, o niente se l'id non esiste.
+- **Rose.** Otto WebP in `src/features/home/roses/`, usati da un CSS Module: il browser scarica solo quello del tema e della modalità. Lo script `npm run gen:roses` (`scripts/roses.ts`) le crea una volta sola sul computer dello sviluppatore. Nessun WebGL nelle pagine dell'app.
+- **Icone e email.** `gen:icons` rigenera icone e i quattro loghi dei temi attuali. I dodici file `public/brand/email/logo-*.png` restano tutti: le email già mandate li caricano ancora. Le email usano i colori di Giardino per tutti i temi, e il logo dal tema tradotto.
+
 ## Guida d'uso (`/guida`)
 
 La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le pagine di `docs/functional`. Il contenuto arriva dagli stessi file Markdown, senza copie nel codice: un file modificato appare alla build successiva.
@@ -275,3 +288,4 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 | 2026-12-22 | FEAT-2026-022 | Letture della chiave segreta con permessi espliciti, tabella per tabella |
 | 2026-12-22 | FEAT-2026-023 | `/regali/anteprima`: `guestView` ripete in TypeScript la regola SQL di `rsvp_gifts_json`, un e2e confronta le due pagine; `sendTestEmail` manda solo all'indirizzo della sessione, fuori dal conteggio della quota |
 | 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` (nodemailer, TLS 465): senza chiave di idempotenza, un invio dall'esito incerto non si ripete |
+| 2026-12-24 | FEAT-2026-029 | Nuova sezione "Nuova grafica" (uscita 1): quattro temi e traduzione dei nomi tolti (ADR-0014), caratteri locali, `PageHeader`, `--bar-space`, rose della Home; menu sotto e sopra 1024 px |

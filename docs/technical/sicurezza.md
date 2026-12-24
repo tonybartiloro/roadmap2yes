@@ -323,7 +323,7 @@ Le risposte inserite da `authenticated` passano solo dalle RPC della coppia (ved
 
 ## Costi delle location (FEAT-2026-006)
 
-I costi e il numero per le stime seguono le regole delle decisioni. La voce del Budget segue quelle del Budget. Il modello è in [Modello dati](modello-dati.md#costi-delle-location-feat-2026-006).
+I costi e il numero per le stime seguono le regole delle decisioni. La voce in Soldi segue le regole di Soldi. Il modello è in [Modello dati](modello-dati.md#costi-delle-location-feat-2026-006).
 
 - **Permessi.** Prezzi e `cost_items` si leggono con `decisions/read` e si scrivono con `decisions/write` del proprio matrimonio. `location_estimates` segue la stessa area. Anonimi e altri matrimoni sono negati. La voce del Budget si crea solo con `budget/write`, e il trigger chiede in più `decisions/read`: chi ha solo il Budget non può collegare una scelta che non vede.
 - **Errore uniforme.** `location_not_chosen` è lo stesso per opzione inesistente, di un altro matrimonio, non leggibile, non location, non scelta o eliminata. Chi chiama non può capire quale caso sia. Il codice `23505` non è un errore di permesso: significa che la location ha già una voce viva nel Budget (l'app dice "È già nel Budget").

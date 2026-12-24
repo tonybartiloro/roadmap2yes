@@ -53,7 +53,7 @@ Stato sugli ambienti remoti: da confermare. Non risulta che la migrazione `core`
 
 | Tabella | Scopo | Note |
 |---|---|---|
-| `weddings` | Lo spazio del matrimonio | Rito, fascia invitati, stile, luogo, tema (`theme_id`, default `giardino`), risposte dell'onboarding, riferimento applicato |
+| `weddings` | Lo spazio del matrimonio | Rito, fascia invitati, stile, luogo, tema (`theme_id`, default `giardino`; dal FEAT-2026-029 i nomi dei temi tolti restano validi e si leggono tradotti, senza migrazione: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)), risposte dell'onboarding, riferimento applicato |
 | `wedding_partners` | Partner A e B | `slot` `A`/`B`, etichetta, nome, cognome, `email` (citext), `user_id`. B è facoltativo |
 | `memberships` | Chi appartiene a quale spazio | PK `(wedding_id, user_id)` e `unique(wedding_id, partner_slot)`: al massimo due partner |
 | `invitations` | L'invito del partner B | `method` `code` o `email`; `token_hash` solo per `email`, non leggibile; `expires_at`, `revoked_at`, `accepted_at`, `send_count`. Un solo invito in sospeso |
@@ -448,7 +448,7 @@ Vincoli: `unique (id, wedding_id)` e indice parziale sulle righe vive per `(wedd
 - **`other_costs_guard`** (`BEFORE INSERT OR UPDATE`, `SECURITY DEFINER`, solo rifiuti). In quest'ordine: (a) senza `budget/write` dà `42501` prima di leggere la riga (il `service_role`, senza `auth.uid()`, è fidato); (b) al massimo **100 costi vivi** per matrimonio, sotto un lucchetto consultivo per matrimonio, anche al ripristino: `too_many_costs`; (c) un costo non può essere scritto in una categoria eliminata (`category_deleted`), né in inserimento né cambiando un campo, `included` compreso. Passa solo il cambio di `deleted_at`, così eliminare e ripristinare restano possibili. La categoria è letta `FOR SHARE`, per attendere l'eliminazione concorrente.
 - **Trigger**: `other_costs_set_audit_cols` (insert), `other_costs_bump_version` e `other_costs_row_guard` (update, con `private.guard_row()`), `other_costs_guard`, e `other_costs_audit` su insert, update e delete. L'audit scrive il nome del costo, come `budget_items.description` (P7); gli importi non sono dati personali.
 - **Eliminare una categoria non tocca i costi**: restano, e l'app li mostra in "Senza categoria".
-- **Nessun trigger scrive in `budget_items`** (BR6): il Budget non cambia da solo.
+- **Nessun trigger scrive in `budget_items`** (BR6): Soldi non cambia da solo.
 
 **RLS e grant** (area `budget`): `select` con `budget/read`, `insert` e `update` con `budget/write`. Nessuna policy e nessun grant di `delete`. Nessun accesso per `anon`. `insert` dà solo le colonne di business; `update` le stesse più `deleted_at`.
 
@@ -717,4 +717,5 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: migrazione `20261225100000_invite_emails` (email in `sent_invites`, `private.invite_email_slots`, `invite_email_claim`, `_settle`, `_usage`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |
+| 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |

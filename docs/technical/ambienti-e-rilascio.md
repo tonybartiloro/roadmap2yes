@@ -285,7 +285,7 @@ Il percorso è:
 Controlli specifici di FEAT-2026-003 (Invitati), dopo il job `migrate` verde:
 
 13. Il job `migrate` ha applicato `20261202100000_guests.sql` e `20261202200000_guests_import.sql`, senza errori.
-14. Nella Guida e in Opzioni: barra con sei voci (Home, Percorso, Scelte, Budget, Invitati, Opzioni) a 320 px, nessun troncamento; "Guida" è in cima a Opzioni; "Aiuto" nelle intestazioni.
+14. Nella Guida e in Opzioni: a 320 px la barra del telefono ha cinque voci (Home, Percorso, Invitati, Soldi, Altro), nessun troncamento; "Guida" è in cima a Opzioni; "Aiuto" nelle intestazioni. Dal FEAT-2026-029 la barra non ha più "Scelte" né "Budget": il controllo vale per "Data e location" e "Soldi".
 15. `/invitati` mostra lo stato vuoto ("Ancora nessun invitato"), senza errore di tabella.
 16. Con un invitato finto (nome e email `@example.test`): aggiunta, eliminazione, "Elimina definitivamente". Il dato non compare più.
 17. Opzioni > Esporta: il JSON completo contiene `guests`, `guestGroups` e `guestTables`; il CSV "Invitati" è scaricabile.
@@ -666,6 +666,17 @@ Una migrazione **additiva**, `20261226100000_save_the_date.sql` (M5): una tabell
 - [ ] **Poi la coppia** fa la prova dal proprio telefono, con se stessa: si manda la cartolina in chat, si tocca **Annulla** in "Save the date mandati" e si cancella il messaggio dalla chat (vedi [Inviti](../functional/inviti.md#save-the-date)).
 - [ ] **Tornare indietro** (mai SQL in produzione): Instant Rollback di Vercel. La tabella resta, inutilizzata; le righe riappaiono con il codice nuovo. Lo schema si corregge in avanti.
 
+## Rilascio di FEAT-2026-029 (nuova grafica, uscita 1)
+
+Una PR, con l'etichetta `e2e-full`. Nessuna migrazione, nessun interruttore: il merge va in produzione.
+
+1. Vercel crea la preview con dati finti. Prima del merge: `check:fonts` e `check:invite` verdi dopo la build, la prova dei dodici nomi di tema e la prova che nessuna lettura scriva `theme_id`.
+2. Dopo il merge, in sola lettura, su telefono e computer, chiaro e scuro: Home (ogni stato che l'account permette), Altro, Aspetto, una pagina di risposta degli invitati e la lista nozze per gli ospiti.
+3. Nessun tocco su "Fatto", "Annulla" o "Tieni" in produzione. Il registro errori di Vercel resta pulito dopo il deploy.
+4. Un account con un tema tolto vede il tema più vicino e l'avviso in Aspetto; il valore nel database non cambia (vedi [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md)).
+
+**Rollback.** Instant Rollback di Vercel, poi revert della PR. Non ci sono dati da ripristinare: chi aveva un tema lo ritrova, e una scelta fatta nel frattempo esiste anche nella versione precedente. Le email già mandate restano leggibili, perché i loghi non cambiano nome.
+
 ## Rollback
 
 - **Codice**: Instant Rollback di Vercel alla deploy precedente. Le migrazioni sono additive, quindi il codice precedente gira sullo schema nuovo.
@@ -731,3 +742,4 @@ Il segreto `RSVP_LINK_SECRET` firma i token dei link personali (ADR-0003). Il da
 | 2026-12-23 | FEAT-2026-026 | Checklist dell'uscita 2 (inviti animati, M1 e M2, nessun interruttore, prova con un invitato finto, rollback) |
 | 2026-12-22 | FEAT-2026-026 | Servizio email nell'app: variabili `GMAIL_*`, `RESEND_*`, `EMAIL_FROM_NAME` tolte; `EMAIL_TRANSPORT` solo `smtp` o `none`; "Attivare Gmail" e "Attivare Resend" rimandano alla Guida; rotazione di `RSVP_LINK_SECRET` e fuga di dati; checklist dell'uscita 1 |
 | 2026-12-24 | FEAT-2026-028 | Checklist di rilascio del save the date (M5 additiva, nessun flag, codice nuovo su schema vecchio, prova a vista, rollback) |
+| 2026-12-24 | FEAT-2026-029 | Rilascio della nuova grafica, uscita 1: nessuna migrazione, nessun interruttore; controlli in sola lettura dopo il merge; rollback di Vercel; punto 14 della Guida aggiornato al menu nuovo |

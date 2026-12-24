@@ -1,26 +1,40 @@
 # Panoramica
 
-roadmap2yes è l'app che usate voi due per organizzare il matrimonio: vi guida passo passo nelle scelte, tiene la lista delle cose da fare con le scadenze, segue il budget e conserva lo storico di quello che decidete. Funziona dal telefono, ed è in italiano.
+roadmap2yes è l'app che usate voi due per organizzare il matrimonio: vi guida passo passo nelle scelte, tiene la lista delle cose da fare con le scadenze, segue il budget e conserva lo storico di quello che decidete. Funziona dal telefono e dal computer, ed è in italiano.
 
 Non è pubblica: si entra solo con un invito. Chi ha un account e non ha ancora uno spazio vede soltanto la pagina "Questo spazio è su invito".
 
 ## Cosa trovi
 
-Dalla barra in basso (su tablet e PC, a sinistra), sette voci:
+Il menu di navigazione cambia con la larghezza dello schermo.
 
-- **Home**: il conto alla rovescia, il "Prossimo passo", i pagamenti in arrivo e le novità dall'ultima volta che avete aperto l'app.
+**Sul telefono** (e sui tablet stretti) ci sono cinque voci, in basso. Con il telefono in orizzontale stanno in una colonna a sinistra:
+
+- **Home**: i giorni che mancano, "Da fare adesso", i riquadri di risposte, soldi e inviti, e le novità dall'ultima volta che avete aperto l'app.
 - **Percorso**: la lista delle tappe del matrimonio, raggruppate per urgenza, con le scadenze calcolate sulla data di riferimento.
-- **Scelte**: le decisioni da prendere (per ora la data e la location), con le opzioni, il confronto e lo storico.
-- **Budget**: il totale, le categorie, le voci e i pagamenti.
-- **Invitati**: le persone che invitate, con gruppi, lato e conteggi, i link per rispondere e gli inviti animati, da mandare in chat o per email. Vedi [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md) e [Inviti](inviti.md).
-- **Regali**: la lista dei regali e delle quote che desiderate, quelli che arrivano (anche le buste), cosa è promesso e chi dovete ancora ringraziare. Vedi [Lista nozze](lista-nozze.md).
-- **Opzioni** (l'icona a ingranaggio): in cima la **Guida**, cioè queste stesse pagine, lette dentro l'app; poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
+- **Invitati**: le persone che invitate, con gruppi, lato e conteggi, i link per rispondere e gli inviti animati. Vedi [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md) e [Inviti](inviti.md).
+- **Soldi**: il totale, le categorie, le voci e i pagamenti.
+- **Altro**: Regali, Data e location, la Guida e tutte le opzioni. Su questa pagina ci sono due schede grandi, **Regali** e **Data e location**, e sotto l'elenco delle opzioni.
 
-In cima a ogni sezione c'è il link **Aiuto**: apre la pagina della Guida su quella sezione. Se non sai dove trovare qualcosa, parti dalla Guida in Opzioni.
+**Sul computer** il menu è a sinistra e mostra tutto in una volta: il nome della coppia, poi **Home**, **Percorso**, **Invitati**, **Soldi**, **Regali**, **Data e location** e **Opzioni**. In cima al menu c'è il logo.
 
-## Logo e icona
+**Data e location** è la pagina delle decisioni che dovete prendere (per ora la data e la location), con le opzioni, il confronto e lo storico. Il nome nel menu è cambiato, ma l'indirizzo è lo stesso di prima: se avevate salvato un collegamento, funziona ancora.
 
-In cima a ogni pagina dell'app c'è una piccola barra con il logo **roadmap2yes**. Scorre con la pagina e non resta fissa. Toccando il logo torni alla **Home**.
+**Soldi** è la pagina del budget: il totale che vi siete dati, la stima e i pagamenti. Il numero che fissate resta il **budget**; "Soldi" è il nome della sezione.
+
+**Regali** è la lista dei regali e delle quote che desiderate, quelli che arrivano (anche le buste), cosa è promesso e chi dovete ancora ringraziare. Vedi [Lista nozze](lista-nozze.md).
+
+**Opzioni** (con l'icona a ingranaggio, o il titolo "Opzioni" nella pagina Altro sul computer) raccoglie la **Guida**, cioè queste stesse pagine lette dentro l'app, poi profili, impostazioni del matrimonio, invito del partner, account, aspetto, promemoria email, informazioni ed Esci.
+
+## Testata e Aiuto
+
+In cima a ogni pagina c'è il titolo della pagina e, a destra, il pulsante **Aiuto**: apre la pagina della Guida su quella sezione. Se non sapete dove trovare qualcosa, parti dalla Guida in Opzioni.
+
+Nelle pagine che stanno dentro una sezione, a sinistra del titolo c'è la freccia **Indietro**, con il nome della sezione da cui arrivate.
+
+## Logo
+
+Il logo **roadmap2yes** è sempre visibile. Sul computer sta in cima al menu; sul telefono, in alto a sinistra nella Home e sopra il titolo nelle altre pagine. Toccandolo tornate alla **Home**.
 
 Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a Home**: prende l'icona roadmap2yes, la stessa che vedi nella scheda del browser.
 
@@ -46,3 +60,4 @@ Fornitori, abiti, sito per gli invitati e area del giorno del matrimonio arrivan
 | 2026-11-29 | FEAT-2026-008 | "Gruppi" al posto di "famiglie" (R-13) |
 | 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è" |
 | 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes |
+| 2026-12-24 | FEAT-2026-029 | Nuova grafica: menu a cinque voci sul telefono e a sette sul computer; "Budget" diventa "Soldi", "Scelte" diventa "Data e location"; testata con Aiuto e Indietro; logo sempre visibile |

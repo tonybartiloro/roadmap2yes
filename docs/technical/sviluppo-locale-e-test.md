@@ -12,7 +12,8 @@ Come si lancia ciascuna suite, cosa richiede e quali limiti ha in locale. Il set
 | `npm test` | Vitest, progetto `unit`: codice puro, nessun database | Nulla |
 | `npm run test:tz` | Come `npm test`, ripetuto con `TZ=UTC` e `TZ=America/Los_Angeles` | Nulla |
 | `npm run build` | Build di produzione di Next.js | Variabili pubbliche di Supabase (in CI, valori segnaposto) |
-| `npm run gen:themes` | Rigenera `src/app/themes.css` dai token dei temi | Nulla |
+| `npm run gen:themes` | Rigenera `src/app/themes.css` dai token dei temi (quattro dal FEAT-2026-029) | Nulla |
+| `npm run gen:roses` | Rigenera le otto immagini di rose in `src/features/home/roses/` dalla scena. Si lancia solo sul computer dello sviluppatore, di rado | Il file della scena, fuori dal repository |
 | `npm run gen:icons` | Rigenera icone, favicon e PNG delle email dal logo (vedi sotto) | Chromium di Playwright (`npm run e2e:install`) |
 | `npm run check:fonts` | Controlla che ogni tema non superi il budget di font | Build fatta |
 | `npm run test:integration` | Vitest, progetto `integration`: `tests/integration` e `tests/acceptance` | `db:start`, variabili da `db:env`, Mailpit |
@@ -105,10 +106,10 @@ I server `degraded` ed `email-off` si avviano solo quando il loro progetto è se
 
 ### Matrice dei temi (axe)
 
-`e2e/themes.spec.ts` controlla i 12 temi in chiaro e in scuro con axe (contrasto e dimensione dei target).
+`e2e/themes.spec.ts` controlla i quattro temi in chiaro e in scuro con axe (contrasto e dimensione dei target).
 
 - Senza flag: solo la Home.
-- Con `E2E_AXE_MATRIX=1`: anche Percorso e Budget, cioè 12 temi × 2 modalità × 3 schermate.
+- Con `E2E_AXE_MATRIX=1`: anche Percorso e Soldi, per tutti i temi in chiaro e in scuro.
 
 In CI la matrice completa gira solo nel job notturno (`e2e-full` con `schedule`). Su una PR va lanciata a mano con il flag.
 
@@ -246,7 +247,7 @@ Su un telefono lento si può scrivere prima che React prenda il controllo della 
   - `src/app/icon.svg`, `src/app/favicon.ico` (16, 32 e 48 px) e `src/app/apple-icon.png` (180 px): Next.js li usa come icone della scheda e del telefono;
   - `public/icons/icon-192.png`, `icon-512.png` e `icon-maskable-512.png`, citati da `src/app/manifest.ts`;
   - `public/brand/logo.svg` e `mark.svg`;
-  - `public/brand/email/logo-{themeId}.png`: 12 file 280×66, uno per ogni tema approvato (circa 94 KB in tutto).
+  - `public/brand/email/logo-{themeId}.png`: 12 file 280×66. Quattro sono i temi attuali; gli altri otto sono dei temi tolti e restano, perché le email già mandate li caricano ancora (circa 94 KB in tutto).
 - **Quando rigenerare**: dopo ogni modifica alla geometria del logo; quando si aggiunge un tema o cambia il colore primario di un tema (c'è un PNG per tema); quando cambiano i colori di Giardino, da cui dipendono le icone. Poi committare i file generati.
 - **Per rigenerare serve Chromium**: installarlo una volta con `npm run e2e:install`. Chi lavora solo sul codice non deve rigenerare nulla.
 - **Test**: `scripts/icons.test.ts` (IHDR di PNG e ICO, `tileLayout` nel cerchio di sicurezza, `icon.svg` uguale a `buildIconSvg()`, un PNG per tema), `src/components/brand/brand.test.tsx`, `src/app/manifest.test.ts`, `src/components/AppHeader.test.tsx`. E2E in `e2e/brand.spec.ts`. Non c'è un controllo in CI che confronti i file generati: i PNG non sono riproducibili byte per byte tra versioni di Chromium. Le unit test controllano che gli SVG committati siano uguali ai rispettivi generatori e che i PNG abbiano dimensioni e RGBA corretti. Quando cambiano la geometria del logo o l'elenco dei temi, rigenerate a mano con `npm run gen:icons` e committate i file.
@@ -330,3 +331,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: provare il video e l'archivio in locale, browser con H.264, test per livello |
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |
+| 2026-12-24 | FEAT-2026-029 | `gen:roses`; matrice dei temi con quattro temi, Percorso e Soldi; logo email: dodici file, quattro attuali e otto per i temi tolti |

@@ -82,7 +82,7 @@ In chat l'invito parte dal vostro telefono: un **video** di circa 12 secondi, se
 - **Ci mette più di un minuto**: potete mandare solo il messaggio, oppure aspettare. Dopo cinque minuti si ferma da solo e c'è **Riprova**.
 - **Il telefono o il computer non sa condividere un video**: al posto di "Manda l'invito" c'è **Scarica il video**. Il testo viene copiato nello stesso momento. Mandate voi il video in chat con il testo, poi tornate e toccate **L'ho mandato**: solo allora l'invito risulta mandato. Il link apre l'invito già da quando scaricate, anche se poi non toccate L'ho mandato.
 - **Manca la data**: il video non si fa. Sceglietela, oppure mandate solo il messaggio: l'invito dirà "Data da confermare".
-- **Manca il luogo**: il video si può fare e dirà "Luogo da confermare", con un avviso e il collegamento a Scelte.
+- **Manca il luogo**: il video si può fare e dirà "Luogo da confermare", con un avviso e il collegamento a Data e location.
 - **La frase o il messaggio usano un dato che manca**: se è la frase, non si fa il video; se è il messaggio, non parte nulla finché non lo sistemate in **Messaggi**.
 
 Per chi ha il link di prima, il foglio dice "Ha il link di prima: mandandogli l'invito vedrà l'invito animato.". Se la connessione cade proprio mentre l'app segna l'invio, dice "Non riusciamo a dire se l'invito è aperto" e propone **Riprova**.
@@ -399,3 +399,4 @@ Prima di mandare inviti veri, provate come li vedranno gli altri, con un invitat
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: invito per email con anteprima esatta, "Manda a tutti" con chi resta fuori, Interrompi e Riprendi, limite al giorno, esiti e che cosa fare, copie che restano nella posta inviata |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, solo messaggio, telefoni senza video, coda "Con il video", avviso oltre 12 nomi, Inviti mandati e "Com'era", Da rimandare, nomi scritti a mano nelle copie |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |
+| 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nel rimando per il luogo mancante |

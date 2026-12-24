@@ -1,6 +1,6 @@
-# Scelte
+# Data e location
 
-Scelte raccoglie le decisioni che dovete prendere. In questa versione ce ne sono due: la **data** e la **location**. Ogni decisione ha una domanda, le opzioni candidate, un'opzione scelta (se c'è) e uno storico.
+Data e location raccoglie le decisioni che dovete prendere. Il nome nel menu è cambiato, ma l'indirizzo della pagina è ancora `/scelte`: i vecchi collegamenti funzionano. In questa versione ce ne sono due: la **data** e la **location**. Ogni decisione ha una domanda, le opzioni candidate, un'opzione scelta (se c'è) e uno storico.
 
 ## Stati
 
@@ -33,7 +33,7 @@ Se cancellate una location collegata, il collegamento si toglie da solo e lo sto
 
 Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio si salva con un solo **Salva**.
 
-**Prezzo a persona.** Tre campi facoltativi, in euro come nel Budget: **Adulti**, **Bambini** e **Neonati**.
+**Prezzo a persona.** Tre campi facoltativi, in euro come in Soldi: **Adulti**, **Bambini** e **Neonati**.
 
 - Bambini vuoto vuol dire "come gli adulti", e sotto il campo leggete "Vuoto: come gli adulti".
 - Neonati vuoto vuol dire gratis, e sotto il campo leggete "Vuoto: gratis".
@@ -41,7 +41,7 @@ Nel foglio della location la sezione **Costi** sta dopo il link. Tutto il foglio
 
 **Prezzo party a persona.** Sotto il prezzo a persona ci sono tre campi facoltativi, **Adulti**, **Bambini** e **Neonati**, per chi viene solo al party. Valgono le stesse regole: bambini vuoto come gli adulti, neonati vuoto gratis, zero è un prezzo vero. Con "0 se il party non costa; vuoto se non lo so." leggete il suggerimento. Se ci sono persone solo al party e il prezzo adulti è vuoto, il campo mostra "Manca il prezzo party: senza, il totale è incompleto.".
 
-**Prezzo operatori.** Sotto il prezzo party c'è un campo facoltativo, **Prezzo operatori**, a persona: è il prezzo agevolato per fotografo, DJ e gli altri operatori che il fornitore porta. Lo scrivete una volta sola per tutta la categoria, non per ogni operatore. Gli operatori li inserite nei [Costi stimati](budget.md#operatori) del Budget. Lo zero è un prezzo vero ("0 se non si paga"), il campo vuoto vuol dire "non lo so". Gli operatori non sono invitati: non cambiano il numero delle persone. Se ci sono operatori contati e il campo è vuoto, leggete "Manca il prezzo operatori: senza, il totale è incompleto.".
+**Prezzo operatori.** Sotto il prezzo party c'è un campo facoltativo, **Prezzo operatori**, a persona: è il prezzo agevolato per fotografo, DJ e gli altri operatori che il fornitore porta. Lo scrivete una volta sola per tutta la categoria, non per ogni operatore. Gli operatori li inserite nei [Costi stimati](budget.md#operatori) di Soldi. Lo zero è un prezzo vero ("0 se non si paga"), il campo vuoto vuol dire "non lo so". Gli operatori non sono invitati: non cambiano il numero delle persone. Se ci sono operatori contati e il campo è vuoto, leggete "Manca il prezzo operatori: senza, il totale è incompleto.".
 
 **Altri costi.** Ogni costo ha un nome (obbligatorio, fino a 80 caratteri), **Come si paga** e un importo.
 
@@ -104,14 +104,14 @@ Il totale può essere in uno di questi stati:
 - **Incompleta: manca il prezzo operatori**: ci sono operatori contati, ma il prezzo operatori è vuoto. Se manca anche il prezzo a persona o il prezzo party, l'app scrive un solo messaggio, per esempio "Incompleta: mancano il prezzo a persona e il prezzo operatori". Con solo il prezzo operatori vuoto, e nessun operatore contato, la location non ha nessun avviso sugli operatori.
 - **Numero non disponibile**: non è un "nessuna persona". Il totale non si calcola.
 
-**Altri costi della coppia.** Nel riepilogo della location scelta c'è il link **Altri costi della coppia**. Apre la pagina **Costi stimati** nel Budget, dove trovate il totale complessivo, cioè la location più fotografo, musica, fiori e gli altri costi. Vedi [Budget](budget.md#costi-stimati). Se il link non c'è, la pagina dei costi non è ancora disponibile: riprovate più tardi.
+**Altri costi della coppia.** Nel riepilogo della location scelta c'è il link **Altri costi della coppia**. Apre la pagina **Costi stimati** di Soldi, dove trovate il totale complessivo, cioè la location più fotografo, musica, fiori e gli altri costi. Vedi [Soldi](budget.md#costi-stimati). Se il link non c'è, la pagina dei costi non è ancora disponibile: riprovate più tardi.
 
 ## Operatori nel totale
 
-Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi stimati](budget.md#operatori) del Budget) entrano nel totale di ogni location con il prezzo operatori. Non sono invitati: non cambiano né il numero per le stime né le presenze, né la lista invitati, la Sala o la lista degli invitati.
+Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi stimati](budget.md#operatori) di Soldi) entrano nel totale di ogni location con il prezzo operatori. Non sono invitati: non cambiano né il numero per le stime né le presenze, né la lista invitati, la Sala o la lista degli invitati.
 
 - **Numero**: sulla riga delle persone trovate, in sola lettura, "per 92 persone · 5 operatori", anche nella card della location. Conta gli operatori dei fornitori vivi e contati: quelli di un costo "Solo se lo vuoi" non contano. Senza operatori contati la riga non c'è.
-- **Elenco**: con il permesso di leggere il Budget, in **Costi a confronto** vedete anche il dettaglio per fornitore, per esempio "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", e il link **Modifica nei Costi stimati**. Per ogni fornitore compaiono i primi 3 ruoli e poi "e altri N"; dopo 5 fornitori leggete "e altri N fornitori". Senza quel permesso vedete solo il numero.
+- **Elenco**: con il permesso di leggere Soldi, in **Costi a confronto** vedete anche il dettaglio per fornitore, per esempio "Fotografo: Fotografo, Aiuto fotografo · DJ: DJ", e il link **Modifica nei Costi stimati**. Per ogni fornitore compaiono i primi 3 ruoli e poi "e altri N"; dopo 5 fornitori leggete "e altri N fornitori". Senza quel permesso vedete solo il numero.
 - **Fornitore eliminato**: i suoi operatori non contano e non compaiono da nessuna parte. Con **Annulla** o il ripristino del costo tornano. Nessun operatore viene cancellato.
 - **Totale per persone**: il riepilogo scrive, per esempio, "Totale stimato per 92 persone + 30 solo al party · 5 operatori". Senza operatori il testo è quello di sempre.
 
@@ -128,7 +128,7 @@ Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo ad
 - Il vecchio campo **Costo indicativo** non c'è più. Se una location aveva un importo salvato con quel campo, lo trovate come un costo chiamato "Costo indicativo", **Una volta sola**, contato nel totale, con lo stesso importo.
 - Lo storico della scelta registra "Prezzi a persona" e "Altri costi" quando li cambiate, senza importi e senza nomi dei costi. Gli eventi scritti prima restano leggibili, anche quelli con "Costo indicativo".
 
-Chi può solo leggere vede costi, totali e confronto come gli altri. I comandi per cambiare restano visibili: se li usa, l'app dice che non può modificare le scelte.
+Chi può solo leggere vede costi, totali e confronto come gli altri. I comandi per cambiare restano visibili: se li usa, l'app dice "Non puoi modificare data e location.".
 
 ## Confronto
 
@@ -137,7 +137,7 @@ Su telefono "Confronta 2" apre una tabella con le etichette fisse a sinistra: po
 ## Scegliere, riaprire e annotare
 
 - **Scegliere**: si fa con "Scegli" dall'opzione, dopo una conferma con il riepilogo della conseguenza.
-- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta". Se riaprite la location ed era già nel Budget, la conferma ricorda "La voce nel Budget resta com'è."
+- **Riaprire**: serve un **motivo** obbligatorio (un campo con contatore: senza motivo non si riapre). Dopo la riapertura la data torna provvisoria e le scadenze dipendenti sono segnate "Da rivedere" nel Percorso, con il banner "Data riaperta". Se riaprite la location ed era già in Soldi, la conferma ricorda "La voce in Soldi resta com'è."
 - **Aggiungere una nota**: si accoda allo storico. Le voci già scritte non si modificano, né si cancellano.
 
 Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Marco ha impostato il 14 maggio 2028 come riferimento provvisorio".
@@ -156,6 +156,7 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-12-10 | FEAT-2026-012 | Prezzo party a persona per location; numero per le stime diviso in Tutto e Solo al party; totale con righe party; avviso sui costi "A quantità" con persone solo al party; riga Prezzo party nel Confronta 2 |
 | 2026-12-09 | FEAT-2026-010 | Numero per le stime: la lista conta gli sposi; con i soli sposi la lista è vuota e la fonte predefinita è la fascia |
 | 2026-12-10 | FEAT-2026-013 | Link "Altri costi della coppia" dal riepilogo della location scelta alla pagina Costi stimati del Budget |
+| 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location (titolo, menu, Vai a Data e location); "Budget" diventa Soldi nei rimandi; l'indirizzo `/scelte` resta |
 | 2026-12-12 | FEAT-2026-015 | Location: Prezzo operatori (a persona, facoltativo) nel foglio; riga Operatori nel totale; stato "Incompleta: manca il prezzo operatori"; "· 5 operatori" e riepilogo per fornitore; avviso di doppio conteggio con i costi "A quantità" e passaggio da "Pasti operatori"; Prezzo operatori in Costi a confronto |
 | 2026-12-20 | FEAT-2026-018 | Rimando al CSV degli invitati tolto (R-18) |
 | 2026-12-20 | FEAT-2026-017 | Costi a persona: interruttore "Conta anche chi viene solo al party" (stesso importo, bambini con Importo bambini, neonati mai, spento per predefinito); riga di calcolo e Confronta 2 con "anche solo al party"; "Se è già tutto nei costi, scrivi 0."; messaggio di pagina non aggiornata senza il testo "A quantità" |

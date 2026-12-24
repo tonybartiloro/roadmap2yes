@@ -9,9 +9,9 @@ Le scadenze sono calcolate a partire dalla **data di riferimento**.
 Il riferimento è la data su cui il Percorso calcola le scadenze.
 
 - **Provvisorio**: finché non avete scelto la data. Di default l'app usa lo scenario più vicino che non è ancora passato. Oppure, se l'avete scelto voi a mano, quello.
-- **Definitivo**: dopo che avete scelto la data in **Scelte**.
+- **Definitivo**: dopo che avete scelto la data in **Data e location**.
 
-Il badge accanto alla data dice sempre quale dei due è. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Scelte.
+Il badge accanto alla data dice sempre quale dei due è. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Data e location.
 
 Se cambiate il riferimento, il Percorso ricalcola le scadenze. Non tocca le tappe già completate e quelle che avete modificato a mano. Dopo il cambio compare un avviso "Scadenze ricalcolate", e la modifica è visibile in Novità.
 
@@ -78,3 +78,4 @@ Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle c
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-003 | Link "Vai a Invitati" nelle tappe sugli invitati; nessun completamento automatico |
 | 2026-12-24 | FEAT-2026-028 | Sezione Save the date: "Prepara il save the date" e "Non lo mandiamo" nel dettaglio della tappa |
+| 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nei rimandi; "Apri" dalla Home porta alla tappa già aperta |

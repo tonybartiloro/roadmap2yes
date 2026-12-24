@@ -1,6 +1,6 @@
 # Lista nozze
 
-La **Lista nozze** è dove tenete i regali che desiderate, quelli che vi arrivano e chi devi ancora ringraziare. La trovate nella barra con l'icona del regalo, la voce **Regali**, tra Invitati e Opzioni. In cima alla pagina c'è il link **Aiuto**, che apre questa pagina.
+La **Lista nozze** è dove tenete i regali che desiderate, quelli che vi arrivano e chi devi ancora ringraziare. La trovate nel menu, alla voce **Regali**: sul telefono sta in **Altro**, sul computer nel menu di sinistra. In cima alla pagina c'è il link **Aiuto**, che apre questa pagina.
 
 L'app non gestisce pagamenti, non raccoglie denaro e non legge i link dei negozi: scrivete voi nome, prezzo e link.
 
@@ -169,7 +169,7 @@ Una quota mostra "Partecipano: N". Con **Partecipanti (N)** si apre l'elenco dei
 - Chi ha solo la lettura vede la lista, i ricevuti e il riepilogo, ma non trova i comandi per modificarli. Trovate la nota "Puoi guardare la lista, ma non modificarla."
 - Chi ha solo la lettura vede anche "Prenotato da", "Partecipano" e lo stato dell'interruttore, ma non ha i comandi per togliere una scelta o cambiare l'interruttore.
 - Il nome di chi ha scelto è visibile solo con il permesso su Invitati. Senza, c'è scritto "un invitato".
-- Gli altri non vedono la voce **Regali** nella barra.
+- Gli altri non vedono la voce **Regali** nel menu.
 
 La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 
@@ -181,7 +181,7 @@ La lista appartiene al vostro matrimonio: nessun altro matrimonio la vede.
 - **Non ha un'anteprima "Come la vede un invitato".** Potrà arrivare in una versione successiva.
 - **Non gestisce pagamenti.** Non ci sono IBAN, pagamenti online né raccolte di denaro: le quote registrano quello che arriva, non lo spostano.
 - **Non legge i link.** Non prende il titolo, la foto o il prezzo dal negozio, e non apre il link per crearne un'anteprima.
-- **Non tocca il Budget.** Un regalo ricevuto non cambia il totale del Budget: se volete, aggiornate il totale a mano.
+- **Non tocca Soldi.** Un regalo ricevuto non cambia il totale del budget in Soldi: se volete, aggiornate il totale a mano.
 - **Non ha quantità, foto, ordinamento a mano, né collegamenti dalla Home o dal Percorso.**
 
 ## Dati di terzi
@@ -198,3 +198,4 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |
 | 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |
 | 2026-12-22 | FEAT-2026-023 | Anteprima "Come la vede un invitato" |
+| 2026-12-24 | FEAT-2026-029 | Dove si trova "Regali" nel menu (in Altro sul telefono); "Soldi" al posto di "Budget" |
