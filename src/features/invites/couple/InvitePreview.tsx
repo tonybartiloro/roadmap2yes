@@ -198,7 +198,7 @@ export function InvitePreview({
         ref={layer}
         className={
           full
-            ? "fixed inset-0 z-50 m-0 flex h-dvh w-dvw max-h-none max-w-none flex-col items-center justify-center gap-3 bg-black/90 p-3"
+            ? "fixed inset-0 z-50 m-0 flex h-dvh w-dvw max-h-none max-w-none flex-col items-center justify-center gap-3 bg-black p-3"
             : "mx-auto w-full"
         }
         {...(full ? { role: "dialog", "aria-modal": true, "aria-label": "Anteprima a tutto schermo" } : {})}

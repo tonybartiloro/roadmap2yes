@@ -154,7 +154,7 @@ export function StylePicker({
             if (isPaletteNumber(n)) onChange(style, n);
           }}
           // two in a row only where a name fits beside its dots: inside a column the page width says nothing
-          className="grid-cols-[repeat(auto-fit,minmax(min(100%,15.5rem),1fr))]"
+          className="grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]"
           {...off}
         >
           {PALETTE_NUMBERS.map((n) => {
