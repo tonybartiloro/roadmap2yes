@@ -139,13 +139,15 @@ function chatOf(
   responsesUntil: string | null,
   now: Date,
 ): PreparedTest["chat"] {
+  // the phrase is on the page behind the link and in the video: the default one is not what was asked for
+  if (!texts.phrase.ok) return textBlocked("phrase", texts.phrase.message);
   if (!texts.chat.ok) return textBlocked("chat", texts.chat.message);
   const text = resolveText(content.event, "chat", texts.chat.value, content.values, content.couple.length);
   if (!text.ok) return textBlocked("chat", missingText(text.missing));
   const body = cleanBody(text.text);
   const link = guestLinkText(body);
   if (link) return textBlocked("chat", link);
-  if (texts.phrase.ok && texts.phrase.value && guestLinkText(texts.phrase.value)) return textBlocked("phrase", PHRASE_LINK);
+  if (texts.phrase.value && guestLinkText(texts.phrase.value)) return textBlocked("phrase", PHRASE_LINK);
   const reply = deadlineLine(responsesUntil, todayInRome(now));
   return {
     ok: true,
@@ -172,6 +174,12 @@ function emailOf(
       return textBlocked(field, textTrouble({ event: content.event, field, missing: [], invalid: "has_link" }).text);
     }
     custom[field] = text.value;
+    if (field !== "phrase") continue;
+    // before the other texts: "phrase" is what tells the sheet that there is no video either
+    const filled = resolveText(content.event, field, text.value, content.values, content.couple.length);
+    if (!filled.ok) {
+      return textBlocked(field, textTrouble({ event: content.event, field, missing: filled.missing, invalid: null }).text);
+    }
   }
   const card = emailOfCard({ content, custom, responsesUntil, url, now, subjectPrefix: SUBJECT_PREFIX });
   if (!card.ok) return textBlocked(card.answer.field, textTrouble(card.answer).text);

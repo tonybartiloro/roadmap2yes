@@ -94,17 +94,18 @@ const fingerprint = () =>
     ]),
   );
 
+const screenFor = (ids: string[]): TestScreen => ({
+  event: EVENT,
+  style: "ceralacca",
+  palette: 1,
+  time: "17:30",
+  first: 1,
+  texts: { phrase: "Testo non salvato", chat: null, subject: null, email: null },
+  guestIds: ids,
+});
+
 async function test(): Promise<TestEmailReply> {
-  const screen: TestScreen = {
-    event: EVENT,
-    style: "ceralacca",
-    palette: 1,
-    time: "17:30",
-    first: 1,
-    texts: { phrase: "Testo non salvato", chat: null, subject: null, email: null },
-    guestIds,
-  };
-  const prepared = await prepareTestAction(screen);
+  const prepared = await prepareTestAction(screenFor(guestIds));
   if (!prepared.ok || !prepared.test.email.ok) throw new Error(JSON.stringify(prepared));
   const body = new FormData();
   body.set("ticket", prepared.test.email.ticket);
@@ -140,5 +141,21 @@ describe("a test by email", () => {
     }
 
     expect(fingerprint()).toEqual(before);
+  }, 60_000);
+});
+
+describe("another wedding's guests (REV-2)", () => {
+  it("are refused, alone or among one's own: no name of theirs gets into a test", async () => {
+    const other = await newWedding({ date: "2098-06-12" });
+    setCouple(other.weddingId);
+    const theirs = (await makeGroup(other, "Gruppo Altrui", ["Marta", "Sofia"])).list;
+    state.client = w.founderClient;
+    for (const ids of [theirs, [...guestIds, theirs[0]!]]) {
+      expect(await prepareTestAction(screenFor(ids))).toEqual({ ok: false, why: "changed" });
+    }
+    // the same ids are good for who owns them: it is the wedding that refuses
+    state.client = other.founderClient;
+    expect((await prepareTestAction(screenFor(theirs))).ok).toBe(true);
+    state.client = w.founderClient;
   }, 60_000);
 });

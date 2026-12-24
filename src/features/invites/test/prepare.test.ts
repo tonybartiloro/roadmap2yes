@@ -215,6 +215,20 @@ describe("what cannot be sent", () => {
     expect(other.ok).toBe(true);
   });
 
+  it.each(["x".repeat(91), "{nome}", "due\nrighe"])("an invalid phrase (%o) stops chat and email with its reason", async (phrase) => {
+    const test = await prepared({ texts: { phrase, chat: null, subject: null, email: null } });
+    const stopped = { ok: false, blocked: { why: "text", field: "phrase", message: expect.any(String) } };
+    expect(test.chat).toMatchObject(stopped);
+    expect(test.email).toMatchObject(stopped);
+  });
+
+  it("a phrase with a missing value is named before the other texts: the sheet turns the video off on it", async () => {
+    const test = await prepared({ time: null, texts: { phrase: "alle {ora}", chat: null, subject: "{nome}", email: null } });
+    expect(test.email).toMatchObject({ ok: false, blocked: { why: "text", field: "phrase" } });
+    // as the real send: the message and the link still leave
+    expect(test.chat.ok).toBe(true);
+  });
+
   it.each([
     ["forbidden", { allowed: false }, {}],
     ["no_couple", { partners: [{ slot: "A", first_name: "  " }] }, {}],
