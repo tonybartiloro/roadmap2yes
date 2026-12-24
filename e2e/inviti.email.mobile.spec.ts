@@ -27,6 +27,8 @@ import {
   mailCounts,
   mailsAt,
   openAll,
+  openSendMenu,
+  sendEntry,
   openEmailSheet,
   reasonsOf,
   runAt,
@@ -296,13 +298,19 @@ test("one that nobody closed: Sta partendo with Controlla, after two minutes Non
   await expect(row(page)).toContainText("Non sappiamo se è partita");
   expect(await mailCounts(f, ["Anna"])).toEqual({ Anna: 0 });
 
-  // "Manda a tutti" leaves her out, with the reason
+  // nobody left to send to: there is no button (AC4)
+  await tapOwned(page.getByRole("tab", { name: "Inviti" }));
+  await expect(page.getByTestId("invite-counts")).toHaveText("Mandati 1 · Da mandare 0");
+  await expect(page.getByTestId("invites-tab").getByRole("button", { name: /^Manda (gli inviti|in chat)$/ })).toHaveCount(0);
+  // with somebody else to send to it is back, and "Manda a tutti" leaves her out, with the reason
+  const luca = await addGuest(f.w, { firstName: "Luca", lastName: "Esempio" });
+  await setAddress(f, luca, addressOf(f, "Luca"));
+  await page.reload();
   const dialog = await openAll(page);
-  await expect(dialog).toContainText("Adesso non c'è nessuno a cui mandare l'invito per email.");
   expect(await reasonsOf(dialog)).toEqual([
     `Non sappiamo se è partita (1): Anna · ${addressOf(f, "Anna")}`,
   ]);
-  await dialog.getByRole("button", { name: "Chiudi" }).click();
+  await dialog.getByRole("button", { name: "Non ora" }).click();
   await page.getByRole("tab", { name: "Persone" }).click();
 
   const next = await openEmailSheet(page, GROUP);
@@ -314,6 +322,16 @@ test("one that nobody closed: Sta partendo with Controlla, after two minutes Non
   await page.keyboard.press("Escape");
   await expect(row(page)).toContainText(/Condiviso il \d/);
 });
+
+/**
+ * No email to everybody is offered, proved on what IS there instead, so a broken button cannot pass for it: the menu
+ * with only the chat left out of it, or the one button "Manda in chat".
+ */
+async function expectNoEmailToAll(page: Page) {
+  const tab = page.getByTestId("invites-tab");
+  await expect(tab.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+  await expect(tab.getByRole("button", { name: "Manda gli inviti" })).toHaveCount(0);
+}
 
 // ------------------------------------------------------------------------------------------ "Manda a tutti"
 
@@ -340,7 +358,7 @@ test("Manda a tutti before it starts: numbers, who is out and why, the boxes to 
   const dialog = await openAll(page);
   await expect(dialog).toContainText("2 gruppi, 2 email. Partono tutte oggi.");
   await expect(dialog).toContainText(
-    "Prima del primo invio a tutti, prova con un invitato finto con la tua email.",
+    "Prima del primo invio a tutti, usate Manda una prova.",
   );
   const out = [
     "Senza indirizzo (1): Marta",
@@ -389,7 +407,7 @@ test("Manda a tutti before it starts: numbers, who is out and why, the boxes to 
 
   // who was taken off is still to be sent, and only Luca
   await dialog.getByRole("button", { name: "Chiudi" }).click();
-  await expect(page.getByRole("button", { name: "Riprendi (1 rimasto)" })).toBeVisible();
+  await expect(sendEntry(await openSendMenu(page), "Riprendi (1 rimasto)")).toBeVisible();
 });
 
 test("a mixed group and a divided one: each person gets the card of their event and the link of their invitation, with only their names (AC14, AC5, AC17)", async ({
@@ -481,7 +499,8 @@ test("Interrompi, reload, Riprendi from the partner's phone: closing is refused 
   expect(Object.values(first).reduce((a, b) => a + b)).toBe(2);
   await page.reload();
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
-  await expect(page.getByRole("button", { name: "Riprendi (2 rimasti)" })).toBeVisible();
+  const offered = sendEntry(await openSendMenu(page), "Riprendi (2 rimasti)");
+  await expect(offered).toBeVisible();
 
   const other = await newSession(browser, info);
   await enterEmails(other.page, f, { partner: "B" });
@@ -493,7 +512,7 @@ test("Interrompi, reload, Riprendi from the partner's phone: closing is refused 
   expect(await mailCounts(f, names)).toEqual({ Anna: 1, Luca: 1, Marta: 1, Paolo: 1 });
 
   // the first phone still offers it: it reads the ledger again, and there is nobody
-  await page.getByRole("button", { name: "Riprendi (2 rimasti)" }).click();
+  await offered.click();
   await expect(allDialog(page)).toContainText(
     "Adesso non c'è nessuno a cui mandare l'invito per email.",
   );
@@ -788,7 +807,7 @@ test("without a date, or without the couple's names, no email is offered and the
   await page.keyboard.press("Escape");
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
   await expect(page.getByTestId("invites-tab")).toContainText("Video ed email non partono");
-  await expect(page.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+  await expectNoEmailToAll(page);
 
   const nameless = await seedEmails({ names: ["Anna"] });
   const cleared = await nameless.w.wedding.founderClient
@@ -806,7 +825,8 @@ test("without a date, or without the couple's names, no email is offered and the
   );
   await page.keyboard.press("Escape");
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
-  await expect(page.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+  await expect(page.getByTestId("invites-tab").getByTestId("missing-couple")).toBeVisible();
+  await expectNoEmailToAll(page);
 });
 
 test("a read-only member reads what became of the email, its copy and the couple's words, and has nothing to send (AC3, AC18)", async ({
@@ -834,10 +854,13 @@ test("a read-only member reads what became of the email, its copy and the couple
     await page.keyboard.press("Escape");
     await tapOwned(page.getByRole("tab", { name: "Inviti" }));
     const tab = page.getByTestId("invites-tab");
-    await expect(tab.getByRole("button", { name: /Manda a tutti|Riprendi/ })).toHaveCount(0);
-    await tab.getByRole("button", { name: "Messaggi" }).click();
-    await expect(tab.getByLabel("Oggetto dell'email")).toHaveValue("Il nostro giorno, {nomi}");
-    await expect(tab.getByLabel("Oggetto dell'email")).not.toBeEditable();
+    // a reader has no way to send and nothing to edit: the finished email, with the couple's words
+    await expect(tab).toContainText("Potete vedere gli inviti, non cambiarli.");
+    await expect(tab.getByRole("button", { name: /^Manda|Riprendi/ })).toHaveCount(0);
+    await tab.getByRole("tab", { name: "Email" }).click();
+    await expect(tab.getByTestId("finished-email")).toContainText("Il nostro giorno, Anna");
+    await expect(tab.getByRole("button", { name: "Modifica il messaggio" })).toHaveCount(0);
+    await expect(tab.getByRole("textbox", { name: "Oggetto dell'email" })).toHaveCount(0);
   }, { decisions: true });
 });
 

@@ -787,7 +787,8 @@ test.describe("invitations by email through the app's own service (T30)", () => 
       "Le email agli invitati non sono accese. Puoi mandare il link in chat; le accendi in Opzioni.",
     );
     await expect(tab.getByRole("link", { name: "Vai a Servizio email" })).toBeVisible();
-    await expect(tab.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+    await expect(tab.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+    await expect(tab.getByRole("button", { name: "Manda gli inviti" })).toHaveCount(0);
 
     const locked = heldTransaction();
     await locked.run("lock table public.email_services in access exclusive mode");
@@ -797,7 +798,8 @@ test.describe("invitations by email through the app's own service (T30)", () => 
       await expect(tab.getByRole("note")).toContainText(
         "Non riesco a leggere le impostazioni delle email. Riprova fra poco.",
       );
-      await expect(tab.getByRole("button", { name: "Manda a tutti" })).toHaveCount(0);
+      await expect(tab.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+      await expect(tab.getByRole("button", { name: "Manda gli inviti" })).toHaveCount(0);
     } finally {
       await locked.rollback();
     }
@@ -853,7 +855,7 @@ test.describe("invitations by email through the app's own service (T30)", () => 
     page,
   }) => {
     await enter(page);
-    const dialog = await openAll(page, /Riprendi|Manda a tutti/);
+    const dialog = await openAll(page, /Riprendi|Manda a tutti per email/);
     await dialog.getByRole("button", { name: "Vedi chi riceve" }).click();
     // only the four of this story: those of the table above are taken off
     for (const box of await dialog.getByRole("checkbox", { name: /^Prova/ }).all()) await box.click();
@@ -977,7 +979,9 @@ test.describe("invitations by email through the app's own service (T30)", () => 
     await expect(page.getByTestId("invites-tab").getByRole("note")).toContainText(
       "Le email agli invitati non sono accese.",
     );
-    await expect(page.getByRole("button", { name: /Manda a tutti|^Riprendi/ })).toHaveCount(0);
+    const invites = page.getByTestId("invites-tab");
+    await expect(invites.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+    await expect(invites.getByRole("button", { name: "Manda gli inviti" })).toHaveCount(0);
   });
 
   test("nothing of the invitations in the output of the server: no name, address, link or key (BR12)", () => {

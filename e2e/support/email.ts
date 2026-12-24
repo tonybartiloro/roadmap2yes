@@ -450,13 +450,25 @@ export const allDialog = (page: Page) => page.getByTestId("email-all");
 export const runAt = (page: Page) => page.getByTestId("run-at");
 export const summaryOf = (page: Page) => page.getByTestId("run-summary");
 
-/** Riepilogo, then "Manda a tutti" or "Riprendi (N rimasti)". */
-export async function openAll(
-  page: Page,
-  button: string | RegExp = "Manda a tutti",
-): Promise<Locator> {
+export const TO_ALL = "Manda a tutti per email";
+export const IN_CHAT = "In chat, uno alla volta";
+
+/** "Manda gli inviti" of the Riepilogo, open: a sheet of buttons on a phone, a menu from 768 px. */
+export async function openSendMenu(page: Page): Promise<Locator> {
+  await tapOwned(page.getByTestId("invites-tab").getByRole("button", { name: "Manda gli inviti" }));
+  const menu = page.getByRole("dialog", { name: "Manda gli inviti" }).or(page.getByRole("menu"));
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** One way to send in the open menu, whichever of the two shapes it has. */
+export const sendEntry = (menu: Locator, name: string | RegExp) =>
+  menu.getByRole("button", { name }).or(menu.getByRole("menuitem", { name }));
+
+/** Inviti, "Manda gli inviti", then "Manda a tutti per email" or "Riprendi (N rimasti)". */
+export async function openAll(page: Page, button: string | RegExp = TO_ALL): Promise<Locator> {
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
-  await page.getByTestId("invites-tab").getByRole("button", { name: button }).click();
+  await sendEntry(await openSendMenu(page), button).click();
   const dialog = allDialog(page);
   await expect(dialog.getByRole("heading", { name: "Mandare le email?" })).toBeVisible();
   await expect(dialog).not.toContainText("Guardo che cosa è già partito…");

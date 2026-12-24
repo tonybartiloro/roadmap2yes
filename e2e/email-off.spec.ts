@@ -173,8 +173,11 @@ test("invitations by email: no Manda per email and no Manda a tutti, the reason 
   await tapOwned(page.getByRole("tab", { name: "Inviti" }));
   const tab = page.getByTestId("invites-tab");
   await expect(tab.getByRole("note").filter({ hasText: why })).toBeVisible();
-  await expect(tab.getByRole("button", { name: /Manda a tutti|Riprendi/ })).toHaveCount(0);
-  await tab.getByRole("button", { name: "Messaggi" }).click();
+  // chat is the only way left: one button that says so, and no menu
+  await expect(tab.getByRole("button", { name: "Manda in chat", exact: true })).toBeVisible();
+  await expect(tab.getByRole("button", { name: "Manda gli inviti" })).toHaveCount(0);
+  await tab.getByRole("tab", { name: "Email" }).click();
+  await tab.getByRole("button", { name: "Modifica il messaggio" }).click();
   await tab.getByLabel("Oggetto dell'email").fill("Il nostro giorno, {nomi}");
   await tab.getByRole("button", { name: "Salva l'oggetto" }).click();
   const saved = () =>

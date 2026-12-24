@@ -6,7 +6,7 @@
  * What "the guest sees" is always checked on a second browser context with no cookie of the couple. Waits only for the
  * page's own states (`data-hydrated`, `data-phase`, a role or a text), never a fixed time. The share is a stub.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createUser, expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { loginAs } from "./support/auth";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
@@ -26,12 +26,28 @@ import {
   watchProblems,
   type InvitedFamily,
 } from "./support/inviti";
+import { IN_CHAT, openSendMenu, sendEntry, TO_ALL } from "./support/email";
 import { currentRsvpLink, seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 120_000 });
 
 const db = () => serviceClient();
 const tab = (page: Page) => page.getByTestId("invites-tab");
+/** A style or a colour as the finger takes it: the whole tile, found by the name a screen reader hears. */
+const tile = (group: Locator, name: string) =>
+  group.locator("label").filter({ has: group.page().getByRole("radio", { name, exact: true }) });
+
+/** A tap 22 px above or below the middle of the control is still a tap on it. */
+async function expectTapHeight(control: Locator) {
+  const hits = await control.evaluate((el) => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = el.getBoundingClientRect();
+    const middle = box.top + box.height / 2;
+    return [-21.5, 21.5].map((dy) => el.contains(document.elementFromPoint(box.left + box.width / 2, middle + dy)));
+  });
+  expect(hits, `tap height of ${await control.innerText()}`).toEqual([true, true]);
+}
+
 const toasts = (page: Page) => page.getByRole("region", { name: /Notifications/ });
 
 /**
@@ -116,7 +132,7 @@ async function asGuest(
   return { context, page };
 }
 
-test("the Inviti tab: three blocks in one column, the summary, the suggestion, no switch; at 320 and 390 px no sideways scroll and 44 px targets (AC1)", async ({
+test("the Inviti tab: the blocks in one column, the summary, the two ways to send, no switch; at 320 and 390 px no sideways scroll and 44 px targets (AC1)", async ({
   page,
 }) => {
   await stillPreview(page);
@@ -124,29 +140,47 @@ test("the Inviti tab: three blocks in one column, the summary, the suggestion, n
   const problems = watchProblems(page);
   await openInviti(page, f);
   const t = tab(page);
-  await expect(t.locator("#inv-summary, #inv-look, #inv-messages")).toHaveText([
+  await expect(t.locator("#inv-summary, #inv-look, #inv-words, #inv-messages, #inv-std-title")).toHaveText([
     "Riepilogo",
     "Aspetto",
+    "Cosa c'è scritto",
     "Messaggi",
+    "Save the date",
   ]);
   await expect(page.getByTestId("invite-counts")).toHaveText("Mandati 0 · Da mandare 1");
   await expect(t).toContainText("Gli invitati vedono l'invito quando lo mandate.");
-  await expect(t).toContainText(
-    "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
-  );
+  await expect(t.getByRole("button", { name: "Manda una prova" })).toBeVisible();
   await expect(t.getByRole("switch")).toHaveCount(0); // nothing to turn on: they see it when it is sent
-  await expect(t.getByRole("button", { name: "Manda a tutti" })).toBeVisible(); // the emails are on here
-  // the choices are saved at once: no "Salva" for style and colours, only the two texts have one
-  await expect(t.getByRole("button", { name: "Salva la frase" })).toBeDisabled();
+  // the emails are on here: both ways, under one button
+  const menu = await openSendMenu(page);
+  await expect(sendEntry(menu, TO_ALL)).toBeVisible();
+  await expect(sendEntry(menu, IN_CHAT)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(t.getByRole("button", { name: "Manda gli inviti" })).toBeFocused();
+  // the choices are saved at once, and nothing is to save until a text changes
+  await expect(t.getByRole("button", { name: /^Salva|^Inserisci|^Torna al testo/ })).toHaveCount(0);
 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 740 });
     await noSidewaysScroll(page);
+    // the five blocks and the card of the preview, not what is inside them
     const lefts = await t
-      .locator("section")
+      .locator('section[aria-labelledby^="inv-"], div.shadow-card:has(#inv-for)')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    expect(lefts).toHaveLength(6);
     expect(new Set(lefts).size, `blocks not in one column at ${width}`).toBe(1);
-    expect(await smallTargets(page, '[data-testid="invites-tab"]')).toEqual([]);
+    // the segmented controls are drawn 36 px tall and take the finger over 44: asked of the page itself
+    const drawnSmall = await smallTargets(page, '[data-testid="invites-tab"]');
+    expect(drawnSmall.filter((one) => !/ "(Jolanda e Tito|Tito e Jolanda|Chat|Email)" \d+x36$/.test(one))).toEqual([]);
+    for (const [group, name] of [
+      ["radio", "Jolanda e Tito"],
+      ["radio", "Tito e Jolanda"],
+      ["tab", "Chat"],
+      ["tab", "Email"],
+    ] as const) {
+      await expectTapHeight(t.getByRole(group, { name, exact: true }));
+    }
   }
   expect(await axeFindings(page, { include: '[data-testid="invites-tab"]' }), "axe").toEqual([]);
   expect(problems).toEqual([]);
@@ -189,24 +223,23 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
   const styles = t.getByRole("radiogroup", { name: "Stile" });
   await expect(styles.getByRole("radio")).toHaveCount(3);
   for (const name of ["Ceralacca", "Fioritura", "Fedi"])
-    await expect(styles.getByText(name, { exact: true })).toBeVisible();
+    await expect(tile(styles, name)).toBeVisible();
   await expect(
-    t.getByRole("radiogroup", { name: /^Colori di Ceralacca$/ }).getByRole("radio"),
+    t.getByRole("radiogroup", { name: "Colori", exact: true }).getByRole("radio"),
   ).toHaveCount(4);
+  await expect(t.getByRole("radiogroup", { name: "Colori", exact: true })).not.toContainText("Glicine");
 
-  await styles.getByText("Fioritura", { exact: true }).click();
+  await tile(styles, "Fioritura").click();
   await expect(toasts(page).getByText("Salvato")).toBeVisible();
   await expect.poll(async () => (await settingsOf(f))?.wedding_style).toBe("fioritura");
-  await expect(t.getByRole("radiogroup", { name: "Colori di Fioritura" })).toBeVisible();
-  await t
-    .getByRole("radiogroup", { name: "Colori di Fioritura" })
-    .getByText("Glicine", { exact: true })
+  await expect(t.getByRole("radiogroup", { name: "Colori", exact: true })).toContainText("Glicine");
+  await tile(t.getByRole("radiogroup", { name: "Colori", exact: true }), "Glicine")
     .click();
   await expect.poll(async () => (await settingsOf(f))?.wedding_palette).toBe(4);
   // the colour is the one of THAT style: back to Ceralacca and again to Fioritura finds Glicine again
-  await styles.getByText("Ceralacca", { exact: true }).click();
+  await tile(styles, "Ceralacca").click();
   await expect.poll(async () => (await settingsOf(f))?.wedding_style).toBe("ceralacca");
-  await styles.getByText("Fioritura", { exact: true }).click();
+  await tile(styles, "Fioritura").click();
   await expect.poll(async () => (await settingsOf(f))?.wedding_palette).toBe(4);
 
   // the guest, who has the link of an invitation sent: the style and the colours of the couple
@@ -225,15 +258,13 @@ test("style and colours: Matrimonio and Party have their three styles; the choic
     .click();
   await expect(styles.getByRole("radio")).toHaveCount(3);
   for (const name of ["Nero e oro", "Champagne", "Luci in giardino"])
-    await expect(styles.getByText(name, { exact: true })).toBeVisible();
-  await styles.getByText("Luci in giardino", { exact: true }).click();
+    await expect(tile(styles, name)).toBeVisible();
+  await tile(styles, "Luci in giardino").click();
   await expect.poll(async () => (await settingsOf(f))?.party_style).toBe("luci");
   expect((await settingsOf(f))?.wedding_style).toBe("fioritura");
 
   // Annulla on the toast takes the last choice back
-  await t
-    .getByRole("radiogroup", { name: /^Colori di Luci in giardino$/ })
-    .getByText("Crepuscolo", { exact: true })
+  await tile(t.getByRole("radiogroup", { name: "Colori", exact: true }), "Crepuscolo")
     .click();
   await expect.poll(async () => (await settingsOf(f))?.party_palette).toBe(3);
   await toasts(page).getByRole("button", { name: "Annulla" }).first().click(); // the newest toast is the first
@@ -251,6 +282,8 @@ test("the phrase: buttons put the data in, a wrong one says why and does not sav
   const phrase = t.getByLabel("Frase dell'invito");
   const save = t.getByRole("button", { name: "Salva la frase" });
 
+  // nothing to press until the field has the focus and the text changes
+  await expect(t.getByRole("button", { name: /^Inserisci |^Salva|^Torna al testo/ })).toHaveCount(0);
   await phrase.fill("");
   await t.getByRole("button", { name: "Inserisci Nomi" }).click();
   await expect(phrase).toHaveValue("{nomi}");
@@ -287,6 +320,7 @@ test("the phrase: buttons put the data in, a wrong one says why and does not sav
 
   await t.getByRole("button", { name: "Torna al testo predefinito" }).first().click();
   await expect.poll(() => textOf(f, "wedding", "phrase")).toBeNull();
+  await expect(t.getByRole("button", { name: /^Salva|^Torna al testo/ })).toHaveCount(0);
 });
 
 test("times and who comes first: the hour is saved when the field is left, 'Togli l'ora' removes it, the order of the couple is the guest's (AC1)", async ({
@@ -301,9 +335,15 @@ test("times and who comes first: the hour is saved when the field is left, 'Togl
   await hour.fill("16:30");
   await hour.blur();
   await expect.poll(async () => String((await settingsOf(f))?.ceremony_time)).toBe("16:30:00");
+  await expect(t.getByLabel("Ora del party (facoltativa)")).toHaveCount(0);
+  const event = t.getByRole("radiogroup", { name: "Invito per" });
+  await event.getByText("Party", { exact: true }).click();
+  await expect(hour).toHaveCount(0);
   await t.getByLabel("Ora del party (facoltativa)").fill("21:30");
   await t.getByLabel("Ora del party (facoltativa)").blur();
   await expect.poll(async () => String((await settingsOf(f))?.party_time)).toBe("21:30:00");
+  await event.getByText("Matrimonio", { exact: true }).click();
+  await expect(hour).toHaveValue("16:30");
 
   const first = t.getByRole("radiogroup", { name: "Chi viene per primo" });
   await expect(first.getByRole("radio")).toHaveCount(2);
@@ -351,7 +391,7 @@ test("the preview: the card with the real names, 'Rivedi' and 'A tutto schermo' 
   });
   await expect(preview.getByRole("status")).toHaveText("", { timeout: 40_000 });
 
-  await t.getByRole("radiogroup", { name: "Stile" }).getByText("Fedi", { exact: true }).click();
+  await tile(t.getByRole("radiogroup", { name: "Stile" }), "Fedi").click();
   await expect(preview).toContainText("Anna, Luca e Sofia");
   // a new style loads its own scene: the canvas comes back (never more than one), or, when the machine is too slow
   // (this one draws in software, with two workers), the preview says so and keeps the still card: the designed fallback
@@ -439,21 +479,23 @@ test("with no guest the preview says its names are examples; the picker 'Per chi
   await expect(tab(page)).toContainText("Nomi di esempio, non sono veri");
 });
 
-test("Messaggi opens on request and keeps the chat text apart from the phrase; the chat message saves (AC1)", async ({
+test("Messaggi shows the finished message, the field comes on 'Modifica il messaggio' and keeps the chat text apart from the phrase; the chat message saves (AC1)", async ({
   page,
 }) => {
   await stillPreview(page);
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await openInviti(page, f);
   const t = tab(page);
-  const toggle = t.getByRole("button", { name: "Messaggi" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.click();
+  await expect(t.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+  await expect(t.getByTestId("finished-chat")).toContainText("/rsvp/il-loro-link");
+  await expect(t.getByLabel("Messaggio in chat")).toHaveCount(0);
+  await t.getByRole("button", { name: "Modifica il messaggio" }).click();
   const chat = t.getByLabel("Messaggio in chat");
   await expect(chat).toBeVisible();
   await chat.fill("Ciao {nomi}! Vi aspettiamo.");
   await t.getByRole("button", { name: "Salva il messaggio" }).click();
   await expect.poll(() => textOf(f, "wedding", "chat")).toBe("Ciao {nomi}! Vi aspettiamo.");
+  await expect(t.getByTestId("finished-chat")).toContainText("Ciao Anna e Luca! Vi aspettiamo.");
   expect(await textOf(f, "wedding", "phrase")).toBeNull();
 });
 
@@ -473,13 +515,16 @@ test("a read-only member sees the invitations and nothing to change or send (AC1
     await showInviti(page);
     const t = tab(page);
     await expect(t).toBeVisible();
-    await expect(t).toContainText("Puoi vedere gli inviti, non cambiarli.");
-    await expect(t.getByRole("button", { name: "Salva la frase" })).toHaveCount(0);
-    await expect(t.getByRole("button", { name: /^Inserisci / })).toHaveCount(0);
+    await expect(t).toContainText("Potete vedere gli inviti, non cambiarli.");
+    await t.getByLabel("Frase dell'invito").focus();
+    await expect(t.getByRole("button", { name: /^Salva|^Inserisci |^Torna al testo/ })).toHaveCount(0);
+    await expect(
+      t.getByRole("button", { name: /^Manda|^Riprendi|^Modifica il messaggio/ }),
+    ).toHaveCount(0);
     // Matrimonio | Party only chooses which one to look at; style, colours and who comes first cannot change
     for (const group of [
       t.getByRole("radiogroup", { name: "Stile" }),
-      t.getByRole("radiogroup", { name: /^Colori di / }),
+      t.getByRole("radiogroup", { name: "Colori", exact: true }),
       t.getByRole("radiogroup", { name: "Chi viene per primo" }),
     ]) {
       expect(await group.getByRole("radio").count()).toBeGreaterThanOrEqual(2);
@@ -510,16 +555,12 @@ test("two partners: a choice made from a screen that is out of date asks first, 
   await other.page.goto("/invitati");
   await showInviti(other.page);
 
-  await tab(page)
-    .getByRole("radiogroup", { name: "Stile" })
-    .getByText("Fioritura", { exact: true })
+  await tile(tab(page).getByRole("radiogroup", { name: "Stile" }), "Fioritura")
     .click();
   await expect.poll(async () => (await settingsOf(f))?.wedding_style).toBe("fioritura");
 
   // B still sees the old version: their change is a conflict
-  await tab(other.page)
-    .getByRole("radiogroup", { name: "Stile" })
-    .getByText("Fedi", { exact: true })
+  await tile(tab(other.page).getByRole("radiogroup", { name: "Stile" }), "Fedi")
     .click();
   const conflict = other.page.getByRole("alertdialog");
   await expect(conflict).toBeVisible({ timeout: 20_000 }); // the save, then the reload of the other's version, on a busy machine
@@ -528,9 +569,7 @@ test("two partners: a choice made from a screen that is out of date asks first, 
   expect((await settingsOf(f))?.wedding_style).toBe("fioritura");
   await expect(tab(other.page).getByRole("radio", { name: "Fioritura" })).toBeChecked();
 
-  await tab(other.page)
-    .getByRole("radiogroup", { name: "Stile" })
-    .getByText("Fedi", { exact: true })
+  await tile(tab(other.page).getByRole("radiogroup", { name: "Stile" }), "Fedi")
     .click();
   // a screen that has already adopted the news does not conflict a second time; if it does, "Salva comunque" wins
   if (
