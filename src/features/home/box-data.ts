@@ -1,4 +1,4 @@
-import { budgetTotals } from "@/domain/budget";
+import { budgetTotals, moneyEstimate, type MoneyEstimate } from "@/domain/budget";
 import { guestsBesidesSpouses } from "@/domain/guests";
 import { giftsSummary } from "@/domain/gifts";
 import { buildInviteContent, SAMPLE_FAMILY, type InviteContent } from "@/domain/invites";
@@ -146,16 +146,8 @@ export interface MoneyCategory {
 export interface MoneyData {
   /** The budget the couple set, `null` if none. */
   readonly budgetCents: number | null;
-  /**
-   * The estimate of "Totale stimato": `ready` with a figure, `partial` when something is missing to
-   * compute it and `no_location` when only the other costs are counted (never a percentage for
-   * either), `none` when nothing is counted yet.
-   */
-  readonly estimate:
-    | { readonly state: "ready"; readonly cents: number }
-    | { readonly state: "partial" }
-    | { readonly state: "no_location" }
-    | { readonly state: "none" };
+  /** The estimate of "Totale stimato"; a percentage only for `ready`. */
+  readonly estimate: MoneyEstimate;
   /** Where the estimate goes, biggest first; empty unless `ready`. */
   readonly categories: readonly MoneyCategory[];
 }
@@ -182,9 +174,11 @@ export async function loadMoney(db: Db): Promise<MoneyData> {
   const nothing = { budgetCents, categories: [] };
   if (!page.ready) return { ...nothing, estimate: { state: "none" } };
   const grand = totalOf(page);
-  if (grand.state === "to_enter") return { ...nothing, estimate: { state: "none" } };
-  if (grand.total === null) return { ...nothing, estimate: { state: "partial" } };
-  if (grand.state === "no_location") return { ...nothing, estimate: { state: "no_location" } };
+  const estimate = moneyEstimate({
+    state: grand.state,
+    totalCents: grand.total === null ? null : Number(grand.total),
+  });
+  if (estimate.state !== "ready") return { ...nothing, estimate };
 
   const names = new Map(page.categories.map((c) => [c.id, c.name]));
   const byName = new Map<string, number>();
@@ -202,7 +196,7 @@ export async function loadMoney(db: Db): Promise<MoneyData> {
   }
   return {
     budgetCents,
-    estimate: { state: "ready", cents: Number(grand.total) },
+    estimate,
     categories: [...byName]
       .map(([name, cents]) => ({ name, cents }))
       .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name, "it")),

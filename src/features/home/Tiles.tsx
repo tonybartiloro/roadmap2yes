@@ -12,10 +12,10 @@ import {
 } from "lucide-react";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
-import type { UpcomingPayment } from "@/domain/budget";
+import { moneyOutlook, type UpcomingPayment } from "@/domain/budget";
 import { formatEuro, formatEuroNb } from "@/lib/money";
 import { CARD } from "./card";
-import { moneyFigures } from "./Rings";
+import { NOTHING_COMMITTED } from "./Rings";
 import type { Answer, AnswersData, DayData, MoneyData } from "./box-data";
 import type { PaymentsData } from "./types";
 
@@ -158,7 +158,12 @@ function categoryIcon(name: string) {
 
 export function MoneyTile({ data, payments }: { data: MoneyData; payments: PaymentsData | null }) {
   const { budgetCents, estimate, categories } = data;
-  const figures = moneyFigures(data);
+  // The same count as Soldi.
+  const { spent, free, over } = moneyOutlook(
+    budgetCents,
+    payments?.committed ?? NOTHING_COMMITTED,
+    estimate,
+  );
   return (
     <section aria-label="Soldi" className={TILE}>
       <TileTitle href="/budget">Soldi</TileTitle>
@@ -166,13 +171,13 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
         <Empty href="/budget" action="Definisci il budget">
           Budget da definire. Parti da una cifra indicativa: potrai cambiarla.
         </Empty>
-      ) : figures ? (
+      ) : spent !== null || over > 0 ? (
         <>
-          <p className={`${BIG} mt-2.5 ${figures.free < 0 ? "text-destructive" : ""}`}>
-            {formatEuroNb(Math.abs(figures.free))}
+          <p className={`${BIG} mt-2.5 ${over > 0 ? "text-destructive" : ""}`}>
+            {formatEuroNb(over > 0 ? over : free)}
           </p>
           <p className="text-muted-foreground">
-            {figures.free < 0 ? "oltre il budget di" : "liberi, su"} {formatEuroNb(budgetCents)}
+            {over > 0 ? "oltre il budget di" : "liberi, su"} {formatEuroNb(budgetCents)}
           </p>
           <ul className="mt-2">
             {categories.slice(0, TOP).map((category) => {

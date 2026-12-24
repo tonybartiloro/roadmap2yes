@@ -76,6 +76,8 @@ export interface PaymentsData {
   readonly open: readonly UpcomingPayment[];
   /** No budget total yet: the empty state offers to set one. */
   readonly budgetDefined: boolean;
+  /** Paid and still to pay in Soldi: "Vi restano" counts them when they exceed the estimate. */
+  readonly committed: { readonly paid: number; readonly remaining: number };
 }
 
 export interface HomeData {
