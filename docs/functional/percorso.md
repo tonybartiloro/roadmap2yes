@@ -62,7 +62,7 @@ Il link non completa nulla: la tappa si segna fatta solo da te, anche se avete g
 
 ## Save the date
 
-La tappa **Inviare i save the date** è facoltativa: il save the date non è obbligatorio, e se non lo volete potete mandare direttamente l'invito. Nel dettaglio della tappa trovate due pulsanti.
+La tappa **Mandare il save the date** è facoltativa: il save the date non è obbligatorio, e se non lo volete potete mandare direttamente l'invito. Nel dettaglio della tappa trovate due pulsanti.
 
 - **Prepara il save the date** apre il foglio del save the date, lo stesso della scheda [Inviti](inviti.md#save-the-date). Mandarlo non completa la tappa: la segnate voi, con il tocco che il foglio propone dopo il primo invio.
 - **Non lo mandiamo** toglie la tappa dal Percorso, come **Elimina**: compare **Annulla** per 8 secondi. Con la tappa spariscono anche la sua scadenza e il suo promemoria. Il pulsante c'è solo se la tappa è ancora da fare e potete modificare il Percorso. Il foglio resta raggiungibile dalla scheda Inviti, anche dopo.

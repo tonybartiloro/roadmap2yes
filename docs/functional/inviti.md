@@ -294,7 +294,7 @@ Ogni versione ha la sua frase e il suo messaggio. Gli sposi, la data e il comune
 - il giorno, per esempio "sabato 12 giugno 2027";
 - il comune della location, per esempio "Fiesole", se l'avete scritto nella scheda della location.
 
-Se il comune non c'è, la riga non compare. Non c'è scritto "Luogo da confermare". Su cartolina non compaiono né nomi di invitati, né ora, né link.
+Se il comune non c'è, la riga non compare. Sulla cartolina non compaiono né nomi di invitati, né ora, né link.
 
 La cartolina è **uguale per tutti**: può andare a più chat insieme e nelle chat di gruppo. Non mandate quella del matrimonio in una chat dove c'è chi è solo al party: il foglio ve lo ricorda.
 
@@ -305,7 +305,7 @@ Scegliete uno dei tre stili dell'evento e una delle sue quattro varianti di colo
 Frase e messaggio sono già scritti e potete modificarli. **Torna al testo predefinito** li rimette come sono in partenza. Il messaggio predefinito dice la data e il comune, e rimanda l'invito a più avanti.
 
 - Se manca un dato che il testo usa (per esempio la data), l'app dice quale e non si può mandare finché non lo togliete o lo sistemate.
-- Se un segnaposto non lo conosco, o un testo è troppo lungo, il foglio dice perché.
+- Se l'app non conosce un segnaposto, o se un testo è troppo lungo, il foglio dice perché.
 - Nel save the date non si possono usare **{nomi}**, **{vi}** e **{ora}**: la cartolina è uguale per tutti e non dice l'ora.
 
 ### Prima di mandarlo: anteprima
