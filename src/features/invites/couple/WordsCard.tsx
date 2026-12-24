@@ -38,7 +38,7 @@ export function WordsCard({
         hint="{vi} diventa da solo «ti» o «vi»."
         saveLabel="Salva la frase"
       />
-      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 lg:grid-cols-1 min-[1180px]:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 lg:grid-cols-1 min-[73.75rem]:grid-cols-2">
         <TimeField
           key={event}
           label={wedding ? "Ora della cerimonia (facoltativa)" : "Ora del party (facoltativa)"}

@@ -2,7 +2,7 @@
 
 import { useContext, type Ref } from "react";
 import Link from "next/link";
-import { FlaskConical } from "lucide-react";
+import { ChevronDown, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
 import { NativeSelect } from "@/features/decisions/form-bits";
@@ -57,14 +57,22 @@ export function PreviewColumn({
         <label htmlFor="inv-for" className={FIELD_LABEL}>
           Per chi
         </label>
-        <NativeSelect id="inv-for" className="px-3.5" value={picked ? picked.id : SAMPLE} onChange={(e) => onPick(e.target.value)}>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-          <option value={SAMPLE}>{COPY.sample}</option>
-        </NativeSelect>
+        <div className="relative">
+          <NativeSelect
+            id="inv-for"
+            className="bg-card appearance-none truncate pr-10 pl-3.5"
+            value={picked ? picked.id : SAMPLE}
+            onChange={(e) => onPick(e.target.value)}
+          >
+            {options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+            <option value={SAMPLE}>{COPY.sample}</option>
+          </NativeSelect>
+          <ChevronDown aria-hidden className="pointer-events-none absolute top-3 right-3 size-5" />
+        </div>
         {/* always there, so that the change is announced */}
         <p role="status" className={notHere ? "text-muted-foreground text-sm" : "sr-only"} data-testid="not-here">
           {notHere}

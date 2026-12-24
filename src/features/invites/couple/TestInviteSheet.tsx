@@ -168,7 +168,7 @@ export function TestInviteSheet({
       >
         <div className="shrink-0 px-4 pt-3 pr-16 pb-1 md:px-6 md:pt-4 md:pr-[4.5rem] md:pb-2">
           <div className="flex min-h-11 items-center">
-            <SheetTitle ref={title} tabIndex={-1} className="text-[1.75rem] leading-8 outline-none">
+            <SheetTitle ref={title} tabIndex={-1} className="text-[28px] leading-8 outline-none">
               {WORDS.title}
             </SheetTitle>
           </div>

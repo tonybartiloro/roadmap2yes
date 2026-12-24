@@ -223,7 +223,7 @@ export function PhraseField({
             rows={multiline ? 3 : 1}
             className={cn(
               box,
-              "[field-sizing:content] resize-none py-[9px] leading-6",
+              "bg-card [field-sizing:content] resize-none py-[9px] leading-6",
               multiline ? "min-h-24" : "min-h-11 overflow-hidden",
             )}
             {...(multiline

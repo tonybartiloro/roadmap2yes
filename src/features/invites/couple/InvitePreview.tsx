@@ -244,7 +244,7 @@ export function InvitePreview({
       <div
         className={
           panel
-            ? "grid grid-cols-1 gap-2 min-[360px]:grid-cols-[2fr_3fr] md:grid-cols-2 lg:grid-cols-[2fr_3fr] min-[1180px]:grid-cols-2"
+            ? "grid grid-cols-1 gap-2 min-[22.5rem]:grid-cols-[2fr_3fr] md:grid-cols-2 lg:grid-cols-[2fr_3fr] min-[73.75rem]:grid-cols-2"
             : "flex flex-wrap gap-2"
         }
       >

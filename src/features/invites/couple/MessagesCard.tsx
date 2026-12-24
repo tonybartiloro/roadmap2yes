@@ -101,7 +101,7 @@ export function MessagesCard({
         >
           <div className="flex min-h-11 items-center justify-between gap-3">
             {heading}
-            <TabsPrimitive.List aria-label="Come arriva" className={`${SEGMENTS} w-44 shrink-0 md:w-[200px]`}>
+            <TabsPrimitive.List aria-label="Come arriva" className={`${SEGMENTS} w-40 shrink-0 min-[22.5rem]:w-44 md:w-[200px]`}>
               {(["chat", "email"] as const).map((name) => (
                 <TabsPrimitive.Trigger
                   key={name}
