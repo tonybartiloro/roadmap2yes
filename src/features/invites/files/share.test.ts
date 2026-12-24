@@ -124,6 +124,15 @@ describe("a share that never answers", () => {
     vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
     begin.mockImplementation(() => ({ ...mark, cancelLate }));
   });
+  /**
+   * The timers `share.ts` left behind. jsdom starts a 16 ms frame timer of its own after a change of the page (the field
+   * of the copy), unless the one of real time before the fake clock is still pending, as on a fast machine: it is let
+   * run out. Ours last 4 s and more, so none of them can hide in this wait.
+   */
+  const timersLeft = async () => {
+    await vi.advanceTimersByTimeAsync(50);
+    return vi.getTimerCount();
+  };
   /** Leaves for the chat, comes back and stays. */
   const unsure = async () => {
     const sent = shareVideo({ file, text, begin })!;
@@ -148,7 +157,7 @@ describe("a share that never answers", () => {
     settle.reject(new DOMException("x", "AbortError"));
     expect(await sent.outcome).toBe("cancelled");
     expect(mark.cancel).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(await timersLeft()).toBe(0);
   });
 
   it("once back for good the mark stays and the next send can leave", async () => {
@@ -178,7 +187,7 @@ describe("a share that never answers", () => {
     old.reject(new DOMException("x", "AbortError"));
     await vi.advanceTimersByTimeAsync(0);
     expect(cancelLate).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(await timersLeft()).toBe(0);
   });
 
   it("once the page has been away only its coming back counts, however long it takes", async () => {
