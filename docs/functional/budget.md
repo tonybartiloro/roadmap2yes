@@ -4,13 +4,18 @@ Soldi è la sezione dove seguite il budget: il numero che vi siete dati per il m
 
 Il nome della sezione è **Soldi**, ma il numero che fissate resta il **budget** ("Budget totale", "Cambia il budget"). Le location e i costi portati qui hanno i comandi "Porta in Soldi" e "Vedi in Soldi".
 
+Sul computer (da 1024 px) la pagina ha tre parti: a sinistra il totale, i pagamenti in arrivo e l'elenco delle categorie; a destra la categoria scelta. Sul telefono ogni categoria si apre nella sua pagina, con **Indietro: Soldi** in alto.
+
 ## Le parole del budget
 
+- **Budget**: il numero che vi siete dati per il matrimonio.
 - **Assegnato**: la cifra che avete messo da parte per una categoria.
 - **Previsto**: la stima per una voce, prima di avere un accordo.
 - **Concordato**: la cifra su cui vi siete accordati con un fornitore.
 - **Pagato**: quanto avete già versato.
 - **Ancora da pagare**: il concordato meno il pagato.
+- **Vi restano**: il budget meno la spesa stimata. È la cifra grande del totale, la stessa che vedete in Home (vedi sotto).
+- **Non assegnato**: il budget meno quanto è assegnato alle categorie.
 
 Gli importi si scrivono in euro, per esempio `1.500,00` o `1500,50`. Con la virgola o con il punto, l'app capisce. Non ci sono cursori: si scrivono i numeri.
 
@@ -18,23 +23,77 @@ Gli importi si scrivono in euro, per esempio `1.500,00` o `1500,50`. Con la virg
 
 Il totale è l'ultima versione che avete salvato. Ogni volta che lo modificate potete scrivere un motivo, e lo storico conserva tutte le versioni precedenti. Lo storico non si può modificare né cancellare.
 
+### Vi restano
+
+La spesa stimata è la cifra più alta fra due:
+
+- la **stima** dei Costi stimati: la location scelta più gli altri costi contati;
+- quanto è già **impegnato** in Soldi: quello che avete pagato più quello che resta da pagare sulle voci concordate.
+
+Si prende la più alta perché una voce concordata di solito è anche nella stima della location: così non si conta due volte. E se avete già pagato o concordato più della stima, la spesa è quella vera.
+
+**Vi restano** è il budget meno la spesa stimata. Esempio: budget € 30.000, Costi stimati € 22.000, voci concordate per € 25.000 di cui € 10.000 pagati e € 15.000 da pagare. La spesa è € 25.000, quindi **Vi restano € 5.000**. Il totale dice: "Avete concordato € 25.000, più dei Costi stimati (€ 22.000): contiamo la cifra più alta." Se qualcuno ha pagato più del concordato, la frase dice "Tra pagato e da pagare sono" e la cifra è la somma.
+
+Quando la spesa supera il budget, il numero diventa **Oltre il budget** in colore vino, con quanto si supera. Non compare mai un numero negativo, e la percentuale non dice "100" se si è oltre. Quando la spesa arriva al 95% del budget senza superarlo, la pagina scrive "Siete vicini al budget: restano € 900." in un avviso giallo.
+
+Senza un conto completo non c'è **Vi restano**. Il titolo è "Budget", il numero è il budget, e sotto c'è la frase con la sua azione:
+
+- "Ancora nessun costo stimato." con **Stima i costi**;
+- "Stima parziale: manca ancora qualche dato." con **Completa la stima**;
+- "Stima senza la location: manca la voce più grossa." con **Scegli la location**.
+
+Se il concordato supera il budget, compare "Oltre il budget" anche senza stima. Senza budget scritto il titolo è "Budget da definire", con **Imposta il budget**.
+
+### La barra
+
+Sotto il numero c'è una barra con la legenda scritta accanto. Con la stima completa i valori sono:
+
+- **Pagato**: quanto avete già versato;
+- **Concordato da pagare**: quanto resta da pagare sulle voci concordate;
+- **Stimato**: la parte della spesa che non è ancora concordata;
+- **Libero**: lo stesso numero di **Vi restano**.
+
+Quando non si è oltre il budget, questi valori sommano al budget. Senza stima la legenda ha **Pagato**, **Concordato da pagare** e **Non ancora concordato**.
+
+Sotto la barra trovate **Non assegnato**, anche quando è € 0. Sul telefono i cinque importi della pagina (Assegnato, Previsto, Concordato, Pagato, Ancora da pagare) stanno dietro **Tutti gli importi**; sul computer sono sempre visibili. Sotto il numero ci sono **Storico**, sempre, e **Modifica** (il totale), con il permesso di modifica.
+
 ## Categorie e voci
 
-Le categorie predefinite compaiono dopo l'onboarding. Ognuna mostra una barra con quanto è concordato rispetto all'assegnato e un numero chiave; la barra ha anche il testo equivalente ("62% concordato") per chi usa lo screen reader.
+Le categorie predefinite compaiono dopo l'onboarding.
+
+Le categorie sono elencate dalla più grande alla più piccola. L'importo di una categoria è il concordato delle voci concordate e il previsto delle altre; le voci annullate non contano. Ogni riga mostra la sua icona, il nome, l'importo, una barra e la percentuale sull'assegnato, per esempio "89% di € 18.000". Sotto c'è una riga: "€ 1.500 pagati" se avete già pagato qualcosa, altrimenti "stimato" (nessuna voce concordata), "concordato" (tutte concordate) o "in parte concordato". Una categoria oltre il suo assegnato mostra "oltre di € 500" in colore vino.
+
+Le categorie a zero stanno raccolte sotto "N ancora da stimare", con i nomi, e si aprono sul posto. Se sono tutte a zero, non c'è raccolta: le vedete tutte.
 
 Dentro una categoria aggiungete le voci, con il loro previsto e il concordato. Per ogni voce potete registrare i pagamenti: acconti, saldi o altro, con una scadenza e un importo pagato o da pagare.
 
-Per eliminare una categoria che ha ancora voci, prima dovete spostare le voci in un'altra categoria ("Sposta in…"). L'importo assegnato alla categoria eliminata torna non assegnato.
+**Sul computer** cliccate una categoria: si apre a destra, nella stessa pagina, senza spostare la lista. All'apertura di **Soldi** la colonna mostra la categoria con l'importo più alto, e la tiene finché esiste, anche se gli importi cambiano. **Sul telefono** la categoria si apre nella sua pagina, e **Indietro: Soldi** torna alla lista nel punto in cui eravate.
+
+La pagina di una categoria mostra Assegnato e i totali, poi le voci con il loro stato (**Previsto**, **Concordato**, **Annullata**) e i pagamenti. I comandi sono **Segna pagato**, **Registra un pagamento**, **Modifica la voce** ed **Elimina la voce**.
+
+Per eliminare una categoria che ha ancora voci, prima dovete spostare le voci in un'altra categoria ("Sposta in…"). L'importo assegnato alla categoria eliminata torna non assegnato, e dopo l'eliminazione la colonna torna alla lista.
+
+## Pagamenti in arrivo
+
+Il primo pagamento in programma sta in evidenza, con la data ("Tra 23 giorni · 15 gennaio"), il titolo "Caparra · {voce}", la categoria e **Segna pagato**. Se è scaduto, lo dice con un'icona. Sul telefono vedete solo il primo, poi "Altri 2 pagamenti", che si aprono sul posto. Sul computer vedete i primi tre. Se non c'è nulla: "Nessun pagamento in programma."
 
 ## Avvisi
 
-L'app vi avvisa quando qualcosa non torna. Gli avvisi sono sempre con icona e testo, con un tono calmo:
+L'app vi avvisa quando qualcosa non torna. Gli avvisi sono sempre con icona e testo, con un tono calmo. Il primo avviso della pagina è quello del budget:
 
-- il concordato di una categoria supera quanto avete assegnato;
-- il concordato totale supera il totale;
+| Avviso | Quando | Che cosa si legge e che cosa potete fare |
+|---|---|---|
+| Oltre il budget | la spesa supera il budget | "La stima supera il budget di € 168." (oppure "Il concordato supera…", o "Tra pagato e da pagare superate…"). **Vedi le voci più alte** porta ai Costi stimati se la stima è la cifra più alta, altrimenti alle categorie. **Cambia il budget** apre il totale |
+| Vicino al budget | la spesa è almeno il 95% del budget | "Siete vicini al budget: restano € 900." |
+
+Sotto la scheda del totale, gli avvisi di oggi:
+
+- una categoria ha più concordato del suo assegnato;
 - il totale assegnato supera il totale: "Hai assegnato € 1.200 oltre il totale";
 - avete già pagato più di quanto concordato: l'app chiede conferma;
-- riducete il totale sotto il concordato: l'app vi informa, senza bloccarvi.
+- il concordato totale supera il totale: l'app vi informa, senza bloccarvi.
+
+L'avviso "concordato oltre il totale" non compare quando c'è già l'avviso "Oltre il budget".
 
 ## Una location in Soldi
 
@@ -97,7 +156,7 @@ Potete avere fino a **100 costi**: quelli eliminati non contano. Al limite **Agg
 
 Ogni riga mostra il calcolo, per esempio "Fotografo · una volta sola · € 2.500", "Bomboniere · 80 adulti × € 6 + 10 bambini × € 4 = € 520" o "Fiori ai tavoli · 12 × € 40 = € 480". I costi facoltativi dicono "Solo se lo vuoi" in testo. Un costo con operatori mostra anche "Porta 2 operatori: Fotografo, Aiuto fotografo"; se è facoltativo aggiunge "· non contati".
 
-### Il totale
+### Il totale dei costi
 
 Il totale somma la location e i costi contati:
 
@@ -155,11 +214,7 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 
 - Con la sola lettura su Soldi vedete costi e totale. Per vedere la location e il numero di persone serve anche il permesso di leggere le decisioni.
 - Aggiungere, modificare, eliminare un costo, portarlo in Soldi o aggiornare il previsto richiede il permesso di scrivere su Soldi. Cambiare il numero di persone richiede il permesso di scrivere su Data e location.
-- Senza il permesso di scrittura i comandi restano visibili, e l'app mostra "Non puoi modificare i costi.".
-
-## Pagamenti in arrivo
-
-Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo del lunedì (con le email accese) quelli in arrivo.
+- Senza il permesso di scrittura su Soldi i comandi non ci sono: niente **Modifica** del totale, **Aggiungi una categoria**, **Registra un pagamento**, **Segna pagato** o **Aggiorna il previsto**. Restano la lettura, lo **Storico** e i pagamenti in arrivo.
 
 ## Storico delle modifiche
 
@@ -172,3 +227,4 @@ Nella Home compaiono i pagamenti con scadenza entro 14 giorni, e nel riepilogo d
 | 2026-12-10 | FEAT-2026-013 | Nuova sezione [Costi stimati](#costi-stimati): costi oltre la location, totale, "Porta nel Budget", "La stima è cambiata" e "Aggiorna il previsto", "Senza categoria" |
 | 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori |
 | 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location |
+| 2026-12-24 | FEAT-2026-031 | Soldi nella nuova grafica: "Vi restano" con la spesa stimata (la più alta fra stima e impegnato), barra a quattro valori e "Tutti gli importi" sul telefono, categorie con colonna di destra sul computer e pagina propria sul telefono, avvisi "Oltre il budget" e "Vicino al budget", comandi nascosti senza permesso di scrittura |

@@ -30,7 +30,7 @@ Quando non c'è niente di urgente, la Home dice "Per ora niente di urgente" e vi
 ### I riquadri
 
 - **Risposte** conta solo gli invitati: quanti hanno detto sì, no e quanti aspettano. La coppia non entra nel conto. Se non c'è ancora nessun invitato, il riquadro dice "Invitati, aggiungi".
-- **Soldi** mostra la stima rispetto al budget. Finché non c'è una location scelta, il totale si chiama "Totale senza la location", perché manca una voce. Se la stima supera il budget, il riquadro è pieno in colore vino e dice di quanto: "oltre di € 168". Se il budget non è ancora stato scritto, dice "Budget, da definire".
+- **Soldi** usa la stessa cifra di [Soldi](budget.md#vi-restano), calcolata nello stesso punto: la spesa stimata è la più alta fra i Costi stimati e quanto è già impegnato in Soldi (pagato più da pagare sulle voci concordate). Il riquadro mostra il numero "liberi, su € budget", cioè il budget meno la spesa, e la spesa stimata come percentuale del budget. La versione a riquadro più grande elenca le prime tre categorie con la loro quota della spesa e i pagamenti vicini. Se la spesa supera il budget, il numero è in colore vino e dice "oltre il budget di" con quanto supera. Senza una stima completa il riquadro dice "Ancora nessun costo stimato", "Stima parziale" o "Stima senza la location", con l'azione per completarla. Se il budget non è ancora stato scritto, dice "Budget da definire". Se questo conto non si legge, il riquadro mostra il suo errore, non una cifra sbagliata.
 - **I vostri inviti** mostra l'invito animato con i colori che avete scelto (vedi [Inviti](inviti.md)). Non c'è sul telefono.
 
 **Oggi sposi** compare solo quando la data è definitiva e il giorno è arrivato: la Home mostra l'ora se c'è, il luogo e "74 persone vi aspettano". Niente compiti, anelli o avvisi.
@@ -64,3 +64,4 @@ Alla prima visita del secondo partner, prima di "Da fare adesso" compare la cart
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-12-20 | FEAT-2026-018 | Riga "Ultimo export" tolta dalla Home (R-18) |
 | 2026-12-24 | FEAT-2026-029 | Home nuova: testata con il conto dei giorni, "Da fare adesso" con Fatto, Annulla e Apri, riquadri Risposte, Soldi e I vostri inviti; Novità in un foglio |
+| 2026-12-24 | FEAT-2026-031 | Riquadro Soldi con la stessa spesa stimata di Soldi ("un solo conto"): la cifra più alta fra stima e impegnato, stesse frasi quando manca la stima |
