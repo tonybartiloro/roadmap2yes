@@ -574,18 +574,20 @@ test("at 320 px neither the add button nor the selection bar covers the last row
   await expect(page.getByTestId("selection-bar")).toBeVisible();
   expect(await clear(page.getByTestId("guest-row").last()), "bar over the last row").toBe(true);
 
-  // wider letters (another font, a larger text size) wrap the bar on more rows: still clear
+  // a taller bar (another font or a larger text size wraps it on more rows): still clear
   const bar = page.getByTestId("selection-bar");
   const before = (await bar.boundingBox())!.height;
+  await bar.evaluate((el, height) => {
+    el.style.minHeight = `${height}px`;
+  }, before + 80);
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeCloseTo(before + 80, 0);
+  await expect
+    .poll(() => clear(page.getByTestId("guest-row").last()), {
+      message: "taller bar over the last row",
+    })
+    .toBe(true);
   await bar.evaluate((el) => {
-    el.style.letterSpacing = "0.2em";
-  });
-  await expect.poll(async () => (await bar.boundingBox())!.height).toBeGreaterThan(before + 30);
-  expect(await clear(page.getByTestId("guest-row").last()), "taller bar over the last row").toBe(
-    true,
-  );
-  await bar.evaluate((el) => {
-    el.style.letterSpacing = "";
+    el.style.minHeight = "";
   });
 
   // the selection is cleared when the search changes
