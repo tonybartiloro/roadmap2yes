@@ -114,3 +114,10 @@ Senza modificare le decisioni sopra:
 - **Terzo bersaglio.** Oltre al gruppo e alla persona, un link può valere per un **invito** di un gruppo diviso ("Scegli tu"). La regola su chi copre un link sta in un solo posto, `private.rsvp_targets` (ADR-0011); stato, pagina, creazione dei link e `rsvp_cover` ne derivano. Il token resta derivato dal link come prima.
 - **`rsvp_page` ha una chiave in più, `invitation`**, sempre presente: `null` se il link non ha il segno "mandato" (`rsvp_links.invite_at`) o mancano i nomi degli sposi; altrimenti un insieme chiuso di chiavi (stile, colori, frase, orario, ordine dei nomi, id già presenti nella pagina). `pickPage` scarta le chiavi sconosciute. Il resto delle chiavi, la CSP e le intestazioni sono quelle di prima. Dettagli in [Sicurezza](../technical/sicurezza.md#invito-animato-sulla-pagina-pubblica-feat-2026-026).
 - **Nessun privilegio nuovo** per `anon` né per `service_role`: `rsvp_page` resta solo di `service_role`.
+
+## Nota del 2026-12-24 (FEAT-2026-030): secondo tipo di link pubblico, senza database
+
+Accanto al link RSVP esiste ora un secondo tipo di link pubblico: il link di prova `/rsvp/prova/{biglietto}`, che mostra la pagina dell'invitato a partire da un biglietto cifrato e non tocca il database. Non è un link RSVP: non ha token derivato da `link_id`, non ha riga in `rsvp_links`, non si revoca da solo e non entra nel conteggio delle risposte. Usa lo stesso segreto `RSVP_LINK_SECRET`, con un'etichetta di HKDF propria. Decisione e motivi in [ADR-0015](0015-prova-dell-invito-con-biglietto-cifrato.md); dettagli in [Sicurezza](../technical/sicurezza.md#manda-una-prova-biglietto-cifrato-senza-database-feat-2026-030-adr-0015).
+
+- La regola di questo ADR (`token = HMAC(RSVP_LINK_SECRET, "r2y-rsvp:v1:" + link_id)`) non cambia, e il link RSVP non apre nulla di nuovo.
+- Il proxy riconosce `/rsvp/prova/{biglietto}` a parte e non lo tratta come token RSVP.

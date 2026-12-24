@@ -468,6 +468,19 @@ Migrazione `20261226100000_save_the_date.sql`, struttura in [Modello dati](model
 
 Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `npm run db:env` sul proprio computer, e non vanno mai committate.
 
+## Manda una prova: biglietto cifrato, senza database (FEAT-2026-030, ADR-0015)
+
+Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-0003). Non ha una riga nel database, non si revoca da solo e non porta nomi in chiaro.
+
+- **Biglietto.** `src/features/invites/test/ticket.ts`: base64url di versione (1 byte), nonce (12), testo cifrato e tag (16). AES-256-GCM, con la chiave da HKDF-SHA256 su `RSVP_LINK_SECRET` e l'etichetta `r2y-invite-test:v1`. Il tipo (`page` o `mail`) e, per `mail`, l'utente stanno nei dati associati; la scadenza sta dentro il testo cifrato.
+- **Due tipi.** `page` vale 72 ore e porta i dati dell'invito (nomi, data, luogo, frase, tema), fino a 1200 byte. `mail` vale 30 minuti, solo per chi l'ha preparato: è ciò che `POST /api/inviti/prova` manda.
+- **Nessun nome nell'indirizzo.** Il link di prova contiene solo il biglietto. Il biglietto non si legge senza la chiave.
+- **Nessun database.** La pagina `src/app/(public)/rsvp/prova/[ticket]/page.tsx` legge il biglietto e basta: non importa Supabase né `public-rpc`. La risposta (`answer-action.ts`) non scrive nulla e dice che non è stato salvato niente.
+- **Tema e pagina neutra.** `src/proxy.ts` legge il tema dal biglietto e risponde la pagina neutra per un biglietto alterato o scritto male.
+- **Revoca.** Un singolo link non si revoca: chi lo ha lo apre fino alla scadenza. Si spengono tutti insieme cambiando la versione dell'etichetta (`v2`), oppure cambiando `RSVP_LINK_SECRET`, perché la chiave ne deriva.
+- **Freni dell'email.** Prima di ogni invio: origine stessa del sito, sessione, permesso `guests/write`, servizio email acceso, un solo indirizzo valido (massimo 254 caratteri), GIF riconosciuta, dimensioni. Il posto nel contatore delle prove si prende per ultimo, appena prima dell'invio (`send.ts`). Il limite (5 in 10 minuti, 20 in 24 ore) è condiviso con Servizio email: vedete [Email e job](email-e-job.md).
+- **Dati personali.** Nessun nome, indirizzo o biglietto nei log o nelle risposte: il codice scrive solo codici di errore. La prova non scrive nulla in `localStorage`. Gli esempi e i test usano dati inventati (`@example.test`).
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -491,3 +504,4 @@ Il file `.env.example` contiene solo valori finti. Le chiavi locali le genera `n
 | 2026-12-23 | FEAT-2026-026 | Uscita 2 (ADR-0011, ADR-0012): `rsvp_targets` come unica regola, privilegi delle tabelle nuove, chiave `invitation` chiusa, segno `invite_at`, ganci di prova solo con `E2E_CLOCK`, residui SEC2-2 e SEC2-9 |
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |
 | 2026-12-24 | FEAT-2026-028 | Save the date: tabella `sent_save_the_dates` con lettura solo ad `authenticated` con `guests/read`, due funzioni `SECURITY DEFINER` con `guests/write`, nessun audit, nessun dato di invitati, tetto di 500 cartoline |
+| 2026-12-24 | FEAT-2026-030 | Manda una prova: biglietto AES-256-GCM su `RSVP_LINK_SECRET` (etichetta `v1`), link di 72 ore senza database e non revocabili uno per uno, email di 30 minuti per chi l'ha preparata, freni dell'email (sessione, `guests/write`, un indirizzo, limite condiviso); ADR-0015 |

@@ -310,6 +310,14 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 - `npm run check:test-emails` (anche in CI) fallisce se nel repository compare un'email che non sia `@example.test`.
 - I segreti dei test sono finti e marcati come tali. Non si usano mai segreti di produzione in locale.
 
+## Manda una prova (FEAT-2026-030)
+
+- **Unit.** `src/features/invites/test/` (biglietto, composizione, azioni, route dell'email, client), `src/features/invites/couple/` (`TestInviteSheet.test.tsx`, `use-invites-draft.test.ts`, `SendMenu.test.tsx`, `InvitePreview.test.tsx`), la pagina `src/app/(public)/rsvp/prova/[ticket]/page.test.tsx` e `src/proxy.test.ts`. Comando: `npm run test`.
+- **Guida.** `src/features/guide/guide-docs.test.tsx` legge questa Guida come la rende l'app: niente link fuori dalla cartella o verso pagine che non esistono, niente "docs/technical", un solo H1, nessun salto di livello. I link interni alla stessa pagina (`#ancora`) non sono ammessi: la Guida li mostra come testo.
+- **Prova a mano, in locale.** Come per le email degli invitati (vedi sopra, "Email agli invitati"): `npm run db:start`, `.env.local` con `EMAIL_TRANSPORT=smtp`, `SMTP_HOST=127.0.0.1` e `SMTP_PORT=54425`, poi `npm run dev`. Scegliete una data e i nomi degli sposi, aprite **Inviti**, **Manda una prova**, **Email**, e mandatela al vostro indirizzo `@example.test`. Il messaggio si legge su `http://127.0.0.1:54426`. Il link di prova si apre dallo stesso browser.
+- **Video.** Il Chromium di Playwright non ha H.264: lì il foglio propone **Scarica il video**, ed è il modo più semplice per provare quel caso.
+- **E2e.** Il file e2e dedicato a Manda una prova è in lavorazione e non è ancora nel repository (To be confirmed: il nome e i casi li decide il lavoro di QA).
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -332,3 +340,4 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |
 | 2026-12-24 | FEAT-2026-029 | `gen:roses`; matrice dei temi con quattro temi, Percorso e Soldi; logo email: dodici file, quattro attuali e otto per i temi tolti |
+| 2026-12-24 | FEAT-2026-030 | Sezione "Manda una prova": unit, controllo della Guida, prova a mano con Mailpit, video su Chromium, e2e in lavorazione |

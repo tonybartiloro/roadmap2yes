@@ -137,6 +137,18 @@ Il controllo fallisce, e GitHub avvisa il proprietario del repository. Il contro
 
 Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondario: su un repository pubblico GitHub disattiva le schedulazioni dopo 60 giorni senza attività.
 
+## Manda una prova per email (FEAT-2026-030, ADR-0015)
+
+Una prova per email è una route propria, `POST /api/inviti/prova` (`src/app/api/inviti/prova/route.ts`, logica in `src/features/invites/test/send.ts`). Non è `POST /api/inviti/email`, che non legge mai un indirizzo dalla richiesta: questa lo legge, ed è l'unica a farlo, per un indirizzo scritto a mano da chi è loggato.
+
+- **Richiesta.** Multipart con `ticket`, `to` e `gif`: il corpo ha il limite delle email più quello del biglietto, la GIF ha il suo limite (`MAX_EMAIL_GIF_BYTES`), e va riconosciuta come GIF dell'invito. Un solo indirizzo (il campo non si può ripetere), con la forma delle email che `invite_email_claim` accetta, al massimo 254 caratteri.
+- **Ordine dei controlli.** Origine stessa del sito → sessione → permesso `guests/write` nel matrimonio → servizio email acceso → forma della richiesta → biglietto `mail` (30 minuti, legato all'utente) → tempo rimasto (serve almeno 23 secondi: 8 per il contatore e 15 per l'invio) → contatore → invio. Il contatore è **l'ultimo passo**: prima di lui nulla è scritto, e se non arriva la risposta non parte nulla.
+- **Contatore.** `email_service_test_take(actor)` (migrazione `20261222200000_email_service.sql`): per matrimonio, con il permesso `email_service/write`, 5 prove in 10 minuti e 20 nelle ultime 24 ore, con righe in `private.email_service_tests`. È lo stesso conto della prova di Servizio email. Risponde solo sì o no: nessun motivo, nessuna attesa. Un errore del database conta come no.
+- **Esito.** `sent`, `uncertain` (la risposta è arrivata tardi o il servizio ha lasciato il messaggio in dubbio: "Non so se è partita", **mai ritentato da solo**), oppure `refused` con un motivo (`limit`, `off`, `address`, `rejected`, `unavailable`, `expired`, `too_big`, `bad_request`, `forbidden`, `session`).
+- **Limite di invio.** Le prove non passano dal conteggio degli invitati di `guest-cap.ts` (300 con Gmail, 80 con Resend): non creano righe di invio. Contano invece nel limite giornaliero del servizio di posta: con Resend, il piano gratuito ha 100 email al giorno (`src/lib/email/service.ts`).
+- **Contenuto.** Oggetto con `[Prova] ` davanti (`test/prepare.ts`), stesso corpo di `inv/email/compose.ts`. Il biglietto porta il messaggio già composto: la route non compone nulla di nuovo e non legge gli invitati.
+- **Log.** Solo codici (`[invite-test-email] …`). Nessun indirizzo, nome o biglietto nei log né nelle risposte.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -148,3 +160,4 @@ Il cron di Vercel è il meccanismo principale. Il workflow GitHub è il secondar
 | 2026-12-21 | FEAT-2026-020 | Recupero del codice mandato dall'app (sesto ambito, `after()`, limiti, log con codici); testi salvati letti con ripiego; notifiche di sicurezza con destinatari corretti; via il template e l'SMTP di Supabase per il recupero |
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |
 | 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` |
+| 2026-12-24 | FEAT-2026-030 | Manda una prova per email: route `POST /api/inviti/prova`, contatore `email_service_test_take` preso per ultimo, esiti e limiti (5 in 10 minuti, 20 in 24 ore), ADR-0015 |
