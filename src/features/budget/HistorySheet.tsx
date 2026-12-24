@@ -10,7 +10,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatEventTime } from "@/features/decisions/model";
-import { euroList } from "./parts";
+import { cn } from "@/lib/utils";
+import { AMOUNT, euroList } from "./parts";
 import type { VersionView } from "./types";
 
 /** Read-only history of the total (AC33): amount, who, when, and the reason if there is one. */
@@ -40,17 +41,22 @@ export function HistorySheet({
         ) : (
           <ol className="flex flex-col gap-3" data-testid="budget-history">
             {versions.map((version, index) => (
-              <li key={version.id} className="border-border flex flex-col gap-0.5 border-b pb-3">
-                <p className="font-semibold tabular-nums">
-                  {euro(version.totalCents)}
+              <li key={version.id} className="border-border flex gap-3 border-b pb-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p className="text-muted-foreground text-sm">
+                    {version.authorName}, {formatEventTime(version.createdAt)}
+                  </p>
+                  {version.reason ? (
+                    <p className="[overflow-wrap:anywhere] whitespace-pre-line">{version.reason}</p>
+                  ) : null}
+                </div>
+                {/* Every amount ends on the same edge. */}
+                <p className="flex flex-col items-end">
+                  <span className={cn(AMOUNT, "font-semibold")}>{euro(version.totalCents)}</span>
                   {index === 0 ? (
-                    <span className="text-muted-foreground font-normal"> · attuale</span>
+                    <span className="text-muted-foreground text-sm">attuale</span>
                   ) : null}
                 </p>
-                <p className="text-muted-foreground text-sm">
-                  {version.authorName}, {formatEventTime(version.createdAt)}
-                </p>
-                {version.reason ? <p className="whitespace-pre-line">{version.reason}</p> : null}
               </li>
             ))}
           </ol>

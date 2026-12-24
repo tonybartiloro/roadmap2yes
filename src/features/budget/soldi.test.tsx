@@ -373,6 +373,32 @@ describe("review code-1", () => {
     expect(window.history.scrollRestoration).toBe("auto");
   });
 
+  it("D2: coming back, the fold that was open is open again; a fresh opening starts closed", async () => {
+    vi.stubGlobal("scrollTo", vi.fn());
+    const fold = () => screen.getByRole("button", { name: /ancora da stimare/ });
+    const view = render(shell(snapshot()));
+    expect(fold().getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(fold());
+    await userEvent.click(document.querySelector('a[href="/budget/fiori"]')!);
+    nav.segment = "fiori";
+    view.rerender(shell(snapshot()));
+    nav.segment = null;
+    view.rerender(shell(snapshot()));
+    expect(fold().getAttribute("aria-expanded")).toBe("true");
+    view.unmount();
+    render(shell(snapshot()));
+    expect(fold().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it('D3: Escape on the sheet opened by "+" gives the focus back to "+"', async () => {
+    render(shell(snapshot()));
+    const add = screen.getByTestId("category-add");
+    await userEvent.click(add);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(add));
+  });
+
   it("REV-2: paid beyond the agreed is not called agreed, in the card and in the notice", () => {
     render(
       <BudgetOverview snapshot={paidMore()} today={TODAY} canWrite costs={ready(1_000_000)} />,

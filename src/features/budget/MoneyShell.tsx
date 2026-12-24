@@ -86,6 +86,8 @@ export function MoneyShell({
   // browser's own back restores a position taken from the short category page. Put back once, a
   // frame after the list is there again, so after the browser; no browser setting is touched.
   const leftAt = useRef<number | null>(null);
+  // With the fold open the list is taller: it has to come back open, or the offset is wrong.
+  const [foldOpen, setFoldOpen] = useState(false);
   useLayoutEffect(() => {
     if (segment !== null || leftAt.current === null) return;
     const top = leftAt.current;
@@ -106,7 +108,11 @@ export function MoneyShell({
         onClickCapture={(event) => {
           const link = (event.target as Element).closest('a[href^="/budget/"]');
           const toCategory = link && !link.getAttribute("href")!.startsWith("/budget/costi");
-          if (toCategory && !onCategory && !isWideNow()) leftAt.current = window.scrollY;
+          if (!toCategory || onCategory || isWideNow()) return;
+          leftAt.current = window.scrollY;
+          setFoldOpen(
+            event.currentTarget.querySelector('[data-fold][aria-expanded="true"]') !== null,
+          );
         }}
         className="flex flex-col gap-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start xl:grid-cols-[360px_minmax(0,1fr)] min-[105rem]:grid-cols-[420px_400px_minmax(0,1fr)]"
       >
@@ -117,6 +123,7 @@ export function MoneyShell({
             costs={costs}
             canWrite={canWrite}
             selectedId={wide ? selectedId : null}
+            foldOpen={foldOpen}
           />
         ) : hydrated ? null : (
           <>

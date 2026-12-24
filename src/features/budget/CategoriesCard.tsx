@@ -45,6 +45,7 @@ export function CategoriesCard({
   canWrite,
   onAdd,
   headingRef,
+  foldOpen = false,
 }: {
   snapshot: BudgetSnapshot;
   lines: readonly CategoryLine[];
@@ -53,6 +54,7 @@ export function CategoriesCard({
   canWrite: boolean;
   onAdd: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
+  foldOpen?: boolean;
 }) {
   // Below 1024 px a row opens a page, which starts at its top.
   const wide = useWide();
@@ -63,7 +65,7 @@ export function CategoriesCard({
 
   // Open by itself when it holds the chosen one or one just added.
   const [initial] = useState(() => new Set(lines.map((c) => c.categoryId)));
-  const [picked, setPicked] = useState<boolean | null>(null);
+  const [picked, setPicked] = useState<boolean | null>(foldOpen ? true : null);
   const open =
     picked ?? zero.some((c) => c.categoryId === selectedId || !initial.has(c.categoryId));
 
@@ -182,6 +184,7 @@ export function CategoriesCard({
         <div className="border-border border-t">
           <button
             type="button"
+            data-fold
             aria-expanded={open}
             onClick={() => setPicked(!open)}
             className="focus-visible:ring-ring flex min-h-11 w-full flex-col px-5 py-2 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"

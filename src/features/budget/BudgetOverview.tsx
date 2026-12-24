@@ -46,6 +46,7 @@ export function BudgetOverview({
   costs,
   canWrite,
   selectedId = null,
+  foldOpen = false,
 }: {
   snapshot: BudgetSnapshot;
   today: PlainDate;
@@ -54,12 +55,22 @@ export function BudgetOverview({
   canWrite: boolean;
   /** The category shown on the right (computer only). */
   selectedId?: string | null;
+  /** "Ancora da stimare" starts open: a phone coming back to where it was. */
+  foldOpen?: boolean;
 }) {
   const router = useRouter();
   const categoriesRef = useRef<HTMLHeadingElement>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  // The sheets have no trigger of their own: the focus goes back to what opened them.
+  const opener = useRef<HTMLElement | null>(null);
+  const openSheet = (next: Sheet) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setSheet(next);
+  };
   const close = (next: boolean) => {
-    if (!next) setSheet(null);
+    if (next) return;
+    setSheet(null);
+    setTimeout(() => opener.current?.focus(), 0);
   };
   const payments = usePaymentActions({ partnerName: snapshot.partnerName, today });
 
@@ -91,7 +102,7 @@ export function BudgetOverview({
                 <AddButton
                   label="Aggiungi una categoria"
                   testId="category-add"
-                  onClick={() => setSheet("category")}
+                  onClick={() => openSheet("category")}
                 />
               ),
             }
@@ -103,7 +114,7 @@ export function BudgetOverview({
         agreedCents={totals.agreed}
         estimateCents={estimate.state === "ready" ? estimate.cents : null}
         canWrite={canWrite}
-        onBudget={() => setSheet("total")}
+        onBudget={() => openSheet("total")}
         onCategories={() => categoriesRef.current?.focus()}
       />
 
@@ -114,8 +125,8 @@ export function BudgetOverview({
           estimate={estimate}
           costsReadable={costs?.status === "ready"}
           canWrite={canWrite}
-          onEdit={() => setSheet("total")}
-          onHistory={() => setSheet("history")}
+          onEdit={() => openSheet("total")}
+          onHistory={() => openSheet("history")}
         />
         <WarningList
           warnings={warnings}
@@ -135,8 +146,9 @@ export function BudgetOverview({
           lines={lines}
           selectedId={selectedId}
           canWrite={canWrite}
-          onAdd={() => setSheet("category")}
+          onAdd={() => openSheet("category")}
           headingRef={categoriesRef}
+          foldOpen={foldOpen}
         />
         {costs ? <CostsLink summary={costs} /> : null}
       </div>
