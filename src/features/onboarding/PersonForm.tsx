@@ -203,7 +203,10 @@ export function PersonForm({
                 value={option.value}
                 data-testid={`${idPrefix}-label-${option.value}`}
               />
-              <Label htmlFor={`${idPrefix}-label-${option.value}`} className="font-normal">
+              <Label
+                htmlFor={`${idPrefix}-label-${option.value}`}
+                className="flex min-h-11 flex-1 items-center font-normal"
+              >
                 {option.text}
               </Label>
             </div>

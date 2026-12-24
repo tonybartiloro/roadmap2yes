@@ -64,7 +64,7 @@ export const Summary = forwardRef<HTMLHeadingElement, { summary: OnboardingSumma
     const invite = summary.invite;
     const reference =
       summary.referenceDate === null
-        ? "Data da decidere: la scegli quando vuoi da Scelte."
+        ? "Data da decidere: la scegli quando vuoi da Data e location."
         : `${formatLongDate(summary.referenceDate)} (${
             summary.referenceStatus === "definitive" ? "definitiva" : "provvisoria"
           })`;
@@ -75,7 +75,7 @@ export const Summary = forwardRef<HTMLHeadingElement, { summary: OnboardingSumma
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-[28px] leading-9 outline-none"
+          className="text-page outline-none"
         >
           Ecco il tuo percorso
         </h1>
@@ -115,10 +115,10 @@ export const Summary = forwardRef<HTMLHeadingElement, { summary: OnboardingSumma
           <Alert variant="warning" role="status" data-testid="summary-warning">
             <AlertDescription>
               {summary.warnings.includes("categories")
-                ? "Le categorie del budget non sono state create: le troverai pronte aprendo Budget. "
+                ? "Le categorie del budget non sono state create: le troverai pronte aprendo Soldi. "
                 : ""}
               {summary.warnings.includes("budget_total")
-                ? "Il budget totale non è stato salvato: puoi inserirlo da Budget."
+                ? "Il budget totale non è stato salvato: puoi inserirlo da Soldi."
                 : ""}
             </AlertDescription>
           </Alert>

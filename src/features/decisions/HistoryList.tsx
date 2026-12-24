@@ -97,7 +97,7 @@ export function HistoryList({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3" data-testid="history">
-      <h2 id={headingId} className="text-[22px] leading-7">
+      <h2 id={headingId} className="text-section">
         Storico
       </h2>
       {events.length === 0 ? (

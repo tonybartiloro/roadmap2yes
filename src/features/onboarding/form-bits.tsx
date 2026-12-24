@@ -73,7 +73,7 @@ export function ChoiceCards<V extends string>({
               key={option.value}
               htmlFor={itemId}
               className={cn(
-                "border-border bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal",
+                "border-input bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal",
                 value === option.value && "border-primary border-2",
               )}
             >

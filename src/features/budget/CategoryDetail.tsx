@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { PageHeader } from "@/components/PageHeader";
 import { formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
@@ -216,31 +217,28 @@ export function CategoryDetail({
 
   return (
     <div className="flex flex-col gap-6" data-testid={`budget-category-${category.id}`}>
-      <div className="flex flex-col gap-2">
-        <Link
-          href="/budget"
-          className="text-primary inline-flex min-h-11 items-center gap-1 underline underline-offset-4"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          Tutto il budget
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-2xl leading-8 font-semibold">{category.name}</h1>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setSheet({ kind: "category" })}>
-              <Pencil aria-hidden className="size-4" />
-              Modifica
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              data-testid="category-delete"
-              onClick={deleteCategory}
-            >
-              <Trash2 aria-hidden className="size-4" />
-              Elimina
-            </Button>
-          </div>
+      <div>
+        <PageHeader
+          // a long name in a 320 px header: smaller, so it does not stack on four lines
+          title={<span className="max-[359px]:text-section block">{category.name}</span>}
+          back={{ href: "/budget", label: "Soldi" }}
+          help="/budget"
+          className="mb-3 md:mb-3"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setSheet({ kind: "category" })}>
+            <Pencil aria-hidden className="size-4" />
+            Modifica
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="category-delete"
+            onClick={deleteCategory}
+          >
+            <Trash2 aria-hidden className="size-4" />
+            Elimina
+          </Button>
         </div>
       </div>
 

@@ -4,10 +4,11 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check,CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { DateScenarioList, scenarioDateText } from "@/components/DateScenarioList";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate } from "@/components/format";
+import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -372,18 +373,15 @@ export function DecisionDetail({
 
   return (
     <div className="flex flex-col gap-6" data-testid={`decision-${view.key}`}>
-      <div className="flex flex-col gap-2">
-        <Link
-          href="/scelte"
-          className="text-primary inline-flex min-h-11 items-center gap-1 underline underline-offset-4"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          Tutte le scelte
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="text-2xl leading-8 font-semibold">{view.question}</h1>
-          <StatusBadge state={view.state} />
-        </div>
+      <div className="flex flex-col items-start">
+        <PageHeader
+          // a question in a 320 px header: smaller, so "?" does not end up alone on a line
+          title={<span className="max-[359px]:text-section block">{view.question}</span>}
+          back={{ href: "/scelte", label: "Data e location" }}
+          help="/scelte"
+          className="mb-2 w-full md:mb-2"
+        />
+        <StatusBadge state={view.state} />
       </div>
 
       {view.status === "taken" && chosen ? (
@@ -517,7 +515,7 @@ export function DecisionDetail({
       {active.length > 0 ? renderOptions(active, false) : null}
 
       {discarded.length > 0 ? (
-        <details className="border-border rounded-lg border p-4" data-testid="discarded">
+        <details className="bg-card border-border rounded-lg border p-4" data-testid="discarded">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">
             Opzioni scartate ({discarded.length})
           </summary>

@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { forPeopleText, NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
 import {
@@ -146,19 +145,15 @@ export function OtherCostsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="other-costs-page">
-      <div className="flex flex-col gap-1">
-        <Link
-          href="/budget"
-          className="text-primary inline-flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          ← Budget
-        </Link>
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl leading-8 font-semibold">Costi stimati</h1>
-          <HelpLink route="/budget" />
-        </div>
+      <div>
+        <PageHeader
+          title="Costi stimati"
+          back={{ href: "/budget", label: "Soldi" }}
+          help="/budget"
+          className="mb-1 md:mb-1"
+        />
         <p className="text-muted-foreground">
-          Quanto spendi oltre la location e in tutto. Il Budget cambia solo se lo porti tu.
+          Quanto spendi oltre la location e in tutto. Il budget cambia solo se lo porti tu.
         </p>
       </div>
 

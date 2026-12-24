@@ -102,7 +102,7 @@ export function CompareOptions({
   return (
     <section aria-labelledby={headingId} data-testid="compare" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-[22px] leading-7">
+        <h2 id={headingId} className="text-section">
           Confronto
         </h2>
         <Button type="button" variant="outline" onClick={onClose}>
@@ -122,7 +122,7 @@ export function CompareOptions({
         role="region"
         aria-labelledby={headingId}
         tabIndex={0}
-        className="border-border focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+        className="bg-card border-border focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
       >
         {/* Fixed narrow columns on a phone so a slice of the next option peeks in; the sticky
             label column has a side shadow as its edge. From 768 px: two equal columns. */}
