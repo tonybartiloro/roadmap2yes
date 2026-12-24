@@ -123,10 +123,7 @@ function useTextDraft(scope: string, event: InviteEvent, removed: SaveTheDateSen
   const [seen, setSeen] = useState(removed);
   if (removed !== seen) {
     setSeen(removed);
-    if (removed?.card.event === event) {
-      const { phrase, message } = removed.card;
-      setEdit((typed) => ({ phrase, message, ...typed }));
-    }
+    if (removed?.event === event) setEdit((typed) => ({ ...removed.texts, ...typed }));
   }
   // applied once, as soon as the phone storage has been read (adjusting state while rendering)
   const [applied, setApplied] = useState(false);
@@ -624,14 +621,30 @@ function Body({
                   <p role="alert" className={alert}>
                     {pending.message}
                   </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => void send.write(pending).then((ok) => ok && sentOf(pending.card, pending.id)())}
-                  >
-                    Riprova a segnare l&apos;invio
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => void send.write(pending).then((ok) => ok && sentOf(pending.card, pending.id)())}
+                    >
+                      Riprova a segnare l&apos;invio
+                    </Button>
+                    {pending.final ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="min-h-11"
+                        onClick={(e) => {
+                          // the button goes away: the focus stays in the sheet
+                          e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
+                          send.dismiss(pending.id);
+                        }}
+                      >
+                        Lascia perdere
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               ))}
               <p ref={markedLine} tabIndex={-1} role="status" className="text-base outline-none empty:hidden">

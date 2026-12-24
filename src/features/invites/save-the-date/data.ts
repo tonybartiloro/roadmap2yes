@@ -113,7 +113,9 @@ export async function loadSaveTheDate(db: Db): Promise<SaveTheDateData | null> {
 export const MARK_ERROR = "Non sono riuscito a segnare l'invio. Riprova: non si raddoppia.";
 export const UNMARK_ERROR = "Non sono riuscito ad annullare. Riprova.";
 
-export type MarkResult = { ok: true; sentAt: string } | { ok: false; message: string };
+/** `final`: the database will never take this card. */
+export type MarkResult = { ok: true; sentAt: string } | { ok: false; message: string; final?: true };
+const REFUSED = "Questa cartolina non si può segnare tra i mandati. Il messaggio può essere partito lo stesso.";
 export type UnmarkResult = { ok: true } | { ok: false; message: string };
 
 type DbError = { code?: string; message?: string };
@@ -129,6 +131,7 @@ function refusal(error: DbError, fallback: string): { ok: false; message: string
 /** `save_the_date_mark_sent`: the same `id` again writes nothing more. */
 export async function markSaveTheDate(db: Db, id: string, card: SaveTheDateCard): Promise<MarkResult> {
   const { data, error } = await db.rpc("save_the_date_mark_sent", { p_id: id, p_card: { ...card, couple: [...card.couple] } });
+  if (error?.message === "invalid_card") return { ok: false, message: REFUSED, final: true };
   if (error) return refusal(error, MARK_ERROR);
   const sentAt = (data as { sent_at?: unknown } | null)?.sent_at;
   return typeof sentAt === "string" ? { ok: true, sentAt } : { ok: false, message: MARK_ERROR };

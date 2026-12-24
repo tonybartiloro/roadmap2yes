@@ -78,6 +78,23 @@ export function defaultSaveTheDateText(event: InviteEvent, field: SaveTheDateFie
 const stripPrefix = (message: string): string =>
   message.startsWith(SAVE_THE_DATE_CHANGED_PREFIX) ? message.slice(SAVE_THE_DATE_CHANGED_PREFIX.length) : message;
 
+/** A default message in any of its variants: with or without the town, with or without the warning. */
+const isDefaultMessage = (event: InviteEvent, message: string): boolean => {
+  const text = stripPrefix(message);
+  return text === TEXTS[event].message || text === withoutTown(TEXTS[event].message);
+};
+
+/** The texts of a card that somebody wrote: what would be lost with it. A default one is not kept (BR1, AC10). */
+export function handWrittenSaveTheDateTexts(
+  event: InviteEvent,
+  card: Pick<SaveTheDateCard, "phrase" | "message">,
+): Partial<Record<SaveTheDateField, string>> {
+  return {
+    ...(card.phrase === TEXTS[event].phrase ? {} : { phrase: card.phrase }),
+    ...(isDefaultMessage(event, card.message) ? {} : { message: card.message }),
+  };
+}
+
 /**
  * What the sheet opens with. `last` = the last card sent of this version. A default text, in any of its variants,
  * starts again from the default of today; a text by hand stays. `changed` = the warning of AC10 is on: the prefix
@@ -90,8 +107,7 @@ export function startingSaveTheDateTexts(
 ): { phrase: string; message: string } {
   const today = defaultSaveTheDateText(event, "message", now.town);
   const before = last ? stripPrefix(last.message) : null;
-  const isDefault = before === null || before === TEXTS[event].message || before === withoutTown(TEXTS[event].message);
-  const message = isDefault ? today : before;
+  const message = before === null || isDefaultMessage(event, before) ? today : before;
   const prefixed = SAVE_THE_DATE_CHANGED_PREFIX + message;
   return {
     phrase: last?.phrase ?? TEXTS[event].phrase,

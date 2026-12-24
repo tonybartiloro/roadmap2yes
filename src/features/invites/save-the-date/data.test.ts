@@ -90,7 +90,11 @@ describe("the writes", () => {
 
   it("mark: the instant of the database; a refusal is never its message", async () => {
     expect(await markSaveTheDate(db({ data: { id: "x", sent_at: "at" }, error: null }), "x", card)).toEqual({ ok: true, sentAt: "at" });
-    expect(await markSaveTheDate(db({ data: null, error: { code: "P0001", message: "invalid_card" } }), "x", card)).toEqual({
+    expect(await markSaveTheDate(db({ data: null, error: { code: "P0001", message: "invalid_card" } }), "x", card)).toMatchObject({
+      ok: false,
+      final: true,
+    });
+    expect(await markSaveTheDate(db({ data: null, error: { code: "57014", message: "secret" } }), "x", card)).toEqual({
       ok: false,
       message: MARK_ERROR,
     });

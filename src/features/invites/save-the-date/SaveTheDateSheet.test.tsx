@@ -435,6 +435,41 @@ describe("a send that could not be recorded (REV-3)", () => {
   });
 });
 
+describe("removals and stored sends (REV-7, REV-8)", () => {
+  it("default texts are not pinned by Annulla: a town chosen afterwards is in the message", async () => {
+    const out = await open({ data: data({ town: null }) });
+    await press("Manda solo il messaggio");
+    await settle();
+    await press(/^Annulla l'invio/);
+    expect(localStorage.getItem("r2y-draft:u1:w1:save-the-date-wedding")).toBeNull();
+    out.unmount();
+    await open();
+    expect(sentText()).toBe(DEFAULT_MESSAGE);
+  });
+
+  it("an entry whose row is there leaves the phone, so Annulla does not bring it back", async () => {
+    const row = card();
+    localStorage.setItem("r2y-draft:u1:w1:save-the-date-unsaved", JSON.stringify([{ id: row.id, card: row, message: "Non segnato." }]));
+    await open({ data: data({ cards: [row] }) });
+    expect(localStorage.getItem("r2y-draft:u1:w1:save-the-date-unsaved")).toBeNull();
+    await press(/^Annulla l'invio/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a card refused for good can be let go; one that can still be written cannot", async () => {
+    actions.mark.mockResolvedValueOnce({ ok: false, message: "Riprovabile." });
+    await open();
+    await press("Manda solo il messaggio");
+    await settle();
+    expect(screen.queryByRole("button", { name: "Lascia perdere" })).toBeNull();
+    actions.mark.mockResolvedValueOnce({ ok: false, message: "Rifiutata.", final: true });
+    await press("Riprova a segnare l'invio");
+    await press("Lascia perdere");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(localStorage.getItem("r2y-draft:u1:w1:save-the-date-unsaved")).toBeNull();
+  });
+});
+
 describe("a computer without sharing: WhatsApp (REV-4)", () => {
   beforeEach(() => {
     Object.assign(navigator, { share: undefined, canShare: undefined });

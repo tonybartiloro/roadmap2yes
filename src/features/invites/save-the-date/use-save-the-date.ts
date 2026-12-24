@@ -1,8 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { InviteEvent } from "@/domain/invites";
-import type { SaveTheDateCard, SaveTheDateField, SentSaveTheDate } from "@/domain/invites/save-the-date";
+import {
+  handWrittenSaveTheDateTexts,
+  type SaveTheDateCard,
+  type SaveTheDateField,
+  type SentSaveTheDate,
+} from "@/domain/invites/save-the-date";
 import { readDraft, removeDraft, writeDraft } from "@/lib/hooks/use-form-draft";
 import type { SendMark } from "../files/share";
 import { loadSaveTheDateAction, markSaveTheDateAction, unmarkSaveTheDateAction } from "./actions";
@@ -53,17 +58,19 @@ export const parseEdit = (raw: unknown): TextEdit | null => {
   return out;
 };
 
-/** The texts of a send that was taken back are a draft again; what was typed since then stays. */
-function keepTexts(scope: string, card: Pick<SaveTheDateCard, "event" | "phrase" | "message">) {
-  const key = `${scope}:${draftName(card.event)}`;
+/** The hand-written texts of a send taken back are a draft again; what was typed since then stays. */
+function keepTexts(scope: string, event: InviteEvent, texts: TextEdit) {
+  if (Object.keys(texts).length === 0) return;
+  const key = `${scope}:${draftName(event)}`;
   const typed = readDraft(window.localStorage, key, parseEdit);
-  writeDraft(window.localStorage, key, { phrase: card.phrase, message: card.message, ...typed });
+  writeDraft(window.localStorage, key, { ...texts, ...typed });
 }
 
 // ---------------------------------------------------------------- the sends not recorded yet
 
 type Pending = Readonly<{ id: string; card: SaveTheDateCard }>;
-export type Unsaved = Pending & Readonly<{ message: string }>;
+/** `final`: refused for good, trying again cannot help. */
+export type Unsaved = Pending & Readonly<{ message: string; final?: boolean }>;
 
 /**
  * Kept on the phone with the same mechanism as the drafts (a card has no guest data), from before the write until it
@@ -109,18 +116,21 @@ export function useSaveTheDateSend(
   const [undoing, setUndoing] = useState(false);
   const [undoFailed, setUndoFailed] = useState<{ id: string; message: string } | null>(null);
   /** The last send taken back: the open sheet shows its texts again. */
-  const [removed, setRemoved] = useState<{ card: Pick<SaveTheDateCard, "event" | "phrase" | "message"> } | null>(null);
+  const [removed, setRemoved] = useState<{ event: InviteEvent; texts: TextEdit } | null>(null);
   const key = scope === null ? null : `${scope}:save-the-date-unsaved`;
   const stored = useSyncExternalStore(
     subscribe,
     () => (key === null ? "[]" : JSON.stringify(kept(key).filter((p) => !flying.has(p.id)))),
     () => "[]",
   );
-  // one that is in the list was written after all (the answer was lost): nothing to retry
-  const unsaved = useMemo(
-    () => (JSON.parse(stored) as Unsaved[]).filter((p) => !cards.some((c) => c.id === p.id)),
-    [stored, cards],
-  );
+  const pendings = useMemo(() => JSON.parse(stored) as Unsaved[], [stored]);
+  const unsaved = useMemo(() => pendings.filter((p) => !cards.some((c) => c.id === p.id)), [pendings, cards]);
+  // one that is in the list was written after all (the answer was lost): off the phone, or it would come back later
+  useEffect(() => {
+    if (key === null) return;
+    for (const { id } of pendings) if (cards.some((c) => c.id === id)) keep(key, id, null);
+  }, [key, pendings, cards]);
+  const dismiss = useCallback((id: string) => key !== null && keep(key, id, null), [key]);
 
   const write = useCallback(
     async (pending: Pending): Promise<boolean> => {
@@ -131,7 +141,9 @@ export function useSaveTheDateSend(
       const result = await markSaveTheDateAction({ id, card }).catch(() => ({ ok: false as const, message: MARK_ERROR }));
       setWriting((n) => n - 1);
       flying.delete(id);
-      if (key) keep(key, id, result.ok ? null : { id, card, message: result.message });
+      if (key) {
+        keep(key, id, result.ok ? null : { id, card, message: result.message, ...("final" in result ? { final: true } : {}) });
+      }
       if (!result.ok) return false;
       const row = { ...card, id, sentAt: result.sentAt, sentBy: result.sentBy ?? "" };
       setCards((list) => [row, ...list.filter((c) => c.id !== row.id)]);
@@ -152,14 +164,16 @@ export function useSaveTheDateSend(
         setUndoFailed({ id, message: result.message });
         return false;
       }
+      if (key) keep(key, id, null);
       if (restore && scope !== null) {
-        keepTexts(scope, card);
-        setRemoved({ card });
+        const texts = handWrittenSaveTheDateTexts(card.event, card);
+        keepTexts(scope, card.event, texts);
+        setRemoved({ event: card.event, texts });
       }
       setCards((list) => list.filter((c) => c.id !== id));
       return true;
     },
-    [setCards, scope],
+    [setCards, scope, key],
   );
 
   /** The handle `shareVideo` and `shareText` want: one row if something left, none if nothing did. */
@@ -182,7 +196,7 @@ export function useSaveTheDateSend(
     [write, remove, key],
   );
 
-  return { mark, write, remove, removed, writing: writing > 0, unsaved, undoing, undoFailed };
+  return { mark, write, remove, dismiss, removed, writing: writing > 0, unsaved, undoing, undoFailed };
 }
 
 export type SaveTheDateSend = ReturnType<typeof useSaveTheDateSend>;
