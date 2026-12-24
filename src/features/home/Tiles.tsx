@@ -1,6 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarCheck, MapPin, Users } from "lucide-react";
+import {
+  CalendarCheck,
+  Camera,
+  Flower2,
+  MapPin,
+  Music,
+  Users,
+  Utensils,
+  Wallet,
+} from "lucide-react";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
 import type { UpcomingPayment } from "@/domain/budget";
@@ -125,6 +134,18 @@ function Empty({ href, action, children }: { href: string; action: string; child
 /** How many categories of the estimate the tile lists. */
 const TOP = 3;
 
+/** A picture for the usual categories; the others get the wallet. */
+function categoryIcon(name: string) {
+  const usual = [
+    [/location/i, MapPin],
+    [/foto|video/i, Camera],
+    [/catering|banchetto|torta/i, Utensils],
+    [/fior|allestiment/i, Flower2],
+    [/music/i, Music],
+  ] as const;
+  return usual.find(([words]) => words.test(name))?.[1] ?? Wallet;
+}
+
 export function MoneyTile({ data, payments }: { data: MoneyData; payments: PaymentsData | null }) {
   const { budgetCents, estimate, categories } = data;
   const figures = moneyFigures(data);
@@ -149,26 +170,35 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
                 estimate.state === "ready" && estimate.cents > 0
                   ? Math.round((category.cents / estimate.cents) * 100)
                   : 0;
+              const Icon = categoryIcon(category.name);
               return (
                 <li
                   key={category.name}
-                  className="border-border border-t py-2.5 first:border-t-0 last:pb-0"
+                  className="border-border flex items-center gap-3 border-t py-2.5 first:border-t-0 last:pb-0"
                 >
-                  <span className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{category.name}</span>
-                    <span>{formatEuroNb(category.cents)}</span>
-                  </span>
                   <span
                     aria-hidden
-                    className="bg-muted my-1.5 block h-[7px] overflow-hidden rounded-full"
+                    className="bg-soft grid size-[42px] shrink-0 place-items-center rounded-full"
                   >
-                    <span
-                      className="bg-primary block h-full rounded-full"
-                      style={{ width: `${share}%` }}
-                    />
+                    <Icon className="size-5" />
                   </span>
-                  <span className="text-muted-foreground block text-sm">
-                    {share}% della spesa stimata
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{category.name}</span>
+                      <span>{formatEuroNb(category.cents)}</span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className="bg-muted my-1.5 block h-[7px] overflow-hidden rounded-full"
+                    >
+                      <span
+                        className="bg-primary block h-full rounded-full"
+                        style={{ width: `${share}%` }}
+                      />
+                    </span>
+                    <span className="text-muted-foreground block text-sm">
+                      {share}% della spesa stimata
+                    </span>
                   </span>
                 </li>
               );

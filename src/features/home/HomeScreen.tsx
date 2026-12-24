@@ -5,6 +5,7 @@ import { plural } from "@/components/format";
 import { Hero } from "./Hero";
 import { heroView, showWelcome, type HeroState } from "./model";
 import { NewsRow } from "./NewsRow";
+import { Rise } from "./Rise";
 import { SectionError } from "./SectionError";
 import { PaymentsCard } from "./Tiles";
 import { TodoCard } from "./TodoCard";
@@ -47,10 +48,7 @@ export function HomeScreen({
   const invite = !data.partnerJoined && data.access.invite && !special;
 
   return (
-    <div
-      data-wide=""
-      className="motion-safe:*:animate-in motion-safe:*:fade-in motion-safe:*:slide-in-from-bottom-2 grid grid-cols-[minmax(0,1fr)] gap-3 *:duration-500 md:grid-cols-2 md:gap-3.5 lg:grid-cols-12 lg:gap-4"
-    >
+    <Rise className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 md:gap-3.5 lg:grid-cols-12 lg:gap-4">
       <div className="grid min-w-0 lg:col-span-7">
         <Hero names={data.coupleName} {...(view ? { view } : {})} />
       </div>
@@ -149,7 +147,7 @@ export function HomeScreen({
           ) : null}
         </>
       )}
-    </div>
+    </Rise>
   );
 }
 
