@@ -187,7 +187,7 @@ export function saveTheDateContent(
 
 export type SaveTheDatePerson = Readonly<{ id: string; name: string; group: string | null }>;
 
-const byName = (a: string, b: string) => a.localeCompare(b, "it", { sensitivity: "base" });
+const byName = new Intl.Collator("it", { sensitivity: "base" }).compare;
 
 /** Each person in one version only; no spouses and nobody deleted. Group by group, then by name; no group comes last. */
 export function saveTheDatePeople(
