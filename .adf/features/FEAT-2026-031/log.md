@@ -8,3 +8,15 @@
 - Gate A and B, 2026-12-24: the couple saw the phone drawings and the points of the plan and answered "Sì, mi piace, vai avanti". Approved with it: "Vi restano" counts the higher figure, in Home too; Presenza saves in one click with "Annulla"; phone groups start closed; one wider frame for the three tabs. Not the production release.
 - Where design.md and plan.md differ, plan.md → "Scostamenti dal design" wins.
 - T2 starts with T1: its first part (money function, Home, routes) needs none of the shared pieces.
+
+## F3, 2026-12-24
+- T1/T3 (shared pieces, Persone), T2 (Soldi, the one money count) and T4 (Tavoli, Sala) built by three developers in parallel on separate files; T6 docs and ADR 0016 written before the last fixes and rechecked against the final code.
+- Every page compared by the coordinator with the approved drawings at several widths, full and near-empty. Corrections asked: Soldi (empty spaces, edges, rows), Sala (seats around the table, names, the couple side by side), Persone (chips, separators, edges, "Senza tavolo", button labels).
+- Reviews, one per part: code-1 (Soldi, 13 findings), code-2 (Tavoli, 10), code-3 (Persone, 14). All closed. The important ones were on Presenza saved in one click (code-3): a write lost in silence, a value shown and not saved, the card moving to another person. The rule now: the card changes person only by the user's choice, and the data read last always wins; path table in code-3.md.
+- Decisions of the coordinator: the saved person stays in the card even outside the filter (deviation 7); three buttons instead of radios (deviation 8); "Non assegnato" stays visible at 0 (deviation 6); the amount in the highlighted payment keeps its inner padding, as in the drawing; Home keeps its live wording.
+- 500 guests, same machine: 2.2 s before and after this change (the 1 s limit is for CI, unchanged).
+- "Select all, delete, Annulla": looked like a production fault, it is not: the people come back, the screen needs some seconds under load.
+
+## Known limits
+- Crossing 1024 px with the selection sheet open restarts its unsent choice.
+- "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.
