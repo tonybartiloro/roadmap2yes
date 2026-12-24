@@ -20,12 +20,14 @@ export function answerText(person: Person, readOnly = false): string {
 export function RsvpSummary({
   people,
   thanks,
+  title = "Grazie! Abbiamo ricevuto le risposte",
   changed,
   panelRef,
   readOnly = false,
 }: {
   people: readonly Person[];
   thanks: boolean;
+  title?: string | undefined;
   changed: readonly string[];
   panelRef?: Ref<HTMLDivElement>;
   /** Closed responses: "Nessuna risposta" instead of "In attesa" (design §7). */
@@ -42,7 +44,7 @@ export function RsvpSummary({
     >
       {thanks ? (
         <h2 className="font-heading mb-2 text-[22px] leading-7">
-          Grazie! Abbiamo ricevuto le risposte
+          {title}
         </h2>
       ) : null}
       {changedNames.length > 0 ? (

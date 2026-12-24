@@ -54,7 +54,10 @@ export function RsvpForm({
   topLink,
   after,
   partyLine = null,
+  savedTitle,
 }: {
+  /** Heading of the confirmation; absent = the usual thanks (the test page says nothing was saved). */
+  savedTitle?: string | undefined;
   /** BR7: the party's time and place for the people invited to the party only. */
   partyLine?: string | null;
   /** FEAT-2026-016 slots: the "Vai alla lista nozze" link under the header, the gift section before the footer. */
@@ -178,6 +181,7 @@ export function RsvpForm({
           <RsvpSummary
             people={people}
             thanks={state.status === "saved"}
+            title={savedTitle}
             changed={state.status === "saved" ? state.changed : []}
             panelRef={panel}
           />

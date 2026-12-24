@@ -10,6 +10,7 @@ import {
   type GuardDecision,
 } from "@/features/auth/guards";
 import { clientIp } from "@/features/auth/limiter-keys";
+import { readPageTicket } from "@/features/invites/test/ticket";
 import { blockedHtml } from "@/features/rsvp/blocked-html";
 import { neutralHtml } from "@/features/rsvp/neutral-html";
 import { rsvpGate, rsvpLoadPage } from "@/features/rsvp/public-rpc";
@@ -45,6 +46,9 @@ const SAME_ORIGIN_PREFIXES = ["/rsvp"];
 
 /** `/rsvp/{token}` (a trailing slash is a 308 redirect done by Next before the proxy). */
 const RSVP_PATH = /^\/rsvp\/([^/]+)$/;
+
+/** `/rsvp/prova/{ticket}`: the test page of "Manda una prova", everything it needs is in the address. */
+const TEST_PATH = /^\/rsvp\/prova\/([^/]+)$/;
 
 function referrerPolicyFor(pathname: string): string {
   const strict = NO_REFERRER_PREFIXES.some(
@@ -198,6 +202,21 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const decision = await evaluateGuards({ pathname, searchParams, claims, backend, supabase });
   if (decision.action === "rewrite" && backend !== "ok") forwarded.set(BACKEND_HEADER, backend);
+
+  // Test page (FEAT-2026-030): the theme comes from the ticket, no database. Also on the POST, so a form sent
+  // without JavaScript keeps its colours. An altered ticket is the same neutral 404 as a dead link; an expired
+  // one goes through, the page says so.
+  const ticket = TEST_PATH.exec(pathname)?.[1];
+  if (ticket !== undefined && decision.action === "next") {
+    const now = resolveNow({ cookieValue: request.cookies.get(TEST_NOW_COOKIE)?.value });
+    const read = readPageTicket(ticket, now);
+    if (read.ok) {
+      const themeId = currentThemeId(read.data.themeId);
+      if (themeId) forwarded.set(THEME_HEADER, themeId);
+    } else if (read.why === "bad" && (request.method === "GET" || request.method === "HEAD")) {
+      return decorate(neutralResponse(), pathname, cookiesToSet, "no-referrer");
+    }
+  }
 
   // RSVP gate (AC10): only a well-formed token on a healthy backend and an allowed request. Bounded
   // and fail-open: if the gate does not answer, the page decides anyway.
