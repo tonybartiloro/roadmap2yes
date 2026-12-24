@@ -7,6 +7,7 @@ import {
   cleanTown,
   defaultSaveTheDateText,
   groupSentSaveTheDates,
+  sameCardKey,
   renderSaveTheDateText,
   saveTheDateChangeText,
   saveTheDateChanges,
@@ -229,6 +230,11 @@ describe("sent cards (AC9)", () => {
     { message: "Altro" },
   ])("keeps apart cards that differ: %o", (over) => {
     expect(groupSentSaveTheDates([sent(), sent(over)])).toHaveLength(2);
+  });
+
+  it("the key of an identical card ignores who sent it, when and with which id", () => {
+    expect(sameCardKey(sent({ id: "a", sentAt: "2027-01-01T00:00:00Z", sentBy: "x" }))).toBe(sameCardKey(sent()));
+    expect(sameCardKey(sent({ message: "Altro" }))).not.toBe(sameCardKey(sent()));
   });
 
   it("says the days across months, and with the elision", () => {

@@ -35,7 +35,7 @@ import { changeLines, COPY, EVENT_NAME, missingWords, textProblemWords } from ".
 import type { SaveTheDateData, SaveTheDateLook } from "./data";
 import { Audience, SentList } from "./SentList";
 import { StepProposal } from "./StepProposal";
-import type { SaveTheDateSend } from "./use-save-the-date";
+import { draftName, parseEdit, type SaveTheDateSend, type TextEdit } from "./use-save-the-date";
 
 export const VIDEO_FILE_NAME = "save-the-date.mp4";
 /** How often the data are read again with the sheet open (BR4). */
@@ -115,23 +115,19 @@ export function SaveTheDateSheet({ data, failed, reload, onOpenChange, ...rest }
   );
 }
 
-/** What the person typed: absent = the starting text, null = "Torna al testo predefinito". */
-type Edit = Partial<Record<SaveTheDateField, string | null>>;
-
-const parseEdit = (raw: unknown): Edit | null => {
-  if (!raw || typeof raw !== "object") return null;
-  const out: Edit = {};
-  for (const field of ["phrase", "message"] as const) {
-    const value = (raw as Record<string, unknown>)[field];
-    if (typeof value === "string" || value === null) out[field] = value;
-  }
-  return out;
-};
-
 /** The unfinished texts of one version, kept on the phone (plan P3). */
-function useTextDraft(scope: string, event: InviteEvent) {
-  const { draft, ready, save, clear } = useFormDraft<Edit>(`save-the-date-${event}`, { scope, parse: parseEdit });
-  const [edit, setEdit] = useState<Edit>({});
+function useTextDraft(scope: string, event: InviteEvent, removed: SaveTheDateSend["removed"]) {
+  const { draft, ready, save, clear } = useFormDraft<TextEdit>(draftName(event), { scope, parse: parseEdit });
+  const [edit, setEdit] = useState<TextEdit>({});
+  // a send taken back while the sheet is open: its texts come back, what was typed since stays
+  const [seen, setSeen] = useState(removed);
+  if (removed !== seen) {
+    setSeen(removed);
+    if (removed?.card.event === event) {
+      const { phrase, message } = removed.card;
+      setEdit((typed) => ({ phrase, message, ...typed }));
+    }
+  }
   // applied once, as soon as the phone storage has been read (adjusting state while rendering)
   const [applied, setApplied] = useState(false);
   if (ready && !applied) {
@@ -184,8 +180,8 @@ function Body({
   const { style, palette } = looks[event] ?? (last ? { style: last.style, palette: last.palette } : data.looks[event]);
 
   // ---- texts
-  const wedding = useTextDraft(data.scope, "wedding");
-  const party = useTextDraft(data.scope, "party");
+  const wedding = useTextDraft(data.scope, "wedding", send.removed);
+  const party = useTextDraft(data.scope, "party", send.removed);
   const draft = event === "wedding" ? wedding : party;
   /** A warning message left from here: the next chats get it too, though the warning is over. */
   const [warned, setWarned] = useState<ReadonlySet<InviteEvent>>(new Set());
@@ -260,7 +256,9 @@ function Body({
   );
   const [trouble, setTrouble] = useState<"video" | "message" | "open" | null>(null);
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
-  const [marked, setMarked] = useState(false);
+  /** The send just recorded from here: the line about it lasts as long as its row. */
+  const [marked, setMarked] = useState<{ id: string; opened: boolean } | null>(null);
+  const markedText = marked && cards.some((c) => c.id === marked.id) ? (marked.opened ? COPY.markedOpened : COPY.marked) : "";
   /** A button tapped goes away: the focus goes where its effect shows, once that is drawn. */
   const focusNext = useRef<"video" | "marked" | null>(null);
   useEffect(() => {
@@ -273,7 +271,7 @@ function Body({
   function clean() {
     setTrouble(null);
     setCopy(null);
-    setMarked(false);
+    setMarked(null);
   }
   /** Another card on screen: what was said about the one before goes. */
   function another() {
@@ -294,18 +292,24 @@ function Body({
     message: message.template,
   });
 
-  const sentOf = (card: SaveTheDateCard) => () => {
+  /** `opened`: only WhatsApp was opened, so whether it left is not known. */
+  const sentOf = (card: SaveTheDateCard, id: string, opened = false) => () => {
     (card.event === "wedding" ? wedding : party).forget();
     if (card.message.startsWith(SAVE_THE_DATE_CHANGED_PREFIX)) setWarned((set) => new Set(set).add(card.event));
-    setMarked(true);
+    setMarked({ id, opened });
   };
+  /** One send, one id, made in the tap. */
+  function markOf(card: SaveTheDateCard, opened = false) {
+    const id = crypto.randomUUID();
+    return send.mark(card, sentOf(card, id, opened), id);
+  }
 
   /** Everything up to the share happens in the tap, with no `await`. */
   function sendVideo() {
     if (!file) return;
     clean();
     const card = cardOf("video");
-    const share = shareVideo({ file, text: message.text, begin: () => send.mark(card, sentOf(card)) });
+    const share = shareVideo({ file, text: message.text, begin: () => markOf(card) });
     if (!share) return setTrouble("open");
     setPaste(share.copied);
     void share.outcome.then((outcome) => {
@@ -317,7 +321,7 @@ function Body({
   function sendMessage() {
     clean();
     const card = cardOf("message");
-    const share = shareText({ text: message.text, begin: () => send.mark(card, sentOf(card)) });
+    const share = shareText({ text: message.text, begin: () => markOf(card) });
     if (!share) return setTrouble("open");
     void share.outcome.then((outcome) => {
       if (outcome === "failed") setTrouble("message");
@@ -337,7 +341,7 @@ function Body({
     if (!(await send.write(downloaded))) return;
     focusNext.current = "marked";
     setDownloaded(null);
-    sentOf(downloaded.card)();
+    sentOf(downloaded.card, downloaded.id)();
   }
 
   /** The text alone: never a send. */
@@ -548,7 +552,8 @@ function Body({
                 </>
               ) : null}
 
-              {!sendable || send.writing || canShareText() ? (
+              {/* the link is never swapped while its tap is being followed: a removed link opens nothing */}
+              {!sendable || canShareText() ? (
                 <Button
                   type="button"
                   variant={messageFirst ? "default" : "outline"}
@@ -567,8 +572,7 @@ function Body({
                     rel="noopener noreferrer"
                     onClick={() => {
                       clean();
-                      const card = cardOf("message");
-                      void send.mark(card, sentOf(card)).done();
+                      void markOf(cardOf("message"), true).done();
                     }}
                   >
                     Manda solo il messaggio
@@ -624,14 +628,14 @@ function Body({
                     type="button"
                     variant="outline"
                     className="min-h-11"
-                    onClick={() => void send.write(pending).then((ok) => ok && sentOf(pending.card)())}
+                    onClick={() => void send.write(pending).then((ok) => ok && sentOf(pending.card, pending.id)())}
                   >
                     Riprova a segnare l&apos;invio
                   </Button>
                 </div>
               ))}
               <p ref={markedLine} tabIndex={-1} role="status" className="text-base outline-none empty:hidden">
-                {marked ? COPY.marked : ""}
+                {markedText}
               </p>
             </div>
           ) : null}

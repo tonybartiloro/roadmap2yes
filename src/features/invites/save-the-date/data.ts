@@ -70,8 +70,7 @@ export async function loadSaveTheDate(db: Db): Promise<SaveTheDateData | null> {
   };
   const book = nameBook(rows as PartnerRow[], "");
   const row = settings.data;
-  const chosen =
-    (row ? parseSettings({ ...row, version: row.version }) : null) ?? DEFAULT_SETTINGS;
+  const chosen = (row ? parseSettings(row) : null) ?? DEFAULT_SETTINGS;
   const step = allowed.data === true ? (task.data?.[0] ?? null) : null;
 
   return {

@@ -207,7 +207,8 @@ export type SaveTheDateGroup = Readonly<{
 const newestFirst = (a: SentSaveTheDate, b: SentSaveTheDate): number =>
   a.sentAt === b.sentAt ? 0 : laterThan(a.sentAt, b.sentAt) ? -1 : 1;
 
-const sameCardKey = (card: SentSaveTheDate): string =>
+/** Equal for sends of an identical card, whenever and by whoever. */
+export const sameCardKey = (card: SentSaveTheDate): string =>
   JSON.stringify([
     card.channel,
     card.event,

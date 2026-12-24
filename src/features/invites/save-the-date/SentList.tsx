@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   groupSentSaveTheDates,
   renderSaveTheDateText,
+  sameCardKey,
   saveTheDateContent,
   sentPeriodText,
   type SaveTheDateGroup,
@@ -92,7 +93,9 @@ export function SentList({
   const groups = groupSentSaveTheDates(cards);
 
   async function undo(group: SaveTheDateGroup) {
-    if (await send.remove(group.card.id)) title.current?.focus(); // the button may be gone
+    // the sheet starts from the last card of a version: taking that one back must not lose its texts
+    const isLast = groups.find((g) => g.card.event === group.card.event) === group;
+    if (await send.remove(group.card, isLast)) title.current?.focus(); // the button may be gone
   }
 
   return (
@@ -108,7 +111,7 @@ export function SentList({
           const name = `${EVENT_NAME[card.event]}, ${when}`;
           const sender = senders[card.sentBy];
           // the key of the group, not of the send: it stays open while a send of it is undone
-          const key = JSON.stringify([card.channel, card.event, card.style, card.palette, card.couple, card.date, card.town, card.phrase, card.message]);
+          const key = sameCardKey(card);
           const open = shown === key;
           return (
             <li key={key} className="border-border flex min-w-0 flex-col gap-2 rounded-md border p-3" data-testid="std-sent-row">

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import type { SaveTheDateCard, SentSaveTheDate } from "@/domain/invites/save-the-date";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { InviteEvent } from "@/domain/invites";
+import type { SaveTheDateCard, SaveTheDateField, SentSaveTheDate } from "@/domain/invites/save-the-date";
+import { readDraft, removeDraft, writeDraft } from "@/lib/hooks/use-form-draft";
 import type { SendMark } from "../files/share";
 import { loadSaveTheDateAction, markSaveTheDateAction, unmarkSaveTheDateAction } from "./actions";
 import { MARK_ERROR, UNMARK_ERROR, type SaveTheDateData } from "./data";
@@ -34,76 +36,153 @@ export function useSaveTheDateData(initial: SaveTheDateState) {
   return { data, failed, reload, setCards };
 }
 
+// ---------------------------------------------------------------- the texts kept on the phone (plan P3)
+
+/** What the person typed: absent = the starting text, null = "Torna al testo predefinito". */
+export type TextEdit = Partial<Record<SaveTheDateField, string | null>>;
+
+export const draftName = (event: InviteEvent) => `save-the-date-${event}`;
+
+export const parseEdit = (raw: unknown): TextEdit | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const out: TextEdit = {};
+  for (const field of ["phrase", "message"] as const) {
+    const value = (raw as Record<string, unknown>)[field];
+    if (typeof value === "string" || value === null) out[field] = value;
+  }
+  return out;
+};
+
+/** The texts of a send that was taken back are a draft again; what was typed since then stays. */
+function keepTexts(scope: string, card: Pick<SaveTheDateCard, "event" | "phrase" | "message">) {
+  const key = `${scope}:${draftName(card.event)}`;
+  const typed = readDraft(window.localStorage, key, parseEdit);
+  writeDraft(window.localStorage, key, { phrase: card.phrase, message: card.message, ...typed });
+}
+
+// ---------------------------------------------------------------- the sends not recorded yet
+
 type Pending = Readonly<{ id: string; card: SaveTheDateCard }>;
+export type Unsaved = Pending & Readonly<{ message: string }>;
+
+/**
+ * Kept on the phone with the same mechanism as the drafts (a card has no guest data), from before the write until it
+ * succeeds: another tab of the page, or a reload, still says it and retries with the same id.
+ */
+const listeners = new Set<() => void>();
+/** Being written right now: not yet something to say. */
+const flying = new Set<string>();
+/** When the phone refuses to store. */
+const unstored = new Map<string, readonly Unsaved[]>();
+
+const parseUnsaved = (raw: unknown): Unsaved[] | null =>
+  Array.isArray(raw) ? (raw as Unsaved[]).filter((p) => typeof p?.id === "string" && typeof p.card === "object") : null;
+
+const kept = (key: string): readonly Unsaved[] =>
+  unstored.get(key) ?? readDraft(window.localStorage, key, parseUnsaved) ?? [];
+
+/** Puts an entry in the place of the one with the same id, or removes it. */
+function keep(key: string, id: string, entry: Unsaved | null) {
+  const list = [...kept(key).filter((p) => p.id !== id), ...(entry ? [entry] : [])];
+  unstored.delete(key);
+  if (list.length === 0) removeDraft(window.localStorage, key);
+  else if (!writeDraft(window.localStorage, key, list)) unstored.set(key, list);
+  for (const tell of listeners) tell();
+}
+
+const subscribe = (tell: () => void) => {
+  listeners.add(tell);
+  return () => void listeners.delete(tell);
+};
 
 /**
  * The mark of a send, written after the share (plan, Solution 4): there is no link that must work first. Every send has
- * one id, made on the phone, so "Riprova" never writes twice. Kept outside the sheet: a failure stays said even if the
- * sheet was closed meanwhile.
+ * one id, made on the phone, so "Riprova" never writes twice.
  */
-export function useSaveTheDateSend(setCards: ReturnType<typeof useSaveTheDateData>["setCards"]) {
+export function useSaveTheDateSend(
+  setCards: ReturnType<typeof useSaveTheDateData>["setCards"],
+  /** `userId:weddingId`; null until the data are read. */
+  scope: string | null,
+  cards: readonly SentSaveTheDate[],
+) {
   const [writing, setWriting] = useState(0);
-  const [unsaved, setUnsaved] = useState<readonly (Pending & { message: string })[]>([]);
   const [undoing, setUndoing] = useState(false);
   const [undoFailed, setUndoFailed] = useState<{ id: string; message: string } | null>(null);
+  /** The last send taken back: the open sheet shows its texts again. */
+  const [removed, setRemoved] = useState<{ card: Pick<SaveTheDateCard, "event" | "phrase" | "message"> } | null>(null);
+  const key = scope === null ? null : `${scope}:save-the-date-unsaved`;
+  const stored = useSyncExternalStore(
+    subscribe,
+    () => (key === null ? "[]" : JSON.stringify(kept(key).filter((p) => !flying.has(p.id)))),
+    () => "[]",
+  );
+  // one that is in the list was written after all (the answer was lost): nothing to retry
+  const unsaved = useMemo(
+    () => (JSON.parse(stored) as Unsaved[]).filter((p) => !cards.some((c) => c.id === p.id)),
+    [stored, cards],
+  );
 
   const write = useCallback(
     async (pending: Pending): Promise<boolean> => {
-      setUnsaved((list) => list.filter((p) => p.id !== pending.id));
+      const { id, card } = pending;
+      flying.add(id);
+      if (key) keep(key, id, { id, card, message: MARK_ERROR });
       setWriting((n) => n + 1);
-      const result = await markSaveTheDateAction({ id: pending.id, card: pending.card }).catch(() => ({
-        ok: false as const,
-        message: MARK_ERROR,
-      }));
+      const result = await markSaveTheDateAction({ id, card }).catch(() => ({ ok: false as const, message: MARK_ERROR }));
       setWriting((n) => n - 1);
-      if (!result.ok) {
-        setUnsaved((list) => [...list, { ...pending, message: result.message }]);
-        return false;
-      }
-      const row = { ...pending.card, id: pending.id, sentAt: result.sentAt, sentBy: result.sentBy ?? "" };
-      setCards((cards) => [row, ...cards.filter((c) => c.id !== row.id)]);
+      flying.delete(id);
+      if (key) keep(key, id, result.ok ? null : { id, card, message: result.message });
+      if (!result.ok) return false;
+      const row = { ...card, id, sentAt: result.sentAt, sentBy: result.sentBy ?? "" };
+      setCards((list) => [row, ...list.filter((c) => c.id !== row.id)]);
       return true;
     },
-    [setCards],
+    [setCards, key],
   );
 
+  /** `restore`: it is the last send of its version, so its texts would be lost with it (AC4). */
   const remove = useCallback(
-    async (id: string): Promise<boolean> => {
+    async (card: Pick<SentSaveTheDate, "id" | "event" | "phrase" | "message">, restore: boolean): Promise<boolean> => {
       setUndoFailed(null);
       setUndoing(true);
+      const { id } = card;
       const result = await unmarkSaveTheDateAction({ id }).catch(() => ({ ok: false as const, message: UNMARK_ERROR }));
       setUndoing(false);
       if (!result.ok) {
         setUndoFailed({ id, message: result.message });
         return false;
       }
-      setCards((cards) => cards.filter((c) => c.id !== id));
+      if (restore && scope !== null) {
+        keepTexts(scope, card);
+        setRemoved({ card });
+      }
+      setCards((list) => list.filter((c) => c.id !== id));
       return true;
     },
-    [setCards],
+    [setCards, scope],
   );
 
   /** The handle `shareVideo` and `shareText` want: one row if something left, none if nothing did. */
   const mark = useCallback(
-    (card: SaveTheDateCard, onSent: () => void, id: string = crypto.randomUUID()): SendMark => {
-      let kept: Promise<boolean> | null = null;
+    (card: SaveTheDateCard, onSent: () => void, id: string): SendMark => {
+      let written: Promise<boolean> | null = null;
       return {
         done: async () => {
-          kept = write({ id, card });
-          if (await kept) onSent();
+          written = write({ id, card });
+          if (await written) onSent();
         },
         cancel: async () => {},
         cancelLate: async () => {
-          await kept;
-          setUnsaved((list) => list.filter((p) => p.id !== id));
-          await remove(id);
+          await written;
+          if (key) keep(key, id, null);
+          await remove({ ...card, id }, true);
         },
       };
     },
-    [write, remove],
+    [write, remove, key],
   );
 
-  return { mark, write, remove, writing: writing > 0, unsaved, undoing, undoFailed };
+  return { mark, write, remove, removed, writing: writing > 0, unsaved, undoing, undoFailed };
 }
 
 export type SaveTheDateSend = ReturnType<typeof useSaveTheDateSend>;

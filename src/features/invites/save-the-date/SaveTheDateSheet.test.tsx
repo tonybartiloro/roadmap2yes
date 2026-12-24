@@ -360,6 +360,111 @@ describe("video and send", () => {
   });
 });
 
+describe("taking a send back (REV-1, REV-2)", () => {
+  const typed = async () => {
+    fireEvent.change(phraseField(), { target: { value: "Segnatevi il giorno" } });
+    fireEvent.change(messageField(), { target: { value: "A presto, {data}" } });
+    await press("Manda solo il messaggio");
+    await settle();
+    expect(screen.getByText(/Segnato come mandato/)).toBeTruthy();
+  };
+  const back = () => {
+    expect(screen.queryByText(/Segnato come mandato/)).toBeNull();
+    expect(phraseField().value).toBe("Segnatevi il giorno");
+    expect(messageField().value).toBe("A presto, {data}");
+  };
+
+  it("Annulla: the line goes, the texts stay, also after closing; only the default button resets them", async () => {
+    const out = await open();
+    await typed();
+    await press(/^Annulla l'invio/);
+    back();
+    out.unmount();
+    await open();
+    expect(phraseField().value).toBe("Segnatevi il giorno");
+    fireEvent.click(screen.getAllByRole("button", { name: "Torna al testo predefinito" })[0]!);
+    expect(phraseField().value).toBe("Una data da segnare: ci sposiamo!");
+  });
+
+  it("a late 'cancelled' of a share in doubt: the same", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let refuse!: (e: unknown) => void;
+    shared.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    await open();
+    fireEvent.change(phraseField(), { target: { value: "Segnatevi il giorno" } });
+    fireEvent.change(messageField(), { target: { value: "A presto, {data}" } });
+    await press("Manda solo il messaggio");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SHARE_OPEN_MS + SHARE_BACK_MS);
+    });
+    expect(screen.getByText(/Segnato come mandato/)).toBeTruthy();
+    await act(async () => refuse(new DOMException("no", "AbortError")));
+    await settle();
+    back();
+  });
+});
+
+describe("a send that could not be recorded (REV-3)", () => {
+  it("stays said after leaving the tab and after a reload, and Riprova uses the same id", async () => {
+    actions.mark.mockResolvedValueOnce({ ok: false, message: "Non segnato." });
+    const out = await open();
+    await press("Manda solo il messaggio");
+    await settle();
+    out.unmount(); // the tab goes away; the phone keeps the send
+    render(<SaveTheDateBlock data={data()} people={PEOPLE} canWrite />);
+    expect(screen.getByRole("alert").textContent).toContain("Non segnato.");
+    await press("Prepara il save the date");
+    await screen.findByTestId("save-the-date");
+    await press("Riprova a segnare l'invio");
+    expect(actions.mark.mock.calls[1]![0]).toEqual(actions.mark.mock.calls[0]![0]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(Object.keys(localStorage).filter((k) => k.includes("unsaved"))).toEqual([]);
+  });
+
+  it("a page gone while writing: said when it comes back, unless the row is there", async () => {
+    actions.mark.mockReturnValue(new Promise(() => {}));
+    const out = await open();
+    await press("Manda solo il messaggio");
+    const { id } = actions.mark.mock.calls[0]![0] as { id: string };
+    const stored = localStorage.getItem("r2y-draft:u1:w1:save-the-date-unsaved")!;
+    expect(stored).toContain(id);
+    expect(stored).not.toContain("Anna");
+    out.unmount();
+    render(<SaveTheDateBlock data={data({ cards: [card({ id })] })} people={PEOPLE} canWrite />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("a computer without sharing: WhatsApp (REV-4)", () => {
+  beforeEach(() => {
+    Object.assign(navigator, { share: undefined, canShare: undefined });
+  });
+  const link = () => screen.getByRole("link", { name: "Manda solo il messaggio" }) as HTMLAnchorElement;
+
+  it("the link carries the message, one click records one message, and says that only WhatsApp was opened", async () => {
+    let answer!: (value: unknown) => void;
+    actions.mark.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    expect(new URL(link().href).searchParams.get("text")).toBe(DEFAULT_MESSAGE);
+    const tapped = link();
+    fireEvent.click(tapped);
+    // still on the page while the browser follows it, with the write open
+    expect(tapped.isConnected).toBe(true);
+    await act(async () => answer({ ok: true, sentAt: "2027-03-05T10:00:00+00:00", sentBy: "u1" }));
+    expect(actions.mark).toHaveBeenCalledTimes(1);
+    expect(actions.mark.mock.calls[0]![0].card.channel).toBe("message");
+    expect(screen.getByTestId("std-sent-row")).toBeTruthy();
+    expect(screen.getByText(/Ho aperto WhatsApp.*Se non l'hai mandato, tocca Annulla/)).toBeTruthy();
+  });
+
+  it("is not a link when the text is wrong", async () => {
+    await open();
+    fireEvent.change(messageField(), { target: { value: "Ciao {nomi}" } });
+    expect(screen.queryByRole("link", { name: "Manda solo il messaggio" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Manda solo il messaggio" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("what is not true any more (AC10)", () => {
   it("summary and sheet say what the last card said, the message starts with the warning until sent again", async () => {
     const old = card({ message: "Ci sposiamo! La data da segnare: {data}, {luogo}. L'invito con tutti i dettagli arriva più avanti. {sposi}" });

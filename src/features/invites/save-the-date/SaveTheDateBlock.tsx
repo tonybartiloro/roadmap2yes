@@ -24,7 +24,7 @@ export type SaveTheDateEntry = Readonly<{
  */
 export function SaveTheDateBlock({ data: initial, people, openOnMount = false, onClose, canWrite }: SaveTheDateEntry & { canWrite: boolean }) {
   const { data, failed, reload, setCards } = useSaveTheDateData(initial);
-  const send = useSaveTheDateSend(setCards);
+  const send = useSaveTheDateSend(setCards, data?.scope ?? null, data?.cards ?? []);
   const [open, setOpen] = useState(openOnMount);
   const lines = data ? changeLines(data.cards, saveTheDateVersions(people), data) : [];
 

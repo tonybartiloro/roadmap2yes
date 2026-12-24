@@ -37,10 +37,11 @@ export const COPY = {
   copyFailed: "Non sono riuscito a copiare. Selezionalo e copialo da qui.",
   copyNotCounted: "Copiare il testo non segna l'invio.",
   marked: "Segnato come mandato: lo trovi in «Save the date mandati».",
+  markedOpened:
+    "Ho aperto WhatsApp e l'ho segnato come mandato. Se non l'hai mandato, tocca Annulla in «Save the date mandati».",
   fix: "Per mandare, correggi il testo segnato qui sopra.",
   loadError: "Non sono riuscito a caricare il save the date. Riprova.",
   stale: "Non riesco a controllare se qualcosa è cambiato. Riprovo da solo.",
-  stepQuestion: "Hai finito? Segna la tappa come fatta",
   stepAction: "Segna la tappa come fatta",
   stepDone: "Tappa segnata come fatta.",
   stepOpen: "La tappa è di nuovo da fare.",
@@ -58,7 +59,7 @@ const NOUN: Partial<Record<Placeholder, string>> = {
 
 const SUBJECT: Readonly<Record<SaveTheDateField, string>> = { phrase: "La frase", message: "Il messaggio" };
 
-export const limitOf = (field: SaveTheDateField): number => TEXT_LIMITS[field === "phrase" ? "phrase" : "chat"];
+const limitOf = (field: SaveTheDateField): number => TEXT_LIMITS[field === "phrase" ? "phrase" : "chat"];
 
 export function textProblemWords(problem: SaveTheDateTextProblem, field: SaveTheDateField): string {
   switch (problem.reason) {
