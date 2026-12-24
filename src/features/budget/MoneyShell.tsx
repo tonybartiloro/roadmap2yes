@@ -82,14 +82,16 @@ export function MoneyShell({
   const onCategory = segment !== null;
 
   // A phone goes back to where it left /budget: "Indietro" is a link like any other, and the
-  // browser's own back restores a position taken from the short category page.
+  // browser's own restoring (switched off for these two entries) can use the short page's.
   const leftAt = useRef<number | null>(null);
   useEffect(() => {
     if (segment !== null || leftAt.current === null) return;
     const top = leftAt.current;
     leftAt.current = null;
-    // the next frame: after the browser's own restoring
-    requestAnimationFrame(() => window.scrollTo(0, top));
+    requestAnimationFrame(() => {
+      window.scrollTo(0, top);
+      window.history.scrollRestoration = "auto";
+    });
   }, [segment]);
 
   // The column has its own scroll: a new category starts at its top.
@@ -104,7 +106,9 @@ export function MoneyShell({
         data-wide
         onClickCapture={(event) => {
           const link = (event.target as Element).closest('a[href^="/budget/"]');
-          if (link && !onCategory && !isWideNow()) leftAt.current = window.scrollY;
+          if (!link || onCategory || isWideNow()) return;
+          leftAt.current = window.scrollY;
+          window.history.scrollRestoration = "manual";
         }}
         className="flex flex-col gap-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start xl:grid-cols-[360px_minmax(0,1fr)] min-[105rem]:grid-cols-[420px_400px_minmax(0,1fr)]"
       >
@@ -127,7 +131,7 @@ export function MoneyShell({
           ref={column}
           className={cn(
             // Always in view beside a long list; the padding leaves room for the card's shadow.
-            "min-w-0 lg:sticky lg:top-2 lg:-m-2 lg:max-h-[calc(100dvh-1rem)] lg:self-start lg:overflow-y-auto lg:p-2",
+            "min-w-0 lg:sticky lg:top-2 lg:-mx-4 lg:-mt-2 lg:-mb-6 lg:max-h-[calc(100dvh-0.5rem)] lg:self-start lg:overflow-y-auto lg:px-4 lg:pt-2 lg:pb-6",
             !onCategory && "hidden lg:block",
             // before the rest is mounted the column is not where it will be: not shown yet
             onCategory && !hydrated && "lg:invisible",
