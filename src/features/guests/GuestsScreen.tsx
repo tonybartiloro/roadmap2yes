@@ -958,6 +958,8 @@ export function GuestsScreen({
 
   return (
     <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen">
+      {/* from 1024 px title and sections share one row: the header and the tabs give their children to this box */}
+      <div className="lg:not-print:flex-row lg:not-print:flex-wrap lg:not-print:items-center flex flex-col gap-4 [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
       <PageHeader
         title="Invitati"
         help={
@@ -972,11 +974,11 @@ export function GuestsScreen({
             <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
           ) : null
         }
-        className="mb-0 md:mb-0 print:hidden"
+        className="lg:not-print:contents mb-0 md:mb-0 print:hidden"
       />
 
-      <Tabs value={shownTab} onValueChange={changeTab}>
-        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit print:hidden">
+      <Tabs value={shownTab} onValueChange={changeTab} className="lg:not-print:contents">
+        <TabsList aria-label="Sezioni" className="h-14 w-full md:w-fit lg:order-2 lg:h-12 lg:p-0.5 print:hidden">
           <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
             Persone
           </TabsTrigger>
@@ -989,7 +991,7 @@ export function GuestsScreen({
             </TabsTrigger>
           ) : null}
         </TabsList>
-        <TabsContent value="people" className="flex flex-col gap-4">
+        <TabsContent value="people" className="flex flex-col gap-4 lg:order-4 lg:w-full">
           {isEmptyList(live) ? (
             <EmptyState
               icon={<UsersRound className="size-8" />}
@@ -1143,7 +1145,7 @@ export function GuestsScreen({
             </>
           )}
         </TabsContent>
-        <TabsContent value="tables">
+        <TabsContent value="tables" className="lg:order-4 lg:w-full">
           <div className="flex flex-col gap-4">
             <VistaSwitch vista={vista} onChange={changeVista} />
             {vista === "sala" ? (
@@ -1171,7 +1173,7 @@ export function GuestsScreen({
           </div>
         </TabsContent>
         {invites ? (
-          <TabsContent value="invites">
+          <TabsContent value="invites" className="mt-1 md:mt-2 lg:order-4 lg:mt-0 lg:w-full">
             {invites.state === "error" || !invitesDraft ? (
               <InvitesTabError />
             ) : (
@@ -1216,6 +1218,7 @@ export function GuestsScreen({
           </TabsContent>
         ) : null}
       </Tabs>
+      </div>
 
       {shownTab !== "invites" && isEmptyList(live) && deletedCount > 0 ? (
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "deleted" })}>
