@@ -105,6 +105,7 @@ export function RecentlyDeleted({
   groups,
   tables,
   busy,
+  readOnly = false,
   onRestore,
   onPurge,
   onEmpty,
@@ -115,6 +116,8 @@ export function RecentlyDeleted({
   groups: readonly GroupView[];
   tables: readonly TableView[];
   busy: boolean;
+  /** Without the permission to write: the list only. */
+  readOnly?: boolean;
   onRestore: (item: { kind: EntityKind; id: string; version: number }) => void;
   onPurge: (item: { kind: EntityKind; id: string }) => void;
   onEmpty: (scope: EmptyScope) => void;
@@ -227,14 +230,16 @@ export function RecentlyDeleted({
             <p className="text-muted-foreground">Niente di eliminato di recente.</p>
           ) : (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => askEmpty("all")}
-              >
-                Svuota tutto ({total})
-              </Button>
+              {readOnly ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => askEmpty("all")}
+                >
+                  Svuota tutto ({total})
+                </Button>
+              )}
               {sections.map((section) => (
                 <section
                   key={section.scope}
@@ -245,6 +250,7 @@ export function RecentlyDeleted({
                     <h3 id={`deleted-${section.scope}`} className="text-lg font-semibold">
                       {section.title} ({section.items.length})
                     </h3>
+                    {readOnly ? null : (
                     <Button
                       type="button"
                       variant="ghost"
@@ -254,6 +260,7 @@ export function RecentlyDeleted({
                     >
                       Svuota
                     </Button>
+                    )}
                   </div>
                   <ul className="flex flex-col gap-2">
                     {section.items.map((item) => (
@@ -268,6 +275,7 @@ export function RecentlyDeleted({
                             <span className="text-muted-foreground block text-sm">{item.note}</span>
                           ) : null}
                         </span>
+                        {readOnly ? null : (
                         <span className="flex flex-wrap gap-2">
                           <Button
                             type="button"
@@ -291,6 +299,7 @@ export function RecentlyDeleted({
                             Elimina definitivamente
                           </Button>
                         </span>
+                        )}
                       </li>
                     ))}
                   </ul>

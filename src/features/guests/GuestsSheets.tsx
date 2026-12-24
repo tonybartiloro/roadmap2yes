@@ -85,6 +85,7 @@ export function GuestsSheets({
   onStartMove,
   onDeleteTable,
   onDeleteGuest,
+  onGuestAdded,
   onTableCreated,
   onTableSaved,
   onTableClosed,
@@ -107,6 +108,7 @@ export function GuestsSheets({
   onStartMove: (id: string) => void;
   onDeleteTable: (table: TableView) => void;
   onDeleteGuest: (guest: GuestView) => void;
+  onGuestAdded: (guestId: string) => void;
   /** A table created from the room. */
   onTableCreated: (id: string) => void;
   onTableSaved: (id: string) => void;
@@ -353,6 +355,7 @@ export function GuestsSheets({
           partyReady={partyReady}
           onStale={stale}
           onDelete={onDeleteGuest}
+          onAdded={onGuestAdded}
         />
       ) : null}
       {sheet?.kind === "family" ? (
@@ -562,6 +565,7 @@ export function GuestsSheets({
         groups={groups}
         tables={tables}
         busy={busy}
+        readOnly={!canWrite}
         onRestore={(item) => void run(() => actions.restore(item))}
         onPurge={(item) => void run(() => actions.purge(item))}
         onEmpty={(scope) => void run(() => actions.empty(scope))}

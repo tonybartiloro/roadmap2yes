@@ -49,12 +49,16 @@ import {
   type MoveRequest,
 } from "./RoomView";
 import type { ScreenSheet } from "./screen-types";
-import { SelectionBar } from "./SelectionBar";
+import { SelectionBar, type BarSheet } from "./SelectionBar";
 import { TablesPane } from "./TablesPane";
+import { useColumnPresence } from "./use-column-presence";
 import { useGuestActions } from "./use-guest-actions";
 import { useGuestEmails } from "./use-guest-emails";
 import { useGuestsModel } from "./use-guests-model";
 import { fullName, PAGE_SIZE, type PartnerNames } from "./view";
+
+/** The "Cerca" button of a phone: closing the search gives the focus back to it. */
+const SEARCH_ID = "guests-search-open";
 
 /** What the couple-side RSVP needs from the page; absent while the schema is not migrated. */
 export interface RsvpProps {
@@ -127,7 +131,22 @@ export function GuestsScreen({
   menuActions?: readonly MenuAction[];
   emptyExtra?: React.ReactNode;
 }) {
-  const actions = useGuestActions();
+  // the row chosen for the right column: by a touch, by adding or restoring someone here
+  const [personId, setPersonId] = useState<string | null>(null);
+  const [keptId, setKeptId] = useState<string | null>(null);
+  const choosePerson = useCallback((id: string) => {
+    setPersonId(id);
+    setKeptId(null);
+  }, []);
+  const focusChosenRef = useRef<string | null>(null);
+  const actions = useGuestActions({ onRestored: choosePerson });
+  const presence = useColumnPresence({
+    onWrite: (id) => {
+      setPersonId(id);
+      setKeptId(id);
+    },
+  });
+  const [barSheet, setBarSheet] = useState<BarSheet>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
   useEarlyInput("guest-search", filters.query, (query) =>
     setFiltersState((current) => ({ ...current, query })),
@@ -138,8 +157,6 @@ export function GuestsScreen({
   const [sheet, setSheet] = useState<ScreenSheet>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [busy, setBusy] = useState(false);
-  // the row chosen for the right column
-  const [personId, setPersonId] = useState<string | null>(null);
   const [tableId, setTableId] = useState<string | null>(null);
   // a table just created from Elenco, chosen as soon as the screen has read it
   const [createdTable, setCreatedTable] = useState<string | null>(null);
@@ -227,9 +244,9 @@ export function GuestsScreen({
     });
   }, []);
   const onOpen = useCallback((guest: GuestView) => {
-    if (isWideNow()) setPersonId(guest.id);
+    if (isWideNow()) choosePerson(guest.id);
     else setSheet({ kind: "guest", guest, groupId: null });
-  }, []);
+  }, [choosePerson]);
 
   const onSend = useCallback((recipient: Recipient) => setSheet({ kind: "link", recipient }), []);
   const canSendInvites = rsvp?.canWrite === true;
@@ -296,6 +313,7 @@ export function GuestsScreen({
     selecting,
     selected,
     tableLabels,
+    readOnly: !canWrite,
     onSelect,
     onOpen,
     onShowMore: (key) =>
@@ -330,16 +348,21 @@ export function GuestsScreen({
   const stopSelecting = () => {
     setSelecting(false);
     setSelected(new Set());
+    setBarSheet(null);
     // The bar (and its focus) disappears: send the focus to the menu that started the selection.
     queueMicrotask(() => document.getElementById(MENU_ID)?.focus());
   };
 
   const menu: MenuAction[] = [
-    {
-      label: selecting ? "Fine selezione" : "Seleziona",
-      icon: <CheckSquare aria-hidden />,
-      onSelect: () => (selecting ? stopSelecting() : setSelecting(true)),
-    },
+    ...(canWrite
+      ? [
+          {
+            label: selecting ? "Fine selezione" : "Seleziona",
+            icon: <CheckSquare aria-hidden />,
+            onSelect: () => (selecting ? stopSelecting() : setSelecting(true)),
+          },
+        ]
+      : []),
     {
       label: deletedCount > 0 ? `Eliminati di recente (${deletedCount})` : "Eliminati di recente",
       icon: <History aria-hidden />,
@@ -439,6 +462,8 @@ export function GuestsScreen({
 
   function deleteGuest(guest: GuestView) {
     setSheet(null);
+    // the row of whoever takes their place in the column gets the focus
+    if (isWideNow()) focusChosenRef.current = guest.id;
     void actions.remove({ kind: "guest", id: guest.id, version: guest.version }, fullName(guest));
   }
 
@@ -556,6 +581,8 @@ export function GuestsScreen({
   const selectionBar = selecting ? (
     <SelectionBar
       vertical={wide}
+      sheet={barSheet}
+      onSheet={setBarSheet}
       {...(canWriteRsvp ? { onMarkPresence: () => setSheet({ kind: "markPresence" }) } : {})}
       tables={liveTables}
       onAssignTable={(tableId) =>
@@ -642,6 +669,7 @@ export function GuestsScreen({
                     size="icon"
                     className="bg-card shadow-card rounded-full md:hidden"
                     aria-label="Cerca"
+                    id={SEARCH_ID}
                     onClick={openSearch}
                   >
                     <Search aria-hidden />
@@ -691,12 +719,18 @@ export function GuestsScreen({
                 list={list}
                 handlers={handlers}
                 personId={personId}
-                onPerson={setPersonId}
+                keptId={keptId}
+                onPerson={choosePerson}
+                presenceOf={presence.of}
+                focusChosenRef={focusChosenRef}
                 personRsvp={guestSheetRsvp}
                 searchOpen={searchOpen}
                 onCloseSearch={() => {
-                  setSearchOpen(false);
-                  setFilters({ ...filters, query: "" });
+                  flushSync(() => {
+                    setSearchOpen(false);
+                    setFilters({ ...filters, query: "" });
+                  });
+                  document.getElementById(SEARCH_ID)?.focus();
                 }}
                 menu={menu}
                 send={send}
@@ -784,7 +818,10 @@ export function GuestsScreen({
         </Button>
       ) : null}
 
+      {presence.dialogs}
+
       <GuestsSheets
+        onGuestAdded={choosePerson}
         model={model}
         sheet={sheet}
         openSheet={setSheet}

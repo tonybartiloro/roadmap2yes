@@ -59,6 +59,8 @@ export interface ListHandlers {
   onAddToGroup: (group: GroupView) => void;
   onRename: (group: GroupView) => void;
   onDeleteGroup: (group: GroupView) => void;
+  /** Without the permission to write: no action on the groups. */
+  readOnly?: boolean;
   /** The person shown in the right column. */
   currentId?: string | null;
 }
@@ -215,7 +217,7 @@ function SectionBlock({
   const answer = view
     ? groupAnswer(section.members.map((m) => view.guests.get(m.id)?.presence ?? "pending"))
     : null;
-  const actions = group
+  const actions = group && !handlers.readOnly
     ? [
         {
           label: "Aggiungi persona",

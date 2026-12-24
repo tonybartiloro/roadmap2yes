@@ -48,6 +48,16 @@ export function PeopleNumber({
   );
 }
 
+/** The totals the phone card leaves out, first line of the "Presenze" sheet. */
+export function PeopleTotals({ shown, partyOnly }: { shown: GuestCounts; partyOnly: number }) {
+  return (
+    <p className="text-muted-foreground text-sm">
+      {breakdown(shown)}
+      {partyOnly > 0 ? <span className="block">Di cui {partyOnly} solo al party</span> : null}
+    </p>
+  );
+}
+
 /** "Per lato: Jolanda 44 · Tito 37", opening the numbers of each side (always over the whole list). */
 export function SideSummary({
   bySide,

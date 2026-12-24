@@ -35,9 +35,9 @@ const TOGGLES = [
 ] as const;
 
 /** A 44 px target around a pill 32 px high (the row takes the 6 px back above and below). */
-const CHIP = "group inline-flex h-11 min-w-11 items-center justify-center focus-visible:outline-none";
+const CHIP = "group inline-flex h-11 min-w-11 items-center justify-center focus-visible:outline-none max-md:justify-start";
 const PILL =
-  "inline-flex h-8 items-center gap-1.5 rounded-full border border-transparent text-sm font-semibold whitespace-nowrap md:px-3";
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-transparent text-sm font-semibold whitespace-nowrap max-md:-ml-px md:px-3";
 
 /** The row as one string: also its `aria-label` (the focus returns to it by that label). */
 export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>

@@ -30,6 +30,9 @@ import {
 
 const MAX_NAMES = 5;
 
+/** The sheet the bar has open. */
+export type BarSheet = "menu" | "assign" | "seat" | "party" | null;
+
 /** "12 cambiano, 3 hanno già questo valore, 2 sposi saltati." computed before confirming (AC3). */
 function outcomeText(plan: PartyPlan): string {
   const parts = [
@@ -98,7 +101,12 @@ export function SelectionBar({
   partyPlan,
   onSetParty,
   vertical = false,
+  sheet,
+  onSheet,
 }: {
+  /** The open sheet, held by the caller so it outlives the bar moving at 1024 px. */
+  sheet?: BarSheet;
+  onSheet?: (sheet: BarSheet) => void;
   /** "Solo al party" among the selected: "Assegna a tavolo" says it leaves them out (AC6). */
   skippedParty?: number;
   /** The outcome of "Viene a" before it is done; given with `onSetParty`. */
@@ -135,16 +143,24 @@ export function SelectionBar({
   vertical?: boolean;
 }) {
   const { bar, height } = useBarHeight();
-  const [menu, setMenu] = useState(false);
-  const [assigning, setAssigning] = useState(false);
-  const [seating, setSeating] = useState(false);
+  const [own, setOwn] = useState<BarSheet>(null);
+  const opened = sheet === undefined ? own : sheet;
+  const show = (next: BarSheet) => (onSheet ?? setOwn)(next);
+  const opener = (name: BarSheet) => (open: boolean) => show(open ? name : null);
+  const menu = opened === "menu";
+  const assigning = opened === "assign";
+  const seating = opened === "seat";
+  const partyOpen = opened === "party";
+  const setMenu = opener("menu");
+  const setAssigning = opener("assign");
+  const setSeating = opener("seat");
+  const setPartyOpen = opener("party");
   const canSeat = tables.length > 0 && onAssignTable !== undefined;
   const [tableId, setTableId] = useState("");
   const [tableError, setTableError] = useState<string | undefined>();
   const [choice, setChoice] = useState<GroupChoice>(NO_GROUP);
   const [error, setError] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
-  const [partyOpen, setPartyOpen] = useState(false);
   const [partyValue, setPartyValue] = useState(true);
   const plan = onSetParty && partyPlan && partyOpen ? partyPlan(partyValue) : null;
   const tooMany = selectedCount > MAX_SELECTION;
@@ -296,7 +312,6 @@ export function SelectionBar({
                 variant="outline"
                 className="justify-start"
                 onClick={() => {
-                  setMenu(false);
                   setAssigning(true);
                 }}
               >

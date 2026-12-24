@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Occupancy, GuestFilters } from "@/domain/guests";
 import type { SendChoice } from "@/features/invites/couple/SendMenu";
 import type { Recipient } from "@/features/rsvp/view";
@@ -8,6 +8,7 @@ import type { ListHandlers, ListState } from "./GuestList";
 import type { GuestSheetRsvp } from "./GuestSheet";
 import type { RsvpProps } from "./GuestsScreen";
 import type { MoveRequest, Vista } from "./RoomView";
+import type { ColumnPresence } from "./use-column-presence";
 import type { useGuestActions } from "./use-guest-actions";
 import type { GuestsModel } from "./use-guests-model";
 import type { PartnerNames } from "./view";
@@ -51,8 +52,13 @@ export interface PeoplePaneProps {
   /** `onOpen` decides between the sheet and the column. */
   handlers: ListHandlers;
   personId: string | null;
-  onPerson: (id: string | null) => void;
+  /** Saved from the column: stays there even out of the filter, until another one is chosen. */
+  keptId: string | null;
+  onPerson: (id: string) => void;
   /** Presence and invitation of the person shown in the column. */
+  presenceOf: (person: GuestView, rsvp: GuestSheetRsvp) => ColumnPresence;
+  /** Set to the id of a person just deleted: the row of the next one takes the focus. */
+  focusChosenRef: RefObject<string | null>;
   personRsvp: (guest: GuestView) => GuestSheetRsvp | undefined | null;
   menu: readonly MenuAction[];
   send: readonly SendChoice[];

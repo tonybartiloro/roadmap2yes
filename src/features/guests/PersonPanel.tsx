@@ -1,29 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
-import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_LABELS, isSpouse } from "@/domain/guests";
 import { DIET_OPTIONS } from "@/features/rsvp/constants";
-import { draftOf } from "@/features/rsvp/ResponseFields";
-import {
-  restoreItemsOf,
-  type Presence,
-  type PresenceStatus,
-  type ResponseRow,
-} from "@/features/rsvp/view";
-import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import type { GuestView } from "./data";
 import { GuestInvite } from "./GuestInvite";
 import { PRESENCE_VIEW, StateText } from "./GuestRow";
 import type { GuestSheetRsvp } from "./GuestSheet";
-import { ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
-import { useSetResponse } from "./use-set-response";
+import type { ColumnPresence } from "./use-column-presence";
 import {
   fullName,
   initials,
@@ -39,90 +26,33 @@ export const PERSON_TITLE_ID = "person-name";
 const CHOICES = ["yes", "no", "pending"] as const;
 const DIET_LABELS = new Map<string, string>(DIET_OPTIONS.map((o) => [o.value, o.label]));
 
-/** One touch writes the answer; the toast takes it back. */
-function PresenceChoice({ person, rsvp }: { person: GuestView; rsvp: GuestSheetRsvp }) {
-  const router = useRouter();
-  const answer = useSetResponse({ onStale: () => router.refresh() });
-  const stored = rsvp.response?.updatedAt ?? null;
-  // shown until the screen has read the new answer
-  const [written, setWritten] = useState<{
-    base: string | null;
-    status: Presence;
-    row: ResponseRow | null;
-  } | null>(null);
-  const [leaving, setLeaving] = useState<ConfirmRequest | null>(null);
-  const fresh = written && written.base === stored ? written : null;
-  const shown = fresh?.status ?? rsvp.presence;
-  const name = fullName(person);
-
-  async function write(status: PresenceStatus | null) {
-    const base = stored;
-    const draft = { ...draftOf(rsvp.response), status };
-    setWritten({ base, status: status ?? "pending", row: fresh?.row ?? null });
-    const out = await answer.save(person, draft, fresh ? (fresh.row?.updated_at ?? null) : stored);
-    if (!out.ok) {
-      setWritten(null);
-      if (out.message !== null) toast.error(out.message);
-      return;
-    }
-    const { previous, response } = out.outcome;
-    setWritten({ base, status: status ?? "pending", row: response });
-    const items = restoreItemsOf([
-      { id: person.id, previous, token: response?.updated_at ?? null },
-    ]);
-    toast("Presenza salvata.", {
-      duration: UNDO_TOAST_MS,
-      action: {
-        label: "Annulla",
-        onClick: () => {
-          setWritten(null);
-          void answer.undo(items, name);
-        },
-      },
-    });
-    router.refresh();
-  }
-
-  function choose(next: string) {
-    const status = next === "yes" || next === "no" ? next : null;
-    const prefs = fresh
-      ? fresh.row && (fresh.row.diet.length > 0 || fresh.row.diet_note)
-      : rsvp.response && (rsvp.response.diet.length > 0 || rsvp.response.dietNote);
-    if (shown === "yes" && status !== "yes" && prefs) {
-      setLeaving({
-        title: "Cambi la presenza?",
-        description: `Le preferenze di ${name} verranno cancellate.`,
-        confirmLabel: "Cambia",
-        onConfirm: () => void write(status),
-      });
-    } else void write(status);
-  }
-
+/**
+ * Three toggle buttons, not radios: the arrows of a radio group would write on their way, and a
+ * write starts only with a click, Space or Enter. While it is at work the focus stays where it is.
+ */
+function PresenceChoice({ name, value }: { name: string; value: ColumnPresence }) {
   return (
-    <>
-      <RadioGroupPrimitive.Root
-        aria-label={`Presenza di ${name}`}
-        value={shown}
-        onValueChange={choose}
-        disabled={answer.pending}
-        className="bg-muted grid grid-cols-3 gap-1 rounded-[16px] p-1"
-      >
-        {CHOICES.map((key) => (
-          <RadioGroupPrimitive.Item
-            key={key}
-            value={key}
-            className={cn(
-              "focus-visible:ring-ring data-[state=checked]:bg-card data-[state=checked]:shadow-card min-h-11 rounded-[12px] px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none forced-colors:data-[state=checked]:border-2",
-              shown === key ? PRESENCE_VIEW[key].word : "text-muted-foreground",
-            )}
-          >
-            {PRESENCE_VIEW[key].text}
-          </RadioGroupPrimitive.Item>
-        ))}
-      </RadioGroupPrimitive.Root>
-      <ConfirmDialog request={leaving} onClose={() => setLeaving(null)} />
-      {answer.dialog}
-    </>
+    <div
+      role="group"
+      aria-label={`Presenza di ${name}`}
+      className="bg-muted grid grid-cols-3 gap-1 rounded-[16px] p-1"
+    >
+      {CHOICES.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value.shown === key}
+          aria-disabled={value.pending || undefined}
+          onClick={() => value.choose(key)}
+          className={cn(
+            "focus-visible:ring-ring aria-pressed:bg-card aria-pressed:shadow-card min-h-11 rounded-[12px] px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none aria-disabled:opacity-60 forced-colors:aria-pressed:border-2",
+            value.shown === key ? PRESENCE_VIEW[key].word : "text-muted-foreground",
+          )}
+        >
+          {PRESENCE_VIEW[key].text}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -138,6 +68,7 @@ export function PersonPanel({
   tableText,
   withParty,
   canWrite,
+  presenceOf,
   onEdit,
   onDelete,
 }: {
@@ -150,6 +81,7 @@ export function PersonPanel({
   /** The database has "Viene a". */
   withParty: boolean;
   canWrite: boolean;
+  presenceOf: (person: GuestView, rsvp: GuestSheetRsvp) => ColumnPresence;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -200,7 +132,7 @@ export function PersonPanel({
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-semibold">Presenza</p>
           {writable ? (
-            <PresenceChoice person={person} rsvp={rsvp} />
+            <PresenceChoice name={name} value={presenceOf(person, rsvp)} />
           ) : (
             <StateText tone={rsvp.presence} text={PRESENCE_VIEW[rsvp.presence].text} />
           )}
@@ -243,8 +175,12 @@ export function PersonPanel({
       <button
         type="button"
         className="text-primary focus-visible:ring-ring sr-only rounded-md text-sm font-semibold focus-visible:not-sr-only focus-visible:min-h-11 focus-visible:ring-2"
+        // the row may be in a closed group or filtered out: then the search field
         onClick={() =>
-          document.querySelector<HTMLElement>(`button[data-guest-id="${person.id}"]`)?.focus()
+          (
+            document.querySelector<HTMLElement>(`button[data-guest-id="${person.id}"]`) ??
+            document.getElementById("guest-search")
+          )?.focus()
         }
       >
         Torna alla lista

@@ -19,7 +19,7 @@ import { ActionMenu } from "./GroupHeader";
 import { FlatList, GroupedList } from "./GuestList";
 import { PERSON_TITLE_ID, PersonPanel } from "./PersonPanel";
 import type { PeoplePaneProps } from "./screen-types";
-import { PeopleNumber, SideSummary } from "./Summary";
+import { PeopleNumber, PeopleTotals, SideSummary } from "./Summary";
 import { COLLAPSE_ABOVE, fullName } from "./view";
 
 /** The "Altro" button: `GuestsScreen` sends the focus back to it when a selection ends. */
@@ -38,8 +38,11 @@ export function PeoplePane({
   list,
   handlers,
   personId,
+  keptId,
   onPerson,
   personRsvp,
+  presenceOf,
+  focusChosenRef,
   menu,
   send,
   selection,
@@ -82,27 +85,29 @@ export function PeoplePane({
     canFilterToSend,
   } = model;
 
-  // The column: the chosen person while in the list, else the first one; after a delete the next one.
+  // The column shows the chosen person while in the list; else the one already there; else the
+  // first one. After a delete, the next one. Only the choice of whoever is at this screen changes
+  // it: not a person the partner adds, and not a filter that a save just emptied of them.
   const order = filtering && !byRecipient ? flat : sections.flatMap((s) => s.members);
-  const found = order.findIndex((g) => g.id === personId);
+  const [shownId, setShownId] = useState<string | null>(null);
   const [at, setAt] = useState(0);
-  if (found >= 0 && found !== at) setAt(found);
-  const deleted = personId !== null && !live.some((g) => g.id === personId);
-  const current = order[found >= 0 ? found : deleted ? Math.min(at, order.length - 1) : 0] ?? null;
-  // a person just added (or brought back) is the one to show
-  const [known, setKnown] = useState(live);
-  if (known !== live) {
-    setKnown(live);
-    const ids = new Set(known.map((g) => g.id));
-    const added = live.filter((g) => !ids.has(g.id));
-    if (added.length === 1 && added[0]) onPerson(added[0].id);
-  }
-  const focusRow = useRef(false);
+  const chosen = order.findIndex((g) => g.id === personId);
+  const found = chosen >= 0 ? chosen : order.findIndex((g) => g.id === shownId);
+  const deleted = shownId !== null && !live.some((g) => g.id === shownId);
+  const kept = keptId !== null && keptId === personId ? live.find((g) => g.id === keptId) : null;
+  const current =
+    kept ?? order[found >= 0 ? found : deleted ? Math.min(at, order.length - 1) : 0] ?? null;
+  const index = current ? order.findIndex((g) => g.id === current.id) : -1;
+  if (index >= 0 && index !== at) setAt(index);
+  if (current && current.id !== shownId) setShownId(current.id);
   useEffect(() => {
-    if (!focusRow.current || !current) return;
-    focusRow.current = false;
-    document.querySelector<HTMLElement>(`button[data-guest-id="${current.id}"]`)?.focus();
-  }, [current]);
+    if (!focusChosenRef.current || !current) return;
+    // wait for the list without the deleted person
+    const row = document.querySelector<HTMLElement>(`button[data-guest-id="${current.id}"]`);
+    if (current.id === focusChosenRef.current || !row) return;
+    focusChosenRef.current = null;
+    row.focus();
+  }, [current, focusChosenRef]);
 
   if (isEmptyList(live)) {
     return (
@@ -130,6 +135,8 @@ export function PeoplePane({
     );
   }
 
+  // nothing is sent while selecting (design §6)
+  const sendNow = handlers.selecting ? [] : send;
   const hasLinks = rsvp?.snapshot.links.some((l) => l.revokedAt === null) ?? false;
   const dietSummary = (inRow: boolean) =>
     diet ? (
@@ -199,7 +206,7 @@ export function PeoplePane({
           titleRef={presenceTitleRef}
           {...(canSetDeadline ? { onDeadline: () => openSheet({ kind: "deadline" }) } : {})}
           {...(counts ? { onDetails: () => setDetails(true) } : {})}
-          action={send.length > 0}
+          action={sendNow.length > 0}
           lead={<PeopleNumber total={total} shown={shownCounts} partyOnly={shownParty} />}
           extra={
             <div className={counts ? "hidden md:contents" : "contents"}>
@@ -214,7 +221,7 @@ export function PeoplePane({
           }
         />
         <SendMenu
-          choices={send}
+          choices={sendNow}
           className="md:absolute md:top-[18px] md:right-5 min-[105rem]:static min-[105rem]:mx-5 min-[105rem]:mb-[18px] min-[105rem]:w-auto"
         />
       </div>
@@ -387,7 +394,12 @@ export function PeoplePane({
       >
         {handlers.selecting ? (
           wide ? (
-            selection
+            <>
+              <h2 id={PERSON_TITLE_ID} className="sr-only">
+                Selezione
+              </h2>
+              {selection}
+            </>
           ) : null
         ) : current ? (
           <PersonPanel
@@ -399,18 +411,18 @@ export function PeoplePane({
             tableText={current.partyOnly === true ? null : seatText()}
             withParty={partyReady}
             canWrite={canWrite}
+            presenceOf={presenceOf}
             onEdit={() => {
               onPerson(current.id);
               openSheet({ kind: "guest", guest: current, groupId: null });
             }}
             onDelete={() => {
               onPerson(current.id);
-              focusRow.current = true;
               askDelete(current);
             }}
           />
         ) : (
-          <p className={`${CARD} text-muted-foreground p-[22px]`}>
+          <p id={PERSON_TITLE_ID} className={`${CARD} text-muted-foreground p-5`}>
             Scegliete una persona dalla lista.
           </p>
         )}
@@ -423,6 +435,7 @@ export function PeoplePane({
             <SheetDescription className="sr-only">Il dettaglio delle risposte</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-3">
+            <PeopleTotals shown={shownCounts} partyOnly={shownParty} />
             {counts ? <YesDetail counts={counts} /> : null}
             {deadlineRow ? (
               <DeadlineRow

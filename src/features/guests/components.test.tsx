@@ -989,7 +989,8 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(screen.getByText("Serve il permesso di modifica.")).toBeTruthy();
     expect(screen.getByText("Risponde ognuno per sé")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Invia il link/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
+    // design §6: read only has no write action, so the group has no "Azioni" at all
+    expect(screen.queryByRole("button", { name: "Azioni del gruppo Famiglia Rossi" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Come rispondono" })).toBeNull();
   });
 
@@ -1120,10 +1121,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         expect(within(card).queryByRole("button", { name: /Risposte aperte/ })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Altro" }));
         expect(screen.queryByRole("button", { name: "Scadenza delle risposte" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
-        await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 5" }));
+        // no selection either: its bar only writes (REV3-6)
+        expect(screen.queryByRole("button", { name: "Seleziona" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Segna presenza" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Assegna a gruppo" })).toBeTruthy();
       });
 
       it("old schema: no row, no entry, the bar of R-03, no error", async () => {
@@ -1256,12 +1256,22 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       ]);
     });
 
+    it("on a phone the totals are the first line of 'Dettagli', and closing the search gives the focus back", async () => {
+      renderRsvp(fixture(), {});
+      await userEvent.click(screen.getByRole("button", { name: "Cerca" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chiudi la ricerca" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cerca" }));
+      await userEvent.click(screen.getByRole("button", { name: "Dettagli" }));
+      const sheet = screen.getByRole("dialog", { name: "Presenze" });
+      expect(sheet.textContent).toMatch(/\d+ adult[oi] · \d+ bambin[oi] · \d+ neonat[oi]/);
+    });
+
     it("the Altro menu has two entries without answers and read only (AC4)", async () => {
       renderRsvp(fixture());
       expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
       cleanup();
       renderRsvp(fixture(), { canWrite: false });
-      expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
+      expect(await menuLabels()).toEqual(["Eliminati di recente"]);
     });
   });
 });

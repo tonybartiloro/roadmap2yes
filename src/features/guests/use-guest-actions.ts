@@ -47,7 +47,12 @@ const STALE = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione att
  * restore, delete for good, "Svuota" and the bulk actions with their undo (AC7, AC10, AC11).
  * Every failure is a fixed text from the server action; the screen is reloaded when it is stale.
  */
-export function useGuestActions() {
+export function useGuestActions({
+  onRestored,
+}: {
+  /** A person brought back from here. */
+  onRestored?: (guestId: string) => void;
+} = {}) {
   const router = useRouter();
 
   /** Shows the fixed message; reloads only when the screen is stale (conflict, "partial", gone). */
@@ -67,6 +72,7 @@ export function useGuestActions() {
   async function restore(target: Target, message = "Ripristinato."): Promise<boolean> {
     const result = await restoreEntityAction(target);
     if (!result.ok) return fail(result);
+    if (target.kind === "guest") onRestored?.(target.id);
     // A table whose spot was taken comes back in "Da posizionare" and says so (AC10, P10).
     const notice = "notice" in result.data ? result.data.notice : null;
     toast(notice ?? message);
@@ -81,6 +87,7 @@ export function useGuestActions() {
     undoToast(`${label} eliminato.`, async () => {
       const back = await restoreEntityAction({ ...target, version });
       if (!back.ok) fail(back);
+      else if (target.kind === "guest") onRestored?.(target.id);
     });
     return true;
   }

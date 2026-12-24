@@ -40,6 +40,7 @@ vi.stubGlobal("matchMedia", (query: string) => ({
 import type { RsvpSnapshot } from "@/features/rsvp/view";
 import type { GuestView } from "./data";
 import { GuestsScreen } from "./GuestsScreen";
+import { SelectionBar } from "./SelectionBar";
 
 waitForToastTimers();
 
@@ -59,13 +60,13 @@ const person = (id: string, firstName: string): GuestView => ({
 });
 const PEOPLE = [person("g1", "Anna"), person("g2", "Bruno"), person("g3", "Carla")];
 
-function screenOf(guests: GuestView[], snapshot: Partial<RsvpSnapshot> = {}) {
+function screenOf(guests: GuestView[], snapshot: Partial<RsvpSnapshot> = {}, canWrite = true) {
   return (
     <>
       <GuestsScreen
         snapshot={{ guests, groups: [], tables: [] }}
         partners={{ a: "Tito", b: "Jolanda" }}
-        canWrite
+        canWrite={canWrite}
         rsvp={{
           snapshot: {
             expiresOn: null,
@@ -78,7 +79,7 @@ function screenOf(guests: GuestView[], snapshot: Partial<RsvpSnapshot> = {}) {
           },
           now: "2026-12-24T10:00:00Z",
           couple: ["Tito", "Jolanda"],
-          canWrite: true,
+          canWrite,
         }}
       />
       <Toaster />
@@ -86,6 +87,38 @@ function screenOf(guests: GuestView[], snapshot: Partial<RsvpSnapshot> = {}) {
   );
 }
 const column = (name: string) => screen.getByRole("region", { name: `${name} Prova` });
+const choice = (name: string, text: "Viene" | "Non viene" | "In attesa") =>
+  within(screen.getByRole("group", { name: `Presenza di ${name} Prova` })).getByRole("button", {
+    name: text,
+  });
+const pressed = (name: string, text: "Viene" | "Non viene" | "In attesa") =>
+  choice(name, text).getAttribute("aria-pressed") === "true";
+const saved = (status: "yes" | "no", token = "t1") => ({
+  ok: true,
+  data: { changed: true, previous: null, response: { status, updated_at: token, diet: [] } },
+});
+const conflict = {
+  ok: false,
+  code: "conflict",
+  message: "La risposta è cambiata nel frattempo.",
+  current: {
+    status: "no",
+    diet: [],
+    diet_note: null,
+    source: "couple",
+    updated_at: "t9",
+  },
+};
+function later<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name} Prova`) });
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
@@ -120,10 +153,7 @@ describe("the person in the column (design §3)", () => {
       data: { restored: 1, left: 0 },
     });
     render(screenOf(PEOPLE));
-    const choices = within(column("Anna")).getByRole("radiogroup", {
-      name: "Presenza di Anna Prova",
-    });
-    await userEvent.click(within(choices).getByRole("radio", { name: "Viene" }));
+    await userEvent.click(choice("Anna", "Viene"));
     expect(rsvpActions.setResponseAction).toHaveBeenCalledWith({
       guestId: "g1",
       status: "yes",
@@ -153,10 +183,218 @@ describe("the person in the column (design §3)", () => {
         ],
       }),
     );
-    await userEvent.click(within(column("Anna")).getByRole("radio", { name: "Non viene" }));
+    await userEvent.click(choice("Anna", "Non viene"));
     const ask = screen.getByRole("alertdialog");
     expect(ask.textContent).toContain("Le preferenze di Anna Prova verranno cancellate.");
     await userEvent.click(within(ask).getByRole("button", { name: "Annulla" }));
     expect(rsvpActions.setResponseAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("a presence written from the column is never lost in silence (REV3)", () => {
+  it("asks about a conflict that arrives after another person is chosen, naming who it was", async () => {
+    const slow = later<unknown>();
+    rsvpActions.setResponseAction.mockReturnValueOnce(slow.promise);
+    rsvpActions.setResponseAction.mockResolvedValueOnce(saved("yes", "t10"));
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    await userEvent.click(row("Bruno"));
+    expect(column("Bruno")).toBeTruthy();
+    slow.resolve(conflict);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("la presenza di Anna Prova");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva comunque" }));
+    expect(rsvpActions.setResponseAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guestId: "g1", status: "yes", expected: "t9" }),
+    );
+    expect(await screen.findByText("Presenza di Anna Prova salvata.")).toBeTruthy();
+    expect(column("Bruno")).toBeTruthy();
+  });
+
+  it("asks also after the column is gone (another tab), and 'Annulla' there writes nothing more", async () => {
+    const slow = later<unknown>();
+    rsvpActions.setResponseAction.mockReturnValueOnce(slow.promise);
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+    slow.resolve(conflict);
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("tab", { name: "Persone" }));
+    expect(pressed("Anna", "In attesa")).toBe(true);
+  });
+
+  it("saves two people in quick succession: one named toast each, 'Annulla' for that one only", async () => {
+    const first = later<unknown>();
+    const second = later<unknown>();
+    rsvpActions.setResponseAction
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    rsvpActions.restoreResponsesAction.mockResolvedValue({
+      ok: true,
+      data: { restored: 1, left: 0 },
+    });
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    await userEvent.click(row("Bruno"));
+    await userEvent.click(choice("Bruno", "Non viene"));
+    second.resolve(saved("no", "b1"));
+    first.resolve(saved("yes", "a1"));
+    const annaToast = (await screen.findByText("Presenza di Anna Prova salvata.")).closest("li")!;
+    expect(screen.getByText("Presenza di Bruno Prova salvata.")).toBeTruthy();
+    await userEvent.click(within(annaToast).getByRole("button", { name: "Annulla" }));
+    expect(rsvpActions.restoreResponsesAction).toHaveBeenCalledTimes(1);
+    expect(rsvpActions.restoreResponsesAction).toHaveBeenCalledWith({
+      items: [{ id: "g1", token: "a1", previous: null }],
+    });
+    expect(pressed("Bruno", "Non viene")).toBe(true);
+  });
+
+  it("without an answer from the server it shows the saved value again and says who was not saved", async () => {
+    rsvpActions.setResponseAction.mockRejectedValueOnce(new Error("offline"));
+    rsvpActions.setResponseAction.mockResolvedValueOnce(saved("yes"));
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    expect(await screen.findByText(/^Presenza di Anna Prova non salvata/)).toBeTruthy();
+    expect(pressed("Anna", "In attesa")).toBe(true);
+    expect(choice("Anna", "Viene").getAttribute("aria-disabled")).toBeNull();
+    await userEvent.click(choice("Anna", "Viene"));
+    expect(await screen.findByText("Presenza di Anna Prova salvata.")).toBeTruthy();
+    expect(pressed("Anna", "Viene")).toBe(true);
+  });
+
+  it("names the person when the server refuses, and when 'Annulla' cannot be done", async () => {
+    rsvpActions.setResponseAction.mockResolvedValueOnce({
+      ok: false,
+      code: "not_found",
+      message: "Questa persona non c'è più.",
+    });
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    expect(
+      await screen.findByText("Presenza di Anna Prova non salvata. Questa persona non c'è più."),
+    ).toBeTruthy();
+
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    rsvpActions.restoreResponsesAction.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(choice("Anna", "Viene"));
+    await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    expect(await screen.findByText(/^Annulla non riuscito per Anna Prova/)).toBeTruthy();
+    expect(pressed("Anna", "Viene")).toBe(true);
+    expect(choice("Anna", "Non viene").getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("does not take back an answer changed since by the partner", async () => {
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    rsvpActions.restoreResponsesAction.mockResolvedValue({
+      ok: true,
+      data: { restored: 0, left: 1 },
+    });
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    expect(
+      await screen.findByText(
+        "La risposta di Anna Prova è cambiata nel frattempo: non l'ho ripristinata.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("writes with Space, not with the arrows, and the focus stays on the button", async () => {
+    const slow = later<unknown>();
+    rsvpActions.setResponseAction.mockReturnValueOnce(slow.promise);
+    render(screenOf(PEOPLE));
+    const yes = choice("Anna", "Viene");
+    yes.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}{ArrowLeft}");
+    expect(rsvpActions.setResponseAction).not.toHaveBeenCalled();
+    await userEvent.keyboard(" ");
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(1);
+    expect(yes.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.keyboard(" ");
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(yes);
+    slow.resolve(saved("yes"));
+    await screen.findByText("Presenza di Anna Prova salvata.");
+    expect(document.activeElement).toBe(yes);
+  });
+
+  it("keeps the saved person out of the filter until another one is chosen (no write on the wrong one)", async () => {
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    const { rerender } = render(screenOf(PEOPLE));
+    await userEvent.click(screen.getByRole("button", { name: "In attesa", pressed: false }));
+    await userEvent.click(choice("Anna", "Viene"));
+    rerender(
+      screenOf(PEOPLE, {
+        responses: [
+          {
+            guestId: "g1",
+            status: "yes",
+            diet: [],
+            dietNote: null,
+            source: "couple",
+            answeredAt: "2026-12-24T10:00:00Z",
+            updatedAt: "t1",
+          },
+        ],
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /^Anna Prova/ })).toBeNull();
+    expect(column("Anna")).toBeTruthy();
+    await userEvent.click(row("Carla"));
+    expect(column("Carla")).toBeTruthy();
+  });
+
+  it("does not change person when the partner adds one that sorts first", () => {
+    const { rerender } = render(screenOf(PEOPLE));
+    rerender(screenOf([person("g0", "Aaron"), ...PEOPLE]));
+    expect(column("Anna")).toBeTruthy();
+  });
+
+  it("read only: no control of presence and no write action", async () => {
+    render(screenOf(PEOPLE, {}, false));
+    const side = column("Anna");
+    expect(within(side).queryByRole("group", { name: /^Presenza/ })).toBeNull();
+    expect(within(side).queryByRole("button", { name: /^(Modifica|Elimina)/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    expect(screen.queryByRole("button", { name: "Seleziona" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Eliminati di recente/ }));
+    expect(screen.queryByRole("button", { name: /^(Ripristina|Svuota)/ })).toBeNull();
+  });
+
+  it("has no control for one of the couple", async () => {
+    render(screenOf([{ ...person("s1", "Tito"), spouse: "A" }, ...PEOPLE]));
+    await userEvent.click(row("Tito"));
+    expect(within(column("Tito")).queryByRole("group", { name: /^Presenza/ })).toBeNull();
+  });
+
+  it("is named 'Selezione' while selecting, with the bar in it", async () => {
+    render(screenOf(PEOPLE));
+    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
+    const side = screen.getByRole("region", { name: "Selezione" });
+    expect(within(side).getByTestId("selection-bar")).toBeTruthy();
+  });
+});
+
+describe("the selection bar across 1024 px", () => {
+  it("opens the sheet its caller holds, so a bar mounted again shows it", () => {
+    render(
+      <SelectionBar
+        sheet="assign"
+        onSheet={() => {}}
+        selectedCount={1}
+        filteredCount={3}
+        groups={[]}
+        busy={false}
+        onSelectAll={() => {}}
+        onClear={() => {}}
+        onDone={() => {}}
+        onAssignGroup={async () => true}
+        onDelete={() => {}}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Assegna a gruppo" })).toBeTruthy();
   });
 });

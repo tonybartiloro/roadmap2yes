@@ -205,6 +205,7 @@ export function GuestSheet({
   guests,
   partners,
   onDelete,
+  onAdded,
   onStale,
   rsvp,
   canWrite,
@@ -229,6 +230,8 @@ export function GuestSheet({
   guests: readonly GuestView[];
   partners: PartnerNames;
   onDelete: (guest: GuestView) => void;
+  /** A person just added from this sheet. */
+  onAdded?: (guestId: string) => void;
   onStale: () => void;
 }) {
   const returnFocusToOpener = useFocusReturn(open, []);
@@ -414,6 +417,7 @@ export function GuestSheet({
       });
       setPending(false);
       if (!added.ok) return setFormError(added.message);
+      onAdded?.(added.data.guestId);
       if (!another) {
         toast("Aggiunto.");
         onOpenChange(false);
