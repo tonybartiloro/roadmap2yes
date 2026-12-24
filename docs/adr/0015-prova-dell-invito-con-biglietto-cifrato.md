@@ -41,6 +41,6 @@
 ## Compliance
 Prove previste dal piano di FEAT-2026-030 (`plan.md`, piano di test):
 - Unit, presenti in `src/features/invites/test/`: biglietto (scaduto, alterato, tipo scambiato, altro utente, troppo lungo, nessun nome in chiaro); composizione della prova uguale a quella vera salvo le differenze volute; route dell'email (senza sessione, sola lettura, altra origine, due indirizzi, GIF falsa, limite, contatore muto: non parte nulla, email spente, esito incerto).
-- Integrazione con database locale: impronta di invitati, gruppi, link, risposte, inviti mandati, posti e testi identica prima e dopo una prova; sesta prova rifiutata. To be confirmed: stato di questa prova in `tests/`.
-- E2e: la prova per email con Mailpit, il link aperto da ospite, la risposta e il modulo vuoto dopo il ricaricamento. In lavorazione (To be confirmed).
+- Integrazione con database locale: impronta di invitati, gruppi, link, risposte, inviti mandati, posti e testi identica prima e dopo una prova; sesta prova rifiutata. File: `tests/integration/invite-test.route.test.ts`.
+- E2e: la prova per email con Mailpit, il link aperto da ospite, la risposta e il modulo vuoto dopo il ricaricamento. File: `e2e/inviti.prova.mobile.spec.ts`.
 - Revisione: nessuna scrittura nei percorsi della prova (ricerca di `insert`, `update`, `rpc` in `src/features/invites/test/` e `src/app/(public)/rsvp/prova/`).
