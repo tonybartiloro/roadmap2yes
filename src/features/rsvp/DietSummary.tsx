@@ -34,7 +34,7 @@ function Disclosure({
         onClick={() => setOpen(!open)}
         className={
           inRow
-            ? "text-primary focus-visible:ring-ring order-1 flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+            ? "text-primary focus-visible:ring-ring order-1 flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none md:max-lg:order-none min-[105rem]:order-none min-[105rem]:w-full min-[105rem]:justify-between"
             : "text-primary focus-visible:ring-ring -ml-2 flex min-h-11 items-center gap-1 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none"
         }
       >
@@ -42,7 +42,7 @@ function Disclosure({
         {label}
         {inRow ? <Chevron aria-hidden className="size-4 shrink-0" /> : null}
       </button>
-      <div id={panelId} hidden={!open} className={inRow ? "order-2 basis-full" : ""}>
+      <div id={panelId} hidden={!open} className={inRow ? "order-2 basis-full md:max-lg:order-none md:max-lg:basis-auto min-[105rem]:order-none min-[105rem]:basis-auto" : ""}>
         {open ? children : null}
       </div>
     </div>

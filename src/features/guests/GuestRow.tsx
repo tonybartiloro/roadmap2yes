@@ -152,7 +152,10 @@ export const GuestRow = memo(function GuestRow({
   const invite = useInviteRow(link?.recipient);
   // the third line, only when there is something to do (design §3)
   const todo = link && (link.state.kind === "resend" || (invite !== null && needsAction(invite)));
-  const table = withGroup ? "@min-[640px]:col-start-6" : "@min-[640px]:col-start-5";
+  const tableCell = cn(
+    "@min-[480px]:col-start-3 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[640px]:row-span-1",
+    withGroup ? "@min-[640px]:col-start-6" : "@min-[640px]:col-start-5",
+  );
   const last = 5 + Number(withGroup) + Number(withTable);
   const details = (
     <>
@@ -178,7 +181,7 @@ export const GuestRow = memo(function GuestRow({
         {guest.spouse ? (
           <span
             className={cn(
-              "bg-muted ml-2 inline-flex items-center gap-1 rounded-full px-2 text-sm font-semibold whitespace-nowrap",
+              "bg-muted ml-2 inline-flex items-center gap-1 align-middle relative -top-px rounded-full px-2 text-sm font-semibold whitespace-nowrap",
               current && "bg-card",
             )}
           >
@@ -188,7 +191,7 @@ export const GuestRow = memo(function GuestRow({
         ) : guest.witness ? (
           <span
             className={cn(
-              "bg-muted ml-2 inline-flex items-center rounded-full px-2 text-sm font-semibold whitespace-nowrap",
+              "bg-muted ml-2 inline-flex items-center align-middle relative -top-px rounded-full px-2 text-sm font-semibold whitespace-nowrap",
               current && "bg-card",
             )}
           >
@@ -214,11 +217,23 @@ export const GuestRow = memo(function GuestRow({
           <>
             <Sep className="@min-[480px]:sr-only" />
             <span
-              className={`${CELL} @min-[480px]:col-start-3 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[640px]:row-span-1 ${table}`}
+              className={`${CELL} ${tableCell}`}
             >
               {tableLabel}
             </span>
           </>
+        ) : withTable && guest.partyOnly !== true ? (
+          // a seat still to give; narrow lists say nothing new on their second line
+          <>
+            <Sep className="sr-only" />
+            <span className={`${CELL} sr-only @min-[480px]:not-sr-only ${tableCell}`}>
+              Senza tavolo
+            </span>
+          </>
+        ) : withTable ? (
+          <span aria-hidden className={`${CELL} hidden @min-[480px]:block ${tableCell}`}>
+            —
+          </span>
         ) : null}
       </span>
       {/* "Solo al party" in text under the name, before the answer (design §1.4). */}

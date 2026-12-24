@@ -186,7 +186,11 @@ export function GroupHeader({
     <div className="@min-[400px]:bg-muted/60 grid grid-cols-[minmax(0,1fr)_auto] items-center @min-[400px]:min-h-[52px] @min-[400px]:py-1.5 @min-[400px]:pr-3">
       <h2
         id={titleId}
-        className="col-span-2 min-w-0 text-base font-semibold @min-[400px]:col-span-1"
+        // from 400 px the invitation line sits in the padding of the button: name and line 22 px apart
+        className={cn(
+          "col-span-2 min-w-0 text-base font-semibold @min-[400px]:col-span-1",
+          rsvp && "@min-[400px]:-mb-5",
+        )}
       >
         <button
           type="button"
@@ -196,11 +200,18 @@ export function GroupHeader({
           className={cn(
             "focus-visible:ring-ring relative grid min-h-11 w-full grid-cols-[58px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 px-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[400px]:grid-cols-[40px_minmax(0,1fr)] @min-[400px]:gap-x-3 @min-[400px]:px-5",
             !loose && "@max-[400px]:py-2.5",
+            rsvp && "@min-[400px]:pb-5",
           )}
         >
           {/* The read name: not an aria-label, the small print on screen differs by width (axe, 2.5.3) */}
           {readName ? <span className="sr-only">{readName}</span> : null}
-          <span aria-hidden className="flex justify-center @max-[400px]:justify-start">
+          <span
+            aria-hidden
+            className={cn(
+              "flex justify-center @max-[400px]:justify-start",
+              rsvp && "@min-[400px]:translate-y-2.5",
+            )}
+          >
             <span className={cn("flex @min-[400px]:hidden", loose && "hidden")}>
               {avatars.map((letter, i) => (
                 <Avatar
@@ -224,18 +235,36 @@ export function GroupHeader({
               loose && "@max-[400px]:col-span-2 @max-[400px]:col-start-1",
             )}
           >
-            <span>{name}</span>{" "}
-            <span
-              className={cn(
-                "text-muted-foreground text-sm font-normal",
-                !loose && "@max-[400px]:block",
-              )}
-            >
-              <span className={cn(!loose && "@max-[400px]:sr-only")}>· </span>
-              {summary}
+            {/* side by side, the "·" of a summary that goes to its own line is cut off */}
+            <span className="block overflow-hidden">
+              <span
+                className={cn(
+                  "flex flex-wrap items-baseline",
+                  loose ? "-ml-4" : "@min-[400px]:-ml-4 @max-[400px]:flex-col",
+                )}
+              >
+                <span className={cn("max-w-full", loose ? "pl-4" : "@min-[400px]:pl-4")}>{name}</span>{" "}
+                <span
+                  className={cn(
+                    "text-muted-foreground relative text-sm font-normal",
+                    loose ? "pl-4" : "@min-[400px]:pl-4",
+                  )}
+                >
+                  <span
+                    className={
+                      loose
+                        ? "absolute left-0 w-4 text-center"
+                        : "@max-[400px]:sr-only @min-[400px]:absolute @min-[400px]:left-0 @min-[400px]:w-4 @min-[400px]:text-center"
+                    }
+                  >
+                    ·{" "}
+                  </span>
+                  <span className="whitespace-nowrap">{summary}</span>
               {table ? <span className="@min-[400px]:hidden"> · {table}</span> : null}
               {partyOnly > 0 ? <span> · {partyOnly} solo al party</span> : null}
               {invitations > 0 ? <span> · {plural(invitations, "invito", "inviti")}</span> : null}
+                </span>
+              </span>
             </span>
             {todo && !open ? (
               <span className="block text-sm font-bold @min-[400px]:hidden">{todo}</span>

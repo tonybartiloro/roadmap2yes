@@ -215,7 +215,7 @@ export function PeoplePane({
         />
         <SendMenu
           choices={send}
-          className="md:absolute md:top-[18px] md:right-[22px] min-[105rem]:static min-[105rem]:mx-[22px] min-[105rem]:mb-[18px] min-[105rem]:w-auto"
+          className="md:absolute md:top-[18px] md:right-5 min-[105rem]:static min-[105rem]:mx-5 min-[105rem]:mb-[18px] min-[105rem]:w-auto"
         />
       </div>
 
@@ -269,7 +269,7 @@ export function PeoplePane({
                 <X aria-hidden />
               </Button>
             </div>
-            <div className="shrink-0 md:order-2 [&>button]:rounded-full">
+            <div className="shrink-0 md:order-2 [&>button]:rounded-full max-md:[&>button]:px-3.5">
               <FiltersSheet
                 filters={visible}
                 onChange={onFilters}
@@ -283,7 +283,8 @@ export function PeoplePane({
               />
             </div>
             <div
-              className="flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto p-0.5 md:order-4 md:basis-full md:flex-wrap"
+              // phone: tighter chips so that a clear part of the third shows; a sliver at the edge fades away
+              className="flex min-w-0 flex-1 [scrollbar-width:none] gap-1.5 overflow-x-auto p-0.5 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] max-md:pr-5 max-md:[&>button]:px-2.5 md:order-4 md:basis-full md:flex-wrap md:gap-2"
               data-testid="quick-filters"
             >
               <Chip

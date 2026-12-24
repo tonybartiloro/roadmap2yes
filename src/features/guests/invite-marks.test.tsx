@@ -260,7 +260,7 @@ describe("one mark per recipient in the list (AC12, AC16)", () => {
   it("without the archive (old database, failed read) the rows are those of before", () => {
     render(<GuestsScreen {...screenProps({ sent: false })} />);
     expect(screen.queryByText("Da rimandare")).toBeNull();
-    expect(button("Invia il link di Famiglia Prova")?.textContent).toBe("Invia");
+    expect(button("Invia il link di Famiglia Prova")?.textContent).toBe("Invia il link");
     expect(button(/^(Manda l'invito|Inviti mandati)/)).toBeNull();
     expect(rowOf("Marta").textContent).toContain("Il link non funziona più");
   });

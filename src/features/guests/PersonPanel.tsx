@@ -178,7 +178,7 @@ export function PersonPanel({
   ];
   const writable = Boolean(rsvp?.canWrite && rsvp.writesReady && !spouse);
   return (
-    <div className="bg-card shadow-card flex flex-col gap-4 rounded-[24px] p-[22px]">
+    <div className="bg-card shadow-card flex flex-col gap-4 rounded-[24px] p-5">
       <div className="flex items-center gap-3">
         <Avatar text={initials(person)} className="size-16 text-xl" />
         <div className="min-w-0">
@@ -237,7 +237,7 @@ export function PersonPanel({
       {rsvp && !spouse && (rsvp.invite || rsvp.email) ? (
         <div className="border-border flex flex-col gap-2 border-t pt-4">
           <h3 className="font-semibold">Il suo invito</h3>
-          <GuestInvite rsvp={rsvp} />
+          <GuestInvite rsvp={rsvp} titled />
         </div>
       ) : null}
       <button

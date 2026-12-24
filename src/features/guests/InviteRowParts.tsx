@@ -55,10 +55,10 @@ export function MarkLines({ row, state }: { row: InviteRow | null; state: LinkSt
   );
 }
 
-/** "Nuovo link" when the one they have stopped working, "Link" next to "Manda l'invito", else "Invia" as before. */
+/** "Nuovo link" when the one they have stopped working, "Link" next to "Manda l'invito", else "Invia il link". */
 export function linkButton(name: string, row: InviteRow | null, dead: boolean) {
   if (dead) return { text: "Nuovo link", label: `Nuovo link per ${name}` };
-  return { text: row?.sendable ? "Link" : "Invia", label: `Invia il link di ${name}` };
+  return { text: row?.sendable ? "Link" : "Invia il link", label: `Invia il link di ${name}` };
 }
 
 export const sendLabel = (name: string) => `Manda l'invito a ${name}`;
@@ -113,7 +113,7 @@ export interface InviteChoice {
 
 /**
  * What can be done with one invitation, the most useful first (design §3): "Manda l'invito", the link
- * ("Nuovo link" when the old one is dead, "Invia" when none left yet), "Manda per email", "Inviti mandati".
+ * ("Nuovo link" when the old one is dead, "Invia il link" when none left yet), "Manda per email", "Inviti mandati".
  */
 export function inviteChoices({
   recipient,

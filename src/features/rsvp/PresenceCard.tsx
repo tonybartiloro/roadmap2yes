@@ -16,27 +16,28 @@ const TOGGLES = [
     word: "sì",
     tone: "yes",
     dot: "bg-success",
-    pill: "text-primary md:bg-muted md:rounded-full md:px-3",
+    pill: "text-primary md:bg-muted",
   },
   {
     key: "no",
     word: "no",
     tone: "no",
     dot: "bg-destructive",
-    pill: "text-destructive md:bg-wine-soft md:rounded-full md:px-3",
+    pill: "text-destructive md:bg-wine-soft",
   },
   {
     key: "pending",
     word: "in attesa",
     tone: "wait",
     dot: "bg-gold",
-    pill: "text-gold-text md:bg-gold-soft md:rounded-full md:px-3",
+    pill: "text-gold-text md:bg-gold-soft",
   },
 ] as const;
 
-/** A 44 px target; from 768 px a pill. */
-const CHIP =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm font-semibold whitespace-nowrap";
+/** A 44 px target around a pill 32 px high (the row takes the 6 px back above and below). */
+const CHIP = "group inline-flex h-11 min-w-11 items-center justify-center focus-visible:outline-none";
+const PILL =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-transparent text-sm font-semibold whitespace-nowrap md:px-3";
 
 /** The row as one string: also its `aria-label` (the focus returns to it by that label). */
 export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>
@@ -84,6 +85,8 @@ export function YesDetail({ counts }: { counts: PresenceCounts }) {
     counts.yesParty > 0 ? `Posti a tavola ${counts.seats}` : plural(counts.seats, "posto", "posti"),
   ];
   if (counts.yes === 0) return <p className="text-muted-foreground text-sm">Ancora nessun sì</p>;
+  // each part after the first carries its "·" on the left; the one that starts a line has it cut off
+  const [first, ...rest] = detail;
   return (
     <>
       {counts.yesParty > 0 ? (
@@ -91,14 +94,16 @@ export function YesDetail({ counts }: { counts: PresenceCounts }) {
           Sì {counts.yes}, di cui {counts.yesParty} solo al party
         </p>
       ) : null}
-      <p className="text-muted-foreground flex flex-wrap gap-x-1 text-sm">
-        <span>Sì:</span>
-        {detail.map((part, i) => (
-          <span key={part} className="whitespace-nowrap">
-            {part}
-            {i < detail.length - 1 ? " ·" : ""}
-          </span>
-        ))}
+      <p className="text-muted-foreground overflow-hidden text-sm">
+        <span className="-ml-3 flex flex-wrap">
+          <span className="pl-3 whitespace-nowrap">Sì: {first}</span>
+          {rest.map((part) => (
+            <span key={part} className="relative pl-3 whitespace-nowrap">
+              <span className="absolute left-0 w-3 text-center"> · </span>
+              {part}
+            </span>
+          ))}
+        </span>
       </p>
     </>
   );
@@ -117,7 +122,7 @@ export function DeadlineRow({
       type="button"
       aria-label={deadlineRowLabel(deadline)}
       onClick={onDeadline}
-      className={DEADLINE_BUTTON}
+      className={`${DEADLINE_BUTTON} ${SUMMARY_LINK}`}
     >
       <span>{deadlineRowLabel(deadline)}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0" />
@@ -133,6 +138,8 @@ export function DeadlineRow({
 }
 const DEADLINE_BUTTON =
   "text-primary focus-visible:ring-ring flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
+/** In the narrow summary column (from 1680 px) every link is a whole row, the arrow at the edge. */
+export const SUMMARY_LINK = "min-[105rem]:w-full min-[105rem]:justify-between";
 
 /**
  * The summary of Persone (design §3): the number (`lead`), the bar of the answers with three filters
@@ -174,7 +181,7 @@ export function PresenceCard({
   onDetails?: () => void;
 }) {
   const chips = counts ? (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 md:gap-x-2">
+    <div className="-my-1.5 flex flex-wrap items-center gap-x-4 md:gap-x-2">
       {TOGGLES.map(({ key, word, dot, pill }) => {
         const n = counts[key];
         const active = presence === key;
@@ -188,13 +195,10 @@ export function PresenceCard({
           </>
         );
         if (n === 0) {
+          // the same pill, neutral: nothing to filter
           return (
-            <span
-              key={key}
-              data-testid={`presence-${key}`}
-              className={`${CHIP} text-muted-foreground`}
-            >
-              {inner}
+            <span key={key} data-testid={`presence-${key}`} className={CHIP}>
+              <span className={`${PILL} text-muted-foreground md:border-border`}>{inner}</span>
             </span>
           );
         }
@@ -206,13 +210,15 @@ export function PresenceCard({
             aria-label={`${n} ${word}, mostra solo loro`}
             data-testid={`presence-${key}`}
             onClick={() => onPresenceChange(active ? null : key)}
-            className={`${CHIP} focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none ${
-              active
-                ? "bg-primary text-primary-foreground rounded-full px-3 forced-colors:border-4"
-                : pill
-            }`}
+            className={CHIP}
           >
-            {inner}
+            <span
+              className={`${PILL} group-focus-visible:ring-ring group-focus-visible:ring-2 ${
+                active ? "bg-primary text-primary-foreground px-3 forced-colors:border-4" : pill
+              }`}
+            >
+              {inner}
+            </span>
           </button>
         );
       })}
@@ -222,7 +228,8 @@ export function PresenceCard({
   return (
     <section
       aria-label={counts ? "Presenze" : "Riepilogo"}
-      className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-[24px] p-4 md:px-[22px] md:py-[18px]"
+      // less padding under the last row: its 44 px already leave room under the words
+      className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-[24px] p-4 pb-3 md:px-5 md:pt-[18px] md:pb-3"
       data-testid={counts ? "presence-card" : "people-card"}
     >
       <div
@@ -237,7 +244,7 @@ export function PresenceCard({
               Presenze
             </h2>
             <StackedBar
-              className="pt-1 [&>div:last-child]:mt-1"
+              className="pt-1 [&>div:last-child]:mt-2 md:[&>div:last-child]:mt-3"
               segments={TOGGLES.map(({ key, word, tone }) => ({
                 value: counts[key],
                 tone,
@@ -245,14 +252,14 @@ export function PresenceCard({
               }))}
               legend={chips}
             />
-            <div className="hidden md:block">
+            <div className="mt-3 hidden md:block">
               <YesDetail counts={counts} />
             </div>
           </div>
         ) : null}
       </div>
       {counts && !hasLinks ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-sm">Non hai ancora mandato nessun link</p>
           {onSendLinks ? (
             <Button type="button" variant="outline" onClick={onSendLinks}>
@@ -261,7 +268,7 @@ export function PresenceCard({
           ) : null}
         </div>
       ) : null}
-      <div className="border-border flex flex-wrap items-center gap-x-6 border-t pt-1 max-md:justify-between">
+      <div className="border-border flex flex-wrap items-center gap-x-6 border-t pt-1 max-md:justify-between md:gap-x-3 md:max-lg:flex-col md:max-lg:items-start min-[80rem]:gap-x-6 min-[105rem]:flex-col min-[105rem]:items-stretch">
         {deadline ? (
           <>
             <div className="max-md:hidden">

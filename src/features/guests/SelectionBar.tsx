@@ -180,7 +180,7 @@ export function SelectionBar({
         aria-label="Azioni sulla selezione"
         className={
           vertical
-            ? "bg-card shadow-card flex flex-col gap-2 rounded-[24px] p-[22px]"
+            ? "bg-card shadow-card flex flex-col gap-2 rounded-[24px] p-5"
             : "border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
         }
         data-testid="selection-bar"
@@ -195,7 +195,13 @@ export function SelectionBar({
           <p role="status" className="text-base font-semibold">
             {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
           </p>
-          <Button type="button" variant="ghost" onClick={allSelected ? onClear : onSelectAll}>
+          {/* the negative margin puts the words flush with the edge of the buttons below */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mr-2 px-2"
+            onClick={allSelected ? onClear : onSelectAll}
+          >
             {allSelected
               ? "Deseleziona tutti"
               : `Seleziona tutti i ${filteredCount}${filtering ? " filtrati" : ""}`}
@@ -273,7 +279,7 @@ export function SelectionBar({
           >
             Elimina
           </Button>
-          <Button type="button" onClick={onDone}>
+          <Button type="button" variant="ghost" onClick={onDone}>
             Fine
           </Button>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useId, useState } from "react";
+import { useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { peopleSummary, SIDE_KEYS, type GuestCounts, type SideKey } from "@/domain/guests";
 import { plural } from "@/components/format";
@@ -26,8 +26,9 @@ export function PeopleNumber({
 }) {
   const text = peopleSummary(shown.total, total.total);
   const cut = text.indexOf(" ");
+  const [adults, ...rest] = breakdown(shown).split(" · ");
   return (
-    <p className="text-muted-foreground shrink-0 text-sm md:max-w-56">
+    <p className="text-muted-foreground shrink-0 text-sm">
       <span aria-live="polite" data-testid="guests-count">
         <span className="text-foreground font-heading block text-[52px] leading-[52px] font-semibold lining-nums">
           {text.slice(0, cut)}
@@ -37,17 +38,11 @@ export function PeopleNumber({
           <span className="max-md:sr-only">, di cui {partyOnly} solo al party</span>
         ) : null}
       </span>
+      {/* two fixed lines, "persone · adulti" and "bambini · neonati": the "·" between them is only read */}
       <span className="max-md:sr-only">
-        {" "}
-        ·{" "}
-        {breakdown(shown)
-          .split(" · ")
-          .map((part, i, all) => (
-            <Fragment key={part}>
-              <span className="whitespace-nowrap">{part}</span>
-              {i < all.length - 1 ? " · " : ""}
-            </Fragment>
-          ))}
+        <span className="whitespace-nowrap"> · {adults}</span>
+        <span className="sr-only"> · </span>
+        <span className="block whitespace-nowrap">{rest.join(" · ")}</span>
       </span>
     </p>
   );
@@ -77,7 +72,7 @@ export function SideSummary({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (onOpenChange ? onOpenChange(!open) : setOwn(!open))}
-        className="text-primary focus-visible:ring-ring order-1 flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        className="text-primary focus-visible:ring-ring order-1 flex min-h-11 items-center gap-1 rounded-md text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none md:max-lg:order-none min-[105rem]:order-none min-[105rem]:w-full min-[105rem]:justify-between"
       >
         Per lato
         {known ? `: ${partners.a} ${bySide.A.total} · ${partners.b} ${bySide.B.total}` : ""}
@@ -86,7 +81,7 @@ export function SideSummary({
       <ul
         id={panelId}
         hidden={!open}
-        className="border-border order-2 flex basis-full flex-col gap-1 rounded-lg border p-3"
+        className="border-border order-2 flex basis-full flex-col gap-1 rounded-lg border p-3 md:max-lg:order-none md:max-lg:basis-auto min-[105rem]:order-none min-[105rem]:basis-auto"
       >
         {SIDE_KEYS.map((key) => {
           const counts = bySide[key];

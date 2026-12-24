@@ -37,7 +37,8 @@ describe("PresenceCard", () => {
     expect(screen.queryByRole("button", { name: /^0 no/ })).toBeNull();
     expect(screen.getByTestId("presence-no").textContent).toBe("0 no");
     expect(screen.getByText(/24 adulti/).textContent).toContain("24 adulti");
-    expect(screen.getByText(/1 bambino ·/)).toBeTruthy();
+    // the parts are separate so that a line never starts or ends with "·": read the whole line
+    expect(screen.getByText(/24 adulti/).closest("p")?.textContent).toContain("24 adulti · 1 bambino · ");
     expect(screen.getByText(/25 posti/)).toBeTruthy();
     expect(screen.queryByText("Non hai ancora mandato nessun link")).toBeNull();
   });

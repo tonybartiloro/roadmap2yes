@@ -1,11 +1,20 @@
 import { Button } from "@/components/ui/button";
 import type { GuestSheetRsvp } from "./GuestSheet";
 
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * The invitation of one person, in the column and in their sheet: who answers and how it went, then
  * what can be done ("Manda l'invito", "Manda per email", the link, "Inviti mandati").
  */
-export function GuestInvite({ rsvp: { invite, email } }: { rsvp: GuestSheetRsvp }) {
+export function GuestInvite({
+  rsvp: { invite, email },
+  titled = false,
+}: {
+  rsvp: GuestSheetRsvp;
+  /** Under the heading "Il suo invito": the text does not say "Invito:" again. */
+  titled?: boolean;
+}) {
   if (!invite && !email) return null;
   const choices = invite?.choices ?? [];
   // the email to this person only, when there is one to send; else the one of the invitation
@@ -19,7 +28,11 @@ export function GuestInvite({ rsvp: { invite, email } }: { rsvp: GuestSheetRsvp 
   ];
   return (
     <div className="flex flex-col gap-2">
-      {invite ? <p className="text-base">{invite.text}</p> : null}
+      {invite ? (
+        <p className={titled ? "text-muted-foreground text-base" : "text-base"}>
+          {titled ? capitalized(invite.text.replace(/^Invito: /, "")) : invite.text}
+        </p>
+      ) : null}
       {email ? <p className="text-base [overflow-wrap:anywhere]">{email.text}</p> : null}
       {all.length > 0 ? (
         <div className="flex flex-wrap gap-2">
