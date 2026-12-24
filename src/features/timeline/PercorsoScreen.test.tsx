@@ -609,6 +609,71 @@ describe("scenario selector and preview (AC32)", () => {
     expect(actions.setTaskStatusAction).not.toHaveBeenCalled();
   });
 
+  const saveTheDate = (overrides: Parameters<typeof templateTask>[1] = {}) =>
+    templateTask("save-the-date", {
+      dueDate: at(2),
+      title: "Mandare il save the date",
+      version: 4,
+      ...overrides,
+    });
+  const prepareLink = (sheet: HTMLElement) =>
+    within(sheet).queryByRole("link", { name: "Prepara il save the date" });
+  const skipButton = (sheet: HTMLElement) =>
+    within(sheet).queryByRole("button", { name: "Non lo mandiamo" });
+
+  it("the save the date task links to its sheet; 'Non lo mandiamo' deletes it with undo (AC1, AC13)", async () => {
+    const t = saveTheDate();
+    renderScreen({ tasks: [t] });
+    await userEvent.click(screen.getByTestId("task-title"));
+    const sheet = await screen.findByTestId("task-sheet");
+    expect(prepareLink(sheet)!.getAttribute("href")).toBe("/invitati?scheda=save-the-date");
+
+    await userEvent.click(skipButton(sheet)!);
+    await waitFor(() =>
+      expect(actions.deleteTaskAction).toHaveBeenCalledWith({ id: t.id, expectedVersion: 4 }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("task-sheet")).toBeNull());
+    await waitFor(() => expect(toastMock).toHaveBeenCalled());
+    const [message, options] = toastMock.mock.calls[0]!;
+    expect(message).toBe("«Mandare il save the date» eliminato.");
+    expect(options.action.label).toBe("Annulla");
+    options.action.onClick();
+    await waitFor(() =>
+      expect(actions.restoreTaskAction).toHaveBeenCalledWith({ id: t.id, expectedVersion: 2 }),
+    );
+    expect(actions.setTaskStatusAction).not.toHaveBeenCalled();
+  });
+
+  it("no 'Non lo mandiamo' on a done task or in preview; the link stays (AC13)", async () => {
+    renderScreen({ tasks: [saveTheDate({ status: "done", completedAt: `${TODAY}T10:00:00Z` })] });
+    await userEvent.click(screen.getByRole("button", { name: /Fatti/ }));
+    await userEvent.click(screen.getByTestId("task-title"));
+    let sheet = await screen.findByTestId("task-sheet");
+    expect(prepareLink(sheet)).not.toBeNull();
+    expect(skipButton(sheet)).toBeNull();
+    cleanup();
+
+    renderScreen(
+      {
+        tasks: [saveTheDate()],
+        scenarios: [scenario("s-near", at(200)), scenario("s-far", at(400))],
+      },
+      { previewId: "s-far" },
+    );
+    await userEvent.click(screen.getByTestId("task-title"));
+    sheet = await screen.findByTestId("task-sheet");
+    expect(prepareLink(sheet)).not.toBeNull();
+    expect(skipButton(sheet)).toBeNull();
+  });
+
+  it("other tasks have neither save the date button", async () => {
+    renderScreen({ tasks: [templateTask("lista-invitati-preliminare", { dueDate: at(2) })] });
+    await userEvent.click(screen.getByTestId("task-title"));
+    const sheet = await screen.findByTestId("task-sheet");
+    expect(prepareLink(sheet)).toBeNull();
+    expect(skipButton(sheet)).toBeNull();
+  });
+
   it("closing the sheet with Escape gives focus back to the task title (QA-6)", async () => {
     renderScreen({ tasks: [task("a", { title: "Fiori", dueDate: at(2) })] });
     const title = screen.getByTestId("task-title");

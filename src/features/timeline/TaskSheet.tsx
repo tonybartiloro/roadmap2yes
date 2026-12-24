@@ -11,7 +11,13 @@ import { BUREAUCRATIC_DISCLAIMER, getMilestone } from "@/content/milestones";
 import type { MilestoneCategory } from "@/content/milestones/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { COPY, dueExactText } from "./copy";
-import { DATE_DECISION_HREF, GUESTS_HREF, GUESTS_TASK_KEYS } from "./links";
+import {
+  DATE_DECISION_HREF,
+  GUESTS_HREF,
+  GUESTS_TASK_KEYS,
+  SAVE_THE_DATE_HREF,
+  SAVE_THE_DATE_TASK_KEY,
+} from "./links";
 import type { TaskFields } from "./field-labels";
 import { taskToFields } from "./field-labels";
 import { assigneeName, type PartnerView, type TaskView } from "./model";
@@ -158,6 +164,26 @@ export function TaskSheet({
                   <Button asChild variant="outline" className="self-start">
                     <Link href={GUESTS_HREF}>Vai a Invitati</Link>
                   </Button>
+                ) : null}
+                {task.templateKey === SAVE_THE_DATE_TASK_KEY ? (
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button asChild variant="outline">
+                      <Link href={SAVE_THE_DATE_HREF}>Prepara il save the date</Link>
+                    </Button>
+                    {/* Optional (AC13): the same delete, with its undo, as "Elimina". */}
+                    {!readOnly && task.status === "todo" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          onDelete(task);
+                          close();
+                        }}
+                      >
+                        Non lo mandiamo
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
                 {task.notes ? (
                   <div>
