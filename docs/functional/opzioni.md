@@ -5,7 +5,7 @@ Opzioni raccoglie la Guida, profili, impostazioni, account, aspetto, promemoria 
 Dove si trova dipende dallo schermo:
 
 - **Sul telefono** (e sui tablet stretti) la voce è **Altro**, l'ultima della barra. Nella pagina Altro ci sono due schede grandi, **Regali** e **Data e location**, poi la Guida e l'elenco delle opzioni, sotto il titolo "Opzioni", ed Esci in fondo.
-- **Sul computer** (da 1024 px) il menu ha la voce **Opzioni** con l'icona a ingranaggio. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email**. Regali e Data e location sono nel menu, e non nella pagina Altro.
+- **Sul computer** (da 1024 px) il menu ha la voce **Opzioni**. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email**. Regali e Data e location sono nel menu, e non nella pagina Altro.
 
 Gli indirizzi delle pagine sono gli stessi su telefono e computer, quindi un collegamento a una pagina di Opzioni funziona sempre.
 
