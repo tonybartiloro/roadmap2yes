@@ -225,6 +225,7 @@ export function GroupHeader({
           >
             <span>{name}</span>{" "}
             <span
+              aria-hidden={rsvp ? true : undefined}
               className={cn(
                 "text-muted-foreground text-sm font-normal",
                 !loose && "@max-[400px]:block",
@@ -237,12 +238,14 @@ export function GroupHeader({
               {invitations > 0 ? <span> · {plural(invitations, "invito", "inviti")}</span> : null}
             </span>
             {todo && !open ? (
-              <span className="block text-sm font-bold @min-[400px]:hidden">{todo}</span>
+              <span aria-hidden className="block text-sm font-bold @min-[400px]:hidden">
+                {todo}
+              </span>
             ) : null}
           </span>
           {loose ? null : (
             <>
-              <span className="@min-[400px]:hidden">
+              <span aria-hidden={rsvp ? true : undefined} className="@min-[400px]:hidden">
                 {answer ? <StateText tone={answer.tone} text={answer.text} /> : null}
               </span>
               <ChevronRight
