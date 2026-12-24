@@ -32,13 +32,14 @@ export function successorTable(
 
 /**
  * The table of the right column. The screen keeps the id (it survives saves and Elenco/Sala); here
- * the first is chosen at opening and the next one after a delete (`onReplaced` with its id).
+ * the first is chosen at opening and the next one after a delete (`onReplaced` with its id,
+ * `null` when none is left).
  */
 export function useChosenTable(
   ids: readonly string[],
   tableId: string | null,
   onTable: (id: string | null) => void,
-  onReplaced: (id: string) => void,
+  onReplaced: (id: string | null) => void,
 ): string | null {
   const previous = useRef<readonly string[]>([]);
   const chosen = tableId !== null && ids.includes(tableId) ? tableId : (ids[0] ?? null);
@@ -51,7 +52,7 @@ export function useChosenTable(
     const next = successorTable(previous.current, tableId, ids);
     previous.current = ids;
     if (next !== tableId) onTable(next);
-    if (tableId !== null && next !== null) onReplaced(next);
+    if (tableId !== null) onReplaced(next);
     // `ids` is read through `key`: a new array with the same tables changes nothing
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tableId]);

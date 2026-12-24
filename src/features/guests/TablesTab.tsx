@@ -48,7 +48,7 @@ export function TablesTab({
         description="Sono facoltativi: la lista funziona benissimo anche senza."
         action={
           readOnly ? undefined : (
-            <Button type="button" onClick={onCreate}>
+            <Button type="button" data-create-table="" onClick={onCreate}>
               Crea tavolo
             </Button>
           )
@@ -60,7 +60,12 @@ export function TablesTab({
     <div className="flex flex-col gap-4" data-testid="tables-tab">
       {readOnly ? null : (
         <div>
-          <Button type="button" variant={wide ? "default" : "outline"} onClick={onCreate}>
+          <Button
+            type="button"
+            data-create-table=""
+            variant={wide ? "default" : "outline"}
+            onClick={onCreate}
+          >
             <Plus aria-hidden />
             Crea tavolo
           </Button>

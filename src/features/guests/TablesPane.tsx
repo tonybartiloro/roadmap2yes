@@ -41,13 +41,19 @@ function useSlotByTabs(wide: boolean) {
   return [root, slot] as const;
 }
 
-/** After a delete the focus would be lost: it goes to the table now chosen. */
-function focusReplacement(id: string) {
+/**
+ * After a delete the focus would be lost: it goes to the table now chosen (its card, on the map or
+ * in "Da posizionare"), else to "Crea tavolo".
+ */
+function focusReplacement(id: string | null) {
   setTimeout(() => {
     if (document.activeElement && document.activeElement !== document.body) return;
-    document
-      .querySelector<HTMLElement>(`[data-table-card="${id}"], [data-table-id="${id}"]`)
-      ?.focus();
+    const chosen = id
+      ? document.querySelector<HTMLElement>(
+          `[data-table-card="${id}"], [data-table-id="${id}"], [data-unplaced-id="${id}"]`,
+        )
+      : null;
+    (chosen ?? document.querySelector<HTMLElement>("[data-create-table]"))?.focus();
   }, 100);
 }
 
