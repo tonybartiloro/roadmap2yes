@@ -10,7 +10,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatEventTime } from "@/features/decisions/model";
-import { formatEuro } from "@/lib/money";
+import { euroList } from "./parts";
 import type { VersionView } from "./types";
 
 /** Read-only history of the total (AC33): amount, who, when, and the reason if there is one. */
@@ -24,6 +24,7 @@ export function HistorySheet({
   /** Newest first. */
   versions: readonly VersionView[];
 }) {
+  const euro = euroList(versions.map((version) => version.totalCents));
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto md:mx-auto md:max-w-lg">
@@ -41,7 +42,7 @@ export function HistorySheet({
             {versions.map((version, index) => (
               <li key={version.id} className="border-border flex flex-col gap-0.5 border-b pb-3">
                 <p className="font-semibold tabular-nums">
-                  {formatEuro(version.totalCents)}
+                  {euro(version.totalCents)}
                   {index === 0 ? (
                     <span className="text-muted-foreground font-normal"> · attuale</span>
                   ) : null}
