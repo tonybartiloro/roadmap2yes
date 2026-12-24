@@ -1,6 +1,6 @@
 # FEAT-2026-031: code review, round 1 (part 2: Tavoli, Elenco and Sala)
 
-Verdict: changes requested (round 2: REV2-1 to 7 and 9 closed; open REV2-10, one line, and REV2-8 for QA)
+Verdict: changes requested (round 2: REV2-1 to 7 and 9 closed; REV2-10 fixed; open REV2-8 for QA)
 Scope: 9a9ff28, 0db9ebd9, 8da71328, 18e72d67, 401e29e9, 53b96aca, table parts of 0913522f and f21a4eec, against 578ad79. Unit tests of `tables`, `room`, `seats`, `domain/guests`: 236 green. No browser: layout findings come from the code and its arithmetic. Persone not reviewed (part 3).
 Round 2: ad2f1ade, a92aa868, bc25e016, bae13ec, d8143b2, and the response in d4dadc0. Same tests plus `map-labels` and `shell-tables`: 249 green. No browser; browser measures are the developers'.
 
@@ -17,7 +17,7 @@ Round 2: ad2f1ade, a92aa868, bc25e016, bae13ec, d8143b2, and the response in d4d
 | REV2-7 | nit | `G/TablesPane.tsx:45-51` | After a delete in Sala, a successor that is "Da posizionare" is not matched (`data-unplaced-id`): focus on `body`. Same when the last table goes. | Add the selector; fall back to "Crea tavolo". | Fixed (ad2f1ade): `data-unplaced-id`, else "Crea tavolo", also after the last table. | ✅ |
 | REV2-8 | nit | `G/WitnessesSwitch.tsx:152`; `e2e/invitati.sala.desktop.spec.ts:141` | The column is inside `room-view`, so with the couple's table chosen (the initial choice) there are two `aria-live` regions and the spec expects one. No fault for the user. | QA: exclude the side column from that check. | QA. | open (QA) |
 | REV2-9 | nit | `G/MapTable.tsx:437`, `G/RoomPrint.tsx:74`; `G/TableAddPeople.tsx:282` | `pair` applies to any table with no capacity and two seats, not only the couple's as its comment says. Older copy fault: "1 di loro sono già al tavolo". | Add `item.spouses &&` (or fix the comment); "1 di loro è già…". | Fixed: couple only; "1 di loro è già…". QA: `invitati.tavoli.mobile.spec.ts` line 246 still expects "sono". | ✅ |
-| REV2-10 | should | `G/TableList.tsx:37`; `G/RoomView.tsx:548` | New with the REV2-1 fix. `in-data-[names-missing]:block!` is `!important` and beats `print:hidden`: from 1024 to 1679 px, when one table shows only its sign, "Stampa" also prints the "I tavoli" card with the screen layout (AC6, print as before). | `in-data-[names-missing]:not-print:block!`, or `className="print:hidden"` on the `data-names-missing` wrapper. | | |
+| REV2-10 | should | `G/TableList.tsx:37`; `G/RoomView.tsx:548` | New with the REV2-1 fix. `in-data-[names-missing]:block!` is `!important` and beats `print:hidden`: from 1024 to 1679 px, when one table shows only its sign, "Stampa" also prints the "I tavoli" card with the screen layout (AC6, print as before). | `in-data-[names-missing]:not-print:block!`, or `className="print:hidden"` on the `data-names-missing` wrapper. | Fixed by the coordinator with `not-print`; generated CSS checked (`@media not print`). | ✅ (QA: print check in the browser) |
 
 ## Checked, no finding
 - Positions and capacity: `use-room-move` and `domain/guests/{room,seats,seating}` are unchanged since 578ad79; the smaller table top is drawing only, the button and the drag box are the same. Opening the page writes nothing (the initial choice is local state).

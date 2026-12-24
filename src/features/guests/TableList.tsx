@@ -34,7 +34,7 @@ export function TableList({
         "bg-card shadow-card rounded-lg p-4 print:hidden",
         className,
         // shown also from 1024 px when the map could not write every name (`RoomView`)
-        "in-data-[names-missing]:block!",
+        "in-data-[names-missing]:not-print:block!",
       )}
     >
       <h2 id="table-list-title" className="mb-2 text-base">
