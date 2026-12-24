@@ -134,6 +134,17 @@ afterEach(() => {
 });
 
 describe("what the sheet shows", () => {
+  it("the thumbnails of the styles are this card, never the sample invitation", async () => {
+    await open();
+    const tiles = [...screen.getByRole("radiogroup", { name: "Stile" }).querySelectorAll("label")];
+    expect(tiles).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(tile.textContent).toContain("Save the date");
+      expect(tile.textContent).toContain("Jolanda");
+      expect(tile.textContent).not.toContain("vi invitiamo");
+    }
+  });
+
   it("the card with Save the date, the message ready, and who each version is for", async () => {
     await open();
     expect(screen.getByTestId("live").textContent).toBe("Save the date|Una data da segnare: ci sposiamo!|Fiesole");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -223,6 +223,20 @@ function Body({
     date,
     phrase: phrase.problem ? defaultSaveTheDateText(event, "phrase", town) : phrase.template,
   });
+  /** The thumbnails of the styles: this card, with the default phrase (they do not follow the typing). */
+  const tileCard = useCallback(
+    (tileStyle: StyleId, tilePalette: PaletteNumber) =>
+      saveTheDateContent({
+        event,
+        style: tileStyle,
+        palette: tilePalette,
+        couple,
+        date,
+        town,
+        phrase: defaultSaveTheDateText(event, "phrase", town),
+      }),
+    [event, couple, date, town],
+  );
   const contentKey = JSON.stringify(content);
   // the video runner wants the same object while the card is the same
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -414,6 +428,7 @@ function Body({
               style={style}
               palette={palette}
               remembered={remembered}
+              cardOf={tileCard}
               note="Vale solo per il save the date: gli inviti non cambiano."
               onChange={(next, nextPalette) => {
                 another();
