@@ -140,6 +140,10 @@ export function categoryAmount(items: readonly BudgetItem[], categoryId: string)
 ### Modifiche ai contratti (T1)
 `TablesPaneProps.onVista`; `PeoplePaneProps.emptyExtra` (la pagina avvolge `PeoplePane` in `InviteListContext`; `selection` è `null` finché T3 non la sposta nella colonna); `TableSeatsProps`: `tables: GuestTable[]`, `occupancy` anche `null`, più `onStale` e `witnesses`.
 
+### Modifiche ai contratti (T3)
+
+`PeoplePaneProps.person` diventa `personRsvp(guest)` (la colonna sceglie la persona dall'ordine della lista); in piu `searchOpen` e `onCloseSearch`. `ScreenSheet` perde `presence`: il foglio "Presenze" del telefono vive in `PeoplePane`. `GuestSheetRsvp.invite` porta `choices` (i pulsanti di "Il suo invito") al posto di `onOpen`.
+
 ## Alternative scartate
 | Opzione | Pro | Perché no |
 |---|---|---|
