@@ -190,8 +190,10 @@ async function underTheBar(page: Page, route: string, width: number): Promise<st
       if (el.closest("nav[data-app-nav]") || !el.closest("main")) return null;
       const box = el.getBoundingClientRect();
       const nav = document.querySelector("nav[data-app-nav]")!.getBoundingClientRect();
-      // an element taller than the screen cannot be wholly clear
-      if (box.height >= nav.top) return null;
+      // taller than the room between the top margin the page keeps for the focus and the bar: it
+      // cannot be wholly clear, the browser aligns its top to that margin (a tab panel in Tavoli)
+      const margin = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      if (box.height >= nav.top - margin && box.top >= 0) return null;
       return box.bottom > nav.top + 1 && box.width > 1
         ? `${el.tagName.toLowerCase()}#${el.id} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}" ${Math.round(box.top)}-${Math.round(box.bottom)}, bar at ${Math.round(nav.top)}`
         : null;

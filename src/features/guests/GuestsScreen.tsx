@@ -312,7 +312,9 @@ export function GuestsScreen({
     () => (hasTables ? new Map(liveTables.map((t) => [t.id, tableLabel(t.name)])) : null),
     [hasTables, liveTables],
   );
-  const [tab, setTab] = useState<"people" | "tables" | "invites">(openSaveTheDate && invites ? "invites" : "people");
+  const [tab, setTab] = useState<"people" | "tables" | "invites">(
+    openSaveTheDate && invites ? "invites" : "people",
+  );
   // asked by the address, once: closing the sheet takes it out, and coming back to the tab does not open it again
   const [askedSaveTheDate, setAskedSaveTheDate] = useState(openSaveTheDate);
   function closeSaveTheDate() {
@@ -953,11 +955,7 @@ export function GuestsScreen({
   }
 
   return (
-    // Room under the list for the (up to three rows tall) selection bar.
-    <div
-      className={`flex flex-col gap-4 ${selecting ? "pb-56" : "pb-4"}`}
-      data-testid="guests-screen"
-    >
+    <div className="flex flex-col gap-4 pb-4" data-testid="guests-screen">
       <PageHeader
         title="Invitati"
         help={
