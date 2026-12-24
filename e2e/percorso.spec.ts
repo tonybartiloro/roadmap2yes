@@ -347,6 +347,17 @@ test.describe("tasks (AC31)", () => {
     await first.getByTestId("task-title").click();
     await page.getByTestId("task-delete").click();
     await expect(row(page, title)).toHaveCount(0);
+    // the row leaves the page before the save has come back
+    await expect
+      .poll(async () => {
+        const { data } = await serviceClient()
+          .from("tasks")
+          .select("deleted_at")
+          .eq("wedding_id", w.weddingId)
+          .eq("title", title);
+        return data?.map((t) => t.deleted_at !== null);
+      })
+      .toEqual([true]);
     // a recalculation (sync) must not bring it back
     const sync = await serviceClient().rpc("sync_timeline", { p_wedding_id: w.weddingId });
     expect(sync.error).toBeNull();

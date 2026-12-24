@@ -333,11 +333,17 @@ test.describe("Home, 'Fatto' and 'Apri' (AC5, AC6)", () => {
       });
     await expect(title).toHaveText("Provare la torta");
     await expect(title).toBeFocused();
-    expect(await taskRow(first)).toEqual({ status: "done", version: before.version + 1 });
+    // the next title is shown before the save has come back
+    await expect
+      .poll(() => taskRow(first))
+      .toEqual({ status: "done", version: before.version + 1 });
 
     await page.locator("li[data-sonner-toast]").getByRole("button", { name: "Annulla" }).click();
     await expect(title).toHaveText("Chiamare il fioraio");
-    expect((await taskRow(first)).status).toBe("todo");
+    // one save for "Fatto", one for "Annulla": the second tap sent nothing
+    await expect
+      .poll(() => taskRow(first))
+      .toEqual({ status: "todo", version: before.version + 2 });
   });
 
   test("a change made meanwhile is said and reloaded, nothing is overwritten", async ({ page }) => {
