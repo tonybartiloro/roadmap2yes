@@ -26,6 +26,7 @@ import {
   ROOM,
   type Position,
 } from "@/domain/guests";
+import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { SPOT_TAKEN, STALE_CODES, type GuestView, type TableView } from "./data";
 import type { RoomItem } from "./MapTable";
 import { MoveBar } from "./MoveBar";
@@ -79,19 +80,7 @@ export function useVista(
   return [vista, set];
 }
 
-const WIDE = "(min-width: 768px)";
-/** Dragging and "Mostra nomi" are for 768 px and more; the phone first renders as a phone. */
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia(WIDE);
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
-}
+const DRAGGABLE = "(min-width: 768px)";
 
 const NAMES_KEY = "sala-mostra-nomi";
 const namesListeners = new Set<() => void>();
@@ -313,7 +302,7 @@ function ReadyRoom({
   const router = useRouter();
   const mapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(mapRef);
-  const wide = useWide();
+  const wide = useMediaQuery(DRAGGABLE); // dragging and "Mostra nomi"; a phone first
   const [showNames, setShowNames] = useShowNames();
   const [busy, setBusy] = useState(false);
   const pos = usePositionOverrides();

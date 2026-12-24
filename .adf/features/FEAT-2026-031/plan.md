@@ -137,6 +137,9 @@ export function moneyOutlook(budget: Cents | null, totals: Pick<BudgetTotals, "p
 export function categoryAmount(items: readonly BudgetItem[], categoryId: string): Cents; // D §5
 ```
 
+### Modifiche ai contratti (T1)
+`TablesPaneProps.onVista`; `PeoplePaneProps.emptyExtra` (la pagina avvolge `PeoplePane` in `InviteListContext`; `selection` è `null` finché T3 non la sposta nella colonna); `TableSeatsProps`: `tables: GuestTable[]`, `occupancy` anche `null`, più `onStale` e `witnesses`.
+
 ## Alternative scartate
 | Opzione | Pro | Perché no |
 |---|---|---|
