@@ -14,7 +14,7 @@ export const DATE_HREF = "/scelte/date";
  */
 export function Hero({ names, view }: { names: string | null; view?: HeroView }) {
   const linked = view?.state === "countdown";
-  const askDate = view?.state === "none" || view?.state === "expired";
+  const askDate = view?.state === "none" || view?.state === "period" || view?.state === "expired";
   return (
     <div className={styles.hero} data-testid="home-hero">
       <div aria-hidden className={styles.art} />

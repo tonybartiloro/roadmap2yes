@@ -289,8 +289,20 @@ describe("header (design §6)", () => {
       line: "Se fosse il 24 novembre 2026",
       tag: "Data provvisoria",
     });
-    const period = { from: TODAY, to: "2026-12-31" };
-    expect(heroView(reference(TODAY, { period }, "provisional")).headline).toBe("Sarebbe oggi");
+  });
+
+  it.each([
+    ["the day before", "2026-11-25", "2026-12-31", "countdown", "1"],
+    ["the first day", TODAY, "2026-12-31", "period", "Siete nel periodo che avevate in mente"],
+    ["the last day", "2026-11-01", TODAY, "period", "Siete nel periodo che avevate in mente"],
+    ["the day after", "2026-11-01", "2026-11-23", "expired", "Scegliete una nuova data"],
+  ])("a period, %s", (_edge, from, to, state, headline) => {
+    const view = heroView(reference(from, { period: { from, to } }, "provisional"));
+    expect(view).toMatchObject({ state, headline });
+    if (state === "period") {
+      expect(view.line).toBe("Scegliete il giorno, così le scadenze si calcolano su quello.");
+    }
+    if (state === "expired") expect(view.line).toBe("Il periodo che avevate in mente è passato.");
   });
 
   it("counts whole days across the clock change", () => {

@@ -221,6 +221,18 @@ describe("header states (design §6)", () => {
     expect(todo()).toBeTruthy();
   });
 
+  it("inside the period: it asks for the day, 'Da fare adesso' and the boxes stay", () => {
+    const period = { from: "2026-11-01", to: "2026-12-31" };
+    show({ reference: reference(period.from, "provisional", { period }) });
+    expect(screen.getByText("Siete nel periodo che avevate in mente")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Scegli la data" }).getAttribute("href")).toBe(
+      "/scelte/date",
+    );
+    expect(screen.getByText("anelli")).toBeTruthy();
+    expect(screen.getByText("riquadri")).toBeTruthy();
+    expect(todo()).toBeTruthy();
+  });
+
   it("after: days as spouses, who to thank, and only what is still to pay", () => {
     show({
       reference: reference("2026-11-12"),

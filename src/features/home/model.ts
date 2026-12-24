@@ -214,10 +214,17 @@ export function periodText(from: PlainDate, to: PlainDate): string {
 }
 
 /** The states of the header (design §6). */
-export type HeroState = "countdown" | "none" | "expired" | "today" | "after";
+export type HeroState = "countdown" | "none" | "period" | "expired" | "today" | "after";
 
-export function heroState(value: ReferenceData["value"]): HeroState {
+export function heroState(
+  value: ReferenceData["value"],
+  period?: ReferenceData["period"],
+): HeroState {
   if (value.kind === "none") return "none";
+  // Inside the period the couple had in mind (first and last day included): not past, not "today".
+  if (value.kind === "provisional" && period && value.days <= 0) {
+    return -value.days <= diffDays(period.from, period.to) ? "period" : "expired";
+  }
   // Only a chosen date is a wedding day: a provisional one of today is still "if it were".
   if (value.phase === "today") return value.kind === "definitive" ? "today" : "countdown";
   if (value.phase === "upcoming") return "countdown";
@@ -241,7 +248,7 @@ const days = (n: number) => (n === 1 ? "giorno" : "giorni");
 
 export function heroView(reference: ReferenceData): HeroView {
   const { value, locationName, setBy, period } = reference;
-  const state = heroState(value);
+  const state = heroState(value, period);
   if (value.kind === "none") {
     const headline = "Quando vi sposate?";
     const line = "Da qui partono tutte le scadenze.";
@@ -258,6 +265,11 @@ export function heroView(reference: ReferenceData): HeroView {
       tag: null,
       label: `Oggi sposi, ${weekdayDate(value.date)}`,
     };
+  }
+  if (state === "period") {
+    const headline = "Siete nel periodo che avevate in mente";
+    const line = "Scegliete il giorno, così le scadenze si calcolano su quello.";
+    return { state, headline, unit: null, line, tag: null, label: `${headline}. ${line}` };
   }
   if (state === "expired") {
     const headline = "Scegliete una nuova data";
