@@ -76,8 +76,9 @@ export function UpcomingCard({
               <li
                 key={payment.paymentId}
                 className={cn(
-                  // The soonest takes the height the card has to spare.
-                  first && "flex flex-col justify-between rounded-[18px] px-4 py-3 lg:flex-1",
+                  // The rows share the height the card has to spare, each with its words in the middle.
+                  first && "flex flex-col rounded-[18px] px-4 py-3",
+                  "justify-center lg:flex-1",
                   first && (payment.overdue ? "bg-wine-soft" : "bg-gold-soft"),
                   !first && "border-border flex-col border-b py-2 last:border-b-0",
                   !first && (open ? "flex" : index < 3 ? "hidden lg:flex" : "hidden"),
