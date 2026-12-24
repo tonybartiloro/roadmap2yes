@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const claims = vi.fn();
+vi.mock("@/lib/clock", () => ({ getNow: async () => new Date("2026-12-24T10:00:00Z") }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: claims } }) }));
 vi.mock("./prepare", () => ({ prepareTest: vi.fn(async () => ({ ok: false, why: "no_couple" })) }));
 import { prepareTestAction } from "./actions";
