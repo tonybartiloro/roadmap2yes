@@ -17,7 +17,6 @@ import {
   CheckSquare,
   History,
   Link2,
-  Plus,
   Send,
   TriangleAlert,
   UserPlus,
@@ -25,6 +24,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { plural } from "@/components/format";
+import { AddButton } from "@/components/AddButton";
 import { HelpLink } from "@/components/HelpLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,12 +82,7 @@ import {
 import { PanelContent } from "@/features/timeline/PanelContent";
 import type { InvitesData } from "@/features/invites/data";
 import dynamic from "next/dynamic";
-import {
-  inviteRows,
-  markText,
-  recipientKey,
-  type SentBook,
-} from "@/features/invites/couple/marks";
+import { inviteRows, markText, recipientKey, type SentBook } from "@/features/invites/couple/marks";
 import { inviteCounts } from "@/features/invites/couple/summary";
 import { EmailOffer, type EmailService } from "@/features/invites/couple/EmailOffer";
 import { hadLink, recipientEmails } from "@/features/invites/couple/email-plan";
@@ -796,7 +791,8 @@ export function GuestsScreen({
         (r) => r.kind === emailTarget.recipient.kind && r.id === emailTarget.recipient.id,
       )
     : undefined;
-  const emailSplitId = emailRecipient?.kind === "group" ? emailRecipient.id : emailRecipient?.groupId;
+  const emailSplitId =
+    emailRecipient?.kind === "group" ? emailRecipient.id : emailRecipient?.groupId;
   /** "Inviti mandati" at the bottom of "Manda l'invito", from the row and from the sheet of the link. */
   const archiveBlock = archive ? (
     <Suspense fallback={null}>
@@ -941,22 +937,27 @@ export function GuestsScreen({
   }
 
   return (
-    // Room under the list for the fixed FAB, or for the (up to three rows tall) selection bar.
+    // Room under the list for the (up to three rows tall) selection bar.
     <div
-      className={`flex flex-col gap-4 ${selecting ? "pb-44" : "pb-12"}`}
+      className={`flex flex-col gap-4 ${selecting ? "pb-44" : "pb-4"}`}
       data-testid="guests-screen"
     >
       <div className="flex items-center justify-between gap-2 print:hidden">
         <h1 className="text-2xl leading-8 font-semibold">Invitati</h1>
-        <HelpLink
-          route={
-            vista === "sala"
-              ? "/invitati?vista=sala"
-              : shownTab === "invites"
-                ? "/invitati?vista=inviti"
-                : "/invitati"
-          }
-        />
+        <div className="flex shrink-0 items-center gap-1">
+          <HelpLink
+            route={
+              vista === "sala"
+                ? "/invitati?vista=sala"
+                : shownTab === "invites"
+                  ? "/invitati?vista=inviti"
+                  : "/invitati"
+            }
+          />
+          {shownTab === "people" && !selecting ? (
+            <AddButton label="Aggiungi" onClick={() => setSheet({ kind: "add" })} />
+          ) : null}
+        </div>
       </div>
 
       <Tabs value={shownTab} onValueChange={changeTab}>
@@ -1247,17 +1248,7 @@ export function GuestsScreen({
             })
           }
         />
-      ) : (
-        <Button
-          type="button"
-          size="icon"
-          aria-label="Aggiungi"
-          onClick={() => setSheet({ kind: "add" })}
-          className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-        >
-          <Plus aria-hidden className="size-6!" />
-        </Button>
-      )}
+      ) : null}
 
       {sheet?.kind === "add" ? (
         <Sheet open onOpenChange={closeSheet}>

@@ -7,11 +7,12 @@ import { ChevronRight, Clock, History, Pencil, Plus, Wallet } from "lucide-react
 import { BudgetBar } from "@/components/BudgetBar";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
+import { AddButton } from "@/components/AddButton";
 import { HelpLink } from "@/components/HelpLink";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
 import type { PlainDate } from "@/lib/dates/plain-date";
-import { formatEuro } from "@/lib/money";
+import { formatEuroNb } from "@/lib/money";
 import type { CostsSummary } from "@/features/other-costs/types";
 import { CategorySheet } from "./CategorySheet";
 import { CostsLink } from "./CostsLink";
@@ -57,7 +58,14 @@ export function BudgetOverview({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl leading-8 font-semibold">Budget</h1>
-          <HelpLink route="/budget" />
+          <div className="flex shrink-0 items-center gap-1">
+            <HelpLink route="/budget" />
+            <AddButton
+              label="Aggiungi una categoria"
+              testId="category-add"
+              onClick={() => setSheet("category")}
+            />
+          </div>
         </div>
         <p className="text-muted-foreground">
           Quanto spendere, dove e quando pagare: tutto in un posto, con lo storico delle modifiche.
@@ -77,7 +85,7 @@ export function BudgetOverview({
                 Budget totale
               </h2>
               <p className="text-3xl font-semibold tabular-nums" data-testid="budget-total">
-                {formatEuro(totals.total ?? 0)}
+                {formatEuroNb(totals.total ?? 0)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -93,13 +101,13 @@ export function BudgetOverview({
           </div>
           <AmountList
             rows={[
-              { label: "Assegnato", value: formatEuro(totals.assigned), testId: "sum-assigned" },
-              { label: "Previsto", value: formatEuro(totals.planned), testId: "sum-planned" },
-              { label: "Concordato", value: formatEuro(totals.agreed), testId: "sum-agreed" },
-              { label: "Pagato", value: formatEuro(totals.paid), testId: "sum-paid" },
+              { label: "Assegnato", value: formatEuroNb(totals.assigned), testId: "sum-assigned" },
+              { label: "Previsto", value: formatEuroNb(totals.planned), testId: "sum-planned" },
+              { label: "Concordato", value: formatEuroNb(totals.agreed), testId: "sum-agreed" },
+              { label: "Pagato", value: formatEuroNb(totals.paid), testId: "sum-paid" },
               {
                 label: "Ancora da pagare",
-                value: formatEuro(totals.remaining),
+                value: formatEuroNb(totals.remaining),
                 testId: "sum-remaining",
               },
             ]}
@@ -155,8 +163,8 @@ export function BudgetOverview({
                     </span>
                     <span className="tabular-nums" data-testid="category-key-number">
                       {category.assigned === null
-                        ? `Non assegnato · concordato ${formatEuro(category.agreed)}`
-                        : `Concordato ${formatEuro(category.agreed)} su ${formatEuro(category.assigned)}`}
+                        ? `Non assegnato · concordato ${formatEuroNb(category.agreed)}`
+                        : `Concordato ${formatEuroNb(category.agreed)} su ${formatEuroNb(category.assigned)}`}
                     </span>
                     <CategoryBar
                       label={category.name}
@@ -204,7 +212,7 @@ export function BudgetOverview({
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-semibold tabular-nums">
-                      {formatEuro(payment.amountCents)}
+                      {formatEuroNb(payment.amountCents)}
                     </span>
                     {row ? (
                       <Button
@@ -227,17 +235,6 @@ export function BudgetOverview({
           </p>
         ) : null}
       </section>
-
-      <Button
-        type="button"
-        size="icon"
-        aria-label="Aggiungi una categoria"
-        data-testid="category-add"
-        onClick={() => setSheet("category")}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-      >
-        <Plus aria-hidden className="size-6!" />
-      </Button>
 
       {sheet === "total" ? (
         <TotalSheet open onOpenChange={close} currentTotal={totals.total} agreed={totals.agreed} />

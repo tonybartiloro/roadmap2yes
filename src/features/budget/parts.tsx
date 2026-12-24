@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { barModel, type BudgetWarning } from "@/domain/budget";
-import { formatEuro, type Cents } from "@/lib/money";
+import { formatEuroNb, type Cents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 /** Warm, non-blocking notices: icon + text, amber border, never a red fill (AC37, PO-7). */
@@ -47,7 +47,7 @@ export function UnassignedLine({
       className="border-border bg-card sticky top-2 z-10 flex items-baseline justify-between gap-3 rounded-md border px-4 py-2 shadow-sm"
     >
       <span className="text-muted-foreground">Non assegnato</span>
-      <span className="font-semibold tabular-nums">{formatEuro(unassigned ?? 0)}</span>
+      <span className="font-semibold tabular-nums">{formatEuroNb(unassigned ?? 0)}</span>
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function CategoryBar({
       />
       <p className="text-muted-foreground text-sm tabular-nums" data-testid="bar-text">
         {bar.text}
-        {assigned !== null && paid > 0 ? ` (${formatEuro(paid)} pagati)` : ""}
+        {assigned !== null && paid > 0 ? ` (${formatEuroNb(paid)} pagati)` : ""}
       </p>
     </div>
   );

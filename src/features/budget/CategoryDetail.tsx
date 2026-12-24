@@ -14,7 +14,7 @@ import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
-import { formatEuro } from "@/lib/money";
+import { formatEuroNb } from "@/lib/money";
 import {
   moveAndDeleteCategoryAction,
   removeCategoryAction,
@@ -254,15 +254,15 @@ export function CategoryDetail({
           rows={[
             {
               label: "Assegnato",
-              value: totals.assigned === null ? "Non assegnato" : formatEuro(totals.assigned),
+              value: totals.assigned === null ? "Non assegnato" : formatEuroNb(totals.assigned),
               testId: "cat-assigned",
             },
-            { label: "Previsto", value: formatEuro(totals.planned), testId: "cat-planned" },
-            { label: "Concordato", value: formatEuro(totals.agreed), testId: "cat-agreed" },
-            { label: "Pagato", value: formatEuro(totals.paid), testId: "cat-paid" },
+            { label: "Previsto", value: formatEuroNb(totals.planned), testId: "cat-planned" },
+            { label: "Concordato", value: formatEuroNb(totals.agreed), testId: "cat-agreed" },
+            { label: "Pagato", value: formatEuroNb(totals.paid), testId: "cat-paid" },
             {
               label: "Ancora da pagare",
-              value: formatEuro(totals.remaining),
+              value: formatEuroNb(totals.remaining),
               testId: "cat-remaining",
             },
           ]}
@@ -315,15 +315,15 @@ export function CategoryDetail({
                       <p className="text-muted-foreground text-sm">{STATUS_LABELS[item.status]}</p>
                     </div>
                     <div className="flex flex-col items-end tabular-nums">
-                      <span>Previsto {formatEuro(item.plannedCents)}</span>
+                      <span>Previsto {formatEuroNb(item.plannedCents)}</span>
                       {item.status === "agreed" ? (
                         <span className="font-semibold">
-                          Concordato {formatEuro(item.agreedCents ?? 0)}
+                          Concordato {formatEuroNb(item.agreedCents ?? 0)}
                         </span>
                       ) : null}
                       {item.status === "agreed" ? (
                         <span className="text-muted-foreground text-sm">
-                          Pagato {formatEuro(paid)}
+                          Pagato {formatEuroNb(paid)}
                         </span>
                       ) : null}
                     </div>
@@ -341,7 +341,7 @@ export function CategoryDetail({
                         >
                           <div className="flex flex-col">
                             <span className="tabular-nums">
-                              {KIND_LABELS[payment.kind]} · {formatEuro(payment.amountCents)}
+                              {KIND_LABELS[payment.kind]} · {formatEuroNb(payment.amountCents)}
                             </span>
                             <span className="text-muted-foreground text-sm">
                               {payment.paid ? (
@@ -371,7 +371,7 @@ export function CategoryDetail({
                               type="button"
                               variant="ghost"
                               onClick={() => setSheet({ kind: "payment", item, payment })}
-                              aria-label={`Modifica il pagamento di ${formatEuro(payment.amountCents)}`}
+                              aria-label={`Modifica il pagamento di ${formatEuroNb(payment.amountCents)}`}
                             >
                               <Pencil aria-hidden className="size-4" />
                               Modifica
@@ -382,10 +382,10 @@ export function CategoryDetail({
                               onClick={() =>
                                 void payments.remove(
                                   payment,
-                                  `Il pagamento di ${formatEuro(payment.amountCents)}`,
+                                  `Il pagamento di ${formatEuroNb(payment.amountCents)}`,
                                 )
                               }
-                              aria-label={`Elimina il pagamento di ${formatEuro(payment.amountCents)}`}
+                              aria-label={`Elimina il pagamento di ${formatEuroNb(payment.amountCents)}`}
                             >
                               <Trash2 aria-hidden className="size-4" />
                               Elimina
@@ -433,17 +433,6 @@ export function CategoryDetail({
           </ul>
         )}
       </section>
-
-      <Button
-        type="button"
-        size="icon"
-        aria-label="Aggiungi una voce"
-        data-testid="item-add-fab"
-        onClick={() => setSheet({ kind: "item", item: null })}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-      >
-        <Plus aria-hidden className="size-6!" />
-      </Button>
 
       {sheet?.kind === "category" ? (
         <CategorySheet

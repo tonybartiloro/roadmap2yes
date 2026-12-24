@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Popover } from "radix-ui";
 import { Info } from "lucide-react";
 import { formatShortDate } from "@/components/format";
+import { AddButton } from "@/components/AddButton";
 import { HelpLink } from "@/components/HelpLink";
 import { ReferenceBadge } from "@/components/ReferenceBadge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ export function PercorsoHeader({
   partnerName,
   previewId,
   matchCount,
+  onAdd,
 }: {
   view: PercorsoView;
   filters: Filters;
@@ -88,6 +90,8 @@ export function PercorsoHeader({
   partnerName: string;
   previewId: string | null;
   matchCount: number;
+  /** Null while a date is only being tried out: nothing can be added then. */
+  onAdd: (() => void) | null;
 }) {
   const { reference } = view;
   const line = referenceLine(view);
@@ -97,7 +101,12 @@ export function PercorsoHeader({
         <h1 id="percorso-title" tabIndex={-1} className="min-w-0 text-[28px] leading-[34px]">
           Percorso
         </h1>
-        <HelpLink route="/percorso" />
+        <div className="flex shrink-0 items-center gap-1">
+          <HelpLink route="/percorso" />
+          {onAdd ? (
+            <AddButton label="Aggiungi un compito" testId="task-add" onClick={onAdd} />
+          ) : null}
+        </div>
       </div>
 
       {reference ? (

@@ -2,7 +2,6 @@
 
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ConflictDialog } from "@/components/ConflictDialog";
 import { EmailOffBanner } from "@/components/EmailOffBanner";
@@ -426,6 +425,7 @@ export function PercorsoScreen({
         partnerName={partnerName}
         previewId={previewId}
         matchCount={view.shownCount}
+        onAdd={previewing ? null : () => openSheet({ kind: "new" })}
       />
 
       {view.previewClosed ? <PreviewClosedNotice reason={view.previewClosed} /> : null}
@@ -558,19 +558,6 @@ export function PercorsoScreen({
       <p role="status" aria-live="polite" className="sr-only" data-testid="live-region">
         {announcement}
       </p>
-
-      {previewing ? null : (
-        <Button
-          type="button"
-          size="icon"
-          aria-label="Aggiungi un compito"
-          data-testid="task-add"
-          onClick={() => openSheet({ kind: "new" })}
-          className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:right-8 md:bottom-8"
-        >
-          <Plus aria-hidden className="size-6!" />
-        </Button>
-      )}
 
       <TaskSheet
         target={sheetTarget}

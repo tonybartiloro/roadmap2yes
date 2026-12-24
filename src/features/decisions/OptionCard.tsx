@@ -57,10 +57,11 @@ export function SafeLink({ href }: { href: string | null }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary inline-flex items-center gap-1 underline underline-offset-4"
+      className="text-primary inline-flex max-w-full items-center gap-1 underline underline-offset-4"
     >
-      {host}
-      <ExternalLink aria-hidden className="size-4" />
+      {/* a long address has no space to break at: it breaks anywhere instead of widening the page */}
+      <span className="min-w-0 wrap-anywhere">{host}</span>
+      <ExternalLink aria-hidden className="size-4 shrink-0" />
       <span className="sr-only">(si apre in una nuova scheda)</span>
     </a>
   );

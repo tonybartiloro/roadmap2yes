@@ -85,7 +85,7 @@ describe("BudgetBar", () => {
     const html = renderToStaticMarkup(
       <BudgetBar label="Catering" value={500000} total={1000000} />,
     );
-    expect(html).toContain("Concordato € 5.000 di € 10.000");
+    expect(html).toContain("Concordato €\u00a05.000 di €\u00a010.000");
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="50"');
   });
@@ -94,7 +94,7 @@ describe("BudgetBar", () => {
     const html = renderToStaticMarkup(
       <BudgetBar label="Catering" value={1120000} total={1000000} />,
     );
-    expect(html).toContain("Sei oltre di € 1.200.");
+    expect(html).toContain("Sei oltre di €\u00a01.200.");
     expect(html).toContain('aria-valuenow="100"');
     expect(html).not.toContain("-€");
   });

@@ -153,12 +153,12 @@ describe("BudgetOverview (AC33, AC37)", () => {
         today={TODAY}
       />,
     );
-    expect(screen.getByTestId("budget-total").textContent).toBe("€ 25.000");
-    expect(screen.getByTestId("sum-assigned").textContent).toBe("€ 4.000");
-    expect(screen.getByTestId("sum-planned").textContent).toBe("€ 5.000");
-    expect(screen.getByTestId("sum-agreed").textContent).toBe("€ 5.200");
-    expect(screen.getByTestId("sum-paid").textContent).toBe("€ 1.000");
-    expect(screen.getByTestId("sum-remaining").textContent).toBe("€ 4.200");
+    expect(screen.getByTestId("budget-total").textContent).toBe("€\u00a025.000");
+    expect(screen.getByTestId("sum-assigned").textContent).toBe("€\u00a04.000");
+    expect(screen.getByTestId("sum-planned").textContent).toBe("€\u00a05.000");
+    expect(screen.getByTestId("sum-agreed").textContent).toBe("€\u00a05.200");
+    expect(screen.getByTestId("sum-paid").textContent).toBe("€\u00a01.000");
+    expect(screen.getByTestId("sum-remaining").textContent).toBe("€\u00a04.200");
     expect(within(screen.getByTestId("budget-unassigned")).getByText("€ 21.000")).toBeTruthy();
   });
 
@@ -658,10 +658,10 @@ describe("CategoryDetail (AC34, AC35)", () => {
         }),
       ),
     );
-    expect(screen.getByTestId("cat-assigned").textContent).toBe("€ 4.000");
-    expect(screen.getByTestId("cat-agreed").textContent).toBe("€ 5.200");
-    expect(screen.getByTestId("cat-paid").textContent).toBe("€ 1.000");
-    expect(screen.getByTestId("cat-remaining").textContent).toBe("€ 4.200");
+    expect(screen.getByTestId("cat-assigned").textContent).toBe("€\u00a04.000");
+    expect(screen.getByTestId("cat-agreed").textContent).toBe("€\u00a05.200");
+    expect(screen.getByTestId("cat-paid").textContent).toBe("€\u00a01.000");
+    expect(screen.getByTestId("cat-remaining").textContent).toBe("€\u00a04.200");
     expect(screen.getByText("Menu per 80 persone")).toBeTruthy();
     expect(screen.getByText(/Pagato il 1 nov 2026/)).toBeTruthy();
     expect(screen.getByText(/Da pagare entro il 1 dic 2026/)).toBeTruthy();

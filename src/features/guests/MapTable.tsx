@@ -54,6 +54,18 @@ export function bodyFit(fp: Footprint, cellPx: number, spouses: boolean, countCh
   };
 }
 
+/**
+ * What tells a small table from the others when its name does not fit: its number, or the first two letters of its own
+ * name ("Tavolo degli amici" → "am"). It is part of the name, so a voice command by what one sees still works.
+ */
+export function shortMark(label: string): string {
+  const own = label
+    .replace(/^tavolo\s+/i, "")
+    .replace(/^(?:(?:degli|delle|della|dello|dei|del|di|gli|le|la|il|lo|i)\s+|(?:dell|l)['’]\s*)/i, "")
+    .trim();
+  return /(\d{1,3})$/.exec(own)?.[1] ?? [...own].slice(0, 2).join("");
+}
+
 /** The count as drawn: "7/8" on small tables, "7 / 8 posti" where it fits, "7" with no capacity. */
 export function countText(item: RoomItem, roomy: boolean): string {
   if (item.capacity === null) return String(item.seated);
@@ -158,6 +170,14 @@ export function MapTable({
   const touches = item.touching.length > 0;
   const shape = item.table.shape ?? "round";
   const fit = bodyFit(item.fp, cellPx, item.spouses, countText(item, roomy).length);
+  // On a phone the round tables have no room for a name: a short mark, or they are all the same dot (FEAT-2026-027)
+  const mark = shortMark(item.label);
+  const lines = Math.floor(((item.fp.h - 2 * RING_CELLS) * cellPx) / LINE_PX);
+  // the glyphs are lower than their line, and the ring of a table for two is nearly empty: a little less room will do
+  const inner = (side: number) => (side - 2 * RING_CELLS) * cellPx;
+  const showMark =
+    !fit.label && inner(item.fp.h) >= 7.5 && inner(item.fp.w) + 4 >= (item.spouses ? 10 : mark.length * CHAR_PX);
+  const showCount = fit.count && (!showMark || lines >= 2); // one line only: which table it is comes first
   const status = refused
     ? SPOT_TAKEN
     : clash
@@ -182,7 +202,7 @@ export function MapTable({
       <button
         type="button"
         data-table-id={item.table.id}
-        aria-label={accessibleName(item, roomy, fit)}
+        aria-label={accessibleName(item, roomy, { ...fit, count: showCount })}
         tabIndex={tabIndex}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
@@ -205,7 +225,7 @@ export function MapTable({
             (clash || touches) && "border-dashed",
           )}
         />
-        {fit.count ? (
+        {showCount ? (
           <span
             style={{
               left: `${fit.insetX}%`,
@@ -218,10 +238,13 @@ export function MapTable({
             {fit.label ? (
               <span className="max-w-full truncate font-medium">{item.label} </span>
             ) : null}
-            <span className="tabular max-w-full truncate">
-              {countText(item, roomy)}
-              {fit.sposi ? " " : null}
-            </span>
+            {showMark ? <span className="h-[13px] shrink-0" /> : null /* the mark's line, drawn below */}
+            {showCount ? (
+              <span className="tabular max-w-full truncate">
+                {countText(item, roomy)}
+                {fit.sposi ? " " : null}
+              </span>
+            ) : null}
             {fit.sposi ? (
               <span className="flex items-center gap-0.5 font-medium">
                 <Heart aria-hidden className="size-2.5" />
@@ -231,6 +254,16 @@ export function MapTable({
           </span>
         ) : null}
       </button>
+      {showMark ? (
+        <span
+          aria-hidden
+          data-table-mark
+          className="text-card-foreground pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[11px] leading-[13px] font-bold"
+        >
+          {item.spouses ? <Heart className="size-2.5" /> : mark}
+          {showCount ? <span className="h-[13px] shrink-0" /> : null}
+        </span>
+      ) : null}
       <SeatMarks
         shape={shape}
         fp={item.fp}
