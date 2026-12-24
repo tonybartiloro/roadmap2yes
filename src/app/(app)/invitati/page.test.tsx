@@ -4,7 +4,8 @@ import type { InvitesProps } from "@/features/guests/GuestsScreen";
 import GuestsRoute from "./page";
 
 /** The page with the archive of the invitations sent: there, not there yet, or not readable (FEAT-2026-026, T21). */
-const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn(), service: vi.fn(), column: vi.fn() }));
+const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn(), service: vi.fn(), column: vi.fn(), card: vi.fn() }));
+vi.mock("@/features/invites/save-the-date/data", () => ({ loadSaveTheDate: reads.card }));
 vi.mock("@/lib/email", () => ({ loadEmailState: reads.service }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/guests/GuestsScreen", () => ({ GuestsScreen: () => null }));
@@ -53,6 +54,7 @@ beforeEach(() => {
   reads.latest.mockReset().mockResolvedValue({ ok: true, ...LATEST });
   reads.service.mockResolvedValue({ state: "on" });
   reads.column.mockResolvedValue({ data: [], error: null });
+  reads.card.mockReset().mockResolvedValue(null);
 });
 afterEach(() => log.mockClear());
 
@@ -96,6 +98,25 @@ describe("/invitati and the invitations sent", () => {
     expect(invites).not.toHaveProperty("sent");
     expect(invites?.archive).toBe(false); // the sheets send as in release 2 (REV3-5)
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("save the date: its data; none on a database without it; a failed read keeps the entry point", async () => {
+    expect(await open()).not.toHaveProperty("saveTheDate");
+    reads.card.mockResolvedValue({ cards: [] });
+    expect((await open())?.saveTheDate).toEqual({ cards: [] });
+    reads.card.mockRejectedValue(new Error("Anna"));
+    expect((await open())?.saveTheDate).toBe("error");
+    expect(log.mock.calls).toEqual([["invitati: save the date load failed"]]);
+  });
+
+  it("?scheda=save-the-date asks for the sheet, anything else does not", async () => {
+    const asked = async (scheda?: string) => {
+      const page = (await GuestsRoute({ searchParams: Promise.resolve(scheda ? { scheda } : {}) })) as ReactElement<{
+        openSaveTheDate: boolean;
+      }>;
+      return page.props.openSaveTheDate;
+    };
+    expect([await asked("save-the-date"), await asked("altro"), await asked()]).toEqual([true, false, false]);
   });
 
   it("the read fails, even by throwing: the same, with a fixed code in the log", async () => {

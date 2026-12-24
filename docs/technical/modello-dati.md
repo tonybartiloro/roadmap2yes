@@ -27,6 +27,7 @@ Il modello è costruito da migrazioni additive in `supabase/migrations/`, in ord
 | `20261223200000_invite_settings.sql` | Scelte e testi dell'invito, segno "mandato" sul link, chiave `invitation` di `rsvp_page` (FEAT-2026-026, uscita 2) |
 | `20261224100000_invites_sent.sql` | Copia degli inviti mandati in chat: `sent_invites`, `sent_invite_people` e le loro funzioni (FEAT-2026-026, uscita 3, ADR-0013) |
 | `20261225100000_invite_emails.sql` | Email agli invitati: cinque colonne su `sent_invites`, `private.invite_email_slots`, prenotazione, esito e conto (FEAT-2026-026, uscita 4, ADR-0013) |
+| `20261226100000_save_the_date.sql` | Save the date: tabella `sent_save_the_dates` (una riga per invio), `private.save_the_date_card` e due funzioni pubbliche; additiva (FEAT-2026-028) |
 
 `database.types.ts` si rigenera con `npm run db:types` e non si modifica a mano: la CI confronta il file generato con quello committato.
 
@@ -622,6 +623,26 @@ Migrazione additiva `20261225100000_invite_emails.sql`. Regole di accesso in [Si
 
 Riscritte con lo stesso contratto: `invite_unmark_sent` rifiuta un'email (`email_not_undoable`); `invite_sent_list` aggiunge `emails`; `invite_sent_latest` aggiunge `emails`, `email_latest` (l'ultima a ogni persona, qualunque esito) ed `email_received` (l'ultima non fallita). Le chiavi nuove ci sono solo se c'è un'email: il codice dell'uscita 3 continua a leggere l'archivio della chat.
 
+## Save the date (M5, FEAT-2026-028)
+
+Migrazione additiva `20261226100000_save_the_date.sql`. Nessuna tabella, colonna, funzione o riga esistente cambia; la tabella non ha legami con `guests`, `rsvp_links` né `sent_invites`. Accessi, cancellazione e residui sono in [Sicurezza](sicurezza.md#save-the-date-feat-2026-028).
+
+- **`sent_save_the_dates`**: una riga per invio, solo dati, mai un file. Colonne: `id` (uuid, nato sul telefono, chiave primaria), `wedding_id`, `channel` (`video | message`), `event` (`wedding | party`), `style`, `palette` (1-4), `couple text[]` (uno o due nomi, massimo 160 caratteri in tutto), `date` (non nulla), `town` (nullo oppure 1-80 caratteri), `phrase` (1-90), `message` (1-500), `sent_at` (predefinito `now()`), `sent_by`. Il check di `style` segue `event`: stili del matrimonio con `wedding`, del party con `party`.
+- I testi sono salvati **come sono partiti**, con i segnaposto (`{sposi}`, `{data}`, `{luogo}`), e non con i valori.
+- Nessun `update`: una riga non cambia mai. Un annullamento cancella una riga.
+
+| Funzione | Cosa fa |
+|---|---|
+| `private.save_the_date_card(p_card jsonb)` | Controlla e pulisce la cartolina: canale, versione, stile, colori, sposi, data, comune e i due testi, con `private.invite_text_clean`. Rifiuta `{nomi}`, `{vi}`, `{ora}` e un link `/rsvp/…`. Errore `invalid_card`, con nel `detail` la chiave sbagliata |
+| `save_the_date_mark_sent(p_id uuid, p_card jsonb) → { id, sent_at }` | Scrive un invio. `guests/write`, matrimonio del chiamante. `on conflict (id) do nothing`: riprovare con lo stesso `id` non scrive due volte. Lock consultivo per matrimonio e tetto di 500 righe (`too_many_sent`) |
+| `save_the_date_unmark_sent(p_id uuid) → { removed }` | Cancella quella riga, solo del proprio matrimonio. `removed = false` se non c'è |
+
+- **Errori.** `forbidden` (`42501`, senza permesso o senza matrimonio), `invalid_card` (`P0001`, `detail` = la chiave), `too_many_sent` (`P0001`).
+- **"Stessa cartolina" (AC9) è una regola di lettura.** L'app raggruppa le righe uguali su canale, versione, stile, colori, sposi, data, comune, frase e messaggio, e mostra il periodo ("dal 3 al 5 marzo"). Nel database non c'è nulla da aggiornare.
+- **"Annulla" toglie l'ultima riga del gruppo**, cioè la più recente, e basta. Il messaggio già partito non si ritira (BR6).
+- **Confronto con i dati di oggi (AC10)** è solo nell'app: per ogni versione conta l'ultimo invio, di qualunque canale, e lo confronta con data e comune. Non c'è un trigger.
+- Nessun trigger di audit e nessuna riga in Novità: lo dicono i commenti della migrazione.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -649,6 +670,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `invite_settings`, `invite_texts` | Nessuna (sola lettura con `guests/read`) | `invite_settings_save`, `invite_text_save` (`guests/write`, versione vista) |
 | `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
 | `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent`, `invite_email_claim`, `invite_email_settle` (`guests/write`); trigger `guests_sent_delete` |
+| `sent_save_the_dates` | Nessuna (sola lettura con `guests/read`) | `save_the_date_mark_sent`, `save_the_date_unmark_sent` (`guests/write`) |
 | `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
@@ -695,3 +717,4 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: migrazione `20261225100000_invite_emails` (email in `sent_invites`, `private.invite_email_slots`, `invite_email_claim`, `_settle`, `_usage`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: migrazione `20261224100000_invites_sent` (`sent_invites`, `sent_invite_people`, cinque funzioni pubbliche, trigger `guests_sent_delete`); additiva; ADR-0013 |
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |
+| 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |

@@ -4,7 +4,7 @@ import { useId, useMemo, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { InviteCard } from "../public/InviteCard";
-import { PALETTE_NUMBERS, STYLES, sampleContent, STYLES_BY_EVENT, isPaletteNumber, type InviteEvent, type PaletteNumber, type StyleId } from "@/domain/invites";
+import { PALETTE_NUMBERS, STYLES, sampleContent, STYLES_BY_EVENT, isPaletteNumber, type InviteContent, type InviteEvent, type PaletteNumber, type StyleId } from "@/domain/invites";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,10 +29,10 @@ export function Choice({ value, checked, disabled, children }: { value: string; 
 }
 
 /** Matrimonio | Party. */
-export function EventSwitch({ event, onChange, disabled }: { event: InviteEvent; onChange: (event: InviteEvent) => void; disabled?: boolean }) {
+export function EventSwitch({ event, onChange, disabled, label = "Invito per" }: { event: InviteEvent; onChange: (event: InviteEvent) => void; disabled?: boolean; label?: string }) {
   return (
     <RadioGroup
-      aria-label="Invito per"
+      aria-label={label}
       value={event}
       onValueChange={(next) => (next === "wedding" || next === "party") && onChange(next)}
       className="grid-cols-2"
@@ -48,10 +48,16 @@ export function EventSwitch({ event, onChange, disabled }: { event: InviteEvent;
   );
 }
 
+/** What a tile shows instead of the sample invitation; null = the sample. Memoize it. */
+type CardOf = (style: StyleId, palette: PaletteNumber) => InviteContent | null;
+
 /** A style as a card: the still card of that style in its colours, scaled down, and the name below. */
-function StyleTile({ id, event, palette, checked, disabled }: { id: StyleId; event: InviteEvent; palette: PaletteNumber; checked: boolean; disabled?: boolean }) {
+function StyleTile({ id, event, palette, checked, disabled, cardOf }: { id: StyleId; event: InviteEvent; palette: PaletteNumber; checked: boolean; disabled?: boolean; cardOf?: CardOf }) {
   const htmlId = useId();
-  const content = useMemo(() => sampleContent(event, { style: id, palette }), [event, id, palette]);
+  const content = useMemo(
+    () => cardOf?.(id, palette) ?? sampleContent(event, { style: id, palette }),
+    [cardOf, event, id, palette],
+  );
   return (
     <label
       htmlFor={htmlId}
@@ -90,6 +96,8 @@ export function StylePicker({
   remembered,
   onChange,
   disabled,
+  note = "Stile e colori valgono per tutti gli inviti di questo evento.",
+  cardOf,
 }: {
   event: InviteEvent;
   style: StyleId;
@@ -97,6 +105,9 @@ export function StylePicker({
   remembered: Readonly<Partial<Record<StyleId, PaletteNumber>>>;
   onChange: (style: StyleId, palette: PaletteNumber) => void;
   disabled?: boolean;
+  /** The line under the colours: what the choice is for. */
+  note?: string;
+  cardOf?: CardOf;
 }) {
   const current = STYLES[style];
   const off = disabled ? { disabled } : {};
@@ -125,6 +136,7 @@ export function StylePicker({
               event={event}
               palette={id === style ? palette : (remembered[id] ?? 1)}
               checked={id === style}
+              {...(cardOf ? { cardOf } : {})}
               {...off}
             />
           ))}
@@ -158,7 +170,7 @@ export function StylePicker({
           })}
         </RadioGroup>
       </div>
-      <p className="text-muted-foreground text-sm">Stile e colori valgono per tutti gli inviti di questo evento.</p>
+      <p className="text-muted-foreground text-sm">{note}</p>
     </div>
   );
 }

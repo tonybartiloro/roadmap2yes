@@ -28,11 +28,12 @@ export function PhraseField({
   warning,
   hint,
   readOnly,
-  dirty,
-  saving,
+  dirty = false,
+  saving = false,
   saveLabel,
   onSave,
   onReset,
+  placeholders = PLACEHOLDER_BUTTONS,
 }: {
   field: TextField;
   label: string;
@@ -46,11 +47,14 @@ export function PhraseField({
   /** A short line under the counter. */
   hint?: string;
   readOnly: boolean;
-  dirty: boolean;
-  saving: boolean;
-  saveLabel: string;
-  onSave: () => void;
+  dirty?: boolean;
+  saving?: boolean;
+  saveLabel?: string;
+  /** Absent = nothing is saved from here: no "Salva" button. */
+  onSave?: () => void;
   onReset: () => void;
+  /** The pieces of data this text takes. */
+  placeholders?: typeof PLACEHOLDER_BUTTONS;
 }) {
   const id = useId();
   const control = useRef<Control | null>(null);
@@ -101,7 +105,7 @@ export function PhraseField({
       className="flex min-w-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!readOnly && dirty && !saving && !problem) onSave();
+        if (!readOnly && dirty && !saving && !problem) onSave?.();
       }}
     >
       <Label htmlFor={id}>{label}</Label>
@@ -124,7 +128,7 @@ export function PhraseField({
       {readOnly ? null : (
         <>
           <div role="group" aria-label="Puoi inserire" className="flex flex-wrap items-center gap-1.5">
-            {PLACEHOLDER_BUTTONS.map(({ label: name, token }) => (
+            {placeholders.map(({ label: name, token }) => (
               <Button
                 key={token}
                 type="button"
@@ -138,9 +142,11 @@ export function PhraseField({
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="min-h-11" disabled={!dirty || saving || Boolean(problem)}>
-              {saveLabel}
-            </Button>
+            {onSave ? (
+              <Button type="submit" className="min-h-11" disabled={!dirty || saving || Boolean(problem)}>
+                {saveLabel}
+              </Button>
+            ) : null}
             <Button type="button" variant="ghost" className="min-h-11" disabled={saving} onClick={onReset}>
               {COPY.reset}
             </Button>

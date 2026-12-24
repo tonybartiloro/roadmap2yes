@@ -5,6 +5,7 @@ import { displayName } from "@/lib/display-name";
 import { canReadGuests, GuestsLoadError, loadGuests, type Db } from "@/features/guests/data";
 import { GuestsScreen, type InvitesProps, type RsvpProps } from "@/features/guests/GuestsScreen";
 import { loadInvites, withCopies } from "@/features/invites/data";
+import { loadSaveTheDate } from "@/features/invites/save-the-date/data";
 import type { EmailService } from "@/features/invites/couple/EmailOffer";
 import { loadLatestSent } from "@/features/invites/sent-data";
 import { loadRsvp, RsvpLoadError } from "@/features/rsvp/data";
@@ -51,9 +52,12 @@ async function partnerNames(
 export default async function GuestsRoute({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string | string[] }>;
+  searchParams: Promise<{ vista?: string | string[]; scheda?: string | string[] }>;
 }) {
-  const initialVista = (await searchParams).vista === "sala" ? "sala" : "lista";
+  const query = await searchParams;
+  const initialVista = query.vista === "sala" ? "sala" : "lista";
+  // the link of the step "Mandare il save the date"
+  const openSaveTheDate = query.scheda === "save-the-date";
   const { db } = await pageContext();
   if (!(await canReadGuests(db))) {
     return (
@@ -93,6 +97,7 @@ export default async function GuestsRoute({
       snapshot={snapshot}
       canWrite={canWrite}
       initialVista={initialVista}
+      openSaveTheDate={openSaveTheDate}
       partners={names.shown}
       {...(rsvp ? { rsvp } : {})}
       {...(invites ? { invites } : {})}
@@ -110,7 +115,12 @@ async function invitesProps(
   senders: Record<string, string>,
 ): Promise<InvitesProps | null> {
   try {
-    const [state, latest, email] = await Promise.all([loadInvites(db), latestSent(db), emailService(db)]);
+    const [state, latest, email, saveTheDate] = await Promise.all([
+      loadInvites(db),
+      latestSent(db),
+      emailService(db),
+      saveTheDateData(db),
+    ]);
     if (!state) return null;
     const { a: partnerA, b: partnerB } = real;
     const archive = latest !== null && latest !== "no_archive" ? latest : null;
@@ -124,10 +134,24 @@ async function invitesProps(
           ? { sent: { latest, senders } }
           : {}),
       ...(email ? { email } : {}),
+      ...(saveTheDate ? { saveTheDate } : {}),
     };
   } catch {
     console.error("invitati: invites load failed");
     return { state: "error", partnerA: real.a, partnerB: real.b };
+  }
+}
+
+/**
+ * The save the date. Null = the database has no archive yet: no entry point. A failed read keeps the entry point, and
+ * its sheet reads again.
+ */
+async function saveTheDateData(db: Db) {
+  try {
+    return await loadSaveTheDate(db);
+  } catch {
+    console.error("invitati: save the date load failed");
+    return "error" as const;
   }
 }
 

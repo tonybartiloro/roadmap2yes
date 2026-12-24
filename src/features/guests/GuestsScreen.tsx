@@ -47,6 +47,8 @@ import {
   planPartyChange,
   type GuestFilters,
 } from "@/domain/guests";
+import { saveTheDatePeople } from "@/domain/invites/save-the-date";
+import type { SaveTheDateState } from "@/features/invites/save-the-date/use-save-the-date";
 import { CreateAllDialog } from "@/features/rsvp/CreateAllDialog";
 import { GroupModeDialog } from "@/features/rsvp/GroupModeDialog";
 import {
@@ -243,6 +245,8 @@ export interface InvitesProps {
   archive?: boolean;
   /** The email service as the page read it; absent on a database that cannot send emails to guests yet. */
   email?: EmailService;
+  /** The save the date; absent on a database without its archive: no entry point. */
+  saveTheDate?: SaveTheDateState;
 }
 
 /**
@@ -259,12 +263,15 @@ export function GuestsScreen({
   invites,
   canWrite,
   initialVista = "lista",
+  openSaveTheDate = false,
 }: {
   snapshot: GuestsSnapshot;
   /** `guests/write` of the caller, read on the server by the page (the server decides anyway). */
   canWrite: boolean;
   /** `?vista` as the server saw it, so the first render already shows the right view (REV-39). */
   initialVista?: "lista" | "sala";
+  /** `?scheda=save-the-date`: the Inviti tab opens with the sheet of the save the date. */
+  openSaveTheDate?: boolean;
   rsvp?: RsvpProps;
   /** The Inviti tab; absent while the database has no invitation tables (the tab is not shown). */
   invites?: InvitesProps;
@@ -305,7 +312,16 @@ export function GuestsScreen({
     () => (hasTables ? new Map(liveTables.map((t) => [t.id, tableLabel(t.name)])) : null),
     [hasTables, liveTables],
   );
-  const [tab, setTab] = useState<"people" | "tables" | "invites">("people");
+  const [tab, setTab] = useState<"people" | "tables" | "invites">(openSaveTheDate && invites ? "invites" : "people");
+  // asked by the address, once: closing the sheet takes it out, and coming back to the tab does not open it again
+  const [askedSaveTheDate, setAskedSaveTheDate] = useState(openSaveTheDate);
+  function closeSaveTheDate() {
+    setAskedSaveTheDate(false);
+    if (new URLSearchParams(window.location.search).has("scheda")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }
+  const saveTheDateFor = useMemo(() => saveTheDatePeople(live, groups), [live, groups]);
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
   const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
@@ -1172,6 +1188,16 @@ export function GuestsScreen({
                   onShowResend={showResend}
                   email={emails.tab}
                   canWrite={canWrite}
+                  saveTheDate={
+                    invites.saveTheDate
+                      ? {
+                          data: invites.saveTheDate,
+                          people: saveTheDateFor,
+                          openOnMount: askedSaveTheDate,
+                          onClose: closeSaveTheDate,
+                        }
+                      : undefined
+                  }
                 />
               </VideoBusy>
             )}

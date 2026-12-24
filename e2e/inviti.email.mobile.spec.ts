@@ -767,6 +767,8 @@ test("a text that needs the hour nobody has written: its event waits and says wh
   await dialog.getByRole("button", { name: "Chiudi" }).click();
   // and one at a time it says the same, with no button that does nothing
   await page.getByRole("tab", { name: "Persone" }).click();
+  // the page has read Anna's send: the sheet starts from who is still waiting, as it is when it opens
+  await expect(row(page)).toContainText(/Condiviso il \d/);
   const sheet = await openEmailSheet(page, GROUP);
   await expect(sheet.getByTestId("email-to")).toContainText("Nina");
   await expect(sheet.getByRole("alert")).toContainText("usa l'ora, che non c'è ancora");
