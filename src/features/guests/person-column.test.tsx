@@ -491,3 +491,50 @@ describe("who the column shows (REV3-13)", () => {
     expect(column("Bruno")).toBeTruthy();
   });
 });
+
+describe("the column follows the search (REV3-14)", () => {
+  const search = () => screen.getByRole("searchbox", { name: "Cerca per nome" });
+  /** "Viene" on the card writes the person the card is named after. */
+  async function writes(name: string, id: string) {
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    await userEvent.click(choice(name, "Viene"));
+    expect(rsvpActions.setResponseAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guestId: id }),
+    );
+  }
+
+  it("one letter: the card is of a person in the results", async () => {
+    render(screenOf(PEOPLE));
+    await userEvent.type(search(), "B");
+    expect(column("Bruno")).toBeTruthy();
+    await writes("Bruno", "g2");
+  });
+
+  it("a pasted name", async () => {
+    render(screenOf(PEOPLE));
+    await userEvent.click(search());
+    await userEvent.paste("Carla");
+    expect(column("Carla")).toBeTruthy();
+    await writes("Carla", "g3");
+  });
+
+  it("a cleared search keeps who is shown, still listed", async () => {
+    render(screenOf(PEOPLE));
+    await userEvent.type(search(), "Bru");
+    await userEvent.clear(search());
+    expect(row("Bruno")).toBeTruthy();
+    await writes("Bruno", "g2");
+  });
+
+  it("the saved person stays through a search, and a write is still theirs", async () => {
+    render(screenOf(PEOPLE));
+    await writes("Anna", "g1");
+    await userEvent.type(search(), "B");
+    expect(column("Anna")).toBeTruthy();
+    rsvpActions.setResponseAction.mockClear();
+    await userEvent.click(choice("Anna", "Non viene"));
+    expect(rsvpActions.setResponseAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guestId: "g1" }),
+    );
+  });
+});

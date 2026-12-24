@@ -345,6 +345,17 @@ describe("response in the person sheet", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
+  it("after a lost answer it does not claim the presence was not saved", async () => {
+    rsvpActions.setResponseAction.mockRejectedValueOnce(new Error("offline"));
+    sheet();
+    await editSurname();
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await save();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "I dati di Mario Rossi sono salvati. Non so se la presenza di Mario Rossi è stata salvata. Controlla.",
+    );
+  });
+
   it("partial save keeps the sheet open and the retry writes only the answer", async () => {
     rsvpActions.setResponseAction
       .mockResolvedValueOnce({ ok: false, code: "unknown", message: "Non sono riuscito." })

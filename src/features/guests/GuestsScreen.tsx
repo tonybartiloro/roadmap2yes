@@ -202,7 +202,8 @@ export function GuestsScreen({
   const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
   const column = useColumnPerson({
-    filters,
+    // the filters the list is drawn with: the typed search reaches it one render later
+    filters: model.effective,
     live,
     order:
       model.filtering && !model.byRecipient ? model.flat : model.sections.flatMap((s) => s.members),

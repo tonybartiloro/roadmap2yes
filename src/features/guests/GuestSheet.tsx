@@ -522,7 +522,10 @@ export function GuestSheet({
     setPending(false); // `answer.pending` takes over
     const out = await answer.save(guest, draft, saved?.updatedAt ?? null);
     if (out.ok) return answerSaved(out.outcome, name);
-    if (out.message !== null) setFormError(afterGuestSaved ? PARTIAL(name) : out.message);
+    if (out.message === null) return;
+    if (!afterGuestSaved) setFormError(out.message);
+    // a lost answer: the presence may have been saved too
+    else setFormError(out.lost ? `I dati di ${name} sono salvati. ${out.message}` : PARTIAL(name));
   }
 
   function answerSaved(outcome: SetResponseOutcome, name: string) {
