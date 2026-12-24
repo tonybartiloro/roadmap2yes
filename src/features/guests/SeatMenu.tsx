@@ -37,32 +37,31 @@ export function SeatMenu({
           <Ellipsis aria-hidden />
         </Button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          collisionPadding={8}
-          className="bg-popover border-border shadow-bar z-50 min-w-52 rounded-lg border p-1"
-        >
-          {onChangeSeat ? (
-            <DropdownMenu.Item
-              className={ITEM}
-              aria-label={`Cambia posto ${name}`}
-              onSelect={onChangeSeat}
-            >
-              Cambia posto
-            </DropdownMenu.Item>
-          ) : null}
-          {onRemove ? (
-            <DropdownMenu.Item
-              className={ITEM}
-              aria-label={`Rimuovi dal tavolo ${name}`}
-              onSelect={onRemove}
-            >
-              Rimuovi dal tavolo
-            </DropdownMenu.Item>
-          ) : null}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
+      {/* no portal: the menu stays in the page's landmark; it is `fixed`, so nothing clips it */}
+      <DropdownMenu.Content
+        align="end"
+        collisionPadding={8}
+        className="bg-popover border-border shadow-bar z-50 min-w-52 rounded-lg border p-1"
+      >
+        {onChangeSeat ? (
+          <DropdownMenu.Item
+            className={ITEM}
+            aria-label={`Cambia posto ${name}`}
+            onSelect={onChangeSeat}
+          >
+            Cambia posto
+          </DropdownMenu.Item>
+        ) : null}
+        {onRemove ? (
+          <DropdownMenu.Item
+            className={ITEM}
+            aria-label={`Rimuovi dal tavolo ${name}`}
+            onSelect={onRemove}
+          >
+            Rimuovi dal tavolo
+          </DropdownMenu.Item>
+        ) : null}
+      </DropdownMenu.Content>
     </DropdownMenu.Root>
   );
 }
