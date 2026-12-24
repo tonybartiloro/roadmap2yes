@@ -83,6 +83,68 @@ async function family(w: SeededWedding, names = ["Anna", "Luca"]) {
   return { group, ids, link };
 }
 
+test("the Presenze boxes: icon, word and number on one line, on a phone the word under them; nothing spills out", async ({
+  page,
+  isMobile,
+}) => {
+  const w = await start();
+  await addGuest(w, { firstName: "Anna", lastName: "Rossi" });
+  await as(page, w.wedding.founder);
+  const boxes = card(page).getByTestId(/^presence-(yes|no|pending)$/);
+  await expect(boxes).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  // Large weddings: three digits in every box (only the drawing is under test, not the counts).
+  await boxes.evaluateAll((all) =>
+    all.forEach((box) => (box.lastElementChild!.textContent = "200")),
+  );
+  const measure = async (width: number, textSize: string) => {
+    await page.setViewportSize({ width, height: 800 });
+    // Two frames: the new size is drawn before it is measured.
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, textSize);
+    return boxes.evaluateAll((all) =>
+      all.map((box) => {
+        // The drawn text, not its element: a word can stick out of a box that is wide enough.
+        const textWidths = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()];
+        };
+        const outer = box.getBoundingClientRect();
+        const [icon, word, number] = [...box.children].map((el) => el.getBoundingClientRect());
+        const middle = (r: DOMRect) => r.top + r.height / 2;
+        return {
+          sameLine: icon!.right <= number!.left && Math.abs(middle(icon!) - middle(number!)) <= 1,
+          wordOnLine: Math.abs(middle(icon!) - middle(word!)) <= 1 && icon!.right <= word!.left,
+          wordUnder: word!.top >= icon!.bottom - 1,
+          inside:
+            box.scrollWidth <= box.clientWidth &&
+            textWidths(box).every((r) => r.left >= outer.left && r.right <= outer.right) &&
+            [icon!, word!, number!].every(
+              (r) => r.left >= outer.left && r.right <= outer.right && r.bottom <= outer.bottom,
+            ),
+        };
+      }),
+    );
+  };
+  for (const width of isMobile ? [320, 360, 390] : [768, 1280]) {
+    const phone = width < 640;
+    for (const box of await measure(width, "100%")) {
+      expect(box, `at ${width} px`).toEqual({
+        sameLine: true,
+        wordOnLine: !phone,
+        wordUnder: phone,
+        inside: true,
+      });
+    }
+    for (const box of await measure(width, "150%")) {
+      expect(box.inside, `at ${width} px, text at 150%`).toBe(true);
+    }
+  }
+});
+
 test("a manual answer from the guest sheet: saved as 'da voi', also with the deadline closed; saving the surname alone touches nothing (AC4, AC6)", async ({
   page,
 }) => {

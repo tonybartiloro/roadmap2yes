@@ -199,3 +199,8 @@ Niente confronto automatico di immagini: i caratteri cambiano tra Mac e CI e dar
 | 2026-12-24 | §6 e Prestazioni: le letture nuove della Home non sono 5 richieste. Misurate: invitati e risposte 5, inviti 6, soldi 16, permessi 6. Gli inviti si leggono anche sul telefono, dove il riquadro è nascosto; con data assente, il giorno e dopo i riquadri non si leggono | REV-9 | Tech Lead |
 
 ## Outcome
+
+- Online dal 2026-12-24 con la PR #45 (squash e3c7103), sì esplicito. Nessuna migrazione; deploy riuscito, CI di `main` verde, nessun errore a runtime nella prima ora.
+- Guardata in produzione in sola lettura: Home (telefono e computer), Altro, Aspetto, Invitati.
+- Subito dopo la coppia ha segnalato disallineamenti a computer, sfuggiti al controllo visivo: riquadri Sì / No / In attesa, "Lista" e "Ricevuti" nei Regali, pulsanti dei gruppi in Invitati. Corretti sul ramo `fix/riquadri-presenze` dopo una rassegna di 20 pagine, vuote e piene, a 1280 e 390 px; ora li misurano due prove nel browser.
+- Aperto: telefono vero, a cura della coppia. Seconda uscita (Invitati, Soldi) e terza (Percorso, Data e location, Regali, Guida, Opzioni) da fare.

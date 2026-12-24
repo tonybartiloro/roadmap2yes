@@ -3,7 +3,7 @@ id: FEAT-2026-029
 title: "Nuova grafica, prima uscita"
 type: feature
 size: L
-phase: F5
+phase: done
 branch: feature/FEAT-2026-029-nuova-grafica
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
@@ -12,12 +12,12 @@ updated: 2026-12-24
 gates:
   a_requirements: "approved 2026-12-24 by tonybartiloro"
   b_plan: "approved 2026-12-24 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-24 by tonybartiloro"
 environments:
   staging: not-applicable
-  production: pending
+  production: "deployed 2026-12-24"
 links:
-  pr: ""
+  pr: "https://github.com/tonybartiloro/roadmap2yes/pull/45"
   brief: ""
   plan: ""
   docs_functional: docs/functional/temi-e-aspetto.md

@@ -128,8 +128,12 @@ export function GroupHeader({
   const invite = rsvp?.invite ?? null;
   const button = linkButton(name, invite, rsvp?.dead === true);
   return (
-    <div className="bg-muted/50 flex flex-wrap items-center gap-1 rounded-t-lg pr-1">
-      <h2 id={titleId} className="min-w-0 flex-1 text-base font-semibold">
+    // Phone: title and menu, then state and buttons. From 768 px the state goes under the title and
+    // every button on one line at the far end, centred on the two.
+    <div
+      className={`bg-muted/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-2 pl-0 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-y-0 ${open ? "rounded-t-lg" : "rounded-lg"}`}
+    >
+      <h2 id={titleId} className="col-start-1 row-start-1 min-w-0 text-base font-semibold">
         <button
           type="button"
           aria-expanded={open}
@@ -154,16 +158,13 @@ export function GroupHeader({
           </span>
         </button>
       </h2>
-      {actions.length > 0 ? (
-        <ActionMenu title={name} triggerLabel={`Azioni del gruppo ${name}`} actions={actions} />
-      ) : null}
       {rsvp ? (
         // with two buttons they go under the text on a phone
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 pr-2 pb-2 pl-10">
-          <p className="text-muted-foreground min-w-0 flex-1 basis-32 text-sm">
+        <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-2 pl-10 md:contents">
+          <p className="text-muted-foreground min-w-0 flex-1 basis-32 text-sm md:col-start-1 md:row-start-2 md:pl-10">
             <MarkLines row={invite} state={rsvp.line} />
           </p>
-          <div className="flex max-w-full flex-wrap gap-2">
+          <div className="flex max-w-full flex-wrap gap-2 md:col-start-2 md:row-span-2 md:row-start-1">
             <InviteButton row={invite} />
             {rsvp.onSend ? (
               <Button
@@ -178,6 +179,15 @@ export function GroupHeader({
             ) : null}
           </div>
         </div>
+      ) : null}
+      {/* last, as it is drawn from 768 px: the focus goes along the line (WCAG 2.4.3) */}
+      {actions.length > 0 ? (
+        <ActionMenu
+          title={name}
+          triggerLabel={`Azioni del gruppo ${name}`}
+          actions={actions}
+          className="col-start-2 row-start-1 md:col-start-3 md:row-span-2"
+        />
       ) : null}
     </div>
   );

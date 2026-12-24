@@ -215,7 +215,7 @@ describe("desktop columns (design 7, DES-03)", () => {
     });
     expect(headers(container)).toEqual(["Nome", "Tipo", "Lato"]);
     const row = screen.getByTestId("guest-row");
-    expect(row.innerHTML).toContain("md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6rem)]");
+    expect(row.innerHTML).toContain("md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6.5rem)]");
     // an adult reads "Adulto" (visible from 768 px, screen reader below)
     expect(row.textContent).toContain("Bambino");
   });

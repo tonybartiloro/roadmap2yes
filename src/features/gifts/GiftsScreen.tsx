@@ -162,15 +162,17 @@ export function GiftsScreen({
         </TabsContent>
         <TabsContent value="received" forceMount className={HIDE_INACTIVE}>
           <section aria-labelledby="received-title" className="flex flex-col gap-3">
-            <h2
-              id="received-title"
-              ref={receivedTitle}
-              tabIndex={-1}
-              className="text-xl font-semibold focus-visible:outline-none"
-            >
-              Ricevuti
-            </h2>
             <ReceivedPanel
+              title={
+                <h2
+                  id="received-title"
+                  ref={receivedTitle}
+                  tabIndex={-1}
+                  className="text-xl font-semibold focus-visible:outline-none"
+                >
+                  Ricevuti
+                </h2>
+              }
               items={items}
               received={received}
               canWrite={canWrite}
