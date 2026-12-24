@@ -1,3 +1,4 @@
+import { currentAdvice } from "@/content/milestones/renamed-advice";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { isPlainDate } from "@/lib/dates/plain-date";
@@ -101,7 +102,7 @@ export function rowToTask(row: Tables<"tasks">): TaskView {
     category: row.category,
     deleted: row.deleted_at !== null,
     notes: row.notes,
-    advice: row.advice,
+    advice: currentAdvice(row.advice),
     assignee: asAssignee(row.assignee),
     remindersEnabled: row.reminders_enabled,
     needsReview: row.needs_review,

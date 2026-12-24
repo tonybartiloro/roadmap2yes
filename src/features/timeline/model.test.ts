@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MILESTONES } from "@/content/milestones/it";
 import { diffFields } from "@/components/ConflictDialog";
 import type { Tables } from "@/lib/supabase/database.types";
 import { dueExactText, relativeDue } from "./copy";
@@ -105,5 +106,28 @@ describe("conflict labels (AC40, DES-29)", () => {
       ["Scadenza", "1 dic 2026", "15 dic 2026"],
       ["Chi se ne occupa", "Entrambi", "Jolanda"],
     ]);
+  });
+});
+
+describe("advice saved before the sections were renamed (FEAT-2026-029)", () => {
+  const read = (advice: string | null) => rowToTask({ advice } as Tables<"tasks">).advice;
+
+  it.each([
+    [
+      "Confronta le opzioni in Scelte",
+      "Confronta le opzioni in Data e location",
+      "scegli-data-e-location",
+    ],
+    ["Controlla in Budget", "Controlla in Soldi", "prepara-saldi-fornitori"],
+  ])("shows the old template text of '%s' with the new names", (was, now, key) => {
+    const current = MILESTONES.find((m) => m.key === key)!.advice;
+    const old = current.replace(now, was);
+    expect(old).not.toBe(current);
+    expect(read(old)).toBe(current);
+  });
+
+  it("leaves any other text as it is", () => {
+    expect(read("Controlla in Budget")).toBe("Controlla in Budget");
+    expect(read(null)).toBeNull();
   });
 });
