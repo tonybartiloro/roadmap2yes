@@ -381,7 +381,7 @@ describe("LinkSheet: the invitation (AC19)", () => {
     expect((await screen.findByTestId("preview-card")).textContent).toContain("Data da confermare");
     expect(screen.getByText(/Data da confermare/, { selector: "p[role=note]" })).toBeTruthy();
     expect(screen.getByText(/Luogo da confermare/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vai a Scelte" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Vai a Data e location" }).getAttribute("href")).toBe(
       "/scelte/location",
     );
     expect(await screen.findByRole("button", { name: "Copia link" })).toBeTruthy();

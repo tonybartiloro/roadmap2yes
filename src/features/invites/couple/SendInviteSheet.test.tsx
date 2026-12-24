@@ -278,7 +278,7 @@ describe("the video", () => {
         "Senza data non posso fare il video. Scegli la data, oppure manda solo il messaggio.",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vai a Scelte" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Vai a Data e location" }).getAttribute("href")).toBe(
       "/scelte/date",
     );
     expect(runner.open).not.toHaveBeenCalled();

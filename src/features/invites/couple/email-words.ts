@@ -22,7 +22,7 @@ export const EMAIL_UNKNOWN: Trouble = {
 };
 export const NO_DATE: Trouble = {
   text: "Senza data le email non partono: scegli la data.",
-  fix: { href: "/scelte/date", label: "Vai a Scelte" },
+  fix: { href: "/scelte/date", label: "Vai a Data e location" },
 };
 export const TWICE = "Potrebbe riceverla due volte. Mandare di nuovo?";
 /** Closing, or "Indietro", while one email leaves. */

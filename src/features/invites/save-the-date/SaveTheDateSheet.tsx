@@ -387,7 +387,7 @@ function Body({
         <div role="note" className={note}>
           <p>{data.datePeriod ? COPY.periodDate : COPY.noDate}</p>
           <Link href="/scelte/date" className={fix}>
-            Vai a Scelte
+            Vai a Data e location
           </Link>
         </div>
       ) : null}
@@ -395,7 +395,7 @@ function Body({
         <div role="note" className={note}>
           <p>{COPY.noTown}</p>
           <Link href="/scelte/location" className={fix}>
-            Vai a Scelte
+            Vai a Data e location
           </Link>
         </div>
       ) : null}
