@@ -259,6 +259,8 @@ test("a deadline still ahead: 'Risposte entro il ...' above Rispondi (design 2.6
 test("a mixed family: the wedding first with 'Vedi anche l'invito al party', each with its own names; ?invito=party opens the party first (AC5)", async ({
   page,
 }) => {
+  // four openings of the invitation, two played to the end: 34 to 96 s on the CI machines (software WebGL)
+  test.slow();
   const f = await seedInvited({
     names: ["Anna", "Luca", "Marta", "Paolo"],
     partyOnly: ["Marta", "Paolo"],
