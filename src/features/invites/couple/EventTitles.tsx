@@ -52,7 +52,7 @@ export function EventTitles({
         testo non salvato
       </span>
       {note ? (
-        <p className="text-muted-foreground mt-1 text-sm min-[1180px]:absolute min-[1180px]:right-0 min-[1180px]:bottom-3 min-[1180px]:mt-0">
+        <p className="text-muted-foreground mt-1 text-sm min-[73.75rem]:absolute min-[73.75rem]:right-0 min-[73.75rem]:bottom-3 min-[73.75rem]:mt-0">
           {note}
         </p>
       ) : null}

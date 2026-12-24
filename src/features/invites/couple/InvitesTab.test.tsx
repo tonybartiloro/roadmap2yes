@@ -50,9 +50,9 @@ const recipients: Recipient[] = [{ kind: "group", id: "g", name: "Famiglia Prova
 const guests = [guest("1", "Anna"), guest("2", "Luca")];
 
 /** The tab with its state, as the page holds it. */
-function InvitesTab(props: Omit<Parameters<typeof Tab>[0], "draft" | "queue">) {
+function InvitesTab({ queue = null, ...props }: Omit<Parameters<typeof Tab>[0], "draft" | "queue"> & { queue?: Parameters<typeof Tab>[0]["queue"] }) {
   const draft = useInvitesDraft(props.data, coupleNames(props.partnerA, props.partnerB, 1).length)!;
-  return <Tab {...props} draft={draft} queue={null} />;
+  return <Tab {...props} draft={draft} queue={queue} />;
 }
 
 const view = (props: { data?: InvitesData; canWrite?: boolean; a?: string | null; b?: string | null } = {}) =>
@@ -82,12 +82,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Riepilogo", () => {
-  it("shows the numbers, the two lines of the design and no switch", () => {
+  it("shows the numbers, the line of the design and no switch; no guest to invent (BR1)", () => {
     view();
     expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 2");
     expect(screen.getByText("Gli invitati vedono l'invito quando lo mandi.")).toBeTruthy();
-    expect(screen.getByText(/Per provare, aggiungi un invitato finto/)).toBeTruthy();
+    expect(screen.queryByText(/invitato finto/)).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("Da rimandare: the number, and the button that leads to them only when there is somebody", () => {
@@ -95,10 +96,23 @@ describe("Riepilogo", () => {
     const props = { data: data(), partnerA: "Jolanda", partnerB: "Tito", recipients, guests, canWrite: false, onShowResend };
     const { rerender } = render(<InvitesTab {...props} counts={{ sent: 1, toSend: 0, resend: 2 }} />);
     expect(screen.getByTestId("invite-counts").textContent).toBe("Mandati 1 · Da mandare 0 · Da rimandare 2");
-    fireEvent.click(screen.getByRole("button", { name: "Vedi chi è da rimandare (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "2 da rimandare, vedi chi sono" }));
     expect(onShowResend).toHaveBeenCalledTimes(1);
     rerender(<InvitesTab {...props} counts={{ sent: 3, toSend: 0, resend: 0 }} />);
-    expect(screen.queryByRole("button", { name: /Vedi chi è da rimandare/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /da rimandare/ })).toBeNull();
+  });
+
+  it("the chat: one button with somebody to send to; with the links expired, a notice and no button (AC3, AC4)", () => {
+    const onOpen = vi.fn();
+    const props = { data: data(), partnerA: "Jolanda", partnerB: "Tito", recipients, guests, canWrite: true, counts: { sent: 1, toSend: 2, resend: 0 } };
+    const { rerender } = render(<InvitesTab {...props} queue={{ onOpen }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Manda in chat" }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    rerender(<InvitesTab {...props} queue="expired" />);
+    expect(screen.getByTestId("inv-links-expired").textContent).toContain("I link sono scaduti: sposta la data per riattivarli.");
+    expect(screen.queryByRole("button", { name: /Manda (in chat|gli inviti)/ })).toBeNull();
+    rerender(<InvitesTab {...props} queue={{ onOpen }} counts={{ sent: 3, toSend: 0, resend: 0 }} />);
+    expect(screen.queryByRole("button", { name: /Manda (in chat|gli inviti)/ })).toBeNull();
   });
 
   it("a new time saved reads the page again: the invitations sent with the old one are to send again", async () => {
@@ -142,7 +156,7 @@ describe("Save the date (facoltativo)", () => {
     senders: {},
     step: null,
   } as const;
-  const tab = (saveTheDate?: { data: typeof std; people: typeof people }) => (
+  const tab = (saveTheDate?: NonNullable<Parameters<typeof Tab>[0]["saveTheDate"]>) => (
     <InvitesTab
       data={data()}
       partnerA="Jolanda"
@@ -163,6 +177,27 @@ describe("Save the date (facoltativo)", () => {
     expect(screen.queryByRole("note")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(actions.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("a card sent with another day: said in the summary and in its box, and the summary leads there (AC3)", () => {
+    const sent = {
+      id: "c1",
+      event: "wedding",
+      channel: "message",
+      date: "2027-06-12",
+      datePeriod: false,
+      town: "Fiesole",
+      phrase: "Segnatevi la data",
+      message: "La data è {data}",
+      sentAt: "2027-03-05T10:00:00+00:00",
+      sentBy: "u1",
+    };
+    render(tab({ data: { ...std, cards: [sent] } as never, people }));
+    const notice = screen.getByTestId("inv-std-changed");
+    expect(notice.textContent).toContain("Il save the date che avete mandato diceva 12 giugno 2027. Mandatene uno nuovo.");
+    expect(screen.getByTestId("std-entry-changed").textContent).toContain("diceva 12 giugno 2027");
+    fireEvent.click(within(notice).getByRole("button", { name: "Vai al save the date" }));
+    expect(document.activeElement).toBe(screen.getByTestId("std-entry"));
   });
 
   it("without the archive in the database there is no entry point", () => {
@@ -415,25 +450,33 @@ describe("Messaggi e anteprima", () => {
         />,
       );
 
-    it("Manda a tutti; once somebody got it, Riprendi with who is left; when nothing can leave, neither", () => {
-      const { unmount } = withEmail({ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } });
-      fireEvent.click(screen.getByRole("button", { name: "Manda a tutti" }));
-      expect(onOpen).toHaveBeenCalledTimes(1);
-      unmount();
-      const next = withEmail({ service: "on", toAll: { left: 1, started: true, others: 0, onOpen } });
-      expect(screen.getByRole("button", { name: "Riprendi (1 rimasto)" })).toBeTruthy();
-      next.unmount();
-      withEmail({ service: "on", toAll: null });
-      expect(screen.queryByRole("button", { name: /Manda a tutti|Riprendi/ })).toBeNull();
+    it("an email waiting is something to send; with nobody who has an address there is no way by email", () => {
+      // the fixtures have no address: nothing to offer by email, and no chat without a queue
+      withEmail({ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } });
+      expect(screen.queryByRole("button", { name: "Manda gli inviti" })).toBeNull();
+      cleanup();
+      render(
+        <InvitesTab
+          data={data()}
+          partnerA="Jolanda"
+          partnerB="Tito"
+          recipients={recipients}
+          guests={[{ ...guest("1", "Anna"), email: "anna@example.test" }, guests[1]!]}
+          counts={null}
+          email={{ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } }}
+          canWrite
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Manda gli inviti" })).toBeTruthy();
     });
 
-    it("off: no command, a line that says why and where; read only: nothing at all", () => {
+    it("off: a notice that says why and where; read only: nothing at all", () => {
       const { unmount } = withEmail({ service: "off", toAll: null });
-      expect(screen.getByText(/Le email agli invitati non sono accese\. Puoi mandare il link in chat/)).toBeTruthy();
+      expect(screen.getByTestId("inv-email-off").textContent).toContain("Le email agli invitati non sono accese. Puoi mandare il link in chat");
       expect(screen.getByRole("link", { name: "Vai a Servizio email" }).getAttribute("href")).toBe("/altro/servizio-email");
       unmount();
-      withEmail({ service: "on", toAll: { left: 3, started: false, others: 0, onOpen } }, { canWrite: false });
-      expect(screen.queryByRole("button", { name: "Manda a tutti" })).toBeNull();
+      withEmail({ service: "off", toAll: null }, { canWrite: false });
+      expect(screen.queryByTestId("inv-email-off")).toBeNull();
     });
 
     it("subject and text are in Messaggi, by event, and saved on their own (AC3)", async () => {

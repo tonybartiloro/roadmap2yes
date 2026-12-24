@@ -406,7 +406,8 @@ describe("emails to guests", () => {
         expect(screen.getByLabelText("Oggetto dell'email")).toBeTruthy();
         expect(screen.getByLabelText("Testo dell'email")).toBeTruthy();
       }
-      expect(button(/Manda a tutti|Riprendi/)).toBeNull();
+      // who reads has no button; with the sends not read there is the chat alone
+      expect(button("Manda gli inviti")).toBeNull();
       cleanup();
     }
   });
@@ -414,10 +415,21 @@ describe("emails to guests", () => {
   it("the tab leads to Manda a tutti, which survives a refresh that could not read the sends", async () => {
     const { rerender } = render(<GuestsScreen {...withEmail("on")} />);
     await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Manda a tutti" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Manda gli inviti" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Manda a tutti per email" }));
     const all = await screen.findByRole("dialog", { name: "Manda a tutti" });
     rerender(<GuestsScreen {...screenProps({ sent: false })} />);
     expect(screen.getByRole("dialog", { name: "Manda a tutti" })).toBe(all);
+  });
+});
+
+describe("In chat, uno alla volta", () => {
+  it("goes to Persone and opens Invia i link (AC4)", async () => {
+    render(<GuestsScreen {...screenProps()} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Manda in chat" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Persone", hidden: true }).getAttribute("aria-selected")).toBe("true"));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 });
 
@@ -426,7 +438,7 @@ describe("Da rimandare of the summary", () => {
     render(<GuestsScreen {...screenProps()} />);
     await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
     expect((await screen.findByTestId("invite-counts")).textContent).toBe("Mandati 1 · Da mandare 1 · Da rimandare 1");
-    await userEvent.click(button("Vedi chi è da rimandare (1)")!);
+    await userEvent.click(button("1 da rimandare, vedi chi sono")!);
     expect(screen.getByRole("tab", { name: "Persone" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getAllByTestId("guest-group")).toHaveLength(1);
     expect(screen.getByText("Aveva la data 12 giugno 2027")).toBeTruthy();

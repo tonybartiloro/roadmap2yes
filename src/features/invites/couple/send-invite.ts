@@ -220,7 +220,7 @@ export function ask<T>(
 /** After "Annulla" on a link that was open before that send: a video downloaded earlier, perhaps never sent. */
 export const STILL_OPEN = "Il link apre ancora l'invito: per chiuderlo usa Nuovo link.";
 export const PHRASE_LINK =
-  "Nella frase dell'invito c'è un link: toglilo nella scheda Inviti, sotto Aspetto, poi manda l'invito.";
+  "Nella frase dell'invito c'è un link: toglilo nella scheda Inviti, sotto Cosa c'è scritto, poi manda l'invito.";
 export const GUEST_LINK = "Nel testo c'è già un link: toglilo, lo aggiunge l'app alla fine.";
 
 /** After these the card on screen is not the invitation any more: draw it again. */

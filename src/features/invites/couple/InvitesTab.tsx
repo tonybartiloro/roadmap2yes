@@ -24,7 +24,13 @@ import {
 import type { GuestView } from "@/features/guests/data";
 import type { Recipient } from "@/features/rsvp/view";
 import type { EditableText, InvitesData } from "../data";
-import { SaveTheDateBlock, type SaveTheDateEntry } from "../save-the-date/SaveTheDateBlock";
+import {
+  changedSentence,
+  SAVE_THE_DATE_ID,
+  SaveTheDateBlock,
+  useSaveTheDateEntry,
+  type SaveTheDateEntry,
+} from "../save-the-date/SaveTheDateBlock";
 import type { TestScreen } from "../test/contract";
 import { TabConflict } from "./ConflictBlock";
 import { COPY, emailMissingText, missingText, problemText } from "./copy";
@@ -34,6 +40,7 @@ import { InvitesSkeleton } from "./InvitesSkeleton";
 import { LookCard } from "./LookCard";
 import { MessagesCard } from "./MessagesCard";
 import { PreviewColumn, SAMPLE } from "./PreviewColumn";
+import { sendChoices } from "./SendMenu";
 import { SummaryCard } from "./SummaryCard";
 import { missingItems, previewOptions, type InviteCounts, type PreviewOption } from "./summary";
 import { shownText, toSave, type InvitesDraft, type TextFieldState } from "./use-invites-draft";
@@ -42,7 +49,7 @@ import { WordsCard } from "./WordsCard";
 /** The sheet of the test (video, email) comes only when it is opened. */
 const TestInviteSheet = lazy(() => import("./TestInviteSheet").then((m) => ({ default: m.TestInviteSheet })));
 
-/** "Manda a tutti" of the summary: the state of the service, and who is left. */
+/** The emails in "Manda gli inviti": the state of the service, and who is left. */
 export type TabEmail = Readonly<{
   /** Null = this person cannot send, or the ledger could not be read: the words are there, the commands are not. */
   service: EmailService | null;
@@ -83,6 +90,7 @@ export function InvitesTab({
   counts,
   onShowResend,
   email,
+  queue,
   canWrite,
   saveTheDate,
 }: {
@@ -199,6 +207,16 @@ export function InvitesTab({
 
   const unsavedEvents = new Set([...dirty].map((key) => key.split(".")[0] as InviteEvent));
 
+  // the summary: who has an address among the people of the invitations, and the save the date that changed
+  const invited = new Set(recipients.flatMap((r) => r.memberIds));
+  const withAddress = guests.filter((g) => invited.has(g.id) && g.email?.trim()).length;
+  const std = useSaveTheDateEntry(saveTheDate);
+  function showSaveTheDate() {
+    const box = document.getElementById(SAVE_THE_DATE_ID);
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView?.({ block: "center" });
+  }
+
   // "Manda una prova": what is on screen, drafts included (FEAT-2026-030)
   const [testing, setTesting] = useState(false);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -226,20 +244,23 @@ export function InvitesTab({
       <SummaryCard
         counts={counts}
         missing={missingItems({ couple, date: data.date, place: data.place })}
-        canWrite={canWrite}
         onShowResend={onShowResend}
-        email={email}
+        choices={sendChoices({ canWrite, counts, email, queue, withAddress })}
+        changed={std?.changed.map((line) => changedSentence(line, canWrite)) ?? []}
+        onShowSaveTheDate={showSaveTheDate}
+        service={canWrite ? (email?.service ?? null) : null}
+        linksExpired={queue === "expired"}
       />
 
       <EventTitles
         event={event}
         onChange={draft.setEvent}
         unsaved={unsavedEvents}
-        note={readOnly ? null : COPY.appliesNow}
+        note={readOnly ? COPY.readOnly : COPY.appliesNow}
       />
 
       {/* below 1024 px the preview comes first; above, it stays in view on the right */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start min-[1180px]:grid-cols-[minmax(0,1fr)_384px]">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start min-[73.75rem]:grid-cols-[minmax(0,1fr)_384px]">
         <PreviewColumn
           options={options}
           picked={picked}
@@ -269,7 +290,7 @@ export function InvitesTab({
             readOnly={readOnly}
             fieldOf={fieldOf}
           />
-          {saveTheDate ? <SaveTheDateBlock {...saveTheDate} canWrite={canWrite} /> : null}
+          {std ? <SaveTheDateBlock state={std} canWrite={canWrite} /> : null}
         </div>
       </div>
 

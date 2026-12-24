@@ -37,7 +37,7 @@ import { DROPPED, EMAIL_OFF, EMAIL_UNKNOWN, laterText, limitText, openFirst, SEE
 import { hasLongNames } from "./send-invite";
 import { useEmailDraft, type EmailDraft } from "./use-email-draft";
 
-const TRIAL = "Prima del primo invio a tutti, prova con un invitato finto con la tua email.";
+const TRIAL = "Prima del primo invio a tutti, usate Manda una prova.";
 const EXPIRED: Trouble = { text: "I link sono scaduti: sposta la data per riattivarli." };
 
 type PageContext = Omit<EmailContext, "latest">;
