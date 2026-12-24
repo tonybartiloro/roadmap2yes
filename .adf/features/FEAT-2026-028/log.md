@@ -26,3 +26,4 @@
 
 ## F5 rilascio, 2026-12-24
 - PR #44. Primo giro della CI: rosso solo il job del database, perché la matrice dei permessi delle prove via API (`tests/acceptance/support/matrix.ts`) non conosceva la tabella e le due funzioni nuove. Dichiarate, con una riga vera nel seme e le prove che la chiave del server non le raggiunge: 742 su 742 in locale. I permessi nella migrazione erano già giusti.
+- Secondo giro della CI verde. Gate C: sì esplicito dello sviluppatore. Unita e online (vedi `plan.md`, Outcome).

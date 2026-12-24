@@ -3,7 +3,7 @@ id: FEAT-2026-028
 title: "Save the date animato"
 type: feature
 size: S
-phase: F5
+phase: done
 branch: feature/FEAT-2026-028-save-the-date
 ticket: ""
 roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
@@ -12,10 +12,10 @@ updated: 2026-12-24
 gates:
   a_requirements: "approved 2026-12-24 by tonybartiloro"
   b_plan: "approved 2026-12-24 by tonybartiloro"
-  c_production: pending      # pending | approved <date> by <name> | not-needed
+  c_production: "approved 2026-12-24 by tonybartiloro"
 environments:
-  staging: pending           # pending | deployed <date> | not-applicable
-  production: pending
+  staging: not-applicable
+  production: "deployed 2026-12-24"
 links:
   pr: "https://github.com/tonybartiloro/roadmap2yes/pull/44"
   brief: ""
