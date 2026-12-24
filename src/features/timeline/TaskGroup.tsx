@@ -60,7 +60,8 @@ export function TaskGroup({
     <span className="flex items-center gap-2">
       <span>{title}</span>
       <span
-        className="text-muted-foreground text-base font-normal"
+        // a number inside the Cormorant title: in the body font (Cormorant never under 20 px)
+        className="text-muted-foreground font-sans text-base font-normal"
         data-testid={`group-count-${id}`}
       >
         ({rows.length})

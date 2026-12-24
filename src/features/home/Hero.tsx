@@ -52,7 +52,7 @@ function Words({ view }: { view: HeroView }) {
     <span aria-hidden className="contents">
       <span
         className={number ? styles.count : styles.word}
-        data-long={number && view.headline.length > 3 ? "" : undefined}
+        data-long={view.headline.length > (number ? 3 : 20) ? "" : undefined}
       >
         {view.headline}
       </span>

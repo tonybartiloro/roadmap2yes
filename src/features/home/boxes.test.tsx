@@ -52,6 +52,13 @@ describe("rings", () => {
     expect(screen.queryByText("0")).toBeNull();
   });
 
+  it("with no answer the ring is empty: not a full one in gold (QA)", () => {
+    render(<AnswersRing data={{ ...answers, yes: 0, no: 0, pending: 81 }} />);
+    expect(screen.getByText("0 su 81")).toBeTruthy();
+    // no arc, the track only
+    expect(document.querySelectorAll("circle[pathLength]")).toHaveLength(0);
+  });
+
   it("money: the share of the budget and the estimate", () => {
     render(<MoneyRing data={money} />);
     expect(screen.getByText("41%")).toBeTruthy();
@@ -76,13 +83,13 @@ describe("rings", () => {
     expect(screen.queryByText("0")).toBeNull();
   });
 
-  it("tasks: done out of all; none done shows no '0'", () => {
+  it("tasks: done out of all; with none done it says '0 su 20' (DES-4)", () => {
     const view = render(<TasksRing progress={{ done: 6, total: 20, overdue: 2 }} />);
     expect(screen.getByText("Attività: 6 fatte su 20, 2 in ritardo")).toBeTruthy();
     view.unmount();
     render(<TasksRing progress={{ done: 0, total: 20, overdue: 0 }} />);
     expect(screen.queryByText("0")).toBeNull();
-    expect(screen.getByText("su 20")).toBeTruthy();
+    expect(screen.getByText("0 su 20")).toBeTruthy();
   });
 });
 

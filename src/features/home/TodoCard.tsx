@@ -16,9 +16,15 @@ import { CARD } from "./card";
 import { useLocalFlag } from "./local-flag";
 import { stepView, type StepView } from "./model";
 import type { StepsData } from "./types";
+import type { NextStep } from "@/domain/home/next-step";
 
 export const SAVE_FAILED = "Non sono riuscito a salvare. Riprova.";
 export const CONFLICT = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
+
+/** How long the tick stays before the next step takes the card. */
+const TICK_MS = 250;
+/** A second tap this close to the swap was aimed at the task before. */
+const STRAY_TAP_MS = 300;
 
 /**
  * "Da fare adesso" (design §6): one step, "Fatto" (tasks only, with "Annulla") and "Apri"; the
@@ -37,7 +43,17 @@ export function TodoCard({
   canWrite: boolean;
 }) {
   const [showPartner, setShowPartner] = useLocalFlag("r2y-home-partner-tasks");
-  const { primary, secondary } = showPartner ? steps.all : steps.mine;
+  const list = showPartner ? steps.all : steps.mine;
+  /**
+   * The page comes back only when every box has been read, so the card goes on by itself: tasks
+   * just marked done are left out ("id@version": a newer version of the same task is shown).
+   */
+  const [hidden, setHidden] = useState<readonly string[]>([]);
+  /** The newest version this card has written of a task, maybe newer than the page's. */
+  const written = useRef(new Map<string, number>());
+  const [primary, ...secondary] = [list.primary, ...list.secondary].filter(
+    (step): step is NextStep => step !== null && !hidden.includes(versionTag(step.id, step)),
+  );
   const view = primary ? stepView(primary, today) : null;
   const next = secondary.map((step) => stepView(step, today));
 
@@ -52,9 +68,12 @@ export function TodoCard({
   const title = useRef<HTMLHeadingElement>(null);
   /** The key of the step just done: the focus goes to the title of the one that takes its place. */
   const focusAfter = useRef<string | null>(null);
+  const shownKey = useRef(view?.key);
+  const swappedAt = useRef(-Infinity);
 
   // The answer of the action already carries the new Home, maybe before the action returns.
   useEffect(() => {
+    shownKey.current = view?.key;
     if (focusAfter.current === null || focusAfter.current === view?.key) return;
     focusAfter.current = null;
     busy.current = null;
@@ -77,6 +96,9 @@ export function TodoCard({
         done: false,
       });
       if (!result.ok) return fail(Boolean(result.conflict));
+      written.current.set(task.id, result.data.version);
+      // back at once, also while the page still has it as it was before "Fatto"
+      setHidden((now) => now.filter((tag) => !tag.startsWith(`${task.id}@`)));
       setStatus(`«${name}» è di nuovo da fare.`);
     } catch {
       fail(false);
@@ -85,23 +107,38 @@ export function TodoCard({
 
   async function done(current: StepView) {
     if (busy.current === current.key || !current.task) return;
+    if (performance.now() - swappedAt.current < STRAY_TAP_MS) return;
     busy.current = current.key;
     focusAfter.current = current.key;
-    setSaving({ key: current.key, done: false });
     setStatus("");
     setError("");
-    const { id, version } = current.task;
-    const release = () => {
-      busy.current = null;
-      focusAfter.current = null;
+    const { id } = current.task;
+    const version = Math.max(current.task.version, written.current.get(id) ?? 0);
+    const tag = `${id}@${current.task.version}`;
+    // With a following step already here, the tick and then that one; else wait for the page.
+    const optimistic = next.length > 0;
+    setSaving({ key: current.key, done: optimistic });
+    const swap = optimistic
+      ? setTimeout(() => {
+          swappedAt.current = performance.now();
+          setHidden((now) => [...now, tag]);
+        }, TICK_MS)
+      : undefined;
+    const rollBack = () => {
+      clearTimeout(swap);
+      setHidden((now) => now.filter((other) => other !== tag));
+      if (busy.current === current.key) busy.current = null;
+      // if another step has taken the card, the focus follows this one back
+      focusAfter.current = shownKey.current === current.key ? null : (shownKey.current ?? null);
       setSaving(null);
     };
     try {
       const result = await setTaskStatusAction({ id, expectedVersion: version, done: true });
       if (!result.ok) {
-        release();
+        rollBack();
         return fail(Boolean(result.conflict));
       }
+      written.current.set(id, result.data.version);
       // nothing happens to a newer step: the state is keyed
       setSaving((now) => (now?.key === current.key ? { key: current.key, done: true } : now));
       setStatus(`«${current.title}» fatto.`);
@@ -113,7 +150,7 @@ export function TodoCard({
         },
       });
     } catch {
-      release();
+      rollBack();
       fail(false);
     }
   }
@@ -197,11 +234,15 @@ export function TodoCard({
             aria-haspopup="dialog"
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
           >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {next.length > 0
-                ? `Poi: ${next.map((step) => step.title).join(", ")}`
-                : "Altre attività"}
-            </span>
+            {next.length > 0 ? (
+              // the titles stay as the couple wrote them
+              <span className="min-w-0 py-1 [overflow-wrap:anywhere]">
+                <span className="text-foreground block text-xs font-semibold">Poi</span>{" "}
+                {next.map((step) => step.title).join(" · ")}
+              </span>
+            ) : (
+              <span className="min-w-0">Altre attività</span>
+            )}
             <ChevronRight aria-hidden className="size-4 shrink-0" />
           </button>
           <Sheet open={listOpen} onOpenChange={setListOpen}>
@@ -254,4 +295,9 @@ export function TodoCard({
       ) : null}
     </section>
   );
+}
+
+/** Only tasks have a version, so only tasks can ever be left out. */
+function versionTag(id: string, step: NextStep): string {
+  return "version" in step ? `${id}@${step.version}` : "";
 }

@@ -101,6 +101,12 @@
   line-height: 2.875rem;
 }
 
+/* a whole sentence: smaller than a short one, three lines at most */
+.word[data-long] {
+  font-size: 2.125rem;
+  line-height: 2.25rem;
+}
+
 .unit {
   display: block;
   font-family: var(--font-heading-italic);
@@ -166,7 +172,6 @@
 
 @media (min-width: 64rem) {
   .hero {
-    container-type: normal;
     align-items: flex-start;
     justify-content: center;
     min-height: 320px;
@@ -175,12 +180,14 @@
     text-align: left;
   }
 
+  /* the box of the roses covers whatever height the header has: no hard edge under the picture */
   .art {
-    left: 44%;
+    left: auto;
+    width: max(500px, 62.7cqw);
     background-position: 100% 0;
-    background-size: max(500px, 112%) auto;
-    -webkit-mask: linear-gradient(90deg, transparent 4%, #000 46%);
-    mask: linear-gradient(90deg, transparent 4%, #000 46%);
+    background-size: cover;
+    -webkit-mask: linear-gradient(270deg, #000 30.2cqw, transparent 53.8cqw);
+    mask: linear-gradient(270deg, #000 30.2cqw, transparent 53.8cqw);
   }
 
   .art::after {
@@ -206,6 +213,11 @@
     max-width: 330px;
     font-size: clamp(2.875rem, 5vw, 4rem);
     line-height: 1;
+  }
+
+  .word[data-long] {
+    max-width: 380px;
+    font-size: 2.75rem;
   }
 
   .unit {

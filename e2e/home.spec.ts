@@ -106,7 +106,7 @@ test.describe("next step (AC27)", () => {
     await expect(card.getByRole("heading", { level: 2 })).toContainText(/data/i);
     // a decision has no "Fatto": it is done by choosing
     await expect(card.getByRole("button", { name: "Fatto" })).toHaveCount(0);
-    await card.getByRole("button", { name: /^Poi: / }).click();
+    await card.getByRole("button", { name: /^Poi / }).click();
     const more = page.getByRole("dialog").getByRole("listitem");
     await expect(more).toHaveCount(2);
   });

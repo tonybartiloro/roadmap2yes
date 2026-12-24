@@ -18,8 +18,8 @@ export function InvitesTile({ data }: { data: InvitesTileData }) {
       className="shadow-card focus-within:ring-ring relative flex min-h-80 min-w-0 flex-col overflow-hidden rounded-xl focus-within:ring-2"
     >
       <div aria-hidden inert className="relative min-h-0 flex-1 overflow-hidden">
-        {/* drawn larger and scaled down, so the names and the date fit in the box */}
-        <div className="absolute top-0 left-0 h-[160%] w-[160%] origin-top-left scale-[0.625]">
+        {/* drawn three times as large and scaled down: a narrow card, whole down to the names */}
+        <div className="absolute top-0 left-0 h-[300%] w-[300%] origin-top-left scale-[0.3333]">
           <InviteCard content={data.content} className="absolute inset-0" />
         </div>
       </div>

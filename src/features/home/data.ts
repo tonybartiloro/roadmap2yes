@@ -28,6 +28,7 @@ import { classifyDbError } from "@/lib/supabase/errors";
 import { rowToTask } from "@/features/timeline/model";
 import {
   buildSteps,
+  heroState,
   needsRegister,
   taskProgress,
   reconcileVisit,
@@ -575,7 +576,10 @@ export async function loadHomeData(
   const [reference, steps, payments, news] = await Promise.all([
     section(referenceOf),
     section(async () => {
-      const noDate = (await referenceOf()).value.kind === "none";
+      // while the header asks for the date, the card goes on to the next step (design §6)
+      const reference = await referenceOf();
+      const state = heroState(reference.value, reference.period);
+      const noDate = state === "none" || state === "period" || state === "expired";
       return stepsSection(db, await facts, await budget, mySlot, today, noDate);
     }),
     section(async () => paymentsSection(await budget, today)),

@@ -175,6 +175,16 @@ describe("header states (design §6)", () => {
     );
   });
 
+  it("a long sentence is set smaller than a short one (QA-3)", () => {
+    const period = { from: "2026-11-01", to: "2026-12-31" };
+    show({ reference: reference(period.from, "provisional", { period }) });
+    const long = screen.getByText("Siete nel periodo che avevate in mente");
+    expect(long.getAttribute("data-long")).toBe("");
+    cleanup();
+    show({ reference: NO_DATE });
+    expect(screen.getByText("Quando vi sposate?").getAttribute("data-long")).toBeNull();
+  });
+
   it("1254 days take the narrow figures", () => {
     show({ reference: reference("2030-05-01") });
     expect(screen.getByText("1254").getAttribute("data-long")).toBe("");
@@ -313,7 +323,7 @@ describe("Da fare adesso", () => {
     });
     const user = userEvent.setup();
     const view = show({ steps: data });
-    await user.click(screen.getByRole("button", { name: "Poi: Scegliere il catering" }));
+    await user.click(screen.getByRole("button", { name: "Poi Scegliere il catering" }));
     const sheet = screen.getByRole("dialog", { name: "Poi" });
     expect(within(sheet).queryByText("Prenotare il fotografo")).toBeNull();
     await user.click(
@@ -326,7 +336,7 @@ describe("Da fare adesso", () => {
     show({ steps: data });
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Poi: Prenotare il fotografo, Scegliere il catering" }),
+        screen.getByRole("button", { name: "Poi Prenotare il fotografo · Scegliere il catering" }),
       ).toBeTruthy(),
     );
   });
@@ -380,6 +390,84 @@ describe("Fatto (AC6)", () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(fatto().disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "Un attimo…" })).toBeNull();
+  });
+
+  describe("the next task does not wait for the page", () => {
+    const both = steps({
+      tasks: [
+        task("t1", "Contattare il comune", "2026-11-25"),
+        task("t2", "Scegliere il catering", "2026-11-27"),
+      ],
+    });
+    const heading = () => within(todo()).getByRole("heading").textContent;
+    const pending = () => {
+      let answer!: (value: unknown) => void;
+      timeline.setTaskStatusAction.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      return (value: unknown) => answer(value);
+    };
+    const tapped = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(fatto());
+      await waitFor(() => expect(heading()).toBe("Scegliere il catering"), { timeout: 390 });
+    };
+
+    it("shows it within 0.4 s, with the focus, while the write is still going", async () => {
+      const answer = pending();
+      const user = userEvent.setup();
+      show({ steps: both });
+      await tapped(user);
+      expect(document.activeElement?.textContent).toBe("Scegliere il catering");
+      // a second tap right after the swap was meant for the first task
+      await user.click(fatto());
+      expect(timeline.setTaskStatusAction).toHaveBeenCalledTimes(1);
+      answer(ok(3));
+      await waitFor(() => expect(toast).toHaveBeenCalled());
+      expect(heading()).toBe("Scegliere il catering");
+    });
+
+    it.each([
+      ["a failed write", { ok: false, code: "unknown", message: "x" }, SAVE_FAILED],
+      ["a conflict", { ok: false, code: "conflict", message: "x", conflict: {} }, CONFLICT],
+    ])("%s brings the task back, with the message and the focus", async (_n, result, message) => {
+      const answer = pending();
+      const user = userEvent.setup();
+      show({ steps: both });
+      await tapped(user);
+      answer(result);
+      await waitFor(() => expect(heading()).toBe("Contattare il comune"));
+      expect(screen.getByRole("alert").textContent).toBe(message);
+      expect(fatto().disabled).toBe(false);
+      expect(document.activeElement?.textContent).toBe("Contattare il comune");
+    });
+
+    it("'Annulla' brings it back before the page has, and 'Fatto' uses the new version", async () => {
+      timeline.setTaskStatusAction.mockResolvedValueOnce(ok(3)).mockResolvedValueOnce(ok(4));
+      timeline.setTaskStatusAction.mockResolvedValueOnce(ok(5));
+      const user = userEvent.setup();
+      show({ steps: both });
+      await tapped(user);
+      toast.mock.calls[0]![1]!.action!.onClick();
+      await waitFor(() => expect(heading()).toBe("Contattare il comune"));
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      await user.click(fatto());
+      expect(timeline.setTaskStatusAction).toHaveBeenLastCalledWith({
+        id: "t1",
+        expectedVersion: 4,
+        done: true,
+      });
+    });
+
+    it("if the page brings another task, that one is shown", async () => {
+      timeline.setTaskStatusAction.mockResolvedValue(ok(3));
+      const user = userEvent.setup();
+      const view = show({ steps: both });
+      await tapped(user);
+      const other = steps({ tasks: [task("t9", "Chiamare il fioraio", "2026-11-26")] });
+      view.rerender(<HomeScreen data={makeHome({ steps: other })} slots={slots} />);
+      expect(heading()).toBe("Chiamare il fioraio");
+      expect(fatto().disabled).toBe(false);
+    });
   });
 
   it("Fatto, Annulla, Fatto again (REV-1)", async () => {

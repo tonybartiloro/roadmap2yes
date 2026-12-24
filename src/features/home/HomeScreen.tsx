@@ -73,7 +73,10 @@ export function HomeScreen({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4">
+      {/* on the day and after, what is beside the header takes its height */}
+      <div
+        className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${special ? "lg:*:flex-1" : ""}`}
+      >
         {view ? null : <SectionError title="Non riesco a mostrarti il conto alla rovescia" />}
         {welcome ? (
           <WelcomeCard userId={data.userId} name={data.myName} partnerName={data.partnerName} />

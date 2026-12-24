@@ -28,14 +28,19 @@ export function AnswersRing({ data }: { data: AnswersData }) {
     <Ring
       href="/invitati"
       name="Risposte"
-      unit={`su ${total}`}
+      unit={answered > 0 ? `su ${total}` : `0 su ${total}`}
       value={answered > 0 ? answered : undefined}
       icon={<Users aria-hidden className="size-6" />}
-      segments={[
-        { value: yes, tone: "yes" },
-        { value: no, tone: "no" },
-        { value: pending, tone: "wait" },
-      ]}
+      // with no answer an empty ring: a full one of "waiting" reads as done
+      segments={
+        answered > 0
+          ? [
+              { value: yes, tone: "yes" },
+              { value: no, tone: "no" },
+              { value: pending, tone: "wait" },
+            ]
+          : []
+      }
       total={total}
       label={`Risposte: ${yes} sì, ${no} no, ${pending} in attesa, su ${total}`}
     />
@@ -90,7 +95,7 @@ export function TasksRing({ progress }: { progress: TaskProgress }) {
     <Ring
       href="/percorso"
       name="Attività"
-      unit={total > 0 ? `su ${total}` : "da iniziare"}
+      unit={total > 0 ? (done > 0 ? `su ${total}` : `0 su ${total}`) : "da iniziare"}
       value={done > 0 ? done : undefined}
       icon={icon}
       segments={[

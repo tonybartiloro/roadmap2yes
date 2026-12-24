@@ -22,9 +22,9 @@ Build provata: `2e9c8fe` (include 9952ac9 e la documentazione), Supabase locale,
 
 | ID | Severità | Problema e riproduzione | Closed |
 |---|---|---|---|
-| QA-1 | should-fix | `/percorso`, ogni larghezza: i contatori "(6)" dei gruppi ereditano Cormorant dal `h2` ed escono a 16 px (`features/timeline/TaskGroup.tsx:62-66`). Il piano chiede mai sotto 20 px. Prova rossa: `nuova-grafica` "signed-in pages at ..." (7) | ❌ |
-| QA-2 | nit | `/altro/impostazioni` a 390x844, Tab fino a "Una nota sullo stile": il campo va da 708 a 798 px, la barra parte a 766. La prima riga resta visibile. Stessa prova rossa a 390 | ❌ |
-| QA-3 | nit (design) | Home a 1280, periodo in corso: il titolo alza la testata e le rose finiscono prima del fondo, con un bordo netto (`ng-t6/home-periodo-1280x800-giardino-light.png`) | ❌ |
+| QA-1 | should-fix | `/percorso`, ogni larghezza: i contatori "(6)" dei gruppi ereditano Cormorant dal `h2` ed escono a 16 px (`features/timeline/TaskGroup.tsx:62-66`). Il piano chiede mai sotto 20 px. Prova rossa: `nuova-grafica` "signed-in pages at ..." (7) | ✅ conteggio nel carattere del testo |
+| QA-2 | nit | `/altro/impostazioni` a 390x844, Tab fino a "Una nota sullo stile": il campo va da 708 a 798 px, la barra parte a 766. La prima riga resta visibile. Stessa prova rossa a 390 | ✅ l'area di testo col focus va sopra la barra (AppNav) |
+| QA-3 | nit (design) | Home a 1280, periodo in corso: il titolo alza la testata e le rose finiscono prima del fondo, con un bordo netto (`ng-t6/home-periodo-1280x800-giardino-light.png`) | ✅ rose alte quanto la testata; frasi piu piccole, 2-3 righe |
 | QA-4 | flaky | `email-app.spec.ts:614`: nella corsa completa la conferma "Spegni le email" non ha cambiato lo stato in 30 s; rifatto il progetto da solo, 46/46. Causa non trovata | ❌ |
 
 ## Corse

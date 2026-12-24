@@ -291,7 +291,10 @@ export function PaymentsCard({
   className?: string;
 }) {
   return (
-    <section aria-label={title} className={`${CARD} min-w-0 p-[18px] lg:p-6 ${className}`}>
+    <section
+      aria-label={title}
+      className={`${CARD} flex min-w-0 flex-col justify-center p-[18px] lg:p-6 ${className}`}
+    >
       <h2 className="text-base font-semibold">{title}</h2>
       <PaymentList payments={payments} />
     </section>
@@ -320,7 +323,10 @@ export function DayCard({ data }: { data: DayData }) {
     });
   }
   return (
-    <section aria-label="Godetevi la giornata" className={`${CARD} min-w-0 p-[18px] lg:p-[26px]`}>
+    <section
+      aria-label="Godetevi la giornata"
+      className={`${CARD} flex min-w-0 flex-col justify-center p-[18px] lg:p-[26px]`}
+    >
       <h2 className="text-section lg:text-4xl">Godetevi la giornata</h2>
       {rows.length > 0 ? (
         <ul className="mt-2">

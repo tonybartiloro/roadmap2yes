@@ -630,6 +630,15 @@ test.describe("Home inside a provisional period", () => {
         const headline = hero.getByText("Siete nel periodo che avevate in mente", { exact: true });
         await expect(headline).toBeVisible();
         await expect(hero.getByRole("link", { name: "Scegli la data" })).toBeVisible();
+        // asked once: the card goes on to the next step (DES-3)
+        await expect(page.getByRole("link", { name: "Scegli la data" })).toHaveCount(1);
+        await expect(todo(page).getByRole("heading", { level: 2 })).not.toHaveText(
+          "Scegli la data",
+        );
+        const lines = await headline.evaluate(
+          (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+        );
+        expect(lines, `${width} ${scheme}`).toBeLessThan(3.5);
         const clipped = await hero.evaluate((el) => {
           const outer = el.getBoundingClientRect();
           return [...el.querySelectorAll<HTMLElement>("h1, span, p, a")]

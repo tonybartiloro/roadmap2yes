@@ -108,7 +108,9 @@ export function slotsOf(db: Db, data: HomeData, now: Date): HomeSlots {
                 </Suspense>
               ) : null}
               {access.readGuests ? (
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={<div className="hidden min-[1200px]:block">{tileSkeleton}</div>}
+                >
                   <InvitesTileSection db={db} people={people()} couple={data.inviteNames} />
                 </Suspense>
               ) : null}

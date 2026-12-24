@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import {
   CalendarCheck,
   Gift,
@@ -85,6 +86,15 @@ export function AppNav({
   hiddenHrefs?: readonly string[];
 }) {
   const pathname = usePathname();
+  // On focus a browser scrolls a text area only until its caret shows, and the rest may stay under
+  // the floating bar: the whole field is asked for (`scroll-padding` in globals.css clears the bar).
+  useEffect(() => {
+    const reveal = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLTextAreaElement) target.scrollIntoView?.({ block: "nearest" });
+    };
+    document.addEventListener("focusin", reveal);
+    return () => document.removeEventListener("focusin", reveal);
+  }, []);
   return (
     <nav
       data-app-nav
