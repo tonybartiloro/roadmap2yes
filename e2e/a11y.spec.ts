@@ -11,7 +11,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
-import { openPerson, summaryDetail } from "./support/guests";
+import { openGroup, openPerson, summaryDetail } from "./support/guests";
 import { setNow } from "./support/clock";
 import { animationsDone, axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -971,6 +971,7 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.setViewportSize({ width: 320, height: 760 });
     await page.goto("/invitati");
+    await openGroup(page, "Famiglia Verdi"); // a phone starts with the groups closed
     await expect(page.getByTestId("party-badge").first()).toBeVisible();
     await settled(); // list, rows with the sign, summary "di cui 2 solo al party", Presenze with "Posti a tavola"
     const detail = await summaryDetail(page);
