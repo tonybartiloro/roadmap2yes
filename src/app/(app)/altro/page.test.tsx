@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { prerender } from "react-dom/static";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ gifts: true, toThank: vi.fn(), decisions: vi.fn() }));
+
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
+vi.mock("@/components/nav-visibility", () => ({
+  navVisibility: async () => ({ guests: true, gifts: mocks.gifts }),
+}));
+vi.mock("@/features/home/box-data", () => ({ loadToThank: mocks.toThank }));
+vi.mock("@/features/decisions/data", () => ({ loadDecisionList: mocks.decisions }));
+vi.mock("@/features/auth/SignOutButton", () => ({ SignOutButton: () => <button>Esci</button> }));
+
+const { default: AltroPage } = await import("./page");
+
+/** The page as the browser ends up with it: every card read is done. */
+async function render(): Promise<Document> {
+  const { prelude } = await prerender(await AltroPage(), { onError: () => {} });
+  const html = await new Response(prelude).text();
+  return new DOMParser().parseFromString(html, "text/html");
+}
+
+/** Every copy of a card: the placeholder and, streamed after it, the one with what was read. */
+const card = (doc: Document, href: string) =>
+  [...doc.querySelectorAll(`a[href="${href}"]`)].map((a) => a.textContent);
+
+beforeEach(() => {
+  mocks.gifts = true;
+  mocks.toThank.mockResolvedValue(3);
+  mocks.decisions.mockResolvedValue([
+    { key: "location", chosenText: "Tenuta di Castelvecchio" },
+    { key: "date", chosenText: "3 set 2027" },
+  ]);
+});
+
+describe("Altro", () => {
+  it("has the two cards with what is waiting and what was chosen, date first", async () => {
+    const doc = await render();
+    expect(card(doc, "/regali")).toContain("Regali3 da ringraziare");
+    expect(card(doc, "/scelte")).toContain("Data e location3 set 2027, Tenuta di Castelvecchio");
+  });
+
+  it("without the gifts permission there is no Regali card", async () => {
+    mocks.gifts = false;
+    const doc = await render();
+    expect(card(doc, "/regali")).toEqual([]);
+    expect(card(doc, "/scelte")).not.toEqual([]);
+  });
+
+  it("a read that fails, or has nothing to say, leaves the title alone", async () => {
+    mocks.toThank.mockRejectedValue(new Error("down"));
+    mocks.decisions.mockResolvedValue([]);
+    const doc = await render();
+    expect(new Set(card(doc, "/regali"))).toEqual(new Set(["Regali"]));
+    expect(new Set(card(doc, "/scelte"))).toEqual(new Set(["Data e location"]));
+  });
+
+  it("lists every option in the same order, under Voi, Matrimonio and Email", async () => {
+    const doc = await render();
+    expect([...doc.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "Opzioni",
+      "Voi",
+      "Matrimonio",
+      "Email",
+    ]);
+    expect(
+      [...doc.querySelectorAll('a[href^="/altro/"]')].map((a) => a.getAttribute("href")),
+    ).toEqual(
+      [
+        "account",
+        "profili",
+        "impostazioni",
+        "invito",
+        "aspetto",
+        "promemoria",
+        "testi-email",
+        "servizio-email",
+        "info",
+      ].map((page) => `/altro/${page}`),
+    );
+  });
+});
