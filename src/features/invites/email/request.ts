@@ -16,8 +16,8 @@ export function isSameOrigin(headers: Headers): boolean {
 }
 
 /** The body, or null as soon as it is known to be too long: before reading, or at the byte over the limit. */
-async function readLimited(request: Request): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_EMAIL_BODY_BYTES) return null;
+export async function readLimited(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = request.body?.getReader();
@@ -25,7 +25,7 @@ async function readLimited(request: Request): Promise<Uint8Array<ArrayBuffer> | 
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_EMAIL_BODY_BYTES) {
+    if (size > limit) {
       await reader.cancel().catch(() => undefined);
       return null;
     }
@@ -71,7 +71,7 @@ export async function readEmailRequest(
   if (!/^multipart\/form-data\s*;/i.test(type)) return { ok: false, answer: badRequest };
   let form: FormData;
   try {
-    const body = await readLimited(request);
+    const body = await readLimited(request, MAX_EMAIL_BODY_BYTES);
     if (!body) return { ok: false, answer: { kind: "skip", why: "too_big" } };
     form = await new Response(body, { headers: { "content-type": type } }).formData();
   } catch {

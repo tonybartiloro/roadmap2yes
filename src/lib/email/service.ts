@@ -7,7 +7,7 @@ import { GUEST_CAPS } from "./guest-cap";
 import { ResendSender } from "./resend";
 import { createSmtpSender } from "./smtp";
 import { openSecret, SecretBoxError } from "./secret-box";
-import { readStoredService, reportStoredFailure, type StoredEmailService } from "./service-store";
+import { readStoredService, reportStoredFailure, takeTestSlot, type StoredEmailService } from "./service-store";
 import type { EmailMessage, EmailOutcome, EmailSender, EmailSendResult, GuestEmailSender } from "./types";
 
 /**
@@ -121,6 +121,14 @@ function state(partial: Partial<EmailServiceState> & Pick<EmailServiceState, "st
 }
 
 export { formatFrom };
+
+/**
+ * One place of the test-email counter of the wedding of `userId` (5 in 10 minutes, 20 in 24 hours), shared by every
+ * test email of the app. `false` = no place: full, not allowed, or the database did not say yes.
+ */
+export function takeTestEmailSlot(userId: string): Promise<boolean> {
+  return takeTestSlot(userId);
+}
 
 export type EmailServiceDeps = EmailServiceOptions & {
   env?: Env;

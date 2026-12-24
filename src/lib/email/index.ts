@@ -22,6 +22,7 @@ export {
   loadEmailServiceWith,
   loadEmailState,
   loadEmailStateWith,
+  takeTestEmailSlot,
   type EmailServiceInfo,
   type EmailServiceState,
   type EmailServiceProblem,
