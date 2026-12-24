@@ -19,3 +19,7 @@
 - QA (`reviews/qa-1.md`): nessun difetto grave; QA-1 e QA-2 corretti in ab4bd99. Il test instabile di `share.test.ts` dipendeva da un timer di jsdom, non dall'app.
 - Guida e pagine tecniche: 0b11e56, 32d5215.
 - Non provato: telefono vero e chat vere (BR7).
+
+## F3 prova completa, 2026-12-24
+- Suite e2e intera in locale, tre parti insieme: 863 passati, 2 falliti, poi verdi. (1) "500 guests" sotto 1 s: superato solo col computer carico; a macchina libera circa 730 ms contro i 690 di main. (2) "a text that needs the hour": il foglio dell'email si apriva prima della rilettura della pagina; corsa del test, con lo stesso codice di main (dove non è uscita in 30 prove); il database rifiuta comunque il doppio invio. Ora il test aspetta "Condiviso il", 96 su 96 sotto carico.
+- Inviti e save the date con disegno software (`--use-angle=swiftshader --disable-gpu`): 122 su 122.
