@@ -359,6 +359,22 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     p_message: "Ciao {nomi}! {link}",
   });
   if (sent.error) throw new Error(`seed sent_invites: ${sent.error.message}`);
+  // FEAT-2026-028: one save the date in its archive, by the founder's session too.
+  const saveTheDate = await w.founderClient.rpc("save_the_date_mark_sent", {
+    p_id: randomUUID(),
+    p_card: {
+      channel: "video",
+      event: "wedding",
+      style: "ceralacca",
+      palette: 1,
+      couple: ["Jolanda", "Tito"],
+      date: "2027-06-12",
+      town: "Fiesole",
+      phrase: "Una data da segnare: ci sposiamo!",
+      message: "Ci sposiamo! La data da segnare: {data}, {luogo}. {sposi}",
+    },
+  });
+  if (saveTheDate.error) throw new Error(`seed sent_save_the_dates: ${saveTheDate.error.message}`);
   for (const [table, id] of [
     ["guest_groups", deletedGroup],
     ["guest_tables", deletedTable],
@@ -392,9 +408,9 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
 
 /**
  * Every table of W1 as the secret key reads it. `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`,
- * `invite_settings`, `invite_texts`, `sent_invites` and `sent_invite_people` are always empty here: the secret key cannot
- * read them (FEAT-2026-026). That nobody can write them is asserted table by table below (42501) and in
- * supabase/tests/{rsvp_splits,invite_settings,invites_sent,qa_cross_wedding}.test.sql.
+ * `invite_settings`, `invite_texts`, `sent_invites`, `sent_invite_people` and `sent_save_the_dates` are always empty here:
+ * the secret key cannot read them (FEAT-2026-026, FEAT-2026-028). That nobody can write them is asserted table by table
+ * below (42501) and in supabase/tests/{rsvp_splits,invite_settings,invites_sent,save_the_date,qa_cross_wedding}.test.sql.
  */
 async function snapshot(wedding: string, label: string): Promise<Record<string, unknown>> {
   const service = loose(serviceClient());

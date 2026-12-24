@@ -146,6 +146,8 @@ describe("the invitation page and the divided groups, as in production", () => {
     ["sent_invites", "delete from public.sent_invites"],
     ["sent_invite_people", "select first_name from public.sent_invite_people"],
     ["sent_invite_people", "update public.sent_invite_people set first_name = 'x'"],
+    ["sent_save_the_dates", "select id from public.sent_save_the_dates"],
+    ["sent_save_the_dates", "delete from public.sent_save_the_dates"],
   ])("the server key cannot read %s directly", (table, statement) => {
     expect(() => sql(likeProduction(asService(statement)))).toThrow(
       new RegExp(`permission denied for table ${table}`),
@@ -179,6 +181,9 @@ describe("the invitation page and the divided groups, as in production", () => {
     "select public.invite_email_claim(gen_random_uuid(), 'wedding', gen_random_uuid(), 'x', '{}'::jsonb, 'gmail')",
     "select public.invite_email_settle(gen_random_uuid(), 'x', 'sent')",
     "select public.invite_email_usage('gmail')",
+    "select message from public.sent_save_the_dates",
+    "select public.save_the_date_mark_sent(gen_random_uuid(), '{}'::jsonb)",
+    "select public.save_the_date_unmark_sent(gen_random_uuid())",
   ];
   it.each(archive)("nobody but the couple's session reaches the archive: %s", (statement) => {
     for (const role of ["service_role", "anon"]) {
