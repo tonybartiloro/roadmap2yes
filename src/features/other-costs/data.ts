@@ -162,14 +162,14 @@ export function deleteCost(db: Db, userId: string, input: { id: string; version:
   return versioned(db, userId, input.id, input.version, patch, { delete: true });
 }
 
-const BUDGET_DENIED = "Non puoi modificare il Budget.";
-const GENERIC_BRING = "Non è stato possibile portarlo nel Budget. Riprova.";
+const BUDGET_DENIED = "Non puoi modificare il budget.";
+const GENERIC_BRING = "Non è stato possibile portarlo in Soldi. Riprova.";
 
 /** Errors of the Budget side of the link: its own codes first, then the Budget's mapping. */
 function bringFailure(error: DbError, generic = GENERIC_BRING): ActionResult<never> {
   const kind = classifyDbError(error);
   if (kind) return mapCostError(error);
-  if (error?.code === "23505") return fail("already_linked", "È già nel Budget.");
+  if (error?.code === "23505") return fail("already_linked", "È già in Soldi.");
   if (error?.code === "42501") return fail("forbidden", BUDGET_DENIED);
   const message = (error?.message ?? "").trim();
   if (message === "cost_not_countable") {

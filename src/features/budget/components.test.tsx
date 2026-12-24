@@ -914,7 +914,7 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     mocks.updatePlanned.mockResolvedValue({ ok: true, data: { version: 4 } });
     render(page(linked()));
     expect(
-      screen.getByText("La stima della location è cambiata: € 9.000 (nel Budget € 8.000)"),
+      screen.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Aggiorna il previsto" }));
     expect(screen.getByText("Il previsto passa da € 8.000 a € 9.000?")).toBeTruthy();
@@ -937,7 +937,7 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Modifica «Location: Villa Bella»" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Modifica la voce" }));
     expect(
-      sheet.getByText("La stima della location è cambiata: € 9.000 (nel Budget € 8.000)"),
+      sheet.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
     ).toBeTruthy();
   });
 
@@ -998,7 +998,7 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
   it("changed amount: the notice, a link to the cost, and the update with the confirmation", async () => {
     mocks.updateFromCost.mockResolvedValue({ ok: true, data: { version: 6 } });
     render(page());
-    expect(screen.getByText("La stima è cambiata: € 2.500 (nel Budget € 2.000)")).toBeTruthy();
+    expect(screen.getByText("La stima è cambiata: € 2.500 (in Soldi € 2.000)")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vedi il costo" }).getAttribute("href")).toBe(
       `/budget/costi#cost-${COST_ID}`,
     );

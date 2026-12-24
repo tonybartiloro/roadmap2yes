@@ -122,7 +122,7 @@ export function BringDialog({
     const result = await bring(categoryId);
     setPending(false);
     if (result.ok) {
-      toast("Portata nel Budget");
+      toast("Portata in Soldi");
       onBrought({
         categoryId: result.data.categoryId,
         plannedCents: result.data.plannedCents ?? plannedCents,
@@ -132,7 +132,7 @@ export function BringDialog({
       return;
     }
     if (result.code === "already_linked") {
-      toast("È già nel Budget");
+      toast("È già in Soldi");
       onBrought(null);
       onOpenChange(false);
       router.refresh();
@@ -140,7 +140,7 @@ export function BringDialog({
     }
     setError(
       result.code === "forbidden"
-        ? `Non puoi modificare il Budget: chiedi a ${partnerName}.`
+        ? `Non puoi modificare il budget: chiedi a ${partnerName}.`
         : result.message,
     );
     if (refreshCodes.includes(result.code)) router.refresh();
@@ -155,9 +155,9 @@ export function BringDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Porta nel Budget</DialogTitle>
+          <DialogTitle>Porta in Soldi</DialogTitle>
           <DialogDescription>
-            Il Budget non cambia da solo: potrai aggiornarlo quando vuoi.
+            Il budget non cambia da solo: potrai aggiornarlo quando vuoi.
           </DialogDescription>
         </DialogHeader>
         {categories.length > 0 ? (
@@ -180,8 +180,8 @@ export function BringDialog({
         ) : (
           <p className="text-muted-foreground">
             {seedsCategories
-              ? "Il Budget non ha ancora categorie: creo quelle predefinite."
-              : "Nel Budget non c'è nessuna categoria: creane una dal Budget."}
+              ? "In Soldi non ci sono ancora categorie: creo quelle predefinite."
+              : "In Soldi non c'è nessuna categoria: creane una lì."}
           </p>
         )}
         <div className="flex flex-col gap-1.5">
@@ -224,7 +224,7 @@ export function BringDialog({
             disabled={pending || (needsCategory && categoryId === "")}
             onClick={() => void confirm()}
           >
-            {pending ? "Un attimo…" : "Porta nel Budget"}
+            {pending ? "Un attimo…" : "Porta in Soldi"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -318,7 +318,7 @@ export function BudgetLinkDialog({
     >
       {otherItemDescription ? (
         <p className="break-words">
-          Hai già «{otherItemDescription}» nel Budget: annullala dal Budget se non serve più.
+          Hai già «{otherItemDescription}» in Soldi: annullala da lì se non serve più.
         </p>
       ) : null}
     </BringDialog>

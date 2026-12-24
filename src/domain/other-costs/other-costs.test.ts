@@ -446,14 +446,14 @@ describe("budget link (AC11, AC12, BR2, BR4)", () => {
   });
 
   it("texts: block reasons and the changed hint", () => {
-    expect(COST_BRING_BLOCK_TEXT.no_schema).toBe("Per ora non si può portare nel Budget.");
+    expect(COST_BRING_BLOCK_TEXT.no_schema).toBe("Per ora non si può portare in Soldi.");
     expect(COST_BRING_BLOCK_TEXT.not_counted).toBe("Prima contalo nel totale");
     expect(COST_BRING_BLOCK_TEXT.unavailable).toBe("Numero non disponibile");
     expect(COST_BRING_BLOCK_TEXT.too_large).toBe(
-      "Il costo supera il limite del Budget (€ 1 miliardo).",
+      "Il costo supera il limite del budget (€ 1 miliardo).",
     );
     expect(plain(costChangedText(52_000n, 48_000))).toBe(
-      "La stima è cambiata: € 520 (nel Budget € 480)",
+      "La stima è cambiata: € 520 (in Soldi € 480)",
     );
     expect(plain(costUpdatedText(52_050n))).toBe("Previsto aggiornato a € 520,50");
     expect(costLinkNote("deleted")).toBe("Il costo collegato è stato eliminato");

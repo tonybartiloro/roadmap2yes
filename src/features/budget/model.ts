@@ -95,14 +95,14 @@ export function mapDbError(error: { code?: string; message?: string } | null | u
     if ((error.message ?? "").includes("budget_items_one_per_location")) {
       return {
         code: "already_linked",
-        message: "Questa location è già nel Budget con un'altra voce.",
+        message: "Questa location è già in Soldi con un'altra voce.",
       };
     }
     // Same for a linked cost (FEAT-2026-013): its cost already has another live item.
     if ((error.message ?? "").includes("budget_items_one_per_cost")) {
       return {
         code: "already_linked",
-        message: "Questo costo è già nel Budget con un'altra voce.",
+        message: "Questo costo è già in Soldi con un'altra voce.",
       };
     }
     return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };

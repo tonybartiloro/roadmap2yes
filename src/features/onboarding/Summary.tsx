@@ -72,11 +72,7 @@ export const Summary = forwardRef<HTMLHeadingElement, { summary: OnboardingSumma
 
     return (
       <div className="flex flex-col gap-6" data-testid="onboarding-summary">
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-page outline-none"
-        >
+        <h1 ref={headingRef} tabIndex={-1} className="text-page outline-none">
           Ecco il tuo percorso
         </h1>
         <p data-testid="summary-tasks">

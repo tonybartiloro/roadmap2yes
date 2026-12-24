@@ -9,7 +9,7 @@ export default function DecisionNotFound() {
       description="Forse il link non è più valido. Torna all'elenco e riparti da lì."
       action={
         <Button asChild>
-          <Link href="/scelte">Vai alle scelte</Link>
+          <Link href="/scelte">Vai a Data e location</Link>
         </Button>
       }
     />

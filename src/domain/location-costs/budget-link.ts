@@ -55,13 +55,15 @@ export type CanBring = { readonly ok: true } | { readonly ok: false; readonly re
 /** Reasons shown under the disabled "Porta nel Budget" (`aria-describedby`). */
 export const BRING_BLOCK_TEXT: Record<BringBlock, string> = {
   no_schema: "Per ora i costi si possono solo leggere.",
-  empty: "Inserisci i costi per portare la stima nel Budget.",
+  empty: "Inserisci i costi per portare la stima in Soldi.",
   unavailable: "Numero non disponibile: non si può calcolare la stima.",
-  too_large: "Il totale supera il limite del Budget (€ 1 miliardo).",
+  too_large: "Il totale supera il limite del budget (€ 1 miliardo).",
 };
 
 /** An amount fits in the Budget when it is at most the cap (BR2). Shared with other costs. */
-export function canBringCents(totalCents: bigint): { ok: true } | { ok: false; reason: "too_large" } {
+export function canBringCents(
+  totalCents: bigint,
+): { ok: true } | { ok: false; reason: "too_large" } {
   return totalCents > BUDGET_CAP ? { ok: false, reason: "too_large" } : { ok: true };
 }
 

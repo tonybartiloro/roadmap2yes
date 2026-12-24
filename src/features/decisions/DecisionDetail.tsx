@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check,CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, CircleCheck, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { DateScenarioList, scenarioDateText } from "@/components/DateScenarioList";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate } from "@/components/format";

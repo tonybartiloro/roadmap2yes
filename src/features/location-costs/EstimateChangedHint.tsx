@@ -104,7 +104,7 @@ export function ChangedNotice({
 
   const old = formatEuroNb(item.plannedCents);
 
-  const denied = `Non puoi modificare il Budget: chiedi a ${partnerName}.`;
+  const denied = `Non puoi modificare il budget: chiedi a ${partnerName}.`;
   function done(result: VersionedResult) {
     if (result.ok) {
       toast(toastText);
@@ -225,7 +225,7 @@ export function EstimateChangedHint({
       item={item}
       freshCents={plannedCents}
       fresh={fresh}
-      message={`La stima della location è cambiata: ${fresh} (nel Budget ${formatEuroNb(item.plannedCents)})`}
+      message={`La stima della location è cambiata: ${fresh} (in Soldi ${formatEuroNb(item.plannedCents)})`}
       testId="estimate-changed"
       update={(version) =>
         updatePlannedFromEstimateAction({ itemId: item.id, version, plannedCents })

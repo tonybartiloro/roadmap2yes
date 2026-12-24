@@ -174,7 +174,7 @@ describe("Impostazioni nozze (AC16, AC48)", () => {
     expect(screen.getByText("Prima scelta")).toBeTruthy();
     expect(screen.getByText(/Villa Rossi/)).toBeTruthy();
     expect(
-      screen.getByText("Aggiungi, cambia o scegli le date in Scelte").getAttribute("href"),
+      screen.getByText("Aggiungi, cambia o scegli le date in Data e location").getAttribute("href"),
     ).toBe("/scelte/date");
     expect(screen.getByText(/Ora è/).textContent).toContain("20.000");
   });

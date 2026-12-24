@@ -101,7 +101,7 @@ export function OptionCard({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="min-w-0 text-section font-semibold break-words">{option.title}</h2>
+        <h2 className="text-section min-w-0 font-semibold break-words">{option.title}</h2>
         {chosen ? (
           <Badge>
             <Check aria-hidden className="size-4" />

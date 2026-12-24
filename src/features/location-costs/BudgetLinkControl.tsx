@@ -72,10 +72,10 @@ export function BringControl({
   if (existing) {
     return (
       <div className="flex flex-col items-start gap-1" data-testid="budget-link">
-        <p className="tabular-nums">È nel Budget: {formatEuroNb(existing.plannedCents)} previsti</p>
+        <p className="tabular-nums">È in Soldi: {formatEuroNb(existing.plannedCents)} previsti</p>
         <Button asChild variant="outline" className="min-h-11">
           <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
-            Vedi nel Budget
+            Vedi in Soldi
           </Link>
         </Button>
         {children}
@@ -97,7 +97,7 @@ export function BringControl({
             if (allowed.ok) setOpen(true);
           }}
         >
-          Porta nel Budget
+          Porta in Soldi
         </Button>
       )}
       {allowed.ok ? null : (
