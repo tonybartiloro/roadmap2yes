@@ -105,7 +105,12 @@ export function PercorsoScreen({
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sheet, setSheet] = useState<
     { kind: "none" } | { kind: "new" } | { kind: "task"; id: string }
-  >(() => (openTaskId ? { kind: "task", id: openTaskId } : { kind: "none" }));
+  >(() =>
+    // Only a task that is there: a deleted one must not open by itself when it is restored.
+    data.tasks.some((t) => t.id === openTaskId && !t.deleted)
+      ? { kind: "task", id: openTaskId! }
+      : { kind: "none" },
+  );
   const opener = useRef<{ el: HTMLElement | null; taskId: string | null }>({
     el: null,
     taskId: openTaskId,

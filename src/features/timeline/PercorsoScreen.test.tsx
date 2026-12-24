@@ -771,4 +771,36 @@ describe('?compito= (Home "Apri")', () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Prenotare la sala")).toBeTruthy();
   });
+
+  it("a deleted task does not open, not even once it is restored", () => {
+    const gone = task("soon", { dueDate: at(3), title: "Prenotare la sala", deleted: true });
+    const screenOf = (tasks: PercorsoData["tasks"]) => (
+      <PercorsoScreen
+        data={makeData({ tasks })}
+        today={TODAY}
+        previewId={null}
+        emailEnabled
+        openTaskId="soon"
+      />
+    );
+    const view = render(screenOf([gone]));
+    view.rerender(screenOf([{ ...gone, deleted: false }]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("advice saved before the sections were renamed (FEAT-2026-029)", () => {
+  it("saving another field never sends the hint, old or translated", async () => {
+    const advice =
+      "Controlla in Budget quali pagamenti restano e quando. Prepara contanti o bonifici e chi li consegna il giorno stesso.";
+    renderScreen({ tasks: [task("soon", { dueDate: at(3), title: "Saldi", advice })] });
+    await userEvent.click(screen.getByTestId("task-title"));
+    await userEvent.click(await screen.findByRole("button", { name: "Modifica" }));
+    await userEvent.type(screen.getByDisplayValue("Saldi"), " fornitori");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(actions.updateTaskAction).toHaveBeenCalled());
+    const sent = JSON.stringify(actions.updateTaskAction.mock.calls);
+    expect(sent).toContain("Saldi fornitori");
+    expect(sent).not.toMatch(/advice|Controlla in/);
+  });
 });

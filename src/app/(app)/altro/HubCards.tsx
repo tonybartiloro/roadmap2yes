@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Gift, MapPin, type LucideIcon } from "lucide-react";
+import { navVisibility } from "@/components/nav-visibility";
 import { loadDecisionList } from "@/features/decisions/data";
 import type { Db as DecisionsDb } from "@/features/decisions/data";
 import { loadToThank } from "@/features/home/box-data";
@@ -62,17 +64,18 @@ async function ReadCard({
   return <Card {...card} detail={await read()} />;
 }
 
-/**
- * The two large cards of "Altro" (design §4): Regali and Data e location are one tap away here on
- * phones; from 1024 px they are in the menu. Each reads on its own, after the page is drawn.
- */
-export function HubCards({ gifts }: { gifts: boolean }) {
+const GRID = "grid grid-cols-2 gap-3 lg:hidden";
+
+/** Which cards there are depends on the gifts permission, read here so the options never wait. */
+async function Cards() {
+  await connection();
+  const { gifts } = await navVisibility(await createClient());
   const cards = [
     ...(gifts ? [{ href: "/regali", title: "Regali", icon: Gift, read: toThank }] : []),
     { href: "/scelte", title: "Data e location", icon: MapPin, read: chosen },
   ];
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:hidden" data-testid="altro-cards">
+    <ul className={GRID} data-testid="altro-cards">
       {cards.map(({ read, ...card }) => (
         <li key={card.href} className="min-w-0 only:col-span-2">
           <Suspense fallback={<Card {...card} />}>
@@ -81,5 +84,25 @@ export function HubCards({ gifts }: { gifts: boolean }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * The two large cards of "Altro" (design §4): Regali and Data e location are one tap away here on
+ * phones; from 1024 px they are in the menu. Each reads on its own, after the page is drawn.
+ */
+export function HubCards() {
+  const place = <div className="bg-card shadow-card h-28 rounded-lg" />;
+  return (
+    <Suspense
+      fallback={
+        <div aria-hidden className={GRID}>
+          {place}
+          {place}
+        </div>
+      }
+    >
+      <Cards />
+    </Suspense>
   );
 }

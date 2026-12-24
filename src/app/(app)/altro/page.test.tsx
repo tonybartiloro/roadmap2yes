@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ gifts: true, toThank: vi.fn(), decisions: vi.fn() }));
 
+vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/components/nav-visibility", () => ({
   navVisibility: async () => ({ guests: true, gifts: mocks.gifts }),
@@ -16,8 +17,11 @@ const { default: AltroPage } = await import("./page");
 
 /** The page as the browser ends up with it: every card read is done. */
 async function render(): Promise<Document> {
-  const { prelude } = await prerender(await AltroPage(), { onError: () => {} });
+  // A read that throws would leave the placeholder, which looks the same: no error may get out.
+  const errors: unknown[] = [];
+  const { prelude } = await prerender(<AltroPage />, { onError: (e) => void errors.push(e) });
   const html = await new Response(prelude).text();
+  expect(errors).toEqual([]);
   return new DOMParser().parseFromString(html, "text/html");
 }
 

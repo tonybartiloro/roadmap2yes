@@ -14,13 +14,11 @@ import {
   UserCog,
   type LucideIcon,
 } from "lucide-react";
-import { navVisibility } from "@/components/nav-visibility";
 import { PageHeader } from "@/components/PageHeader";
 import { OPTIONS_SECTION_LABEL } from "@/components/section-label";
 import { SignOutButton } from "@/features/auth/SignOutButton";
 import { LIST_COPY } from "@/features/email-texts/copy";
 import { COPY } from "@/features/email-service/copy";
-import { createClient } from "@/lib/supabase/server";
 import { HubCards } from "./HubCards";
 
 export const metadata: Metadata = { title: OPTIONS_SECTION_LABEL };
@@ -126,8 +124,7 @@ function Row({ href, label, description, icon: Icon }: Item) {
  * The route `/altro`: "Altro" with the Regali and Data e location cards below 1024 px, "Opzioni" from
  * there (design §4). The index of the secondary areas, plus "Esci" (AC62).
  */
-export default async function AltroPage() {
-  const { gifts } = await navVisibility(await createClient());
+export default function AltroPage() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <PageHeader
@@ -140,7 +137,7 @@ export default async function AltroPage() {
         help="/altro"
         className="mb-0 md:mb-0"
       />
-      <HubCards gifts={gifts} />
+      <HubCards />
       <Link
         href="/guida"
         className="bg-card shadow-card hover:bg-muted focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-lg px-4 py-3 focus-visible:ring-2 focus-visible:outline-none"

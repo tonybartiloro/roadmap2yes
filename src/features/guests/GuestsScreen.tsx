@@ -955,7 +955,7 @@ export function GuestsScreen({
   return (
     // Room under the list for the (up to three rows tall) selection bar.
     <div
-      className={`flex flex-col gap-4 ${selecting ? "pb-44" : "pb-4"}`}
+      className={`flex flex-col gap-4 ${selecting ? "pb-56" : "pb-4"}`}
       data-testid="guests-screen"
     >
       <PageHeader
