@@ -37,9 +37,7 @@ export function PeoplePane({
   onFilters,
   list,
   handlers,
-  personId,
-  keptId,
-  onPerson,
+  column,
   personRsvp,
   presenceOf,
   focusChosenRef,
@@ -85,21 +83,7 @@ export function PeoplePane({
     canFilterToSend,
   } = model;
 
-  // The column shows the chosen person while in the list; else the one already there; else the
-  // first one. After a delete, the next one. Only the choice of whoever is at this screen changes
-  // it: not a person the partner adds, and not a filter that a save just emptied of them.
-  const order = filtering && !byRecipient ? flat : sections.flatMap((s) => s.members);
-  const [shownId, setShownId] = useState<string | null>(null);
-  const [at, setAt] = useState(0);
-  const chosen = order.findIndex((g) => g.id === personId);
-  const found = chosen >= 0 ? chosen : order.findIndex((g) => g.id === shownId);
-  const deleted = shownId !== null && !live.some((g) => g.id === shownId);
-  const kept = keptId !== null && keptId === personId ? live.find((g) => g.id === keptId) : null;
-  const current =
-    kept ?? order[found >= 0 ? found : deleted ? Math.min(at, order.length - 1) : 0] ?? null;
-  const index = current ? order.findIndex((g) => g.id === current.id) : -1;
-  if (index >= 0 && index !== at) setAt(index);
-  if (current && current.id !== shownId) setShownId(current.id);
+  const { current } = column;
   useEffect(() => {
     if (!focusChosenRef.current || !current) return;
     // wait for the list without the deleted person
@@ -404,6 +388,7 @@ export function PeoplePane({
         ) : current ? (
           <PersonPanel
             key={current.id}
+            settling={column.settling}
             person={current}
             rsvp={personRsvp(current) ?? null}
             partners={partners}
@@ -413,11 +398,11 @@ export function PeoplePane({
             canWrite={canWrite}
             presenceOf={presenceOf}
             onEdit={() => {
-              onPerson(current.id);
+              column.pin(current.id);
               openSheet({ kind: "guest", guest: current, groupId: null });
             }}
             onDelete={() => {
-              onPerson(current.id);
+              column.pin(current.id);
               askDelete(current);
             }}
           />

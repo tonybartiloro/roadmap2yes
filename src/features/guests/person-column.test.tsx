@@ -6,8 +6,9 @@ import { toast, Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForToastTimers } from "../../../tests/support/toasts";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => "/invitati",
 }));
 const actions = vi.hoisted(() => ({ removeEntityAction: vi.fn() }));
@@ -256,7 +257,7 @@ describe("a presence written from the column is never lost in silence (REV3)", (
     rsvpActions.setResponseAction.mockResolvedValueOnce(saved("yes"));
     render(screenOf(PEOPLE));
     await userEvent.click(choice("Anna", "Viene"));
-    expect(await screen.findByText(/^Presenza di Anna Prova non salvata/)).toBeTruthy();
+    expect(await screen.findByText("Non so se la presenza di Anna Prova è stata salvata. Controlla.")).toBeTruthy();
     expect(pressed("Anna", "In attesa")).toBe(true);
     expect(choice("Anna", "Viene").getAttribute("aria-disabled")).toBeNull();
     await userEvent.click(choice("Anna", "Viene"));
@@ -280,7 +281,7 @@ describe("a presence written from the column is never lost in silence (REV3)", (
     rsvpActions.restoreResponsesAction.mockRejectedValueOnce(new Error("offline"));
     await userEvent.click(choice("Anna", "Viene"));
     await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
-    expect(await screen.findByText(/^Annulla non riuscito per Anna Prova/)).toBeTruthy();
+    expect(await screen.findByText("Non so se la presenza di Anna Prova è stata ripristinata. Controlla.")).toBeTruthy();
     expect(pressed("Anna", "Viene")).toBe(true);
     expect(choice("Anna", "Non viene").getAttribute("aria-disabled")).toBeNull();
   });
@@ -396,5 +397,97 @@ describe("the selection bar across 1024 px", () => {
       />,
     );
     expect(screen.getByRole("dialog", { name: "Assegna a gruppo" })).toBeTruthy();
+  });
+});
+
+const answered = (guestId: string, status: "yes" | "no", updatedAt = "t1") => ({
+  guestId,
+  status,
+  diet: [],
+  dietNote: null,
+  source: "couple" as const,
+  answeredAt: "2026-12-24T10:00:00Z",
+  updatedAt,
+});
+const onlyPending = () =>
+  userEvent.click(screen.getByRole("button", { name: "In attesa", pressed: false }));
+const moment = () => new Promise((resolve) => setTimeout(resolve, 900));
+
+describe("the newer data wins over what was written here (REV3-12)", () => {
+  it("an answer removed later shows 'In attesa' again, and 'Viene' writes again", async () => {
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    const { rerender } = render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    rerender(screenOf(PEOPLE, { responses: [answered("g1", "yes")] }));
+    expect(pressed("Anna", "Viene")).toBe(true);
+    // removed: by the partner, the sheet, "Segna presenza"
+    rerender(screenOf(PEOPLE));
+    expect(pressed("Anna", "In attesa")).toBe(true);
+    await userEvent.click(choice("Anna", "Viene"));
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("after a lost answer it reads the data again, once the connection is back", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    rsvpActions.setResponseAction.mockRejectedValueOnce(new Error("offline"));
+    render(screenOf(PEOPLE));
+    await userEvent.click(choice("Anna", "Viene"));
+    await screen.findByText("Non so se la presenza di Anna Prova è stata salvata. Controlla.");
+    expect(router.refresh).not.toHaveBeenCalled();
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    onLine.mockRestore();
+  });
+});
+
+describe("who the column shows (REV3-13)", () => {
+  async function savedOutOfFilter() {
+    rsvpActions.setResponseAction.mockResolvedValue(saved("yes"));
+    const view = render(screenOf(PEOPLE));
+    await onlyPending();
+    await userEvent.click(choice("Anna", "Viene"));
+    view.rerender(screenOf(PEOPLE, { responses: [answered("g1", "yes")] }));
+    return view;
+  }
+
+  it("'Modifica' and closing the sheet keep the saved person", async () => {
+    await savedOutOfFilter();
+    await userEvent.click(within(column("Anna")).getByRole("button", { name: "Modifica" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }));
+    expect(column("Anna")).toBeTruthy();
+  });
+
+  it("a double click on 'Elimina' deletes one person, and the successor ignores it for a moment", async () => {
+    actions.removeEntityAction.mockResolvedValue({ ok: true, data: { version: 2 } });
+    const view = await savedOutOfFilter();
+    await userEvent.dblClick(within(column("Anna")).getByRole("button", { name: "Elimina" }));
+    expect(actions.removeEntityAction).toHaveBeenCalledTimes(1);
+    expect(column("Anna")).toBeTruthy();
+    view.rerender(screenOf(PEOPLE.slice(1)));
+    // the second click of a slow pair lands on who came after
+    await userEvent.click(within(column("Bruno")).getByRole("button", { name: "Elimina" }));
+    await userEvent.click(choice("Bruno", "Viene"));
+    expect(actions.removeEntityAction).toHaveBeenCalledTimes(1);
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(1);
+    await moment();
+    await userEvent.click(choice("Bruno", "Viene"));
+    expect(rsvpActions.setResponseAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("a partner's answer that takes the shown person out of the filter does not change the column", async () => {
+    const { rerender } = render(screenOf(PEOPLE));
+    await onlyPending();
+    rerender(screenOf(PEOPLE, { responses: [answered("g1", "no")] }));
+    expect(screen.queryByRole("button", { name: /^Anna Prova/ })).toBeNull();
+    expect(column("Anna")).toBeTruthy();
+  });
+
+  it("leaving Persone lets the saved person go", async () => {
+    await savedOutOfFilter();
+    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Persone" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Cerca per nome" }), "Prova");
+    expect(column("Bruno")).toBeTruthy();
   });
 });

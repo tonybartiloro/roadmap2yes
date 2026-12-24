@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { draftOf } from "@/features/rsvp/ResponseFields";
@@ -17,9 +17,12 @@ import { ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { useSetResponse } from "./use-set-response";
 import { fullName } from "./view";
 
-/** What was written and the screen has not read yet; `base` is the version the screen had then. */
+/**
+ * What was written and the screen has not read yet. It lives only while the screen holds the data it
+ * was confirmed on (`seen`, unset while the write is at work): newer data always wins.
+ */
 interface Written {
-  base: string | null;
+  seen?: object | undefined;
   status: Presence;
   row: ResponseRow | null;
 }
@@ -35,7 +38,14 @@ export interface ColumnPresence {
  * "Presenza" of the right column: one touch writes, the toast takes it back. Held by the screen, not
  * by the column, so that a write ends the same whoever is shown by then.
  */
-export function useColumnPresence({ onWrite }: { onWrite: (personId: string) => void }): {
+export function useColumnPresence({
+  data,
+  onWrite,
+}: {
+  /** The answers as the screen last read them: a new object every time they are read. */
+  data: object | undefined;
+  onWrite: (personId: string) => void;
+}): {
   of: (person: GuestView, rsvp: GuestSheetRsvp) => ColumnPresence;
   dialogs: ReactNode;
 } {
@@ -44,6 +54,11 @@ export function useColumnPresence({ onWrite }: { onWrite: (personId: string) => 
   const [written, setWritten] = useState<ReadonlyMap<string, Written>>(new Map());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(new Set<string>());
+  // the data of the screen when a write ends, not when it started
+  const latest = useRef(data);
+  useEffect(() => {
+    latest.current = data;
+  }, [data]);
   const [leaving, setLeaving] = useState<ConfirmRequest | null>(null);
 
   const keep = (id: string, value: Written | null) =>
@@ -74,7 +89,7 @@ export function useColumnPresence({ onWrite }: { onWrite: (personId: string) => 
     toast.dismiss(`presence-${id}`);
     lock(id, true);
     const shown: Presence = status ?? "pending";
-    keep(id, { base, status: shown, row: before?.row ?? null });
+    keep(id, { status: shown, row: before?.row ?? null });
     // preferences as last written, not as the screen still has them
     const from = before?.row
       ? draftOf({ ...rsvp.response!, diet: before.row.diet, dietNote: before.row.diet_note })
@@ -96,7 +111,7 @@ export function useColumnPresence({ onWrite }: { onWrite: (personId: string) => 
       return;
     }
     const { previous, response } = out.outcome;
-    keep(id, { base, status: shown, row: response });
+    keep(id, { seen: latest.current, status: shown, row: response });
     const items = restoreItemsOf([{ id, previous, token: response?.updated_at ?? null }]);
     toast(`Presenza di ${name} salvata.`, {
       id: `presence-${id}`,
@@ -118,7 +133,7 @@ export function useColumnPresence({ onWrite }: { onWrite: (personId: string) => 
 
   function of(person: GuestView, rsvp: GuestSheetRsvp): ColumnPresence {
     const entry = written.get(person.id);
-    const fresh = entry && entry.base === (rsvp.response?.updatedAt ?? null) ? entry : null;
+    const fresh = entry && (busy.has(person.id) || entry.seen === data) ? entry : null;
     const shown = fresh?.status ?? rsvp.presence;
     const pending = busy.has(person.id);
     return {

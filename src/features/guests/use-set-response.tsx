@@ -18,8 +18,14 @@ interface Conflict {
   resolve: (force: boolean) => void;
 }
 
-/** A failed reload while offline would leave the app for the browser's error page. */
-const online = () => typeof navigator === "undefined" || navigator.onLine;
+/**
+ * Reads the screen again, now or as soon as the connection is back: a reload while offline would
+ * leave the app for the browser's error page.
+ */
+function readAgain(refresh: () => void) {
+  if (navigator.onLine) refresh();
+  else window.addEventListener("online", () => refresh(), { once: true });
+}
 
 /**
  * Writes one person's answer with the version check, and puts it back. On a conflict it asks with
@@ -61,11 +67,11 @@ export function useSetResponse({
       try {
         out = await setResponseAction({ guestId: guest.id, ...valuesOf(draft), expected: token });
       } catch {
-        if (online()) router.refresh();
+        readAgain(() => router.refresh());
         return {
           ok: false as const,
           lost: true as const,
-          message: `Presenza di ${name} non salvata: nessuna risposta dal server. Controllatela e riprovate.`,
+          message: `Non so se la presenza di ${name} è stata salvata. Controlla.`,
         };
       } finally {
         setWriting((n) => n - 1);
@@ -97,10 +103,8 @@ export function useSetResponse({
     try {
       result = await restoreResponsesAction({ items });
     } catch {
-      toast.error(
-        `Annulla non riuscito per ${name}: nessuna risposta dal server. Controllate la sua presenza.`,
-      );
-      if (online()) router.refresh();
+      toast.error(`Non so se la presenza di ${name} è stata ripristinata. Controlla.`);
+      readAgain(() => router.refresh());
       return false;
     }
     if (!result.ok) {

@@ -51,6 +51,7 @@ import {
 import type { ScreenSheet } from "./screen-types";
 import { SelectionBar, type BarSheet } from "./SelectionBar";
 import { TablesPane } from "./TablesPane";
+import { useColumnPerson } from "./use-column-person";
 import { useColumnPresence } from "./use-column-presence";
 import { useGuestActions } from "./use-guest-actions";
 import { useGuestEmails } from "./use-guest-emails";
@@ -131,21 +132,7 @@ export function GuestsScreen({
   menuActions?: readonly MenuAction[];
   emptyExtra?: React.ReactNode;
 }) {
-  // the row chosen for the right column: by a touch, by adding or restoring someone here
-  const [personId, setPersonId] = useState<string | null>(null);
-  const [keptId, setKeptId] = useState<string | null>(null);
-  const choosePerson = useCallback((id: string) => {
-    setPersonId(id);
-    setKeptId(null);
-  }, []);
   const focusChosenRef = useRef<string | null>(null);
-  const actions = useGuestActions({ onRestored: choosePerson });
-  const presence = useColumnPresence({
-    onWrite: (id) => {
-      setPersonId(id);
-      setKeptId(id);
-    },
-  });
   const [barSheet, setBarSheet] = useState<BarSheet>(null);
   const [filters, setFiltersState] = useState<GuestFilters>(NO_FILTERS);
   useEarlyInput("guest-search", filters.query, (query) =>
@@ -214,6 +201,18 @@ export function GuestsScreen({
   // `?vista=sala` opens Tavoli with the room (AC1); any other value is the list.
   const [vista, setVista] = useVista(initialVista);
   const shownTab = vista === "sala" ? "tables" : tab;
+  const column = useColumnPerson({
+    filters,
+    live,
+    order:
+      model.filtering && !model.byRecipient ? model.flat : model.sections.flatMap((s) => s.members),
+    active: shownTab === "people",
+  });
+  const { choose } = column;
+  const actions = useGuestActions({ onRestored: choose });
+  const presence = useColumnPresence({ data: rsvp?.snapshot, onWrite: column.pin });
+  // one "Elimina" per person and version, however fast or late the clicks: a restore is a new version
+  const deleting = useRef(new Set<string>());
   const canWriteTables = canWrite;
   const [focusRequest, setFocusRequest] = useState<MoveRequest | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
@@ -243,10 +242,13 @@ export function GuestsScreen({
       return next;
     });
   }, []);
-  const onOpen = useCallback((guest: GuestView) => {
-    if (isWideNow()) choosePerson(guest.id);
-    else setSheet({ kind: "guest", guest, groupId: null });
-  }, [choosePerson]);
+  const onOpen = useCallback(
+    (guest: GuestView) => {
+      if (isWideNow()) choose(guest.id);
+      else setSheet({ kind: "guest", guest, groupId: null });
+    },
+    [choose],
+  );
 
   const onSend = useCallback((recipient: Recipient) => setSheet({ kind: "link", recipient }), []);
   const canSendInvites = rsvp?.canWrite === true;
@@ -464,7 +466,13 @@ export function GuestsScreen({
     setSheet(null);
     // the row of whoever takes their place in the column gets the focus
     if (isWideNow()) focusChosenRef.current = guest.id;
-    void actions.remove({ kind: "guest", id: guest.id, version: guest.version }, fullName(guest));
+    const once = `${guest.id}:${guest.version}`;
+    if (deleting.current.has(once)) return;
+    deleting.current.add(once);
+    const failed = () => deleting.current.delete(once);
+    void actions
+      .remove({ kind: "guest", id: guest.id, version: guest.version }, fullName(guest))
+      .then((done) => (done ? null : failed()), failed);
   }
 
   // the same choices and the same queue as the Inviti tab
@@ -718,9 +726,7 @@ export function GuestsScreen({
                 onFilters={setFilters}
                 list={list}
                 handlers={handlers}
-                personId={personId}
-                keptId={keptId}
-                onPerson={choosePerson}
+                column={column}
                 presenceOf={presence.of}
                 focusChosenRef={focusChosenRef}
                 personRsvp={guestSheetRsvp}
@@ -821,7 +827,7 @@ export function GuestsScreen({
       {presence.dialogs}
 
       <GuestsSheets
-        onGuestAdded={choosePerson}
+        onGuestAdded={choose}
         model={model}
         sheet={sheet}
         openSheet={setSheet}

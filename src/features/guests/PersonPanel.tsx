@@ -71,7 +71,10 @@ export function PersonPanel({
   presenceOf,
   onEdit,
   onDelete,
+  settling = false,
 }: {
+  /** Just took the place of a removed person: clicks of the same pointer are dropped. */
+  settling?: boolean;
   person: GuestView;
   rsvp: GuestSheetRsvp | null;
   partners: PartnerNames;
@@ -110,7 +113,14 @@ export function PersonPanel({
   ];
   const writable = Boolean(rsvp?.canWrite && rsvp.writesReady && !spouse);
   return (
-    <div className="bg-card shadow-card flex flex-col gap-4 rounded-[24px] p-5">
+    <div
+      className="bg-card shadow-card flex flex-col gap-4 rounded-[24px] p-5"
+      onClickCapture={(event) => {
+        if (!settling) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <div className="flex items-center gap-3">
         <Avatar text={initials(person)} className="size-16 text-xl" />
         <div className="min-w-0">
