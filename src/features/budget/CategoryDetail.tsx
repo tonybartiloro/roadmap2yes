@@ -255,7 +255,7 @@ export function CategoryDetail({
       <Button
         type="button"
         variant="ghost"
-        className="text-destructive"
+        className={cn("text-destructive", wide && "-mr-5")}
         data-testid="category-delete"
         onClick={deleteCategory}
       >
@@ -285,7 +285,7 @@ export function CategoryDetail({
     <section
       data-testid={`budget-category-${category.id}`}
       {...(wide ? { "aria-labelledby": headingId } : {})}
-      className={cn("flex flex-col gap-4", wide && cn(CARD_BOX, "gap-3 px-5 pt-2 pb-5"))}
+      className={cn("flex flex-col gap-4", wide && cn(CARD_BOX, "gap-3 px-5 py-4"))}
     >
       {wide ? (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -352,7 +352,7 @@ export function CategoryDetail({
             <Button
               type="button"
               variant="ghost"
-              className="-mr-4"
+              className="-mr-5"
               data-testid="item-add"
               onClick={() => setSheet({ kind: "item", item: null })}
             >
@@ -500,39 +500,50 @@ export function CategoryDetail({
                   ) : null}
 
                   {canWrite ? (
-                    <div className="flex flex-wrap gap-x-1 gap-y-2">
-                      {item.status === "agreed" ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="px-4"
-                          data-testid="payment-add"
-                          onClick={() => setSheet({ kind: "payment", item, payment: null })}
-                        >
-                          <Plus aria-hidden className="size-4" />
-                          Registra un pagamento
-                        </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={cn("px-2", !wide && "text-sm")}
-                        onClick={() => setSheet({ kind: "item", item })}
-                        aria-label={`Modifica la voce «${item.description}»`}
+                    <div className="@container">
+                      <div
+                        className={cn(
+                          "flex flex-wrap items-center gap-x-3 gap-y-1",
+                          // a last line of text buttons: their padding is already the margin
+                          item.status === "agreed" ? "@max-[480px]:-mb-2.5" : "-mb-2.5",
+                        )}
                       >
-                        <Pencil aria-hidden className="size-4" />
-                        Modifica la voce
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={cn("text-destructive px-2", !wide && "text-sm")}
-                        onClick={() => void removeItem(item)}
-                        aria-label={`Elimina la voce «${item.description}»`}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                        Elimina la voce
-                      </Button>
+                        {item.status === "agreed" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="px-4 @max-[560px]:px-3 @max-[560px]:text-sm"
+                            data-testid="payment-add"
+                            onClick={() => setSheet({ kind: "payment", item, payment: null })}
+                          >
+                            <Plus aria-hidden className="size-4" />
+                            Registra un pagamento
+                          </Button>
+                        ) : null}
+                        {/* The two go to the next line together, never one alone. */}
+                        <div className="-ml-2 flex gap-x-1 @max-[290px]:[&_svg]:hidden">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="px-2 @max-[560px]:text-sm"
+                            onClick={() => setSheet({ kind: "item", item })}
+                            aria-label={`Modifica la voce «${item.description}»`}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                            Modifica la voce
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="text-destructive px-2 @max-[560px]:text-sm"
+                            onClick={() => void removeItem(item)}
+                            aria-label={`Elimina la voce «${item.description}»`}
+                          >
+                            <Trash2 aria-hidden className="size-4" />
+                            Elimina la voce
+                          </Button>
+                        </div>
+                      </div>
                     </div>
                   ) : null}
                 </li>

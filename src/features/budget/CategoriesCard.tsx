@@ -85,8 +85,11 @@ export function CategoriesCard({
           aria-current={current ? "true" : undefined}
           data-testid={`category-${view?.defaultKey ?? line.categoryId}`}
           className={cn(
-            "focus-visible:ring-ring hover:bg-muted/60 flex min-h-11 items-center gap-3 border-l-[3px] border-transparent py-3 pr-5 pl-[17px] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-            current && "border-primary bg-muted forced-colors:border-[Highlight]",
+            "focus-visible:ring-ring hover:bg-muted/60 relative flex min-h-11 items-center gap-3 py-3 pr-5 pl-5 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+            // A mark of its own, short of the ends: the card's corner never bends it. A border, so
+            // forced colors keep it.
+            current &&
+              "bg-muted before:border-primary before:absolute before:inset-y-2 before:left-0 before:rounded-full before:border-l-[3px] forced-colors:before:border-[Highlight]",
           )}
         >
           <span
@@ -129,10 +132,7 @@ export function CategoriesCard({
   };
 
   return (
-    <section
-      aria-labelledby="categories-heading"
-      className={cn(CARD_BOX, "overflow-hidden pt-2 pb-3")}
-    >
+    <section aria-labelledby="categories-heading" className={cn(CARD_BOX, "overflow-hidden py-4")}>
       <div className="flex min-h-11 items-center justify-between gap-3 px-5">
         <h2
           id="categories-heading"
@@ -148,7 +148,7 @@ export function CategoriesCard({
             variant="ghost"
             aria-label="Aggiungi categoria"
             onClick={onAdd}
-            className="-mr-4 hidden lg:inline-flex"
+            className="-mr-5 hidden lg:inline-flex"
           >
             <Plus aria-hidden className="size-4" />
             Aggiungi

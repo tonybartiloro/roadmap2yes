@@ -112,7 +112,7 @@ export function TotalCard({
       aria-labelledby="total-heading"
       className={cn(
         CARD_BOX,
-        "@container flex flex-col p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:content-start lg:items-start lg:gap-x-3",
+        "@container flex flex-col p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:content-between lg:items-start lg:gap-x-3",
       )}
     >
       <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:@min-[520px]:col-span-1">
@@ -177,7 +177,7 @@ export function TotalCard({
         }
       />
 
-      <div className="border-border mt-4 flex items-baseline justify-between gap-3 border-t pt-3 lg:order-1 lg:col-span-2 lg:row-start-4 lg:text-sm">
+      <div className="border-border mt-4 flex items-baseline justify-between gap-3 border-t pt-3 lg:order-1 lg:col-span-2 lg:row-start-5 lg:text-sm lg:@min-[520px]:row-start-4">
         <span className="text-muted-foreground">
           Non assegnato<span className="hidden lg:inline"> a nessuna categoria</span>
         </span>
@@ -186,20 +186,30 @@ export function TotalCard({
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-1 gap-y-2 lg:col-span-2 lg:row-start-5 lg:gap-x-2 lg:@min-[520px]:col-span-1 lg:@min-[520px]:col-start-2 lg:@min-[520px]:row-start-1 lg:@min-[520px]:mt-0 lg:@min-[520px]:flex-nowrap">
+      <div className="mt-3 flex flex-wrap gap-x-1 gap-y-2 lg:col-span-2 lg:row-start-4 lg:gap-x-2 lg:@min-[520px]:col-span-1 lg:@min-[520px]:col-start-2 lg:@min-[520px]:row-start-1 lg:@min-[520px]:mt-0 lg:@min-[520px]:flex-nowrap">
         {canWrite ? (
-          <Button type="button" variant="outline" onClick={onEdit}>
+          <Button type="button" variant="outline" className="px-4 sm:px-5" onClick={onEdit}>
             <Pencil aria-hidden className="size-4" />
             Modifica
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" onClick={onHistory}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="px-4 sm:px-5 lg:@min-[520px]:-mr-5"
+          onClick={onHistory}
+        >
           <History aria-hidden className="size-4" />
           Storico
         </Button>
       </div>
 
-      <div className="border-border mt-3 border-t pt-1 md:border-t-0 md:pt-0 lg:col-span-2 lg:row-start-3 lg:mt-3">
+      <div
+        className={cn(
+          "border-border mt-3 border-t pt-1 md:border-t-0 md:pt-0 lg:col-span-2 lg:row-start-3 lg:mt-3",
+          !allOpen && "max-md:-mb-2.5",
+        )}
+      >
         <button
           type="button"
           aria-expanded={allOpen}
@@ -211,7 +221,7 @@ export function TotalCard({
         </button>
         <Figures
           className={cn(
-            "grid-cols-2 pt-2 md:grid md:grid-cols-3 md:pt-0 @min-[640px]:grid-cols-5",
+            "grid-cols-2 gap-x-1 pt-2 md:grid md:grid-cols-3 md:pt-0 @min-[640px]:grid-cols-5 lg:[&>div]:pl-2",
             !allOpen && "hidden",
           )}
           rows={[

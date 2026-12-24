@@ -183,19 +183,19 @@ function MoneyNotice({
     <div
       data-testid="money-notice"
       className={cn(
-        "col-span-full flex items-start gap-3 rounded-lg px-4 py-3 lg:rounded-xl",
+        "col-span-full flex items-start gap-3 rounded-lg px-4 py-3 lg:items-center lg:rounded-xl lg:px-5",
         isOver ? "bg-wine-soft" : "bg-gold-soft",
       )}
     >
-      <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-      <div className="min-w-0">
+      <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 lg:mt-0" />
+      <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:justify-between lg:gap-4">
         <p className="font-semibold">
           {isOver
             ? `${fromEstimate ? "La stima" : "Il concordato"} supera il budget di ${formatEuroNb(over)}.`
             : `Siete vicini al budget: restano ${formatEuroNb(free)}.`}
         </p>
         {isOver ? (
-          <div className="flex flex-wrap gap-x-5">
+          <div className="-mb-2 flex flex-wrap gap-x-5 lg:-my-1 lg:shrink-0">
             {fromEstimate ? (
               <Link href="/budget/costi" className={ALERT_ACTION}>
                 Vedi le voci più alte

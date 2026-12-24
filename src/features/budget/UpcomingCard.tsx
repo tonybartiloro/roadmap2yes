@@ -38,77 +38,95 @@ export function UpcomingCard({
   const more = (count: number) => (count === 1 ? "Altro 1 pagamento" : `Altri ${count} pagamenti`);
 
   return (
-    <section aria-labelledby="upcoming-heading" className={cn(CARD_BOX, "p-5")}>
+    <section aria-labelledby="upcoming-heading" className={cn(CARD_BOX, "flex flex-col p-5")}>
       <h2 id="upcoming-heading" className={CARD_TITLE}>
         Prossimi pagamenti
       </h2>
       {upcoming.length === 0 ? (
-        <p className="text-muted-foreground mt-2" data-testid="upcoming-empty">
+        // Beside a taller total the sentence sits in the middle of what is left.
+        <p
+          className="text-muted-foreground mt-2 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:text-center"
+          data-testid="upcoming-empty"
+        >
           Nessun pagamento in programma.
         </p>
       ) : (
-        <ul className="mt-2 flex flex-col" data-testid="upcoming-payments">
+        <ul className="mt-2 flex flex-1 flex-col" data-testid="upcoming-payments">
           {upcoming.map((payment, index) => {
             const row = payments.find((p) => p.id === payment.paymentId);
             const first = index === 0;
             const due = payment.daysUntil < 0 ? formatLongDate : dayMonth;
+            const title = row ? KIND_LABELS[row.kind] : payment.itemDescription;
+            const detail = `${payment.itemDescription} · ${payment.categoryName}`;
+            const paid =
+              row && canWrite ? (
+                <Button
+                  type="button"
+                  variant={first ? "default" : "ghost"}
+                  className={cn(first ? "mt-2 self-start" : "-mr-5 shrink-0")}
+                  onClick={() => onPaid(row)}
+                >
+                  Segna pagato
+                </Button>
+              ) : null;
+            const about = (
+              <span className="text-muted-foreground truncate text-sm" title={detail}>
+                {detail}
+              </span>
+            );
             return (
               <li
                 key={payment.paymentId}
                 className={cn(
-                  first &&
-                    (payment.overdue
-                      ? "bg-wine-soft rounded-[18px] px-4 py-3"
-                      : "bg-gold-soft rounded-[18px] px-4 py-3"),
-                  !first && "border-border border-b py-2 last:border-b-0",
-                  !first && !open && (index < 3 ? "hidden lg:block" : "hidden"),
+                  // The soonest takes the height the card has to spare.
+                  first && "flex flex-col justify-between rounded-[18px] px-4 py-3 lg:flex-1",
+                  first && (payment.overdue ? "bg-wine-soft" : "bg-gold-soft"),
+                  !first && "border-border flex-col border-b py-2 last:border-b-0",
+                  !first && (open ? "flex" : index < 3 ? "hidden lg:flex" : "hidden"),
                 )}
               >
-                {first ? (
-                  <p
-                    className={cn(
-                      "flex items-center gap-1.5 text-sm font-semibold",
-                      payment.overdue ? "text-destructive" : "text-gold-text",
-                    )}
-                  >
-                    {payment.overdue ? <Clock aria-hidden className="size-4 shrink-0" /> : null}
-                    {dueText(payment.daysUntil)} · {due(payment.dueDate)}
-                  </p>
-                ) : null}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col">
+                  {first ? (
+                    <p
+                      className={cn(
+                        "flex items-center gap-1.5 text-sm font-semibold",
+                        payment.overdue ? "text-destructive" : "text-gold-text",
+                      )}
+                    >
+                      {payment.overdue ? <Clock aria-hidden className="size-4 shrink-0" /> : null}
+                      {dueText(payment.daysUntil)} · {due(payment.dueDate)}
+                    </p>
+                  ) : null}
+                  <div className="flex items-center justify-between gap-3">
                     <Link
                       href={`/budget/${payment.categoryId}`}
                       scroll={false}
-                      className="focus-visible:ring-ring -my-2.5 flex min-h-11 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      aria-label={row ? `${title} · ${payment.itemDescription}` : undefined}
+                      className="focus-visible:ring-ring -my-2.5 flex min-h-11 min-w-0 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      <span className="py-2.5">
-                        {row ? `${KIND_LABELS[row.kind]} · ` : ""}
-                        {payment.itemDescription}
-                      </span>
+                      {title}
                     </Link>
-                    {first ? (
-                      <span className="text-muted-foreground text-sm">{payment.categoryName}</span>
-                    ) : (
+                    <span className={cn(AMOUNT, "font-semibold")}>
+                      {money(payment.amountCents)}
+                    </span>
+                  </div>
+                  {first ? about : null}
+                </div>
+                {first ? (
+                  paid
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-col">
+                      {about}
                       <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
                         {payment.overdue ? <Clock aria-hidden className="size-4 shrink-0" /> : null}
                         {payment.overdue ? `${dueText(payment.daysUntil)} · ` : ""}
-                        {formatLongDate(payment.dueDate)} · {payment.categoryName}
+                        {formatLongDate(payment.dueDate)}
                       </span>
-                    )}
+                    </div>
+                    {paid}
                   </div>
-                  <span className={cn(AMOUNT, "font-semibold")}>{money(payment.amountCents)}</span>
-                </div>
-                {row && canWrite ? (
-                  <Button
-                    type="button"
-                    variant={first ? "default" : "ghost"}
-                    className={cn("mt-2", !first && "mt-0 -ml-4")}
-                    onClick={() => onPaid(row)}
-                  >
-                    Segna pagato
-                  </Button>
-                ) : null}
+                )}
               </li>
             );
           })}
