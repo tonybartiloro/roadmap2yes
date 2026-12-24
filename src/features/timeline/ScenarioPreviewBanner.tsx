@@ -43,7 +43,7 @@ export function ScenarioPreviewBanner({
       data-preview-banner
       role="status"
       data-testid="preview-banner"
-      className="bg-card border-primary sticky top-0 z-20 -mx-4 flex flex-col gap-1.5 border-y-2 border-dashed px-4 py-2 md:-mx-8 md:px-8"
+      className="bg-card border-primary sticky top-0 z-20 -mx-4 flex flex-col gap-1.5 border-y-2 border-dashed px-4 py-2 md:mx-0 md:rounded-lg md:border-x-2"
     >
       <div className="flex flex-col">
         <p className="flex items-start gap-2 text-base leading-6 font-semibold">

@@ -29,7 +29,7 @@ export function TableCard({
       type="button"
       onClick={onOpen}
       data-testid="table-card"
-      className="border-border bg-card hover:border-primary focus-visible:ring-ring flex min-h-11 w-full flex-col gap-1 rounded-lg border p-4 text-left focus-visible:ring-2 focus-visible:outline-none"
+      className="border-input bg-card hover:border-primary focus-visible:ring-ring flex min-h-11 w-full flex-col gap-1 rounded-lg border p-4 text-left focus-visible:ring-2 focus-visible:outline-none"
     >
       <span className="font-semibold break-words">{table.name}</span>{" "}
       <span className="tabular-nums">{seatsText(occupancy)}</span>

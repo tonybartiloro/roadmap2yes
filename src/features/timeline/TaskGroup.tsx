@@ -74,7 +74,7 @@ export function TaskGroup({
       aria-labelledby={`${bodyId}-title`}
       className="flex flex-col gap-3"
     >
-      <h2 id={`${bodyId}-title`} className="text-[22px] leading-7">
+      <h2 id={`${bodyId}-title`} className="text-section">
         {collapsible ? (
           <button
             type="button"

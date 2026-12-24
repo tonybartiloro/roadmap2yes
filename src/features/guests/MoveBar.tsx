@@ -49,7 +49,7 @@ export function MoveBar({
       role="group"
       aria-label={`Sposta ${label}`}
       data-testid="move-bar"
-      className="bg-card border-input sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-2 rounded-md border p-2 md:bottom-4 print:hidden"
+      className="bg-card border-input sticky bottom-[calc(var(--bar-space)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-md border p-2 md:bottom-4 print:hidden"
     >
       <p className="mr-auto min-w-0 text-base font-medium">
         {moving.refused ? SPOT_TAKEN : `Sposta ${label}`}

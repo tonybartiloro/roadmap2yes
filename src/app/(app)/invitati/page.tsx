@@ -62,7 +62,7 @@ export default async function GuestsRoute({
   if (!(await canReadGuests(db))) {
     return (
       <div className="flex flex-col gap-2" data-testid="guests-invite-only">
-        <h1 className="text-2xl leading-8 font-semibold">Questo spazio è su invito</h1>
+        <h1 className="font-heading text-page">Questo spazio è su invito</h1>
         <p className="text-muted-foreground text-lg">
           Non hai ancora accesso agli invitati. Chiedi a chi te l&apos;ha condiviso di aggiornare i
           tuoi permessi.
