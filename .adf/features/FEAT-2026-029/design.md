@@ -239,7 +239,7 @@ Quattro, ognuno con le sue rose, tutti con gli stessi caratteri.
 | Pagina di risposta, lista nozze per gli ospiti | nuovi colori, caratteri e pulsanti; stessi testi, ordine e link. Testo 18 px. Niente rose né barra |
 | Invito animato e carta ferma | invariati: hanno colori propri |
 | Video ed email già mandati, "Inviti mandati" | invariati |
-| Email nuove | stessa struttura, colori dal tema tradotto, sempre chiare; titoli in Georgia |
+| Email nuove | stessa struttura, colori del nuovo Giardino per tutti, logo dal tema tradotto; sempre chiare; titoli in Georgia |
 | Logo nelle email | **i 12 file `public/brand/email/logo-*.png` restano**: le email già ricevute li caricano ancora |
 | Accesso, invito al partner, pagina di guasto | token del tema; `global-error.tsx` e `manifest.ts` hanno colori scritti a mano da aggiornare |
 

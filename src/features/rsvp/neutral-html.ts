@@ -11,8 +11,8 @@ export const NEUTRAL_HEADING = "Questo link non funziona più";
 export const NEUTRAL_TEXT = "Se pensi sia un errore, scrivi a chi ti ha invitato.";
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#fbf7f0;--fg:#2b2a26}
-@media(prefers-color-scheme:dark){:root{--bg:#171611;--fg:#f2ede2}}
+:root{color-scheme:light dark;--bg:#f3f4ef;--fg:#1e2a23}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--fg:#f0f2ea}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:36rem;margin:0 auto;padding:40px 24px}

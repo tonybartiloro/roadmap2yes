@@ -37,9 +37,16 @@ describe.each(Object.entries(PAGES))("%s page", (_name, html) => {
     expect(html).toContain("header svg{display:block;height:28px");
   });
 
-  it("uses the Giardino primary", () => {
-    const giardino = getTheme(DEFAULT_THEME_ID);
-    expect(cssVar(html, "light", "primary")).toBe(giardino.light.primary.toLowerCase());
-    expect(cssVar(html, "dark", "primary")).toBe(giardino.dark.primary.toLowerCase());
+  it.each(["light", "dark"] as const)("uses the Giardino tokens in %s", (mode) => {
+    const tokens = getTheme(DEFAULT_THEME_ID)[mode];
+    for (const [name, token] of [
+      ["bg", "background"],
+      ["fg", "foreground"],
+      ["primary", "primary"],
+      ["on-primary", "primaryForeground"],
+      ["muted", "mutedForeground"],
+    ] as const) {
+      expect(cssVar(html, mode, name), name).toBe(tokens[token].toLowerCase());
+    }
   });
 });
