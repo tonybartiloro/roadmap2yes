@@ -45,7 +45,7 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
     >
       <span
         aria-hidden
-        className="bg-soft hidden size-10 shrink-0 place-items-center rounded-full lg:grid"
+        className="bg-muted hidden size-10 shrink-0 place-items-center rounded-full lg:grid"
       >
         <SlidersHorizontal className="size-5" />
       </span>

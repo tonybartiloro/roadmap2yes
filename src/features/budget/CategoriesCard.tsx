@@ -91,7 +91,10 @@ export function CategoriesCard({
         >
           <span
             aria-hidden
-            className="bg-soft grid size-10 shrink-0 place-items-center rounded-full"
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-full",
+              current ? "bg-card" : "bg-muted",
+            )}
           >
             <Icon className="size-5" />
           </span>
@@ -126,7 +129,10 @@ export function CategoriesCard({
   };
 
   return (
-    <section aria-labelledby="categories-heading" className={cn(CARD_BOX, "overflow-hidden py-2")}>
+    <section
+      aria-labelledby="categories-heading"
+      className={cn(CARD_BOX, "overflow-hidden pt-2 pb-3")}
+    >
       <div className="flex min-h-11 items-center justify-between gap-3 px-5">
         <h2
           id="categories-heading"

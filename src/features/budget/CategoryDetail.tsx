@@ -289,7 +289,10 @@ export function CategoryDetail({
     >
       {wide ? (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 id={headingId} className="text-section min-w-0 [overflow-wrap:anywhere]">
+          <h2
+            id={headingId}
+            className="text-section min-w-0 -translate-y-[3px] [overflow-wrap:anywhere]"
+          >
             {category.name}
           </h2>
           {actions}
@@ -360,7 +363,7 @@ export function CategoryDetail({
           <EmptyState
             title="Nessuna voce: aggiungi la prima"
             description="Una voce è una spesa di questa categoria, ad esempio «Menu per 80 persone»."
-            {...(wide ? { className: "shadow-none p-4" } : {})}
+            {...(wide ? { className: "shadow-none p-4 [&_h2]:font-sans [&_h2]:text-base" } : {})}
           />
         ) : (
           <ul className={cn("flex flex-col", wide ? "" : "gap-3")}>
@@ -413,12 +416,18 @@ export function CategoryDetail({
                               : "grid-cols-[minmax(0,1fr)_auto]",
                           )}
                         >
-                          <span className="col-start-1 row-start-1 self-end font-semibold lining-nums tabular-nums">
+                          <span
+                            className={cn(
+                              "col-start-1 row-start-1 font-semibold lining-nums tabular-nums",
+                              wide && "self-end",
+                            )}
+                          >
                             {KIND_LABELS[payment.kind]} · {money(payment.amountCents)}
                           </span>
                           <span
                             className={cn(
-                              "col-start-1 row-start-2 self-start text-sm",
+                              "col-start-1 row-start-2 text-sm",
+                              wide && "self-start",
                               payment.paid ? "text-success" : "text-muted-foreground",
                             )}
                           >
@@ -503,6 +512,7 @@ export function CategoryDetail({
                       <Button
                         type="button"
                         variant="ghost"
+                        className={cn(!wide && "px-2 text-sm")}
                         onClick={() => setSheet({ kind: "item", item })}
                         aria-label={`Modifica la voce «${item.description}»`}
                       >
@@ -512,7 +522,7 @@ export function CategoryDetail({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="text-destructive"
+                        className={cn("text-destructive", !wide && "px-2 text-sm")}
                         onClick={() => void removeItem(item)}
                         aria-label={`Elimina la voce «${item.description}»`}
                       >

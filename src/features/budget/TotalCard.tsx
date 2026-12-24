@@ -59,20 +59,19 @@ export function TotalCard({
 
   if (budget === null) {
     return (
-      <div className={cn(CARD_BOX, "p-5")}>
-        <EmptyState
-          icon={<Wallet className="size-8" />}
-          title="Budget da definire"
-          description="Parti da una cifra indicativa: potrai cambiarla."
-          action={
-            canWrite ? (
-              <Button type="button" onClick={onEdit} data-testid="total-set">
-                Imposta il budget
-              </Button>
-            ) : null
-          }
-        />
-      </div>
+      <EmptyState
+        className="justify-center"
+        icon={<Wallet className="size-8" />}
+        title="Budget da definire"
+        description="Parti da una cifra indicativa: potrai cambiarla."
+        action={
+          canWrite ? (
+            <Button type="button" onClick={onEdit} data-testid="total-set">
+              Imposta il budget
+            </Button>
+          ) : null
+        }
+      />
     );
   }
 
@@ -116,7 +115,7 @@ export function TotalCard({
         "@container flex flex-col p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:content-start lg:items-start lg:gap-x-3",
       )}
     >
-      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+      <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:@min-[520px]:col-span-1">
         <h2 id="total-heading" className="text-muted-foreground font-sans text-sm font-semibold">
           {label}
         </h2>
@@ -187,7 +186,7 @@ export function TotalCard({
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:flex-nowrap">
+      <div className="mt-3 flex flex-wrap gap-2 lg:col-span-2 lg:row-start-5 lg:@min-[520px]:col-span-1 lg:@min-[520px]:col-start-2 lg:@min-[520px]:row-start-1 lg:@min-[520px]:mt-0 lg:@min-[520px]:flex-nowrap">
         {canWrite ? (
           <Button type="button" variant="outline" onClick={onEdit}>
             <Pencil aria-hidden className="size-4" />
