@@ -133,10 +133,10 @@ function AppView({ snapshot }: { snapshot: AppSnapshot }) {
           {SERVICES.map((name) => (
             <div
               key={name}
-              className="border-border flex min-h-11 items-center gap-3 rounded-md border px-3 py-2"
+              className="border-input flex min-h-11 items-center gap-3 rounded-md border px-3"
             >
               <RadioGroupItem value={name} id={`choose-${name}`} />
-              <Label htmlFor={`choose-${name}`} className="flex-1 py-1 text-base">
+              <Label htmlFor={`choose-${name}`} className="flex-1 py-2.5 text-base">
                 {name === "gmail" ? COPY.chooseGmail : COPY.chooseResend}
               </Label>
             </div>

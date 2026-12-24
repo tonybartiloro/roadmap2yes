@@ -28,13 +28,14 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   const tokenHash = first(params.token_hash);
   // `unknown` keeps the form (the token is only consumed by the action, which then asks to try again).
-  const valid = emailNotOff(await loadEmailState()) && first(params.type) === "recovery" && !!tokenHash;
+  const valid =
+    emailNotOff(await loadEmailState()) && first(params.type) === "recovery" && !!tokenHash;
 
   return (
     <PublicShell>
       {valid && tokenHash ? (
         <>
-          <h1 className="font-heading mb-2 text-[28px] leading-9">Sei quasi dentro.</h1>
+          <h1 className="font-heading text-page mb-2">Sei quasi dentro.</h1>
           <p className="text-muted-foreground mb-6">
             Scegli un nuovo codice: da ora entri con quello.
           </p>
@@ -42,7 +43,7 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Sear
         </>
       ) : (
         <>
-          <h1 className="font-heading mb-4 text-[28px] leading-9">Link non valido</h1>
+          <h1 className="font-heading text-page mb-4">Link non valido</h1>
           <p className="text-muted-foreground mb-8" data-testid="recovery-link-invalid">
             {RECOVERY_LINK_INVALID}
           </p>

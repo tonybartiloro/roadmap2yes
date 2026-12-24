@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
 import { pageContext } from "@/features/onboarding/server";
 import { loadProfiles } from "@/features/settings/data";
 import { ProfilesView } from "@/features/settings/ProfilesView";
@@ -16,13 +16,12 @@ export default async function ProfilesPage() {
   const view = await loadProfiles(db, userId);
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="font-heading text-[28px] leading-9">Profili</h1>
+      <PageHeader
+        title="Profili"
+        back={{ href: "/altro", label: "Opzioni" }}
+        className="mb-0 md:mb-0"
+      />
       <ProfilesView view={view} scope={`${userId}:${view.me.id}`} />
-      <p>
-        <Link href="/altro" className="text-primary underline underline-offset-4">
-          Torna a Opzioni
-        </Link>
-      </p>
     </div>
   );
 }

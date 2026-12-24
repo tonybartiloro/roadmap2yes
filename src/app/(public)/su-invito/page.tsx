@@ -17,7 +17,7 @@ export default async function InviteOnlyPage() {
   await connection();
   return (
     <PublicShell>
-      <h1 className="font-heading mb-4 text-[28px] leading-9">Questo spazio è su invito</h1>
+      <h1 className="font-heading text-page mb-4">Questo spazio è su invito</h1>
       <p className="text-muted-foreground mb-8 text-lg" data-testid="invite-only-message">
         Chiedi a chi te l&apos;ha condiviso di mandarti un invito.
       </p>

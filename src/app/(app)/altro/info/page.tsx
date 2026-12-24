@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { PageHeader } from "@/components/PageHeader";
 import { APP_NAME } from "@/components/app-name";
 import { Mark } from "@/components/brand/Logo";
 import { getNow } from "@/lib/clock";
@@ -29,7 +30,11 @@ export default async function InfoPage() {
   const [check, now] = await Promise.all([lastCheck(), getNow()]);
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="font-heading text-[28px] leading-9">Info</h1>
+      <PageHeader
+        title="Info"
+        back={{ href: "/altro", label: "Opzioni" }}
+        className="mb-0 md:mb-0"
+      />
       <dl className="border-border bg-card divide-border divide-y rounded-lg border">
         <div className="flex justify-between gap-4 px-4 py-3">
           <dt className="text-muted-foreground">App</dt>

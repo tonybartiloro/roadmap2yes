@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { HelpLink } from "@/components/HelpLink";
+import { PageHeader } from "@/components/PageHeader";
 import { loadServicePage, type Db } from "@/features/email-service/data";
 import { EmailServiceView } from "@/features/email-service/EmailServiceView";
 import { COPY } from "@/features/email-service/copy";
@@ -31,10 +31,12 @@ export default async function EmailServicePage() {
   });
   return (
     <div className="flex max-w-xl min-w-0 flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-heading text-[28px] leading-9">{COPY.title}</h1>
-        <HelpLink route="/altro/servizio-email" />
-      </div>
+      <PageHeader
+        title={COPY.title}
+        back={{ href: "/altro", label: "Opzioni" }}
+        help="/altro/servizio-email"
+        className="mb-0 md:mb-0"
+      />
       <EmailServiceView snapshot={snapshot} />
     </div>
   );

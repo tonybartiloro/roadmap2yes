@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { FocusHeading } from "@/features/guide/FocusHeading";
 import { GUIDE_TITLE_ID, GuideMarkdown } from "@/features/guide/GuideMarkdown";
 import { extractTitle, stripChangelog } from "@/features/guide/markdown";
@@ -34,15 +35,19 @@ export default async function GuideDocPage({ params }: { params: Params }) {
   return (
     <div className="flex max-w-prose flex-col gap-6">
       <FocusHeading targetId={GUIDE_TITLE_ID} />
-      <Link href="/guida" className={BACK_CLASS}>
-        ← Guida
+      <Link
+        href="/guida"
+        aria-label="Indietro: Guida"
+        className="bg-card shadow-card focus-visible:ring-ring inline-flex size-11 items-center justify-center self-start rounded-full focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft aria-hidden className="size-[22px]" />
       </Link>
       {isEmpty ? (
         <div className="flex flex-col gap-4">
           <h1
             id={GUIDE_TITLE_ID}
             tabIndex={-1}
-            className="font-heading text-[28px] leading-9 focus:outline-none"
+            className="font-heading text-page focus:outline-none"
           >
             {page.title}
           </h1>

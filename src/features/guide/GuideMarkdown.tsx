@@ -31,12 +31,10 @@ function buildComponents(slugs: readonly string[], label: string): Components {
         {...plain(props)}
         id={GUIDE_TITLE_ID}
         tabIndex={-1}
-        className="font-heading scroll-mt-4 text-[28px] leading-9 focus:outline-none"
+        className="font-heading text-page scroll-mt-4 [overflow-wrap:anywhere] focus:outline-none"
       />
     ),
-    h2: (props: Props<"h2">) => (
-      <h2 {...plain(props)} className="font-heading mt-4 text-2xl leading-8" />
-    ),
+    h2: (props: Props<"h2">) => <h2 {...plain(props)} className="font-heading text-section mt-4" />,
     h3: (props: Props<"h3">) => (
       <h3 {...plain(props)} className="font-heading mt-2 text-xl leading-7" />
     ),

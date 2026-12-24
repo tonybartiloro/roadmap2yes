@@ -59,7 +59,7 @@ export function GiftsSummary({
         <button
           type="button"
           onClick={onShowToThank}
-          className={`${TILE} focus-visible:ring-ring hover:bg-muted min-h-11 focus-visible:ring-2 focus-visible:outline-none`}
+          className={`${TILE} border-input focus-visible:ring-ring hover:bg-muted min-h-11 focus-visible:ring-2 focus-visible:outline-none`}
         >
           {thank}
         </button>

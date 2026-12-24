@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MailX } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadPreferences } from "@/features/notifications/data";
 import { PreferenceSwitches } from "@/features/notifications/PreferenceSwitches";
@@ -21,7 +22,11 @@ export default async function PromemoriaPage() {
   const emailEnabled = emailNotOff(await loadEmailState());
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="font-heading text-[28px] leading-9">Promemoria email</h1>
+      <PageHeader
+        title="Promemoria email"
+        back={{ href: "/altro", label: "Opzioni" }}
+        className="mb-0 md:mb-0"
+      />
       {emailEnabled ? <Switches /> : <EmailOffExplanation />}
     </div>
   );
