@@ -500,11 +500,12 @@ export function CategoryDetail({
                   ) : null}
 
                   {canWrite ? (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-x-1 gap-y-2">
                       {item.status === "agreed" ? (
                         <Button
                           type="button"
                           variant="outline"
+                          className="px-4"
                           data-testid="payment-add"
                           onClick={() => setSheet({ kind: "payment", item, payment: null })}
                         >
