@@ -7,15 +7,16 @@ import { toast } from "sonner";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
-import { formatShortDate, plural } from "@/components/format";
+import { formatLongDate, formatShortDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
-import { budgetTotals, budgetWarnings, categoryTotals, itemPaidCents } from "@/domain/budget";
+import { budgetTotals, budgetWarnings, categoryAmount, categoryTotals } from "@/domain/budget";
 import { costLinkNote, costLinkState } from "@/domain/other-costs";
 import { CostChangedHint } from "@/features/other-costs/CostChangedHint";
 import { ConfirmDialog } from "@/features/guests/RecentlyDeleted";
 import { EstimateChangedHint } from "@/features/location-costs/EstimateChangedHint";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import {
   moveAndDeleteCategoryAction,
   removeCategoryAction,
@@ -27,7 +28,17 @@ import { CategorySheet } from "./CategorySheet";
 import { ItemSheet } from "./ItemSheet";
 import { KIND_LABELS, budgetInput, STATUS_LABELS, UNDO_MS } from "./model";
 import { costsGoText, MoveSheet } from "./MoveSheet";
-import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
+import {
+  AMOUNT,
+  CARD_BOX,
+  CARD_TITLE,
+  Figures,
+  ThinBar,
+  WarningList,
+  euroList,
+  shareOf,
+  type Figure,
+} from "./parts";
 import { PaymentSheet } from "./PaymentSheet";
 import type { BudgetSnapshot, ItemView, LinkedCostView, PaymentView } from "./types";
 import { usePaymentActions } from "./use-payment-actions";
@@ -39,7 +50,7 @@ type Sheet =
   | { kind: "move" };
 
 /**
- * One category (design §3.6): Assegnato and the totals, the warm notices, its items (Previsto /
+ * One category (FEAT-2026-031): Assegnato and the totals, the warm notices, its items (Previsto /
  * Concordato / Annullata) and, under each agreed item, its payments. Deleting an empty category
  * has "Annulla"; one with items asks "Sposta in…" first.
  */
@@ -47,10 +58,15 @@ export function CategoryDetail({
   snapshot,
   categoryId,
   today,
+  canWrite = true,
+  wide = false,
 }: {
   snapshot: BudgetSnapshot;
   categoryId: string;
   today: PlainDate;
+  canWrite?: boolean;
+  /** In the right column of a computer: one card with an `h2`, not a page. */
+  wide?: boolean;
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -215,119 +231,174 @@ export function CategoryDetail({
   const sheetItem = sheet?.kind === "item" ? sheet.item : null;
   const paymentsOf = (item: ItemView) => snapshot.payments.filter((p) => p.itemId === item.id);
 
-  return (
-    <div className="flex flex-col gap-6" data-testid={`budget-category-${category.id}`}>
-      <div>
-        <PageHeader
-          // a long name in a 320 px header: smaller, so it does not stack on four lines
-          title={<span className="max-[359px]:text-section block">{category.name}</span>}
-          back={{ href: "/budget", label: "Soldi" }}
-          help="/budget"
-          className="mb-3 md:mb-3"
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => setSheet({ kind: "category" })}>
-            <Pencil aria-hidden className="size-4" />
-            Modifica
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="category-delete"
-            onClick={deleteCategory}
-          >
-            <Trash2 aria-hidden className="size-4" />
-            Elimina
-          </Button>
-        </div>
-      </div>
+  const money = euroList([
+    totals.assigned ?? 0,
+    totals.planned,
+    totals.agreed,
+    totals.paid,
+    totals.remaining,
+    ...items.flatMap((i) => [i.plannedCents, i.agreedCents ?? 0]),
+    ...items.flatMap((i) => paymentsOf(i).map((p) => p.amountCents)),
+  ]);
+  const date = wide ? formatLongDate : formatShortDate;
+  const headingId = `category-heading-${category.id}`;
+  const amount = categoryAmount(snapshot.items, category.id);
+  const share = totals.assigned === null ? null : shareOf(amount, totals.assigned);
+  const over = totals.assigned === null ? 0 : Math.max(0, amount - totals.assigned);
 
-      <UnassignedLine total={all.total} unassigned={all.unassigned} />
+  const actions = canWrite ? (
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" onClick={() => setSheet({ kind: "category" })}>
+        <Pencil aria-hidden className="size-4" />
+        Modifica
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="text-destructive"
+        data-testid="category-delete"
+        onClick={deleteCategory}
+      >
+        <Trash2 aria-hidden className="size-4" />
+        Elimina
+      </Button>
+    </div>
+  ) : null;
+
+  const rows: Figure[] = [
+    {
+      label: "Assegnato",
+      value: totals.assigned === null ? "Non assegnato" : money(totals.assigned),
+      testId: "cat-assigned",
+    },
+    {
+      label: "Concordato",
+      value: money(totals.agreed),
+      testId: "cat-agreed",
+      note: { text: `previsto ${money(totals.planned)}`, testId: "cat-planned" },
+    },
+    { label: "Pagato", value: money(totals.paid), testId: "cat-paid" },
+    { label: "Ancora da pagare", value: money(totals.remaining), testId: "cat-remaining" },
+  ];
+
+  return (
+    <section
+      data-testid={`budget-category-${category.id}`}
+      {...(wide ? { "aria-labelledby": headingId } : {})}
+      className={cn("flex flex-col gap-4", wide && cn(CARD_BOX, "gap-3 px-5 pt-2 pb-5"))}
+    >
+      {wide ? (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 id={headingId} className="text-section min-w-0 [overflow-wrap:anywhere]">
+            {category.name}
+          </h2>
+          {actions}
+        </div>
+      ) : (
+        <div>
+          <PageHeader
+            // a long name in a 320 px header: smaller, so it does not stack on four lines
+            title={<span className="max-[359px]:text-section block">{category.name}</span>}
+            back={{ href: "/budget", label: "Soldi" }}
+            help="/budget"
+            className="mb-3 md:mb-3"
+          />
+          {actions}
+        </div>
+      )}
 
       <section
         aria-label="Totali della categoria"
-        className="border-border bg-card flex flex-col gap-4 rounded-lg border p-4"
+        className={cn(
+          "@container flex flex-col gap-3",
+          wide ? "border-border border-b pb-4" : cn(CARD_BOX, "p-5"),
+        )}
       >
-        <AmountList
-          rows={[
-            {
-              label: "Assegnato",
-              value: totals.assigned === null ? "Non assegnato" : formatEuroNb(totals.assigned),
-              testId: "cat-assigned",
-            },
-            { label: "Previsto", value: formatEuroNb(totals.planned), testId: "cat-planned" },
-            { label: "Concordato", value: formatEuroNb(totals.agreed), testId: "cat-agreed" },
-            { label: "Pagato", value: formatEuroNb(totals.paid), testId: "cat-paid" },
-            {
-              label: "Ancora da pagare",
-              value: formatEuroNb(totals.remaining),
-              testId: "cat-remaining",
-            },
-          ]}
-        />
-        <CategoryBar
-          label={category.name}
-          agreed={totals.agreed}
-          paid={totals.paid}
-          assigned={totals.assigned}
-        />
+        <Figures rows={rows} className="grid-cols-2 @min-[480px]:grid-cols-4" />
+        {wide || totals.assigned === null ? null : (
+          <div className="flex flex-col gap-1">
+            <ThinBar percent={over > 0 ? 100 : (share ?? 0)} />
+            <p
+              className="text-muted-foreground text-sm lining-nums tabular-nums"
+              data-testid="bar-text"
+            >
+              {share === null ? "" : `${share}% di ${money(totals.assigned)}`}
+              {over > 0 ? (
+                <span className="text-destructive font-semibold">
+                  {" · "}oltre di {money(over)}
+                </span>
+              ) : null}
+              {totals.paid > 0 ? ` · ${money(totals.paid)} pagati` : ""}
+            </p>
+          </div>
+        )}
       </section>
 
-      <WarningList warnings={warnings} />
+      {/* A computer lists every notice under the total, on the left. */}
+      {wide ? null : <WarningList warnings={warnings} />}
 
       <section aria-labelledby="items-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="items-heading" className="text-xl leading-7 font-semibold">
+          <h2 id="items-heading" className={CARD_TITLE}>
             Voci
           </h2>
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="item-add"
-            onClick={() => setSheet({ kind: "item", item: null })}
-          >
-            <Plus aria-hidden className="size-4" />
-            Aggiungi voce
-          </Button>
+          {canWrite ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="-mr-4"
+              data-testid="item-add"
+              onClick={() => setSheet({ kind: "item", item: null })}
+            >
+              <Plus aria-hidden className="size-4" />
+              Aggiungi voce
+            </Button>
+          ) : null}
         </div>
 
         {items.length === 0 ? (
           <EmptyState
             title="Nessuna voce: aggiungi la prima"
             description="Una voce è una spesa di questa categoria, ad esempio «Menu per 80 persone»."
+            {...(wide ? { className: "shadow-none p-4" } : {})}
           />
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className={cn("flex flex-col", wide ? "" : "gap-3")}>
             {items.map((item) => {
               const itemPayments = paymentsOf(item);
-              const paid = itemPaidCents(item, snapshot.payments);
+              const shown = item.status === "agreed" ? (item.agreedCents ?? 0) : item.plannedCents;
               return (
                 <li
                   key={item.id}
                   data-testid={`item-${item.id}`}
-                  className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+                  className={cn(
+                    "flex flex-col gap-3",
+                    wide
+                      ? "border-border border-b py-4 first:pt-0 last:border-b-0 last:pb-0"
+                      : cn(CARD_BOX, "p-4"),
+                  )}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <h3 className="font-semibold break-words">{item.description}</h3>
-                      <p className="text-muted-foreground text-sm">{STATUS_LABELS[item.status]}</p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col">
+                      <h3 className="font-semibold [overflow-wrap:anywhere]">{item.description}</h3>
+                      <p className="text-muted-foreground text-sm">
+                        {STATUS_LABELS[item.status]}
+                        {item.locationOptionId ? " · dalla location scelta" : ""}
+                      </p>
                     </div>
-                    <div className="flex flex-col items-end tabular-nums">
-                      <span>Previsto {formatEuroNb(item.plannedCents)}</span>
-                      {item.status === "agreed" ? (
-                        <span className="font-semibold">
-                          Concordato {formatEuroNb(item.agreedCents ?? 0)}
+                    <div className="flex flex-col items-end">
+                      <span className={cn(AMOUNT, "font-semibold")}>{money(shown)}</span>
+                      {item.status === "planned" ? null : (
+                        <span className={cn(AMOUNT, "text-muted-foreground text-sm")}>
+                          previsto {money(item.plannedCents)}
                         </span>
-                      ) : null}
-                      {item.status === "agreed" ? (
-                        <span className="text-muted-foreground text-sm">
-                          Pagato {formatEuroNb(paid)}
-                        </span>
-                      ) : null}
+                      )}
                     </div>
                   </div>
 
-                  {hintFor(item)}
+                  <div className={cn("contents", !canWrite && "[&_button]:hidden")}>
+                    {hintFor(item)}
+                  </div>
 
                   {itemPayments.length > 0 ? (
                     <ul className="border-border flex flex-col border-t" aria-label="Pagamenti">
@@ -335,96 +406,121 @@ export function CategoryDetail({
                         <li
                           key={payment.id}
                           data-testid={`payment-${payment.id}`}
-                          className="border-border flex flex-wrap items-center justify-between gap-2 border-b py-2 last:border-b-0"
+                          className={cn(
+                            "border-border grid items-center gap-x-2 border-b py-2 last:border-b-0 last:pb-0",
+                            wide
+                              ? "grid-cols-[minmax(0,1fr)_auto_auto]"
+                              : "grid-cols-[minmax(0,1fr)_auto]",
+                          )}
                         >
-                          <div className="flex flex-col">
-                            <span className="tabular-nums">
-                              {KIND_LABELS[payment.kind]} · {formatEuroNb(payment.amountCents)}
-                            </span>
-                            <span className="text-muted-foreground text-sm">
-                              {payment.paid ? (
-                                <>
-                                  <Check aria-hidden className="mr-1 inline size-4" />
-                                  Pagato
-                                  {payment.paidOn ? ` il ${formatShortDate(payment.paidOn)}` : ""}
-                                </>
-                              ) : payment.dueDate ? (
-                                `Da pagare entro il ${formatShortDate(payment.dueDate)}`
-                              ) : (
-                                "Da pagare, senza scadenza"
+                          <span className="col-start-1 row-start-1 self-end font-semibold lining-nums tabular-nums">
+                            {KIND_LABELS[payment.kind]} · {money(payment.amountCents)}
+                          </span>
+                          <span
+                            className={cn(
+                              "col-start-1 row-start-2 self-start text-sm",
+                              payment.paid ? "text-success" : "text-muted-foreground",
+                            )}
+                          >
+                            {payment.paid ? (
+                              <>
+                                <Check aria-hidden className="mr-1 inline size-4" />
+                                Pagato{payment.paidOn ? ` il ${date(payment.paidOn)}` : ""}
+                              </>
+                            ) : payment.dueDate ? (
+                              `Da pagare entro il ${date(payment.dueDate)}`
+                            ) : (
+                              "Da pagare, senza scadenza"
+                            )}
+                          </span>
+                          {canWrite && !payment.paid ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className={cn(
+                                "col-start-2 justify-self-end",
+                                wide ? "row-span-2 row-start-1" : "row-start-2",
                               )}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {!payment.paid ? (
+                              onClick={() => void payments.markPaid(payment)}
+                            >
+                              Segna pagato
+                            </Button>
+                          ) : null}
+                          {canWrite ? (
+                            <div
+                              className={cn(
+                                "flex justify-end",
+                                wide
+                                  ? "col-start-3 row-span-2 row-start-1"
+                                  : "col-start-2 row-start-1",
+                              )}
+                            >
                               <Button
                                 type="button"
-                                variant="outline"
-                                onClick={() => void payments.markPaid(payment)}
+                                variant="ghost"
+                                size="icon"
+                                className="text-foreground"
+                                onClick={() => setSheet({ kind: "payment", item, payment })}
+                                aria-label={`Modifica il pagamento di ${formatEuroNb(payment.amountCents)}`}
                               >
-                                Segna pagato
+                                <Pencil aria-hidden className="size-4" />
                               </Button>
-                            ) : null}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => setSheet({ kind: "payment", item, payment })}
-                              aria-label={`Modifica il pagamento di ${formatEuroNb(payment.amountCents)}`}
-                            >
-                              <Pencil aria-hidden className="size-4" />
-                              Modifica
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() =>
-                                void payments.remove(
-                                  payment,
-                                  `Il pagamento di ${formatEuroNb(payment.amountCents)}`,
-                                )
-                              }
-                              aria-label={`Elimina il pagamento di ${formatEuroNb(payment.amountCents)}`}
-                            >
-                              <Trash2 aria-hidden className="size-4" />
-                              Elimina
-                            </Button>
-                          </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="text-foreground"
+                                onClick={() =>
+                                  void payments.remove(
+                                    payment,
+                                    `Il pagamento di ${formatEuroNb(payment.amountCents)}`,
+                                  )
+                                }
+                                aria-label={`Elimina il pagamento di ${formatEuroNb(payment.amountCents)}`}
+                              >
+                                <Trash2 aria-hidden className="size-4" />
+                              </Button>
+                            </div>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
                   ) : null}
 
-                  <div className="flex flex-wrap gap-2">
-                    {item.status === "agreed" ? (
+                  {canWrite ? (
+                    <div className="flex flex-wrap gap-2">
+                      {item.status === "agreed" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          data-testid="payment-add"
+                          onClick={() => setSheet({ kind: "payment", item, payment: null })}
+                        >
+                          <Plus aria-hidden className="size-4" />
+                          Registra un pagamento
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
-                        variant="outline"
-                        data-testid="payment-add"
-                        onClick={() => setSheet({ kind: "payment", item, payment: null })}
+                        variant="ghost"
+                        onClick={() => setSheet({ kind: "item", item })}
+                        aria-label={`Modifica la voce «${item.description}»`}
                       >
-                        <Plus aria-hidden className="size-4" />
-                        Registra un pagamento
+                        <Pencil aria-hidden className="size-4" />
+                        Modifica la voce
                       </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setSheet({ kind: "item", item })}
-                      aria-label={`Modifica «${item.description}»`}
-                    >
-                      <Pencil aria-hidden className="size-4" />
-                      Modifica
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => void removeItem(item)}
-                      aria-label={`Elimina «${item.description}»`}
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                      Elimina
-                    </Button>
-                  </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={() => void removeItem(item)}
+                        aria-label={`Elimina la voce «${item.description}»`}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        Elimina la voce
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -493,6 +589,6 @@ export function CategoryDetail({
         onClose={() => setConfirming(false)}
       />
       {payments.dialog}
-    </div>
+    </section>
   );
 }

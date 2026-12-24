@@ -102,9 +102,21 @@ async function loadPartners(db: Db): Promise<PartnerRow[]> {
   return rows as PartnerRow[];
 }
 
+/** A live category the user may see (RLS decides), for `/budget/[id]`. */
+export async function categoryExists(db: Db, id: string): Promise<boolean> {
+  const row = await db
+    .from("budget_categories")
+    .select("id")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (row.error) throw new BudgetLoadError("Budget: categorie", row.error);
+  return row.data !== null;
+}
+
 /**
  * Everything the Budget screens show: total history, live categories, items and payments.
- * `seedMissing` (only the `/budget` overview) is the lazy fallback of `seedDefaultCategories`.
+ * `seedMissing` (who may write) is the lazy fallback of `seedDefaultCategories`.
  */
 export async function loadBudget(
   db: Db,

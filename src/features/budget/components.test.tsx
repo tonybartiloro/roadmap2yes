@@ -178,14 +178,14 @@ describe("BudgetOverview (AC33, AC37)", () => {
     expect(warnings.innerHTML).not.toMatch(/text-destructive|bg-destructive/);
     expect(warnings.querySelector("svg")).not.toBeNull();
     const card = screen.getByTestId("category-catering");
-    expect(within(card).getByTestId("bar-text").textContent).toContain("130% concordato");
-    expect(within(card).getByRole("progressbar").getAttribute("aria-valuetext")).toBe(
-      "130% concordato",
+    // the bar is decorative: the words next to it say everything (FEAT-2026-031)
+    expect(within(card).getByTestId("bar-text").textContent!.replaceAll("\u00a0", " ")).toBe(
+      "130% di € 4.000 · oltre di € 1.200 · concordato",
     );
     expect(card.getAttribute("href")).toBe("/budget/cat");
   });
 
-  it("a plain '62% concordato' for a category within budget", () => {
+  it("a plain '62% di Assegnato' for a category within it", () => {
     render(
       <BudgetOverview
         snapshot={snapshot({
@@ -195,7 +195,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
         today={TODAY}
       />,
     );
-    expect(screen.getByText("62% concordato")).toBeTruthy();
+    expect(screen.getByText("62% di € 4.000 · concordato")).toBeTruthy();
     expect(screen.queryByTestId("budget-warnings")).toBeNull();
   });
 
@@ -242,8 +242,9 @@ describe("BudgetOverview (AC33, AC37)", () => {
     const rows = within(screen.getByTestId("upcoming-payments")).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Scaduto da 4 giorni"),
-      expect.stringContaining("Scade tra 7 giorni"),
-      expect.stringContaining("Scade tra 97 giorni"),
+      // only the soonest says how far it is; the others carry their date
+      expect.stringContaining("1 dicembre 2026"),
+      expect.stringContaining("1 marzo 2027"),
     ]);
   });
 
@@ -718,7 +719,9 @@ describe("CategoryDetail (AC34, AC35)", () => {
     mocks.actions.removeItemAction.mockResolvedValue({ ok: true, data: { version: 3 } });
     mocks.actions.restoreItemAction.mockResolvedValue({ ok: true, data: { version: 4 } });
     render(detail(snapshot({ items: [menu] })));
-    await userEvent.click(screen.getByRole("button", { name: "Elimina «Menu per 80 persone»" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Elimina la voce «Menu per 80 persone»" }),
+    );
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
     const [, options] = mocks.toast.mock.calls.at(-1)!;
     expect(options.duration).toBeGreaterThanOrEqual(8000);
@@ -934,7 +937,9 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
 
   it("the same notice in the item sheet", async () => {
     render(page(linked()));
-    await userEvent.click(screen.getByRole("button", { name: "Modifica «Location: Villa Bella»" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Modifica la voce «Location: Villa Bella»" }),
+    );
     const sheet = within(await screen.findByRole("dialog", { name: "Modifica la voce" }));
     expect(
       sheet.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),

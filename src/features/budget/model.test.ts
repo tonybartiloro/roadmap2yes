@@ -162,7 +162,7 @@ describe("dueText", () => {
   it("is calm and exact", () => {
     expect(dueText(0)).toBe("Scade oggi");
     expect(dueText(1)).toBe("Scade domani");
-    expect(dueText(10)).toBe("Scade tra 10 giorni");
+    expect(dueText(10)).toBe("Tra 10 giorni");
     expect(dueText(-1)).toBe("Scaduto ieri");
     expect(dueText(-4)).toBe("Scaduto da 4 giorni");
   });

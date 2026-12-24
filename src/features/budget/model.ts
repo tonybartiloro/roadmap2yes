@@ -26,11 +26,11 @@ export const REASON_MAX = 300;
 /** Annulla toasts stay at least 8 s (design §8). */
 export const UNDO_MS = 10_000;
 
-/** "Scade oggi", "Scade tra 3 giorni", "Scaduto da 2 giorni": calm wording for a payment due date. */
+/** "Scade oggi", "Tra 3 giorni", "Scaduto da 2 giorni": calm wording for a payment due date. */
 export function dueText(daysUntil: number): string {
   if (daysUntil === 0) return "Scade oggi";
   if (daysUntil === 1) return "Scade domani";
-  if (daysUntil > 1) return `Scade tra ${daysUntil} giorni`;
+  if (daysUntil > 1) return `Tra ${daysUntil} giorni`;
   return daysUntil === -1 ? "Scaduto ieri" : `Scaduto da ${-daysUntil} giorni`;
 }
 

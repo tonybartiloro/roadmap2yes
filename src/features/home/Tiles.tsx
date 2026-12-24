@@ -1,15 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  CalendarCheck,
-  Camera,
-  Flower2,
-  MapPin,
-  Music,
-  Users,
-  Utensils,
-  Wallet,
-} from "lucide-react";
+import { CalendarCheck, MapPin, Users } from "lucide-react";
+import { categoryIcon } from "@/components/category-icon";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
 import { moneyOutlook, type UpcomingPayment } from "@/domain/budget";
@@ -143,18 +135,6 @@ function Empty({ href, action, children }: { href: string; action: string; child
 
 /** How many categories of the estimate the tile lists. */
 const TOP = 3;
-
-/** A picture for the usual categories; the others get the wallet. */
-function categoryIcon(name: string) {
-  const usual = [
-    [/location/i, MapPin],
-    [/foto|video/i, Camera],
-    [/catering|banchetto|torta/i, Utensils],
-    [/fior|allestiment/i, Flower2],
-    [/music/i, Music],
-  ] as const;
-  return usual.find(([words]) => words.test(name))?.[1] ?? Wallet;
-}
 
 export function MoneyTile({ data, payments }: { data: MoneyData; payments: PaymentsData | null }) {
   const { budgetCents, estimate, categories } = data;

@@ -1,46 +1,62 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Clock, History, Pencil, Plus, Wallet } from "lucide-react";
-import { BudgetBar } from "@/components/BudgetBar";
-import { EmptyState } from "@/components/EmptyState";
-import { formatShortDate, plural } from "@/components/format";
+import { TriangleAlert } from "lucide-react";
 import { AddButton } from "@/components/AddButton";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
-import { budgetTotals, budgetWarnings, upcomingPayments } from "@/domain/budget";
+import {
+  budgetTotals,
+  budgetWarnings,
+  moneyEstimate,
+  moneyOutlook,
+  upcomingPayments,
+  type MoneyOutlook,
+} from "@/domain/budget";
+import type { CostsSummary } from "@/features/other-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
-import type { CostsSummary } from "@/features/other-costs/types";
+import { cn } from "@/lib/utils";
+import { CategoriesCard, categoryLines } from "./CategoriesCard";
 import { CategorySheet } from "./CategorySheet";
 import { CostsLink } from "./CostsLink";
 import { HistorySheet } from "./HistorySheet";
-import { budgetInput, dueText } from "./model";
-import { AmountList, CategoryBar, UnassignedLine, WarningList } from "./parts";
+import { budgetInput } from "./model";
+import { WarningList } from "./parts";
+import { TotalCard } from "./TotalCard";
 import { TotalSheet } from "./TotalSheet";
 import type { BudgetSnapshot } from "./types";
+import { UpcomingCard } from "./UpcomingCard";
 import { usePaymentActions } from "./use-payment-actions";
 
 type Sheet = "total" | "history" | "category" | null;
 
+const ALERT_ACTION =
+  "focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none";
+
 /**
- * Budget summary (design §3.6): the total with "Modifica" and "Storico", what is still not
- * assigned (sticky), warm notices, one bar per category with its text equivalent, and the next
- * payments in due-date order.
+ * Soldi without the chosen category (FEAT-2026-031): header, the over or near notice, the total,
+ * the payments and the categories. The wrapper is `contents`: the parts are cells of the page grid
+ * (`MoneyShell`), and in a plain column they simply stack.
  */
 export function BudgetOverview({
   snapshot,
   today,
   costs,
+  canWrite = true,
+  selectedId = null,
 }: {
   snapshot: BudgetSnapshot;
   today: PlainDate;
   /** The "Costi stimati" card (FEAT-2026-013); absent = no card. */
   costs?: CostsSummary;
+  canWrite?: boolean;
+  /** The category shown on the right (computer only). */
+  selectedId?: string | null;
 }) {
   const router = useRouter();
+  const categoriesRef = useRef<HTMLHeadingElement>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const close = (next: boolean) => {
     if (!next) setSheet(null);
@@ -49,193 +65,80 @@ export function BudgetOverview({
 
   const input = budgetInput(snapshot);
   const totals = budgetTotals(input);
-  const warnings = budgetWarnings(input, totals);
-  const upcoming = upcomingPayments(input, today);
-  const hasTotal = totals.total !== null;
+  const estimate =
+    costs?.status === "ready"
+      ? moneyEstimate({
+          state: costs.state,
+          totalCents: costs.totalCents === null ? null : Number(costs.totalCents),
+        })
+      : ({ state: "none" } as const);
+  const outlook = moneyOutlook(totals.total, totals, estimate);
+  // The notice above the total already says it.
+  const warnings = budgetWarnings(input, totals).filter(
+    (w) => !(outlook.state === "over" && w.kind === "total-over"),
+  );
+  const lines = categoryLines(snapshot, totals);
 
   return (
-    <div className="flex flex-col gap-6" data-testid="budget-overview">
-      <div>
-        <PageHeader
-          title="Soldi"
-          help="/budget"
-          className="mb-1 md:mb-1"
-          action={
-            <AddButton
-              label="Aggiungi una categoria"
-              testId="category-add"
-              onClick={() => setSheet("category")}
-            />
-          }
+    <div className="contents" data-testid="budget-overview">
+      <PageHeader
+        title="Soldi"
+        help="/budget"
+        className="col-span-full mb-0 md:mb-0"
+        {...(canWrite
+          ? {
+              action: (
+                <AddButton
+                  label="Aggiungi una categoria"
+                  testId="category-add"
+                  onClick={() => setSheet("category")}
+                />
+              ),
+            }
+          : {})}
+      />
+
+      <MoneyNotice
+        outlook={outlook}
+        estimateCents={estimate.state === "ready" ? estimate.cents : null}
+        canWrite={canWrite}
+        onBudget={() => setSheet("total")}
+        onCategories={() => categoriesRef.current?.focus()}
+      />
+
+      <div className="col-span-full flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_284px] xl:grid-cols-[minmax(0,1fr)_340px] min-[105rem]:col-span-1 min-[105rem]:flex">
+        <TotalCard
+          outlook={outlook}
+          totals={totals}
+          estimate={estimate}
+          costsReadable={costs?.status === "ready"}
+          canWrite={canWrite}
+          onEdit={() => setSheet("total")}
+          onHistory={() => setSheet("history")}
         />
-        <p className="text-muted-foreground">
-          Quanto spendere, dove e quando pagare: tutto in un posto, con lo storico delle modifiche.
-        </p>
+        <WarningList
+          warnings={warnings}
+          className="lg:order-last lg:col-span-2 min-[105rem]:order-none"
+        />
+        <UpcomingCard
+          upcoming={upcomingPayments(input, today)}
+          payments={snapshot.payments}
+          canWrite={canWrite}
+          onPaid={(row) => void payments.markPaid(row)}
+        />
       </div>
 
-      {costs ? <CostsLink summary={costs} /> : null}
-
-      {hasTotal ? (
-        <section
-          aria-labelledby="total-heading"
-          className="border-border bg-card flex flex-col gap-4 rounded-lg border p-4"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex flex-col">
-              <h2 id="total-heading" className="text-muted-foreground text-base font-normal">
-                Budget totale
-              </h2>
-              <p className="text-3xl font-semibold tabular-nums" data-testid="budget-total">
-                {formatEuroNb(totals.total ?? 0)}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => setSheet("total")}>
-                <Pencil aria-hidden className="size-4" />
-                Modifica
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setSheet("history")}>
-                <History aria-hidden className="size-4" />
-                Storico
-              </Button>
-            </div>
-          </div>
-          <AmountList
-            rows={[
-              { label: "Assegnato", value: formatEuroNb(totals.assigned), testId: "sum-assigned" },
-              { label: "Previsto", value: formatEuroNb(totals.planned), testId: "sum-planned" },
-              { label: "Concordato", value: formatEuroNb(totals.agreed), testId: "sum-agreed" },
-              { label: "Pagato", value: formatEuroNb(totals.paid), testId: "sum-paid" },
-              {
-                label: "Ancora da pagare",
-                value: formatEuroNb(totals.remaining),
-                testId: "sum-remaining",
-              },
-            ]}
-          />
-          <BudgetBar
-            label="Concordato sul totale"
-            value={totals.agreed}
-            total={totals.total ?? 0}
-          />
-        </section>
-      ) : (
-        <EmptyState
-          icon={<Wallet className="size-8" />}
-          title="Budget da definire"
-          description="Parti da una cifra indicativa: potrai cambiarla."
-          action={
-            <Button type="button" onClick={() => setSheet("total")} data-testid="total-set">
-              Imposta il budget
-            </Button>
-          }
+      <div className="flex min-w-0 flex-col gap-4">
+        <CategoriesCard
+          snapshot={snapshot}
+          lines={lines}
+          selectedId={selectedId}
+          canWrite={canWrite}
+          onAdd={() => setSheet("category")}
+          headingRef={categoriesRef}
         />
-      )}
-
-      <UnassignedLine total={totals.total} unassigned={totals.unassigned} />
-      <WarningList warnings={warnings} />
-
-      <section aria-labelledby="categories-heading" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="categories-heading" className="text-xl leading-7 font-semibold">
-            Categorie
-          </h2>
-          <Button type="button" variant="outline" onClick={() => setSheet("category")}>
-            <Plus aria-hidden className="size-4" />
-            Aggiungi categoria
-          </Button>
-        </div>
-        {totals.categories.length === 0 ? (
-          <p className="text-muted-foreground">Nessuna categoria: aggiungi la prima.</p>
-        ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
-            {totals.categories.map((category) => {
-              const view = snapshot.categories.find((c) => c.id === category.categoryId);
-              return (
-                <li key={category.categoryId}>
-                  <Link
-                    href={`/budget/${category.categoryId}`}
-                    data-testid={`category-${view?.defaultKey ?? category.categoryId}`}
-                    className="border-border bg-card focus-visible:ring-ring hover:border-primary flex min-h-11 flex-col gap-2 rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">{category.name}</span>
-                      <ChevronRight aria-hidden className="text-muted-foreground size-5" />
-                    </span>
-                    <span className="tabular-nums" data-testid="category-key-number">
-                      {category.assigned === null
-                        ? `Non assegnato · concordato ${formatEuroNb(category.agreed)}`
-                        : `Concordato ${formatEuroNb(category.agreed)} su ${formatEuroNb(category.assigned)}`}
-                    </span>
-                    <CategoryBar
-                      label={category.name}
-                      agreed={category.agreed}
-                      paid={category.paid}
-                      assigned={category.assigned}
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="upcoming-heading" className="flex flex-col gap-3">
-        <h2 id="upcoming-heading" className="text-xl leading-7 font-semibold">
-          Prossimi pagamenti
-        </h2>
-        {upcoming.length === 0 ? (
-          <p className="text-muted-foreground" data-testid="upcoming-empty">
-            Nessun pagamento in programma.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2" data-testid="upcoming-payments">
-            {upcoming.map((payment) => {
-              const row = snapshot.payments.find((p) => p.id === payment.paymentId);
-              return (
-                <li
-                  key={payment.paymentId}
-                  className="border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
-                >
-                  <div className="flex min-w-0 flex-col">
-                    <Link
-                      href={`/budget/${payment.categoryId}`}
-                      className="text-primary inline-flex min-h-11 items-center break-words underline underline-offset-4"
-                    >
-                      {payment.itemDescription}
-                    </Link>
-                    <span className="text-muted-foreground text-sm">{payment.categoryName}</span>
-                    <span className="flex items-center gap-1.5 text-sm tabular-nums">
-                      {payment.overdue ? <Clock aria-hidden className="size-4" /> : null}
-                      {dueText(payment.daysUntil)} · {formatShortDate(payment.dueDate)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold tabular-nums">
-                      {formatEuroNb(payment.amountCents)}
-                    </span>
-                    {row ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => void payments.markPaid(row)}
-                      >
-                        Segna pagato
-                      </Button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {upcoming.length > 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {plural(upcoming.length, "pagamento", "pagamenti")} da fare, in ordine di scadenza.
-          </p>
-        ) : null}
-      </section>
+        {costs ? <CostsLink summary={costs} /> : null}
+      </div>
 
       {sheet === "total" ? (
         <TotalSheet open onOpenChange={close} currentTotal={totals.total} agreed={totals.agreed} />
@@ -253,6 +156,63 @@ export function BudgetOverview({
         />
       ) : null}
       {payments.dialog}
+    </div>
+  );
+}
+
+/** Over the budget, or close to it: the first thing of the page. */
+function MoneyNotice({
+  outlook,
+  estimateCents,
+  canWrite,
+  onBudget,
+  onCategories,
+}: {
+  outlook: MoneyOutlook;
+  estimateCents: number | null;
+  canWrite: boolean;
+  onBudget: () => void;
+  onCategories: () => void;
+}) {
+  const { state, over, free, paid, toPay } = outlook;
+  if (state !== "over" && state !== "near") return null;
+  const isOver = state === "over";
+  // Which figure goes beyond: the estimate only when it is more than what is committed.
+  const fromEstimate = estimateCents !== null && estimateCents > paid + toPay;
+  return (
+    <div
+      data-testid="money-notice"
+      className={cn(
+        "col-span-full flex items-start gap-3 rounded-lg px-4 py-3 lg:rounded-xl",
+        isOver ? "bg-wine-soft" : "bg-gold-soft",
+      )}
+    >
+      <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {isOver
+            ? `${fromEstimate ? "La stima" : "Il concordato"} supera il budget di ${formatEuroNb(over)}.`
+            : `Siete vicini al budget: restano ${formatEuroNb(free)}.`}
+        </p>
+        {isOver ? (
+          <div className="flex flex-wrap gap-x-5">
+            {fromEstimate ? (
+              <Link href="/budget/costi" className={ALERT_ACTION}>
+                Vedi le voci più alte
+              </Link>
+            ) : (
+              <button type="button" onClick={onCategories} className={ALERT_ACTION}>
+                Vedi le voci più alte
+              </button>
+            )}
+            {canWrite ? (
+              <button type="button" onClick={onBudget} className={ALERT_ACTION}>
+                Cambia il budget
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
