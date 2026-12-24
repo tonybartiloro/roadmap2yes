@@ -352,7 +352,7 @@ export function CategoryDetail({
             <Button
               type="button"
               variant="ghost"
-              className="-mr-5"
+              className={wide ? "-mr-5" : "-mr-2 px-2"}
               data-testid="item-add"
               onClick={() => setSheet({ kind: "item", item: null })}
             >

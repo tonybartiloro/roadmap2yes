@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Clock } from "lucide-react";
+import { CalendarCheck, ChevronDown, Clock } from "lucide-react";
 import { MONTHS_LONG, formatLongDate, plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import type { UpcomingPayment } from "@/domain/budget";
@@ -44,12 +44,10 @@ export function UpcomingCard({
       </h2>
       {upcoming.length === 0 ? (
         // Beside a taller total the sentence sits in the middle of what is left.
-        <p
-          className="text-muted-foreground mt-2 lg:flex lg:flex-1 lg:items-center lg:justify-center lg:text-center"
-          data-testid="upcoming-empty"
-        >
-          Nessun pagamento in programma.
-        </p>
+        <div className="text-muted-foreground mt-2 lg:flex lg:flex-1 lg:flex-col lg:items-center lg:justify-center lg:gap-2 lg:text-center">
+          <CalendarCheck aria-hidden className="text-primary hidden size-8 lg:block" />
+          <p data-testid="upcoming-empty">Nessun pagamento in programma.</p>
+        </div>
       ) : (
         <ul className="mt-2 flex flex-1 flex-col" data-testid="upcoming-payments">
           {upcoming.map((payment, index) => {
@@ -63,7 +61,7 @@ export function UpcomingCard({
                 <Button
                   type="button"
                   variant={first ? "default" : "ghost"}
-                  className={cn(first ? "mt-2 self-start" : "-mr-5 shrink-0")}
+                  className={cn(first ? "mt-2 self-start" : "-my-2 -mr-5 ml-auto shrink-0")}
                   onClick={() => onPaid(row)}
                 >
                   Segna pagato
@@ -98,14 +96,25 @@ export function UpcomingCard({
                     </p>
                   ) : null}
                   <div className="flex items-center justify-between gap-3">
-                    <Link
-                      href={`/budget/${payment.categoryId}`}
-                      scroll={false}
-                      aria-label={row ? `${title} · ${payment.itemDescription}` : undefined}
-                      className="focus-visible:ring-ring -my-2.5 flex min-h-11 min-w-0 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      {title}
-                    </Link>
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <Link
+                        href={`/budget/${payment.categoryId}`}
+                        scroll={false}
+                        aria-label={row ? `${title} · ${payment.itemDescription}` : undefined}
+                        className="focus-visible:ring-ring -my-2.5 flex min-h-11 min-w-0 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        {title}
+                      </Link>
+                      {first ? null : (
+                        <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
+                          {payment.overdue ? (
+                            <Clock aria-hidden className="size-4 shrink-0" />
+                          ) : null}
+                          {payment.overdue ? `${dueText(payment.daysUntil)} · ` : ""}
+                          {formatLongDate(payment.dueDate)}
+                        </span>
+                      )}
+                    </div>
                     <span className={cn(AMOUNT, "font-semibold")}>
                       {money(payment.amountCents)}
                     </span>
@@ -116,14 +125,7 @@ export function UpcomingCard({
                   paid
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-col">
-                      {about}
-                      <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                        {payment.overdue ? <Clock aria-hidden className="size-4 shrink-0" /> : null}
-                        {payment.overdue ? `${dueText(payment.daysUntil)} · ` : ""}
-                        {formatLongDate(payment.dueDate)}
-                      </span>
-                    </div>
+                    {about}
                     {paid}
                   </div>
                 )}
