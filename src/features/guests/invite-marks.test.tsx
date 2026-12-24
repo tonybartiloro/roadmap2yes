@@ -396,9 +396,16 @@ describe("emails to guests", () => {
     for (const props of [readOnly, { ...withEmail("on"), invites: unread as never }]) {
       render(<GuestsScreen {...props} />);
       await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Messaggi" }));
-      expect(screen.getByLabelText("Oggetto dell'email")).toBeTruthy();
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Testo dell'email").readOnly).toBe(props === readOnly);
+      await userEvent.click(await screen.findByRole("tab", { name: "Email" }));
+      // who can only read sees the finished email and nothing to open its fields with
+      expect(screen.getByTestId("finished-email").textContent).toContain("Apri l'invito");
+      if (props === readOnly) {
+        expect(button("Modifica il messaggio")).toBeNull();
+      } else {
+        await userEvent.click(button("Modifica il messaggio")!);
+        expect(screen.getByLabelText("Oggetto dell'email")).toBeTruthy();
+        expect(screen.getByLabelText("Testo dell'email")).toBeTruthy();
+      }
       expect(button(/Manda a tutti|Riprendi/)).toBeNull();
       cleanup();
     }

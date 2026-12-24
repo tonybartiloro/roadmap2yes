@@ -1,10 +1,17 @@
-/** The three blocks of the Inviti tab while they come (design 2.1, "Caricamento"). No imports: Persone loads it. */
+/** The Inviti tab while it comes, in its own shape. No imports: Persone loads it. */
 export function InvitesSkeleton({ busy = false }: { busy?: boolean }) {
   return (
     <div className="flex flex-col gap-4" aria-busy={busy || undefined} data-testid="invites-skeleton">
-      {[0, 1, 2].map((n) => (
-        <div key={n} className="bg-muted h-24 animate-pulse rounded-md" aria-hidden />
-      ))}
+      <div className="bg-muted h-[76px] animate-pulse rounded-xl" aria-hidden />
+      <div className="bg-muted mt-1 h-11 w-56 animate-pulse rounded-md" aria-hidden />
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start min-[1180px]:grid-cols-[minmax(0,1fr)_384px]">
+        <div className="bg-muted h-[520px] animate-pulse rounded-xl lg:col-start-2 lg:row-start-1" aria-hidden />
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <div className="bg-muted h-96 animate-pulse rounded-xl" aria-hidden />
+          <div className="bg-muted h-64 animate-pulse rounded-xl" aria-hidden />
+          <div className="bg-muted h-64 animate-pulse rounded-xl" aria-hidden />
+        </div>
+      </div>
     </div>
   );
 }

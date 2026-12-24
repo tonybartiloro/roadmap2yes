@@ -4,9 +4,11 @@ import { TEXT_LIMITS, joinNames, type Placeholder, type TextField, type TextProb
 
 export const COPY = {
   opensWhenSent: "Gli invitati vedono l'invito quando lo mandi.",
-  appliesNow: "Le modifiche valgono subito anche nella pagina degli inviti già mandati.",
+  appliesNow: "Le scelte si salvano da sole e valgono subito anche per chi ha già il link.",
   trial: "Per provare, aggiungi un invitato finto con la tua email e mandagli l'invito.",
-  readOnly: "Puoi vedere gli inviti, non cambiarli.",
+  readOnly: "Potete vedere gli inviti, non cambiarli.",
+  chatArrives: "Così arriva in chat: il video, il messaggio e il link.",
+  testHint: "Arriva solo a voi. Non conta come invio.",
   saved: "Salvato",
   undo: "Annulla",
   saveError: "Non sono riuscito a salvare. Riprova.",

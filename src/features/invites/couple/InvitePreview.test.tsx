@@ -160,6 +160,16 @@ describe("InvitePreview", () => {
     });
   });
 
+  it("in the panel of the tab the heading is for readers only and an empty status takes no room", () => {
+    const { rerender } = render(
+      <InvitePreview look="panel" content={content} heading="Anteprima per Marta" factory={factory} readMotion={() => "reduced"} />,
+    );
+    expect(screen.getByRole("heading", { name: "Anteprima per Marta" }).className).toBe("sr-only");
+    expect(screen.getByRole("status").className).toBe("sr-only");
+    rerender(<InvitePreview content={content} heading="Anteprima per Marta" factory={factory} readMotion={() => "reduced"} />);
+    expect(screen.getByRole("heading", { name: "Anteprima per Marta" }).className).not.toBe("sr-only");
+  });
+
   it("full screen closes with Escape and the player is given back on unmount", () => {
     const { unmount } = view("yes");
     fireEvent.click(screen.getByRole("button", { name: /A tutto schermo/ }));
