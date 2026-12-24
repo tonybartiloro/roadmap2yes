@@ -453,6 +453,11 @@ export function whatsappHref(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+/** `<a href>` of the Telegram button: Telegram takes the link apart from the words. */
+export function telegramHref(url: string, words: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(words)}`;
+}
+
 /** "Hai N link da rimandare" helper: the first names of the people to resend to. */
 export function resendNames(guestIds: readonly string[], guests: readonly GuestView[]): string[] {
   const byId = new Map(guests.map((g) => [g.id, g]));

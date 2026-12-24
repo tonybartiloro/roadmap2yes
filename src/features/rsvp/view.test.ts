@@ -22,6 +22,7 @@ import {
   resendNames,
   restoreChunks,
   restoreItemsOf,
+  telegramHref,
   whatsappHref,
   whatsappText,
   type RestoreItem,
@@ -266,6 +267,11 @@ describe("WhatsApp text", () => {
     expect(href).toContain("Zo%C3%AB");
     expect(href).toContain("%3A%20https%3A%2F%2Fx.test%2Frsvp%2FT");
     expect(href).not.toMatch(/[ ?&]text=.*[ &]/);
+  });
+  it("gives Telegram the link apart from the words", () => {
+    expect(telegramHref("https://x.test/rsvp/prova/T", "Ciao Zoë & co!")).toBe(
+      "https://t.me/share/url?url=https%3A%2F%2Fx.test%2Frsvp%2Fprova%2FT&text=Ciao%20Zo%C3%AB%20%26%20co!",
+    );
   });
   it("lists the names of the people to resend to", () => {
     expect(resendNames(["a", "zz"], [guest("a", null)])).toEqual(["A Rossi"]);
