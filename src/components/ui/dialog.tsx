@@ -34,13 +34,13 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "border-border bg-card text-foreground fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border p-6 shadow-lg",
+          "border-border bg-card text-foreground fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border p-6 shadow-lg",
           className,
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="text-foreground hover:bg-muted focus-visible:ring-ring absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none">
+        <DialogPrimitive.Close className="text-foreground hover:bg-muted focus-visible:ring-ring absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none">
           <X className="size-5" aria-hidden="true" />
           <span className="sr-only">Chiudi</span>
         </DialogPrimitive.Close>
@@ -73,7 +73,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-[22px] leading-7 font-semibold", className)}
+      className={cn("text-section font-semibold", className)}
       {...props}
     />
   );

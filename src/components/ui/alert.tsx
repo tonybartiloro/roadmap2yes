@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** Colour is carried by the left border only; the text stays `foreground` (contrast gate). */
 const alertVariants = cva(
-  "relative w-full rounded-md border border-l-4 bg-card p-4 text-base text-foreground [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg~*]:pl-8",
+  "relative w-full rounded-lg border border-l-4 bg-card shadow-card p-4 text-base text-foreground [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg~*]:pl-8",
   {
     variants: {
       variant: {

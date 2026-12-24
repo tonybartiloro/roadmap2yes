@@ -9,9 +9,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
  *
  * - The description colour is the theme text colour: sonner's own grey (#3f3f3f) is unreadable on
  *   a dark card (about 1.7:1, DES-02).
- * - Under 768 px the bottom bar and the round "+" button are on screen (the "+" ends 8.5 rem from
- *   the bottom), so the toast sits above both instead of covering them. From 768 px sonner's own
- *   corner offset applies. Both sonner offset variables are set (it switches at 600 px).
+ * - Under 768 px the toast sits above the floating bar (`--bar-space`, 1 rem where there is no
+ *   bar). From 768 px sonner's own corner offset applies. Both sonner offset variables are set (it switches at 600 px).
  * - Action and cancel buttons ("Annulla") are 44 x 44 px touch targets (WCAG 2.5.5, DES-54):
  *   sonner draws them 24 px tall with 12 px text. Its own rules use attribute selectors, so ours
  *   need `!`. Sonner also sets `outline: 0`, which beats the app-wide `:focus-visible` outline:
@@ -59,7 +58,7 @@ function Toaster(props: ToasterProps) {
   const onTop = useToastsOnTop();
   return (
     <Sonner
-      className="toaster group max-md:[--mobile-offset-bottom:calc(9rem+env(safe-area-inset-bottom))]! max-md:[--mobile-offset-top:calc(1rem+env(safe-area-inset-top))]! max-md:[--offset-bottom:calc(9rem+env(safe-area-inset-bottom))]! max-md:[--offset-top:calc(1rem+env(safe-area-inset-top))]!"
+      className="toaster group max-md:[--mobile-offset-bottom:max(1rem,var(--bar-space))]! max-md:[--mobile-offset-top:calc(1rem+env(safe-area-inset-top))]! max-md:[--offset-bottom:max(1rem,var(--bar-space))]! max-md:[--offset-top:calc(1rem+env(safe-area-inset-top))]!"
       toastOptions={{
         classNames: {
           description: "text-[var(--normal-text)]!",

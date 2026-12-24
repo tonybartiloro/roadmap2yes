@@ -26,9 +26,31 @@ export type HelpRoute = keyof typeof HELP_PAGES;
 /**
  * "Aiuto" in a section header: opens the guide page of that section. From 360 px the text is
  * visible; below it only the icon shows, and the accessible name stays "Aiuto" either way.
- * The hit area is at least 44 px.
+ * The hit area is at least 44 px. `round` is the icon-only circle of `PageHeader` and the Home.
  */
-export function HelpLink({ route, className }: { route: HelpRoute; className?: string }) {
+export function HelpLink({
+  route,
+  variant = "text",
+  className,
+}: {
+  route: HelpRoute;
+  variant?: "text" | "round";
+  className?: string;
+}) {
+  if (variant === "round") {
+    return (
+      <Link
+        href={`/guida/${HELP_PAGES[route]}`}
+        aria-label="Aiuto"
+        className={cn(
+          "bg-card text-foreground shadow-card focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none",
+          className,
+        )}
+      >
+        <CircleHelp aria-hidden className="size-[22px]" />
+      </Link>
+    );
+  }
   return (
     <Link
       href={`/guida/${HELP_PAGES[route]}`}

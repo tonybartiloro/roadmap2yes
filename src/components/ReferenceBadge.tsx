@@ -26,7 +26,7 @@ export function ReferenceBadge({
       data-slot="reference-badge"
       className={cn("inline-flex flex-wrap items-center gap-2", className)}
     >
-      <Badge variant={definitive ? "default" : "outline"}>
+      <Badge variant={definitive ? "default" : "provisional"}>
         <Icon aria-hidden className="size-4" />
         <span>
           Riferimento · {label}
