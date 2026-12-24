@@ -186,7 +186,7 @@ export function TotalCard({
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 lg:col-span-2 lg:row-start-5 lg:@min-[520px]:col-span-1 lg:@min-[520px]:col-start-2 lg:@min-[520px]:row-start-1 lg:@min-[520px]:mt-0 lg:@min-[520px]:flex-nowrap">
+      <div className="mt-3 flex flex-wrap gap-x-1 gap-y-2 lg:col-span-2 lg:row-start-5 lg:gap-x-2 lg:@min-[520px]:col-span-1 lg:@min-[520px]:col-start-2 lg:@min-[520px]:row-start-1 lg:@min-[520px]:mt-0 lg:@min-[520px]:flex-nowrap">
         {canWrite ? (
           <Button type="button" variant="outline" onClick={onEdit}>
             <Pencil aria-hidden className="size-4" />

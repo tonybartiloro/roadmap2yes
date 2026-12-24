@@ -317,7 +317,10 @@ export function CategoryDetail({
           wide ? "border-border border-b pb-4" : cn(CARD_BOX, "p-5"),
         )}
       >
-        <Figures rows={rows} className="grid-cols-2 @min-[480px]:grid-cols-4" />
+        <Figures
+          rows={rows}
+          className="grid-cols-2 gap-x-2 @min-[480px]:grid-cols-4 lg:[&>div]:pl-2.5"
+        />
         {wide || totals.assigned === null ? null : (
           <div className="flex flex-col gap-1">
             <ThinBar percent={over > 0 ? 100 : (share ?? 0)} />
@@ -512,7 +515,7 @@ export function CategoryDetail({
                       <Button
                         type="button"
                         variant="ghost"
-                        className={cn(!wide && "px-2 text-sm")}
+                        className={cn("px-2", !wide && "text-sm")}
                         onClick={() => setSheet({ kind: "item", item })}
                         aria-label={`Modifica la voce «${item.description}»`}
                       >
@@ -522,7 +525,7 @@ export function CategoryDetail({
                       <Button
                         type="button"
                         variant="ghost"
-                        className={cn("text-destructive", !wide && "px-2 text-sm")}
+                        className={cn("text-destructive px-2", !wide && "text-sm")}
                         onClick={() => void removeItem(item)}
                         aria-label={`Elimina la voce «${item.description}»`}
                       >
