@@ -6,6 +6,7 @@ import { CalendarClock, CheckSquare, History, Link2, Send } from "lucide-react";
 import { AddButton } from "@/components/AddButton";
 import { plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
+import { isWideNow } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -574,7 +575,9 @@ export function GuestsScreen({
               onVista={changeVista}
               tableId={tableId}
               onTable={setTableId}
-              onOpen={(table) => setSheet({ kind: "table", table })}
+              onOpen={(table) =>
+                isWideNow() ? setTableId(table.id) : setSheet({ kind: "table", table })
+              }
               onForm={(table) =>
                 setSheet(
                   table
