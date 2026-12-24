@@ -284,7 +284,7 @@ export function PeoplePane({
             </div>
             <div
               // phone: tighter chips so that a clear part of the third shows; a sliver at the edge fades away
-              className="flex min-w-0 flex-1 [scrollbar-width:none] gap-1.5 overflow-x-auto p-0.5 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] max-md:pr-5 max-md:[&>button]:px-2.5 md:order-4 md:basis-full md:flex-wrap md:gap-2 md:overflow-visible md:p-0"
+              className="flex min-w-0 flex-1 [scrollbar-width:none] gap-1.5 overflow-x-auto p-0.5 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] max-md:pr-5 md:order-4 md:basis-full md:flex-wrap md:gap-2 md:overflow-visible md:p-0 max-md:[&>button]:px-2.5"
               data-testid="quick-filters"
             >
               <Chip
