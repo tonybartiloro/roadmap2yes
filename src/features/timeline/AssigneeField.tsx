@@ -45,7 +45,7 @@ export function AssigneeField({
           return (
             <div key={option.value} className="flex min-h-11 items-center gap-3">
               <RadioGroupItem id={id} value={option.value} />
-              <Label htmlFor={id} className="flex-1 py-2 text-base font-normal">
+              <Label htmlFor={id} className="flex-1 py-2.5 text-base font-normal">
                 {option.label}
               </Label>
             </div>

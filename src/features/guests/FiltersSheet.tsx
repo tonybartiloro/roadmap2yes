@@ -68,7 +68,10 @@ function RadioRow<T extends string>({
         {[{ value: ALL, label: "Tutti" }, ...options].map((option) => (
           <div key={option.value} className="flex min-h-11 items-center gap-3">
             <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
-            <Label htmlFor={`${id}-${option.value}`} className="flex-1 py-2 text-base font-normal">
+            <Label
+              htmlFor={`${id}-${option.value}`}
+              className="flex-1 py-2.5 text-base font-normal"
+            >
               {option.label}
             </Label>
           </div>
@@ -198,7 +201,7 @@ export function FilterChips({
               refocus.current = index;
               chip.clear();
             }}
-            className="border-border bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-base focus-visible:ring-2 focus-visible:outline-none"
+            className="border-input bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-base focus-visible:ring-2 focus-visible:outline-none"
           >
             {chip.label}
             <X aria-hidden className="size-4" />
@@ -351,7 +354,7 @@ export function FiltersSheet({
               checked={filters.witnesses}
               onCheckedChange={(checked) => onChange({ ...filters, witnesses: checked === true })}
             />
-            <Label htmlFor={witnessId} className="flex-1 py-2 text-base font-normal">
+            <Label htmlFor={witnessId} className="flex-1 py-2.5 text-base font-normal">
               Testimoni
             </Label>
           </div>
@@ -374,7 +377,7 @@ export function FiltersSheet({
                       onChange({ ...filters, withDiet: checked === true })
                     }
                   />
-                  <Label htmlFor={dietId} className="flex-1 py-2 text-base font-normal">
+                  <Label htmlFor={dietId} className="flex-1 py-2.5 text-base font-normal">
                     Con preferenze alimentari
                   </Label>
                 </div>

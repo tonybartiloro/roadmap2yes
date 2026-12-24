@@ -181,7 +181,7 @@ function Body({
                 />
                 <Label
                   htmlFor={`seat-${r.seat}`}
-                  className={`flex-1 py-2 text-base font-normal ${r.disabled ? "text-muted-foreground" : ""}`}
+                  className={`flex-1 py-2.5 text-base font-normal ${r.disabled ? "text-muted-foreground" : ""}`}
                 >
                   {r.text}
                 </Label>

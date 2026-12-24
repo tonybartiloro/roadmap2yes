@@ -117,6 +117,7 @@ export function AccessCodeField({
           type="button"
           variant="outline"
           size="icon"
+          className="shrink-0"
           disabled={disabled}
           aria-pressed={visible}
           aria-label={visible ? "Nascondi il codice" : "Mostra il codice"}
