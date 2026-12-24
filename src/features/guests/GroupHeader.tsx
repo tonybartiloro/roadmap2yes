@@ -163,6 +163,9 @@ export function GroupHeader({
   const titleId = useId();
   const list = useContext(InviteListContext);
   const invite = rsvp?.invite ?? null;
+  const readName = rsvp
+    ? `${rsvp.accessibleName}${markSuffix(invite)}${table ? `, ${table}` : ""}`
+    : null;
   const [first, ...rest] = rsvp?.recipient
     ? inviteChoices({
         recipient: rsvp.recipient,
@@ -189,17 +192,14 @@ export function GroupHeader({
           type="button"
           aria-expanded={open}
           aria-controls={controlsId}
-          {...(rsvp
-            ? {
-                "aria-label": `${rsvp.accessibleName}${markSuffix(invite)}${table ? `, ${table}` : ""}`,
-              }
-            : {})}
           onClick={onToggle}
           className={cn(
-            "focus-visible:ring-ring grid min-h-11 w-full grid-cols-[58px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 px-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[400px]:grid-cols-[40px_minmax(0,1fr)] @min-[400px]:gap-x-3 @min-[400px]:px-5",
+            "focus-visible:ring-ring relative grid min-h-11 w-full grid-cols-[58px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 px-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[400px]:grid-cols-[40px_minmax(0,1fr)] @min-[400px]:gap-x-3 @min-[400px]:px-5",
             !loose && "@max-[400px]:py-2.5",
           )}
         >
+          {/* The read name: not an aria-label, the small print on screen differs by width (axe, 2.5.3) */}
+          {readName ? <span className="sr-only">{readName}</span> : null}
           <span aria-hidden className="flex justify-center @max-[400px]:justify-start">
             <span className={cn("flex @min-[400px]:hidden", loose && "hidden")}>
               {avatars.map((letter, i) => (
@@ -218,6 +218,7 @@ export function GroupHeader({
             />
           </span>
           <span
+            aria-hidden={rsvp ? true : undefined}
             className={cn(
               "min-w-0 break-words",
               loose && "@max-[400px]:col-span-2 @max-[400px]:col-start-1",
@@ -225,7 +226,6 @@ export function GroupHeader({
           >
             <span>{name}</span>{" "}
             <span
-              aria-hidden={rsvp ? true : undefined}
               className={cn(
                 "text-muted-foreground text-sm font-normal",
                 !loose && "@max-[400px]:block",
@@ -238,9 +238,7 @@ export function GroupHeader({
               {invitations > 0 ? <span> · {plural(invitations, "invito", "inviti")}</span> : null}
             </span>
             {todo && !open ? (
-              <span aria-hidden className="block text-sm font-bold @min-[400px]:hidden">
-                {todo}
-              </span>
+              <span className="block text-sm font-bold @min-[400px]:hidden">{todo}</span>
             ) : null}
           </span>
           {loose ? null : (

@@ -346,7 +346,8 @@ describe("Scegli tu: one mark per invitation of the group", () => {
       ["Il link non funziona più", "Inviti mandati a Sofia Prova", "Nuovo link per Sofia Prova"],
       ["Da condividere", "Manda l'invito a Marta Prova", "Invia il link di Marta Prova"],
     ]);
-    expect(button(/^Famiglia Prova/)?.getAttribute("aria-label")).not.toContain("da rimandare");
+    expect(button(/^Famiglia Prova/)).toBeTruthy();
+    expect(button(/^Famiglia Prova.*da rimandare/)).toBeNull();
   });
 
   it("read only: the same marks, and only what was sent", () => {

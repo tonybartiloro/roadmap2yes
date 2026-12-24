@@ -851,8 +851,8 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     });
     const toggle = screen.getByRole("button", { name: /^Famiglia Rossi, / });
     expect(toggle.textContent).toContain("1 su 2");
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Famiglia Rossi, 2 adulti, 1 sì, 1 in attesa, link condiviso il 8 gennaio",
+    expect(toggle.querySelector(".sr-only")?.textContent).toMatch(
+      /^Famiglia Rossi, 2 adulti, 1 sì, 1 in attesa, link condiviso il 8 gennaio/,
     );
     expect(screen.getByText("Condiviso il 8 gennaio")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Invia il link di Famiglia Rossi" }));
