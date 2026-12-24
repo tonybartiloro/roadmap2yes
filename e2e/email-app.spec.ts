@@ -62,6 +62,9 @@ const SECRETS = [GOOD_PASSWORD, GOOD_PASSWORD.replace(/ /g, ""), BAD_PASSWORD, G
 const divertUrl = (path: string) =>
   `http://127.0.0.1:${process.env["E2E_MAIL_DIVERT_HTTP"] ?? "3205"}${path}`;
 const banner = "[data-slot=email-off-banner]";
+/** The Home says it with its own notice row (FEAT-2026-029), not with the banner of the other pages. */
+const homeNotice = (page: Page) =>
+  page.locator('main [role="status"] [data-slot="notice-row"]').filter({ hasText: "Le email" });
 
 type Seen = { kind: string; text: string };
 const seen: Seen[] = [];
@@ -234,7 +237,7 @@ test("nothing set: the page says the emails are off, offers Gmail first, and Opz
 }) => {
   watch(page);
   await loginAs(page, couple.wedding.founder, uniqueIp());
-  await expect(page.locator(banner)).toContainText("Le email sono spente"); // Home says it too
+  await expect(homeNotice(page)).toContainText("Le email sono spente"); // Home says it too
   await page.goto("/altro");
   await page.getByRole("link", { name: /Servizio email/ }).click();
   await page.waitForURL("**/altro/servizio-email");
@@ -365,7 +368,8 @@ test("switch on: the page and Home say where the emails leave from, and Promemor
   await expect(page.getByRole("button", { name: /accendi/ })).toHaveCount(0);
 
   await page.goto("/");
-  await expect(page.locator(banner)).toHaveCount(0); // Home no longer says the emails are off
+  await expect(page.getByTestId("home-hero")).toBeVisible();
+  await expect(homeNotice(page)).toHaveCount(0); // Home no longer says the emails are off
   await page.goto("/altro/promemoria");
   await expect(page.getByTestId("email-off-explanation")).toHaveCount(0);
   await expect(page.getByTestId("pref-reminders")).toBeVisible();
@@ -633,7 +637,7 @@ test("switch on again, then off with a confirmation that can be refused; the log
   await expect(status(page)).toHaveText("Le email sono spente.", { timeout: 30_000 });
   expect(rows()).toBe("gmail:false:true\nresend:false:true");
   await page.goto("/");
-  await expect(page.locator(banner)).toContainText("Le email sono spente");
+  await expect(homeNotice(page)).toContainText("Le email sono spente");
 
   const visitor = await newSession(browser, testInfo);
   await openLogin(visitor.page, uniqueIp());
@@ -743,7 +747,7 @@ test.describe("invitations by email through the app's own service (T30)", () => 
     sql(
       `select coalesce(failed_code, '-') from public.email_services where wedding_id = '${f.w.weddingId}' and is_active`,
     );
-  const homeWarning = (page: Page) => page.locator("[data-slot=email-fault-banner]");
+  const homeWarning = (page: Page) => homeNotice(page).filter({ hasText: "non partono" });
   const enter = (page: Page) => {
     watch(page);
     return enterEmails(page, f);

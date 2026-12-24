@@ -221,14 +221,16 @@ test.describe("axe with the brand logo (FEAT-2026-014)", () => {
       expect(failures, failures.join("\n\n")).toEqual([]);
     });
 
-    test(`[S2] ${scheme}: a logged page under the header`, async ({ page }) => {
+    test(`[S2] ${scheme}: a logged page under the header`, async ({ page, isMobile }) => {
       await page.emulateMedia({ colorScheme: scheme });
       const w = await seedWedding();
       await serviceClient().from("weddings").update({ theme_id: "velluto" }).eq("id", w.weddingId);
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/budget");
       await page.waitForLoadState("networkidle");
-      await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(1);
+      // FEAT-2026-029: the logo row is above the title on a phone, at the top of the menu from 768 px
+      await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(isMobile ? 1 : 0);
+      await expect(page.getByRole("link", { name: "roadmap2yes, home" })).toHaveCount(1);
       const findings = await axeFindings(page);
       expect(findings, describeFindings(findings)).toEqual([]);
     });
@@ -518,7 +520,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
  * FEAT-2026-006 T11 (QA-11): the new surfaces of the location costs, light and dark, in the default
  * theme and in Velluto: the sheet with costs (also with errors and the calculation open), the card
  * with its estimate and the Budget link, "Costi a confronto", "Confronta 2", "Per quante persone?",
- * "Porta nel Budget", "Aggiorna il previsto", the changed-estimate notice in the Budget. The 12-theme
+ * "Porta in Soldi", "Aggiorna il previsto", the changed-estimate notice in the Budget. The 12-theme
  * matrix is in `themes.spec.ts`.
  */
 test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
@@ -601,9 +603,9 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.goto("/scelte/location");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await rosaCard().getByRole("button", { name: "Porta nel Budget" }).click();
-        await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toBeVisible();
-        await check(`${theme} / Porta nel Budget`);
+        await rosaCard().getByRole("button", { name: "Porta in Soldi" }).click();
+        await expect(page.getByRole("dialog", { name: "Porta in Soldi" })).toBeVisible();
+        await check(`${theme} / Porta in Soldi`);
         await page.keyboard.press("Escape");
         // a linked item with a stale figure: the notice on the card, its confirmation, and in the Budget
         const itemId = await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
@@ -1025,7 +1027,7 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
  * FEAT-2026-012 T16 (QA-9): axe on the NEW surfaces of the party estimates only, one theme (the default), 320 px,
  * mobile project; the 12 themes run once in F4. Surfaces: the card and "Costi a confronto" with the party price and
  * the party rows, "Confronta 2" with "Prezzo party", the sheet with "Prezzo party a persona" (missing notice and the
- * double-counting notice), "Per quante persone?" with the two fieldsets, "Porta nel Budget" and the changed estimate.
+ * double-counting notice), "Per quante persone?" with the two fieldsets, "Porta in Soldi" and the changed estimate.
  */
 test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
   test("card, comparison, sheet, number dialog, Budget dialog and notice have no WCAG 2.2 AA findings", async ({
@@ -1123,11 +1125,11 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
     // the Budget side needs the chosen location and a stale figure
     await chooseLocationOption(w, rosa);
     await page.reload();
-    await rosaCard().getByRole("button", { name: "Porta nel Budget" }).click();
-    await expect(page.getByRole("dialog", { name: "Porta nel Budget" })).toContainText(
+    await rosaCard().getByRole("button", { name: "Porta in Soldi" }).click();
+    await expect(page.getByRole("dialog", { name: "Porta in Soldi" })).toContainText(
       "solo al party",
     );
-    await settled(); // Porta nel Budget with "per 10 persone + 4 solo al party"
+    await settled(); // Porta in Soldi with "per 10 persone + 4 solo al party"
     await page.keyboard.press("Escape");
     await bringLocation(w, rosa, "Villa Rosa", 1_000_000);
     await page.reload();
@@ -1279,7 +1281,7 @@ test.describe("axe on the estimated costs (FEAT-2026-013 step A, 320 px)", () =>
 });
 
 test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", () => {
-  test("the 'Porta nel Budget' dialog, the linked row, the changed-estimate notice and its confirmation have no WCAG 2.2 AA findings", async ({
+  test("the 'Porta in Soldi' dialog, the linked row, the changed-estimate notice and its confirmation have no WCAG 2.2 AA findings", async ({
     page,
     isMobile,
   }) => {
@@ -1310,13 +1312,13 @@ test.describe("axe on the cost-to-Budget link (FEAT-2026-013 step B, 320 px)", (
     };
     await page.goto("/budget/costi");
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Porta nel Budget" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Porta nel Budget" });
+    await page.getByRole("button", { name: "Porta in Soldi" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Porta in Soldi" });
     await expect(dialog.getByTestId("bring-existing")).toBeVisible();
     await settled(); // the dialog with the category's items
-    await dialog.getByRole("button", { name: "Porta nel Budget" }).click();
+    await dialog.getByRole("button", { name: "Porta in Soldi" }).click();
     await expect(page.getByTestId(`cost-${cost}`).getByTestId("budget-link")).toContainText(
-      "È nel Budget",
+      "È in Soldi",
     );
     await settled(); // the linked row
 

@@ -204,7 +204,7 @@ describe("other-costs server actions", () => {
       expect(await bring(id, categoryId, 123_400)).toMatchObject({
         ok: false,
         code: "already_linked",
-        message: "È già nel Budget.",
+        message: "È già in Soldi.",
       });
       expect(state.revalidate).toEqual([]);
     });
@@ -410,7 +410,7 @@ describe("other-costs server actions", () => {
       ).toMatchObject({
         ok: false,
         code: "no_schema",
-        message: "Per ora non si può portare nel Budget.",
+        message: "Per ora non si può portare in Soldi.",
       });
     });
   });

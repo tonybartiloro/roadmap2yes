@@ -10,6 +10,7 @@
  *  - AC57  "Hai dimenticato il codice?" explains the temporary code of the partner
  *  - AC7   an invite or recovery link found anyway is just "not valid"
  */
+import type { Page } from "@playwright/test";
 import { EMAIL_OFF_COPY, FORM_COPY, PREVIEW_COPY, RESTORE_COPY } from "@/features/email-texts/copy";
 import { loginAs, openLogin } from "./support/auth";
 import { expect, newFounder, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -24,6 +25,9 @@ import { uniqueEmail } from "../tests/support/supabase";
 test.describe.configure({ timeout: 60_000 });
 
 const banner = "[data-slot=email-off-banner]";
+/** The Home says it with its own notice row (FEAT-2026-029), not with the banner of the other pages. */
+const homeNotice = (page: Page) =>
+  page.locator('main [role="status"] [data-slot="notice-row"]').filter({ hasText: "Le email" });
 
 test("the login works with no email at all and the forgot-code help names the partner's temporary code", async ({
   page,
@@ -42,7 +46,7 @@ test("Home and Percorso carry the persistent notice; Altro > Promemoria explains
 }) => {
   const w = await seedWedding();
   await loginAs(page, w.wedding.founder, uniqueIp());
-  await expect(page.locator(banner)).toContainText("Le email sono spente");
+  await expect(homeNotice(page)).toContainText("Le email sono spente");
   await page.goto("/percorso");
   await expect(page.locator(banner)).toContainText("i promemoria li trovi solo qui nell'app");
   await page.goto("/altro/promemoria");

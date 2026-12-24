@@ -1,5 +1,5 @@
 /**
- * QA T17d: the 12 themes (plan row "12 temi", AC49), light and dark, WCAG 2.2 AA.
+ * QA T17d: the 4 themes (FEAT-2026-029; AC49), light and dark, WCAG 2.2 AA.
  *
  * AC map
  *  - AC49  every one of the 12 approved themes, in light AND dark, passes axe (colour contrast,
@@ -44,26 +44,16 @@ import {
 
 test.describe.configure({ timeout: 360_000 });
 
-const THEMES = [
-  "giardino",
-  "sera",
-  "mediterraneo",
-  "toscana",
-  "essenziale",
-  "rosa-antico",
-  "art-deco",
-  "boho",
-  "provenza",
-  "vivace",
-  "velluto",
-  "amalfi",
-];
+// the four themes of FEAT-2026-029; the eight removed names are translated (nuova-grafica.spec.ts)
+const THEMES = ["giardino", "velluto", "mediterraneo", "provenza"];
 const MATRIX = process.env["E2E_AXE_MATRIX"] === "1";
 // Guida pages (FEAT-2026-002 AC2): text and headings, links in the primary colour, a table
 const GUIDE_SCREENS = ["/guida/budget", "/guida/home-e-novita", "/guida/temi-e-aspetto"];
-const SCREENS = MATRIX ? ["/", "/percorso", "/budget", ...GUIDE_SCREENS] : ["/", ...GUIDE_SCREENS];
+const SCREENS = MATRIX
+  ? ["/", "/altro", "/percorso", "/budget", ...GUIDE_SCREENS]
+  : ["/", "/altro", ...GUIDE_SCREENS];
 
-test("12 themes x light/dark: axe finds no contrast or target-size problem", async ({ page }) => {
+test("4 themes x light/dark: axe finds no contrast or target-size problem", async ({ page }) => {
   const w = await seedWedding({
     budgetCents: 2_000_000,
     scenarios: [
@@ -98,7 +88,7 @@ test("12 themes x light/dark: axe finds no contrast or target-size problem", asy
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark: the shared toast (title, action) passes axe contrast (QA-4)", async ({
+test("4 themes x light/dark: the shared toast (title, action) passes axe contrast (QA-4)", async ({
   page,
 }) => {
   const w = await seedWedding();
@@ -153,7 +143,7 @@ test("12 themes x light/dark: the shared toast (title, action) passes axe contra
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark on /invitati: filter chips, selection, over-capacity table (FEAT-2026-003)", async ({
+test("4 themes x light/dark on /invitati: filter chips, selection, over-capacity table (FEAT-2026-003)", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
@@ -229,7 +219,7 @@ test("12 themes x light/dark on /invitati: filter chips, selection, over-capacit
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle), Riepilogo alimentare, 'Risposte' filters, the queue (FEAT-2026-005)", async ({
+test("4 themes at night on /invitati with RSVP answers: Presenze (active toggle), Riepilogo alimentare, 'Risposte' filters, the queue (FEAT-2026-005)", async ({
   page,
 }) => {
   test.setTimeout(600_000);
@@ -292,7 +282,7 @@ test("12 themes at night on /invitati with RSVP answers: Presenze (active toggle
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, deadline sheet, Segna presenza, manual answer (FEAT-2026-005)", async ({
+test("4 themes at night on /invitati, R-07 PR2: deadline row and date notice, deadline sheet, Segna presenza, manual answer (FEAT-2026-005)", async ({
   page,
   baseURL,
 }) => {
@@ -355,7 +345,7 @@ test("12 themes at night on /invitati, R-07 PR2: deadline row and date notice, d
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confronto, the cards with the estimate and the notice, the cost sheet, Per quante persone?", async ({
+test("4 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confronto, the cards with the estimate and the notice, the cost sheet, Per quante persone?", async ({
   page,
 }) => {
   test.setTimeout(600_000);
@@ -428,7 +418,7 @@ test("12 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confron
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
 
-test("12 themes x light/dark: a toast with an action is readable and clears the bottom bar (DES-02)", async ({
+test("4 themes x light/dark: a toast with an action is readable and clears the bottom bar (DES-02)", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false });
@@ -500,9 +490,14 @@ test("the theme is in the server-rendered HTML, the cookie is the fallback, an u
 }) => {
   // a visitor with only the cookie (login page): the cookie wins when there is no wedding theme
   const response = await request.get("/accesso", {
+    headers: { cookie: "r2y-theme=velluto", "x-forwarded-for": ip },
+  });
+  expect(await response.text()).toMatch(/<html[^>]*data-theme="velluto"/);
+  // a removed name still in the cookie is shown as its closest theme (FEAT-2026-029 AC1)
+  const retired = await request.get("/accesso", {
     headers: { cookie: "r2y-theme=sera", "x-forwarded-for": ip },
   });
-  expect(await response.text()).toMatch(/<html[^>]*data-theme="sera"/);
+  expect(await retired.text()).toMatch(/<html[^>]*data-theme="velluto"/);
   const unknown = await request.get("/accesso", {
     headers: { cookie: "r2y-theme=not-a-theme", "x-forwarded-for": ip },
   });
@@ -535,13 +530,13 @@ test("the theme gallery does not download every font up front (AC49, font budget
     type: "fonts",
     description: `font files before selecting a theme: ${upFront}; after: ${fonts.size}`,
   });
-  // 12 themes x (heading + body) would be 24+ files: the gallery must stay well under that
+  // two families for the four themes (FEAT-2026-029): the gallery must stay well under this
   expect(upFront).toBeLessThan(20);
   expect(fonts.size).toBeGreaterThanOrEqual(upFront);
 });
 
 /**
- * FEAT-2026-009 / QA-13 (proportion): axe in the 12 themes x light/dark ONLY on the page with data
+ * FEAT-2026-009 / QA-13 (proportion): axe in the 4 themes x light/dark ONLY on the page with data
  * (a Regalo promised and received, the four states of a Quota, received gifts to thank and thanked);
  * the dialogs in two themes (one light, one dark); the empty states in one. Amounts never truncated.
  */
@@ -569,7 +564,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     await animationsDone(page);
   };
 
-  test("AC2: 12 themes x light/dark, the page with data (both tabs): axe finds nothing, no amount is cut", async ({
+  test("AC2: 4 themes x light/dark, the page with data (both tabs): axe finds nothing, no amount is cut", async ({
     page,
     baseURL,
   }) => {
@@ -709,7 +704,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     expect(failures, failures.join("\n\n")).toEqual([]);
   });
 
-  test("FEAT-2026-016 AC14: 12 themes x light/dark, /regali with the guests' choices (a Regalo reserved by a family, a Quota joined): axe finds nothing, no amount is cut", async ({
+  test("FEAT-2026-016 AC14: 4 themes x light/dark, /regali with the guests' choices (a Regalo reserved by a family, a Quota joined): axe finds nothing, no amount is cut", async ({
     page,
     baseURL,
   }) => {
@@ -744,7 +739,7 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     expect(failures, failures.join("\n\n")).toEqual([]);
   });
 
-  test("FEAT-2026-016 AC14: 12 themes x light/dark, the guests' gift list (open, 'Già presi' open, status line, alert line): axe finds nothing", async ({
+  test("FEAT-2026-016 AC14: 4 themes x light/dark, the guests' gift list (open, 'Già presi' open, status line, alert line): axe finds nothing", async ({
     page,
   }) => {
     test.setTimeout(900_000);

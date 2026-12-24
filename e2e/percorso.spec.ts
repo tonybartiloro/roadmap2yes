@@ -243,6 +243,8 @@ test.describe("tasks (AC31)", () => {
     await expect(page.getByText("Compito aggiunto.")).toBeVisible();
 
     // edit
+    // the pointer rests where the toast comes up, which would hold it open over the row
+    await page.mouse.move(0, 0);
     await row(page, "Prenotare il fotografo").getByTestId("task-title").click();
     await page.getByTestId("task-edit").click();
     await page.getByTestId("task-form").getByLabel("Titolo").fill("Prenotare fotografo e video");
@@ -271,6 +273,8 @@ test.describe("tasks (AC31)", () => {
     await page.getByTestId("task-add").click();
     await page.getByTestId("task-form").getByLabel("Titolo").fill("Prenotare il fotografo");
     await page.getByTestId("task-form").getByRole("button", { name: "Aggiungi compito" }).click();
+    // the pointer rests where the toast comes up, which would hold it open over the row
+    await page.mouse.move(0, 0);
     await row(page, "Prenotare il fotografo").getByTestId("task-title").click();
     await page.getByTestId("task-edit").click();
     await page.getByTestId("task-form").getByLabel("Titolo").fill("Prenotare fotografo e video");

@@ -56,17 +56,18 @@ test("a phone held sideways: every section of the menu can be reached", async ({
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
+    // below 1024 px the menu ends with "Altro", which holds Regali, Data e location and Opzioni
     const last = page
       .getByRole("navigation", { name: "Principale" })
-      .getByRole("link", { name: "Opzioni" });
+      .getByRole("link", { name: "Altro", exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
   }
   await page
     .getByRole("navigation", { name: "Principale" })
-    .getByRole("link", { name: "Opzioni" })
+    .getByRole("link", { name: "Altro", exact: true })
     .click();
-  await expect(page.getByRole("heading", { level: 1, name: "Opzioni" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Altro" })).toBeVisible();
 });
 
 test("the round + is part of the header and floats over nothing", async ({ page }) => {

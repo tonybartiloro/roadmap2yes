@@ -296,7 +296,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await page.goto("/scelte/location");
       await expect(page.getByRole("heading", { level: 1, name: "Dove ci sposiamo?" })).toBeVisible();
       expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
-      await expect(page.getByText("Non riesco a mostrarti le scelte")).toHaveCount(0);
+      await expect(page.getByText("Non riesco a mostrarti Data e location")).toHaveCount(0);
 
       const card = page
         .locator("[data-testid^='option-']")
@@ -332,7 +332,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await seed.chooseLocationOption(w, rosa);
       await page.reload();
       const chosen = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
-      const bring = chosen.getByRole("button", { name: "Porta nel Budget" });
+      const bring = chosen.getByRole("button", { name: "Porta in Soldi" });
       await expect(bring).toHaveAttribute("aria-disabled", "true");
       await expect(chosen.getByText("Per ora i costi si possono solo leggere.")).toBeVisible();
       await bring.click({ force: true });
@@ -382,7 +382,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/scelte/location");
-      await expect(page.getByText("Non riesco a mostrarti le scelte")).toBeVisible();
+      await expect(page.getByText("Non riesco a mostrarti Data e location")).toBeVisible();
       await expect(page.getByText("Per ora i costi si possono solo leggere.")).toHaveCount(0);
       await expect(page.getByText("Villa Rosa")).toHaveCount(0); // no half page with the wrong mode
     } finally {
@@ -401,7 +401,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await seed.addLocation(w, "Villa Rosa", { costCents: 450_000 });
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/scelte/location");
-      await expect(page.getByText("Non riesco a mostrarti le scelte")).toBeVisible();
+      await expect(page.getByText("Non riesco a mostrarti Data e location")).toBeVisible();
       await expect(page.getByText("Per ora i costi si possono solo leggere.")).toHaveCount(0);
     } finally {
       await proxy.close();
@@ -426,7 +426,7 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
   const nav = (page: import("@playwright/test").Page) =>
     page.getByRole("navigation", { name: "Principale" });
 
-  test("AC1, AC12: six items without Regali that still fit at 320 px; /regali says 'non è ancora disponibile', no 500; Invitati and Budget open", async ({
+  test("AC1, AC12: no Regali anywhere (bar of 5 at 320 px, menu of 6 at 1280); /regali says 'non è ancora disponibile', no 500; Invitati and Budget open", async ({
     page,
   }) => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
@@ -439,19 +439,20 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
       await expect(nav(page).getByRole("link")).toHaveText([
         "Home",
         "Percorso",
-        "Scelte",
-        "Budget",
         "Invitati",
-        "Opzioni",
+        "Soldi",
+        "Altro",
       ]);
       await expect(nav(page).getByRole("link", { name: "Regali" })).toHaveCount(0);
       const fit = await page.evaluate(async () => {
         await document.fonts.ready;
-        const links = [...document.querySelectorAll('nav[aria-label="Principale"] a')];
+        const links = [...document.querySelectorAll('nav[aria-label="Principale"] li a')].filter(
+          (a) => a.getClientRects().length > 0,
+        );
         return {
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           wide: links.filter((a) => {
-            const span = a.querySelector("span:not([aria-hidden])")!;
+            const span = a.querySelector(":scope > span:last-child")!;
             const range = document.createRange();
             range.selectNodeContents(span);
             return range.getBoundingClientRect().width > a.getBoundingClientRect().width + 0.5;
@@ -459,6 +460,22 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
         };
       });
       expect(fit).toEqual({ overflow: 0, wide: 0 });
+      // below 1024 px Regali is a card of "Altro": it goes too
+      await page.goto("/altro");
+      const cards = page.getByTestId("altro-cards");
+      await expect(cards.getByRole("link", { name: /Data e location/ })).toBeVisible();
+      await expect(cards.getByRole("link", { name: /Regali/ })).toHaveCount(0);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto("/");
+      await expect(nav(page).locator("li").getByRole("link")).toHaveText([
+        "Home",
+        "Percorso",
+        "Invitati",
+        "Soldi",
+        "Data e location",
+        "Opzioni",
+      ]);
+      await page.setViewportSize({ width: 320, height: 700 });
 
       const response = await page.goto("/regali");
       expect(response?.status(), "no 500 on /regali").toBeLessThan(500);
@@ -535,7 +552,7 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
         "I costi stimati non sono ancora disponibili",
       );
       await expect(page.getByRole("button", { name: "Aggiungi un costo" })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "← Budget" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Indietro: Soldi" })).toBeVisible();
       expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
       expect(proxy.newColumnWrites()).toBe(0);
     } finally {
@@ -596,7 +613,7 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
 });
 
 // FEAT-2026-013 step B (QA T14): migration A only (no `budget_items.other_cost_id`, proxy mode `costLink`): the cost rows
-// have no working "Porta nel Budget" (disabled, with the reason), nothing is written with the new column, and the
+// have no working "Porta in Soldi" (disabled, with the reason), nothing is written with the new column, and the
 // export has both: the costs (from A) and `otherCostId: null` on every item.
 test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
   async function stack() {
@@ -607,7 +624,7 @@ test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
     return { backend: stackEnv().url, loginAs, uniqueIp, seed };
   }
 
-  test("AC11: 'Porta nel Budget' is disabled with the reason, a click opens nothing and no write names other_cost_id", async ({
+  test("AC11: 'Porta in Soldi' is disabled with the reason, a click opens nothing and no write names other_cost_id", async ({
     page,
   }) => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
@@ -621,9 +638,9 @@ test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
       await page.goto("/budget/costi");
       await page.waitForLoadState("networkidle");
       const rowOf = page.getByTestId(`cost-${id}`);
-      const bring = rowOf.getByRole("button", { name: "Porta nel Budget" });
+      const bring = rowOf.getByRole("button", { name: "Porta in Soldi" });
       await expect(bring).toHaveAttribute("aria-disabled", "true");
-      await expect(rowOf).toContainText("Per ora non si può portare nel Budget.");
+      await expect(rowOf).toContainText("Per ora non si può portare in Soldi.");
       await bring.click({ force: true });
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(proxy.newColumnWrites()).toBe(0);

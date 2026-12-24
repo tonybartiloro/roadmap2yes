@@ -874,6 +874,7 @@ test("the tab asks for nothing outside the origin and the fonts and the engine c
   page,
   baseURL,
 }) => {
+  test.slow();
   const f = await seedInvited({ names: ["Anna", "Luca"] });
   await loginAs(page, f.w.wedding.founder, uniqueIp());
   await page.goto("/invitati");
@@ -885,7 +886,7 @@ test("the tab asks for nothing outside the origin and the fonts and the engine c
     page.evaluate(
       () =>
         [...document.fonts].filter(
-          (f) => /Cormorant|Italiana/i.test(f.family) && f.status === "loaded",
+          (f) => /Cormorant Garamond|Italiana/.test(f.family) && f.status === "loaded",
         ).length,
     );
   const engineScripts = () =>
@@ -904,7 +905,8 @@ test("the tab asks for nothing outside the origin and the fonts and the engine c
   expect(await engineScripts()).toBe(0);
   const list = recordRequests(page);
   await showInviti(page);
-  await animationsDone(page);
+  // the preview's loading animation runs until the engine is ready: slow with software WebGL (CI)
+  await animationsDone(page, 45_000);
   expect(await invitationFonts()).toBeGreaterThan(0);
   expect(list.outside(baseURL!)).toEqual([]);
   expect(

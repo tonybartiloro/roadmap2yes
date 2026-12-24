@@ -59,7 +59,7 @@ test("after 'Esci' the Back button shows no private data (AC62)", async ({ page 
     await expect(page, `step ${i + 1} back`).toHaveURL(/\/accesso/);
     const body = await page.locator("body").innerText();
     expect(body, `step ${i + 1} back: ${page.url()}`).not.toContain(marker);
-    expect(body, `step ${i + 1} back: private page shown`).not.toContain("Prossimo passo");
+    expect(body, `step ${i + 1} back: private page shown`).not.toContain("Da fare adesso");
     await expect(page.getByTestId("login-form")).toBeVisible();
   }
 });

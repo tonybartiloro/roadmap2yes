@@ -201,7 +201,7 @@ describe("Home (T14) on the local stack", () => {
     expect(home.payments.data.open.map((payment) => payment.amountCents)).toEqual([150000, 800000]);
 
     const people = await loadPeople(a, new Date(`${TODAY}T12:00:00Z`));
-    expect(answersOf(people)).toMatchObject({ invited: 0, yes: 2, no: 0, pending: 0, latest: [] });
+    expect(answersOf(people)).toMatchObject({ total: 0, yes: 0, no: 0, pending: 0, latest: [] });
     const invites = await loadInvitesTile(a, people, { first: "Tito", second: "Jolanda" });
     expect(invites).toMatchObject({ sent: 0, toSend: 0 });
     const money = await loadMoney(a);
@@ -222,8 +222,8 @@ describe("Home (T14) on the local stack", () => {
     );
     expect(sent.error).toBeNull();
     const data = answersOf(await loadPeople(other.founderClient, new Date()));
-    // the two spouses count as coming, as in Invitati
-    expect(data).toMatchObject({ invited: 2, total: 4, yes: 4, no: 0, pending: 0 });
+    // the couple are not among those who answer: only Ines and Ugo (Invitati counts 4)
+    expect(data).toMatchObject({ total: 2, yes: 2, no: 0, pending: 0 });
     expect(data.latest).toEqual([
       { name: "Famiglia Finta", yes: 2, no: 0, people: 2, fromGuest: true, daysAgo: 0 },
     ]);

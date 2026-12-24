@@ -47,9 +47,11 @@ export function describeFindings(findings: AxeFinding[]): string {
  * Right after `emulateMedia` the page has no animation YET: the new style, and the colour transitions it starts,
  * come with the next frame. Without the two frames the wait ends at once and axe reads half-changed colours.
  */
-export async function animationsDone(page: Page): Promise<void> {
+export async function animationsDone(page: Page, timeout?: number): Promise<void> {
   await page.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().length), timeout ? { timeout } : {})
+    .toBe(0);
 }

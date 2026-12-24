@@ -45,7 +45,7 @@ test.describe("private pages without a session (AC1)", () => {
       const response = await request.get(route, { maxRedirects: 0 });
       expect([302, 303, 307, 308]).toContain(response.status());
       expect(new URL(response.headers()["location"] ?? "", "http://x").pathname).toBe("/accesso");
-      expect(await response.text()).not.toMatch(/Percorso|Budget|Scelte|@example\.test/);
+      expect(await response.text()).not.toMatch(/Percorso|Budget|Scelte|Soldi|Data e location|@example\.test/);
       expect(response.headers()["cache-control"]).toMatch(/no-store/);
     });
   }

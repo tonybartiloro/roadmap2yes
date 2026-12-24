@@ -612,7 +612,7 @@ describe("budget data: linked location items", () => {
     ).toMatchObject({
       ok: false,
       code: "already_linked",
-      message: "Questa location è già nel Budget con un'altra voce.",
+      message: "Questa location è già in Soldi con un'altra voce.",
     });
   }, 60_000);
 
@@ -698,7 +698,7 @@ describe("budget data: linked location items", () => {
     ).toMatchObject({
       ok: false,
       code: "already_linked",
-      message: "Questo costo è già nel Budget con un'altra voce.",
+      message: "Questo costo è già in Soldi con un'altra voce.",
     });
   }, 60_000);
 

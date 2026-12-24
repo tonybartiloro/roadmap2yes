@@ -1,6 +1,6 @@
 /**
- * QA T10 (updated for FEAT-2026-009, seven items): the menu labels fit, whole, in every theme
- * (FEAT-2026-002 AC1, AC7; QA-1; FEAT-2026-009 AC1, DES-9). 12 themes x 320/768/1024 px, light only,
+ * QA T10 (updated for FEAT-2026-029: five items below 1024 px, seven from there): the menu labels fit, whole, in every theme
+ * (FEAT-2026-002 AC1, AC7; QA-1; FEAT-2026-009 AC1, DES-9). 4 themes x 320/768/1024 px, light only,
  * one seed and one login. After `document.fonts.ready`: the width of each label's text (Range) does
  * not exceed its link, the label is on one line, the targets are at least 44 px, and the bottom bar
  * does not overflow (DES-9: each `li` is `flex-auto min-w-11`, it grows with its label).
@@ -12,35 +12,28 @@ import { seedWedding } from "./support/seed";
 
 test.describe.configure({ timeout: 240_000 });
 
-const THEMES = [
-  "giardino",
-  "sera",
-  "mediterraneo",
-  "toscana",
-  "essenziale",
-  "rosa-antico",
-  "art-deco",
-  "boho",
-  "provenza",
-  "vivace",
-  "velluto",
-  "amalfi",
-];
+// the four themes of FEAT-2026-029; the eight removed names are translated (nuova-grafica.spec.ts)
+const THEMES = ["giardino", "velluto", "mediterraneo", "provenza"];
 const WIDTHS = [320, 768, 1024];
+/** The visible items at a width (design §4). */
+const labelsAt = (width: number) =>
+  width < 1024
+    ? ["Home", "Percorso", "Invitati", "Soldi", "Altro"]
+    : ["Home", "Percorso", "Invitati", "Soldi", "Regali", "Data e location", OPTIONS_SECTION_LABEL];
 /** Test-only: a longer label that must be caught (local proof, see the 2nd test). */
 const PROOF_LABEL = "Impostazioni";
 
 const measure = async (label: string | null) => {
   await document.fonts.ready;
   const nav = document.querySelector('nav[aria-label="Principale"]')!;
-  const items = [...nav.querySelectorAll("li")];
+  const items = [...nav.querySelectorAll("li")].filter((li) => li.getClientRects().length > 0);
   return {
     barOverflow: nav.scrollWidth - nav.clientWidth,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     items: items.map((li, i) => {
       const link = li.querySelector("a")!;
-      const span = link.querySelector("span:not([aria-hidden])") as HTMLElement;
-      // the item before the last (Regali) is the one swapped for the proof; the last is Opzioni
+      const span = link.querySelector(":scope > span:last-child") as HTMLElement;
+      // the item before the last is the one swapped for the proof
       if (label && i === items.length - 2) span.textContent = label;
       const range = document.createRange();
       range.selectNodeContents(span);
@@ -58,7 +51,7 @@ const measure = async (label: string | null) => {
   };
 };
 
-test("7 menu labels fit in their item: 12 themes x 320/768/1024 px", async ({ page }) => {
+test("the menu labels fit in their item: 4 themes x 320/768/1024 px", async ({ page }) => {
   const w = await seedWedding({ templateTasks: false });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.emulateMedia({ colorScheme: "light" });
@@ -74,16 +67,7 @@ test("7 menu labels fit in their item: 12 themes x 320/768/1024 px", async ({ pa
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const m = await page.evaluate(measure, null);
-      expect(m.items).toHaveLength(7);
-      expect(m.items.map((r) => r.text)).toEqual([
-        "Home",
-        "Percorso",
-        "Scelte",
-        "Budget",
-        "Invitati",
-        "Regali",
-        OPTIONS_SECTION_LABEL,
-      ]);
+      expect(m.items.map((r) => r.text)).toEqual(labelsAt(width));
       if (m.barOverflow > 0 || m.pageOverflow > 0) {
         failures.push(`${theme} @${width}: overflow bar ${m.barOverflow} page ${m.pageOverflow}`);
       }

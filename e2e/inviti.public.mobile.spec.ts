@@ -101,6 +101,9 @@ test("Salta, Escape and Back: the layer goes, the title of the page has the focu
   page,
   baseURL,
 }) => {
+  // Four loads of the invitation in one test: with software WebGL (CI) each one holds the main thread for seconds
+  // before "Apri" answers, until the quality governor gives the still card. Same checks, more time.
+  test.slow();
   const f = await seedInvited();
   const problems = watchProblems(page);
   // Salta
@@ -567,7 +570,7 @@ test("a link whose invitation was not sent is the page of today: no layer, no ca
     // the site declares them in its CSS; what must not happen is that today's page downloads one
     const loaded = await plain.evaluate(() =>
       [...document.fonts]
-        .filter((f) => f.status === "loaded" && /Cormorant|Italiana/i.test(f.family))
+        .filter((f) => f.status === "loaded" && /Cormorant Garamond|Italiana/.test(f.family))
         .map((f) => f.family),
     );
     expect(loaded, "invitation fonts downloaded by today's page").toEqual([]);

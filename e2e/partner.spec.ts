@@ -193,7 +193,7 @@ test.describe("temporary code (AC57)", () => {
     // free to move now; the event is in Novità, naming the other partner, never the code
     await b.page.goto("/");
     const news = b.page.locator(
-      "section[aria-labelledby='home-news'], section[aria-labelledby='home-welcome']",
+      "main button[data-slot='notice-row']:has-text('novità'), section[aria-labelledby='home-welcome']",
     );
     await expect(news.first()).toBeVisible();
     const body = await b.page.locator("body").innerText();

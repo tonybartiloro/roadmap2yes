@@ -391,7 +391,7 @@ test("without a date there is no video and the way to choose it; the message can
   await expect(sheet).toContainText(
     "Senza data non posso fare il video. Scegli la data, oppure manda solo il messaggio.",
   );
-  await expect(sheet.getByRole("link", { name: "Vai a Scelte" })).toHaveAttribute(
+  await expect(sheet.getByRole("link", { name: "Vai a Data e location" })).toHaveAttribute(
     "href",
     "/scelte/date",
   );

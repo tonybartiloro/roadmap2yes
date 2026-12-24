@@ -480,12 +480,12 @@ test("Location costs: a total beyond 2^53 is exact, the sheet and the live total
     .first();
   await expect(card).toContainText("€ 309.968.999.997.000,30");
   await expect(card).toContainText("per 9.999 persone");
-  await expect(card.getByRole("button", { name: "Porta nel Budget" })).toHaveAttribute(
+  await expect(card.getByRole("button", { name: "Porta in Soldi" })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
   await expect(
-    card.getByText("Il totale supera il limite del Budget (€ 1 miliardo)."),
+    card.getByText("Il totale supera il limite del budget (€ 1 miliardo)."),
   ).toBeVisible();
   await card.getByRole("button", { name: "Modifica", exact: true }).click();
   const sheet = page.getByRole("dialog");
