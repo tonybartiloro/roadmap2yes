@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { THEMES } from "../src/themes/catalog";
-import { FONT_WEIGHTS } from "../src/themes/font-specs";
+import { FONT_ITALIC_WEIGHTS, FONT_WEIGHTS } from "../src/themes/font-specs";
 
 /**
  * `npm run check:fonts` (plan §8, DES-22 and §3 of FEAT-2026-026). Two budgets:
@@ -98,9 +98,12 @@ function main(): void {
       failures.push(`${theme.id}: family not declared in font-specs.ts`);
       continue;
     }
-    if (heading.length !== 1) failures.push(`${theme.id}: heading must use exactly 1 weight`);
+    const italic = FONT_ITALIC_WEIGHTS[theme.fonts.heading] ?? [];
+    if (heading.length !== 1)
+      failures.push(`${theme.id}: heading must use exactly 1 upright weight`);
+    if (italic.length > 1) failures.push(`${theme.id}: heading must use at most 1 italic weight`);
     if (body.length > 2) failures.push(`${theme.id}: body must use at most 2 weights`);
-    if (heading.length + body.length > MAX_FILES)
+    if (heading.length + italic.length + body.length > MAX_FILES)
       failures.push(`${theme.id}: more than ${MAX_FILES} faces`);
   }
 

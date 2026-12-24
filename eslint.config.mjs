@@ -6,13 +6,14 @@ import nextTs from "eslint-config-next/typescript";
  * Project guards (plan §1, §12; ADR-0001 "Compliance"). Each one is proven by a fixture in
  * `tests/lint-fixtures/` (run by `tests/lint-fixtures/guards.test.ts`):
  *   1. `use cache` ban (no shared cache of user data, plan §1);
- *   2. `text-accent` ban (design §3: accent is graphic only, never text);
+ *   2. `text-accent` and `text-gold` ban (design §3: graphic only, never text);
  *   3. `lib/supabase/admin.ts` importable only from the 4 allowed scopes.
  */
 
-// 2. text-accent: also catches variants (`hover:text-accent`, `text-accent/50`) and the
-// `text-accent-foreground` shadcn default, which has no token in our themes.
-const TEXT_ACCENT = /(^|[^\w-])text-accent(?![\w-])|(^|[^\w-])text-accent-foreground(?![\w-])/;
+// 2. text-accent / text-gold (the same colour): also catches variants (`hover:text-accent`,
+// `text-gold/50`) and the `text-accent-foreground` shadcn default, which has no token in our themes.
+// `text-gold-text` is the text colour and stays allowed.
+const TEXT_ACCENT = /(^|[^\w-])text-(accent|accent-foreground|gold)(?![\w-])/;
 
 const r2yPlugin = {
   rules: {
@@ -74,7 +75,7 @@ const r2yPlugin = {
         type: "problem",
         messages: {
           banned:
-            "'text-accent' is banned: the accent colour is graphic only (borders, icons, bars), never text (design §3). Use text-primary or text-foreground.",
+            "'text-accent' and 'text-gold' are banned: accent/gold is graphic only (borders, icons, bars), never text (design §3). Use text-primary, text-foreground or text-gold-text.",
         },
         schema: [],
       },

@@ -1,0 +1,7 @@
+export function A() {
+  return (
+    <div className="border-gold bg-gold-soft text-gold-text">
+      <span className="bg-gold text-gold-text/90">x</span>
+    </div>
+  );
+}

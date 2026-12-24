@@ -42,14 +42,17 @@ describe("guard: 'use cache' ban", () => {
 });
 
 describe("guard: text-accent ban", () => {
-  it.each(["text-accent-literal", "text-accent-variants", "text-accent-template"])(
-    "rejects %s",
-    async (name) => {
-      expect(await ruleIds(name, "src/components/X.tsx")).toContain("r2y/no-text-accent");
-    },
-  );
+  it.each([
+    "text-accent-literal",
+    "text-accent-variants",
+    "text-accent-template",
+    "text-gold-literal",
+  ])("rejects %s", async (name) => {
+    expect(await ruleIds(name, "src/components/X.tsx")).toContain("r2y/no-text-accent");
+  });
   it("accepts accent on borders/backgrounds and unrelated classes", async () => {
     expect(await ruleIds("text-accent-ok", "src/components/X.tsx")).toEqual([]);
+    expect(await ruleIds("text-gold-ok", "src/components/X.tsx")).toEqual([]);
   });
 });
 
