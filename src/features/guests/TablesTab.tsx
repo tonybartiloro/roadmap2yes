@@ -69,7 +69,7 @@ export function TablesTab({
       {strip}
       <div className="lg:flex lg:items-start lg:gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] lg:gap-4">
+          <ul className="grid auto-rows-fr gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] lg:gap-4">
             {live.map((table) => {
               const occupancy = occupancies.get(table.id);
               return (

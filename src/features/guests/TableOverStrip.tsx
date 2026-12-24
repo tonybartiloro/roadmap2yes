@@ -49,7 +49,7 @@ export function TableOverStrip({
       <button
         type="button"
         onClick={() => onOpen(first)}
-        className="text-primary focus-visible:ring-ring min-h-11 shrink-0 self-start rounded-full pl-8 text-left font-semibold focus-visible:ring-2 focus-visible:outline-none md:self-center md:px-3"
+        className="text-primary focus-visible:ring-ring min-h-11 shrink-0 self-start rounded-full pl-8 text-left font-semibold focus-visible:ring-2 focus-visible:outline-none md:-mr-3 md:self-center md:px-3"
       >
         Apri il {label}
       </button>

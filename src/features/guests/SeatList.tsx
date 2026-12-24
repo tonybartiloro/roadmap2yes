@@ -323,7 +323,11 @@ export function SeatList({
                 <span
                   aria-hidden
                   data-testid={`seat-handle-${seat}`}
-                  className="text-muted-foreground flex size-11 shrink-0 cursor-grab touch-none items-center justify-center"
+                  className={cn(
+                    "text-muted-foreground flex size-11 shrink-0 cursor-grab touch-none items-center justify-center",
+                    // the circle starts at the edge of the column, the target stays 44 px
+                    compact && "-ml-2",
+                  )}
                   onPointerDown={(event) => {
                     if (busy || (event.pointerType === "mouse" && event.button !== 0)) return;
                     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -341,7 +345,13 @@ export function SeatList({
                   {circle ?? <GripVertical className="size-5" />}
                 </span>
               ) : (
-                <span aria-hidden className="flex size-11 shrink-0 items-center justify-center">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-11 shrink-0 items-center justify-center",
+                    compact && "-ml-2",
+                  )}
+                >
                   {circle}
                 </span>
               )}
@@ -370,7 +380,7 @@ export function SeatList({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="text-foreground shrink-0"
+                  className="text-foreground -mr-3 shrink-0"
                   aria-label={`Aggiungi al posto ${seat}`}
                   onClick={onAdd}
                 >
@@ -409,7 +419,7 @@ export function SeatList({
                 )}
               >
                 {/* in the column the names start where those of the seats do */}
-                <span className={compact ? "min-w-0 flex-1 pl-13 break-words" : NAME_CLASS}>
+                <span className={compact ? "min-w-0 flex-1 pl-11 break-words" : NAME_CLASS}>
                   {fullName(g)} {tags(g)}
                 </span>
                 {actions(g)}

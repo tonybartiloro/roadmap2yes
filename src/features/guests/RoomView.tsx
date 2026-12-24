@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SideColumn } from "@/components/SideColumn";
+import { SideColumn, useWide } from "@/components/SideColumn";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -30,7 +30,7 @@ import {
 } from "@/domain/guests";
 import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { SPOT_TAKEN, STALE_CODES, type GuestView, type TableView } from "./data";
-import type { RoomItem } from "./MapTable";
+import { namesInside, type RoomItem } from "./MapTable";
 import { MoveBar } from "./MoveBar";
 import { RoomMap } from "./RoomMap";
 import { RoomPrint } from "./RoomPrint";
@@ -313,6 +313,7 @@ function ReadyRoom({
   panelTitleId = "",
 }: Parameters<typeof RoomView>[0]) {
   const router = useRouter();
+  const computer = useWide();
   const mapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(mapRef);
   const wide = useMediaQuery(DRAGGABLE); // dragging and "Mostra nomi"; a phone first
@@ -434,6 +435,7 @@ function ReadyRoom({
               canWrite={canWrite}
               canDrag={canWrite && wide}
               selectedId={chosenId}
+              labels={computer ? "full" : namesInside(items, cellPx) ? "name" : "sign"}
               onOpen={(item) => onOpen(item.table)}
               onDrop={(item, to) => void move.commit(item, to)}
               onRefuse={refuse}

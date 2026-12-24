@@ -32,7 +32,7 @@ export function TableList({
       data-testid="table-list"
       className={cn("bg-card shadow-card rounded-lg p-4 print:hidden", className)}
     >
-      <h2 id="table-list-title" className="text-base">
+      <h2 id="table-list-title" className="mb-2 text-base">
         I tavoli
       </h2>
       <ul className="flex flex-col">
@@ -48,8 +48,9 @@ export function TableList({
                 aria-current={current ? "true" : undefined}
                 onClick={() => onOpen(table)}
                 className={cn(
-                  "focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 rounded-sm py-2 text-left focus-visible:ring-2 focus-visible:outline-none",
-                  current && "bg-muted border-primary -mx-2 w-[calc(100%+1rem)] border-l-4 px-1",
+                  // every row has the same box, so the chosen one does not move its number or arrow
+                  "focus-visible:ring-ring -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-sm border-l-4 border-transparent py-2 pr-2 pl-1 text-left focus-visible:ring-2 focus-visible:outline-none",
+                  current && "bg-muted border-primary",
                 )}
               >
                 <span

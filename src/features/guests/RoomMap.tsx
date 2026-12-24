@@ -33,6 +33,7 @@ export function RoomMap({
   canWrite,
   canDrag,
   selectedId = null,
+  labels,
   onOpen,
   onDrop,
   onRefuse,
@@ -47,6 +48,7 @@ export function RoomMap({
   canDrag: boolean;
   /** The table of the right column. */
   selectedId?: string | null;
+  labels: "full" | "name" | "sign";
   onOpen: (item: RoomItem) => void;
   onDrop: (item: RoomItem, to: { x: number; y: number }) => void;
   onRefuse: () => void;
@@ -108,6 +110,7 @@ export function RoomMap({
             cellPx={cellPx}
             showNames={showNames}
             selected={item.table.id === selectedId}
+            labels={labels}
             moving={taken ? moving : null}
             blocked={taken && move.blocked}
             tabIndex={item.table.id === tabbable ? 0 : -1}

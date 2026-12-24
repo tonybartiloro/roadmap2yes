@@ -32,7 +32,7 @@ export function SeatMenu({
           size="icon"
           aria-label={`Azioni per ${name}`}
           data-seat-more={id}
-          className="text-foreground shrink-0"
+          className="text-foreground -mr-3 shrink-0"
         >
           <Ellipsis aria-hidden />
         </Button>

@@ -118,7 +118,7 @@ export function TableSeats({
               ) : null}
             </div>
             {onEdit ? (
-              <Button type="button" variant="ghost" className="self-start px-3" onClick={onEdit}>
+              <Button type="button" variant="ghost" className="-ml-3 self-start px-3" onClick={onEdit}>
                 <Pencil aria-hidden />
                 Nome, forma, capienza
               </Button>
@@ -129,7 +129,7 @@ export function TableSeats({
               <Button
                 type="button"
                 variant={compact ? "ghost" : "outline"}
-                className={cn("text-destructive", compact ? "self-start px-3" : "justify-start")}
+                className={cn("text-destructive", compact ? "-ml-3 self-start px-3" : "justify-start")}
                 onClick={() => onDelete(table)}
               >
                 <Trash2 aria-hidden />
