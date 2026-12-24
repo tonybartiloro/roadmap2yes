@@ -401,7 +401,7 @@ function ReadyRoom({
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div
             data-testid="room-card"
-            className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:rounded-lg lg:p-5"
+            className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:rounded-lg lg:p-5 print:hidden"
           >
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               {canWrite ? (
