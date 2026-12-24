@@ -10,10 +10,18 @@ import type { PresenceCounts } from "./summary";
 import { effectiveDeadline, type RsvpSnapshot } from "./view";
 
 const TOGGLES = [
-  { key: "yes", word: "Sì", Icon: Check },
-  { key: "no", word: "No", Icon: X },
-  { key: "pending", word: "In attesa", Icon: Clock },
+  { key: "yes", word: "Sì", Icon: Check, tint: "bg-muted text-primary" },
+  { key: "no", word: "No", Icon: X, tint: "bg-wine-soft text-destructive" },
+  { key: "pending", word: "In attesa", Icon: Clock, tint: "bg-gold-soft text-gold-text" },
 ] as const;
+
+/**
+ * One line: icon, word, number at the far end. Under 640 px a third of the card is too narrow for
+ * it: icon and number share the first line, the word goes under them. It wraps rather than spill
+ * out when the text is enlarged.
+ */
+const TILE =
+  "flex min-h-16 flex-wrap content-center items-center gap-x-1 rounded-md border px-1.5 py-2 text-left min-[360px]:px-2 sm:min-h-14 sm:gap-x-3 sm:px-3";
 
 /** The row as one string: also its `aria-label` (the focus returns to it by that label). */
 export const deadlineRowLabel = (row: { text: string; action: string | null }): string =>
@@ -89,17 +97,32 @@ export function PresenceCard({
       <h2 ref={titleRef} tabIndex={-1} className="text-base font-semibold outline-none">
         Presenze
       </h2>
-      <div className="grid grid-cols-3 gap-2">
-        {TOGGLES.map(({ key, word, Icon }) => {
+      {/* Three in a row at every width; two when enlarged text would not fit in a third of a phone. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 sm:grid-cols-3">
+        {TOGGLES.map(({ key, word, Icon, tint }) => {
           const n = counts[key];
+          const active = presence === key;
           const inner = (
             <>
-              <span className="flex flex-col items-center justify-center text-base">
-                <Icon aria-hidden className="size-4 shrink-0" />
+              <span
+                aria-hidden
+                className={`grid size-6 shrink-0 place-items-center rounded-full sm:size-8 ${
+                  active
+                    ? "bg-primary-foreground text-primary"
+                    : n === 0
+                      ? "bg-muted text-muted-foreground"
+                      : tint
+                }`}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="order-last w-full min-w-0 text-base sm:order-none sm:w-auto">
                 {word}
               </span>
               {/* real space between word and number: visible text reads "No 5" (WCAG 2.5.3) */}{" "}
-              <span className="text-xl font-semibold">{n}</span>
+              <span className="font-heading sm:text-section ml-auto text-2xl font-semibold">
+                {n}
+              </span>
             </>
           );
           if (n === 0) {
@@ -107,13 +130,12 @@ export function PresenceCard({
               <div
                 key={key}
                 data-testid={`presence-${key}`}
-                className="border-border text-muted-foreground flex min-h-14 flex-col items-center justify-center rounded-md border border-dashed px-1 text-center"
+                className={`${TILE} text-muted-foreground bg-background border-dashed border-transparent`}
               >
                 {inner}
               </div>
             );
           }
-          const active = presence === key;
           return (
             <button
               key={key}
@@ -122,10 +144,10 @@ export function PresenceCard({
               aria-label={`${word} ${n}, mostra solo loro`}
               data-testid={`presence-${key}`}
               onClick={() => onPresenceChange(active ? null : key)}
-              className={`focus-visible:ring-ring flex min-h-14 flex-col items-center justify-center rounded-md border px-1 text-center focus-visible:ring-2 focus-visible:outline-none ${
+              className={`${TILE} focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden ${
                 active
-                  ? "border-primary bg-primary text-primary-foreground border-2"
-                  : "border-border bg-background"
+                  ? "border-primary bg-primary text-primary-foreground forced-colors:border-4"
+                  : "border-input bg-card"
               }`}
             >
               {inner}

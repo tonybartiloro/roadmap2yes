@@ -379,7 +379,7 @@ export function DecisionDetail({
           title={<span className="max-[359px]:text-section block">{view.question}</span>}
           back={{ href: "/scelte", label: "Data e location" }}
           help="/scelte"
-          className="mb-2 w-full md:mb-2"
+          className="mb-3 w-full md:mb-3"
         />
         <StatusBadge state={view.state} />
       </div>

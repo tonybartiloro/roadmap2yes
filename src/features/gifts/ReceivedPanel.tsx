@@ -29,6 +29,8 @@ const PAGE = 20;
 const TITLE = "title";
 
 export interface ReceivedPanelProps {
+  /** The heading of the section, on the same row as the button. */
+  title?: React.ReactNode;
   items: readonly GiftItem[];
   /** All rows, deleted ones included (the panel shows the live ones). */
   received: readonly GiftReceived[];
@@ -48,6 +50,7 @@ export interface ReceivedPanelProps {
 export function ReceivedPanel(props: ReceivedPanelProps) {
   const { items, received, canWrite, suggestions, today, partnerName, filter, onFilterChange } =
     props;
+  const { title } = props;
   const router = useRouter();
   const all = receivedView(received, items);
   const pendingThanks = toThankOnly(all);
@@ -182,8 +185,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
           if (back.ok) {
             saved.current.set(r.id, back.data.version);
             refocusAfterToast(r.id);
-          }
-          else toast.error(back.message);
+          } else toast.error(back.message);
         },
       },
       cancel: {
@@ -242,22 +244,9 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {all.length > 0 ? (
-          <Button
-            type="button"
-            // DESV-1: pressed = the primary button (its own hover keeps the contrast), same border width
-            variant={filter ? "default" : "outline"}
-            aria-pressed={filter}
-            className={filter ? "border-primary border font-bold" : undefined}
-            onClick={() => {
-              onFilterChange(!filter);
-              setShown(PAGE);
-            }}
-          >
-            Da ringraziare ({pendingThanks.length})
-          </Button>
-        ) : null}
+      {/* The same row as "Lista" next to it: title, then the button at the far end. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {title}
         {canWrite ? (
           <Button
             type="button"
@@ -273,6 +262,21 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         <p id="received-limit" className="text-muted-foreground text-sm">
           Hai raggiunto il massimo di 1.000 regali ricevuti.
         </p>
+      ) : null}
+      {all.length > 0 ? (
+        <Button
+          type="button"
+          // DESV-1: pressed = the primary button (its own hover keeps the contrast), same border width
+          variant={filter ? "default" : "outline"}
+          aria-pressed={filter}
+          className={`self-start ${filter ? "border-primary border font-bold" : ""}`}
+          onClick={() => {
+            onFilterChange(!filter);
+            setShown(PAGE);
+          }}
+        >
+          Da ringraziare ({pendingThanks.length})
+        </Button>
       ) : null}
       <p role="status" className="sr-only">
         {filter ? `Mostro i regali da ringraziare: ${pendingThanks.length}` : ""}

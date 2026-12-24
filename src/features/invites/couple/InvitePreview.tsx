@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InviteContent } from "@/domain/invites";
@@ -64,6 +64,7 @@ export function InvitePreview({
   const latest = useRef(content);
   const opener = useRef<HTMLButtonElement | null>(null);
   const closer = useRef<HTMLButtonElement | null>(null);
+  const layer = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("still");
   const [full, setFull] = useState(false);
   const status = useId();
@@ -161,16 +162,29 @@ export function InvitePreview({
     }
   }
 
+  // Full screen lives in the browser's top layer: no z-index does it, because the sticky column and the sheets around
+  // are stacking contexts and the menu would stay above. A browser without it keeps the fixed layer. Before the paint,
+  // so the picture never shows for a moment in the wrong place.
+  useLayoutEffect(() => {
+    const node = layer.current;
+    if (!full || !node || typeof node.showPopover !== "function") return;
+    node.popover = "manual";
+    node.showPopover();
+    return () => node.removeAttribute("popover");
+  }, [full]);
+
   useEffect(() => {
     if (!full) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFull(false);
+      if (event.key !== "Escape") return;
+      event.stopPropagation(); // closes this layer only, not the sheet it was opened from
+      setFull(false);
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     closer.current?.focus();
     const button = opener.current;
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       button?.focus();
     };
   }, [full]);
@@ -181,9 +195,10 @@ export function InvitePreview({
       <h3 className="text-base font-medium">{heading}</h3>
       {names ? <p className="text-muted-foreground text-sm">{names}</p> : null}
       <div
+        ref={layer}
         className={
           full
-            ? "fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-3"
+            ? "fixed inset-0 z-50 m-0 flex h-dvh w-dvw max-h-none max-w-none flex-col items-center justify-center gap-3 bg-black/90 p-3"
             : "mx-auto w-full"
         }
         {...(full ? { role: "dialog", "aria-modal": true, "aria-label": "Anteprima a tutto schermo" } : {})}

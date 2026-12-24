@@ -11,7 +11,7 @@
  *
  * The page matrix sets its own viewports, so it runs once (project `mobile`, the one of every PR).
  */
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import {
   expect,
@@ -671,6 +671,104 @@ test.describe("Home inside a provisional period", () => {
             fullPage: false,
           });
       }
+    }
+  });
+});
+
+test.describe("things that sit side by side line up", () => {
+  const box = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    if (!found) throw new Error("not on the page");
+    return { ...found, middle: found.y + found.height / 2, right: found.x + found.width };
+  };
+
+  test("Regali: 'Lista' and 'Ricevuti' start on the same line, each with its button beside it", async ({
+    page,
+  }) => {
+    const w = await seedWedding({ templateTasks: false });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/regali");
+      const list = await box(page.getByRole("heading", { name: "Lista", exact: true }));
+      const received = await box(page.getByRole("heading", { name: "Ricevuti", exact: true }));
+      const add = await box(page.getByRole("button", { name: "Aggiungi un regalo" }));
+      const mark = await box(page.getByRole("button", { name: "Segna un regalo ricevuto" }));
+      for (const other of [received, add, mark]) {
+        expect(Math.abs(other.middle - list.middle), `at ${width} px`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("Invitati: the buttons of a group are in line; search, 'Filtri' and 'Altro' are as tall", async ({
+    page,
+    isMobile,
+  }) => {
+    const w = await seedWedding({ templateTasks: false });
+    const group = await addGuestGroup(w, "Famiglia Verdi");
+    await addGuest(w, { firstName: "Mario", lastName: "Verdi", groupId: group });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    await page.goto("/invitati");
+    const card = page.getByTestId("guest-group").filter({ hasText: "Famiglia Verdi" });
+    const menu = await box(card.getByRole("button", { name: "Azioni del gruppo Famiglia Verdi" }));
+    const send = await box(card.getByRole("button", { name: "Invia il link di Famiglia Verdi" }));
+    const edge = await box(card);
+    expect(edge.right - menu.right).toBeGreaterThanOrEqual(8);
+    expect(send.height).toBe(menu.height);
+    if (isMobile) expect(Math.abs(send.right - menu.right)).toBeLessThanOrEqual(1);
+    else {
+      expect(Math.abs(send.middle - menu.middle)).toBeLessThanOrEqual(1);
+      expect(send.right).toBeLessThan(menu.x);
+    }
+    // Three buttons in the narrowest wide layout: still one line, inside the card, title readable.
+    await addRsvpLink(w, { groupId: group });
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.reload();
+    const row = await Promise.all(
+      [/^Manda l'invito a/, /^Invia il link di/, /^Azioni del gruppo/].map((name) =>
+        box(card.getByRole("button", { name })),
+      ),
+    );
+    for (const button of row)
+      expect(Math.abs(button.middle - row[0]!.middle)).toBeLessThanOrEqual(1);
+    expect(row[2]!.right).toBeLessThan((await box(card)).right);
+    expect((await box(card.getByRole("heading", { level: 2 }))).width).toBeGreaterThan(200);
+    const search = await box(page.getByRole("searchbox"));
+    for (const name of [/^Filtri/, "Altro"]) {
+      const button = await box(page.getByRole("main").getByRole("button", { name }).first());
+      expect([button.y, button.height]).toEqual([search.y, search.height]);
+    }
+  });
+
+  test("Inviti: nothing of the page covers the invitation at full screen; names of colours stay in their box", async ({
+    page,
+  }) => {
+    const w = await seedWedding({ templateTasks: false });
+    await loginAs(page, w.wedding.founder, uniqueIp());
+    for (const width of [390, 768, 1000, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/invitati");
+      await page.getByRole("tab", { name: "Inviti", exact: true }).click();
+      const tab = page.getByTestId("invites-tab");
+      const spilling = await tab
+        .getByRole("radiogroup", { name: /^Colori di/ })
+        .locator("label")
+        .evaluateAll((all) => all.filter((l) => l.scrollWidth > l.clientWidth).length);
+      expect(spilling, `colours at ${width} px`).toBe(0);
+      await tab.getByRole("button", { name: "A tutto schermo" }).click();
+      const layer = page.getByRole("dialog", { name: "Anteprima a tutto schermo" });
+      await expect(layer).toBeVisible();
+      // whatever the finger meets, on a grid over the whole window, belongs to the layer
+      const strangers = await layer.evaluate((node) => {
+        const found: string[] = [];
+        for (let x = 0.03; x < 1; x += 0.047)
+          for (let y = 0.03; y < 1; y += 0.047) {
+            const hit = document.elementFromPoint(innerWidth * x, innerHeight * y);
+            if (hit && !node.contains(hit)) found.push(hit.outerHTML.slice(0, 80));
+          }
+        return [...new Set(found)];
+      });
+      expect(strangers, `full screen at ${width} px`).toEqual([]);
     }
   });
 });

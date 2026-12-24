@@ -78,7 +78,7 @@ function StyleTile({ id, event, palette, checked, disabled, cardOf }: { id: Styl
           </span>
         ) : null}
       </span>
-      <span className="min-h-11 text-center text-sm leading-tight font-medium break-words">{STYLES[id].name}</span>
+      <span className="pb-1 text-center text-sm leading-tight font-medium break-words">{STYLES[id].name}</span>
     </label>
   );
 }
@@ -153,7 +153,8 @@ export function StylePicker({
             const n = Number(next);
             if (isPaletteNumber(n)) onChange(style, n);
           }}
-          className="grid-cols-1 min-[380px]:grid-cols-2"
+          // two in a row only where a name fits beside its dots: inside a column the page width says nothing
+          className="grid-cols-[repeat(auto-fit,minmax(min(100%,15.5rem),1fr))]"
           {...off}
         >
           {PALETTE_NUMBERS.map((n) => {
