@@ -20,9 +20,6 @@ import type { StepsData } from "./types";
 export const SAVE_FAILED = "Non sono riuscito a salvare. Riprova.";
 export const CONFLICT = "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale.";
 
-/** How long the tick stays before the next task takes the card. */
-const TICK_MS = 250;
-
 /**
  * "Da fare adesso" (design §6): one step, "Fatto" (tasks only, with "Annulla") and "Apri"; the
  * following ones behind "Poi: …", with the switch for the partner's tasks. By default only what
@@ -45,9 +42,10 @@ export function TodoCard({
   const next = secondary.map((step) => stepView(step, today));
 
   const router = useRouter();
-  /** One send at a time, also for two taps in the same frame. */
-  const busy = useRef(false);
-  const [saving, setSaving] = useState<"saving" | "done" | null>(null);
+  /** The step being sent: one send per step, also for two taps in the same frame. */
+  const busy = useRef<string | null>(null);
+  /** What "Fatto" shows belongs to one step: the one that takes its place starts clean. */
+  const [saving, setSaving] = useState<{ key: string; done: boolean } | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [listOpen, setListOpen] = useState(false);
@@ -55,11 +53,12 @@ export function TodoCard({
   /** The key of the step just done: the focus goes to the title of the one that takes its place. */
   const focusAfter = useRef<string | null>(null);
 
+  // The answer of the action already carries the new Home, maybe before the action returns.
   useEffect(() => {
     if (focusAfter.current === null || focusAfter.current === view?.key) return;
     focusAfter.current = null;
+    busy.current = null;
     setSaving(null);
-    busy.current = false;
     title.current?.focus();
   }, [view?.key]);
 
@@ -79,27 +78,32 @@ export function TodoCard({
       });
       if (!result.ok) return fail(Boolean(result.conflict));
       setStatus(`«${name}» è di nuovo da fare.`);
-      router.refresh();
     } catch {
       fail(false);
     }
   }
 
   async function done(current: StepView) {
-    if (busy.current || !current.task) return;
-    busy.current = true;
-    setSaving("saving");
+    if (busy.current === current.key || !current.task) return;
+    busy.current = current.key;
+    focusAfter.current = current.key;
+    setSaving({ key: current.key, done: false });
     setStatus("");
     setError("");
     const { id, version } = current.task;
+    const release = () => {
+      busy.current = null;
+      focusAfter.current = null;
+      setSaving(null);
+    };
     try {
       const result = await setTaskStatusAction({ id, expectedVersion: version, done: true });
       if (!result.ok) {
-        busy.current = false;
-        setSaving(null);
+        release();
         return fail(Boolean(result.conflict));
       }
-      setSaving("done");
+      // nothing happens to a newer step: the state is keyed
+      setSaving((now) => (now?.key === current.key ? { key: current.key, done: true } : now));
       setStatus(`«${current.title}» fatto.`);
       toast("Fatto", {
         duration: UNDO_TOAST_MS,
@@ -108,18 +112,15 @@ export function TodoCard({
           onClick: () => void undo({ id, version: result.data.version }, current.title),
         },
       });
-      await new Promise((resolve) => setTimeout(resolve, TICK_MS));
-      focusAfter.current = current.key;
-      router.refresh();
     } catch {
-      busy.current = false;
-      setSaving(null);
+      release();
       fail(false);
     }
   }
 
   const allDone = !view && steps.progress.total > 0 && steps.progress.done === steps.progress.total;
   const more = next.length > 0 || steps.hasPartnerTasks;
+  const sending = saving && saving.key === view?.key ? saving : null;
 
   return (
     <section
@@ -161,12 +162,12 @@ export function TodoCard({
               type="button"
               className="min-w-[88px]"
               onClick={() => void done(view)}
-              disabled={saving !== null}
+              disabled={sending !== null}
             >
-              {saving === "done" ? (
+              {sending?.done ? (
                 <Check aria-hidden className="motion-safe:animate-in motion-safe:zoom-in" />
               ) : null}
-              {saving === "saving" ? "Un attimo…" : "Fatto"}
+              {sending && !sending.done ? "Un attimo…" : "Fatto"}
             </Button>
           ) : null}
           {view ? (
@@ -198,7 +199,7 @@ export function TodoCard({
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {next.length > 0
-                ? `Poi: ${next.map((step) => inSentence(step.title)).join(", ")}`
+                ? `Poi: ${next.map((step) => step.title).join(", ")}`
                 : "Altre attività"}
             </span>
             <ChevronRight aria-hidden className="size-4 shrink-0" />
@@ -253,9 +254,4 @@ export function TodoCard({
       ) : null}
     </section>
   );
-}
-
-/** "Contattare il comune" → "contattare il comune"; "DJ" and the like stay. */
-function inSentence(title: string): string {
-  return /^\p{Lu}\p{Ll}/u.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title;
 }

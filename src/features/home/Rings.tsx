@@ -11,8 +11,8 @@ import type { TaskProgress } from "./types";
  */
 
 export function AnswersRing({ data }: { data: AnswersData }) {
-  const { invited, total, yes, no, pending } = data;
-  if (invited === 0) {
+  const { total, yes, no, pending } = data;
+  if (total === 0) {
     return (
       <Ring
         href="/invitati"
@@ -58,11 +58,13 @@ export function MoneyRing({ data }: { data: MoneyData }) {
   const figures = moneyFigures(data);
   if (!figures) {
     const unit =
-      estimate.state === "partial"
-        ? "stima parziale"
-        : budgetCents === null
-          ? "da definire"
-          : "da stimare";
+      estimate.state === "no_location"
+        ? "senza la location"
+        : estimate.state === "partial"
+          ? "stima parziale"
+          : budgetCents === null
+            ? "da definire"
+            : "da stimare";
     return <Ring href="/budget" name="Soldi" unit={unit} icon={icon} label={`Soldi: ${unit}`} />;
   }
   const spent = estimate.state === "ready" ? estimate.cents : 0;

@@ -195,5 +195,7 @@ Niente confronto automatico di immagini: i caratteri cambiano tra Mac e CI e dar
 |---|---|---|---|
 | 2026-12-24 | Logo e nome in cima al menu e alle pagine, non in fondo | osservazione dello sviluppatore sui disegni | sviluppatore |
 | 2026-12-24 | Cormorant Garamond servito da file locali (`next/font/local`, `src/themes/files/`) invece di due chiamate a `next/font/google` (§3) | gli inviti dichiarano la stessa famiglia con i file variabili e la Home ne carica il CSS: i nostri file venivano sostituiti (97 KB di caratteri sul telefono, ora 89-90 KB con la rosa) | Tech Lead |
+| 2026-12-24 | Sulla Home "Risposte" conta solo gli ospiti, senza gli sposi (anello, riquadro, totale); senza risposte, stato vuoto. Invitati continua a contare gli sposi tra chi viene | REV-5: senza risposte la Home diceva 2 | Tech Lead |
+| 2026-12-24 | §6 e Prestazioni: le letture nuove della Home non sono 5 richieste. Misurate: invitati e risposte 5, inviti 6, soldi 16, permessi 6. Gli inviti si leggono anche sul telefono, dove il riquadro è nascosto; con data assente, il giorno e dopo i riquadri non si leggono | REV-9 | Tech Lead |
 
 ## Outcome

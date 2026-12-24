@@ -1,27 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { emailHasFault, emailNotOff } from "@/components/email-status";
-import { Skeleton } from "@/components/Skeleton";
-import { loadHomeData, type Db } from "@/features/home/data";
-import { HomeScreen, type HomeSlots } from "@/features/home/HomeScreen";
+import { loadHomeData } from "@/features/home/data";
+import { HomeScreen } from "@/features/home/HomeScreen";
 import { LoadFailed } from "@/features/home/LoadFailed";
-import { TasksRing } from "@/features/home/Rings";
-import { SectionError } from "@/features/home/SectionError";
-import {
-  AnswersRingSection,
-  AnswersTileSection,
-  DaySection,
-  InvitesTileSection,
-  MoneyRingSection,
-  MoneyTileSection,
-  ThanksSection,
-} from "@/features/home/sections";
 import { pageContext } from "@/features/home/server";
-import { loadMoney, loadPeople } from "@/features/home/box-data";
+import { slotsOf } from "@/features/home/slots";
 import type { HomeData } from "@/features/home/types";
 import { getNow } from "@/lib/clock";
-import { displayName } from "@/lib/display-name";
 import { loadEmailState } from "@/lib/email";
 import { classifyDbError } from "@/lib/supabase/errors";
 
@@ -53,106 +39,5 @@ export default async function HomePage() {
     );
   }
   const email = emailHasFault(service) ? "fault" : emailNotOff(service) ? null : "off";
-  return <HomeScreen data={data} email={email} slots={await slotsOf(db, data)} />;
-}
-
-const ringSkeleton = <Skeleton className="h-[152px] rounded-lg" />;
-const tileSkeleton = <Skeleton className="h-80 rounded-xl" />;
-const cardSkeleton = <Skeleton className="h-56 rounded-lg" />;
-
-/** The boxes this viewer gets, started now and streamed as their reads arrive. */
-async function slotsOf(db: Db, data: HomeData): Promise<HomeSlots> {
-  const { access } = data;
-  const value = data.reference.ok ? data.reference.data.value : null;
-  const now = await getNow();
-  // Read once, shared by every box that needs it; each box reports its own failure.
-  const once = <T,>(load: () => Promise<T>) => {
-    let promise: Promise<T> | undefined;
-    return () => {
-      if (!promise) {
-        promise = load();
-        promise.catch(() => undefined);
-      }
-      return promise;
-    };
-  };
-  const people = once(() => loadPeople(db, now));
-  const money = once(() => loadMoney(db));
-
-  if (value && value.kind !== "none" && value.phase === "today") {
-    return {
-      day: (
-        <Suspense fallback={cardSkeleton}>
-          <DaySection db={db} date={value.date} people={access.readGuests ? people() : null} />
-        </Suspense>
-      ),
-    };
-  }
-  if (value && value.kind === "definitive" && value.phase === "past") {
-    return access.readGifts
-      ? {
-          thanks: (
-            <Suspense fallback={ringSkeleton}>
-              <ThanksSection db={db} />
-            </Suspense>
-          ),
-        }
-      : {};
-  }
-
-  const { steps, payments } = data;
-  const couple = data.coupleName?.split(" & ") ?? [];
-  const names = {
-    first: couple[0] ?? null,
-    second: couple[1] ?? (data.partnerJoined ? displayName({ label: data.partnerName }) : null),
-  };
-  const hasRings = access.readGuests || access.readBudget || access.readTasks;
-  return {
-    ...(hasRings
-      ? {
-          rings: (
-            <>
-              {access.readGuests ? (
-                <Suspense fallback={ringSkeleton}>
-                  <AnswersRingSection people={people()} />
-                </Suspense>
-              ) : null}
-              {access.readBudget ? (
-                <Suspense fallback={ringSkeleton}>
-                  <MoneyRingSection money={money()} />
-                </Suspense>
-              ) : null}
-              {!access.readTasks ? null : steps.ok ? (
-                <TasksRing progress={steps.data.progress} />
-              ) : (
-                <SectionError title="Attività" compact />
-              )}
-            </>
-          ),
-        }
-      : {}),
-    ...(access.readGuests || access.readBudget
-      ? {
-          tiles: (
-            <>
-              {access.readGuests ? (
-                <Suspense fallback={tileSkeleton}>
-                  <AnswersTileSection people={people()} />
-                </Suspense>
-              ) : null}
-              {access.readBudget ? (
-                <Suspense fallback={tileSkeleton}>
-                  <MoneyTileSection money={money()} payments={payments.ok ? payments.data : null} />
-                </Suspense>
-              ) : null}
-              {access.readGuests ? (
-                <Suspense fallback={null}>
-                  <InvitesTileSection db={db} people={people()} couple={names} />
-                </Suspense>
-              ) : null}
-            </>
-          ),
-        }
-      : {}),
-  };
+  return <HomeScreen data={data} email={email} slots={slotsOf(db, data, await getNow())} />;
 }

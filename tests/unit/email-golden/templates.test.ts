@@ -27,8 +27,9 @@ function golden(name: string, rendered: unknown): void {
   expect(JSON.stringify(rendered, null, 2) + "\n").toBe(expected);
 }
 
-// A removed theme as still saved: translated to Giardino (FEAT-2026-029 AC1).
-const THEMED = { themeId: "art-deco", palette: getTheme("art-deco").light };
+// A removed theme as still saved, translated to one that is not the default (Velluto), so a
+// renderer that ignored theme or palette would be caught (FEAT-2026-029 AC1).
+const THEMED = { themeId: "toscana", palette: getTheme("toscana").light };
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE);
@@ -42,6 +43,10 @@ const INVITE_URL = `${SITE}/invito/Tok-en_0123456789`;
 const LOGIN_URL = `${SITE}/accesso`;
 const UNSUB = `${SITE}/email/disattiva?tipo=reminders&t=abc.def`;
 const NASTY = `Anna <b>"Ciao"</b> & 'Co'\nLuca`;
+
+it("the themed cases differ from the default", () => {
+  expect(THEMED.palette).not.toEqual(getTheme("giardino").light);
+});
 
 describe("golden: invite", () => {
   const base = { inviterName: "Anna", url: INVITE_URL, expiresAt: EXPIRES };

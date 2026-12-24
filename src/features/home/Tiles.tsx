@@ -41,13 +41,21 @@ function TileTitle({ href, children }: { href: string; children: ReactNode }) {
 
 const BIG = "font-heading text-[3.5rem] leading-[3.25rem] [overflow-wrap:anywhere]";
 
+/** "Vengono" only when all of them said yes; otherwise who said what, and who has not. */
 function answerWords({ yes, no, people }: Answer): { text: string; tone: string } {
-  if (no === 0 && yes > 0) {
-    return { text: people > 1 ? "Vengono" : "Viene", tone: "text-success" };
-  }
-  if (yes === 0)
+  if (yes === people) return { text: people > 1 ? "Vengono" : "Viene", tone: "text-success" };
+  if (no === people) {
     return { text: people > 1 ? "Non vengono" : "Non viene", tone: "text-destructive" };
-  return { text: `${yes} sì, ${no} no`, tone: "text-foreground" };
+  }
+  const waiting = people - yes - no;
+  const text = [
+    yes > 0 ? `${yes} sì` : null,
+    no > 0 ? `${no} no` : null,
+    waiting > 0 ? `${waiting} in attesa` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return { text, tone: "text-foreground" };
 }
 
 function ago(days: number): string {
@@ -56,13 +64,17 @@ function ago(days: number): string {
 }
 
 export function AnswersTile({ data }: { data: AnswersData }) {
-  const { invited, total, yes, no, pending, latest } = data;
+  const { total, yes, no, pending, latest } = data;
   return (
     <section aria-label="Risposte" className={TILE}>
       <TileTitle href="/invitati">Risposte</TileTitle>
-      {invited === 0 ? (
+      {total === 0 ? (
         <Empty href="/invitati" action="Aggiungi gli invitati">
           Ancora nessun invitato in lista.
+        </Empty>
+      ) : yes + no === 0 ? (
+        <Empty href="/invitati" action="Vai agli invitati">
+          Ancora nessuna risposta. In lista: {plural(total, "persona", "persone")}.
         </Empty>
       ) : (
         <>
@@ -108,9 +120,7 @@ export function AnswersTile({ data }: { data: AnswersData }) {
                 );
               })}
             </ul>
-          ) : (
-            <p className="text-muted-foreground mt-4">Ancora nessuna risposta.</p>
-          )}
+          ) : null}
         </>
       )}
     </section>
@@ -209,14 +219,20 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
         <>
           <p className={`${BIG} mt-2.5`}>{formatEuroNb(budgetCents)}</p>
           <p className="text-muted-foreground">di budget</p>
-          <Empty
-            href="/budget"
-            action={estimate.state === "partial" ? "Completa la stima" : "Stima i costi"}
-          >
-            {estimate.state === "partial"
-              ? "Stima parziale: manca ancora qualche dato."
-              : "Ancora nessun costo stimato."}
-          </Empty>
+          {estimate.state === "no_location" ? (
+            <Empty href="/scelte/location" action="Scegli la location">
+              Stima senza la location: manca la voce più grossa.
+            </Empty>
+          ) : (
+            <Empty
+              href="/budget"
+              action={estimate.state === "partial" ? "Completa la stima" : "Stima i costi"}
+            >
+              {estimate.state === "partial"
+                ? "Stima parziale: manca ancora qualche dato."
+                : "Ancora nessun costo stimato."}
+            </Empty>
+          )}
         </>
       )}
       {payments && payments.upcoming.length > 0 ? (

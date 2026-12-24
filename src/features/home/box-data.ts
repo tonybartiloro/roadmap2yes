@@ -36,8 +36,7 @@ export interface Answer {
 }
 
 export interface AnswersData {
-  /** People on the list besides the couple: 0 = the list is still to make. */
-  readonly invited: number;
+  /** Guests, the couple not counted: 0 = the list is still to make. */
   readonly total: number;
   readonly yes: number;
   readonly no: number;
@@ -83,12 +82,13 @@ function latestAnswers(recipients: readonly Recipient[], rsvp: RsvpSnapshot, now
     .map((entry) => entry.answer);
 }
 
+/** The Home counts the guests: the couple are not among those who answer (Invitati counts them). */
 export function answersOf({ live, recipients, rsvp, now }: People): AnswersData {
   const index = rsvp ? buildRsvpIndex(rsvp, { recipients }, now, live) : new Map();
-  const counts = presenceCounts(live, index);
+  const guests = guestsBesidesSpouses(live);
+  const counts = presenceCounts(guests, index);
   return {
-    invited: guestsBesidesSpouses(live).length,
-    total: live.length,
+    total: guests.length,
     yes: counts.yes,
     no: counts.no,
     pending: counts.pending,
@@ -148,11 +148,13 @@ export interface MoneyData {
   readonly budgetCents: number | null;
   /**
    * The estimate of "Totale stimato": `ready` with a figure, `partial` when something is missing to
-   * compute it (never a percentage), `none` when nothing is counted yet.
+   * compute it and `no_location` when only the other costs are counted (never a percentage for
+   * either), `none` when nothing is counted yet.
    */
   readonly estimate:
     | { readonly state: "ready"; readonly cents: number }
     | { readonly state: "partial" }
+    | { readonly state: "no_location" }
     | { readonly state: "none" };
   /** Where the estimate goes, biggest first; empty unless `ready`. */
   readonly categories: readonly MoneyCategory[];
@@ -182,6 +184,7 @@ export async function loadMoney(db: Db): Promise<MoneyData> {
   const grand = totalOf(page);
   if (grand.state === "to_enter") return { ...nothing, estimate: { state: "none" } };
   if (grand.total === null) return { ...nothing, estimate: { state: "partial" } };
+  if (grand.state === "no_location") return { ...nothing, estimate: { state: "no_location" } };
 
   const names = new Map(page.categories.map((c) => [c.id, c.name]));
   const byName = new Map<string, number>();
@@ -236,9 +239,7 @@ export async function loadDay(
   if (option?.error) throw new Error("Home: location", { cause: option.error });
   // A place without an option yet: the candidate linked to the date itself, if any.
   const linked = option?.data ?? (await linkedPlace(db, date));
-  // The couple are the ones being waited for: they are not counted.
-  const spouses = loaded ? loaded.live.length - guestsBesidesSpouses(loaded.live).length : 0;
-  const coming = loaded ? answersOf(loaded).yes - spouses : 0;
+  const coming = loaded ? answersOf(loaded).yes : 0;
   return {
     time: settings.data?.ceremony_time?.slice(0, 5) ?? null,
     place: linked ? { name: linked.title, town: linked.comune } : null,
@@ -249,22 +250,29 @@ export async function loadDay(
   };
 }
 
+/** A candidate linked to the date: neither it nor its date may be discarded or removed. */
 async function linkedPlace(db: Db, date: PlainDate) {
-  const scenario = await db
+  const scenarios = await db
     .from("date_scenarios")
-    .select("location_option_id")
+    .select("option_id, location_option_id")
     .eq("date_from", date)
-    .not("location_option_id", "is", null)
-    .limit(1)
-    .maybeSingle();
-  const id = scenario.data?.location_option_id;
-  if (!id) return null;
-  const option = await db
+    .not("location_option_id", "is", null);
+  const rows = scenarios.data ?? [];
+  if (rows.length === 0) return null;
+  const options = await db
     .from("decision_options")
-    .select("title, comune")
-    .eq("id", id)
-    .maybeSingle();
-  return option.data;
+    .select("id, title, comune, status, deleted_at")
+    .in(
+      "id",
+      rows.flatMap((row) => [row.option_id, row.location_option_id!]),
+    );
+  const live = new Map(
+    (options.data ?? [])
+      .filter((o) => o.deleted_at === null && o.status !== "discarded")
+      .map((o) => [o.id, o]),
+  );
+  const found = rows.find((row) => live.has(row.option_id) && live.has(row.location_option_id!));
+  return found ? live.get(found.location_option_id!)! : null;
 }
 
 /** Gifts still to thank for. */

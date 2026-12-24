@@ -85,6 +85,8 @@ export interface HomeData {
   readonly partnerName: string;
   /** "Jolanda & Tito"; one name if the other is missing, `null` with none. */
   readonly coupleName: string | null;
+  /** First and second partner by slot, as the invitation preview names them. */
+  readonly inviteNames: { readonly first: string | null; readonly second: string | null };
   /** The partner has an account of their own (no "Invita …" row then). */
   readonly partnerJoined: boolean;
   readonly access: HomeAccess;

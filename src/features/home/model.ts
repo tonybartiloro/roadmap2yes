@@ -218,7 +218,8 @@ export type HeroState = "countdown" | "none" | "expired" | "today" | "after";
 
 export function heroState(value: ReferenceData["value"]): HeroState {
   if (value.kind === "none") return "none";
-  if (value.phase === "today") return "today";
+  // Only a chosen date is a wedding day: a provisional one of today is still "if it were".
+  if (value.phase === "today") return value.kind === "definitive" ? "today" : "countdown";
   if (value.phase === "upcoming") return "countdown";
   return value.kind === "definitive" ? "after" : "expired";
 }
@@ -276,6 +277,14 @@ export function heroView(reference: ReferenceData): HeroView {
       label: `${elapsed} ${unit}, dal ${line}`,
     };
   }
+  const tag = ["Data provvisoria", locationName, setBy ? `scelta da ${setBy}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  if (value.phase === "today") {
+    const headline = "Sarebbe oggi";
+    const line = `Se fosse il ${date}`;
+    return { state, headline, unit: null, line, tag, label: `${line}: sarebbe oggi. ${tag}` };
+  }
   const count = value.days;
   const missing = `Manca${count === 1 ? "" : "no"} ${count} ${days(count)}`;
   if (!provisional) {
@@ -290,9 +299,6 @@ export function heroView(reference: ReferenceData): HeroView {
     };
   }
   const line = period ? periodText(period.from, period.to) : `il ${date}`;
-  const tag = ["Data provvisoria", locationName, setBy ? `scelta da ${setBy}` : null]
-    .filter(Boolean)
-    .join(" · ");
   return {
     state,
     headline: String(count),

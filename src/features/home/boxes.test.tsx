@@ -14,7 +14,6 @@ vi.mock("@/features/invites/fonts", () => ({ inviteFontClassName: "" }));
 afterEach(cleanup);
 
 const answers: AnswersData = {
-  invited: 79,
   total: 81,
   yes: 23,
   no: 5,
@@ -47,7 +46,7 @@ describe("rings", () => {
   });
 
   it("with nobody on the list: an invitation, never '0'", () => {
-    render(<AnswersRing data={{ ...answers, invited: 0, total: 2 }} />);
+    render(<AnswersRing data={{ ...answers, total: 0, yes: 0, no: 0, pending: 0 }} />);
     expect(screen.getByText("Invitati")).toBeTruthy();
     expect(screen.getByText("aggiungi")).toBeTruthy();
     expect(screen.queryByText("0")).toBeNull();
@@ -66,6 +65,7 @@ describe("rings", () => {
   });
 
   it.each([
+    [{ estimate: { state: "no_location" } }, "senza la location"],
     [{ budgetCents: null }, "da definire"],
     [{ estimate: { state: "partial" } }, "stima parziale"],
     [{ estimate: { state: "none" } }, "da stimare"],
@@ -119,6 +119,46 @@ describe("tiles", () => {
     expect(text()).toContain("oltre il budget di € 48.500");
     view.rerender(<MoneyTile data={{ ...money, budgetCents: null }} payments={null} />);
     expect(screen.getByRole("link", { name: "Definisci il budget" })).toBeTruthy();
+  });
+
+  it("money with no location chosen: nothing is called free (REV-3)", () => {
+    render(
+      <MoneyTile
+        data={{ ...money, estimate: { state: "no_location" }, categories: [] }}
+        payments={null}
+      />,
+    );
+    expect(text()).toContain("senza la location");
+    expect(text()).not.toMatch(/%|liberi/);
+    expect(screen.getByRole("link", { name: "Scegli la location" })).toBeTruthy();
+  });
+
+  it("a family with only some answers is not 'Vengono' (REV-4)", () => {
+    const family = { name: "Famiglia Verdi", fromGuest: true, daysAgo: 0, people: 3 };
+    render(
+      <AnswersTile
+        data={{
+          ...answers,
+          latest: [
+            { ...family, name: "A", yes: 1, no: 0 },
+            { ...family, name: "B", yes: 0, no: 1 },
+            { ...family, name: "C", yes: 0, no: 3 },
+          ],
+        }}
+      />,
+    );
+    expect(text()).toContain("1 sì, 2 in attesa");
+    expect(text()).toContain("1 no, 2 in attesa");
+    expect(text()).toContain("Non vengono");
+    expect(
+      screen.queryByText("Vengono", { exact: false, selector: "span.text-success" }),
+    ).toBeNull();
+  });
+
+  it("no answer yet: the empty state, not '0 su 81' (REV-5)", () => {
+    render(<AnswersTile data={{ ...answers, yes: 0, no: 0, pending: 81, latest: [] }} />);
+    expect(text()).toContain("Ancora nessuna risposta. In lista: 81 persone.");
+    expect(screen.queryByText("0")).toBeNull();
   });
 
   it("invitations: how many are left, one link, the card is not read twice", () => {

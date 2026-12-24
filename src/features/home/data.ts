@@ -531,6 +531,12 @@ export interface LoadHomeOptions {
  * Everything the Home shows, as the signed-in user sees it. `null` = no wedding yet. A failing
  * block becomes `{ ok: false }` (the page keeps the rest); an outage or the basics failing throw.
  */
+/** As the invitation names them (Invitati): a real name, never a stand-in. */
+function nameInSlot(people: readonly Person[], slot: "A" | "B"): string | null {
+  const person = people.find((p) => p.slot === slot);
+  return displayName(nameParts(person), "") || null;
+}
+
 export async function loadHomeData(
   db: Db,
   userId: string,
@@ -586,6 +592,7 @@ export async function loadHomeData(
     myName: displayName(nameParts(me), ""),
     partnerName: displayName(nameParts(partner)),
     coupleName: coupleTitle(partners),
+    inviteNames: { first: nameInSlot(people, "A"), second: nameInSlot(people, "B") },
     partnerJoined: people.some((p) => p.userId !== null && p.userId !== userId),
     access,
     today,

@@ -85,7 +85,7 @@
     --bar-shadow: 0 0 0 1px var(--border), 0 12px 32px rgb(0 0 0 / 0.5);
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
     :root {
       --page-title-size: 2.75rem;
       --page-title-leading: 3rem;
@@ -93,7 +93,7 @@
   }
 
   /* Bar 66 px, 12 px under it and 12 px above, plus the safe area. Only where the bar exists. */
-  @media (width < 768px) {
+  @media (width < 48rem) {
     html:has([data-app-nav]) {
       --bar-space: calc(90px + env(safe-area-inset-bottom, 0px));
     }
@@ -111,7 +111,7 @@
     scroll-padding-top: 14rem;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 48rem) {
     html:has([data-preview-banner]) {
       scroll-padding-top: 8rem;
     }

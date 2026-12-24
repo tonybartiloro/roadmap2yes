@@ -122,6 +122,7 @@ function makeHome(over: Partial<HomeData> = {}): HomeData {
     myName: "Tito",
     partnerName: "Jolanda",
     coupleName: "Jolanda & Tito",
+    inviteNames: { first: "Tito", second: "Jolanda" },
     partnerJoined: true,
     access: ALL,
     today: TODAY,
@@ -211,6 +212,15 @@ describe("header states (design §6)", () => {
     expect(screen.queryByRole("link", { name: /Invita/ })).toBeNull();
   });
 
+  it("a provisional date of today keeps 'Da fare adesso' and the boxes (REV-2)", () => {
+    show({ reference: reference(TODAY, "provisional") });
+    expect(screen.queryByText("Oggi sposi")).toBeNull();
+    expect(screen.getByText("Sarebbe oggi")).toBeTruthy();
+    expect(screen.queryByText("la giornata")).toBeNull();
+    expect(screen.getByText("anelli")).toBeTruthy();
+    expect(todo()).toBeTruthy();
+  });
+
   it("after: days as spouses, who to thank, and only what is still to pay", () => {
     show({
       reference: reference("2026-11-12"),
@@ -291,7 +301,7 @@ describe("Da fare adesso", () => {
     });
     const user = userEvent.setup();
     const view = show({ steps: data });
-    await user.click(screen.getByRole("button", { name: "Poi: scegliere il catering" }));
+    await user.click(screen.getByRole("button", { name: "Poi: Scegliere il catering" }));
     const sheet = screen.getByRole("dialog", { name: "Poi" });
     expect(within(sheet).queryByText("Prenotare il fotografo")).toBeNull();
     await user.click(
@@ -304,7 +314,7 @@ describe("Da fare adesso", () => {
     show({ steps: data });
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Poi: prenotare il fotografo, scegliere il catering" }),
+        screen.getByRole("button", { name: "Poi: Prenotare il fotografo, Scegliere il catering" }),
       ).toBeTruthy(),
     );
   });
@@ -324,14 +334,18 @@ describe("Fatto (AC6)", () => {
       expectedVersion: 2,
       done: true,
     });
-    await waitFor(() => expect(nav.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(screen.getByText("«Contattare il comune» fatto.")).toBeTruthy();
     const [message, options] = toast.mock.calls[0]!;
     expect(message).toBe("Fatto");
     expect(options?.action?.label).toBe("Annulla");
 
     options!.action!.onClick();
-    await waitFor(() => expect(nav.refresh).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByText("«Contattare il comune» è di nuovo da fare.")).toBeTruthy(),
+    );
+    // the answer of the action carries the new page: no second load
+    expect(nav.refresh).not.toHaveBeenCalled();
     expect(timeline.setTaskStatusAction).toHaveBeenLastCalledWith({
       id: "t1",
       expectedVersion: 3,
@@ -339,16 +353,37 @@ describe("Fatto (AC6)", () => {
     });
   });
 
-  it("the focus goes to the title of the task that takes its place", async () => {
-    timeline.setTaskStatusAction.mockResolvedValue(ok(3));
+  /** The new page arrives with the answer of the action, before the action itself returns. */
+  it("new page before the action returns: focus on the new title, 'Fatto' free (REV-1)", async () => {
+    const two = steps({ tasks: [task("t2", "Scegliere il catering", "2026-12-01")] });
+    let answer!: (value: unknown) => void;
+    timeline.setTaskStatusAction.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const user = userEvent.setup();
     const view = show({ steps: one });
     await user.click(fatto());
-    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
-    const next = steps({ tasks: [task("t2", "Scegliere il catering", "2026-12-01")] });
-    view.rerender(<HomeScreen data={makeHome({ steps: next })} slots={slots} />);
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Scegliere il catering"));
+    view.rerender(<HomeScreen data={makeHome({ steps: two })} slots={slots} />);
+    expect(document.activeElement?.textContent).toBe("Scegliere il catering");
     expect(fatto().disabled).toBe(false);
+    answer(ok(3));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(fatto().disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Un attimo…" })).toBeNull();
+  });
+
+  it("Fatto, Annulla, Fatto again (REV-1)", async () => {
+    const two = steps({ tasks: [task("t2", "Scegliere il catering", "2026-12-01")] });
+    timeline.setTaskStatusAction.mockResolvedValue(ok(3));
+    const user = userEvent.setup();
+    const view = show({ steps: one });
+    const page = (data: ReturnType<typeof steps>) =>
+      view.rerender(<HomeScreen data={makeHome({ steps: data })} slots={slots} />);
+    await user.click(fatto());
+    page(two);
+    toast.mock.calls[0]![1]!.action!.onClick();
+    page(one);
+    expect(fatto().disabled).toBe(false);
+    await user.click(fatto());
+    await waitFor(() => expect(timeline.setTaskStatusAction).toHaveBeenCalledTimes(3));
   });
 
   it("a double tap sends once", async () => {
@@ -362,7 +397,7 @@ describe("Fatto (AC6)", () => {
       true,
     );
     answer(ok(3));
-    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
   });
 
   it("a conflict says so and reloads; nothing else is written", async () => {

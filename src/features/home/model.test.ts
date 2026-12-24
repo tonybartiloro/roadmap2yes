@@ -280,6 +280,19 @@ describe("header (design §6)", () => {
     });
   });
 
+  it("a provisional date of today is not the wedding day (REV-2)", () => {
+    const view = heroView(reference(TODAY, {}, "provisional"));
+    expect(view).toMatchObject({
+      state: "countdown",
+      headline: "Sarebbe oggi",
+      unit: null,
+      line: "Se fosse il 24 novembre 2026",
+      tag: "Data provvisoria",
+    });
+    const period = { from: TODAY, to: "2026-12-31" };
+    expect(heroView(reference(TODAY, { period }, "provisional")).headline).toBe("Sarebbe oggi");
+  });
+
   it("counts whole days across the clock change", () => {
     const value = countdown(
       {
