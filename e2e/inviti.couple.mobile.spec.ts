@@ -390,16 +390,8 @@ test("the preview: the card with the real names, 'Rivedi' and 'A tutto schermo' 
   );
   await expect(preview).toContainText("Jolanda");
   await expect(preview).toContainText("Villa Aurora");
-  // the engine drew: a canvas in the host and the message of waiting is gone
-  await expect(preview.locator('[data-testid="invite-preview-canvas"] canvas')).toHaveCount(1, {
-    timeout: 40_000,
-  });
-  await expect(preview.getByRole("status")).toHaveText("", { timeout: 40_000 });
-
-  await tile(t.getByRole("radiogroup", { name: "Stile" }), "Fedi").click();
-  await expect(preview).toContainText("Anna, Luca e Sofia");
-  // a new style loads its own scene: the canvas comes back (never more than one), or, when the machine is too slow
-  // (this one draws in software, with two workers), the preview says so and keeps the still card: the designed fallback
+  // the engine draws one canvas or, when the machine is too slow (this one draws in software, with two workers), the
+  // preview says so and keeps the still card: the designed fallback. That it does draw is proved by the next test.
   const settled = async () => {
     const canvases = await preview.locator("canvas").count();
     const said = await preview.getByRole("status").innerText();
@@ -409,6 +401,14 @@ test("the preview: the card with the real names, 'Rivedi' and 'A tutto schermo' 
         ? "fallback"
         : "pending";
   };
+  await expect.poll(settled, { timeout: 40_000 }).not.toBe("pending");
+  await expect(preview.getByRole("status")).toHaveText(/^$|non parte su questo dispositivo/, {
+    timeout: 40_000,
+  });
+
+  await tile(t.getByRole("radiogroup", { name: "Stile" }), "Fedi").click();
+  await expect(preview).toContainText("Anna, Luca e Sofia");
+  // a new style loads its own scene: the canvas comes back, never more than one
   await expect.poll(settled, { timeout: 40_000 }).not.toBe("pending");
   await preview.getByRole("button", { name: "Rivedi" }).click();
   await expect.poll(settled, { timeout: 40_000 }).not.toBe("pending");
