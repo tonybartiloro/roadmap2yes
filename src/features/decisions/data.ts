@@ -173,7 +173,13 @@ export async function loadDecisionDetail(
   const isLocation = decision.key === "location";
 
   const [options, events, partners, wedding, locationDecision, tasks] = await Promise.all([
-    db.from("decision_options").select("*").eq("decision_id", decision.id),
+    // by creation: the cards keep their place after an update, and agree with the history
+    db
+      .from("decision_options")
+      .select("*")
+      .eq("decision_id", decision.id)
+      .order("created_at")
+      .order("id"),
     db.from("decision_events").select("*").eq("decision_id", decision.id),
     db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
     isDate
@@ -209,6 +215,8 @@ export async function loadDecisionDetail(
           .from("decision_options")
           .select("id, title, status, deleted_at")
           .eq("decision_id", (locationDecisionRow as { id: string }).id)
+          .order("created_at")
+          .order("id")
       : Promise.resolve({
           data: [] as { id: string; title: string; status: string; deleted_at: string | null }[],
           error: null,

@@ -34,7 +34,7 @@ function cardText(item: DecisionListItem, today: PlainDate): { value: string; li
       kind === "fixed"
         ? [weekdayName(dateFrom), countdown(today, dateFrom)].filter(Boolean).join(" · ")
         : `calcolata dal ${formatDayMonth(dateFrom)}`;
-    const last = taken ? by : plural(item.optionCount, "data", "date a confronto");
+    const last = taken ? by : plural(item.optionCount, "data, per ora", "date a confronto");
     return { value, lines: [when, last].filter((line): line is string => Boolean(line)) };
   }
   if (taken && item.chosenText) {
@@ -50,7 +50,7 @@ function cardText(item: DecisionListItem, today: PlainDate): { value: string; li
         : "Nessuna opzione ancora"
       : item.optionCount === 1
         ? item.type === "date"
-          ? "1 data"
+          ? "1 data, per ora"
           : "1 opzione, per ora"
         : item.type === "date"
           ? `${item.optionCount} date a confronto`
@@ -117,7 +117,7 @@ export function DecisionList({
     <div className={cn("flex min-w-0 flex-col gap-3 lg:gap-4", className)}>
       <p className="text-muted-foreground -mt-2 lg:hidden">Le decisioni grandi, una alla volta.</p>
       <ul
-        className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 xl:flex xl:items-stretch"
+        className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4 xl:flex xl:items-stretch"
         data-testid="decision-list"
       >
         {items.map((item) => {

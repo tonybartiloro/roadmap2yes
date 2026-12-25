@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CalendarDays, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { parsePlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { cn } from "@/lib/utils";
 import { MONTHS_SHORT, formatDayMonth, formatShortDate } from "./format";
@@ -47,6 +47,13 @@ export function scenarioDateText(item: DateScenarioItem): string {
   return `${range} · calcolata dal ${formatDayMonth(item.dateFrom)}`;
 }
 
+/** The card's title: the date (or the months) alone. */
+const dateTitle = (item: DateScenarioItem): string => scenarioDateText(item).split(" · ")[0]!;
+
+/** Under the title: the label or the kind, and for a period the day it is computed from. */
+const dateKind = (item: DateScenarioItem): string =>
+  [scenarioTitle(item), ...scenarioDateText(item).split(" · ").slice(1)].join(" · ");
+
 /**
  * List of date scenarios (fixed date or period) with the reference badge and the linked location.
  * Used by onboarding, Impostazioni and Scelte; each screen injects its actions through `actions`.
@@ -58,6 +65,7 @@ export function DateScenarioList({
   className,
   itemClassName,
   actionsClassName,
+  tags,
 }: {
   items: readonly DateScenarioItem[];
   actions?: (item: DateScenarioItem) => ReactNode;
@@ -66,6 +74,8 @@ export function DateScenarioList({
   /** Per card: the choice screen lines the rows of the cards up (subgrid). */
   itemClassName?: (item: DateScenarioItem) => string;
   actionsClassName?: string;
+  /** More tags, on the row of the reference badge. */
+  tags?: (item: DateScenarioItem) => ReactNode;
 }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground">{emptyText}</p>;
@@ -81,16 +91,16 @@ export function DateScenarioList({
             itemClassName?.(item),
           )}
         >
-          <div className="flex items-start gap-2">
-            <CalendarDays aria-hidden className="text-primary mt-0.5 size-5 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{scenarioTitle(item)}</p>
-              <p className="tabular-nums">{scenarioDateText(item)}</p>
-            </div>
-            {item.discarded ? <span className="text-sm">Scartata</span> : null}
+          {/* same anatomy as a location card: the date as title, what it is below, then tags */}
+          <div className="min-w-0">
+            <p className="font-heading text-section font-semibold break-words tabular-nums">
+              {dateTitle(item)}
+            </p>
+            <p className="text-muted-foreground text-sm break-words">{dateKind(item)}</p>
           </div>
           {/* always there: with subgrid every card needs the same rows */}
-          <div className="max-lg:empty:hidden">
+          <div data-tags className="flex flex-wrap items-center gap-2 max-lg:empty:hidden">
+            {tags?.(item)}
             {item.isReference && item.referenceStatus ? (
               <ReferenceBadge
                 status={item.referenceStatus}
@@ -100,6 +110,7 @@ export function DateScenarioList({
             ) : item.locationName ? (
               <ReferenceBadgeLocationOnly name={item.locationName} />
             ) : null}
+            {item.discarded ? <span className="text-sm">Scartata</span> : null}
           </div>
           {actions ? (
             <div className={cn("flex flex-wrap gap-2", actionsClassName)}>{actions(item)}</div>

@@ -11,6 +11,7 @@ import { DateScenarioList, scenarioDateText } from "@/components/DateScenarioLis
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate, plural } from "@/components/format";
 import { PageHeader } from "@/components/PageHeader";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { headCount, resolvePeople } from "@/domain/location-costs";
@@ -419,24 +420,25 @@ export function DecisionDetail({
           className={gridClass(items.length)}
           itemClassName={(item) =>
             cn(
-              "min-w-0 lg:row-span-8 lg:mb-3 lg:grid lg:grid-rows-subgrid lg:gap-y-0",
+              "min-w-0 lg:row-span-7 lg:mb-3 lg:grid lg:grid-rows-subgrid lg:gap-y-0",
+              "lg:[&>[data-tags]:not(:empty)]:pt-2",
               item.id === view.chosenOptionId && "inset-ring-primary inset-ring-2",
             )
           }
           actionsClassName="lg:contents"
+          tags={(item) =>
+            item.id === view.chosenOptionId ? (
+              <Badge variant="secondary" className="text-success">
+                <CircleCheck aria-hidden className="size-4" />
+                Data scelta
+              </Badge>
+            ) : null
+          }
           actions={(item) => {
             const option = options.find((o) => o.id === item.id);
             if (!option) return null;
             return (
               <div className="flex w-full flex-col lg:contents">
-                <div className="pt-2 empty:pt-0 max-lg:empty:hidden">
-                  {option.id === view.chosenOptionId ? (
-                    <p className="text-success inline-flex items-center gap-1.5 font-semibold">
-                      <CircleCheck aria-hidden className="size-5" />
-                      Data scelta
-                    </p>
-                  ) : null}
-                </div>
                 <div className="pt-2 break-words whitespace-pre-line empty:pt-0 max-lg:empty:hidden">
                   {option.notes}
                 </div>
@@ -493,6 +495,17 @@ export function DecisionDetail({
   const context = view.locationCosts?.context;
   const resolved = context ? resolvePeople(context.setting, context.counts, context.band) : null;
   const people = context?.writesReady ? resolved?.people : null;
+  // one instance: above the cards on a phone, under them on a computer (they already compare)
+  const costCompare =
+    view.locationCosts && view.options.length > 0 ? (
+      <CostCompare
+        options={view.options}
+        context={view.locationCosts.context}
+        operatorsSummary={view.locationCosts.operators}
+        quiet={wide}
+        {...names}
+      />
+    ) : null;
   const countLine =
     active.length === 0 ? null : context && resolved && people ? (
       <div className="-my-2.5">
@@ -580,7 +593,8 @@ export function DecisionDetail({
               </div>
               {taken ? (
                 <div className="text-muted-foreground text-sm" data-testid="taken-card">
-                  <p className="break-words">
+                  {/* from 1280 the choice card beside says who and when */}
+                  <p className="break-words xl:sr-only">
                     <span className="font-semibold">{takenTitle}</span>
                     {takenBy ? ` · ${takenBy}` : ""}
                   </p>
@@ -705,16 +719,11 @@ export function DecisionDetail({
           />
         ) : null}
 
-        {view.locationCosts && view.options.length > 0 ? (
-          <CostCompare
-            options={view.options}
-            context={view.locationCosts.context}
-            operatorsSummary={view.locationCosts.operators}
-            {...names}
-          />
-        ) : null}
+        {wide ? null : costCompare}
 
         {active.length > 0 ? renderOptions(active, false) : null}
+
+        {wide ? costCompare : null}
 
         {discarded.length > 0 ? (
           <details data-testid="discarded">

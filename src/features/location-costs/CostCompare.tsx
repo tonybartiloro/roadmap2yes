@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatEuroBig, formatEuroNb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import {
   fixedCents,
   hasTotal,
@@ -125,18 +126,21 @@ function Group({
  * "Costi a confronto" (AC9, D11): every live location with its total, cheapest first, then the
  * incomplete ones, then those whose number is unreadable, then those with no costs; discarded ones
  * in a closed part. Open at mount when at least two locations have costs; after that the user's own
- * toggle wins (no auto-toggle when a save changes the data). Hidden on the old schema (read-only, as before).
+ * toggle wins (no auto-toggle when a save changes the data). `quiet` (computer) starts closed. Hidden on the old schema (read-only, as before).
  */
 export function CostCompare({
   options,
   context,
   operatorsSummary,
+  quiet = false,
   ...names
 }: PeopleNames & {
   options: readonly OptionView[];
   context: EstimateContext;
   /** The counted operators beneath the people line (list and link only with `budget/read`). */
   operatorsSummary?: OperatorsSummaryData | undefined;
+  /** Under the cards of a computer: one closed row, the card only around what it opens. */
+  quiet?: boolean;
 }) {
   const entries: Entry[] = options.map((option) => ({
     option,
@@ -154,7 +158,7 @@ export function CostCompare({
   const live = entries.filter((e) => e.option.status !== "discarded");
   const dropped = entries.filter((e) => e.option.status === "discarded");
   const withCosts = entries.filter((e) => e.estimate.state !== "empty").length;
-  const [open, setOpen] = useState(withCosts >= 2);
+  const [open, setOpen] = useState(!quiet && withCosts >= 2);
   if (!context.writesReady || options.length === 0) return null;
 
   const { resolved, operators } = computeFor(
@@ -172,13 +176,23 @@ export function CostCompare({
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="bg-card border-border rounded-lg border p-4"
+      className={cn(!quiet && "bg-card border-border rounded-lg border p-4")}
       data-testid="cost-compare"
     >
-      <summary className="font-heading text-section min-h-11 cursor-pointer py-2 font-semibold">
+      <summary
+        className={cn(
+          "min-h-11 cursor-pointer py-2 font-semibold",
+          !quiet && "font-heading text-section",
+        )}
+      >
         Costi a confronto
       </summary>
-      <div className="flex flex-col gap-3 pt-2">
+      <div
+        className={cn(
+          "flex flex-col gap-3",
+          quiet ? "bg-card shadow-card mt-2 rounded-lg p-4 lg:rounded-xl" : "pt-2",
+        )}
+      >
         <PeopleChange
           context={context}
           resolved={resolved}

@@ -477,6 +477,26 @@ describe("Scelte data layer", () => {
     expect((await detail("date")).options.some((o) => o.id === row.id)).toBe(false);
   });
 
+  it("the options stay in the order of creation, also after one is changed", async () => {
+    const decisionId = (await detail("location")).id;
+    for (const title of ["Cascina del Gelso", "Villa dei Tigli"]) {
+      expect(
+        (await addOption(wedding.founderClient, { decisionId, option: place(title) })).ok,
+      ).toBe(true);
+    }
+    const before = (await detail("location")).options;
+    const first = before[0]!;
+    const changed = await updateOption(wedding.founderClient, wedding.founder.id, {
+      optionId: first.id,
+      version: first.version,
+      option: place(first.title, { notes: "Vista sulle colline" }),
+    });
+    expect(changed.ok).toBe(true);
+    const after = (await detail("location")).options;
+    expect(before.length).toBeGreaterThan(1);
+    expect(after.map((o) => o.id)).toEqual(before.map((o) => o.id));
+  });
+
   describe("location costs (FEAT-2026-006)", () => {
     const prices = { adultCents: 9500, childCents: null, infantCents: null };
     let villa: { id: string; version: number };

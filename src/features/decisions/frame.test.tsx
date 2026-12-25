@@ -161,7 +161,7 @@ describe("the frame of Data e location", () => {
     expect(current.getAttribute("aria-current")).toBe("page");
     expect(current.textContent).toContain("Scelta da Jolanda, 2 dicembre");
     expect(within(list).getByTestId("decision-link-date").textContent).toContain(
-      "3 settembre 2027venerdì · tra 254 giorni1 data",
+      "3 settembre 2027venerdì · tra 254 giorni1 data, per ora",
     );
     // the "+" of the choice sits in the header of the page
     expect(

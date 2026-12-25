@@ -107,7 +107,7 @@ export function PeopleChange({
             ref={button}
             type="button"
             variant="link"
-            className="h-11 px-1 underline"
+            className="h-11 px-0 underline"
             onClick={() => setOpen(true)}
           >
             Cambia
