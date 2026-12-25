@@ -6,3 +6,8 @@
 - Approved source: `design.md` of FEAT-2026-029 (sections 2-5, 10, 11, 15, "Logo e nome") and its computer drawings of Percorso, Data e location, Regali, Opzioni. Still to draw and approve: the phone versions and the Guide.
 - Rule on real data: tests and pictures only on the local database, with invented data.
 - Production needs its own yes.
+
+## F2, 2026-12-25
+- `design.md` (phone, Guide, sub-pages of Opzioni, nearly empty pages) and `plan.md` written. Pictures outside the repo.
+- Coordinator accepts plan deviations 1-6: after "Fatto" the column stays on that task; `/scelte` opens the location, as in the approved drawing.
+- Waiting for the couple: drawings, "In ritardo" in wine red with every overdue task, and the three questions of `design.md`.
