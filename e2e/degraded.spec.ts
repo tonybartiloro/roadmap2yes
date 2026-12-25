@@ -1436,3 +1436,50 @@ test.describe("without the suppliers' table (BR8)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-038 (AC7): the new code on the database without the two functions of the proposal (deploy before
+ * `migrate`). The preview opens as usual; accepting says it is not ready and writes nothing.
+ */
+test.describe("without the seat proposal functions (FEAT-2026-038)", () => {
+  test("the preview opens, 'Fai sedere' says 'non è ancora pronta', the ticks stay and nobody is seated", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp, serviceClient } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({ templateTasks: false });
+    await seed.addGuestTable(w, "Tavolo 1", { capacity: 8 });
+    await seed.addGuest(w, { firstName: "Anna", lastName: "Prova" });
+    await seed.addGuest(w, { firstName: "Bruno", lastName: "Prova" });
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, proposal: true });
+    try {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      await page.goto("/invitati");
+      await page.getByRole("tab", { name: "Tavoli" }).click();
+      await page.getByRole("button", { name: "Proponi i posti" }).click();
+      const sheet = page.getByRole("dialog", { name: "Proposta per i tavoli" });
+      await sheet.getByRole("checkbox", { name: /^Bruno Prova al / }).click();
+      await sheet.getByRole("button", { name: "Fai sedere 1 persona" }).click();
+      await expect(sheet.getByRole("alert")).toHaveText(
+        "Questa funzione non è ancora pronta. Riprova tra qualche minuto.",
+      );
+      await expect(sheet.getByRole("checkbox", { name: /^Bruno Prova al / })).not.toBeChecked();
+      await expect(sheet.getByRole("button", { name: "Fai sedere 1 persona" })).toBeEnabled();
+      expect(proxy.newRpcCalls(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      const seated = await serviceClient()
+        .from("guests")
+        .select("id")
+        .eq("wedding_id", w.weddingId)
+        .is("spouse", null)
+        .not("table_id", "is", null);
+      expect(seated.data).toEqual([]);
+      expect(problems).toEqual([]);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
