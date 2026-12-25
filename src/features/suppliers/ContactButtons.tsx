@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { telHref, whatsappNumber } from "@/domain/suppliers";
 import type { SupplierContacts } from "./types";
 
-/** Encoded: `a?bcc=x@y.test` would otherwise add a hidden copy to what is written. */
+/** Encoded: `a?bcc=x@example.test` would otherwise add a hidden copy to what is written. */
 const mailHref = (email: string) => `mailto:${encodeURIComponent(email).replaceAll("%40", "@")}`;
 
 /** "Chiama", "WhatsApp", "Email": only those whose data is there; they share the row's width. */
