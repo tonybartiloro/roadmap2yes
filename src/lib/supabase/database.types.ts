@@ -1141,11 +1141,11 @@ isOneToOne: false
 "auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
                            },
-"auto_done_tasks":
-{ Args: { "p_wedding_id"?: string }; Returns: string[]
-                           },
 "authorize_account_op":
 { Args: { "p_new_email"?: string,"p_op": string,"p_target_slot"?: string }; Returns: Json
+                           },
+"auto_done_tasks":
+{ Args: { "p_wedding_id"?: string }; Returns: string[]
                            },
 "choose_option":
 { Args: { "p_decision_id": string,"p_exact_date"?: string,"p_expected_version"?: number,"p_option_id": string }; Returns: Json
