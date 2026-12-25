@@ -16,14 +16,17 @@ import {
   type SeededWedding,
 } from "./seed";
 
-export const TITLE_80 = "Accoglienza degli invitati nel giardino all'italiana con le fontane e i limoni ok".slice(0, 80);
+export const TITLE_80 =
+  "Accoglienza degli invitati nel giardino all'italiana con le fontane e i limoni ok".slice(0, 80);
 export const PLACE_120 =
   "Tenuta di Castelvecchio, terrazza degli ulivi dietro la limonaia grande, via del Poggio alle Ginestre 12, Fiesole (FI)"
     .padEnd(120, ".")
     .slice(0, 120);
 export const NOTE_300 =
   "Portate scarpe comode: il prato è morbido e la sera rinfresca.\n" +
-  "Precipitevolissimevolmenteprecipitevolissimevolmenteprecipitevolissimevolmente. ".repeat(3).slice(0, 236);
+  "Precipitevolissimevolmenteprecipitevolissimevolmenteprecipitevolissimevolmente. "
+    .repeat(3)
+    .slice(0, 236);
 
 export type Audience = "all" | "wedding" | "party";
 export type Moment = {
@@ -107,7 +110,8 @@ export function manyMoments(n: number): Moment[] {
 /** A guest answers yes on the open form. */
 export async function sayYes(page: Page, ids: readonly string[]): Promise<void> {
   await expect(page.getByText("Solo se vieni")).toHaveCount(0);
-  for (const id of ids) await page.getByTestId(`rsvp-person-${id}`).getByText("Sì, ci sono").click();
+  for (const id of ids)
+    await page.getByTestId(`rsvp-person-${id}`).getByText("Sì, ci sono").click();
   await page.getByRole("button", { name: "Invia le risposte" }).click();
   await expect(
     page.getByRole("heading", { name: "Grazie! Abbiamo ricevuto le risposte" }),
@@ -117,7 +121,8 @@ export async function sayYes(page: Page, ids: readonly string[]): Promise<void> 
 export const programme = (page: Page) => page.getByTestId("programme").filter({ visible: true });
 
 /** The titles the guest reads, in order. */
-export const titlesOf = (section: Locator) => section.getByRole("heading", { level: 3 }).allTextContents();
+export const titlesOf = (section: Locator) =>
+  section.getByRole("heading", { level: 3 }).allTextContents();
 
 /**
  * The timeline as drawn: for each moment the baselines of hour and title, how far the dot's centre is from the
@@ -143,7 +148,8 @@ export async function measureTimeline(section: Locator) {
       );
       return {
         baseline: baseline(time) - baseline(title),
-        dot: dot.top + dot.height / 2 - (t.top + parseFloat(getComputedStyle(title).lineHeight) / 2),
+        dot:
+          dot.top + dot.height / 2 - (t.top + parseFloat(getComputedStyle(title).lineHeight) / 2),
         dotY: dot.top + dot.height / 2,
         dotX: dot.left + dot.width / 2,
         timeRight: time.getBoundingClientRect().right,
@@ -155,7 +161,8 @@ export async function measureTimeline(section: Locator) {
       .map((el) => el.getBoundingClientRect())
       .sort((a, b) => a.top - b.top);
     let gap = 0;
-    for (let i = 1; i < lines.length; i++) gap = Math.max(gap, lines[i]!.top - lines[i - 1]!.bottom);
+    for (let i = 1; i < lines.length; i++)
+      gap = Math.max(gap, lines[i]!.top - lines[i - 1]!.bottom);
     const box = root.getBoundingClientRect();
     const spill = [...root.querySelectorAll("*")].filter((el) => {
       const r = el.getBoundingClientRect();
@@ -168,7 +175,9 @@ export async function measureTimeline(section: Locator) {
       lines: lines.length,
       above: lines.length ? rows[0]!.dotY - lines[0]!.top : 0,
       below: lines.length ? lines.at(-1)!.bottom - rows.at(-1)!.dotY : 0,
-      lineX: lines.length ? Math.max(...lines.map((l) => Math.abs(l.left + l.width / 2 - rows[0]!.dotX))) : 0,
+      lineX: lines.length
+        ? Math.max(...lines.map((l) => Math.abs(l.left + l.width / 2 - rows[0]!.dotX)))
+        : 0,
     };
   });
 }
@@ -186,7 +195,8 @@ async function alignedTimeline(section: Locator, count: number): Promise<void> {
     expect(Math.abs(row.dot), `dot and title centre, row ${i + 1}`).toBeLessThanOrEqual(1);
     expect(Math.abs(row.timeRight - m.rows[0]!.timeRight)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(row.titleX - m.rows[0]!.titleX)).toBeLessThanOrEqual(0.5);
-    for (const dx of row.details) expect(Math.abs(dx), "place, note under the title").toBeLessThanOrEqual(0.5);
+    for (const dx of row.details)
+      expect(Math.abs(dx), "place, note under the title").toBeLessThanOrEqual(0.5);
   }
   expect(m.spill, "something comes out of the card").toBe(0);
   if (count === 1) expect(m.lines).toBe(0);
@@ -233,10 +243,13 @@ async function alignedList(page: Page, count: number): Promise<void> {
   for (const [i, row] of rows.entries()) {
     expect(Math.abs(row.timeRight - rows[0]!.timeRight)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(row.titleX - rows[0]!.titleX)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(row.chipX - rows[0]!.chipX), `chip column, row ${i + 1}`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(row.chipX - rows[0]!.chipX), `chip column, row ${i + 1}`).toBeLessThanOrEqual(
+      0.5,
+    );
     expect(Math.abs(row.pencilX! - rows[0]!.pencilX!)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(row.time), `hour on the title's line, row ${i + 1}`).toBeLessThanOrEqual(1);
     expect(Math.abs(row.pencil), `pencil on the title's line, row ${i + 1}`).toBeLessThanOrEqual(1);
-    if (!row.chipBelow) expect(Math.abs(row.chip), "chip on the title's line").toBeLessThanOrEqual(1);
+    if (!row.chipBelow)
+      expect(Math.abs(row.chip), "chip on the title's line").toBeLessThanOrEqual(1);
   }
 }
