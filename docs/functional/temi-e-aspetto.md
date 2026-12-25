@@ -2,7 +2,7 @@
 
 ## I 4 temi
 
-Potete scegliere uno dei 4 temi visivi. Il predefinito è **Giardino**. Lo scegliete all'ultimo passo dell'onboarding, con un'anteprima dal vivo, e lo cambiate quando volete in **Opzioni > Aspetto**. Sul telefono i temi sono in due colonne (una sola sugli schermi più stretti); da 1024 px stanno tutti e quattro in una riga.
+Potete scegliere uno dei 4 temi visivi. Il predefinito è **Giardino**. Lo scegliete all'ultimo passo dell'onboarding, con un'anteprima dal vivo, e lo cambiate quando volete in **Opzioni > Aspetto**. Sul telefono i temi sono in due colonne (una sola sugli schermi più stretti); sul computer stanno tutti e quattro in una riga.
 
 | Tema | Atmosfera |
 |---|---|

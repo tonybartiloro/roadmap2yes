@@ -10,7 +10,7 @@ Data e location raccoglie le decisioni che dovete prendere. Il nome nel menu è 
 
 ## Sul telefono e sul computer
 
-Sul telefono trovate prima l'elenco delle due scelte, **Data** e **Location**, poi la scelta aperta. Sul computer da 1024 px le due scelte sono due card affiancate, sopra. Da 1280 px l'elenco sta a sinistra e le opzioni della scelta a destra: passate dalla data alla location senza tornare alla lista. Da 1280 px lo **Storico** sta sotto l'elenco, a sinistra; da 1680 px sta a destra.
+Sul telefono trovate prima l'elenco delle due scelte, **Data** e **Location**, poi la scelta aperta. Sul computer le due scelte stanno a sinistra e le opzioni a destra: passate dalla data alla location senza tornare all'elenco. Lo **Storico** sta sotto le due scelte, oppure a destra se lo schermo è molto largo. Su uno schermo stretto le due scelte stanno in alto, affiancate, e lo Storico in fondo.
 
 ## Data del matrimonio
 

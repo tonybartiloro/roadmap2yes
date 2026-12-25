@@ -132,7 +132,7 @@ Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce
 
 Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro Soldi. Nella pagina Soldi trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire") e, se ci sono, "N stime cambiate". Dalla card della location scelta, in Data e location, c'è anche il link **Altri costi della coppia**.
 
-La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. Sul computer (da 1024 px) il totale, il numero di persone e la location stanno a sinistra, e i costi a destra; sul telefono è una colonna sola, nello stesso ordine. La freccia **Indietro** in alto torna a Soldi.
+La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. Sul computer il totale, il numero di persone e la location stanno a sinistra, e i costi a destra; sul telefono è una colonna sola, nello stesso ordine. La freccia **Indietro** in alto torna a Soldi.
 
 ### Aggiungere un costo
 

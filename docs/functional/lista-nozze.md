@@ -2,7 +2,7 @@
 
 La **Lista nozze** è dove tenete i regali che desiderate, quelli che vi arrivano e chi devi ancora ringraziare. La trovate nel menu, alla voce **Regali**: sul telefono sta in **Altro**, sul computer nel menu di sinistra. In cima alla pagina c'è il link **Aiuto**, che apre questa pagina.
 
-Sul telefono **Lista** e **Ricevuti** sono due schede, sotto il riepilogo e l'interruttore. Sul computer, da 1024 px, la Lista e i Ricevuti stanno affiancati; da 1280 px i numeri e l'interruttore "Mostra la lista agli invitati" stanno a sinistra.
+Sul telefono **Lista** e **Ricevuti** sono due schede, sotto il riepilogo e l'interruttore. Sul computer la Lista e i Ricevuti stanno affiancati; se lo schermo è abbastanza largo, i numeri e l'interruttore "Mostra la lista agli invitati" stanno a sinistra.
 
 L'app non gestisce pagamenti, non raccoglie denaro e non legge i link dei negozi: scrivete voi nome, prezzo e link.
 

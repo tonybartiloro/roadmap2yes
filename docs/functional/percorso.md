@@ -11,7 +11,7 @@ Il riferimento è la data su cui il Percorso calcola le scadenze.
 - **Provvisorio**: finché non avete scelto la data. Di default l'app usa lo scenario più vicino che non è ancora passato. Oppure, se l'avete scelto voi a mano, quello.
 - **Definitivo**: dopo che avete scelto la data in **Data e location**.
 
-Il badge accanto alla data dice sempre quale dei due è. In alto nella pagina la riga **Riferimento** mostra la data e il badge, e **Cos'è?** ne spiega i due stati. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Data e location.
+Il badge accanto alla data dice sempre quale dei due è. In alto la pagina dice su quale data sono calcolate le scadenze, e **Cos'è?** spiega i due stati. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Data e location.
 
 Se cambiate il riferimento, il Percorso ricalcola le scadenze. Non tocca le tappe già completate e quelle che avete modificato a mano. Dopo il cambio compare un avviso "Scadenze ricalcolate", e la modifica è visibile in Novità.
 
@@ -40,7 +40,7 @@ Ogni tappa compare in un solo gruppo, e i gruppi sono in quest'ordine:
 
 Sul telefono i gruppi dei mesi, **Più avanti** e **Fatti** si aprono toccandone il titolo. Sul computer i gruppi dei mesi sono aperti, se non li avete chiusi voi.
 
-Il gruppo si aggiorna ogni giorno, con la data di oggi di Europa/Roma.
+Il gruppo si aggiorna ogni giorno.
 
 ## Filtri
 
