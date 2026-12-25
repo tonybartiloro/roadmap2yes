@@ -464,7 +464,7 @@ test("12 closed tasks and long titles: widths, light and dark, alignment, axe (A
         return [Math.round(box.x), Math.round(box.x + box.width)];
       };
       expect(await sides(notice(page)), `notice ${at}: width`).toEqual(
-        await sides(cardOf(page.getByTestId("reference-status"))),
+        await sides(cardOf(page.getByTestId("reference-status").filter({ visible: true }))),
       );
       await page.evaluate(() => window.scrollTo(0, 0)); // opening the groups scrolled down
       await shot(page, `notice-${at}`);
