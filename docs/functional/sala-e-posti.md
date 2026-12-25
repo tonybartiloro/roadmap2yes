@@ -102,6 +102,23 @@ Se un altro partner ha preso il posto poco prima di te, compare "Il posto 3 è a
 - Spegnendo l'interruttore, i testimoni seduti al Tavolo degli sposi passano in **Senza tavolo**. Compare **Annulla** per almeno 8 secondi, che rimette anche i loro posti.
 - Gli sposi non possono essere testimoni.
 
+## Proporre i posti
+
+In **Tavoli**, accanto a **Crea tavolo**, **Proponi i posti** prepara una proposta per chi non ha ancora un tavolo. La vedete tavolo per tavolo, in Elenco e in Sala. **Finché non premete "Fai sedere" non cambia niente.**
+
+- **Chi viene contato**: chi ha detto sì e chi non ha ancora risposto, segnato "in attesa". Mai chi ha detto no, chi viene solo al party e voi due.
+- **Chi ha già un tavolo resta dov'è.** Anche chi è "Senza posto" a un tavolo troppo pieno.
+- **I gruppi restano insieme.** Se nessun tavolo ha posto per tutti, il gruppo resta fuori e leggete perché. Solo un gruppo più grande del vostro tavolo più grande viene diviso, in parti simili.
+- **I bambini** vanno solo a un tavolo con un adulto del loro gruppo. Se non c'è, scegliete voi.
+- **Il Tavolo degli sposi** non viene mai riempito. Con "Fai sedere i testimoni qui" acceso, anche i testimoni restano fuori dalla proposta.
+- **I tavoli senza capienza** non vengono usati: l'app non sa quanti posti hanno. Per tenere libero un altro tavolo, togliete la sua spunta.
+
+Potete togliere la spunta a un tavolo intero o a una persona. Se i posti non bastano, la proposta dice quanti ne mancano e apre **Crea tavolo**: l'app non crea tavoli da sola.
+
+Dopo **Fai sedere**, **Annulla** toglie dal tavolo le persone appena sistemate, tranne chi nel frattempo è stato spostato. Se il partner cambia qualcosa mentre guardate la proposta, l'app non salva e ne prepara una nuova.
+
+Il Lato (di chi è l'invitato) conta solo per scegliere fra due tavoli adatti. Le diete non contano. I numeri dei posti li dà l'app, come sempre: si cambiano con **Cambia posto**.
+
 ## Mostra nomi
 
 **Il nome del tavolo** sulla mappa. Sul computer (da 1024 px) il nome sta dentro il tavolo se ci entra, altrimenti sotto, sopra o di lato, senza coprire sedie, altri nomi o la mappa. Se in nessun punto entra, sul tavolo resta la sigla corta e il nome per intero è nella lista **I tavoli**. Sul telefono i nomi stanno dentro i tavoli solo se ci stanno tutti; altrimenti ogni tavolo mostra la sua sigla e i nomi si leggono nella lista sotto la mappa. Sul computer ogni nome è sistemato insieme a quelli degli altri tavoli, così due nomi lunghi vicini non si sovrappongono.
@@ -135,6 +152,7 @@ Con il permesso di sola lettura vedi la sala, i posti, i nomi, Da posizionare e 
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-038 | **Proponi i posti**: proposta tavolo per tavolo per chi non ha un tavolo, da accettare tutta o in parte |
 | 2026-12-25 | FEAT-2026-033 | **Posiziona tutti** lascia spazio fra i tavoli e li centra in una sala vuota |
 | 2026-12-24 | FEAT-2026-031 | Sala nella nuova grafica: lista "I tavoli" a sinistra da 1680 px, sotto la mappa sul telefono e tra 1024 e 1679 px solo se un tavolo mostra la sigla; tavolo scelto a destra da 1280 px; nomi sulla mappa sistemati in un solo passaggio |
 | 2026-12-10 | FEAT-2026-012 | Solo al party: non siedono mai (regola del database), Cambia posto li rifiuta, Sala e stampa senza di loro, conferma con i nomi quando qualcuno lascia il tavolo |

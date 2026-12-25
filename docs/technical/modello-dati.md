@@ -709,6 +709,15 @@ I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payment
 | `too_many_suppliers` (`P0001`) | Già 100 fornitori vivi | `suppliers_guard`, `restore_supplier` |
 | `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
 
+## Proposta dei posti (FEAT-2026-038)
+
+Migrazione `20261230100000_seat_proposal` (additiva: due funzioni, nessuna tabella). La proposta la calcola l'app, nel browser, con `proposeSeats` (`src/domain/guests/proposal.ts`): funzione pura, stessi dati, stessa proposta. Il database scrive solo quello che la coppia accetta. Applica ADR-0005 e ADR-0006.
+
+- `guests_accept_seats(p_items) → {seated}` (INVOKER, solo `authenticated`): tutto o niente. Blocca le persone e poi i tavoli in ordine di id, poi controlla che ogni condizione valga ancora: persona viva, senza tavolo, non sposo, non solo al party, non "no"; tavolo vivo, con capienza, non degli sposi, con posto per tutti. Se una non vale: `seats_changed`, e non scrive niente. Controlla condizioni e non versioni, perché la versione cambia anche per un numero di telefono e non cambia per un posto. Il numero di posto lo dà il trigger `guests_a_seat`.
+- `guests_undo_accept_seats(p_items) → {removed, kept}`: toglie dal tavolo solo chi è ancora a quello dato dall'accettazione.
+- `invalid_items` (`P0001`): elenco vuoto, oltre 1000 voci, malformato o con una persona ripetuta.
+- Senza le due funzioni (schema vecchio) la proposta si vede, ma accettarla risponde che non è ancora pronta e non scrive niente.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -789,3 +798,4 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 | 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
 | 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |
+| 2026-12-25 | FEAT-2026-038 | Migrazione `20261230100000_seat_proposal`: `guests_accept_seats`, `guests_undo_accept_seats`; additiva, nessuna tabella |
