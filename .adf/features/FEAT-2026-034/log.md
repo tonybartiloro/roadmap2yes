@@ -15,3 +15,9 @@
 - Existing defect found: the Monday email lists payments of cancelled items. Fixed here (AC10).
 - Designer: `design.md` draft and mock-ups with invented data. DES-1 and DES-2 are in the brief (D6, AC7), DES-3 is D7, DES-4 (own icon for more categories) goes in the plan. The coordinator corrected the pictures: empty space in the total card, supplier name first in the next payments, a selected category on the phone.
 - Gate A: the developer saw the mock-ups and the seven answers and wrote "Confermo".
+
+## F2 — 2026-12-25
+- Architect: `plan.md`, two releases; ten tasks for the first, one additive migration.
+- QA: 3 blocking, 5 should, 2 minor (`reviews/plan-qa.md`), all accepted. The worst: a save that answered "already saved" and wrote nothing.
+- Designer: `design.md` final; the states missing from the plan are now in its tasks.
+- Coordinator: with no price, the supplier stays linked to the estimate as "Previsto" (AC5), so the same cost is not offered twice.
