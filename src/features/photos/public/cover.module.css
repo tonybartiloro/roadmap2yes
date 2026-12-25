@@ -1,0 +1,71 @@
+/*
+ * The cover keeps the colours of the couple's invitation (`--inv-*`), in light and dark alike. The sprigs stay in
+ * the corners, where the padding keeps every word and the seal away from them.
+ */
+.cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: radial-gradient(120% 90% at 50% 0%, var(--inv-lift), var(--inv-bg) 70%);
+  color: var(--inv-ink);
+  box-shadow: var(--card-shadow);
+}
+
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0.5rem;
+  border: 1px solid var(--inv-edge);
+  border-radius: 0.875rem;
+  pointer-events: none;
+}
+
+.sprig {
+  position: absolute;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--inv-edge);
+  pointer-events: none;
+}
+
+/* Larger only where there is room beside the words. */
+@media (min-width: 30rem) {
+  .sprig {
+    width: 4rem;
+    height: 4rem;
+  }
+}
+
+.top {
+  top: 0.25rem;
+  right: 0.25rem;
+}
+
+.bottom {
+  bottom: 0.25rem;
+  left: 0.25rem;
+  transform: rotate(180deg);
+}
+
+.seal {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, var(--inv-shine), var(--inv-seal) 65%);
+  color: var(--inv-bg);
+  box-shadow:
+    inset 0 0 0 3px rgb(255 255 255 / 0.18),
+    0 3px 8px rgb(0 0 0 / 0.28);
+}
+
+.title {
+  color: var(--inv-accent);
+}
+
+/* The add button on the cover (computer): the card's own two colours, tested for contrast. */
+.action {
+  background: var(--inv-accent);
+  color: var(--inv-bg);
+}

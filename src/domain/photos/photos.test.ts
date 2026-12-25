@@ -204,12 +204,12 @@ describe("the page's states (AC2)", () => {
   });
 
   it("says one clear thing per state", () => {
-    const dates = { opensOn: "2027-06-11", closesOn: "2027-07-12" };
-    expect(stateText("not_open", dates).text).toContain("Potrai caricare dall'11 giugno");
-    expect(stateText("not_open", { opensOn: null, closesOn: null }).text).toContain("la data");
-    expect(stateText("closed", dates).text).toContain("fino al 12 luglio");
-    expect(stateText("closed", { opensOn: null, closesOn: null }).text).toContain("Grazie");
-    expect(stateText("stopped", dates).title).toContain("pausa");
-    expect(stateText("unavailable", dates).text).toContain("restano sul telefono");
+    const open = { opensOn: "2027-06-11", couple: "Jolanda e Tito" };
+    expect(stateText("not_open", open).title).toBe("Potrai caricare dall'11 giugno");
+    expect(stateText("not_open", { opensOn: null, couple: "" }).text).toContain("gli sposi");
+    expect(stateText("closed", open).text).toContain("chiedila a Jolanda e Tito");
+    // Stopped and out of room read the same: the guest never learns why (BR12).
+    expect(stateText("stopped", open)).toEqual(stateText("unavailable", open));
+    expect(stateText("unavailable", open).text).toContain("restano sul telefono");
   });
 });

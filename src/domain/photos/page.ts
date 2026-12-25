@@ -21,33 +21,30 @@ export function untilDay(date: string): string {
   return /^(8|11) /.test(text) ? `fino all'${text}` : `fino al ${text}`;
 }
 
+/** `couple` = "Jolanda e Tito", empty when the names are not there. */
 export function stateText(
   state: ClosedState,
-  dates: { opensOn: string | null; closesOn: string | null },
+  { opensOn, couple }: { opensOn: string | null; couple: string },
 ): { title: string; text: string } {
+  const them = couple || "gli sposi";
   switch (state) {
     case "not_open":
-      return dates.opensOn
+      return opensOn
         ? {
-            title: "Non è ancora il momento",
-            text: `Potrai caricare ${fromDay(dates.opensOn)}. Torna qui quel giorno.`,
+            title: `Potrai caricare ${fromDay(opensOn)}`,
+            text: "Il giorno prima del matrimonio. Inquadra di nuovo il codice: la pagina è questa.",
           }
         : {
             title: "Non è ancora il momento",
-            text: "Potrai caricare quando gli sposi avranno scelto la data.",
+            text: `Potrai caricare quando ${them} avranno scelto la data.`,
           };
-    case "stopped":
-      return {
-        title: "Caricamenti in pausa",
-        text: "Gli sposi hanno fermato i caricamenti. Le tue foto restano sul telefono: riprova più tardi.",
-      };
     case "closed":
       return {
-        title: "Caricamenti chiusi",
-        text: dates.closesOn
-          ? `Si poteva caricare ${untilDay(dates.closesOn)}. Grazie di cuore!`
-          : "Non si può più caricare. Grazie di cuore!",
+        title: "La raccolta è chiusa",
+        text: `Grazie per le foto. Se ne cerchi una, chiedila a ${them}.`,
       };
+    // BR12: the guest never reads why.
+    case "stopped":
     case "unavailable":
       return {
         title: "Per ora non si può caricare",
