@@ -98,6 +98,19 @@ describe("the programme after the answers (AC6)", () => {
     expect(screen.queryByText("Cerimonia")).toBeNull();
   });
 
+  it("not read and the yes are no longer the same people: nothing is drawn (BR3)", async () => {
+    const MARIO: Person = { ...YES, id: "mario", first_name: "Mario", party_only: true };
+    // Anna takes her yes back, Mario keeps his: the old union must not stay.
+    setup([saved([NO, MARIO])], { people: [YES, MARIO], onLoad: programme("Cerimonia") });
+    expect(section()).not.toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Modifica"));
+    await user.click(screen.getByRole("button", { name: "Invia le risposte" }));
+    await waitFor(() => expect(screen.getByText(/Grazie!/)).toBeTruthy());
+    expect(section()).toBeNull();
+    expect(screen.queryByText("Cerimonia")).toBeNull();
+  });
+
   it("answers closed while the page was open: what was there stays, below the read-only view", async () => {
     setup([{ status: "closed", people: [YES], deadlineOn: "2027-05-01" }], {
       people: [YES],

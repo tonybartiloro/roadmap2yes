@@ -38,7 +38,7 @@ The app has **no timetable today**: "Godetevi la giornata" in Home shows only ho
 | # | Rule / case |
 |---|---|
 | BR1 | **Group link with mixed answers.** The link shows the union for the people who said yes; a no counts for nothing. Marta (everything) no and Mario (only party) yes: only the party part. |
-| BR2 | **Group link with both kinds and both yes.** All their moments in one timeline; those not for all of them say for whom: "Per Marta e Luca". In such a link Mario reads the others' part, as today he already reads "Invito: tutto" beside their names. To keep it from him the couple gives him his own link ("Ognuno per sé" or "Scegli tu"). |
+| BR2 | **Group link with both kinds.** The moments of who said yes in one timeline; those not for all say for whom ("Per Marta e Luca"), whatever the other kind answered. In such a link Mario reads the others' part, as today he already reads "Invito: tutto" beside their names. To keep it from him the couple gives him his own link ("Ognuno per sé" or "Scegli tu"). |
 | BR3 | A yes written by the couple counts as one sent by the guest. A yes changed to no takes the programme away at once. |
 | BR4 | **Change of date.** The programme holds times, not dates: the day shown is always the chosen one, and is left out when none is chosen. |
 | BR5 | **Change of location.** An empty place means the wedding's location, already at the top of the page, which follows the choice. A place written by hand does not follow: the field says so. |

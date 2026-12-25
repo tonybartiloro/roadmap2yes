@@ -1,5 +1,6 @@
 import { Skeleton } from "@/components/Skeleton";
-import { ProgrammeHeader, PROGRAMME_COLUMNS } from "@/features/programme/ProgrammeScreen";
+import { PROGRAMME_COLUMNS } from "@/features/programme/columns";
+import { ProgrammeHeader } from "@/features/programme/ProgrammeScreen";
 
 /** Skeleton while the programme loads, in the columns of the finished page. */
 export default function ProgrammeLoading() {

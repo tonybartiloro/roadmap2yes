@@ -156,7 +156,8 @@ $$;
 -- The programme of one link: null (hidden, nobody covered has a yes, or no moment for them), else
 -- { moments: [{ starts, title, place, note, for }] } and NOTHING else.
 --   everything = a covered person with yes invited to everything; party = one with yes invited to the party only.
---   `for` says for whom a moment is, only when the link has both kinds and the moment is not for all (BR2).
+--   `for` says for whom a moment is, only when the link COVERS both kinds of guests, whatever they answered, and
+--   the moment is not for all (BR2): who comes only to the party must not take the ceremony as theirs.
 --   Order: the small hours (before 06:00) come last.
 -- ---------------------------------------------------------------------------------------------
 
@@ -167,17 +168,17 @@ stable
 set search_path = pg_catalog, pg_temp
 as $$
   with who as (
-    select coalesce(bool_or(not g.party_only), false) as everything,
-           coalesce(bool_or(g.party_only), false) as party
+    select coalesce(bool_or(not g.party_only) filter (where r.status = 'yes'), false) as everything,
+           coalesce(bool_or(g.party_only) filter (where r.status = 'yes'), false) as party,
+           coalesce(bool_or(g.party_only) and bool_or(not g.party_only), false) as both_kinds
     from private.rsvp_cover(p_wedding, p_link, p_now) c
     join public.guests g on g.id = c.guest_id and g.wedding_id = p_wedding
-    join public.rsvp_responses r on r.id = g.id and r.wedding_id = g.wedding_id
-    where r.status = 'yes'
+    left join public.rsvp_responses r on r.id = g.id and r.wedding_id = g.wedding_id
   ),
   shown as (
     select jsonb_agg(jsonb_build_object(
         'starts', to_char(m.starts_at, 'HH24:MI'), 'title', m.title, 'place', m.place, 'note', m.note,
-        'for', case when w.everything and w.party and m.audience <> 'all' then m.audience end)
+        'for', case when w.both_kinds and m.audience <> 'all' then m.audience end)
       order by (m.starts_at < '06:00'), m.starts_at, m.created_at, m.id) as moments
     from who w
     join public.programme_settings s on s.wedding_id = p_wedding and s.visible

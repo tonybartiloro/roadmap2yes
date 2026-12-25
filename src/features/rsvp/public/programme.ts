@@ -11,7 +11,7 @@ export type PublicMoment = {
   /** null = the location of the wedding, already at the top of the page. */
   place: string | null;
   note: string | null;
-  /** For whom, only on a link with both kinds of guests and a moment that is not for all (BR2). */
+  /** For whom, only on a link that covers both kinds of guests and a moment that is not for all (BR2). */
   for: "wedding" | "party" | null;
 };
 

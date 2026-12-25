@@ -13,6 +13,7 @@ import { MAX_MOMENTS, momentsFor } from "@/domain/programme";
 import { focusAfterToast } from "@/features/gifts/focus-after-toast";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { deleteMomentAction, restoreMomentAction } from "./actions";
+import { PROGRAMME_COLUMNS } from "./columns";
 import { FirstMoments, MomentList, rowButtonId, type MomentStart } from "./MomentList";
 import { GONE, MomentSheet } from "./MomentSheet";
 import { PreviewCard } from "./PreviewCard";
@@ -31,10 +32,6 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]["value"];
 
 const addButton = () => document.querySelector<HTMLElement>(`[data-testid="${ADD_ID}"]`);
-
-/** Two columns from 1024 px; the loading page uses the same ones. */
-export const PROGRAMME_COLUMNS =
-  "lg:grid lg:grid-cols-[minmax(0,1fr)_384px] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_420px]";
 
 /**
  * The header of the page: three round buttons leave no room for the long title on a phone, so there it takes

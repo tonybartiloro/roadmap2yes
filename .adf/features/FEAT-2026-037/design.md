@@ -26,7 +26,7 @@ Dopo l'invio, nel riquadro "Grazie!", una riga in più: "Qui sotto trovi il prog
 - Testo: titolo 20 px `font-semibold`; luogo 16 px con `MapPin` da 16 px **sulla stessa riga**, a sinistra; nota 16 px tenue, a capo come scritta.
 - **Allineamenti:** ora, centro del punto e titolo sulla stessa prima riga; luogo e nota partono alla stessa x del titolo. La linea (1 px, `bg-border`) va dal primo all'ultimo punto, non sporge sopra né sotto. Fra i momenti 28 px.
 - **"Dopo mezzanotte"**: etichetta 14 px tenue nella colonna del testo, prima del primo momento da 00.00 a 05.59; la linea continua, senza punto.
-- **Gruppo misto** (BR2): in fondo al momento, 16 px tenue, "Per Marta e Luca". Solo quando nel link hanno detto sì tutti e due i tipi, e solo sui momenti che non sono per tutti.
+- **Gruppo misto** (BR2): in fondo al momento, 16 px tenue, "Per Marta e Luca". Quando il link comprende tutti e due i tipi di invitati, qualunque cosa abbiano risposto gli altri, e solo sui momenti che non sono per tutti.
 - Ora scritta "16.30", come nell'invito.
 
 Computer: stessa colonna centrata della pagina (576 px), più aria; nessuna seconda colonna. Animazione: nessuna. Colori, caratteri, chiaro e scuro vengono dal tema del matrimonio; lo stile dell'invito animato (Ceralacca, Nero e oro…) resta all'invito, come per risposte e lista nozze.
@@ -42,7 +42,7 @@ Chi viene solo al party vede la stessa identica sezione, con meno momenti. Nessu
 | Ordine | interruttore, elenco | interruttore ed elenco a sinistra, anteprima a destra |
 
 - **Interruttore** (card, forma di quello della Lista nozze): "Mostra il programma agli invitati". Sotto: "Spento: lo vedete solo voi." / "Acceso: lo vede dal suo link chi ha detto sì." Vuoto e spento: disattivato, "Scrivete prima un momento." Vuoto e acceso: "Acceso: il prossimo momento che salvate si vede subito."
-- **Conferma di accensione**: "Mostrare il programma agli invitati?" — "Chi ha detto sì lo vede da subito nel suo link, gli altri appena dicono sì. Chi viene solo al party vede solo i suoi momenti." — "Mostra" / "Annulla". Spegnere è immediato: toast "Programma nascosto agli invitati." con "Annulla".
+- **Conferma di accensione**: "Mostrare il programma agli invitati?" — "Chi ha detto sì lo vede da subito nel suo link, gli altri appena dicono sì. Chi viene solo al party vede solo i suoi momenti. Se condivide il link con chi viene a tutto, legge anche gli altri." — "Mostra" / "Annulla". Spegnere è immediato: toast "Programma nascosto agli invitati." con "Annulla".
 - **Avviso** (oro, con icona a sinistra), solo se in lista c'è chi viene solo al party e nessun momento è per loro: "Chi viene solo al party per ora non vede nessun momento."
 - **Elenco** (una card, righe divise): ora (stessa colonna di 4 rem) · titolo, sotto luogo · chi lo vede (`Chip`: "Tutti", "Solo matrimonio", "Solo party") · matita 44 px. Da 640 px il `Chip` è in colonna a destra, tutti alla stessa x; sotto 640 px va sotto il titolo. La nota non si ripete qui. "Dopo mezzanotte" come per gli invitati. Tutta la riga apre il foglio.
 - **Anteprima**: `Segmented` "Chi viene a tutto" / "Chi viene solo al party", poi la **stessa sezione degli invitati**. Se vuota: "Chi viene solo al party per ora non vede nessun programma." Se spento, sopra: "Anteprima: gli invitati non lo vedono ancora."

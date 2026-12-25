@@ -55,7 +55,7 @@ A table of moments in the area `guests`, written directly by the couple under RL
 
 `programme` is `null` when hidden, when nobody covered by the link has a yes, or when no moment is left; otherwise `{moments:[{starts, title, place, note, for}]}` and **nothing else**: no id, no count, no other key.
 - `everything` = a covered person with yes and not `party_only`; `party` = one with yes and `party_only`. A moment passes if `all`, or `wedding` with `everything`, or `party` with `party`.
-- `for` is `null`, except when both kinds are present and the moment is not for all: then `'wedding'` or `'party'` (BR2). A link of only one kind never carries it (AC7).
+- `for` is `null`, except when the link covers both kinds (whatever they answered) and the moment is not for all: then `'wedding'` or `'party'` (BR2). A link of only one kind never carries it (AC7).
 - Order: `(starts_at < '06:00'), starts_at, created_at, id`. `starts` is `HH:MM`.
 
 No table grant to `service_role`. No hit on the attempts' limits: the server calls it only after `rsvp_page` or `rsvp_submit` answered for the same link, and those count.
@@ -126,7 +126,7 @@ Contracts: three new functions, none changed; `RsvpFormState.saved` gains an opt
 ## Test plan
 | Level | What | Cases | AC covered | Owner |
 |---|---|---|---|---|
-| pgTAP | `programme.test.sql`, oracles | RLS and functions as anon, other wedding, read, write; column limits, control characters; 40 also on restore; no text in `audit_log`. `rsvp_programme`: exact keys; no row or off → null; nobody, only no, yes sent by the guest, yes written by the couple; everything, party only, mixed with each combination of answers (`for` only when both kinds said yes); order with 05:59, 06:00 and equal times; closed answers still give it; revoked, expired and unknown link → `{ok:false}` | AC2, AC3, AC5–AC7, BR1–BR3, BR7, BR10, BR11 | developer A |
+| pgTAP | `programme.test.sql`, oracles | RLS and functions as anon, other wedding, read, write; column limits, control characters; 40 also on restore; no text in `audit_log`. `rsvp_programme`: exact keys; no row or off → null; nobody, only no, yes sent by the guest, yes written by the couple; everything, party only, mixed with each combination of answers (`for` whenever the link covers both kinds); order with 05:59, 06:00 and equal times; closed answers still give it; revoked, expired and unknown link → `{ok:false}` | AC2, AC3, AC5–AC7, BR1–BR3, BR7, BR10, BR11 | developer A |
 | Unit | domain, `pickProgramme`, `namesFor` | shared cases equal to the SQL; unknown keys dropped, odd data → null; one, two and three names | AC2, AC7, BR2 | developer B |
 | Component | guests | appears after the save without a reload; yes changed to no takes it away; `undefined` keeps it; closed view; test page without it; no date; "Per …" only when given; long texts; same HTML as before without a programme | AC6–AC9 | developer B |
 | Component | couple | required fields, "Solo matrimonio" at the start, after-midnight line, suggestions with the invitation's times, switch disabled when empty, confirmation, read only, both previews, gold notice, limit, conflict | AC1–AC5, BR5, BR6, BR8, BR9 | developers A, C |
@@ -159,6 +159,7 @@ While developing run single files; the complete e2e once, on a fresh `db:reset`,
 | P1 | Own public RPC, `rsvp_page` and `rsvp_submit` untouched | architect | 2026-12-25 |
 | P2 | Answers to D1–D8 of the brief chosen for the developer, listed for the morning | architect, to be confirmed by the coordinator | 2026-12-25 |
 | P3 | Permission area `guests`, as invitations and links; no new area | architect | 2026-12-25 |
+| P4 | `for` whenever the link covers both kinds, not only when both said yes (review 1, question 1) | coordinator | 2026-12-25 |
 
 ## Change log
 | Date | Change | Why | Approved by |

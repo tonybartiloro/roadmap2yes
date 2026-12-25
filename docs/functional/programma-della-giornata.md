@@ -29,7 +29,7 @@ Per cambiare un momento toccate la sua riga. Per toglierlo, premete **Elimina** 
 
 Un momento nuovo parte da **Solo matrimonio**, così niente arriva per sbaglio a chi viene solo al party. Il party vero e proprio è di solito **Tutti**. Chi viene solo al party vede i suoi momenti, e nient'altro dice che ce ne sono degli altri.
 
-Su un link di gruppo con tutti e due i tipi di invitati, quando dicono sì sia chi è invitato a tutto sia chi viene solo al party, la pagina mostra tutti i loro momenti insieme e dice per chi sono quelli che non sono per tutti. Chi viene solo al party può quindi leggere anche la parte degli altri: per evitarlo, dategli un link suo ([Conferme di presenza](conferme-di-presenza.md)).
+Su un link di gruppo con tutti e due i tipi di invitati, la pagina mostra i momenti di chi ha detto sì, e accanto a quelli che non sono per tutti dice per chi sono. Basta il sì di chi è invitato a tutto: chiunque apra quel link legge i suoi momenti, anche chi è invitato solo al party, qualunque cosa abbia risposto. Per evitarlo, dategli un link suo ([Conferme di presenza](conferme-di-presenza.md)).
 
 ## Controllare e mostrare
 

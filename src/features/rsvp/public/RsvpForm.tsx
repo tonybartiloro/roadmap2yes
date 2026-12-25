@@ -134,6 +134,14 @@ export function RsvpForm({
       />
     ) : null;
 
+  /** Who said yes, as one comparable value. */
+  const yesOf = (list: readonly Person[]) =>
+    list
+      .filter((person) => person.status === "yes")
+      .map((person) => person.id)
+      .sort()
+      .join();
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -146,7 +154,9 @@ export function RsvpForm({
         reportAnswered();
         setSaved({ people: next.people, changed: next.changed });
         setSaves((n) => n + 1);
+        // Not read: the drawing stays only while the same people say yes (BR3).
         if (next.programme !== undefined) setProgrammeRead(next.programme);
+        else if (yesOf(next.people) !== yesOf(people)) setProgrammeRead(null);
       }
       setLive(next);
     } catch {

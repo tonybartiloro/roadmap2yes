@@ -121,7 +121,8 @@ export function ProgrammeSwitch({
             <AlertDialogTitle>Mostrare il programma agli invitati?</AlertDialogTitle>
             <AlertDialogDescription>
               Chi ha detto sì lo vede da subito nel suo link, gli altri appena dicono sì. Chi viene
-              solo al party vede solo i suoi momenti.
+              solo al party vede solo i suoi momenti. Se condivide il link con chi viene a tutto,
+              legge anche gli altri.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { EXPECTED, WRITTEN } from "@/domain/programme/cases";
+import { EXPECTED, MIXED, WRITTEN } from "@/domain/programme/cases";
 import { serviceClient, type TestWedding } from "../support/supabase";
 import { linkFor, makeGroup, setCouple } from "./support/invites";
 import {
@@ -117,18 +117,24 @@ describe("the database filters as the domain does", () => {
     expect(moments.every((m) => m.for === null)).toBe(true);
   });
 
-  it("a link with both kinds reads everything, and says for whom what is not for all (BR2)", async () => {
-    const link = await guests("Gruppo misto", ["Anna", "Mario"], ["Mario"]);
-    await answerYes(link, ["Anna", "Mario"]);
-    const moments = (await programmeOf(link.link)).programme!.moments;
-    expect(moments.map((m) => m.title)).toEqual(EXPECTED.ordered);
-    expect(moments.map((m) => m.for)).toEqual(
-      EXPECTED.ordered.map((title) => {
-        const { audience } = WRITTEN.find((m) => m.title === title)!;
-        return audience === "all" ? null : audience;
-      }),
-    );
-  });
+  it.each(MIXED)(
+    "a link with both kinds, yes from $yes: says for whom what is not for all (BR1, BR2)",
+    async ({ yes, reads }) => {
+      const link = await guests(`Gruppo misto ${yes.join(" ")}`, ["Anna", "Mario"], ["Mario"]);
+      await answerYes(
+        link,
+        yes.map((kind) => (kind === "party" ? "Mario" : "Anna")),
+      );
+      const moments = (await programmeOf(link.link)).programme!.moments;
+      expect(moments.map((m) => m.title)).toEqual(EXPECTED[reads]);
+      expect(moments.map((m) => m.for)).toEqual(
+        EXPECTED[reads].map((title) => {
+          const { audience } = WRITTEN.find((m) => m.title === title)!;
+          return audience === "all" ? null : audience;
+        }),
+      );
+    },
+  );
 });
 
 describe.skipIf(!APP_BUILT)("the programme on the guests' page (built app)", () => {

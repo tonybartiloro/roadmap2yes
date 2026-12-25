@@ -2,7 +2,7 @@
 -- One transaction, rolled back.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(81);
+select plan(82);
 
 select * from tests.make_wedding('prg1') \gset w_
 select * from tests.make_wedding('prg2') \gset o_
@@ -149,13 +149,15 @@ select pg_temp.answer('Marta', 'no');
 select is(pg_temp.page('misto') -> 'programme', 'null'::jsonb, 'mixed link, one no and no answer');
 select pg_temp.answer('Mario', 'yes');
 select is(pg_temp.titles('misto'), 'Party,Ingresso', 'BR1: only the party guest said yes');
-select is(pg_temp.fors('misto'), '-,-', 'BR1: no "for"');
+select is(pg_temp.fors('misto'), '-,party', 'BR2: a link with both kinds says for whom, whoever said yes');
 select pg_temp.answer('Marta', 'yes');
 select is(pg_temp.titles('misto'), 'Cerimonia Finta,Aperitivo,Party,Ingresso', 'BR2: the union');
 select is(pg_temp.fors('misto'), 'wedding,wedding,-,party', 'BR2: for whom, only what is not for all');
 select pg_temp.answer('Mario', 'no');
 select is(pg_temp.titles('misto'), 'Cerimonia Finta,Aperitivo,Party', 'BR1: a no counts for nothing');
-select is(pg_temp.fors('misto'), '-,-,-', 'and no "for" again');
+select is(pg_temp.fors('misto'), 'wedding,wedding,-', 'BR2: still for whom, though the party guest said no');
+delete from public.rsvp_responses where id = 'fb000000-0000-4000-8000-0000000000a2';
+select is(pg_temp.fors('misto'), 'wedding,wedding,-', 'BR2: the same when the party guest has not answered');
 select pg_temp.answer('Marta', 'no');
 select pg_temp.answer('Mario', 'no');
 select is(pg_temp.page('misto') -> 'programme', 'null'::jsonb, 'BR3: a yes changed to no takes it away');

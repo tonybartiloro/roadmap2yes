@@ -15,6 +15,19 @@ export const WRITTEN: { starts: string; title: string; audience: Audience }[] = 
   { starts: "22:00", title: "Primo ballo", audience: "all" },
 ];
 
+/**
+ * A link that covers both kinds of guests (BR1, BR2): what it reads depends on who said yes; whoever that is, a
+ * moment that is not for all says for whom (`for` = its audience).
+ */
+export const MIXED: {
+  yes: ("everything" | "party")[];
+  reads: "everything" | "party" | "ordered";
+}[] = [
+  { yes: ["everything"], reads: "everything" },
+  { yes: ["party"], reads: "party" },
+  { yes: ["everything", "party"], reads: "ordered" },
+];
+
 export const EXPECTED = {
   /** Everything written, as the couple sees it. */
   ordered: [
