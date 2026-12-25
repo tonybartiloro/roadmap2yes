@@ -49,3 +49,8 @@ The exact signatures of the server functions are in the two migrations; pgTAP pi
 ## F3 — T4 built (2026-12-25)
 Accepted: on a refused send the server writes a tiny test file to learn why before moving service; a rate limit moves the file without marking the service; preview traffic counted on upload and on view; with the feature off guests cannot delete.
 For later tasks: T9 clears `failed_code` after `openPhotoStorage` + `space()` succeed; T7 repeats `removeBatch` until nothing is left; T11 corrects the comment on the scopes in `lib/supabase/admin.ts` (now 9).
+
+## F3 closed, F4 — 2026-12-26
+T1-T11 built. Code review and three security rounds closed (SEC-1..16); QA: `foto` project 11/11 against stand-ins, QA-1..5 fixed. Merged R-21, R-22 and R-23 from their branches; this one is published last and switched off.
+Not proven before the developer connects a service: real Google Drive and Backblaze, direct upload to Drive from a phone, real phones.
+Release 2 (guests' gallery, personal link) goes on in its own branch, also switched off.
