@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { GALLERY_TEXT, byDay, countText } from "@/domain/photos/gallery";
 import type { GalleryFile, PlayResponse, ReportResponse } from "../../contract";
 import { Tile, tileId } from "./Tile";
+import { useBackToClose } from "./use-back-to-close";
 import { useGallery, type CallGalleria } from "./use-gallery";
 import { Viewer } from "./Viewer";
 import { FAILED, deleteWords, reportWords } from "./words";
@@ -40,9 +41,19 @@ export type GalleryProps = {
   reloadKey?: unknown;
   /** The gallery is not shown any more (or the link does not work): ask for the page again. */
   onGone?: () => void;
+  /** Said under "Le mie". */
+  mineNote?: ReactNode;
 };
 
-export function Gallery({ token, call, remove, closed = false, reloadKey, onGone }: GalleryProps) {
+export function Gallery({
+  token,
+  call,
+  remove,
+  closed = false,
+  reloadKey,
+  onGone,
+  mineNote,
+}: GalleryProps) {
   const [mine, setMine] = useState(false);
   const gallery = useGallery({ token, call, mine, reloadKey, onGone });
   const { files, next, photos, videos, phase, failed, busy, more, read, retry, drop } = gallery;
@@ -61,6 +72,7 @@ export function Gallery({ token, call, remove, closed = false, reloadKey, onGone
   useEffect(() => {
     back.current = file ? { id: file.id, index } : back.current;
   }, [file, index]);
+  useBackToClose(file !== null, () => setOpen(null));
 
   // The viewer reads on before reaching the last one.
   const nearEnd = open !== null && index >= files.length - 4;
@@ -145,30 +157,31 @@ export function Gallery({ token, call, remove, closed = false, reloadKey, onGone
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby="galleria">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-3 lg:justify-start">
-          <h2
-            id="galleria"
-            ref={heading}
-            tabIndex={-1}
-            className="font-heading text-[28px] leading-8 focus:outline-none"
+        {/* "Aggiorna" keeps its place: at the right edge on a phone, after the count on a computer. */}
+        <div className="flex items-start gap-2">
+          <div className="flex min-h-11 min-w-0 flex-1 flex-wrap content-center items-baseline gap-x-3 lg:flex-none">
+            <h2
+              id="galleria"
+              ref={heading}
+              tabIndex={-1}
+              className="font-heading text-[28px] leading-8 focus:outline-none"
+            >
+              Le foto di tutti
+            </h2>
+            {phase === "ready" && count ? (
+              <p className="text-muted-foreground text-base tabular-nums">{count}</p>
+            ) : null}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => void read()}
+            aria-label="Aggiorna"
+            className="flex-none max-lg:-mr-2.5"
           >
-            Le foto di tutti
-          </h2>
-          {phase === "ready" ? (
-            <p className="text-muted-foreground flex items-center gap-1 text-base tabular-nums">
-              {count}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => void read()}
-                aria-label="Aggiorna"
-                className="-my-2.5"
-              >
-                <RotateCw aria-hidden="true" />
-              </Button>
-            </p>
-          ) : null}
+            <RotateCw aria-hidden="true" />
+          </Button>
         </div>
         {phase === "paused" ? null : (
           <Segmented
@@ -258,6 +271,10 @@ export function Gallery({ token, call, remove, closed = false, reloadKey, onGone
             Mostra altre
           </Button>
         </>
+      ) : null}
+
+      {mine && phase === "ready" && mineNote ? (
+        <p className="text-muted-foreground text-base">{mineNote}</p>
       ) : null}
 
       <Viewer

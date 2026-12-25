@@ -156,6 +156,29 @@ describe("one file", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Foto di Luca/);
   });
 
+  it("the phone's Back button closes the viewer, and closing it otherwise leaves no entry behind", async () => {
+    show(server({ list: two }).call);
+    const inHistory = () => Boolean(window.history.state?.r2yViewer);
+    fireEvent.click(await tile(/^Foto di Marta/));
+    expect(inHistory()).toBe(true);
+    press("Chiedi di toglierla");
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(inHistory()).toBe(false);
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Foto di Marta/);
+
+    // Opened again: no question left from before; Esc takes the entry away by itself.
+    fireEvent.click(await tile(/^Foto di Marta/));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const back = vi.spyOn(window.history, "back");
+    key("Escape");
+    await waitFor(() => expect(inHistory()).toBe(false));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+  });
+
   it("asked to be removed: confirmed, the next one is shown with the focus on the viewer", async () => {
     const { call, asked } = server({ list: two, report: { ok: true, hidden: true } });
     show(call);

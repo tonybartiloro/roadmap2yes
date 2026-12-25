@@ -65,6 +65,8 @@ export function Viewer({
   const asker = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  // Closed from outside (the Back button): a question left open goes with it.
+  if (!file && asking) setAsking(null);
   const first = index <= 0;
   const last = index >= total - 1;
 
