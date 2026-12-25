@@ -38,7 +38,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | done | FEAT-2026-033 |
 | R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | in-progress | FEAT-2026-034 |
 | R-21 | Compiti che si completano da soli | M | R-01 | todo | — |
-| R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | todo | — |
+| R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | in-progress | FEAT-2026-037 |
 | R-23 | Suggerimenti per i tavoli | M | R-06 | todo | — |
 | R-24 | Foto e video degli ospiti con un codice QR | L | R-04 | todo | — |
 
