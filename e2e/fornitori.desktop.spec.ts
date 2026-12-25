@@ -129,12 +129,27 @@ async function check(page: Page, at: string, amounts: number) {
       .filter((el) => el.children.length === 0 && /^€\s[\d.,]+$/.test(el.textContent!.trim()))
       .filter((el) => el.getClientRects().length > 0)
       .map((el) => Math.round(el.getBoundingClientRect().right));
+    // In a row of the list the amount, and a name with no category under it, sit in the middle.
+    const middle = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const uneven = [...document.querySelectorAll('ul[aria-label="Fornitori"] a')].flatMap((row) => {
+      const cells = [...row.children].filter((el) => el.textContent!.trim() !== "");
+      const name = cells.findIndex((el) => el.querySelector("[title]"));
+      const alone = row.children[[...row.children].indexOf(cells[name]!) + 1]?.textContent === "";
+      return [cells.at(-1)!, ...(alone ? [cells[name]!] : [])]
+        .map((el) => Math.round(middle(el) - middle(row)))
+        .filter((off) => Math.abs(off) > 1);
+    });
     return {
+      uneven,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       rights,
     };
   });
   expect.soft(found.sideways, `${at}: sideways`).toBeLessThanOrEqual(0);
+  expect.soft(found.uneven, `${at}: rows of the list`).toEqual([]);
   expect.soft(found.rights.length, `${at}: amounts measured`).toBeGreaterThanOrEqual(amounts);
   expect.soft([...new Set(found.rights)].length, `${at}: ${found.rights}`).toBeLessThanOrEqual(1);
   await animationsDone(page);

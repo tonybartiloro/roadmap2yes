@@ -203,7 +203,9 @@ export function SupplierList({
                 <span
                   className={cn(
                     "col-start-2 row-start-1 min-w-0 self-baseline lg:@min-[24rem]:col-start-1 lg:@min-[36rem]:col-start-2",
-                    !category && "lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:self-center",
+                    // a span resets the start line: it is said again
+                    !category &&
+                      "lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:row-start-1 lg:@min-[24rem]:self-center",
                   )}
                 >
                   {/* A long name takes two lines, then "…"; the title says it whole. */}
@@ -244,7 +246,7 @@ export function SupplierList({
                 <span
                   className={cn(
                     AMOUNT,
-                    "col-start-3 row-start-1 self-baseline justify-self-end font-semibold lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:self-center lg:@min-[36rem]:col-start-5",
+                    "col-start-3 row-start-1 self-baseline justify-self-end font-semibold lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:row-start-1 lg:@min-[24rem]:self-center lg:@min-[36rem]:col-start-5",
                     figures.settled && "text-success",
                   )}
                 >
