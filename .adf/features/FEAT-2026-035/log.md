@@ -31,3 +31,13 @@ Developer: "Confermo tutto ma tieni l'ordine delle preferenze di caricamento com
 
 ## Instruction for the night — 2026-12-25
 Developer: "vai avanti tutta la notte senza chiedermi più nulla anche per il resto della roadmap che manca, domattina quando mi sveglio troverò un riepilogo di tutto quello che hai fatto". Gate B of this feature is taken by the coordinator under this instruction, with the critical points listed for the developer in the morning. Not covered: opening accounts, merges to production.
+
+## F2 plan — 2026-12-25
+- Developer's words, passed on by the coordinator: "Anche se non ti do gli account tu pubblica comunque tutto tanto poi li collego dall'app". So nothing waits for the trial: the connection check in the app is the trial, and Drive has both ways (direct, or through our server within a budget).
+- Architect: `plan.md` and draft ADR-0017. Drive's videos will be watched in 4 MiB pieces kept by the CDN, within budgets, without changing the order. No new dependency.
+- To respect: `db push` runs without `--include-all`, so tonight's migrations reach production in the order of their prefix, or it refuses them.
+Added by the developer the same night: "Non chiedermi nemmeno per la pubblicazione fai anche quella in autonomia" (Gate C and merges of tonight's roadmap work, on green checks).
+Added by the developer: "Anche se non ti do gli account tu pubblica comunque tutto tanto poi li collego dall'app". So no trial before the merge: the connection check inside the app is the real trial, with the fallback for Google Drive built in.
+
+## Gate B — 2026-12-25
+Taken by the coordinator under the night's instruction. Plan accepted as written, published last tonight (its migrations have the highest prefix). For the morning: relay limits for Google Drive (5 GB in 30 days), traffic stop at 8 GB, no antivirus, first real trial made by the developer when connecting.
