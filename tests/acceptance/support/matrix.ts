@@ -593,6 +593,25 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["contact_name", "email", "name", "notes", "phone", "site"],
     patch: { name: "Hacked" },
   },
+  // FEAT-2026-037: the programme of the day (area guests; soft delete only) and its switch (programme_set_visible).
+  // The secret key has NO privilege on either (see loadCatalog).
+  programme_moments: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: ["audience", "note", "place", "starts_at", "title", "wedding_id"],
+    update: ["audience", "deleted_at", "note", "place", "starts_at", "title"],
+    patch: { title: "Hacked" },
+  },
+  programme_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [],
+    update: [],
+  },
 };
 
 /**
@@ -674,6 +693,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   save_supplier: "user", // FEAT-2026-034: the couple's session only (SESSION_ONLY)
   delete_supplier: "user", // FEAT-2026-034: as above
   restore_supplier: "user", // FEAT-2026-034: as above
+  programme_set_visible: "user", // FEAT-2026-037: as above (SESSION_ONLY)
+  rsvp_programme: "service", // FEAT-2026-037: the guests' programme, secret key only
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -712,6 +733,7 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "save_supplier",
   "delete_supplier",
   "restore_supplier",
+  "programme_set_visible",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

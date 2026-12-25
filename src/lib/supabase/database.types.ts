@@ -719,6 +719,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"programme_moments": {
+                  Row: {
+                    "audience": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"note": string | null,"place": string | null,"starts_at": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"note"?: string | null,"place"?: string | null,"starts_at": string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "audience"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"note"?: string | null,"place"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programme_moments_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"programme_settings": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"updated_at": string,"updated_by": string | null,"version": number,"visible": boolean,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visible"?: boolean,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programme_settings_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rsvp_link_people": {
                   Row: {
                     "guest_id": string,"link_id": string,"wedding_id": string
@@ -1295,6 +1335,9 @@ isOneToOne: false
 "move_budget_items":
 { Args: { "p_from": string,"p_to": string }; Returns: number
                            },
+"programme_set_visible":
+{ Args: { "p_visible": boolean }; Returns: Json
+                           },
 "record_heartbeat":
 { Args: { "p_details"?: Json,"p_source": string }; Returns: undefined
                            },
@@ -1342,6 +1385,9 @@ isOneToOne: false
                            },
 "rsvp_page":
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"rsvp_programme":
+{ Args: { "p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "rsvp_restore_responses":
 { Args: { "p_items": Json }; Returns: Json
