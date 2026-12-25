@@ -48,6 +48,7 @@ const limitsOf = (page: PhotoPage) => ({
   maxPhotoBytes: page.maxPhotoBytes,
   maxVideoBytes: page.maxVideoBytes,
   spaceLeft: page.spaceLeft,
+  own: page.me?.files ?? [],
 });
 
 /** Keeps the screen on while files go, where the phone allows it. */
@@ -179,7 +180,12 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   };
   const name = joined ?? (page.me?.notice ? page.me.name : null);
   const files = (page.me?.files ?? []).filter((f) => f.state === "ready" && !deleted.has(f.id));
-  const open = page.state === "open";
+  // The couple's total is used up (BR12): said so, with nothing to delete. What this phone is sending or
+  // has half sent keeps its room, so it can still be picked and finished.
+  const half = (page.me?.files ?? []).some((f) => f.state === "uploading");
+  const full = page.full && page.state === "unavailable";
+  const state = full && (active || half) ? "open" : page.state;
+  const open = state === "open";
   const blocked = page.me?.blocked === true;
   const canAdd = open && !blocked && name !== null;
   const trial = page.trial ? (
@@ -200,6 +206,13 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
         </div>
         {trial}
         {children}
+        {/* in the server's HTML: it is read also where the page does not start (NFR) */}
+        {page.state === "open" ? (
+          <p className="text-muted-foreground mt-auto pt-2 text-center text-base text-balance">
+            Se i pulsanti non rispondono o non riesci a scegliere le foto, apri questa pagina in
+            Safari o Chrome.
+          </p>
+        ) : null}
       </main>
     </div>
   );
@@ -238,9 +251,13 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
   }
 
   const closedText =
-    page.state === "open" ? null : stateText(page.state, { opensOn: page.opensOn, couple });
-  const paused = page.state === "stopped" || page.state === "unavailable";
-  const waitingBox = page.state === "not_open" || page.state === "closed";
+    state === "open"
+      ? null
+      : full
+        ? { title: "La raccolta è piena", text: "Non c'è posto per altre foto e video." }
+        : stateText(state, { opensOn: page.opensOn, couple });
+  const paused = state === "stopped" || state === "unavailable";
+  const waitingBox = state === "not_open" || state === "closed";
 
   // Nothing to show of this guest and nothing to do: the cover and one box.
   if (!canAdd && files.length === 0 && items.length === 0) {
@@ -252,14 +269,11 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
             Se pensi che sia un errore, chiedi a {couple || "gli sposi"}.
           </Box>
         ) : closedText ? (
-          <Box
-            icon={page.state === "not_open" ? Clock : paused ? Pause : Lock}
-            title={closedText.title}
-          >
+          <Box icon={state === "not_open" ? Clock : paused ? Pause : Lock} title={closedText.title}>
             {closedText.text}
           </Box>
         ) : null}
-        {page.state === "not_open" ? (
+        {state === "not_open" ? (
           <p className="text-muted-foreground text-center text-base text-balance">
             Foto fino a {sizeText(page.maxPhotoBytes, "down")}
             {page.allowVideos ? `, video fino a ${sizeText(page.maxVideoBytes, "down")}` : ""},{" "}
@@ -347,7 +361,7 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
       {blocked ? <Note icon={Lock} title="Da questo telefono non si può caricare." /> : null}
       {closedText && (paused || waitingBox) ? (
         <Note
-          icon={paused ? Pause : page.state === "closed" ? Lock : Clock}
+          icon={paused ? Pause : state === "closed" ? Lock : Clock}
           title={closedText.title}
           text={closedText.text}
         />
@@ -494,6 +508,10 @@ export function GuestPhotos({ token, page }: { token: string; page: PhotoPage })
           ) : (
             <p className="text-muted-foreground">Non hai ancora caricato niente.</p>
           )}
+          <p className="text-muted-foreground text-base">
+            Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a{" "}
+            {couple || "gli sposi"}.
+          </p>
         </section>
       ) : null}
 
@@ -557,10 +575,19 @@ function Unfinished({
 }) {
   const [list] = useState(() => pendingList(token));
   const [left, setLeft] = useState(() => list.read());
-  const [half, setHalf] = useState(() => halfIds);
-  const missing = left.filter((f) => !items.some((i) => i.name === f.name && i.bytes === f.bytes));
+  const [dismissed, setDismissed] = useState(false);
+  // Chosen again, matched by size (a phone may rename it on the way): it is no longer "not finished".
+  const missing = left.filter((f) => !items.some((i) => i.bytes === f.bytes));
+  if (missing.length !== left.length) setLeft(missing);
+  useEffect(() => {
+    for (const item of items) {
+      for (const f of list.read()) {
+        if (f.bytes === item.bytes && f.name !== item.name) list.remove(f);
+      }
+    }
+  }, [items, list]);
   // A phone that forgot its list still knows what the server holds half.
-  const count = missing.length || (items.length === 0 ? half.length : 0);
+  const count = missing.length || (items.length === 0 && !dismissed ? halfIds.length : 0);
   if (!count) return null;
   return (
     <Note
@@ -590,7 +617,7 @@ function Unfinished({
             // Asked for: the files go, and so does the room kept for them.
             list.clear();
             setLeft([]);
-            setHalf([]);
+            setDismissed(true);
             await Promise.all(
               halfIds.map((id) => callCarico<RemoveResponse>({ op: "cancel", token, id })),
             );

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MB } from "@/domain/photos";
 import type { PhotoPage } from "../contract";
@@ -24,6 +24,7 @@ const page = (over: Partial<PhotoPage> = {}): PhotoPage => ({
   maxVideoBytes: 100 * MB,
   maxGuestBytes: 200 * MB,
   spaceLeft: 200 * MB,
+  full: false,
   me: null,
   ...over,
 });
@@ -101,5 +102,71 @@ describe("the guest's page, state by state", () => {
     show(page({ me: me({ blocked: true }) }));
     expect(document.body.textContent).toContain("Da questo telefono non si può caricare.");
     expect(picker()).toBeNull();
+  });
+
+  it("with the collection full, says so and asks to delete nothing (BR12)", () => {
+    show(page({ state: "unavailable", full: true, spaceLeft: 0 }));
+    expect(screen.getByRole("heading", { name: "La raccolta è piena" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/elimina|cancella|Ti restano/i);
+    cleanup();
+
+    const sent = {
+      id: "1",
+      kind: "photo",
+      state: "ready",
+      bytes: MB,
+      at: "2027-06-12T16:00:00Z",
+      fingerprint: "f",
+      preview: null,
+      large: null,
+    } as const;
+    show(page({ state: "unavailable", full: true, spaceLeft: 0, me: me({ files: [sent] }) }));
+    expect(document.body.textContent).toContain("La raccolta è piena");
+    expect(screen.getByRole("button", { name: /^La tua foto/ })).toBeTruthy();
+    expect(picker()).toBeNull();
+    cleanup();
+
+    show(
+      page({
+        state: "unavailable",
+        full: true,
+        spaceLeft: 0,
+        me: me({ files: [{ ...sent, state: "uploading" }] }),
+      }),
+    );
+    expect(picker()).not.toBeNull();
+  });
+
+  it("says what to do when the browser does not let pick files, before and after the name", () => {
+    for (const value of [page(), page({ me: me() })]) {
+      show(value);
+      expect(document.body.textContent).toContain("apri questa pagina in Safari o Chrome");
+      cleanup();
+    }
+  });
+
+  it("says whom to ask for the files of another phone (AC9)", () => {
+    show(page({ me: me() }));
+    expect(document.body.textContent).toContain(
+      "Hai mandato foto da un altro telefono? Per vederle o toglierle chiedi a Jolanda e Tito.",
+    );
+  });
+});
+
+describe("what was chosen and not finished (AC5)", () => {
+  const KEY = "r2y-foto:da-finire:t";
+  const names = () => JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as { name: string }[];
+
+  it("goes away for good when picked again, even under another name", async () => {
+    window.localStorage.setItem(KEY, JSON.stringify([{ name: "IMG_1.jpg", bytes: 3 }]));
+    show(page({ me: me() }));
+    expect(document.body.textContent).toContain("1 file non è finito");
+
+    const file = new File(["abc"], "image.jpg", { type: "image/jpeg" });
+    fireEvent.change(picker()!, { target: { files: [file] } });
+
+    await waitFor(() => expect(names().map((f) => f.name)).not.toContain("IMG_1.jpg"));
+    expect(document.body.textContent).not.toContain("non è finito");
+    window.localStorage.clear();
   });
 });

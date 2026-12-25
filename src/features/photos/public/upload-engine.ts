@@ -78,11 +78,23 @@ export type EngineDeps = {
 
 export type PendingFile = { name: string; bytes: number };
 
+/**
+ * The limits of the page, and the files of this phone that the server already has, arrived or half sent: the
+ * page's figures count them, and picking one of them again is for the server to answer (AC5, BR4).
+ */
+export type EngineLimits = PhotoLimits & {
+  own?: readonly { bytes: number; fingerprint: string }[];
+};
+
 const PARALLEL_FILES = 2;
 /** Errors in a row, with the network there, before a file is shown as not arrived (with "Riprova"). */
 const MAX_ERRORS = 12;
 const MAX_RESTARTS = 2;
 const MAX_INCOMPLETE = 3;
+/** Refusals of a service or of our server before the file stops, with "Riprova" (REV-4). */
+const MAX_REFUSALS = 6;
+/** After this many of them on `next`, the server is asked for another way or service. */
+const REFUSALS_BEFORE_MOVING = 3;
 
 const REASON_TEXT: Partial<Record<Reason, string>> = {
   blocked: "Da questo telefono non si può caricare",
@@ -116,6 +128,10 @@ const FILE_REASONS = new Set<Reason>([
 /** The file may go another time: the row offers "Riprova". */
 const RETRYABLE = new Set<Reason>(["unavailable", "stopped", "size"]);
 
+const NOT_NOW = REASON_TEXT.unavailable!;
+/** Refusals without the figure (at `next` and `finish`): said without one, never as "0". */
+const NO_ROOM = "Non c'è più posto per questo file: riprova più tardi";
+const TOO_BIG = "È troppo grande per la raccolta";
 const NOT_ARRIVED = "Non è arrivata. Controlla la connessione e tocca Riprova";
 const UNREADABLE = "Non riesco a leggere questo file: sceglilo di nuovo";
 
@@ -128,6 +144,7 @@ type Job = {
   running: boolean;
   /** The page's numbers already count this file. */
   counted: boolean;
+  fingerprint: string | null;
   abort: AbortController;
   previews: Previews | null | undefined;
 };
@@ -145,7 +162,7 @@ class Ended extends Error {
 
 type Outcome = "sent" | "http" | "network" | { reason: Reason };
 
-export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
+export function createUploadEngine(deps: EngineDeps, initial: EngineLimits) {
   let limits = initial;
   let jobs: Job[] = [];
   let snapshot: readonly UploadItem[] = [];
@@ -170,11 +187,21 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
     if (job.cancelled) throw new Cancelled();
   };
 
+  /** One of the files the server already has: by fingerprint, before that only by size. */
+  const onServer = (file: File, fingerprint: string | null) =>
+    (limits.own ?? []).some((own) =>
+      fingerprint ? own.fingerprint === fingerprint : own.bytes === file.size,
+    );
+
   /** The room a new file may still take: the page's figure less what it does not count yet. */
   const spaceLeft = () =>
     limits.spaceLeft -
     jobs.reduce(
-      (sum, job) => sum + (job.counted || job.item.status === "refused" ? 0 : job.item.bytes),
+      (sum, job) =>
+        sum +
+        (job.counted || job.item.status === "refused" || onServer(job.file, job.fingerprint)
+          ? 0
+          : job.item.bytes),
       0,
     );
 
@@ -197,11 +224,19 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
     job: Job,
     request: Extract<CaricoRequest, { op: Op }>,
   ): Promise<CaricoResponse<Op>> {
-    for (let errors = 0; ; errors++) {
+    let question = request;
+    for (let errors = 0, refusals = 0; ; errors++) {
       stopIfCancelled(job);
-      const answer = deps.isOnline() ? await deps.api<Op>(request) : null;
+      const answer = deps.isOnline() ? await deps.api<Op>(question) : null;
       if (answer && (answer.ok || (answer.reason !== "retry" && answer.reason !== "busy"))) {
         return answer;
+      }
+      // No answer and "busy" pass by waiting; a "no, try later" repeated does not have to.
+      if (answer && !answer.ok && answer.reason === "retry") {
+        if (++refusals >= MAX_REFUSALS) throw new Ended("failed", NOT_NOW);
+        if (question.op === "next" && refusals >= REFUSALS_BEFORE_MOVING) {
+          question = { ...question, refused: true };
+        }
       }
       await pause(job, errors);
     }
@@ -210,12 +245,19 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
   function refuse(job: Job, refusal: Refusal): never {
     const { reason } = refusal;
     if (PAGE_REASONS.has(reason)) deps.onPageChanged();
+    if (reason === "no_space" && refusal.spaceLeft === undefined) {
+      deps.onPageChanged();
+      throw new Ended("failed", NO_ROOM);
+    }
+    if (reason === "too_big" && refusal.maxBytes === undefined) {
+      throw new Ended("refused", TOO_BIG);
+    }
     const file = { kind: job.item.kind, bytes: job.item.bytes };
     const text =
       reason === "too_big"
-        ? refusalText({ reason, maxBytes: refusal.maxBytes ?? 0 }, file)
+        ? refusalText({ reason, maxBytes: refusal.maxBytes! }, file)
         : reason === "no_space"
-          ? refusalText({ reason, spaceLeft: refusal.spaceLeft ?? 0 }, file)
+          ? refusalText({ reason, spaceLeft: refusal.spaceLeft! }, file)
           : reason === "not_media" || reason === "videos_off" || reason === "too_many"
             ? refusalText({ reason }, file)
             : (REASON_TEXT[reason] ?? NOT_ARRIVED);
@@ -292,7 +334,11 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
         if (relay) {
           const answer = parsePiece(result.text);
           if (answer?.ok !== true) {
-            outcome = answer && answer.reason !== "retry" ? { reason: answer.reason } : "network";
+            outcome = !answer
+              ? "network"
+              : answer.reason === "retry"
+                ? "http"
+                : { reason: answer.reason };
           }
         } else if (result.status === 0) {
           outcome = "network";
@@ -334,12 +380,15 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
         },
       });
       if (!started.ok) refuse(job, started);
-      job.id = started.id;
-      // Cancelled while the server was opening it: take it away again.
+      // Cancelled while the server was opening it: take it away again. A "duplicate" is the file that
+      // had already arrived: the cross on this row never touches it.
       if (job.cancelled) {
-        void deps.api<"cancel">({ op: "cancel", token, id: started.id });
+        if (started.action !== "duplicate") {
+          void deps.api<"cancel">({ op: "cancel", token, id: started.id });
+        }
         throw new Cancelled();
       }
+      job.id = started.id;
       if (started.action === "duplicate") return "already";
       const id = started.id;
       update(job, { status: "preparing" });
@@ -348,6 +397,7 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
 
       let plan = started.plan;
       let errors = 0;
+      let refusals = 0;
       let incomplete = 0;
       let silent = 0;
       let again = false;
@@ -355,6 +405,7 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
         await sendPreviews(job, plan);
         const outcome = await sendPieces(job, plan, () => {
           errors = 0;
+          refusals = 0;
           silent = 0;
         });
         let refused = false;
@@ -368,6 +419,9 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
           if (finished.reason !== "incomplete") refuse(job, finished);
           if (++incomplete > MAX_INCOMPLETE) throw new Ended("failed", NOT_ARRIVED);
         } else if (outcome === "http" || outcome === "network") {
+          if (outcome === "http" && ++refusals >= MAX_REFUSALS) {
+            throw new Ended("failed", NOT_NOW);
+          }
           if (++errors > MAX_ERRORS) throw new Ended("failed", NOT_ARRIVED);
           // Refused outright, or twice nothing while our server answers: the server may change way.
           if (outcome === "network" && deps.isOnline()) silent++;
@@ -407,6 +461,16 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
         throw new Ended("failed", UNREADABLE);
       }
       stopIfCancelled(job);
+      job.fingerprint = fingerprint;
+      // The same file picked again while it goes (iPhones give it another date): one row is enough.
+      const twin = jobs.find(
+        (other) => other !== job && other.fingerprint === fingerprint && isActive(other.item),
+      );
+      if (twin) {
+        jobs = jobs.filter((other) => other !== job);
+        if (twin.file.name !== job.file.name) deps.pending.remove(pendingOf(job));
+        throw new Cancelled();
+      }
       const result = await transfer(job, fingerprint);
       deps.pending.remove(pendingOf(job));
       update(job, { status: result, note: null, sent: job.item.bytes });
@@ -457,10 +521,11 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
           continue;
         }
         if (same?.item.status === "refused") jobs = jobs.filter((j) => j !== same);
-        const refused = checkFile(
-          { kind, bytes: file.size },
-          { ...limits, spaceLeft: spaceLeft() },
-        );
+        // Maybe one the server has: its size and the room were judged then, so the server answers.
+        const refused =
+          kind && onServer(file, null)
+            ? null
+            : checkFile({ kind, bytes: file.size }, { ...limits, spaceLeft: spaceLeft() });
         const key = nextKey++;
         const job: Job = {
           file,
@@ -479,6 +544,7 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
           cancelled: false,
           running: false,
           counted: false,
+          fingerprint: null,
           abort: new AbortController(),
           previews: undefined,
         };
@@ -531,7 +597,7 @@ export function createUploadEngine(deps: EngineDeps, initial: PhotoLimits) {
     },
 
     /** New figures from the server. With nothing in flight they count every file that ended. */
-    setLimits(next: PhotoLimits) {
+    setLimits(next: EngineLimits) {
       limits = next;
       if (jobs.every((job) => !job.running && job.item.status !== "queued")) {
         for (const job of jobs) job.counted = true;

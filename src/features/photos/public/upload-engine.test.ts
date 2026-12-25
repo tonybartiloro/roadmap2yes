@@ -28,6 +28,7 @@ function world(
   options: {
     answer?: (request: CaricoRequest, calls: CaricoRequest[]) => unknown;
     put?: (url: string, attempt: number) => PutResult | Promise<PutResult>;
+    fingerprint?: (file: File) => string;
   } = {},
 ) {
   const calls: CaricoRequest[] = [];
@@ -56,7 +57,7 @@ function world(
       return Promise.resolve(options.put?.(url, puts.length) ?? { status: 200, text: "" });
     },
     previews: () => Promise.resolve(null),
-    fingerprint: (file) => Promise.resolve(file.name),
+    fingerprint: (file) => Promise.resolve(options.fingerprint?.(file) ?? file.name),
     isOnline: () => online,
     // Time does not pass in a test: a sleep is one turn of the loop.
     sleep: () => new Promise((resolve) => setTimeout(resolve, 0)),
@@ -200,5 +201,131 @@ describe("the server says no", () => {
     expect(w.engine.items()).toEqual([]);
     expect(w.ops()).toContain("cancel");
     expect([...w.pending]).toEqual([]);
+  });
+});
+
+describe("files the server already has (REV-1, AC5, BR4)", () => {
+  const sent = { bytes: 1000, fingerprint: "a.jpg" };
+
+  it("with little room, a lowered limit or videos off, they are asked about and take no new room", async () => {
+    const w = world();
+    w.engine.setLimits({
+      ...limits,
+      spaceLeft: 400,
+      maxPhotoBytes: 500,
+      allowVideos: false,
+      own: [sent, { bytes: 2000, fingerprint: "v.mp4" }],
+    });
+    const video = new File([new Uint8Array(2000)], "v.mp4", { type: "video/mp4" });
+    w.engine.add([photo("a.jpg"), video]);
+
+    expect(w.statuses()).toEqual(["preparing", "preparing"]);
+    expect(w.engine.spaceLeft()).toBe(400);
+    await w.until("done", "done");
+    expect(w.ops().filter((op) => op === "start")).toHaveLength(2);
+  });
+
+  it("another file of the same size is left to the server to refuse", async () => {
+    const w = world({
+      answer: (r) => (r.op === "start" ? { ok: false, reason: "no_space", spaceLeft: 400 } : null),
+    });
+    w.engine.setLimits({ ...limits, spaceLeft: 400, own: [sent] });
+    w.engine.add([photo("other.jpg")]);
+    await w.until("refused");
+  });
+});
+
+describe("the cross and the same file twice (REV-2, REV-10)", () => {
+  it("touched while the server says 'duplicate', nothing is cancelled", async () => {
+    let answer!: (value: unknown) => void;
+    const w = world({
+      answer: (r) => (r.op === "start" ? new Promise((resolve) => (answer = resolve)) : null),
+    });
+    w.engine.add([photo("a.jpg")]);
+    await vi.waitFor(() => expect(w.ops()).toEqual(["start"]));
+    w.engine.remove(w.engine.items()[0]!.key);
+    answer({ ok: true, action: "duplicate", id: "arrived" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(w.ops()).toEqual(["start"]);
+  });
+
+  it("picked again while it goes, under another name or date, stays one row", async () => {
+    const w = world({ fingerprint: () => "same" });
+    w.engine.add([photo("a.jpg")]);
+    w.engine.add([photo("IMG_2.jpg")]);
+    await w.until("done");
+    expect(w.ops().filter((op) => op === "start")).toHaveLength(1);
+    expect([...w.pending]).toEqual([]);
+  });
+});
+
+describe("refusals have an end (REV-4, BR12, AC13)", () => {
+  const NONE_LEFT = "Per ora non si può caricare. Resta sul telefono: riprova più tardi";
+
+  it("after a few, asks for another way or service, then stops with 'Riprova'", async () => {
+    const w = world({
+      put: () => ({ status: 500, text: "" }),
+      answer: (r) => (r.op === "next" ? { ok: false, reason: "retry" } : null),
+    });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("failed");
+    expect(w.engine.items()[0]!.note).toBe(NONE_LEFT);
+    expect(w.calls.filter((c) => c.op === "next").length).toBeLessThanOrEqual(6);
+  });
+
+  it("asks with 'refused' when the plain question keeps failing", async () => {
+    const w = world({
+      answer: (r) => {
+        if (r.op === "finish") return { ok: false, reason: "incomplete" };
+        if (r.op === "next" && !r.refused) return { ok: false, reason: "retry" };
+        return r.op === "next" ? { ok: false, reason: "unavailable" } : null;
+      },
+    });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("failed");
+    expect(w.calls.flatMap((c) => (c.op === "next" ? [c.refused] : [])).at(-1)).toBe(true);
+    expect(w.engine.items()[0]!.note).toBe(NONE_LEFT);
+  });
+
+  it("a server that only ever fails at 'start' ends too", async () => {
+    const w = world({ answer: (r) => (r.op === "start" ? { ok: false, reason: "retry" } : null) });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("failed");
+    expect(w.ops()).toHaveLength(6);
+    expect([...w.pending]).toEqual(["a.jpg"]);
+  });
+});
+
+describe("a refusal without its figure (space lapsed, size found at the end)", () => {
+  it("never says that nothing is left when the server does not say how much", async () => {
+    const w = world({
+      answer: (r) => (r.op === "finish" ? { ok: false, reason: "no_space" } : null),
+    });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("failed");
+    expect(w.engine.items()[0]!.note).toBe("Non c'è più posto per questo file: riprova più tardi");
+    expect(w.changed).toHaveBeenCalled();
+  });
+
+  it("nor that the maximum is zero", async () => {
+    const w = world({
+      answer: (r) => (r.op === "finish" ? { ok: false, reason: "too_big" } : null),
+    });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("refused");
+    expect(w.engine.items()[0]!.note).toBe("È troppo grande per la raccolta");
+  });
+
+  it("a phone past its traffic of the day reads that it cannot send now, with 'Riprova'", async () => {
+    const w = world({
+      put: () => ({ status: 200, text: '{"ok":false,"reason":"unavailable"}' }),
+      answer: (r) =>
+        r.op === "start"
+          ? { ok: true, action: "send", id: "x", plan: plan(1000, "/foto/dati/pezzo/t?da=0") }
+          : null,
+    });
+    w.engine.add([photo("a.jpg")]);
+    await w.until("failed");
+    expect(w.engine.items()[0]!.note).toContain("Per ora non si può caricare");
   });
 });
