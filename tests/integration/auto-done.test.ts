@@ -9,6 +9,7 @@ import {
   type TestPartnerB,
   type TestWedding,
 } from "../support/supabase";
+import { linkFor, makeGroup, NOW, setCouple } from "../acceptance/support/invites";
 import { sql } from "../acceptance/support/sql";
 
 /**
@@ -24,9 +25,11 @@ import { loadDecisionDetail } from "@/features/decisions/data";
 import { loadHomeData } from "@/features/home/data";
 import { loadGuests } from "@/features/guests/data";
 import { buildRsvpModel } from "@/features/guests/rsvp-model";
-import { loadInvites } from "@/features/invites/data";
+import { loadInvites, withCopies } from "@/features/invites/data";
+import { inviteRows, recipientKey } from "@/features/invites/couple/marks";
+import { loadLatestSent } from "@/features/invites/sent-data";
 import { inviteCounts } from "@/features/invites/couple/summary";
-import { loadRsvp } from "@/features/rsvp/data";
+import { loadRsvp, setSplit } from "@/features/rsvp/data";
 import { setTaskStatusAction } from "@/features/timeline/actions";
 import { loadAutoDone } from "@/features/timeline/auto-done-read";
 import { loadPercorsoData } from "@/features/timeline/queries";
@@ -226,6 +229,105 @@ describe("tasks done by themselves (FEAT-2026-036)", () => {
       `update public.guests set deleted_at=now() where wedding_id='${w.weddingId}' and first_name='Dino'`,
     );
     await check(0);
+  });
+
+  it("parity with Inviti: divided group, 'Da rimandare' and an email that did not leave", async () => {
+    setCouple(w.weddingId);
+    const { group, ids: people } = await makeGroup(w, "Gruppo Diviso", [
+      "Elio",
+      "Fulvia",
+      "Ivo",
+      "Lia",
+    ]);
+    const db = w.founderClient;
+
+    const check = async (toSend: number, resend: number) => {
+      const now = new Date();
+      const [list, rsvp, invites, latest] = await Promise.all([
+        loadGuests(db),
+        loadRsvp(db, now),
+        loadInvites(db),
+        loadLatestSent(db),
+      ]);
+      if (!latest.ok) throw new Error(latest.code);
+      const live = list.guests.filter((g) => !g.deletedAt);
+      const { recipients } = buildRsvpModel(live, list.groups, rsvp!, now);
+      const data = withCopies(invites!, latest.copies);
+      const marks = inviteRows({ recipients, snapshot: rsvp!, now, guests: live, data, latest });
+      const counts = inviteCounts(
+        recipients,
+        rsvp!,
+        new Set(data.openLinkIds),
+        (r) => marks.get(recipientKey(r))?.mark.kind === "resend",
+      );
+      expect(counts).toMatchObject({ toSend, resend });
+      expect((await task("invia-partecipazioni")).autoDone).toBe(toSend === 0);
+    };
+
+    // two invitations of one group, each with its own link on `split_id`
+    const { version } = (await loadGuests(db)).groups.find((g) => g.id === group)!;
+    const divided = await setSplit(db, {
+      groupId: group,
+      version,
+      mode: "custom",
+      splits: [
+        ["Elio", "Fulvia"],
+        ["Ivo", "Lia"],
+      ].map((names) => ({
+        id: null,
+        originGuestId: null,
+        guestIds: names.map((name) => people[name]!),
+      })),
+    });
+    if (!divided.ok) throw new Error("setSplit");
+    const send = async (splitId: string) => {
+      const { linkId } = await linkFor(w, { splitId });
+      const prepared = await db.rpc("invite_prepare", { p_link_id: linkId, p_now: NOW });
+      expect(prepared.error).toBeNull();
+      const card = (prepared.data as unknown as { wedding: object }).wedding;
+      const sent = await db.rpc("invite_mark_sent", {
+        p_link_id: linkId,
+        p_channel: "video",
+        p_drawn: { wedding: { ...card, phrase: "Con gioia {vi} invitiamo" }, party: null } as never,
+        p_message: "Ciao {nomi}!\n{link}",
+        p_now: NOW,
+      });
+      expect(sent.error).toBeNull();
+    };
+    const [first, second] = divided.data.splits;
+    await check(2, 0);
+    await send(first!.id);
+    await check(1, 0);
+    await send(second!.id);
+    await check(0, 0);
+
+    // what the invitation said has changed: "Da rimandare" counts as sent (BR4)
+    sql(`update public.guests set first_name = 'Elia' where id = '${people["Elio"]}'`);
+    await check(0, 1);
+
+    // an email that did not leave is not a send; the same one, once gone, is
+    const guest = randomUUID();
+    const link = randomUUID();
+    const copy = randomUUID();
+    sql(
+      `insert into public.guests (id, wedding_id, first_name) values ('${guest}', '${w.weddingId}', 'Gino')`,
+    );
+    sql(
+      `insert into public.rsvp_links (id, wedding_id, guest_id, token_hash) values ('${link}', '${w.weddingId}', '${guest}', '\\x${createHash("sha256").update(randomBytes(32)).digest("hex")}')`,
+    );
+    sql(
+      `insert into public.sent_invites (id, wedding_id, link_id, channel, event, sent_by, mark, style, palette, couple, phrase,
+         message, service, status, reason, claimed_at, subject)
+       values ('${copy}', '${w.weddingId}', '${link}', 'email', 'wedding', '${w.founder.id}', now(), 'fedi', 1, '{Uno,Due}',
+         'Ci sposiamo', 'Ciao', 'gmail', 'failed', 'refused', now(), 'Invito')`,
+    );
+    sql(
+      `insert into public.sent_invite_people (wedding_id, sent_id, position, part, guest_id, first_name, address)
+       values ('${w.weddingId}', '${copy}', 1, 'wedding', '${guest}', 'Gino', 'gino@example.test')`,
+    );
+    await check(1, 1);
+    sql(`update public.sent_invites set status = 'sent', reason = null where id = '${copy}'`);
+    await check(0, 1);
   });
 
   it("AC7: the secret key reads the same ids for a wedding", async () => {

@@ -8,7 +8,7 @@
 A task already solved elsewhere in the app does not stay "da fare". The couple sees why it is closed and can take it back with one tap.
 
 ## Scope
-- **In:** 13 generated tasks recognised from facts in the database (table below); the reason in Percorso; reopening for good; the same state in Percorso, Home, Data e location and the couple's emails; a notice when the app has closed something; the Guida.
+- **In:** 12 generated tasks recognised from facts in the database (table below); the reason in Percorso; reopening for good; the same state in Percorso, Home, Data e location and the couple's emails; a notice when the app has closed something; the Guida.
 - **Out:** tasks written by the couple; tasks the app cannot verify; new tasks or a new catalogue; reopening or closing anything the couple marked by hand; a switch to turn the feature off.
 
 ## Recognised tasks
@@ -25,7 +25,7 @@ Key = `tasks.template_key` (`src/content/milestones/it.ts`). "List" = live guest
 | `raccogli-conferme` | Raccogliere le conferme degli invitati | everybody in the list, at least one, has an answer in `rsvp_responses` |
 | `organizza-tavoli` | Organizzare i tavoli | everybody in the list, at least one, has a table, except who said no or comes only to the party |
 | `apri-lista-nozze` | Aprire la lista nozze | the list is shown to guests (`gift_settings.visible`, on by default) and has at least one live gift |
-| `scegli-catering`, `scegli-musica`, `scegli-fiori-allestimento`, `scegli-fedi` | Scegliere il catering / musica e intrattenimento / fiori e allestimento / le fedi | in the Soldi category of the same key at least one `agreed` item has a supplier, and no item is still `planned` |
+| `scegli-musica`, `scegli-fiori-allestimento`, `scegli-fedi` | Scegliere musica e intrattenimento / fiori e allestimento / le fedi | in the Soldi category of the same key at least one `agreed` item has a supplier, and no item is still `planned` |
 
 **Looked at and left out**, because the fact would be a guess:
 
@@ -79,7 +79,7 @@ One additive migration, no new dependency or service. One more read, in parallel
 | Q2 | Worked out when reading or written? | When reading: no data changes and going back to the previous version restores everything |
 | Q3 | Facts already true on the day of release? | The tasks appear done with the reason, and a notice says how many and which; nothing is written on them |
 | Q4 | Tasks you had already reopened by hand? | They stay open. A quick "Annulla" of the past looks the same, so those stay open too |
-| Q5 | Does one supplier close the task of its category? | Only for catering, music, flowers and rings, and only with nothing still "Previsto" there |
+| Q5 | Does one supplier close the task of its category? | Only for music, flowers and rings (not catering: the cake is in the same Soldi category), and only with nothing still "Previsto" there |
 | Q6 | Does the first save the date close its task? | No, you mark it as today (approved in FEAT-2026-028) |
 | Q7 | Do written guests close "Fare la lista"? | No: one name is not a list. It closes when everybody listed has the invitation |
 | Q8 | A line in Novità for each task closed? | No: Novità tells what the partner did; the notice is enough |

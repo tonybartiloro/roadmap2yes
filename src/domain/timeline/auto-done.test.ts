@@ -13,7 +13,6 @@ const SQL_KEYS = [
   "raccogli-conferme",
   "organizza-tavoli",
   "apri-lista-nozze",
-  "scegli-catering",
   "scegli-musica",
   "scegli-fiori-allestimento",
   "scegli-fedi",

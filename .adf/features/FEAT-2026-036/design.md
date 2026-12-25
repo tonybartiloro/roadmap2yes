@@ -13,7 +13,7 @@ Solo componenti esistenti (`TaskRow`, `TaskDetail`, `Alert`, `NoticeRow`, `Butto
 ## Riga in Fatti
 - Seconda riga: una sola frase, nello stesso `text-muted-foreground text-sm` e sulla stessa verticale del titolo. Va a capo come testo; niente icona e niente categoria accanto, così non resta una parola sola sotto.
 - I compiti chiusi dall'app sono in cima a **Fatti**, poi gli altri nell'ordine di oggi.
-- La casella è spuntata; toccarla riapre. Etichetta letta: "Riapri: Scegliere il catering", come oggi.
+- La casella è spuntata; toccarla riapre. Etichetta letta: "Riapri: Scegliere le fedi", come oggi.
 
 ## Dettaglio
 Dall'alto: la riga della scadenza e il titolo, come oggi. Poi:
@@ -36,7 +36,6 @@ In anteprima di uno scenario il motivo si legge e i pulsanti che scrivono non ci
 | Raccogliere le conferme degli invitati | hanno risposto tutte le persone in lista | Vai a Invitati (già presente) |
 | Organizzare i tavoli | chi viene ha già un tavolo | Vai a Invitati → `/invitati` |
 | Aprire la lista nozze | gli invitati vedono la vostra lista nozze | Vai a Regali → `/regali` |
-| Scegliere il catering | avete un accordo per il catering | Vai a Fornitori → `/budget/fornitori` |
 | Scegliere musica e intrattenimento | avete un accordo per la musica | Vai a Fornitori |
 | Scegliere fiori e allestimento | avete un accordo per i fiori e l'allestimento | Vai a Fornitori |
 | Scegliere le fedi | avete un accordo per le fedi | Vai a Fornitori |

@@ -55,7 +55,7 @@
 | At release, ask before closing ("Sono già fatti: li chiudo?") | Nothing moves without a yes | A second state to build for one day, and tasks still late until answered | The notice plus "Riapri" gives the same control |
 
 ## Impacts
-- **Performance:** one call per page, at most 13 `exists` on one wedding. Target under 50 ms with 300 guests, measured in T1; existing indexes should be enough.
+- **Performance:** one call per page, at most 12 `exists` on one wedding. Target under 50 ms with 300 guests, measured in T1; existing indexes should be enough.
 - **Contracts:** old code ignores the new column; the new code on the old schema works as today, so the order of migration and deploy does not matter.
 - **Later:** when R-22 is live, `programma-giornata` can be added with one `exists` and one text.
 
@@ -89,7 +89,7 @@ Paths under `src/features/` unless complete. T1 and T2 run in parallel; then T3,
 ## Test plan
 | Level | What | Cases | AC | Owner |
 |---|---|---|---|---|
-| pgTAP | `task_facts`, `auto_done_tasks`, backfill, grants | Each of the 13 keys: true, one piece missing, false again. Empty list; spouses, trash, party only, said no; link revoked, expired, split; email failed; deposit unpaid or on another location; item cancelled, planned, without supplier; gifts off or none; budget 0. `keep_open`, done by hand, deleted. Read-only member, other wedding, anon, service role. Backfill: reopened, never touched, marked again | AC1, AC3, AC4, AC5, AC8 | developer A |
+| pgTAP | `task_facts`, `auto_done_tasks`, backfill, grants | Each of the 12 keys: true, one piece missing, false again. Empty list; spouses, trash, party only, said no; link revoked, expired, split; email failed; deposit unpaid or on another location; item cancelled, planned, without supplier; gifts off or none; budget 0. `keep_open`, done by hand, deleted. Read-only member, other wedding, anon, service role. Backfill: reopened, never touched, marked again | AC1, AC3, AC4, AC5, AC8 | developer A |
 | Unit | Texts, view, reducer, notices | Every key of the SQL list has a text and is in the catalogue; reopening; notice for 0, 1, many, read, new one after; no notice before hydration; counts and suggestions | AC2, AC5, AC6 | developer B, C |
 | Integration | Loaders, action, job | Parity with `inviteCounts`; same state in Percorso, Home and date page; reopen, reload, fact off and on; undo; conflict; missing function or column; failing function: page error, email sent; no reminder and no Monday line, back after reopening | AC1, AC3, AC4, AC6, AC7, AC9 | developer A |
 | E2E | One path on phone and one on computer | Choose date and location → notice → "Vedi quali" → reason → "Riapri" → reload and partner: still open; Home row and count; read-only partner; 320, 360, 1024, 1280, 1680 px, one theme, light and dark, axe | AC1–AC3, AC5, AC8, AC9 | qa-engineer |
@@ -97,7 +97,7 @@ Paths under `src/features/` unless complete. T1 and T2 run in parallel; then T3,
 ## Documentation plan
 | Type | Destination | What changes |
 |---|---|---|
-| Functional (it is the Guida) | `docs/functional/percorso.md` | New section "Compiti che si chiudono da soli" with the 13 tasks, why, Riapri; "Invitati" no longer says that nothing completes by itself; "Save the date" unchanged |
+| Functional (it is the Guida) | `docs/functional/percorso.md` | New section "Compiti che si chiudono da soli" with the 12 tasks, why, Riapri; "Invitati" no longer says that nothing completes by itself; "Save the date" unchanged |
 | Functional | `home-e-novita.md`, `promemoria-email.md`, `panoramica.md` if it speaks of marking tasks | The notice row; tasks closed by the app are not reminded |
 | Technical | `docs/technical/{modello-dati,email-e-job}.md` | Column, function, behaviour of the job on error |
 | ADR | next free number at the merge | Needed: first state of a task that is derived and not stored, and one function that reads across areas |
@@ -106,6 +106,7 @@ Paths under `src/features/` unless complete. T1 and T2 run in parallel; then T3,
 - Path: PR → checks → merge = production; the migration starts with it. The preview has no migration: there the app works as today, the trial is local with invented data.
 - Before the merge: the prefix is newer than the last migration in production.
 - Feature flag: none. Rollback: previous version from Vercel; schema stays. To stop only this part: a migration that makes `auto_done_tasks` return nothing.
+- After a rollback, before rolling forward, run `private.record_reopened_tasks()` again: a reopening made by the previous version writes no `keep_open` (it also keeps open the tasks brought back with "Annulla").
 - After the deploy: Percorso and Home open; number of tasks closed by the app read, without names, and reported to the developer; next morning the heartbeat of the job without errors.
 
 ## Decisions
@@ -113,6 +114,7 @@ Paths under `src/features/` unless complete. T1 and T2 run in parallel; then T3,
 |---|---|---|---|
 | 1 | Q1–Q9 of the brief as proposed, under the night's instruction (log.md) | coordinator | 2026-12-25 |
 | 2 | **The migration updates no existing row of `tasks`** (the developer's data are real). The tasks last reopened by hand before the release go into a new table `private.tasks_reopened_before (task_id primary key references tasks on delete cascade)`, filled with inserts only; `auto_done_tasks` leaves them out like `keep_open`. This replaces the "Backfill" of the Solution, and the version/conflict note in Critical points and AC5 falls | coordinator | 2026-12-25 |
+| 3 | `scegli-catering` is not a recognised task (12 in all): the wedding cake is in the same Soldi category, so a cake agreed alone would close it and lose its reminder | coordinator | 2026-12-25 |
 
 ## Change log
 | Date | Change | Why | Approved by |

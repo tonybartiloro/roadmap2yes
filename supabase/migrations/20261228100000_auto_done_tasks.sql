@@ -146,7 +146,6 @@ as $$
   union all
   select k.key
   from (values
-    ('scegli-catering', 'catering'),
     ('scegli-musica', 'musica'),
     ('scegli-fiori-allestimento', 'fiori-allestimento'),
     ('scegli-fedi', 'fedi')) k (key, category)

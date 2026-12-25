@@ -3,7 +3,7 @@
 -- All names are FAKE. Each check looks only at this transaction's two weddings.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(66);
+select plan(67);
 
 select * from tests.make_wedding('ad1') \gset w1_
 select * from tests.make_wedding('ad2') \gset w2_
@@ -69,7 +69,7 @@ select ok(not pg_temp.has('definisci-budget-iniziale'), 'the latest total is wha
 -- ---------------------------------------------------------------- location agreed and deposit paid
 insert into public.budget_categories (id, wedding_id, name, default_key) values
   ('c6000000-0000-4000-8000-000000000001', pg_temp.w(), 'Location', 'location'),
-  ('c6000000-0000-4000-8000-000000000002', pg_temp.w(), 'Ristorazione', 'catering');
+  ('c6000000-0000-4000-8000-000000000002', pg_temp.w(), 'Concertino', 'musica');
 -- the link to a location is accepted only with a user who reads the decisions: owner role, founder's claims
 select tests.login(:'w1_founder'::uuid);
 reset role;
@@ -104,31 +104,35 @@ insert into public.suppliers (id, wedding_id, name) values
   ('36000000-0000-4000-8000-000000000001', pg_temp.w(), 'Fornitore Prova');
 insert into public.budget_items (id, wedding_id, category_id, description, status, agreed_cents) values
   ('16000000-0000-4000-8000-000000000002', pg_temp.w(), 'c6000000-0000-4000-8000-000000000002', 'Menu', 'agreed', 100);
-select ok(not pg_temp.has('scegli-catering'), 'agreed without a supplier');
+select ok(not pg_temp.has('scegli-musica'), 'agreed without a supplier');
 update public.budget_items set supplier_id = '36000000-0000-4000-8000-000000000001'
   where id = '16000000-0000-4000-8000-000000000002';
-select ok(pg_temp.has('scegli-catering'), 'agreed with a supplier (category renamed by the couple, same key: BR6)');
+select ok(pg_temp.has('scegli-musica'), 'agreed with a supplier (category renamed by the couple, same key: BR6)');
 insert into public.budget_items (id, wedding_id, category_id, description, status) values
   ('16000000-0000-4000-8000-000000000003', pg_temp.w(), 'c6000000-0000-4000-8000-000000000002', 'Torta', 'planned');
-select ok(not pg_temp.has('scegli-catering'), 'one item still "Previsto" keeps it open');
+select ok(not pg_temp.has('scegli-musica'), 'one item still "Previsto" keeps it open');
 update public.budget_items set status = 'cancelled' where id = '16000000-0000-4000-8000-000000000003';
-select ok(pg_temp.has('scegli-catering'), 'cancelled items are ignored');
+select ok(pg_temp.has('scegli-musica'), 'cancelled items are ignored');
 update public.budget_items set status = 'planned', deleted_at = now() where id = '16000000-0000-4000-8000-000000000003';
-select ok(pg_temp.has('scegli-catering'), 'deleted items are ignored');
+select ok(pg_temp.has('scegli-musica'), 'deleted items are ignored');
+insert into public.budget_categories (id, wedding_id, name, default_key) values
+  ('c6000000-0000-4000-8000-000000000007', pg_temp.w(), 'Catering', 'catering');
+insert into public.budget_items (wedding_id, category_id, description, status, agreed_cents, supplier_id) values
+  (pg_temp.w(), 'c6000000-0000-4000-8000-000000000007', 'Torta nuziale', 'agreed', 100, '36000000-0000-4000-8000-000000000001');
+select ok(not pg_temp.has('scegli-catering'), 'catering is never proved: a cake agreed alone would close it');
 -- a category can be deleted only when empty: nothing is left to prove the choice
 insert into public.budget_categories (id, wedding_id, name, default_key) values
-  ('c6000000-0000-4000-8000-000000000003', pg_temp.w(), 'Musica', 'musica'),
   ('c6000000-0000-4000-8000-000000000004', pg_temp.w(), 'Fiori', 'fiori-allestimento'),
   ('c6000000-0000-4000-8000-000000000005', pg_temp.w(), 'Fedi', 'fedi'),
   ('c6000000-0000-4000-8000-000000000006', pg_temp.w(), 'Mia', null);
 insert into public.budget_items (wedding_id, category_id, description, status, agreed_cents, supplier_id)
   select pg_temp.w(), c.id, 'Voce ' || c.name, 'agreed', 100, '36000000-0000-4000-8000-000000000001'
   from public.budget_categories c
-  where c.wedding_id = pg_temp.w() and c.name in ('Musica', 'Fiori', 'Fedi', 'Mia');
-select ok(pg_temp.has('scegli-musica') and pg_temp.has('scegli-fiori-allestimento') and pg_temp.has('scegli-fedi'),
-  'music, flowers and rings by their own category key');
+  where c.wedding_id = pg_temp.w() and c.name in ('Fiori', 'Fedi', 'Mia');
+select ok(pg_temp.has('scegli-fiori-allestimento') and pg_temp.has('scegli-fedi'),
+  'flowers and rings by their own category key');
 update public.budget_items set agreed_cents = null, status = 'planned' where wedding_id = pg_temp.w() and description like 'Voce %';
-select ok(not (pg_temp.has('scegli-musica') or pg_temp.has('scegli-fiori-allestimento') or pg_temp.has('scegli-fedi')),
+select ok(not (pg_temp.has('scegli-fiori-allestimento') or pg_temp.has('scegli-fedi')),
   'back to "Previsto": open again');
 
 -- ---------------------------------------------------------------- gifts

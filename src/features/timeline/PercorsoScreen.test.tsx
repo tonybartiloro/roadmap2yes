@@ -790,10 +790,10 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
       status: "done",
       autoDone: true,
       dueDate: at(20),
-      category: "catering",
+      category: "musica",
       version: 3,
     });
-  const catering = closed("scegli-catering", "Scegliere il catering");
+  const music = closed("scegli-musica", "Scegliere musica");
   const byHand = task("hand", {
     title: "Fatto a mano",
     status: "done",
@@ -807,25 +807,25 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
   beforeEach(() => window.localStorage.setItem(`r2y-auto-seen:${ME}`, "[]"));
 
   it("comes first in Fatti and says why, in place of deadline and category", async () => {
-    renderScreen({ tasks: [byHand, catering] });
+    renderScreen({ tasks: [byHand, music] });
     await openFatti();
     const [first, second] = rowsIn("fatti") as [HTMLElement, HTMLElement];
     expect(within(first).getByTestId("task-auto-reason").textContent).toBe(
-      "Fatto: avete un accordo per il catering",
+      "Fatto: avete un accordo per la musica",
     );
     expect(within(first).queryByTestId("task-due")).toBeNull();
-    expect(within(first).queryByText("Catering")).toBeNull();
+    expect(within(first).queryByText("Musica")).toBeNull();
     expect(within(second).queryByTestId("task-auto-reason")).toBeNull();
     expect(within(second).getByTestId("task-due")).toBeTruthy();
   });
 
   it("the detail gives the reason and the page, with no 'Fatto il'", async () => {
-    renderScreen({ tasks: [catering] });
+    renderScreen({ tasks: [music] });
     await openFatti();
     await userEvent.click(screen.getByTestId("task-title"));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByTestId("task-auto-done").textContent).toBe(
-      "Fatto: avete un accordo per il catering.Lo ha segnato l'app. Se lo riaprite, non si chiuderà più da solo.",
+      "Fatto: avete un accordo per la musica.Lo ha segnato l'app. Se lo riaprite, non si chiuderà più da solo.",
     );
     expect(within(sheet).getByRole("link", { name: "Vai a Fornitori" }).getAttribute("href")).toBe(
       "/budget/fornitori",
@@ -843,12 +843,12 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
   });
 
   it("reopens with one tap, as a reopening and not as an undo", async () => {
-    renderScreen({ tasks: [catering] });
+    renderScreen({ tasks: [music] });
     await openFatti();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Riapri: Scegliere il catering" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Riapri: Scegliere musica" }));
     await waitFor(() =>
       expect(actions.setTaskStatusAction).toHaveBeenCalledWith({
-        id: "t-scegli-catering",
+        id: "t-scegli-musica",
         expectedVersion: 3,
         done: false,
       }),
@@ -866,9 +866,9 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
         changedByName: "Jolanda",
         changedAt: null,
         theirs: {
-          title: "Scegliere il catering",
+          title: "Scegliere musica",
           dueDate: at(20),
-          category: "catering",
+          category: "musica",
           notes: "Sentire due preventivi",
           assignee: "both",
           remindersEnabled: true,
@@ -876,7 +876,7 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
         },
       },
     });
-    renderScreen({ tasks: [catering] });
+    renderScreen({ tasks: [music] });
     await openFatti();
     await userEvent.click(screen.getByRole("checkbox", { name: /Riapri/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Vedi cosa è cambiato/ }));
@@ -886,13 +886,17 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
   });
 
   it("says how many are new until 'Ho capito', then only for new ones", async () => {
-    const view = renderScreen({ tasks: [catering] });
+    const view = renderScreen({ tasks: [music] });
     expect(screen.getByTestId("auto-done-notice").textContent).toContain(
       "1 compito risulta già fatto. Lo dicono le altre pagine dell'app. Se non è così, riapritelo: non si chiuderà più da solo.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Ho capito" }));
     expect(screen.queryByTestId("auto-done-notice")).toBeNull();
-    const more = [catering, closed("scegli-fedi", "Fedi"), closed("scegli-musica", "Musica")];
+    const more = [
+      music,
+      closed("scegli-fedi", "Fedi"),
+      closed("scegli-fiori-allestimento", "Fiori"),
+    ];
     view.rerender(
       <PercorsoScreen
         data={makeData({ tasks: more })}
@@ -908,7 +912,7 @@ describe("tasks the app has closed (FEAT-2026-036)", () => {
   });
 
   it("'Vedi quali' opens Fatti, goes there and counts as read", async () => {
-    renderScreen({ tasks: [catering] });
+    renderScreen({ tasks: [music] });
     await userEvent.click(screen.getByRole("button", { name: "Vedi quali" }));
     const toggle = screen.getByTestId("group-toggle-fatti");
     expect(toggle.getAttribute("aria-expanded")).toBe("true");

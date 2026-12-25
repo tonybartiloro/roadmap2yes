@@ -42,7 +42,6 @@ export const AUTO_DONE: Readonly<Record<string, AutoDone>> = {
     reason: "gli invitati vedono la vostra lista nozze",
     link: { href: "/regali", label: "Vai a Regali" },
   },
-  "scegli-catering": supplier("avete un accordo per il catering"),
   "scegli-musica": supplier("avete un accordo per la musica"),
   "scegli-fiori-allestimento": supplier("avete un accordo per i fiori e l'allestimento"),
   "scegli-fedi": supplier("avete un accordo per le fedi"),
