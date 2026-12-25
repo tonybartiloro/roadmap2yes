@@ -110,6 +110,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "invite_settings_save",
       "invite_text_save",
       "invite_unmark_sent",
+      "programme_set_visible",
       "restore_supplier",
       "rsvp_open_invite",
       "rsvp_set_name_order",
