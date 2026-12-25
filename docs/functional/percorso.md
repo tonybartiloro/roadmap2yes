@@ -72,12 +72,13 @@ La tappa **Mandare il save the date** è facoltativa: il save the date non è ob
 
 ## Suggerimenti da rivedere
 
-Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle che non servono più. Compaiono in "Suggerimenti da rivedere": potete accettare, scartare o ignorare. Non cancella mai nulla da sola.
+Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle che non servono più. Compaiono in "Suggerimenti da rivedere": potete accettare, scartare o ignorare. Non cancella mai nulla da sola. Se sono più di due ne vedete due: **Mostra gli altri** apre il resto, **Mostra meno** lo richiude.
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | "Suggerimenti da rivedere": due in vista, gli altri con **Mostra gli altri** |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-003 | Link "Vai a Invitati" nelle tappe sugli invitati; nessun completamento automatico |
 | 2026-12-24 | FEAT-2026-028 | Sezione Save the date: "Prepara il save the date" e "Non lo mandiamo" nel dettaglio della tappa |

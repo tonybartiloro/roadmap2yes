@@ -21,7 +21,7 @@ function Who({
 }: {
   assignee: Assignee;
   partners: readonly PartnerView[];
-  /** On the chosen row, whose background is the circle's own. */
+  /** On the chosen row, whose background is the circle's own, or too close to it. */
   onSelected: boolean;
 }) {
   const name = assigneeName(partners, assignee);
@@ -34,7 +34,7 @@ function Who({
         aria-hidden
         className={cn(
           "text-foreground grid size-8 place-items-center rounded-full text-xs font-semibold",
-          assignee === "both" ? "bg-wine-soft" : onSelected ? "bg-card" : "bg-muted",
+          onSelected ? "bg-card" : assignee === "both" ? "bg-wine-soft" : "bg-muted",
         )}
       >
         {named ? initials : <Users className="size-4" />}

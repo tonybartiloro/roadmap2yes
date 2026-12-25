@@ -29,7 +29,7 @@ Una data prima del 3 settembre 2027 mostra un avviso, ma non vi blocca.
 
 ## Location
 
-La location è una scelta a sé. Ogni opzione ha un nome, un comune, un link, delle note, pro e contro (con icone + e −) e i **costi**: il prezzo a persona e gli altri costi, con il totale stimato. Il confronto completo tra data e location arriverà nelle prossime versioni: per ora una data può essere **collegata** a una location candidata, e in quel caso la location compare ovunque compaia la data.
+La location è una scelta a sé. Ogni opzione ha un nome, un comune, un link, delle note, pro e contro (con icone + e −) e i **costi**: il prezzo a persona e gli altri costi, con il totale stimato. Per confrontare le location tra loro ci sono **Costi a confronto** e **Confronta 2**, più sotto. Una data può essere **collegata** a una location candidata, e in quel caso la location compare ovunque compaia la data.
 
 Se cancellate una location collegata, il collegamento si toglie da solo e lo storico lo registra. Una location scartata resta visibile come "(scartata)".
 
@@ -154,6 +154,7 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | Tolta la frase superata sul confronto |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-29 | FEAT-2026-006 | Location: Costi (prezzo a persona, altri costi), numero per le stime, totale stimato, Costi a confronto, Confronta 2 con i costi; "Costo indicativo" sostituito |
 | 2026-11-29 | FEAT-2026-007 | Location: "A quantità" come terzo tipo di costo (prezzo unitario × quantità, da 0 a 9999); "Costi fissi" sostituisce "Una volta sola" in Costi a confronto; messaggio di 0 persone; avviso di pagina non aggiornata |

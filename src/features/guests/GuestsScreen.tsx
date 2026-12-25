@@ -510,7 +510,11 @@ export function GuestsScreen({
   function changeTab(next: string) {
     if (next === "people" || next === "tables" || (next === "invites" && invites)) {
       if (next !== "people" && selecting) stopSelecting();
-      if (next === "people" && vista === "sala") setVista("lista", "replace");
+      // the address names the view it opened (`sala`, `inviti`): it goes when another tab takes its place
+      const asked = new URLSearchParams(window.location.search).get("vista");
+      if (asked && asked !== (next === "invites" ? "inviti" : next === "tables" ? "sala" : null)) {
+        setVista("lista", "replace");
+      }
       setTab(next);
     }
   }

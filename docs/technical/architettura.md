@@ -193,6 +193,7 @@ Decisione: [ADR-0005](../adr/0005-righe-di-sistema-posti-e-versione-per-colonna.
 - **Lettura a tre livelli dello schema.** `loadGuests` prova le colonne di M2 (`m2`), poi quelle di M1 (`m1`), poi quelle di R-03 (`r03`), e restituisce `schemaLevel`. Solo l'errore `42703` (colonna mancante) fa passare al livello successivo; un altro errore di sonda è un errore di caricamento. Il client scrive una colonna nuova solo se il livello la prevede e solo se il valore cambia.
   - Sotto `m2` la Sala mostra "Sala non ancora pronta".
   - Il codice vecchio sullo schema nuovo non conosce gli sposi: le regole stanno nel database, e il contratto `old-client` le prova via HTTP (To be confirmed: ancora in lavorazione con i test di QA, vedi la sezione di test).
+- **"Posiziona tutti".** `spreadAll` (`src/domain/guests/room.ts`) calcola spazio e gruppo da **tutti** i tavoli vivi, non solo da quelli da mettere: due partner che toccano insieme ottengono gli stessi posti. "Posiziona" di un tavolo solo usa ancora il primo spazio libero.
 - **Stati di sola lettura.** `canWrite` arriva dal server. Senza permesso di scrittura la sala non ha trascinamento, tastiera, "Sposta", "Posiziona", "Cambia posto" né interruttori.
 - **Vista nell'URL.** `?vista=sala` apre Invitati sulla scheda Tavoli con la Sala. Con `history.pushState`, ricaricando e con Indietro si resta sulla vista. Un valore non valido mostra l'Elenco.
 - **Stampa.** `window.print()` con CSS `@media print` (A4 orizzontale, bianco e nero). Barra, pulsanti e vista sono `print:hidden`.
@@ -272,6 +273,7 @@ La **Guida** sta in cima alla pagina Opzioni (non più nella barra) e mostra le 
 - **Animazione.** Una sola viva: `VideoBusy` ferma l'anteprima mentre il foglio della prova o l'invio delle email è aperto.
 - **Pagina di prova.** `src/app/(public)/rsvp/prova/[ticket]/page.tsx` disegna la vista dell'invitato (`GuestPageView`, `src/features/rsvp/public/`), la stessa della pagina vera. I dati vengono dal biglietto (`test/page-data.ts`); la risposta finta (`test/answer-action.ts`) non importa Supabase né `public-rpc`.
 - **Email di prova.** `POST /api/inviti/prova` e il contatore condiviso: vedi [Email e job](email-e-job.md). Il biglietto e il link: vedi [Sicurezza](sicurezza.md).
+- **Prova del save the date (FEAT-2026-033).** `save-the-date/SaveTheDateTestSheet.tsx` usa gli stessi pezzi (`couple/test-sheet-parts.tsx`), ma non chiama il server: contenuto, testo e video arrivano da `SaveTheDateSheet`, che tiene un solo `useVideo`. Condivide con `NO_MARK`, quindi non scrive in `sent_save_the_dates`.
 
 ## Colonna di destra, conto unico e Soldi (FEAT-2026-031, ADR-0016)
 
@@ -312,6 +314,7 @@ Regali (`src/features/gifts/`): nessuna colonna di dettaglio, perché nessuna ri
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | Prova del save the date e pezzi in comune dei due fogli di prova; `spreadAll` per "Posiziona tutti" |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Guida d'uso in app: route, lettura dei file, tracciamento Vercel, renderer e regole dei link |
 | 2026-11-25 | FEAT-2026-003 | Modulo invitati: dominio, letture, scritture, importazione ed esportazione; Guida in Opzioni; link Aiuto |

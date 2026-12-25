@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { InviteContent, InviteEvent, PaletteNumber, StyleId } from "@/domain/invites";
@@ -31,8 +32,9 @@ import { EventSwitch, StylePicker } from "../couple/StylePicker";
 import { useVideo, VideoBlock } from "../couple/VideoBlock";
 import { createVideoRunner } from "../files/runner";
 import { canShareVideo, copyInTap, downloadVideo, SHARE_STILL_OPEN, shareText, shareVideo } from "../files/share";
-import { changeLines, COPY, EVENT_NAME, missingWords, textProblemWords } from "./copy";
+import { changeLines, COPY, EVENT_NAME, missingWords, TEST_WORDS, textProblemWords } from "./copy";
 import type { SaveTheDateData, SaveTheDateLook } from "./data";
+import { SaveTheDateTestSheet } from "./SaveTheDateTestSheet";
 import { Audience, SentList } from "./SentList";
 import { StepProposal } from "./StepProposal";
 import { draftName, parseEdit, type SaveTheDateSend, type TextEdit } from "./use-save-the-date";
@@ -243,6 +245,8 @@ function Body({
   const { video, again, cancel } = useVideo(wanted, createRunner, VIDEO_FILE_NAME);
   const file = wanted && video.phase === "ready" ? video.file : null;
   const making = wanted !== null && video.phase === "preparing";
+  /** "Manda una prova" is open: it uses this same video. */
+  const [testing, setTesting] = useState(false);
   const videoArea = useRef<HTMLDivElement>(null);
   const markedLine = useRef<HTMLParagraphElement>(null);
 
@@ -417,11 +421,38 @@ function Body({
           )}
           {event === "wedding" && versions.includes("party") ? <p className="text-sm">{COPY.notTheParty}</p> : null}
           {content ? (
-            making ? (
+            making || testing ? (
               <StillPreview content={content} heading={heading} label="Anteprima del save the date" />
             ) : (
               <InvitePreview content={content} heading={heading} label="Anteprima del save the date" />
             )
+          ) : null}
+          {canWrite ? (
+            <div className="flex flex-col gap-2 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={!sendable}
+                onClick={() => {
+                  clean();
+                  setAsked(true);
+                  setTesting(true);
+                }}
+              >
+                <FlaskConical aria-hidden /> {TEST_WORDS.open}
+              </Button>
+              <p className="text-muted-foreground text-sm">{TEST_WORDS.hint}</p>
+            </div>
+          ) : null}
+          {testing && sendable && stable ? (
+            <SaveTheDateTestSheet
+              content={stable}
+              text={message.text}
+              video={{ state: video, file, again, cancel }}
+              onVideo={() => setAsked(true)}
+              onOpenChange={setTesting}
+            />
           ) : null}
           {canWrite ? (
             <StylePicker

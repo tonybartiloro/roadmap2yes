@@ -522,6 +522,95 @@ describe("what is not true any more (AC10)", () => {
   });
 });
 
+describe("Manda una prova (FEAT-2026-033)", () => {
+  const sheet = () => screen.getByTestId("std-test");
+  const tile = (name: RegExp) =>
+    act(async () => {
+      fireEvent.click(within(sheet()).getByRole("radio", { name }));
+    });
+  const tap = (name: string) =>
+    act(async () => {
+      fireEvent.click(within(sheet()).getByRole("button", { name }));
+    });
+
+  it("shares the card and the message on screen, and records nothing (AC2, AC3)", async () => {
+    await open();
+    fireEvent.change(messageField(), { target: { value: "Segnatevi {data}" } });
+    await press("Manda una prova");
+    expect(within(sheet()).getByRole("button", { name: "Condividi la prova" })).toHaveProperty("disabled", true);
+    await ready();
+    await tap("Condividi la prova");
+    const [given] = shared.mock.calls[0] as [{ files: File[]; text: string }];
+    expect(given.text).toBe("Segnatevi 12 giugno 2027");
+    expect(given.files[0]!.name).toBe("save-the-date.mp4");
+    expect(within(sheet()).getByRole("status").textContent).toContain("Non l'ho segnata tra i save the date mandati.");
+    expect(actions.mark).not.toHaveBeenCalled();
+    await tap("Chiudi");
+    expect(screen.queryByTestId("std-sent-row")).toBeNull();
+    // the text being written is still there
+    expect(messageField().value).toBe("Segnatevi {data}");
+  });
+
+  it("the video of the test is the one sent afterwards: made once (AC4)", async () => {
+    await open();
+    await press("Manda una prova");
+    await ready();
+    await tap("Chiudi");
+    expect(screen.queryByTestId("std-test")).toBeNull();
+    expect(video.open).toHaveBeenCalledTimes(1);
+    await press("Manda in chat");
+    expect(actions.mark).toHaveBeenCalledTimes(1);
+    expect(video.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("where the video cannot be made, WhatsApp and Copia are left (AC4)", async () => {
+    document.execCommand = vi.fn(() => true);
+    await open();
+    await press("Manda una prova");
+    await act(async () => {
+      video.state = { phase: "failed", reason: "unsupported" };
+      for (const l of [...video.listeners]) l();
+    });
+    expect(within(sheet()).getByText(/non riesce a creare il video/)).toBeTruthy();
+    await tile(/WhatsApp/);
+    const link = within(sheet()).getByRole("link", { name: "Apri WhatsApp" });
+    expect(new URL(link.getAttribute("href")!).searchParams.get("text")).toBe(DEFAULT_MESSAGE);
+    fireEvent.click(link);
+    expect(within(sheet()).getByRole("status").textContent).toContain("Ho aperto WhatsApp");
+    await tile(/Copia/);
+    expect(within(sheet()).getByRole("status").textContent).toBe("");
+    await tap("Copia messaggio");
+    expect(within(sheet()).getByRole("status").textContent).toContain("Copiato.");
+    expect(actions.mark).not.toHaveBeenCalled();
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it("a share that did not open says so; a cancelled one says nothing", async () => {
+    await open();
+    await press("Manda una prova");
+    await ready();
+    shared.mockRejectedValueOnce(new DOMException("x", "AbortError"));
+    await tap("Condividi la prova");
+    expect(within(sheet()).queryByRole("alert")).toBeNull();
+    shared.mockRejectedValueOnce(new Error("x"));
+    await tap("Condividi la prova");
+    expect(within(sheet()).getByRole("alert").textContent).toContain("La prova non è partita");
+    expect(actions.mark).not.toHaveBeenCalled();
+  });
+
+  it("not without a date, not with a text to fix, not for who can only read (AC1)", async () => {
+    await open({ data: data({ date: null }) });
+    expect(screen.getByRole("button", { name: "Manda una prova" })).toHaveProperty("disabled", true);
+    cleanup();
+    await open();
+    fireEvent.change(messageField(), { target: { value: "Ciao {nomi}" } });
+    expect(screen.getByRole("button", { name: "Manda una prova" })).toHaveProperty("disabled", true);
+    cleanup();
+    await open({ canWrite: false });
+    expect(screen.queryByRole("button", { name: "Manda una prova" })).toBeNull();
+  });
+});
+
 describe("the step (AC11)", () => {
   it("is proposed only with a send, marked with a tap, and can be taken back", async () => {
     await open({ data: data({ cards: [card()] }) });

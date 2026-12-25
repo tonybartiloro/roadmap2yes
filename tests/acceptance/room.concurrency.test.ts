@@ -85,6 +85,7 @@ describe("the room under parallel position writes (QA-2, BR4, BR9)", () => {
         .is("deleted_at", null);
       expect(s.data!.filter((t) => t.pos_x === null)).toEqual([]);
       await invariants(w, `place all, round ${i}`);
+      expect(await touching(w), `place all, round ${i}`).toEqual([]);
       await remove(...ids);
     }
   }, 240_000);

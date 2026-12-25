@@ -4,8 +4,10 @@ import type { PrepareTestResult, TestEmailReply } from "./contract";
 
 export type ChannelId = "email" | "video" | "copy" | "whatsapp" | "telegram";
 
+export type Channel<Id extends ChannelId = ChannelId> = Readonly<{ id: Id; name: string; detail: string }>;
+
 /** In the order of the tiles. */
-export const CHANNELS: readonly Readonly<{ id: ChannelId; name: string; detail: string }>[] = [
+export const CHANNELS: readonly Channel[] = [
   { id: "email", name: "Email", detail: "A un indirizzo scritto da voi" },
   { id: "video", name: "Video in chat", detail: "Video, testo e link" },
   { id: "copy", name: "Copia", detail: "Testo e link" },

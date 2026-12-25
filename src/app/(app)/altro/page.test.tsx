@@ -82,6 +82,21 @@ describe("Altro", () => {
     expect(new Set(card(doc, "/scelte"))).toEqual(new Set(["Data e location"]));
   });
 
+  it("has the Guida once per width: first on a phone, after the groups on a computer (FEAT-2026-033)", async () => {
+    const doc = await render();
+    const guides = [...doc.querySelectorAll('a[href="/guida"]')];
+    const boxes = guides.map((a) => a.closest(".bg-card")!.classList);
+    expect(boxes.map((c) => [c.contains("lg:hidden"), c.contains("hidden") && c.contains("lg:block")])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    const first = doc.querySelector('a[href="/altro/profili"]')!;
+    const info = doc.querySelector('a[href="/altro/info"]')!;
+    const before = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(guides[0]!, first) && before(first, guides[1]!) && before(guides[1]!, info)).toBe(true);
+  });
+
   it("lists every option in the same order, under Voi, Matrimonio and Email", async () => {
     const doc = await render();
     expect([...doc.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([

@@ -277,10 +277,15 @@ test("Impostazioni: a new rite proposes suggestions and changes nothing by itsel
     )
     .toBe((before.count ?? 0) + 1);
   // ignoring never comes back
+  // two at a time: all of them are counted
+  const more = card.getByRole("button", { name: /^Mostra (gli altri|l'altro)/ });
+  if ((await more.count()) > 0) await more.click();
   const remaining = await card.getByRole("button", { name: "Ignora" }).count();
   if (remaining > 0) {
     await card.getByRole("button", { name: "Ignora" }).first().click();
     await page.reload();
+    await expect(card).toBeVisible();
+    if ((await more.count()) > 0) await more.click();
     const again = await page.getByRole("button", { name: "Ignora" }).count();
     expect(again).toBeLessThan(remaining);
   }

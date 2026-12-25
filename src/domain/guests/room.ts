@@ -86,8 +86,8 @@ export function firstFree(fp: Footprint, others: readonly Rect[]): Position | nu
 }
 
 /**
- * "Posiziona tutti": each table, in the given order, takes the first free spot left by the others
- * and by the ones placed before it. Tables that do not fit come back in `unplaced`.
+ * Each table, in the given order, takes the first free spot left by the others and by the ones placed before it.
+ * Tables that do not fit come back in `unplaced`.
  */
 export function placeAll(
   tables: readonly { id: string; fp: Footprint }[],
@@ -106,6 +106,64 @@ export function placeAll(
     taken.push({ ...spot, ...t.fp });
   }
   return { placed, unplaced };
+}
+
+/** Free cells between two tables, at most: more would only push the last ones out. */
+const MAX_GAP = 4;
+
+/** The box with `gap` cells around it. */
+const grown = (r: Rect, gap: number): Rect => ({ x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap });
+
+type Placed = { id: string; position: Position };
+
+/** The whole room from nothing, `gap` cells apart and in the middle; `null` when they do not all fit. */
+function centred(tables: readonly { id: string; fp: Footprint }[], gap: number): Placed[] | null {
+  const taken: Rect[] = [];
+  for (const { fp } of tables) {
+    const spot = firstFree(fp, taken.map((r) => grown(r, gap)));
+    if (!spot) return null;
+    taken.push({ ...spot, ...fp });
+  }
+  const dx = Math.floor((ROOM.cols - Math.max(0, ...taken.map((r) => r.x + r.w))) / 2);
+  const dy = Math.floor((ROOM.rows - Math.max(0, ...taken.map((r) => r.y + r.h))) / 2);
+  return taken.map((r, i) => ({ id: tables[i]!.id, position: { x: r.x + dx, y: r.y + dy } }));
+}
+
+/**
+ * "Posiziona tutti": the tables with no `rect` get a place, with room to walk between them. `tables` = every live
+ * table, in the order they are placed. The space is the widest with which the whole room would fit, so the group stands
+ * in the middle of an empty room, and around the tables already there otherwise. A table that finds no such spot takes
+ * a closer one, and the room holds as many as with `placeAll`.
+ *
+ * Two partners may ask for it together, and one reads what the other has half written: the space and the group come
+ * from ALL the tables, not from the ones still to place, so both work out the same places.
+ */
+export function spreadAll(
+  tables: readonly { id: string; fp: Footprint; rect: Rect | null }[],
+): { placed: Placed[]; unplaced: string[] } {
+  const pending = tables.filter((t) => t.rect === null);
+  const there = tables.flatMap((t) => (t.rect ? [t.rect] : []));
+  let gap = MAX_GAP;
+  let whole = centred(tables, gap);
+  while (!whole && gap > 0) whole = centred(tables, --gap);
+  const spots = new Map(whole?.map((p) => [p.id, p.position]));
+  const inGroup = tables.every(({ id, rect }) => {
+    const spot = spots.get(id);
+    return rect === null ? spot !== undefined : rect.x === spot?.x && rect.y === spot?.y;
+  });
+  if (inGroup) {
+    return { placed: pending.map(({ id }) => ({ id, position: spots.get(id)! })), unplaced: [] };
+  }
+  const taken = [...there];
+  const placed: Placed[] = [];
+  for (const { id, fp } of pending) {
+    let spot: Position | null = null;
+    for (let g = gap; g >= 0 && !spot; g -= 1) spot = firstFree(fp, taken.map((r) => grown(r, g)));
+    if (!spot) return placeAll(pending, there); // the space left holes that cost somebody a place
+    placed.push({ id, position: spot });
+    taken.push({ ...spot, ...fp });
+  }
+  return { placed, unplaced: [] };
 }
 
 /** Pairs of tables whose drawn boxes touch (AC11), in input order; each pair once. */

@@ -433,6 +433,15 @@ describe("reopened date, suggestions (AC16, AC20)", () => {
         kind: "add",
       }),
     );
+    // two in sight; the others only when asked for, and back (FEAT-2026-033)
+    expect(screen.queryByTestId("suggestion-accept-scegli-il-rito")).toBeNull();
+    const rows = () => within(screen.getByTestId("suggestions-card")).getAllByRole("listitem").length;
+    expect(rows()).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: /^Mostra gli altri \d+$/ }));
+    expect(rows()).toBeGreaterThan(2);
+    await userEvent.click(screen.getByRole("button", { name: "Mostra meno" }));
+    expect(rows()).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: /^Mostra gli altri \d+$/ }));
     // Removal of the task that no longer applies: deletion with undo, via the versioned write.
     await userEvent.click(screen.getByTestId("suggestion-accept-scegli-il-rito"));
     await waitFor(() =>

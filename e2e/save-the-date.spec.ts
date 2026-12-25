@@ -294,6 +294,62 @@ test("from the step to the chat: the card, the video, one message, the row, Com'
   expect(problems).toEqual([]);
 });
 
+test("Manda una prova: the same card and message to oneself, and nothing is recorded (FEAT-2026-033 AC1-AC5)", async ({
+  page,
+}, info) => {
+  await phone(page);
+  const f = await seed({ step: true });
+  const problems = watchProblems(page);
+  await enter(page, f);
+  const sheet = await openFromInvites(page);
+  await messageBox(sheet).fill("Prova: {data}. {sposi}");
+  const text = (await message(sheet).textContent())!;
+  const open = button(sheet, "Manda una prova");
+  await open.click();
+  const trial = page.getByTestId("std-test");
+  await expect(trial.getByRole("heading", { name: "Manda una prova" })).toBeFocused();
+  await expect(trial.getByTestId("std-test-arrives")).toContainText(text);
+  await videoReady(trial, "Condividi la prova");
+  await button(trial, "Condividi la prova").click();
+  const tried = await lastShared(page, 1);
+  expectCardVideo(tried);
+  expect(tried.text).toBe(text);
+  await expect(trial.getByRole("status")).toContainText("Non l'ho segnata tra i save the date mandati.");
+  await info.attach("prova", { body: await page.screenshot(), contentType: "image/png" });
+
+  // the other two channels
+  await trial.getByRole("radio", { name: /WhatsApp/ }).click();
+  const link = await trial.getByRole("link", { name: "Apri WhatsApp" }).getAttribute("href");
+  expect(new URL(link!).searchParams.get("text")).toBe(text);
+  await trial.getByRole("radio", { name: /Copia/ }).click();
+  await button(trial, "Copia messaggio").click();
+  expect(await clipboard(page)).toBe(text);
+
+  const own = page.viewportSize()!;
+  for (const width of [320, own.width]) {
+    await page.setViewportSize({ width, height: own.height });
+    await fits(page, trial, '[data-testid="std-test"]');
+    const found = await axeFindings(page, { include: '[data-testid="std-test"]' });
+    expect(found, describeFindings(found)).toEqual([]);
+  }
+  await page.keyboard.press("Escape");
+  await expect(trial).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  // nothing left a trace: no row, the step to do, the text still being written
+  expect(await sends(f)).toEqual([]);
+  await expect(rows(sheet)).toHaveCount(0);
+  expect(await stepStatus(f)).toBe("todo");
+  await expect(messageBox(sheet)).toHaveValue("Prova: {data}. {sposi}");
+
+  // the video of the trial is the one that leaves, ready at once
+  await expect(button(sheet, "Manda in chat")).toBeEnabled();
+  await button(sheet, "Manda in chat").click();
+  expect((await lastShared(page, 2)).files[0]!.size).toBe(tried.files[0]!.size);
+  await expect(rows(sheet)).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
 test("where files cannot be shared: Scarica il video, then only L'ho mandato records it (AC6, AC9)", async ({
   page,
 }) => {

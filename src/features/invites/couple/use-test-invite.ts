@@ -30,7 +30,7 @@ import type { SentTest } from "./use-invites-draft";
  */
 
 /** A share of a test leaves no mark: there is nothing to confirm and nothing to take back. */
-const NO_MARK: SendMark = { done: async () => {}, cancel: async () => {} };
+export const NO_MARK: SendMark = { done: async () => {}, cancel: async () => {} };
 
 type Read = Readonly<{ key: string; test: PreparedTest | null; failure: PrepareFailure | null }>;
 type Said = Readonly<{ key: string; note: Note; emailed: boolean }>;
