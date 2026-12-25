@@ -139,8 +139,16 @@ export type SupplierItemInput =
       readonly itemId: string;
       readonly itemVersion: number;
       readonly agreedCents: Cents;
+      /** The supplier this save takes the item from: without it, another one's item is `item_changed`. */
+      readonly fromSupplierId?: string;
     }
-  | { readonly mode: "link"; readonly itemId: string; readonly itemVersion: number };
+  | {
+      readonly mode: "link";
+      readonly itemId: string;
+      readonly itemVersion: number;
+      /** As for `agree`. */
+      readonly fromSupplierId?: string;
+    };
 
 export interface DepositInput {
   readonly amountCents: Cents;
