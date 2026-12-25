@@ -109,7 +109,16 @@ export type OldSchemaOptions = {
    * Refusals count in `refused`.
    */
   readOnlyBudget?: boolean;
+  /**
+   * FEAT-2026-034 mode `suppliers` (BR8): the migration did not run. `suppliers` answers PGRST205, its three RPCs
+   * PGRST202, and `budget_items.supplier_id` does not exist (42703 when a select or filter names it, PGRST204 when
+   * a write sends it, stripped from `select=*`). Refusals count in `refused`.
+   */
+  suppliers?: boolean;
 };
+
+const SUPPLIER_RPCS = ["save_supplier", "delete_supplier", "restore_supplier"];
+const SUPPLIER_COLUMN = "supplier_id";
 
 const ROOM_MODES = {
   sala: {
@@ -274,6 +283,40 @@ export async function startOldSchemaProxy(
               refused += 1;
               response.writeHead(200, { "content-type": "application/json" });
               response.end("false");
+              return;
+            }
+          }
+
+          if (options.suppliers) {
+            const rpc = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];
+            const read = method === "GET" || method === "HEAD";
+            const text = read ? decodeURIComponent(parsed.search) : (body?.toString("utf8") ?? "");
+            let refusal: { status: number; body: unknown } | null = null;
+            if (path === "/rest/v1/suppliers") {
+              refusal = pgrst(
+                404,
+                "PGRST205",
+                "Could not find the table 'public.suppliers' in the schema cache",
+              );
+            } else if (rpc && SUPPLIER_RPCS.includes(rpc)) {
+              refusal = pgrst(
+                404,
+                "PGRST202",
+                `Could not find the function public.${rpc} in the schema cache`,
+              );
+            } else if (table === "budget_items" && firstNamed([SUPPLIER_COLUMN], text)) {
+              refusal = read
+                ? pgrst(400, "42703", `column ${table}.${SUPPLIER_COLUMN} does not exist`)
+                : pgrst(
+                    400,
+                    "PGRST204",
+                    `Could not find the '${SUPPLIER_COLUMN}' column of '${table}' in the schema cache`,
+                  );
+            }
+            if (refusal) {
+              refused += 1;
+              response.writeHead(refusal.status, { "content-type": "application/json" });
+              response.end(JSON.stringify(refusal.body));
               return;
             }
           }
@@ -456,6 +499,18 @@ export async function startOldSchemaProxy(
             try {
               const json = JSON.parse(payload.toString("utf8")) as unknown;
               const removed = stripColumns(json, [COST_COLUMN]);
+              if (removed > 0) {
+                stripped += removed;
+                payload = Buffer.from(JSON.stringify(json));
+              }
+            } catch {
+              /* not JSON: forward as is */
+            }
+          }
+          if (options.suppliers && table === "budget_items" && upstream.ok && payload.length > 0) {
+            try {
+              const json = JSON.parse(payload.toString("utf8")) as unknown;
+              const removed = stripColumns(json, [SUPPLIER_COLUMN]);
               if (removed > 0) {
                 stripped += removed;
                 payload = Buffer.from(JSON.stringify(json));

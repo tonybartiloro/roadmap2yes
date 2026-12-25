@@ -1002,3 +1002,77 @@ describe("the R-18 client on the schema without the export and import columns (A
     expect((await grp()).deleted_at).toBeNull();
   }, 60_000);
 });
+
+/**
+ * QA T9 (FEAT-2026-034, BR8): the Soldi of before R-20 on the schema with `budget_items.supplier_id`. It adds,
+ * changes, deletes and restores an item with the field lists it always had: nothing fails and the link stays.
+ */
+describe("the pre-R-20 Soldi client on the schema with suppliers (BR8)", () => {
+  it("an old add, edit, delete and restore of an item that has a supplier work and keep the supplier", async () => {
+    const c = await world();
+    const w = c.wedding.weddingId;
+    const cat = await c.db
+      .from("budget_categories")
+      .insert({ wedding_id: w, name: "Fiori" })
+      .select("id")
+      .single();
+    const supplier = await c.a
+      .from("suppliers")
+      .insert({ wedding_id: w, name: "Fiori Prova" })
+      .select("id")
+      .single();
+    expect(supplier.error).toBeNull();
+
+    // the old add names no supplier
+    const made = await c.a
+      .from("budget_items")
+      .insert({
+        wedding_id: w,
+        category_id: cat.data!.id,
+        description: "Bouquet finto",
+        status: "planned",
+        planned_cents: 10_000,
+        agreed_cents: null,
+      })
+      .select("id,version,supplier_id")
+      .single();
+    expect(made.error).toBeNull();
+    expect(made.data!.supplier_id).toBeNull();
+    const id = made.data!.id;
+    const linked = await c.a
+      .from("budget_items")
+      .update({ supplier_id: supplier.data!.id })
+      .eq("id", id)
+      .select("version")
+      .single();
+    expect(linked.error).toBeNull();
+
+    const step = async (
+      version: number,
+      patch: {
+        description?: string;
+        status?: "agreed";
+        agreed_cents?: number;
+        deleted_at?: string | null;
+      },
+    ) => {
+      const r = await c.a
+        .from("budget_items")
+        .update(patch)
+        .eq("id", id)
+        .eq("version", version)
+        .select("version,supplier_id")
+        .single();
+      expect(r.error, JSON.stringify(patch)).toBeNull();
+      expect(r.data!.supplier_id, JSON.stringify(patch)).toBe(supplier.data!.id);
+      return r.data!.version;
+    };
+    let version = await step(linked.data!.version, {
+      description: "Bouquet (nuovo)",
+      status: "agreed",
+      agreed_cents: 12_000,
+    });
+    version = await step(version, { deleted_at: new Date().toISOString() });
+    await step(version, { deleted_at: null });
+  });
+});

@@ -105,6 +105,8 @@ const appRoutes = (s: Seeded) => [
   "/budget",
   `/budget/${s.category}`,
   "/budget/costi",
+  "/budget/fornitori",
+  "/budget/pagamenti",
   "/scelte",
   "/scelte/date",
   "/scelte/location",

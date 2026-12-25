@@ -184,17 +184,6 @@ const box = async (locator: Locator) => {
 const same = (a: number, b: number, what: string) =>
   expect.soft(Math.abs(a - b), `${what}: ${a} / ${b}`).toBeLessThanOrEqual(0.5);
 
-/** Where the first line of the text sits. */
-const baseline = (locator: Locator) =>
-  locator.evaluate((el) => {
-    const probe = document.createElement("span");
-    probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
-    el.prepend(probe);
-    const y = probe.getBoundingClientRect().top;
-    probe.remove();
-    return y;
-  });
-
 const EURO = /^€\s[\d.]+(,\d\d)?$/;
 
 /** One right edge, lining and tabular figures, and the same number of decimals in a list (A5). */
@@ -230,6 +219,8 @@ async function alignment(page: Page, width: number, at: string) {
   const t = await box(total(page));
   const u = await box(upcoming(page));
   const c = await box(categories(page));
+  // the left column starts with "Fornitori" (FEAT-2026-034), the categories follow
+  const s = await box(page.getByTestId("suppliers-link").filter({ visible: true }));
   const costs = await box(page.getByTestId("costs-link"));
   const d = await box(detail(page));
   const add = await box(page.getByTestId("category-add"));
@@ -240,6 +231,9 @@ async function alignment(page: Page, width: number, at: string) {
   // A1: one left and one right edge, the right one the "+". From 1680 px the categories are a column
   // of their own, beside the total.
   if (width < 1680) same(c.x, t.x, `${at}: left edge of the categories`);
+  same(s.x, c.x, `${at}: left edge of "Fornitori"`);
+  same(s.right, c.right, `${at}: right edge of "Fornitori"`);
+  expect.soft(c.y, `${at}: categories under "Fornitori"`).toBeGreaterThan(s.y + s.height);
   same(costs.x, c.x, `${at}: left edge of "Costi stimati"`);
   same(costs.right, c.right, `${at}: right edge of "Costi stimati"`);
   same(d.right, add.right, `${at}: right edge of the category and of "+"`);
@@ -252,22 +246,17 @@ async function alignment(page: Page, width: number, at: string) {
   if (width >= 1680) {
     same(u.x, t.x, `${at}: payments under the total`);
     same(u.right, t.right, `${at}: payments as wide as the total`);
-    same(c.y, t.y, `${at}: categories start with the total`);
+    same(s.y, t.y, `${at}: the left column starts with the total`);
     same(d.y, t.y, `${at}: the category starts with the total`);
   } else {
     same(u.y, t.y, `${at}: total and payments start together`);
     same(u.height, t.height, `${at}: total and payments are as tall`);
     same(u.right, add.right, `${at}: right edge of the payments`);
-    same(d.y, c.y, `${at}: categories and category start together`);
+    same(d.y, s.y, `${at}: the left column and the category start together`);
   }
-  // A8: the header on one line, the two titles side by side on one baseline
+  // A8: the header on one line
   same(help.middle, add.middle, `${at}: "Aiuto" and "+"`);
   same(h1.middle, add.middle, `${at}: title and "+"`);
-  same(
-    await baseline(categories(page).getByRole("heading", { level: 2 })),
-    await baseline(heading),
-    `${at}: baseline of "Categorie" and of the category name`,
-  );
   return { total: t.width, categories: c.width, detail: d.width, stretched: d.height };
 }
 
@@ -309,14 +298,17 @@ test.describe("alignment on a computer (AC10)", () => {
       widths[width] = await alignment(page, width, at);
       await figureCells(page, at);
       await amountColumn(page.getByTestId("category-key-number"), `${at}, categories`, 4);
-      await tapOwned(upcoming(page).getByRole("button", { name: /Altri 2 pagamenti/ }));
+      // a computer shows three of the five, the others have their own page (FEAT-2026-034)
+      await expect(upcoming(page).locator("li").filter({ visible: true })).toHaveCount(3);
+      await expect(upcoming(page).getByRole("button", { name: /Altr/ })).toHaveCount(0);
+      await expect(upcoming(page).getByRole("link", { name: "Tutti i pagamenti" })).toBeVisible();
       // the first payment has its own tinted box (its own padding), the others are rows under it
       const payments = upcoming(page).locator("li");
       await amountColumn(payments.first().getByText(EURO), `${at}, first payment`, 1);
       await amountColumn(
         upcoming(page).locator("li:not(:first-child)").getByText(EURO),
         `${at}, payments in rows`,
-        4,
+        2,
       );
       // the items of the chosen category: Catering, the biggest
       await amountColumn(
