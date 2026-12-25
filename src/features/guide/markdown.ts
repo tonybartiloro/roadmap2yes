@@ -6,6 +6,9 @@
 const CHANGELOG_HEADING = /^##\s+Storico delle modifiche\s*$/;
 const H2 = /^##\s/;
 
+/** The page `/guida` shows on a computer. Here, not in a client module: the server reads it. */
+export const OVERVIEW_SLUG = "panoramica";
+
 export type GuideIndexEntry = { slug: string; label: string; description: string };
 
 export type GuideHref =
@@ -95,4 +98,9 @@ export function resolveGuideHref(href: string | undefined, slugs: readonly strin
   return slugs.includes(match[1])
     ? { kind: "internal", href: `/guida/${match[1]}` }
     : { kind: "text" };
+}
+
+/** The source without its first level-1 heading: the page header draws the title itself. */
+export function stripTitle(markdown: string): string {
+  return markdown.replace(/^#[ \t]+\S.*(\n|$)/m, "");
 }
