@@ -1,5 +1,4 @@
-import type { PlainDate } from "@/lib/dates/plain-date";
-import { diffDays } from "@/lib/dates/plain-date";
+import { diffDays, parsePlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import type { Milestone } from "@/content/milestones/types";
 import {
   diffSuggestions,
@@ -11,6 +10,7 @@ import {
   type ScenarioInput,
 } from "@/domain/timeline";
 import { scenarioDateText, type DateScenarioItem } from "@/components/DateScenarioList";
+import { MONTHS_LONG } from "@/components/format";
 import { applyFilters, countActiveFilters, type Filters } from "./filters";
 import {
   nameOfUser,
@@ -53,6 +53,15 @@ export interface PreviewView {
   readonly changedCount: number;
 }
 
+/** One calendar month of the tasks due from +31 to +90 days. */
+export interface MonthGroup {
+  /** "2027-02" */
+  readonly key: string;
+  /** "Febbraio 2027" where the year changes, then "Marzo". */
+  readonly title: string;
+  readonly rows: readonly TaskRowView[];
+}
+
 export interface PercorsoView {
   readonly reference: ReferenceView | null;
   /** Open scenarios, to pick one in the "Scenario" selector (visible with ≥ 2 and the decision open). */
@@ -62,10 +71,11 @@ export interface PercorsoView {
   /** The URL asked for a preview that cannot be shown: the screen closes it with a notice. */
   readonly previewClosed: PreviewClosedReason | null;
   readonly decisionTaken: boolean;
+  /** As shown: every open task once; overdue ones are all in `inRitardo`. */
   readonly groups: {
+    readonly inRitardo: readonly TaskRowView[];
     readonly adesso: readonly TaskRowView[];
-    readonly daRecuperare: readonly TaskRowView[];
-    readonly prossimi3Mesi: readonly TaskRowView[];
+    readonly mesi: readonly MonthGroup[];
     readonly piuAvanti: readonly TaskRowView[];
     readonly fatti: readonly TaskRowView[];
   };
@@ -74,6 +84,8 @@ export interface PercorsoView {
   readonly deleted: readonly TaskView[];
   /** All the live (non deleted) tasks of the wedding, before the filters. */
   readonly totalLive: number;
+  /** Completed tasks, whatever the filters (the Home figure). */
+  readonly doneCount: number;
   readonly shownCount: number;
   readonly activeFilters: number;
   /** "Il prossimo passo è «…», tra 6 settimane": the first future dated task (design §3.4). */
@@ -152,6 +164,27 @@ export function resolveDataReference(
     manualReferenceId: data.manualReferenceId,
     today,
   });
+}
+
+/** Splits rows already in due order by calendar month. */
+function byMonth(rows: readonly TaskRowView[], today: PlainDate): MonthGroup[] {
+  const months: { key: string; title: string; rows: TaskRowView[] }[] = [];
+  let year = parsePlainDate(today).year;
+  for (const row of rows) {
+    const due = row.task.dueDate as PlainDate; // groupTasks puts only dated tasks here
+    const key = due.slice(0, 7);
+    let month = months.at(-1);
+    if (month?.key !== key) {
+      const date = parsePlainDate(due);
+      const name = MONTHS_LONG[date.month - 1] as string;
+      const title = name.charAt(0).toUpperCase() + name.slice(1);
+      month = { key, title: date.year === year ? title : `${title} ${date.year}`, rows: [] };
+      year = date.year;
+      months.push(month);
+    }
+    month.rows.push(row);
+  }
+  return months;
 }
 
 function dateOf(task: TaskView): number {
@@ -236,10 +269,13 @@ export function buildPercorsoView(input: {
       return task ? [{ task, previousDue: previousDue.get(task.id) ?? null }] : [];
     });
 
+  // The domain promotes up to three overdue milestones into "Adesso": on screen they are late too.
+  const isLate = (t: { dueDate: PlainDate | null }) =>
+    t.dueDate !== null && diffDays(today, t.dueDate) < 0;
   const groups = {
-    adesso: rows(grouped.adesso),
-    daRecuperare: rows(grouped.daRecuperare),
-    prossimi3Mesi: rows(grouped.prossimi3Mesi),
+    inRitardo: rows([...grouped.adesso.filter(isLate), ...grouped.daRecuperare]),
+    adesso: rows(grouped.adesso.filter((t) => !isLate(t))),
+    mesi: byMonth(rows(grouped.prossimi3Mesi), today),
     piuAvanti: rows(grouped.piuAvanti),
     fatti: rows(grouped.fatti),
   };
@@ -296,6 +332,7 @@ export function buildPercorsoView(input: {
     hiddenCount: hiddenIds.size,
     deleted: data.tasks.filter((t) => t.deleted).sort((a, b) => dateOf(b) - dateOf(a)),
     totalLive: live.length,
+    doneCount: live.filter((t) => t.status === "done").length,
     shownCount: filtered.length - hiddenIds.size,
     activeFilters: countActiveFilters(filters),
     nextStep,

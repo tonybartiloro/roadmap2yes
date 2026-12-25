@@ -1,20 +1,30 @@
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 
-/** Skeleton rows while the Percorso loads (design §4). Static, no animation loop. */
+/** The Percorso while it loads: the same band and columns as the page. */
 export default function Loading() {
   return (
     <div
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-4"
       aria-busy="true"
       aria-live="polite"
       data-testid="percorso-loading"
+      data-wide=""
     >
-      <PageHeader title="Percorso" help="/percorso" className="mb-0 md:mb-0" />
+      <div>
+        <PageHeader title="Percorso" help="/percorso" />
+        <Skeleton className="h-24 w-full rounded-lg lg:h-[66px] lg:rounded-xl" />
+      </div>
       <p className="sr-only">Sto caricando il Percorso…</p>
-      <div className="flex flex-col gap-2" aria-hidden>
-        {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className="border-border bg-muted h-16 rounded-lg border" />
-        ))}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start xl:grid-cols-[230px_minmax(0,1fr)_350px] min-[105rem]:grid-cols-[280px_minmax(0,1fr)_440px]">
+        <Skeleton className="hidden h-72 rounded-xl xl:block" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="ml-8 h-48 rounded-xl" />
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="ml-8 h-32 rounded-xl" />
+        </div>
+        <Skeleton className="hidden h-96 rounded-xl lg:block" />
       </div>
     </div>
   );

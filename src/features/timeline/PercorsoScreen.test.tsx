@@ -91,7 +91,7 @@ const group = (id: string) => screen.getByTestId(`group-${id}`);
 const rowsIn = (id: string) => within(group(id)).queryAllByTestId("task-row");
 
 describe("groups and states (AC29, AC30; design §4)", () => {
-  it("renders the phases with counters; Fatti is collapsed, Da recuperare open when short", () => {
+  it("renders the phases with counters; Fatti is collapsed, In ritardo always open", () => {
     renderScreen({
       tasks: [
         task("soon", { dueDate: at(3), title: "Prenotare la sala" }),
@@ -103,11 +103,13 @@ describe("groups and states (AC29, AC30; design §4)", () => {
     expect(screen.getByRole("heading", { name: "Percorso", level: 1 })).toBeTruthy();
     expect(rowsIn("adesso")).toHaveLength(1);
     expect(screen.getByTestId("group-count-da-recuperare").textContent).toBe("(1)");
-    expect(screen.getByTestId("group-toggle-da-recuperare").getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    expect(screen.queryByTestId("group-toggle-da-recuperare")).toBeNull();
+    expect(screen.getByRole("heading", { name: /In ritardo/ })).toBeTruthy();
+    expect(within(group("da-recuperare")).getByText("In ritardo dal 14 novembre")).toBeTruthy();
     expect(screen.getByTestId("group-toggle-fatti").getAttribute("aria-expanded")).toBe("false");
-    expect(within(group("da-recuperare")).getByText(/hai ancora tempo/)).toBeTruthy();
+    // one group per month, closed on a narrow screen
+    expect(rowsIn("2027-01")).toHaveLength(1);
+    expect(screen.getByTestId("group-toggle-2027-01").getAttribute("aria-expanded")).toBe("false");
   });
 
   it("Adesso shows the first 5 rows then 'Mostra tutte (N)'", async () => {
@@ -118,12 +120,13 @@ describe("groups and states (AC29, AC30; design §4)", () => {
     expect(rowsIn("adesso")).toHaveLength(7);
   });
 
-  it("Da recuperare is collapsed by default when longer than 5 rows, never dropped", () => {
+  it("In ritardo shows 5 rows then 'Mostra tutte (N)', never dropped", async () => {
     const tasks = Array.from({ length: 6 }, (_, i) => task(`l${i}`, { dueDate: at(-(i + 1)) }));
     renderScreen({ tasks });
-    expect(screen.getByTestId("group-toggle-da-recuperare").getAttribute("aria-expanded")).toBe(
-      "false",
-    );
+    expect(screen.getByTestId("group-count-da-recuperare").textContent).toBe("(6)");
+    expect(rowsIn("da-recuperare")).toHaveLength(5);
+    expect(screen.queryByTestId("group-adesso")).toBeNull();
+    await userEvent.click(screen.getByTestId("da-recuperare-show-all"));
     expect(rowsIn("da-recuperare")).toHaveLength(6);
   });
 
@@ -315,7 +318,7 @@ describe("task actions (AC31, AC40)", () => {
         },
       },
     });
-    renderScreen({ tasks: [task("a", { title: "A" })] });
+    renderScreen({ tasks: [task("a", { title: "A", dueDate: at(2) })] });
     await userEvent.click(screen.getByRole("checkbox", { name: /Segna come fatto: A/ }));
     expect(await screen.findByText(/Il tuo partner ha modificato questo elemento/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
@@ -568,7 +571,10 @@ describe("scenario selector and preview (AC32)", () => {
     expect(screen.queryByTestId("recently-deleted")).toBeNull();
     await userEvent.click(screen.getByTestId("task-title"));
     const sheet = await screen.findByTestId("task-sheet");
-    expect(within(sheet).getByTestId("task-delete").closest("[hidden]")).not.toBeNull();
+    // not drawn at all, not only hidden
+    for (const id of ["task-done", "task-edit", "task-delete"]) {
+      expect(within(sheet).queryByTestId(id)).toBeNull();
+    }
     for (const fn of Object.values(actions)) expect(fn).not.toHaveBeenCalled();
   });
 
@@ -704,6 +710,7 @@ describe("scenario selector and preview (AC32)", () => {
     await waitFor(() =>
       expect(toastMock.error).toHaveBeenCalledWith(
         "Non riesco a raggiungere il servizio. Riprova tra poco.",
+        { id: "percorso-a" },
       ),
     );
     expect(nav.refresh).toHaveBeenCalled();

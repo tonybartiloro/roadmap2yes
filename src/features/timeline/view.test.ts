@@ -38,24 +38,41 @@ describe("groups and thresholds (AC29, AC30; design §3.4)", () => {
       }),
     );
     expect(ids(view.groups.adesso)).toEqual(["today", "plus30"]);
-    expect(ids(view.groups.daRecuperare)).toEqual(["yesterday"]);
-    expect(ids(view.groups.prossimi3Mesi)).toEqual(["plus31", "plus90"]);
+    expect(ids(view.groups.inRitardo)).toEqual(["yesterday"]);
+    expect(view.groups.mesi.map((m) => [m.key, m.title, ids(m.rows)])).toEqual([
+      ["2026-12", "Dicembre", ["plus31"]],
+      ["2027-02", "Febbraio 2027", ["plus90"]],
+    ]);
     expect(ids(view.groups.piuAvanti)).toEqual(["undated", "plus91"]);
     expect(ids(view.groups.fatti)).toEqual(["finished"]);
     expect(view.deleted.map((t) => t.id)).toEqual(["removed"]);
     expect(view.totalLive).toBe(8);
+    expect(view.doneCount).toBe(1);
   });
 
-  it("an overdue generated task goes to Da recuperare, never hidden (D15)", () => {
+  it("names the year only on the first month of another year", () => {
+    const view = build(
+      makeData({
+        tasks: [
+          task("dec", { dueDate: "2026-12-30" }),
+          task("jan", { dueDate: "2027-01-05" }),
+          task("feb", { dueDate: "2027-02-20" }),
+        ],
+      }),
+    );
+    expect(view.groups.mesi.map((m) => m.title)).toEqual(["Dicembre", "Gennaio 2027", "Febbraio"]);
+  });
+
+  it("an overdue generated task goes to In ritardo, never hidden (D15)", () => {
     const view = build(
       makeData({
         tasks: [templateTask("scegli-catering", { dueDate: "2026-10-03" })],
       }),
     );
-    expect(ids(view.groups.daRecuperare)).toEqual(["t-scegli-catering"]);
+    expect(ids(view.groups.inRitardo)).toEqual(["t-scegli-catering"]);
   });
 
-  it("at most 3 overdue highlighted milestones are promoted to Adesso", () => {
+  it("every overdue task is in In ritardo once, the ones the domain promotes too", () => {
     const view = build(
       makeData({
         tasks: [
@@ -66,8 +83,13 @@ describe("groups and thresholds (AC29, AC30; design §3.4)", () => {
         ],
       }),
     );
-    expect(view.groups.adesso).toHaveLength(3);
-    expect(ids(view.groups.daRecuperare)).toEqual(["t-scegli-catering"]);
+    expect(view.groups.adesso).toHaveLength(0);
+    expect(ids(view.groups.inRitardo).sort()).toEqual([
+      "t-definisci-budget-iniziale",
+      "t-lista-invitati-preliminare",
+      "t-scegli-catering",
+      "t-scegli-data-e-location",
+    ]);
   });
 
   it("Adesso empty: next step is the first future dated task", () => {
@@ -224,8 +246,8 @@ describe("preview (AC32, DES-28): no writes, reference unchanged", () => {
     expect(view.reference?.scenario.optionId).toBe("s-near");
     const all = [
       ...view.groups.adesso,
-      ...view.groups.daRecuperare,
-      ...view.groups.prossimi3Mesi,
+      ...view.groups.inRitardo,
+      ...view.groups.mesi.flatMap((m) => m.rows),
       ...view.groups.piuAvanti,
     ];
     const moved = all.find((r) => r.task.id === "t-scegli-testimoni");
@@ -346,7 +368,7 @@ describe("filters and 'Scadenze ricalcolate' (DES-19)", () => {
     const view = build(makeData({ tasks }), {
       filters: { ...DEFAULT_FILTERS, category: "catering", due: "overdue" },
     });
-    expect(ids(view.groups.daRecuperare)).toEqual(["x"]);
+    expect(ids(view.groups.inRitardo)).toEqual(["x"]);
     expect(view.shownCount).toBe(1);
     expect(view.activeFilters).toBe(2);
   });
