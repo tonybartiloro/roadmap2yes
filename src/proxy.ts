@@ -11,6 +11,9 @@ import {
 } from "@/features/auth/guards";
 import { clientIp } from "@/features/auth/limiter-keys";
 import { readPageTicket } from "@/features/invites/test/ticket";
+import { photoIpKey } from "@/features/photos/device";
+import { photoGate, photoPage } from "@/features/photos/public-rpc";
+import { isPhotoTokenShape } from "@/features/photos/tokens";
 import { blockedHtml } from "@/features/rsvp/blocked-html";
 import { neutralHtml } from "@/features/rsvp/neutral-html";
 import { rsvpGate, rsvpLoadPage } from "@/features/rsvp/public-rpc";
@@ -42,7 +45,10 @@ const NO_REFERRER_PREFIXES = ["/invito", "/auth", "/email"];
  * action. Nothing leaves the origin either way (no third-party resource or link). The pages the
  * proxy writes itself (neutral 404, 429) have no form and keep `no-referrer`.
  */
-const SAME_ORIGIN_PREFIXES = ["/rsvp"];
+const SAME_ORIGIN_PREFIXES = ["/rsvp", "/foto"];
+
+/** `/foto/{token}`: the guests' photo page. `/foto/dati/*` never reaches the proxy (see `config`). */
+const PHOTO_PATH = /^\/foto\/([^/]+)$/;
 
 /** `/rsvp/{token}` (a trailing slash is a 308 redirect done by Next before the proxy). */
 const RSVP_PATH = /^\/rsvp\/([^/]+)$/;
@@ -77,6 +83,28 @@ function decorate(
   response.headers.set("Referrer-Policy", referrerPolicy);
   response.headers.set("Cache-Control", "private, no-store");
   return response;
+}
+
+/** The token of a path like `pattern`, decoded once like the page does; null = a broken escape. */
+function pathToken(pattern: RegExp, pathname: string): string | null | undefined {
+  const raw = pattern.exec(pathname)?.[1];
+  if (raw === undefined) return undefined;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+function blockedResponse(retryAfterSeconds: number): NextResponse {
+  return new NextResponse(blockedHtml(), {
+    status: 429,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Retry-After": String(Math.max(1, retryAfterSeconds)),
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
 }
 
 /** The neutral 404: same bytes and headers for every cause (AC6). the caller adds no-store and `no-referrer` (no form on this page). */
@@ -225,33 +253,18 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const isPageLoad = request.method === "GET" || request.method === "HEAD";
   if (isPageLoad && decision.action === "next" && backend === "ok") {
     // Decode once, like the page does for `params`: gate and page must see the same token (REV-111).
-    // A malformed escape is not a token: skip the gate, the page answers neutral.
-    let token: string | undefined = RSVP_PATH.exec(pathname)?.[1];
-    if (token !== undefined) {
-      try {
-        token = decodeURIComponent(token);
-      } catch {
-        token = undefined;
-      }
-    }
+    const token = pathToken(RSVP_PATH, pathname);
     // Malformed token (or broken escape) on `/rsvp/{x}`: the neutral 404, no DB (QA-15).
-    if (RSVP_PATH.test(pathname) && (token === undefined || !isRsvpTokenShape(token))) {
+    if (token === null || (token !== undefined && !isRsvpTokenShape(token))) {
       return decorate(neutralResponse(), pathname, cookiesToSet, "no-referrer");
     }
-    if (token !== undefined && isRsvpTokenShape(token)) {
+    if (token !== undefined) {
       const ip = clientIp(request.headers);
       // QA-1: the only source of `p_now`; the cookie counts only with E2E_CLOCK and no VERCEL.
       const now = resolveNow({ cookieValue: request.cookies.get(TEST_NOW_COOKIE)?.value });
       const gate = await rsvpGate({ token, ip, now, timeoutMs: BACKEND_TIMEOUT_MS });
       if (gate?.blocked) {
-        const blocked = new NextResponse(blockedHtml(), {
-          status: 429,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Retry-After": String(Math.max(1, gate.retryAfterSeconds)),
-            "X-Robots-Tag": "noindex, nofollow",
-          },
-        });
+        const blocked = blockedResponse(gate.retryAfterSeconds);
         return decorate(blocked, pathname, cookiesToSet, "no-referrer");
       }
       const themeId = currentThemeId(gate?.themeId);
@@ -267,6 +280,31 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         }
       }
     }
+
+    // The same gate for the photo page (FEAT-2026-035), with its own functions and limiter key.
+    const photoToken = pathToken(PHOTO_PATH, pathname);
+    if (photoToken === null || (photoToken !== undefined && !isPhotoTokenShape(photoToken))) {
+      return decorate(neutralResponse(), pathname, cookiesToSet, "no-referrer");
+    }
+    if (photoToken !== undefined) {
+      const ipKey = photoIpKey(clientIp(request.headers));
+      const now = resolveNow({ cookieValue: request.cookies.get(TEST_NOW_COOKIE)?.value });
+      const input = { token: photoToken, ipKey, now, timeoutMs: BACKEND_TIMEOUT_MS };
+      const gate = await photoGate(input);
+      if (gate?.blocked) {
+        const blocked = blockedResponse(gate.retryAfterSeconds);
+        return decorate(blocked, pathname, cookiesToSet, "no-referrer");
+      }
+      const themeId = currentThemeId(gate?.themeId);
+      if (themeId) forwarded.set(THEME_HEADER, themeId);
+      // As above: the page function counts the failed lookup and confirms the address is dead.
+      if (gate !== null && gate.themeId === null) {
+        const page = await photoPage({ ...input, device: null });
+        if (page.state === "neutral") {
+          return decorate(neutralResponse(), pathname, cookiesToSet, "no-referrer");
+        }
+      }
+    }
   }
   return respond(decision, request, forwarded, cookiesToSet);
 }
@@ -274,7 +312,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 export const config = {
   matcher: [
     // Everything except Next internals and static assets (never under /api: it always goes
-    // through the guards).
-    "/((?!_next/static|_next/image|favicon.ico|(?!api/).*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    // through the guards). `/foto/dati/*` stays out: a proxied body counts twice in the traffic; each of those
+    // routes checks ticket or phone, and the origin, and sets its own headers (ADR-0017).
+    "/((?!_next/static|_next/image|favicon.ico|foto/dati/|(?!api/).*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
