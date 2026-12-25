@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { readAgain } from "@/components/lost-write";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -228,6 +229,7 @@ export function SplitGroupSheet({
     setError(null);
     setRetryOrder(null);
     let failure: string | null = null;
+    let noAnswer = false;
     try {
       for (const card of cards) {
         const split = saved.find((s) => card.ids.length > 1 && s.guestIds.includes(card.ids[0]!));
@@ -238,13 +240,15 @@ export function SplitGroupSheet({
       }
     } catch {
       failure = "Controlla la connessione.";
+      noAnswer = true;
     } finally {
       setBusy(false);
     }
     if (failure) {
       setError(`La divisione è salvata, ma l'ordine dei nomi no. ${failure}`);
       setRetryOrder(saved);
-      router.refresh();
+      if (noAnswer) readAgain(() => router.refresh());
+      else router.refresh();
       return;
     }
     toast("Divisione salvata.");

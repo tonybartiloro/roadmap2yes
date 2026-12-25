@@ -267,10 +267,21 @@ describe("Manda per email, one person (AC13, AC16)", () => {
   it("lost: the ledger answers, nothing is sent again", async () => {
     server.send.mockResolvedValue({ kind: "lost" });
     server.board.mockResolvedValue(board(ledger([emailCopy(annaMail)])));
+    // readAgain asks the app before reading again (REV-1)
+    let answers: (response: Response) => void = () => {};
+    const probe = vi.fn(() => new Promise<Response>((resolve) => (answers = resolve)));
+    vi.stubGlobal("fetch", probe);
     sheet();
     await userEvent.click(await enabled("Manda per email"));
     expect(await screen.findByText(/^Inviata il/)).toBeTruthy();
     expect(server.send).toHaveBeenCalledTimes(1);
+    expect(probe).toHaveBeenCalled();
+    expect(server.refresh).not.toHaveBeenCalled();
+    answers(new Response(null, { status: 200 }));
+    await waitFor(() => expect(server.refresh).toHaveBeenCalledTimes(1));
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   });
 
   it("one is leaving: Controlla asks the page again (REV4-8)", async () => {

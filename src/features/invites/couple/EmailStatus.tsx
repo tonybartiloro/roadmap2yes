@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { readAgain } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -166,7 +167,8 @@ export function EmailSheet({
     setSending(false);
     setAnswer(next);
     if (reply.kind === "skip" && reply.why === "changed") again();
-    router.refresh();
+    if (reply.kind === "lost") readAgain(() => router.refresh());
+    else router.refresh();
   }
 
   /** Not away while it leaves: the answer would be lost. */
