@@ -1,8 +1,8 @@
+import type { Audience } from "@/domain/programme";
+
+export type { Audience } from "@/domain/programme";
 export type { ActionResult, VersionedResult } from "@/features/decisions/types";
 export type { Db } from "@/features/guests/data";
-
-/** Who reads a moment: everybody, only who is invited to everything, only who is invited to the party only. */
-export type Audience = "all" | "wedding" | "party";
 
 /** What the sheet sends for one moment. `place` and `note`: `null` = not written. */
 export interface MomentInput {
@@ -39,9 +39,7 @@ export interface ProgrammeData {
 
 /** `off` = the database has no programme yet (release in progress). */
 export type ProgrammeLoad =
-  | { status: "off" }
-  | { status: "error" }
-  | ({ status: "ready" } & ProgrammeData);
+  { status: "off" } | { status: "error" } | ({ status: "ready" } & ProgrammeData);
 
 /** For the box in Inviti. `null` = no box; `count: null` = the read failed. */
 export type ProgrammeSummary = {
