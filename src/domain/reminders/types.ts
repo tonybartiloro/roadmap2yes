@@ -1,4 +1,4 @@
-import type { ItemStatus } from "@/domain/budget/types";
+import type { ItemStatus, PaymentKind } from "@/domain/budget/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
 /** Pure inputs of the reminder planner (plan §7). No clock, no database: `today` is a parameter. */
@@ -36,6 +36,7 @@ export interface PlanRecipient {
 export interface PlanPayment {
   readonly id: string;
   readonly description: string;
+  readonly kind: PaymentKind;
   readonly amountCents: number;
   readonly dueDate: PlainDate | null;
   readonly paid: boolean;
@@ -54,4 +55,14 @@ export interface PlannedTask {
   readonly title: string;
   readonly dueDate: PlainDate;
   readonly provisional: boolean;
+}
+
+/** A payment as it appears in the reminder email. */
+export interface PlannedPayment {
+  readonly id: string;
+  /** The supplier's name when there is one, else the item's description. */
+  readonly name: string;
+  readonly kind: PaymentKind;
+  readonly amountCents: number;
+  readonly dueDate: PlainDate;
 }

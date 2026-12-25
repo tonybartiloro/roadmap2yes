@@ -38,7 +38,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | done | FEAT-2026-033 |
 | R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | in-progress | FEAT-2026-034 |
 | R-21 | Compiti che si completano da soli | M | R-01 | todo | — |
-| R-22 | Pagina degli invitati dopo il sì: programma, canzone, navetta | M | R-04, R-19 | todo | — |
+| R-22 | Pagina degli invitati dopo il sì: il programma della giornata | M | R-04, R-19 | todo | — |
 | R-23 | Suggerimenti per i tavoli | M | R-06 | todo | — |
 | R-24 | Foto e video degli ospiti con un codice QR | L | R-04 | todo | — |
 
@@ -191,11 +191,11 @@ Dall'elenco proposto dopo la nuova grafica. Lo sviluppatore ha detto sì a quest
 - **Main acceptance criteria (high level):** il compito si chiude quando il fatto è vero; la coppia vede il perché e può riaprirlo; un compito riaperto a mano non si richiude da solo.
 - **Out:** completare compiti che l'app non può verificare.
 
-### R-22 — Pagina degli invitati dopo il sì: programma, canzone, navetta
+### R-22 — Pagina degli invitati dopo il sì: il programma della giornata
 - **Goal:** chi ha risposto sì trova nel proprio link ciò che serve per la giornata.
-- **Scope (da precisare in F1):** programma della giornata scritto dalla coppia; domande facoltative su canzone e navetta; risposte viste dalla coppia; differenze per chi viene solo al party.
-- **Main acceptance criteria (high level):** si vede solo dopo il sì e solo con il link personale; ogni domanda si può spegnere; chi viene solo al party vede solo la sua parte.
-- **Out:** sito pubblico del matrimonio.
+- **Scope (da precisare in F1):** programma della giornata scritto dalla coppia; differenze per chi viene solo al party.
+- **Main acceptance criteria (high level):** si vede solo dopo il sì e solo con il link personale; chi viene solo al party vede solo la sua parte.
+- **Out:** sito pubblico del matrimonio; proposta di canzoni e informazioni sulla navetta (deciso dallo sviluppatore il 2026-12-25).
 
 ### R-23 — Suggerimenti per i tavoli
 - **Goal:** la coppia parte da una proposta di posti invece che da zero.

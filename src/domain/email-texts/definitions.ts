@@ -43,7 +43,7 @@ export const DEFAULT_TEXTS: Readonly<Record<EmailKind, DefaultTexts>> = {
   reminder: {
     subject: null,
     greeting: "Ciao {nome},",
-    body: "Ecco cosa scade. Se è già fatto, segnalalo nell'app con un tocco; se non ce la fai, puoi spostare la scadenza dal compito.",
+    body: "Ecco cosa scade. Se è già fatto, segnalalo nell'app con un tocco; se non ce la fai, puoi spostare la scadenza.",
   },
   digest: {
     subject: "Il tuo riepilogo della settimana",

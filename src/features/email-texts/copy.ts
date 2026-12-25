@@ -162,7 +162,7 @@ export const FORM_COPY = {
   fixedBlockTitle: "Lo aggiunge l'app, non si cambia",
   savedToast: "Testo salvato.",
   nothingToSave: "Non c'è nulla da salvare.",
-  reminderSubjectFixed: "Oggetto: lo scrive l'app e dice quali compiti scadono",
+  reminderSubjectFixed: "Oggetto: lo scrive l'app e dice che cosa scade",
 } as const;
 
 /** "Inserisci {nome} in Oggetto": accessible name of a placeholder button. */
@@ -197,7 +197,8 @@ export const FIXED_BLOCKS: Readonly<Record<EmailKind, FixedBlock>> = {
     title: FORM_COPY.fixedBlockTitle,
     lines: [
       "Elenco dei compiti «Tra 7 giorni» e «Oggi», con le date.",
-      "Pulsante «Apri il Percorso» e il suo link.",
+      "Elenco «Pagamenti» con nome, importo e data, quando ce ne sono.",
+      "Pulsante «Apri roadmap2yes» e il suo link. Con soli compiti apre il Percorso, con soli pagamenti la pagina Pagamenti.",
       `${FIXED_FOOTER} «Non vuoi più questi promemoria? Disattivali con un tocco: …»`,
     ],
   },

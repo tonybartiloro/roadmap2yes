@@ -53,7 +53,7 @@ export interface WeddingJobData {
   readonly texts?: { readonly reminder?: StoredTexts | null; readonly digest?: StoredTexts | null };
   /** The "date" decision is taken: reference dates are definitive, otherwise "data provvisoria". */
   readonly dateDecided: boolean;
-  /** Rome date of the last due-date change per task (D38). */
+  /** Rome date of the last due-date change per task or payment id (D38). */
   readonly dueChangedOn: ReadonlyMap<string, PlainDate>;
   readonly people: readonly NewsPerson[];
   readonly audit: readonly AuditEntry[];

@@ -23,14 +23,14 @@ Accedere, invitare il partner con un codice e cambiare il codice funzionano comu
 
 ## Cosa arriva
 
-- **Promemoria delle scadenze**: 7 giorni prima e il giorno stesso, per i compiti vostri o di entrambi con il promemoria attivo. Per i compiti di entrambi il promemoria va a tutti e due. Un promemoria non parte per le scadenze impostate o cambiate nella settimana, per evitare doppioni.
+- **Promemoria delle scadenze**: 7 giorni prima e il giorno stesso, per i compiti vostri o di entrambi con il promemoria attivo. Per i compiti di entrambi il promemoria va a tutti e due. Vale anche per i **pagamenti** da fare delle voci concordate, sempre a tutti e due: con nome del fornitore, se è acconto o saldo, importo e data. Un pagamento segnato come pagato, eliminato o senza data non si ricorda; se cambiate la data, vale quella nuova. Un promemoria non parte per le scadenze impostate o cambiate nella settimana, per evitare doppioni.
 - **Riepilogo del lunedì**: i compiti in scadenza o da recuperare, i pagamenti in arrivo e le novità dell'altro partner. Dei pagamenti arrivano solo quelli delle voci concordate, con il nome del fornitore quando c'è (vedi [Soldi](budget.md#fornitori)); le voci annullate e quelle non ancora concordate non compaiono. Se non c'è nulla da segnalare non arriva niente.
 - **Notifiche di sicurezza**: due, e ognuna arriva a una persona sola:
   - quando un partner imposta un **codice temporaneo** per l'altro, la notifica arriva a chi ha ricevuto quel codice;
   - quando cambia l'**email di accesso**, la notifica arriva al **vecchio indirizzo**, quello usato fino a quel momento.
 - **Invito e recupero del codice**, quando le email sono accese. Il recupero contiene il link per scegliere un nuovo codice, che vale un'ora (vedi [Accesso e codici](accesso-e-codici.md)).
 
-Al massimo arriva **una sola email di promemoria al giorno** per persona, che raccoglie tutto. Il riepilogo arriva una volta a settimana.
+Al massimo arriva **una sola email di promemoria al giorno** per persona, che raccoglie compiti e pagamenti. Il riepilogo arriva una volta a settimana.
 
 ## Testi delle email
 
@@ -42,7 +42,7 @@ Le email che scrive l'app si possono riscrivere da **Opzioni > Testi delle email
 
 **Cosa si cambia**, tre campi per ogni email:
 
-- **Oggetto**: il titolo, su una riga sola, fino a 100 caratteri. Nel promemoria l'oggetto lo scrive l'app, perché dice quali compiti scadono.
+- **Oggetto**: il titolo, su una riga sola, fino a 100 caratteri. Nel promemoria l'oggetto lo scrive l'app, perché dice che cosa scade.
 - **Saluto**: la prima riga, su una riga sola, fino a 80 caratteri.
 - **Testo**: il corpo dell'email, fino a 1000 caratteri, con a capo.
 
@@ -77,7 +77,7 @@ Non tutti valgono ovunque: nell'invito e nel riepilogo puoi usare `{nome}` e `{p
 
 Ciascun partner decide per sé:
 
-- **Opzioni > Promemoria**: due interruttori, indipendenti, "Promemoria delle scadenze" e "Riepilogo del lunedì".
+- **Opzioni > Promemoria**: due interruttori, indipendenti, "Promemoria delle scadenze" (compiti e pagamenti insieme) e "Riepilogo del lunedì".
 - **Per singolo compito**: "Ricordamelo per email" nel form del compito.
 - **Dal link in fondo a ogni email**: "Disattiva" con un tocco. Aprire il link non cambia nulla: serve il secondo tocco per confermare.
 
@@ -100,3 +100,4 @@ Anche l'email per recuperare il codice ha il logo e usa i testi che la coppia ha
 | 2026-12-22 | FEAT-2026-026 | Le email si accendono dal Servizio email, non più da chi installa l'app |
 | 2026-12-22 | FEAT-2026-023 | "Mandami una prova" nella scheda Anteprima |
 | 2026-12-25 | FEAT-2026-034 | Riepilogo del lunedì: solo i pagamenti delle voci concordate, con il nome del fornitore |
+| 2026-12-25 | FEAT-2026-034 | Promemoria delle scadenze anche per i pagamenti, nella stessa email dei compiti |

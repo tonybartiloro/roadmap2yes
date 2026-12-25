@@ -29,6 +29,7 @@ const payment = (
   deletedAt: null,
   itemDeleted: false,
   itemStatus: "agreed",
+  kind: "deposit",
   supplierName: null,
   ...extra,
 });

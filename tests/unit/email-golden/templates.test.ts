@@ -9,6 +9,8 @@ import {
   renderTempCodeNotice,
   type DigestEmailInput,
   type ReminderEmailInput,
+  type ReminderPayment,
+  type ReminderPayments,
 } from "@/lib/email/templates";
 import { getTheme } from "@/themes/approved";
 
@@ -139,6 +141,69 @@ describe("golden: reminder", () => {
       "reminder-unsafe-unsubscribe",
       reminder({ today: many(1, "2027-03-11"), unsubscribeUrl: "javascript:alert(1)" }),
     );
+  });
+  const payments = (sevenDays: ReminderPayment[], today: ReminderPayment[]): ReminderPayments => ({
+    sevenDays,
+    today,
+    url: `${SITE}/budget/pagamenti`,
+    homeUrl: SITE,
+  });
+  const owed = (
+    name: string,
+    kind: ReminderPayment["kind"],
+    amountCents: number,
+    day: string,
+  ): ReminderPayment => ({
+    name,
+    kind,
+    amountCents,
+    dueDate: day as `${number}-${number}-${number}`,
+  });
+
+  it("payments only", () => {
+    golden(
+      "reminder-payments-only",
+      reminder({
+        payments: payments(
+          [owed("Tenuta di Castelvecchio", "balance", 450000, "2027-03-18")],
+          [owed("Fiori Prova", "deposit", 30000, "2027-03-11")],
+        ),
+      }),
+    );
+  });
+  it("tasks and payments", () => {
+    golden(
+      "reminder-mixed",
+      reminder({
+        today: [task("Scegliere le fedi", "2027-03-11")],
+        payments: payments([owed(`Foto <Prova> & "Co"`, "other", 12345, "2027-03-18")], []),
+      }),
+    );
+  });
+  it("one payment: the name is in the subject", () => {
+    const one = (today: boolean) => {
+      const row = [owed("Fiori Prova", "deposit", 30000, "2027-03-11")];
+      return reminder({ payments: payments(today ? [] : row, today ? row : []) }).subject;
+    };
+    expect(one(true)).toBe("Oggi da pagare: Fiori Prova");
+    expect(one(false)).toBe("Tra 7 giorni da pagare: Fiori Prova");
+  });
+  it("counts in the subject, and at most 5 payment rows with today's first", () => {
+    const rows = (n: number, day: string, prefix: string) =>
+      Array.from({ length: n }, (_, i) => owed(`${prefix} ${i + 1}`, "other", 100, day));
+    const only = reminder({
+      payments: payments(rows(4, "2027-03-18", "Dopo"), rows(3, "2027-03-11", "Ora")),
+    });
+    expect(only.subject).toBe("Promemoria di oggi: 7 pagamenti");
+    expect(only.text).toContain("- Ora 3: pagamento di € 1, oggi, giovedì 11 marzo");
+    expect(only.text).toContain("- Dopo 2:");
+    expect(only.text).not.toContain("- Dopo 3:");
+    expect(only.text).toContain("- e altri 2");
+    const mixed = reminder({
+      sevenDays: many(2, "2027-03-18"),
+      payments: payments(rows(1, "2027-03-18", "Dopo"), []),
+    });
+    expect(mixed.subject).toBe("Tra 7 giorni: 2 cose da fare e 1 pagamento");
   });
   it("different theme", () => {
     golden("reminder-theme", reminder({ today: many(1, "2027-03-11"), ...THEMED }));

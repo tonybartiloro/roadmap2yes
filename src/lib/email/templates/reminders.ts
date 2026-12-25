@@ -20,6 +20,24 @@ export interface ReminderTask {
   provisional?: boolean;
 }
 
+export interface ReminderPayment {
+  /** The supplier's name when there is one, else the item's description. */
+  name: string;
+  kind: "deposit" | "balance" | "other";
+  amountCents: number;
+  dueDate: PlainDate;
+}
+
+/** Payments of the same reminder (FEAT-2026-034, AC13). */
+export interface ReminderPayments {
+  sevenDays: readonly ReminderPayment[];
+  today: readonly ReminderPayment[];
+  /** Link to Soldi > Pagamenti: the button when there is no task. */
+  url: string;
+  /** The button when there are both tasks and payments. */
+  homeUrl: string;
+}
+
 export interface Unsubscribe {
   url: string;
 }
@@ -51,11 +69,12 @@ function listText(rows: string[], more: number): string[] {
 
 export interface ReminderEmailInput {
   recipientName: string;
-  /** Tasks due in 7 days / today. At least one of the two is non-empty. */
+  /** Tasks due in 7 days / today. At least one task or payment is needed. */
   sevenDays: readonly ReminderTask[];
   today: readonly ReminderTask[];
   /** Link to the Percorso. */
   appUrl: string;
+  payments?: ReminderPayments;
   unsubscribeUrl: string;
   palette?: EmailPalette;
   /** Wedding theme id (logo only). */
@@ -64,27 +83,65 @@ export interface ReminderEmailInput {
   texts?: StoredTexts | null;
 }
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 function reminderSubject(
   sevenDays: readonly ReminderTask[],
   today: readonly ReminderTask[],
+  sevenDayPayments: readonly ReminderPayment[],
+  todayPayments: readonly ReminderPayment[],
 ): string {
-  const total = sevenDays.length + today.length;
-  if (total === 1) {
-    return today.length === 1
-      ? `Oggi: ${taskLine(today[0]!)}`
-      : `Tra 7 giorni: ${taskLine(sevenDays[0]!)}`;
+  const tasks = sevenDays.length + today.length;
+  const payments = sevenDayPayments.length + todayPayments.length;
+  const prefix =
+    today.length + todayPayments.length === 0
+      ? "Tra 7 giorni"
+      : sevenDays.length + sevenDayPayments.length === 0
+        ? "Oggi"
+        : "Promemoria di oggi";
+  if (payments === 0) {
+    if (tasks === 1) return `${prefix}: ${taskLine((today[0] ?? sevenDays[0])!)}`;
+    return `${prefix}: ${tasks} cose da fare`;
   }
-  if (today.length === 0) return `Tra 7 giorni: ${total} cose da fare`;
-  if (sevenDays.length === 0) return `Oggi: ${total} cose da fare`;
-  return `Promemoria di oggi: ${total} cose da fare`;
+  if (tasks === 0) {
+    if (payments === 1) {
+      const only = (todayPayments[0] ?? sevenDayPayments[0])!;
+      return `${prefix} da pagare: ${singleLine(only.name)}`;
+    }
+    return `${prefix}: ${payments} pagamenti`;
+  }
+  return `${prefix}: ${count(tasks, "cosa da fare", "cose da fare")} e ${count(payments, "pagamento", "pagamenti")}`;
 }
 
-/** One reminder email per user per day (DES-26): blocks "tra 7 giorni" and "oggi", max 5 rows each. */
+const PAYMENT_WORDS: Record<ReminderPayment["kind"], string> = {
+  deposit: "acconto",
+  balance: "saldo",
+  other: "pagamento",
+};
+
+function paymentLine(payment: ReminderPayment, isToday: boolean): string {
+  const day = `${isToday ? "oggi, " : ""}${formatLongDate(payment.dueDate)}`;
+  return `${singleLine(payment.name)}: ${PAYMENT_WORDS[payment.kind]} di ${formatEuro(payment.amountCents)}, ${day}`;
+}
+
+/** One reminder email per user per day (DES-26): blocks "tra 7 giorni", "oggi" and "pagamenti", max 5 rows each. */
 export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
-  if (input.sevenDays.length + input.today.length === 0) {
-    throw new Error("renderReminderEmail needs at least one task");
+  const todayPayments = input.payments?.today ?? [];
+  const sevenDayPayments = input.payments?.sevenDays ?? [];
+  const hasTasks = input.sevenDays.length + input.today.length > 0;
+  const hasPayments = todayPayments.length + sevenDayPayments.length > 0;
+  if (!hasTasks && !hasPayments) {
+    throw new Error("renderReminderEmail needs at least one task or payment");
   }
-  const subject = singleLine(reminderSubject(input.sevenDays, input.today));
+  const subject = singleLine(
+    reminderSubject(input.sevenDays, input.today, sevenDayPayments, todayPayments),
+  );
+  let button = { label: "Apri il Percorso", url: input.appUrl };
+  if (input.payments && hasPayments) {
+    button = hasTasks
+      ? { label: `Apri ${APP_NAME}`, url: input.payments.homeUrl }
+      : { label: "Apri i pagamenti", url: input.payments.url };
+  }
   const name = singleLine(input.recipientName);
   const blocks: { heading: string; rows: string[]; more: number }[] = [];
   if (input.sevenDays.length > 0) {
@@ -98,6 +155,14 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
   if (input.today.length > 0) {
     const { shown, more } = limitRows(input.today);
     blocks.push({ heading: "Oggi", rows: shown.map(taskLine), more });
+  }
+  if (hasPayments) {
+    // Today's first: they are the ones that cannot wait, and must not fall under "e altri".
+    const { shown, more } = limitRows([
+      ...todayPayments.map((p) => paymentLine(p, true)),
+      ...sevenDayPayments.map((p) => paymentLine(p, false)),
+    ]);
+    blocks.push({ heading: "Pagamenti", rows: shown, more });
   }
   const defaults = DEFAULT_TEXTS.reminder;
   const resolved = resolveTexts("reminder", input.texts);
@@ -119,7 +184,7 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
     preheader: subject,
     title: subject,
     bodyHtml,
-    button: { label: "Apri il Percorso", url: input.appUrl },
+    button,
     footerHtml: `${escapeHtml(footer)} <a href="${escapeHtml(safeUrl(input.unsubscribeUrl))}">disattiva i promemoria</a>`,
   });
   const text = [
@@ -128,7 +193,7 @@ export function renderReminderEmail(input: ReminderEmailInput): RenderedEmail {
     intro,
     "",
     ...blocks.flatMap((b) => [`${b.heading}:`, ...listText(b.rows, b.more), ""]),
-    `Apri il Percorso: ${input.appUrl}`,
+    `${button.label}: ${button.url}`,
     "",
     `${footer} ${input.unsubscribeUrl}`,
     APP_NAME,

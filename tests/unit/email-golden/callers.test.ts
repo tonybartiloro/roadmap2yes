@@ -187,6 +187,7 @@ const payment: PlanPayment = {
   deletedAt: null,
   itemDeleted: false,
   itemStatus: "agreed",
+  kind: "deposit",
   supplierName: null,
 };
 

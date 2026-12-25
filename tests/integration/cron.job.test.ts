@@ -562,10 +562,16 @@ describe("daily job: Monday digest, payments (FEAT-2026-034, AC10, BR8)", () => 
 
     const named = new CaptureSender();
     await job(monday.now, named, scopedDb([w.weddingId]));
-    expect(named.sent).toHaveLength(1);
-    expect(named.sent[0]!.text).toContain("Fiorista Prova, € 100");
-    expect(named.sent[0]!.text).not.toContain("Bouquet");
-    expect(named.sent[0]!.text).not.toContain("Addobbi annullati");
+    // the digest and, since AC13, the reminder of the payment three days away
+    expect(named.sent).toHaveLength(2);
+    const digest = named.sent.find((m) => m.idempotencyKey?.startsWith("digest:"))!;
+    const reminder = named.sent.find((m) => m.idempotencyKey?.startsWith("reminder:"))!;
+    expect(digest.text).toContain("Fiorista Prova, € 100");
+    expect(reminder.text).toContain("Fiorista Prova: pagamento di € 100");
+    for (const { text } of [digest, reminder]) {
+      expect(text).not.toContain("Bouquet");
+      expect(text).not.toContain("Addobbi annullati");
+    }
 
     // The same Monday of another week: the read of the names fails.
     const unreadable = new Proxy(service, {
@@ -588,6 +594,107 @@ describe("daily job: Monday digest, payments (FEAT-2026-034, AC10, BR8)", () => 
     expect(unnamed.sent).toHaveLength(1);
     expect(unnamed.sent[0]!.text).toContain("Bouquet, € 100");
     expect(unnamed.sent[0]!.text).not.toContain("Fiorista Prova");
+  });
+});
+
+describe("daily job: payment reminders (FEAT-2026-034, AC13)", () => {
+  /** An agreed item with a supplier and one payment, written as a partner does. */
+  async function addPayment(w: TestWedding, due: PlainDate): Promise<string> {
+    const founder = w.founderClient;
+    const category = await founder
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: `Fiori ${Math.random().toString(36).slice(2, 8)}` })
+      .select("id")
+      .single();
+    const supplier = await founder
+      .from("suppliers")
+      .insert({ wedding_id: w.weddingId, name: "Fiori Prova" })
+      .select("id")
+      .single();
+    const item = await founder
+      .from("budget_items")
+      .insert({
+        wedding_id: w.weddingId,
+        category_id: category.data!.id,
+        description: "Bouquet",
+        status: "agreed",
+        supplier_id: supplier.data!.id,
+      })
+      .select("id")
+      .single();
+    const payment = await founder
+      .from("payments")
+      .insert({
+        wedding_id: w.weddingId,
+        item_id: item.data!.id,
+        kind: "deposit",
+        amount_cents: 30_000,
+        due_date: due,
+      })
+      .select("id")
+      .single();
+    expect(payment.error).toBeNull();
+    return payment.data!.id;
+  }
+
+  it("one email with tasks and payments to each partner, once a day; a new date is reminded again", async () => {
+    const w = await createWedding();
+    const b = await addPartnerB(w);
+    const { today, now } = freshDay(REMINDER_DAYS);
+    await addTask(w.weddingId, "Scegliere le fedi", today);
+    const id = await addPayment(w, addDays(today, 3));
+    const db = scopedDb([w.weddingId]);
+
+    const sender = new CaptureSender();
+    await job(now, sender, db);
+    await job(new Date(now.getTime() + 3_600_000), sender, db);
+    expect(sender.sent).toHaveLength(2);
+    for (const email of [w.founder.email, b.user.email]) {
+      const [mail] = sender.to(email);
+      expect(mail?.subject).toBe("Promemoria di oggi: 1 cosa da fare e 1 pagamento");
+      expect(mail?.text).toContain("- Scegliere le fedi");
+      expect(mail?.text).toContain("- Fiori Prova: acconto di € 300,");
+    }
+    const rows = await ledger([w.founder.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.item_keys).toContain(`payment_7d:${id}:${addDays(today, 3)}`);
+
+    // the next day nothing again, then the date is moved (the audit log of the test is dated "now")
+    const tomorrow = new Date(now.getTime() + 86_400_000);
+    await job(tomorrow, sender, db);
+    expect(sender.sent).toHaveLength(2);
+    const moved = await w.founderClient
+      .from("payments")
+      .update({ due_date: addDays(today, 5) })
+      .eq("id", id);
+    expect(moved.error).toBeNull();
+    await job(tomorrow, sender, db);
+    await job(tomorrow, sender, db);
+    expect(sender.sent).toHaveLength(4);
+    expect(sender.sent[3]?.subject).toBe("Tra 7 giorni da pagare: Fiori Prova");
+    expect(sender.sent[3]?.text).toContain("/budget/pagamenti");
+
+    // paid: nothing on the day
+    const paid = await w.founderClient.from("payments").update({ paid: true }).eq("id", id);
+    expect(paid.error).toBeNull();
+    await job(new Date(now.getTime() + 5 * 86_400_000), sender, db);
+    expect(sender.sent).toHaveLength(4);
+  });
+
+  it("a date set inside the 7 days gets only the email of the day (from the audit log)", async () => {
+    const w = await createWedding();
+    const today = todayInRome(new Date());
+    const id = await addPayment(w, addDays(today, 3));
+    const sender = new CaptureSender();
+    await job(new Date(), sender, scopedDb([w.weddingId]));
+    const reminders = () => sender.sent.filter((m) => m.idempotencyKey?.startsWith("reminder:"));
+    expect(reminders()).toHaveLength(0);
+
+    const moved = await w.founderClient.from("payments").update({ due_date: today }).eq("id", id);
+    expect(moved.error).toBeNull();
+    await job(new Date(), sender, scopedDb([w.weddingId]));
+    expect(reminders()).toHaveLength(1);
+    expect(reminders()[0]?.subject).toBe("Oggi da pagare: Fiori Prova");
   });
 });
 
