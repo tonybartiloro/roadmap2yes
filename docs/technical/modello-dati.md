@@ -709,6 +709,16 @@ I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payment
 | `too_many_suppliers` (`P0001`) | Già 100 fornitori vivi | `suppliers_guard`, `restore_supplier` |
 | `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
 
+## Programma della giornata (FEAT-2026-037)
+
+Migrazione `20261229100000_programme` (additiva). Area di permesso `guests`, nessuna area nuova.
+
+- `programme_moments`: un momento per riga. `starts_at` (senza secondi), `title` 1-80, `audience` in `all`, `wedding`, `party` (di base `wedding`: una scelta dimenticata nasconde, non rivela), `place` fino a 120, `note` fino a 300, `deleted_at`, versione e colonne di audit. La coppia scrive direttamente sotto RLS, senza `DELETE`; al massimo 40 momenti vivi (`too_many_moments`). L'audit segna quali campi cambiano, non i testi.
+- `programme_settings`: una riga per matrimonio con `visible`, di base falso. **Nessuna riga = nascosto.** La scrive solo `programme_set_visible(p_visible)`.
+- `rsvp_programme(p_token_hash, p_now) → {ok, programme}`: solo `service_role`. Il filtro per link, sì e tipo di invitato è in SQL (`private.rsvp_programme_json`): `programme` è `null` se è nascosto, se nessuno del link ha detto sì o se non resta nessun momento. Le chiavi sono `starts, title, place, note, for`; `for` c'è solo sui link con tutti e due i tipi di invitati.
+- Ordine: prima i momenti dalle 06:00, poi quelli dopo mezzanotte.
+- La stessa regola è in `src/domain/programme` per l'anteprima; una lista di casi comune prova che le due coincidono.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -789,3 +799,4 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 | 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
 | 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |
+| 2026-12-25 | FEAT-2026-037 | Migrazione `20261229100000_programme`: `programme_moments`, `programme_settings`, `programme_set_visible`, `rsvp_programme`; additiva |

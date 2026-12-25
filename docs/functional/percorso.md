@@ -70,6 +70,10 @@ La tappa **Mandare il save the date** è facoltativa: il save the date non è ob
 - **Prepara il save the date** apre il foglio del save the date, lo stesso della scheda [Inviti](inviti.md#save-the-date). Mandarlo non completa la tappa: la segnate voi, con il tocco che il foglio propone dopo il primo invio.
 - **Non lo mandiamo** toglie la tappa dal Percorso, come **Elimina**: compare **Annulla** per 8 secondi. Con la tappa spariscono anche la sua scadenza e il suo promemoria. Il pulsante c'è solo se la tappa è ancora da fare e potete modificare il Percorso. Il foglio resta raggiungibile dalla scheda Inviti, anche dopo.
 
+## Programma della giornata
+
+Nel dettaglio della tappa **Scrivere il programma della giornata** il pulsante **Scrivi il programma** apre la [pagina del programma](programma-della-giornata.md). Scriverlo non completa la tappa: la segnate voi.
+
 ## Suggerimenti da rivedere
 
 Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle che non servono più. Compaiono in "Suggerimenti da rivedere": potete accettare, scartare o ignorare. Non cancella mai nulla da sola. Se sono più di due ne vedete due: **Mostra gli altri** apre il resto, **Mostra meno** lo richiude.
@@ -84,3 +88,4 @@ Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle c
 | 2026-12-24 | FEAT-2026-028 | Sezione Save the date: "Prepara il save the date" e "Non lo mandiamo" nel dettaglio della tappa |
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nei rimandi; "Apri" dalla Home porta alla tappa già aperta |
 | 2026-12-25 | FEAT-2026-032 | Gruppi: In ritardo (tutte, la più vecchia in cima), Adesso, un gruppo per ogni mese, Più avanti, Fatti; sul computer la colonna a destra con Fatto e Riapri; riga Riferimento in alto |
+| 2026-12-25 | FEAT-2026-037 | Pulsante nella tappa del programma della giornata |

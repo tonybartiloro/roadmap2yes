@@ -22,6 +22,10 @@ La pagina non salva bozze sul telefono. Funziona anche senza JavaScript e dal br
 
 Quando un link non funziona, la pagina è sempre la stessa: "Questo link non funziona più. Se pensi sia un errore, scrivi a chi ti ha invitato." Non dice il motivo. Dopo troppi tentativi sbagliati compare "Troppi tentativi: riprova tra 15 minuti".
 
+## Il programma sulla pagina dell'invitato
+
+Dopo il sì, sotto le risposte, l'invitato trova **Il programma** della giornata, se lo avete scritto e acceso: ore, momenti, luoghi. Resta visibile anche quando le risposte sono chiuse. Chi non ha risposto o ha detto no non lo vede, e chi viene solo al party trova solo i suoi momenti. Come si scrive e chi vede cosa: [Programma della giornata](programma-della-giornata.md).
+
 ## Lista nozze sulla pagina dell'invitato
 
 Se **Mostra la lista agli invitati** in [Lista nozze](lista-nozze.md) è acceso (lo è dall'inizio), chi apre il link trova anche la sezione **Lista nozze**, dopo le risposte. In alto c'è il link **Vai alla lista nozze**. Se lo spegnete, la pagina non riceve nessun dato della lista.
@@ -187,3 +191,4 @@ Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta
 | 2026-12-23 | FEAT-2026-026 | Invito animato prima delle risposte; terza scelta "Scegli tu" con un link per invito; anteprima nel foglio; Copia link conta come invio; stato "senza invito"; messaggio con i nomi di tutti; il link personale segue la persona |
 | 2026-12-24 | FEAT-2026-031 | Presenza dalla scheda della persona sul computer con un tocco e "Annulla" (circa 10 secondi), "Cambi la presenza?" con le preferenze; un solo pulsante per gruppo e persona, con il menu Azioni; "Invia i link" nel riepilogo |
 | 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |
+| 2026-12-25 | FEAT-2026-037 | Il programma sotto le risposte, per chi ha detto sì |

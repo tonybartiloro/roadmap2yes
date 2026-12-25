@@ -395,6 +395,10 @@ Se **qualcuno ha già risposto**, le risposte sono **chiuse** o l'invitato torna
 
 L'invitato non vede mai gli invitati o gli inviti degli altri, e la pagina non porta il nome del gruppo.
 
+## Programma della giornata
+
+Nella scheda Inviti, sotto il save the date, c'è il riquadro **Programma della giornata**: dice quanti momenti avete scritto e se gli invitati li vedono. Apre la pagina dove si scrive ([Programma della giornata](programma-della-giornata.md)).
+
 ## Save the date
 
 Il **save the date** è una cartolina con la data, che si manda in anticipo a chi deve organizzarsi per il giorno del matrimonio o della festa. Dice "segnatevi questa data". Non è l'invito: non chiede di rispondere, non ha i nomi degli invitati, né l'ora, né il programma, né un link per le risposte. L'invito con tutti i dettagli arriva dopo.
@@ -521,3 +525,4 @@ Una prova **non conta come invio**: non compare in **Save the date mandati** e l
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, solo messaggio, telefoni senza video, coda "Con il video", avviso oltre 12 nomi, Inviti mandati e "Com'era", Da rimandare, nomi scritti a mano nelle copie |
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina: scheda Inviti, anteprima, invio, divisione dei gruppi, pagina dell'invitato, prova con un invitato finto |
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nel rimando per il luogo mancante |
+| 2026-12-25 | FEAT-2026-037 | Riquadro Programma della giornata |
