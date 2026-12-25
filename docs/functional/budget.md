@@ -132,7 +132,7 @@ Previsto, concordato e pagamenti si modificano in Soldi come per ogni altra voce
 
 Oltre alla location ci sono gli altri fornitori: fotografo, musica, fiori, abiti. Li scrivete in **Costi stimati**, una pagina a sé dentro Soldi. Nella pagina Soldi trovate la riga **Costi stimati**, con il totale complessivo (o "Da inserire") e, se ci sono, "N stime cambiate". Dalla card della location scelta, in Data e location, c'è anche il link **Altri costi della coppia**.
 
-La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. La freccia **Indietro** in alto torna a Soldi.
+La pagina mostra, in quest'ordine: il totale, il numero di persone, la location e i costi, raggruppati per categoria. Sul computer (da 1024 px) il totale, il numero di persone e la location stanno a sinistra, e i costi a destra; sul telefono è una colonna sola, nello stesso ordine. La freccia **Indietro** in alto torna a Soldi.
 
 ### Aggiungere un costo
 
@@ -228,3 +228,4 @@ Fotografo, DJ e gli altri operatori che il fornitore porta: sono operatori, non 
 | 2026-12-12 | FEAT-2026-015 | Costi stimati: sezione Operatori per fornitore (ruolo, limite di 99, salvataggio con il costo o subito); riga "Porta N operatori"; operatori nel previsto della location; "La stima della location è cambiata" anche per operatori |
 | 2026-12-24 | FEAT-2026-029 | Pagina "Budget" diventa Soldi: titolo, "Porta in Soldi", "Vedi in Soldi", "È già in Soldi", "Indietro"; "Scelte" diventa Data e location |
 | 2026-12-24 | FEAT-2026-031 | Soldi nella nuova grafica: "Vi restano" con la spesa stimata (la più alta fra stima e impegnato), barra a quattro valori e "Tutti gli importi" sul telefono, categorie con colonna di destra sul computer e pagina propria sul telefono, avvisi "Oltre il budget" e "Vicino al budget", comandi nascosti senza permesso di scrittura |
+| 2026-12-25 | FEAT-2026-032 | Costi stimati: sul computer totale e location a sinistra, costi a destra; stessi comandi e stessi numeri |

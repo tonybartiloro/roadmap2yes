@@ -8,6 +8,10 @@ Data e location raccoglie le decisioni che dovete prendere. Il nome nel menu è 
 - **Presa**: avete scelto un'opzione.
 - **Da rivedere**: avete riaperto la scelta.
 
+## Sul telefono e sul computer
+
+Sul telefono trovate prima l'elenco delle due scelte, **Data** e **Location**, poi la scelta aperta. Sul computer da 1024 px le due scelte sono due card affiancate, sopra. Da 1280 px l'elenco sta a sinistra e le opzioni della scelta a destra: passate dalla data alla location senza tornare alla lista. Da 1280 px lo **Storico** sta sotto l'elenco, a sinistra; da 1680 px sta a destra.
+
 ## Data del matrimonio
 
 Gli scenari di data che avete inserito all'onboarding sono le opzioni della decisione "Data". Ognuno è una data precisa o un periodo. Potete aggiungerne altri, anche contemporaneamente (per esempio settembre 2027, maggio–giugno 2028 e settembre 2028).
@@ -117,7 +121,7 @@ Gli operatori dei fornitori (per esempio fotografo e DJ, inseriti nei [Costi sti
 
 ## Costi a confronto
 
-Sopra le card delle location, **Costi a confronto** elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. La sezione si apre da sola se almeno due location hanno dei costi. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
+Sul telefono **Costi a confronto** sta sopra le card delle location; sul computer è una riga chiusa sotto le card, che si apre al clic. Elenca le location non eliminate, con il nome (toccatelo per aprire la card), il totale, gli extra a scelta se ci sono, il prezzo adulti e la somma "Costi fissi": i costi "Una volta sola" e "A quantità" contati, solo se è più di € 0. "Costi fissi" prende il posto di "Una volta sola". L'ordine: prima le complete dal più economico, poi le incomplete, poi quelle senza un totale con zero persone ("Nessuna persona nel numero scelto"), poi quelle "Costi da inserire". Le scartate stanno in una parte chiusa. Sul telefono la sezione si apre da sola se almeno due location hanno dei costi; sul computer parte sempre chiusa. A parità di totale resta l'ordine in cui avete inserito le location. In testa trovate il numero per le stime, la sua fonte e **Cambia**.
 
 Con **Confronta 2**, al posto del vecchio "Costo indicativo" trovate **Prezzo adulti**, **Prezzo bambini**, **Prezzo neonati**, **Altri costi** e **Totale stimato**. In **Altri costi** un costo "A quantità" è scritto senza il totale della riga: "Ospiti solo al party · 30 × € 40", con "(solo se lo vuoi)" se è spento. Un costo "A persona" con l'interruttore acceso è scritto con la parentesi: "Confettata € 5 a persona (bambini € 3, anche solo al party)"; senza Importo bambini, "Confettata € 5 a persona (anche solo al party)"; "(solo se lo vuoi)" va in coda. Non c'è una riga "sì" o "no" a parte: la parentesi è la lettura. Ogni location ha anche la riga **Prezzo party**: "Adulti € 40 · Bambini come gli adulti · Neonati gratis", oppure "—" se manca. Anche il **Prezzo operatori** compare nel confronto, accanto ai prezzi ("Prezzo operatori € 35"), e "Confronta 2" ha la riga **Prezzo operatori**, con "Gratis" se è zero e "—" se è vuoto. I totali e l'ordine seguono la riga Operatori, mentre "Costi fissi" non cambia.
 
@@ -158,5 +162,6 @@ Lo storico è in sola lettura e mostra chi ha fatto cosa e quando. Esempio: "Mar
 | 2026-12-10 | FEAT-2026-013 | Link "Altri costi della coppia" dal riepilogo della location scelta alla pagina Costi stimati del Budget |
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location (titolo, menu, Vai a Data e location); "Budget" diventa Soldi nei rimandi; l'indirizzo `/scelte` resta |
 | 2026-12-12 | FEAT-2026-015 | Location: Prezzo operatori (a persona, facoltativo) nel foglio; riga Operatori nel totale; stato "Incompleta: manca il prezzo operatori"; "· 5 operatori" e riepilogo per fornitore; avviso di doppio conteggio con i costi "A quantità" e passaggio da "Pasti operatori"; Prezzo operatori in Costi a confronto |
+| 2026-12-25 | FEAT-2026-032 | Data e location nella nuova grafica: le due scelte affiancate alle opzioni da 1280 px; Costi a confronto come riga chiusa sotto le card sul computer; ordine stabile a parità di totale |
 | 2026-12-20 | FEAT-2026-018 | Rimando al CSV degli invitati tolto (R-18) |
 | 2026-12-20 | FEAT-2026-017 | Costi a persona: interruttore "Conta anche chi viene solo al party" (stesso importo, bambini con Importo bambini, neonati mai, spento per predefinito); riga di calcolo e Confronta 2 con "anche solo al party"; "Se è già tutto nei costi, scrivi 0."; messaggio di pagina non aggiornata senza il testo "A quantità" |
