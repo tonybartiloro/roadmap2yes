@@ -23,13 +23,23 @@ export type Refused =
   | { reason: "no_space"; spaceLeft: number };
 
 const decimal = (value: number) => String(value).replace(".", ",");
+/** A number and its unit never part at the end of a line. */
+const NB = "\u00a0";
 
 /** "340 KB", "3,2 MB", "1,5 GB". A file rounds up and an allowance down, so the two never look equal by mistake. */
 export function sizeText(bytes: number, round: "up" | "down" = "up"): string {
   const to = round === "up" ? Math.ceil : Math.floor;
-  if (bytes < MB) return `${to(bytes / 1000)} KB`;
-  if (bytes < 1000 * MB) return `${decimal(to(bytes / (MB / 10)) / 10)} MB`;
-  return `${decimal(to(bytes / (100 * MB)) / 10)} GB`;
+  if (bytes < MB) return `${to(bytes / 1000)}${NB}KB`;
+  if (bytes < 1000 * MB) return `${decimal(to(bytes / (MB / 10)) / 10)}${NB}MB`;
+  return `${decimal(to(bytes / (100 * MB)) / 10)}${NB}GB`;
+}
+
+const gigabytes = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+
+/** "2,4 di 15,1 GB occupati"; under 0,1 GB in MB or KB, so that a few files never read as "0". */
+export function occupiedText(used: number, total: number): string {
+  const taken = used > 0 && used < 100 * MB ? sizeText(used) : gigabytes.format(used / (1000 * MB));
+  return `${taken} di ${gigabytes.format(total / (1000 * MB))}${NB}GB occupati`;
 }
 
 /** Why this file cannot go, in the order the server checks; null = it can be sent. */

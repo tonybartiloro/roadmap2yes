@@ -47,6 +47,19 @@ function Row({
   const video = item.kind === "video";
   const Placeholder = video ? Film : ImageIcon;
   const arrived = item.status === "done" || item.status === "already";
+  const status = (
+    <>
+      <p className={`mt-1 flex items-start gap-1.5 text-base ${tone}`}>
+        {Icon ? <Icon className="mt-1 size-4 flex-none" aria-hidden="true" /> : null}
+        <span>{text}</span>
+      </p>
+      {item.status === "failed" ? (
+        <Button type="button" variant="outline" className="mt-2" onClick={onRetry}>
+          Riprova
+        </Button>
+      ) : null}
+    </>
+  );
   return (
     <li
       className={`grid grid-cols-[3.5rem_minmax(0,1fr)_2.75rem] items-start gap-x-3 py-3 pr-2 pl-4 ${bad ? "bg-wine-soft" : ""}`}
@@ -59,7 +72,7 @@ function Row({
           <Placeholder className="size-6" aria-hidden="true" />
         )}
       </span>
-      <div className="min-w-0">
+      <div className={`min-w-0 ${bad ? "self-center" : ""}`}>
         <p className="flex items-baseline justify-between gap-3">
           <b className="truncate">{item.label}</b>
           <span className="text-muted-foreground flex-none text-base tabular-nums">
@@ -74,15 +87,7 @@ function Row({
             aria-label={`${item.label}, caricamento`}
           />
         ) : null}
-        <p className={`mt-1 flex items-start gap-1.5 text-base ${tone}`}>
-          {Icon ? <Icon className="mt-1 size-4 flex-none" aria-hidden="true" /> : null}
-          <span>{text}</span>
-        </p>
-        {item.status === "failed" ? (
-          <Button type="button" variant="outline" className="mt-2" onClick={onRetry}>
-            Riprova
-          </Button>
-        ) : null}
+        {bad ? null : status}
       </div>
       {arrived ? (
         <span />
@@ -96,6 +101,8 @@ function Row({
           <X className="size-5" aria-hidden="true" />
         </button>
       )}
+      {/* why it did not go: the whole width, or a small phone reads it in a narrow column */}
+      {bad ? <div className="col-span-full mt-1">{status}</div> : null}
     </li>
   );
 }

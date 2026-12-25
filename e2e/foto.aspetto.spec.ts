@@ -41,7 +41,9 @@ async function sameEdges(locator: Locator, columns: number, what: string) {
     expect(groups.length, `${what}: columns`).toBe(columns);
     for (const group of groups) {
       expect(spread(group.map((b) => b.x)), `${what}: left edges`).toBeLessThanOrEqual(1);
-      expect(spread(group.map((b) => b.x + b.width)), `${what}: right edges`).toBeLessThanOrEqual(1);
+      expect(spread(group.map((b) => b.x + b.width)), `${what}: right edges`).toBeLessThanOrEqual(
+        1,
+      );
     }
     if (columns > 1) {
       expect(
@@ -71,7 +73,11 @@ async function insideScreen(page: Page, what: string) {
     const out = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
       const scroll = document.documentElement.scrollWidth - width;
-      const names = [...document.querySelectorAll("main :is(button, a, input, select, img, section, h1, h2, h3, p)")]
+      const names = [
+        ...document.querySelectorAll(
+          "main :is(button, a, input, select, img, section, h1, h2, h3, p)",
+        ),
+      ]
         .filter((el) => {
           const box = el.getBoundingClientRect();
           return box.width > 4 && box.height > 4 && (box.left < -1 || box.right > width + 1);
@@ -213,6 +219,21 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
     );
   });
 
+  // QA-3: the two actions about who sent a file start on the same edge, also with a long name
+  await page.emulateMedia({ colorScheme: "light" });
+  for (const width of [1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await tiles.first().click();
+    await expect(async () => {
+      const found = await boxes(page.getByRole("button", { name: /^(Correggi il nome|Blocca )/ }));
+      expect(found.length, "actions on the uploader").toBe(2);
+      expect(spread(found.map((b) => b.x)), `left edges at ${width}`).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 10_000 });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/foto-dettaglio-${width}.png` });
+    await page.reload();
+    await owned(tiles.first());
+  }
+
   // selection, the QR sheet and the file sheet of the phone
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 320, height: 700 });
@@ -239,7 +260,10 @@ test("the couple's pages: options, guides, photos, Home", async ({ browser, base
   await sweep(page, "home", async () => {
     await sameEdges(card.locator("xpath=..").locator(":scope > *"), 1, "column of the card");
     await sameRow(
-      [card.getByRole("link", { name: "Guarda le foto" }), card.getByRole("button", { name: "Mostra il QR" })],
+      [
+        card.getByRole("link", { name: "Guarda le foto" }),
+        card.getByRole("button", { name: "Mostra il QR" }),
+      ],
       "card buttons",
     ).catch(async () => {
       // stacked on a narrow card: then both take the whole width
@@ -281,12 +305,43 @@ test("the guest's page: first visit, own files, viewer, closed states", async ({
     ]);
   await expect(foto.arrivedNote(page, 2)).toBeVisible({ timeout: 60_000 });
   await expect(foto.ownTiles(page)).toHaveCount(2);
-  await sweep(page, "ospite", aligned);
+  await sweep(page, "ospite", async (width) => {
+    await aligned();
+    // QA-2: why a file did not go has the whole row, not a column beside the picture
+    await expect(async () => {
+      const row = page.locator("main li", { hasText: "il massimo è" });
+      const [whole] = await boxes(row);
+      const [why] = await boxes(row.locator("p").last());
+      expect(why!.width, "reason of a refused file").toBeGreaterThanOrEqual(whole!.width - 25);
+    }).toPass({ timeout: 10_000 });
+    // QA-4: the words of the header's link end where the cards end
+    if (width >= 1024) {
+      await expect(async () => {
+        const [words] = await boxes(
+          page.getByRole("button", { name: "Cambia nome e informazioni" }),
+        );
+        const [card] = await boxes(page.locator("main > header"));
+        // the button's padding is 20 px
+        expect(Math.abs(words!.x + words!.width - 20 - card!.x - card!.width)).toBeLessThanOrEqual(
+          1,
+        );
+      }).toPass({ timeout: 10_000 });
+    }
+  });
 
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 320, height: 700 });
-  await foto.ownTiles(page).first().click();
+  await page.getByRole("button", { name: /^Il tuo video, / }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  // QA-1: one sentence only, clear of the two arrows
+  const said = page.getByRole("dialog").getByText(/è arrivat/);
+  await expect(said).toHaveCount(1);
+  const room = await said.evaluate((p) => {
+    const style = getComputedStyle(p);
+    return [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)];
+  });
+  expect(Math.min(...room), "room for the arrows").toBeGreaterThanOrEqual(60);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ospite-visore-video-320.png` });
   await axe(page, "viewer");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ospite-visore-320.png` });
   await page.getByRole("button", { name: "Elimina", exact: true }).click();

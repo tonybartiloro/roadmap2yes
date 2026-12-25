@@ -9,6 +9,7 @@ import {
   MB,
   numberedNames,
   refusalText,
+  occupiedText,
   sizeText,
   sniffMime,
   stateText,
@@ -49,10 +50,12 @@ describe("limits and refusals (AC4, AC6, BR13)", () => {
   it("says what to do, with the sizes", () => {
     expect(
       refusalText({ reason: "too_big", maxBytes: 100 * MB }, { kind: "video", bytes: 140 * MB }),
-    ).toBe("Questo video è di 140 MB, il massimo è 100 MB. Accorcialo dal telefono e riprova");
+    ).toBe(
+      "Questo video è di 140\u00a0MB, il massimo è 100\u00a0MB. Accorcialo dal telefono e riprova",
+    );
     expect(
       refusalText({ reason: "no_space", spaceLeft: 12 * MB }, { kind: "photo", bytes: 14 * MB }),
-    ).toBe("Ti restano 12 MB: questa foto è di 14 MB");
+    ).toBe("Ti restano 12\u00a0MB: questa foto è di 14\u00a0MB");
     expect(refusalText({ reason: "no_space", spaceLeft: 0 }, { kind: "photo", bytes: 1 })).toMatch(
       /^Hai finito il tuo spazio/,
     );
@@ -66,10 +69,16 @@ describe("limits and refusals (AC4, AC6, BR13)", () => {
   });
 
   it("never rounds a refused file down to the maximum", () => {
-    expect(sizeText(15 * MB + 1)).toBe("15,1 MB");
-    expect(sizeText(12_990_000, "down")).toBe("12,9 MB");
-    expect(sizeText(340_000)).toBe("340 KB");
-    expect(sizeText(1_500 * MB)).toBe("1,5 GB");
+    expect(sizeText(15 * MB + 1)).toBe("15,1\u00a0MB");
+    expect(sizeText(12_990_000, "down")).toBe("12,9\u00a0MB");
+    expect(sizeText(340_000)).toBe("340\u00a0KB");
+    expect(sizeText(1_500 * MB)).toBe("1,5\u00a0GB");
+  });
+
+  it("says the space taken in MB while it is under 0,1 GB (QA-5)", () => {
+    expect(occupiedText(185_000, 15_100 * MB)).toBe("185\u00a0KB di 15,1\u00a0GB occupati");
+    expect(occupiedText(2_400 * MB, 15_100 * MB)).toBe("2,4 di 15,1\u00a0GB occupati");
+    expect(occupiedText(0, 10_000 * MB)).toBe("0 di 10\u00a0GB occupati");
   });
 });
 

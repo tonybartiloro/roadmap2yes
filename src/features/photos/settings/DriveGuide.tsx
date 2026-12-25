@@ -59,8 +59,8 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
             <En>Personal mode</En> <strong>non si può annullare</strong>.
           </p>
           <p>
-            Lo spazio gratuito di Google (15 GB) è diviso con Gmail e Google Foto: meglio un account
-            nuovo, usato solo per le nozze.
+            Lo spazio gratuito di Google (15&nbsp;GB) è diviso con Gmail e Google Foto: meglio un
+            account nuovo, usato solo per le nozze.
           </p>
         </WarningBox>
       </div>

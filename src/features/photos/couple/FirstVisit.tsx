@@ -23,7 +23,7 @@ export function FirstVisit({ page, couple }: { page: Page; couple: string[] }) {
       ? `Si carica ${fromDay(opensOn)} ${untilDay(closesOn).replace(/^fino /, "")} ${closesOn.slice(0, 4)}.`
       : "Si caricherà dal giorno prima del matrimonio, quando avrete scelto la data.";
   const steps = [
-    ["Collegate uno spazio gratuito", "Google Drive dà 15 GB senza spendere."],
+    ["Collegate uno spazio gratuito", "Google Drive dà 15\u00a0GB senza spendere."],
     ["Accendete la raccolta", window_],
     [
       "Mettete il QR sui tavoli",
