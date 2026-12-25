@@ -5,10 +5,10 @@ Scope reviewed: T1-T3 and review fixes (63212ea9), local build and local databas
 
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
-| QA-1 | note | `ProposalSheet.tsx` `leftOutText`, `no_adult` | A child or infant **without a group** reads "a tavola non c'è un adulto del suo gruppo" | There is no group to speak of (BR6 has both cases) | Without a group: "non è in un gruppo con un adulto. Scegliete voi il posto." | | ❌ |
-| QA-2 | note | screenshot, Sala at 320 px | "Crea tavolo", "Proponi i posti", "Stampa" take three rows of different widths | Allowed by design ("va a capo"), but it pushes the map down | Developer's taste; leave or shorten the gap | | ❌ |
-| QA-3 | note | `e2e/invitati.mobile.spec.ts:495` | Flaky: "Annullato: 3 persone ripristinate" not shown twice (in the batch and alone), passed on the third run. Code not touched by this diff | A flaky test is a bug | Own fix, outside this feature | | ❌ |
-| QA-4 | should | `e2e/invitati.desktop.spec.ts:165`, `e2e/nuova-grafica.spec.ts:359` | Fail alone too: list of 500 guests ready in 4.3-4.8 s (limit 1 s); Home does not show the partner's new task title after "Fatto". The diff touches neither path; **not verified on `main`** (loaded machine, shared database) | The complete e2e must be green | Run on CI (`e2e-full`); if red, compare with `main` | | ❌ |
+| QA-1 | note | `ProposalSheet.tsx` `leftOutText`, `no_adult` | A child or infant **without a group** reads "a tavola non c'è un adulto del suo gruppo" | There is no group to speak of (BR6 has both cases) | Without a group: "non è in un gruppo con un adulto. Scegliete voi il posto." | sì, corretto: "bambino senza gruppo" | ✅ |
+| QA-2 | note | screenshot, Sala at 320 px | "Crea tavolo", "Proponi i posti", "Stampa" take three rows of different widths | Allowed by design ("va a capo"), but it pushes the map down | Developer's taste; leave or shorten the gap | sì: sul telefono i pulsanti riempiono la riga | ✅ |
+| QA-3 | note | `e2e/invitati.mobile.spec.ts:495` | Flaky: "Annullato: 3 persone ripristinate" not shown twice (in the batch and alone), passed on the third run. Code not touched by this diff | A flaky test is a bug | Own fix, outside this feature | no: prova più vecchia, fuori da questa feature | ❌ |
+| QA-4 | should | `e2e/invitati.desktop.spec.ts:165`, `e2e/nuova-grafica.spec.ts:359` | Fail alone too: list of 500 guests ready in 4.3-4.8 s (limit 1 s); Home does not show the partner's new task title after "Fatto". The diff touches neither path; **not verified on `main`** (loaded machine, shared database) | The complete e2e must be green | Run on CI (`e2e-full`); if red, compare with `main` | si guarda in CI | ❌ |
 
 ## Checks run
 - New e2e: `invitati.proposta.mobile` (1), `invitati.proposta.desktop` (3), `degraded` FEAT-2026-038 (1): 5/5 pass on the rebuilt `.next`, no retries.
