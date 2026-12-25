@@ -10,16 +10,23 @@ export type FakeData = {
   rpc?: Record<string, unknown>;
   /** A table or function that answers with this error. */
   errors?: Record<string, Failure>;
+  /** Columns of `photos` this database does not have yet. */
+  missing?: string[];
 };
 
-export function fakeDb({ tables = {}, rpc = {}, errors = {} }: FakeData) {
+export function fakeDb({ tables = {}, rpc = {}, errors = {}, missing = [] }: FakeData) {
   const builder = (name: string) => {
+    let columns = "";
+    const filtered: string[] = [];
     let rows = [...(tables[name] ?? [])];
     let head = false;
     let window: [number, number] | null = null;
     const orders: [string, boolean][] = [];
     const answer = () => {
-      const error = errors[name] ?? null;
+      const unknown = missing.find((c) => columns.includes(c) || filtered.includes(c));
+      const error =
+        errors[name] ??
+        (name === "photos" && unknown ? { code: "42703", message: `no column ${unknown}` } : null);
       if (error) return { data: null, count: null, error };
       const sorted = [...rows].sort((a, b) => {
         for (const [column, up] of orders) {
@@ -32,11 +39,13 @@ export function fakeDb({ tables = {}, rpc = {}, errors = {} }: FakeData) {
       return { data: head ? null : data, count: rows.length, error: null };
     };
     const query = {
-      select: (_columns: string, options?: { head?: boolean }) => {
+      select: (chosen: string, options?: { head?: boolean }) => {
+        columns = chosen;
         head = options?.head ?? false;
         return query;
       },
       eq: (column: string, value: unknown) => {
+        filtered.push(column);
         rows = rows.filter((r) => r[column] === value);
         return query;
       },
@@ -96,5 +105,8 @@ export const fileRow = (id: string, over: Row = {}): Row => ({
   s_ref: "s",
   m_ref: "m",
   duration_ms: null,
+  hidden_why: null,
+  shown_at: null,
+  to_decide: false,
   ...over,
 });

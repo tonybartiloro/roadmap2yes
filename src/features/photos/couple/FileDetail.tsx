@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import {
   Ban,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Pencil,
   Play,
   Trash2,
@@ -36,15 +39,15 @@ import { Label } from "@/components/ui/label";
 import { sizeText } from "@/domain/photos";
 import { checkOriginal } from "./actions";
 import type { PhotoItem, Person } from "./data";
+import { canShow, showWord, sightText } from "./model";
 import { Picture, when } from "./Grid";
 
 const ROUND =
   "border-input bg-card focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40";
 const LINK_BUTTON =
   "text-primary focus-visible:ring-ring inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50";
-// the narrow column of 1024-1279 px keeps the three words on one row, without their icons
-const PILL_BUTTON =
-  "min-w-0 flex-1 basis-20 px-3 lg:max-[80rem]:px-2 lg:max-[80rem]:[&_svg]:hidden";
+// two equal columns, 48 px each: icon and words on one row also in the narrow column
+const PILL_BUTTON = "h-12 w-full min-w-0 gap-1.5 px-2";
 
 /** One file: large, who and when, download, delete, and what can be done about who sent it (AC7, AC9). */
 export function FileDetail({
@@ -55,6 +58,8 @@ export function FileDetail({
   headingId,
   onStep,
   onDelete,
+  onHide,
+  onShow,
   onRename,
   onBlock,
 }: {
@@ -66,6 +71,8 @@ export function FileDetail({
   headingId?: string;
   onStep?: (step: 1 | -1) => void;
   onDelete: () => void;
+  onHide: () => void;
+  onShow: () => void;
   onRename: (name: string) => Promise<string | null>;
   onBlock: (on: boolean) => void;
 }) {
@@ -77,6 +84,10 @@ export function FileDetail({
   const video = item.kind === "video";
   const the = video ? "il video" : "la foto";
   const going = item.state === "deleting";
+  const sight = going ? null : item.sight;
+  const says = sight ? sightText(sight, video) : null;
+  // something to answer: the answer comes first, over download and open
+  const answering = canWrite && sight !== null && canShow(sight);
   const [gone, setGone] = useState<string | null>(null);
   const missing = gone === item.id;
 
@@ -99,6 +110,20 @@ export function FileDetail({
     setProblem(said);
     if (!said) setRenaming(false);
   }
+
+  // alone on its row (no "Nascondi" beside it) it takes the whole width
+  const erase = (
+    <Button
+      type="button"
+      variant="outline"
+      className={`${PILL_BUTTON} text-destructive ${answering || sight === "visible" ? "" : "col-span-2"}`}
+      disabled={busy}
+      onClick={() => setAsking("delete")}
+    >
+      <Trash2 aria-hidden />
+      Elimina
+    </Button>
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -151,7 +176,7 @@ export function FileDetail({
           </>
         ) : null}
       </div>
-      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-y-1">
+      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-y-1 lg:max-[80rem]:grid-cols-[auto_minmax(0,1fr)] lg:max-[80rem]:gap-x-3">
         <dt className="text-muted-foreground">Arrivata</dt>
         <dd className="tabular-nums">{when(item.at)}</dd>
         <dt className="text-muted-foreground">Da dove</dt>
@@ -178,31 +203,52 @@ export function FileDetail({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button asChild className={PILL_BUTTON}>
-            <a href={item.download} download>
-              <Download aria-hidden />
-              Scarica
-            </a>
-          </Button>
-          <Button asChild variant="outline" className={PILL_BUTTON}>
-            <a href={item.open} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden />
-              Apri
-            </a>
-          </Button>
-          {canWrite ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={`${PILL_BUTTON} text-destructive`}
-              disabled={busy}
-              onClick={() => setAsking("delete")}
-            >
-              <Trash2 aria-hidden />
-              Elimina
+        <div className="flex flex-col gap-2">
+          {says ? <p className="bg-muted rounded-md px-3 py-2 font-semibold">{says}</p> : null}
+          <div className="grid grid-cols-2 gap-2">
+            {answering ? (
+              <>
+                <Button type="button" className={PILL_BUTTON} disabled={busy} onClick={onShow}>
+                  {sight === "asked" || sight === "again" ? (
+                    <Check aria-hidden />
+                  ) : (
+                    <Eye aria-hidden />
+                  )}
+                  {showWord(sight, video)}
+                </Button>
+                {erase}
+              </>
+            ) : null}
+            <Button asChild variant={answering ? "outline" : "default"} className={PILL_BUTTON}>
+              <a href={item.download} download>
+                <Download aria-hidden />
+                Scarica
+              </a>
             </Button>
-          ) : null}
+            <Button asChild variant="outline" className={PILL_BUTTON}>
+              <a href={item.open} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden />
+                Apri
+              </a>
+            </Button>
+            {canWrite && !answering ? (
+              <>
+                {sight === "visible" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={PILL_BUTTON}
+                    disabled={busy}
+                    onClick={onHide}
+                  >
+                    <EyeOff aria-hidden />
+                    Nascondi
+                  </Button>
+                ) : null}
+                {erase}
+              </>
+            ) : null}
+          </div>
         </div>
       )}
       {person?.blocked ? (
@@ -210,6 +256,7 @@ export function FileDetail({
           {person.name} è bloccato: da quel telefono non si può più caricare.
         </p>
       ) : null}
+      {/* one command per row, on the same left edge */}
       {canWrite && person ? (
         <div className="border-border flex flex-col items-start border-t pt-2">
           {person.from === "qr" ? (

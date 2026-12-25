@@ -3,9 +3,9 @@ import { previewUrl, originalUrl } from "@/features/photos/tickets";
 import { photoUrl } from "@/features/photos/tokens";
 import { MB, numberedNames } from "@/domain/photos";
 import { todayInRome, addDays } from "@/lib/dates/plain-date";
-import { allPages } from "@/lib/supabase/all-pages";
+import { allPages, chunk } from "@/lib/supabase/all-pages";
 import type { createClient } from "@/lib/supabase/server";
-import { isFullCode, type PhotosQuery } from "./model";
+import { isFullCode, sightOf, type PhotosQuery, type Sight } from "./model";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -35,6 +35,8 @@ export type PhotoItem = {
   download: string;
   /** Its space does not answer. */
   unreachable: boolean;
+  /** `null` on a database without release 2: no new command (plan, "Old schema"). */
+  sight: Sight | null;
 };
 
 export type Person = {
@@ -76,7 +78,11 @@ export type PhotosData =
         deleting: number;
         retrying: number;
         people: number;
+        /** Files that wait for a decision of the couple, trials too. */
+        decide: number;
       };
+      /** The database knows "Nascondi" and "Mostra" (release 2). */
+      moderation: boolean;
       space: { used: number; left: number | null };
       people: Person[];
       items: PhotoItem[];
@@ -108,6 +114,27 @@ type Overview = {
 const SENT = ["ready", "hidden", "reported"];
 const COLUMNS =
   "id, uploader_id, service_id, state, trial, kind, real_bytes, declared_bytes, created_at, s_ref, m_ref, duration_ms";
+/** Added by release 2: a database without them answers `42703`. */
+const COLUMNS_2 = `${COLUMNS}, hidden_why, shown_at, to_decide` as const;
+const NO_COLUMN = "42703";
+
+type FileRow = {
+  id: string;
+  uploader_id: string;
+  service_id: string;
+  state: string;
+  trial: boolean;
+  kind: string;
+  real_bytes: number | null;
+  declared_bytes: number;
+  created_at: string;
+  s_ref: string | null;
+  m_ref: string | null;
+  duration_ms: number | null;
+  hidden_why?: string | null;
+  shown_at?: string | null;
+  to_decide?: boolean;
+};
 
 function qrAddress(id: string) {
   try {
@@ -166,26 +193,45 @@ export async function loadPhotos(
     return answer.count ?? 0;
   };
 
+  // How many wait for the couple; it also says whether the database has release 2 (not a `head` read:
+  // that one answers without the code of the error).
+  const toDecide = live.length
+    ? await db
+        .from("photos")
+        .select("id", { count: "exact" })
+        .in("service_id", live)
+        .in("state", SENT)
+        .eq("to_decide", true)
+        .limit(1)
+    : null;
+  if (toDecide?.error && toDecide.error.code !== NO_COLUMN) throw toDecide.error;
+  const moderation = toDecide !== null && !toDecide.error;
+  const decide = moderation ? (toDecide.count ?? 0) : 0;
+
   const chosen = () => {
     let select = db
       .from("photos")
-      .select(COLUMNS, { count: "exact" })
+      .select(moderation ? COLUMNS_2 : COLUMNS, { count: "exact" })
       .in("service_id", live)
       .in("state", [...SENT, "deleting"])
       // a cancelled upload never arrived: nothing to show while it goes
       .not("finished_at", "is", null);
-    if (query.kind !== "all") select = select.eq("kind", query.kind);
+    if (query.kind === "decide") {
+      if (moderation) select = select.eq("to_decide", true).in("state", SENT);
+    } else if (query.kind !== "all") select = select.eq("kind", query.kind);
     if (query.person) select = select.eq("uploader_id", query.person);
+    // what waits for a decision comes first
+    if (moderation) select = select.order("to_decide", { ascending: false });
     return select.order("created_at", { ascending: false }).order("id", { ascending: true });
   };
-  const files = async () => {
+  const files = async (): Promise<{ rows: FileRow[]; total: number }> => {
     if (live.length === 0) return { rows: [], total: 0 };
     let total = 0;
     const found = await allPages(async (from, to) => {
       if (from >= query.shown) return { data: [], error: null };
       const answer = await chosen().range(from, Math.min(to, query.shown - 1));
       total = answer.count ?? total;
-      return answer;
+      return { data: answer.data as unknown as FileRow[] | null, error: answer.error };
     });
     return { rows: found, total };
   };
@@ -225,24 +271,35 @@ export async function loadPhotos(
     ),
   ]);
 
+  // A person of a personal link has no name of their own: it is the one of the list, also from the bin.
+  // Deleted for good there is no person left, so no name (BR8).
+  const listed = new Map<string, string>();
+  for (const ids of chunk(uploaders.flatMap((u) => (u.guest_id ? [u.guest_id] : [])))) {
+    const guests = await db.from("guests").select("id, first_name, last_name").in("id", ids);
+    if (guests.error) throw guests.error;
+    for (const g of guests.data) {
+      listed.set(g.id, [g.first_name, g.last_name].filter(Boolean).join(" "));
+    }
+  }
+  const known = new Map(data.uploaders.map((u) => [u.id, u]));
+  const written = new Map(
+    uploaders.map((u) => {
+      const name = u.guest_id ? listed.get(u.guest_id) : u.name;
+      return [u.id, known.get(u.id)?.from === "link" && !u.guest_id ? null : (name ?? null)];
+    }),
+  );
   // BR5: the second "Anna" is "Anna (2)"; a trial name does not count against a real one.
   const shownNames = new Map(
     [false, true].flatMap((isTrial) => [
       ...numberedNames(
-        uploaders.filter((u) => u.trial === isTrial).map((u) => ({ id: u.id, name: u.name ?? "" })),
+        uploaders.flatMap((u) => {
+          const name = written.get(u.id);
+          return u.trial === isTrial && name ? [{ id: u.id, name }] : [];
+        }),
       ),
     ]),
   );
-  const known = new Map(data.uploaders.map((u) => [u.id, u]));
-  const nameOf = (id: string) => {
-    const uploader = uploaders.find((u) => u.id === id);
-    // BR8: a guest deleted from the list leaves no name.
-    if (!uploader?.name || (known.get(id)?.from === "link" && !uploader.guest_id)) {
-      return "Un ospite";
-    }
-    return shownNames.get(id) ?? uploader.name;
-  };
-  const names = new Map(uploaders.map((u) => [u.id, nameOf(u.id)]));
+  const names = new Map(uploaders.map((u) => [u.id, shownNames.get(u.id) ?? "Un ospite"]));
 
   const people: Person[] = uploaders.flatMap((u) => {
     const counted_ = known.get(u.id);
@@ -278,6 +335,7 @@ export async function loadPhotos(
       open: originalUrl(p.id, now),
       download: originalUrl(p.id, now, { download: true }),
       unreachable: Boolean(code) && !isFullCode(code!),
+      sight: moderation ? sightOf(p) : null,
     };
   });
 
@@ -316,7 +374,9 @@ export async function loadPhotos(
       deleting,
       retrying,
       people: data.uploaders.filter((u) => !u.trial && u.files > 0).length,
+      decide,
     },
+    moderation,
     space: { used, left: free },
     people,
     items,

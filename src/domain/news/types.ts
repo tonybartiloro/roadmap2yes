@@ -73,7 +73,11 @@ export type PhotoEventKind =
   | "trial_deleted"
   | "uploader_renamed"
   | "uploader_blocked"
-  | "uploader_unblocked";
+  | "uploader_unblocked"
+  | "gallery_on"
+  | "gallery_off"
+  | "files_hidden"
+  | "files_shown";
 
 /** `photo_events` row: what the couple did with the guests' photos (BR21). Never a guest's name. */
 export interface PhotoEventEntry {

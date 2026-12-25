@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Film, Image as ImageIcon, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PhotoItem } from "./data";
-import { durationText } from "./model";
+import { durationText, sightPill } from "./model";
 
 const dayTime = new Intl.DateTimeFormat("it-IT", {
   timeZone: "Europe/Rome",
@@ -25,11 +25,12 @@ export const when = (at: string) =>
 export const PILL =
   "inline-flex items-center gap-1 rounded-full bg-black/68 px-2 py-0.5 text-[13px] leading-5 font-semibold text-white tabular-nums";
 
-const STATE_LABEL: Partial<Record<PhotoItem["state"], string>> = {
-  hidden: "Nascosta",
-  reported: "Nascosta",
-  deleting: "Da eliminare",
-};
+function stateLabel(item: PhotoItem): string | null {
+  const video = item.kind === "video";
+  if (item.state === "deleting") return "Da eliminare";
+  if (item.sight) return sightPill(item.sight, video);
+  return item.state === "ready" ? null : video ? "Nascosto" : "Nascosta";
+}
 
 /** The picture of a file, or why there is none (BR15, BR12). */
 export function Picture({
@@ -84,7 +85,7 @@ export function Tile({
   leaving: boolean;
   onPress: () => void;
 }) {
-  const state = STATE_LABEL[item.state];
+  const state = stateLabel(item);
   const label = `${item.kind === "video" ? "Video" : "Foto"} di ${item.name}, ${when(item.at)}${
     state ? `, ${state.toLowerCase()}` : ""
   }${item.trial ? ", di prova" : ""}`;

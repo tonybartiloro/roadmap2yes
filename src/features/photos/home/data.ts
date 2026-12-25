@@ -19,6 +19,8 @@ export type HomeNotice = {
   title: string;
   detail: string;
   href: string;
+  /** What the couple has to decide (release 2); without it the icon follows the tone. */
+  about?: "requests" | "waiting";
 };
 
 export type HomePhotos = {
@@ -43,6 +45,7 @@ const SPACE_NAME: Record<string, string> = {
 };
 const SETTINGS_PAGE = "/altro/foto-ospiti";
 const PHOTOS_PAGE = "/invitati/foto";
+const DECIDE_PAGE = `${PHOTOS_PAGE}?tipo=da-decidere`;
 const SENT = ["ready", "hidden", "reported"];
 const THUMBS = 4;
 
@@ -54,6 +57,63 @@ function spaceNotice(service: { id: string; kind: string; failed_code: string })
       ? [`Foto: ricollegate ${name}`, "Il consenso che avevate dato non vale più."]
       : [`Foto: ${name} non risponde`, "Controllate il collegamento."];
   return { id: service.id, tone: "fault", title, detail, href: SETTINGS_PAGE };
+}
+
+/**
+ * Requests to remove and files waiting for a yes (AC11, P1), trials apart. A database without release 2 has
+ * no such columns: the counts fail and nothing is said.
+ */
+async function decideNotices(db: Db, liveIds: string[]): Promise<HomeNotice[]> {
+  const count = async (group: "requests" | "waiting", kind: "photo" | "video") => {
+    const select = db
+      .from("photos")
+      .select("id", { count: "exact", head: true })
+      .in("service_id", liveIds)
+      .eq("trial", false)
+      .eq("to_decide", true)
+      .eq("kind", kind);
+    const answer = await (group === "waiting"
+      ? select.eq("state", "hidden")
+      : select.in("state", ["ready", "reported"]));
+    return answer.error ? 0 : (answer.count ?? 0);
+  };
+  const [asked, askedVideos, held, heldVideos] = await Promise.all([
+    count("requests", "photo"),
+    count("requests", "video"),
+    count("waiting", "photo"),
+    count("waiting", "video"),
+  ]);
+  // a space that does not break: the number stays with its word
+  const what = (photos: number, videos: number) =>
+    `${photos + videos}\u00a0${videos === 0 ? "foto" : photos === 0 ? "video" : "file"}`;
+  const requests = asked + askedVideos;
+  const waiting = held + heldVideos;
+  const notices: HomeNotice[] = [];
+  if (requests > 0) {
+    const it = asked === 0 ? "lo" : "la";
+    notices.push({
+      id: "requests",
+      tone: "default",
+      about: "requests",
+      title: `Hanno chiesto di togliere ${what(asked, askedVideos)}`,
+      detail:
+        requests === 1
+          ? `Decidete se rimetter${it} o eliminar${it}.`
+          : "Decidete se rimetterle o eliminarle.",
+      href: DECIDE_PAGE,
+    });
+  }
+  if (waiting > 0) {
+    notices.push({
+      id: "waiting",
+      tone: "default",
+      about: "waiting",
+      title: `${what(held, heldVideos)} ${waiting === 1 ? "aspetta" : "aspettano"} il vostro sì`,
+      detail: "Gli ospiti le vedono solo dopo.",
+      href: DECIDE_PAGE,
+    });
+  }
+  return notices;
 }
 
 async function read(db: Db, today: PlainDate): Promise<HomePhotos | null> {
@@ -118,15 +178,16 @@ async function read(db: Db, today: PlainDate): Promise<HomePhotos | null> {
     };
   }
 
-  const notices: HomeNotice[] = enabled
+  const faults: HomeNotice[] = enabled
     ? live.flatMap((s) =>
         s.state === "on" && s.failed_code
           ? [spaceNotice({ id: s.id, kind: s.kind, failed_code: s.failed_code })]
           : [],
       )
     : [];
+  const notices = [...faults, ...(files > 0 ? await decideNotices(db, liveIds) : [])];
 
-  if (enabled && notices.length === 0) {
+  if (enabled && faults.length === 0) {
     const stats = data.services.filter((s) => s.state !== "off");
     const rooms = stats.filter((s) => s.state === "on").map((s) => s.room);
     const used = stats.reduce((sum, s) => sum + s.bytes, 0);
