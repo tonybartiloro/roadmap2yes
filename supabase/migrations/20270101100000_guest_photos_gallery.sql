@@ -360,10 +360,14 @@ begin
     perform private.photo_traffic_add('shown', v_shown, v_now);
   end if;
 
+  -- the totals of this list: the viewer says "3 di 12"
   select count(*) filter (where p.kind = 'photo'), count(*) filter (where p.kind = 'video')
   into v_photos, v_videos
   from public.photos p
-  where p.wedding_id = v_a.wedding_id and p.trial = v_a.trial and private.photo_visible(p, v_a.trial, v_now);
+  where p.wedding_id = v_a.wedding_id and p.trial = v_a.trial
+    and (not coalesce(p_mine, false) or p.uploader_id = any (v_mine))
+    and (private.photo_visible(p, v_a.trial, v_now) or (p.uploader_id = any (v_mine)
+      and p.state in ('ready', 'hidden', 'reported') and private.photo_readable(p.service_id, v_now)));
 
   return jsonb_build_object('ok', true, 'files', v_files, 'more', v_more, 'photos', v_photos, 'videos', v_videos,
     'last_day', private.photo_last_day(v_a.wedding_id));

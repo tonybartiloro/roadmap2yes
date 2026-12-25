@@ -100,6 +100,7 @@ select is(pg_temp.gallery() ->> 'photos', '3', 'counted');
 select is(pg_temp.gallery() ->> 'last_day', '2031-07-12', 'the last day');
 select is(pg_temp.gallery('anna') -> 'files' -> 2 ->> 'mine', 'true', 'my own is marked');
 select is(jsonb_array_length(pg_temp.gallery('anna', true) -> 'files'), 1, 'Le mie');
+select is(pg_temp.gallery('anna', true) ->> 'photos', '1', 'Le mie: its own total');
 select is(public.photo_gallery(pg_temp.h('qr'), null, null, false, null, null, 2, :'day') ->> 'more', 'true', 'there is more');
 select is(public.photo_gallery(pg_temp.h('qr'), null, null, false,
   (public.photo_gallery(pg_temp.h('qr'), null, null, false, null, null, 2, :'day') -> 'files' -> 1 ->> 'at')::timestamptz,
@@ -111,6 +112,7 @@ update public.photos set state = 'hidden', hidden_why = 'couple' where id = :'p1
 select tests.login_service();
 select is(pg_temp.seen(:'p1'::uuid), null, 'hidden: not listed');
 select is(pg_temp.seen(:'p1'::uuid, 'anna'), 'you', 'but to who sent it, as Solo tu');
+select is(array[pg_temp.gallery() ->> 'photos', pg_temp.gallery('anna') ->> 'photos'], array['2', '3'], 'the total is what the list shows');
 select is(pg_temp.take(:'p1'::uuid) ->> 'reason', 'gone', 'hidden: not taken');
 :su
 update public.photos set state = 'ready', hidden_why = null where id = :'p1'::uuid;
@@ -272,8 +274,9 @@ select is(array[private.photo_traffic_fits('watch_far', 3000, :'day'), private.p
 update public.photos set real_bytes = 999999000 where id = :'p2'::uuid;
 select is(array[private.photo_traffic_fits('watch_far', 999999000, :'day'), private.photo_traffic_fits('watch_far', 999999001, :'day')],
   array[true, false], 'from 1 GB stored, once');
-update public.photos set real_bytes = 999998999 where id = :'p2'::uuid;
-select is(private.photo_traffic_fits('watch_far', 1999998998, :'day'), true, 'one byte under 1 GB, twice');
+update public.photos set real_bytes = 599999000 where id = :'p2'::uuid;
+select is(array[private.photo_traffic_fits('watch_far', 999999000, :'day'), private.photo_traffic_fits('watch_far', 999999001, :'day')],
+  array[true, false], '600 MB stored: up to 1 GB, no step');
 update public.photos set real_bytes = 1000 where id = :'p2'::uuid;
 select is(array[private.photo_traffic_fits('shown', 100, :'day'), private.photo_traffic_fits('shown', 101, :'day')],
   array[true, false], 'small pictures: 30 GB');

@@ -162,8 +162,8 @@ $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- Traffic: as 20270101100000 but what is watched from Backblaze. It gives free downloads up to 3 times what is
--- stored: while less than 1 GB is there a video would play about once a month, so up to 2 times; from 1 GB, once
--- the stored bytes. The rest stays to the couple.
+-- stored: while less than 1 GB is there a video would play about once a month, so up to 2 times but never over 1 GB; from
+-- 1 GB, once the stored bytes. The rest stays to the couple.
 -- ---------------------------------------------------------------------------------------------
 
 create or replace function private.photo_traffic_fits(p_purpose text, p_bytes bigint, p_now timestamptz)
@@ -192,7 +192,7 @@ as $$
     when p_purpose = 'watch' then s.same + p_bytes <= 60000000000
     when p_purpose = 'shown' then s.same + p_bytes <= 30000000000
     when p_purpose = 'watch_far' then s.same + p_bytes <= (
-      select case when f.stored < 1000000000 then 2 * f.stored else f.stored end
+      select greatest(f.stored, least(2 * f.stored, 1000000000))
       from (select coalesce(sum(coalesce(p.real_bytes, p.declared_bytes)), 0) as stored from public.photos p
         join public.photo_services v on v.id = p.service_id
         where v.kind <> 'drive' and p.state in ('ready', 'hidden', 'reported')) f)
