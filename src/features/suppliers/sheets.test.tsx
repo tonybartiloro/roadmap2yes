@@ -306,6 +306,25 @@ describe("SupplierSheet", () => {
     });
   });
 
+  it("says which supplier a new one replaces", async () => {
+    renderSheet({ kind: "item", itemId: "i1" }, { items: [item({ supplierId: "s1" })] });
+    await userEvent.type(box("Nome"), "Forno Prova");
+    await save();
+    expect(sent().item).toMatchObject({ mode: "link", fromSupplierId: "s1" });
+  });
+
+  it("frees the sheet and keeps the typing when a save gets no answer", async () => {
+    mocks.save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderSheet();
+    await userEvent.type(box("Nome"), "Foto Prova");
+    await save();
+    screen.getByText("Non so se la scheda di Foto Prova è stata salvata. Controlla.");
+    expect(box("Nome")).toHaveProperty("value", "Foto Prova");
+    expect(screen.getByRole("button", { name: "Annulla" })).toHaveProperty("disabled", false);
+    await save();
+    expect(mocks.save.mock.calls[1]![0].supplier.requestKey).toBe(sent().supplier.requestKey);
+  });
+
   it("keeps what was typed after a failure, with the same request key", async () => {
     mocks.save.mockResolvedValue({ ok: false, code: "unreachable", message: "Non raggiungibile." });
     const { onOpenChange } = renderSheet();
@@ -398,6 +417,16 @@ describe("EditSheet", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("frees the sheet when the save gets no answer", async () => {
+    mocks.update.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderEdit();
+    await userEvent.type(box("Note"), "Bouquet");
+    await save();
+    screen.getByText("Non so se la scheda di Fiori Prova è stata salvata. Controlla.");
+    expect(box("Note")).toHaveProperty("value", "Bouquet");
+    expect(screen.getByRole("button", { name: "Salva" })).toHaveProperty("disabled", false);
+  });
+
   it("opens the conflict dialog and saves over the newer version", async () => {
     mocks.update
       .mockResolvedValueOnce({
@@ -471,6 +500,23 @@ describe("AssignSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: "Vedi cosa è cambiato" }));
     screen.getByRole("cell", { name: "Foto Prova" });
     screen.getByRole("cell", { name: "Fiori Prova" });
+  });
+
+  it("frees the sheet when the choice gets no answer", async () => {
+    mocks.assign.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderAssign();
+    await userEvent.click(screen.getByRole("radio", { name: /Fiori Prova/ }));
+    await save();
+    screen.getByText(/Non so se la scelta del fornitore di «Torta» è stata salvata/);
+    expect(screen.getByRole("button", { name: "Salva" })).toHaveProperty("disabled", false);
+  });
+
+  it("reads the page again when the supplier is gone", async () => {
+    mocks.assign.mockResolvedValue({ ok: false, code: "supplier_gone", message: "Non c'è più." });
+    renderAssign();
+    await userEvent.click(screen.getByRole("radio", { name: /Fiori Prova/ }));
+    await save();
+    expect(mocks.refresh).toHaveBeenCalled();
   });
 
   it("passes to the whole sheet, at once when there is no supplier", async () => {

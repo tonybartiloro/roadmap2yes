@@ -228,6 +228,31 @@ describe("list and supplier", () => {
     );
   });
 
+  it("keeps the same supplier beside the list after its late payment is paid", () => {
+    const late: PaymentView[] = [
+      payment("p1", "i1", { dueDate: "2026-12-01" }),
+      payment("p3", "i2", { dueDate: "2026-12-21" }),
+    ];
+    const parts = { ...BOTH, payments: late };
+    const view = show(parts);
+    column().getByRole("heading", { name: "Fiori Prova", level: 2 });
+    view.rerender(
+      <SuppliersShell {...data({ ...parts, payments: [{ ...late[0]!, paid: true }, late[1]!] })} />,
+    );
+    column().getByRole("heading", { name: "Fiori Prova", level: 2 });
+  });
+
+  it("does not say all is paid while an item has no payment", () => {
+    // Soldi nets the two in their category: its own total is zero.
+    show({
+      suppliers: [FIORI],
+      items: [item("i1", { supplierId: "s1" }), item("i2", { agreedCents: 20_000 })],
+      payments: [payment("p1", "i1", { amountCents: 120_000, paid: true })],
+    });
+    expect(within(document.body).queryByText("Tutto pagato", { selector: "p.bg-card" })).toBeNull();
+    expect(screen.getByTestId("suppliers-left").textContent).toMatch(/€\s0/);
+  });
+
   it("counts several late payments and says when all is paid", () => {
     show({
       ...BOTH,
@@ -377,7 +402,53 @@ describe("focus", () => {
     show(BOTH);
     await remove();
     await act(() => mocks.toast.mock.calls[0]![1].action.onClick());
-    expect(mocks.toast.error).toHaveBeenCalledWith("Non è stato possibile rimetterlo.");
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "Non è stato possibile rimetterlo.",
+      expect.anything(),
+    );
+  });
+
+  it("keeps the contacts and offers to try again when Annulla fails", async () => {
+    mocks.remove.mockResolvedValue(deleted);
+    mocks.restore
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: false, code: "session", message: "altro" })
+      .mockResolvedValueOnce({ ok: true, data: { supplierId: "s2", relinked: 2 } });
+    show(BOTH);
+    await remove();
+    await act(() => mocks.toast.mock.calls[0]![1].action.onClick());
+    const failed = () => mocks.toast.error.mock.calls.at(-1)!;
+    expect(failed()[0]).toBe("Non è stato possibile rimetterlo.");
+    expect(failed()[1]).toMatchObject({ duration: Infinity, action: { label: "Riprova" } });
+    await act(async () => failed()[1].action.onClick());
+    expect(failed()[1].description).toContain("poi toccate «Riprova»");
+    await act(async () => failed()[1].action.onClick());
+    expect(mocks.restore).toHaveBeenCalledTimes(3);
+    expect(mocks.restore).toHaveBeenLastCalledWith(deleted.data);
+    expect(mocks.toast.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("says when a delete gets no answer", async () => {
+    mocks.remove.mockRejectedValue(new TypeError("Failed to fetch"));
+    show(BOTH);
+    await remove();
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "Non so se l'eliminazione di Fiori Prova è stata salvata. Controlla.",
+    );
+  });
+
+  it("comes back to the supplier's card after a price added on a phone", async () => {
+    wide = false;
+    mocks.segment = "s1";
+    const view = show({ suppliers: [FIORI] });
+    await userEvent.click(button("Aggiungi il prezzo"));
+    view.rerender(
+      <SuppliersShell
+        {...data({ suppliers: [FIORI], items: [item("i1", { supplierId: "s1" })] })}
+      />,
+    );
+    await userEvent.click(button("Annulla"));
+    await waitFor(() => expect(document.activeElement?.id).toBe("supplier-detail"));
   });
 
   it("goes to the In Soldi title after a change of supplier", async () => {

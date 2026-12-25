@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -141,6 +141,34 @@ describe("PaymentsPage (AC9)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Aggiungi, Torta/ }));
     expect((screen.getByLabelText("Importo") as HTMLInputElement).value).toBe("500,00");
     expect(screen.getByRole("radio", { name: "Saldo" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("gives the focus back after the sheet, to the group's title if the row is gone", async () => {
+    const view = show(full());
+    const pencil = () =>
+      within(screen.getByTestId("payment-row-jan")).getByRole("button", { name: /Modifica/ });
+    await userEvent.click(pencil());
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    await waitFor(() => expect(document.activeElement).toBe(pencil()));
+
+    await userEvent.click(screen.getByRole("button", { name: /^Aggiungi, Torta/ }));
+    view.rerender(
+      <PaymentsPage
+        // Both covered now: the "Senza un pagamento" group is gone.
+        snapshot={snapshot(
+          [item("Bouquet", { supplierId: "s1" }), item("Torta", { agreedCents: 50_000 })],
+          [
+            pay("jan", "Bouquet", { amountCents: 100_000 }),
+            pay("new", "Torta", { amountCents: 50_000 }),
+          ],
+        )}
+        suppliers={READY}
+        today={TODAY}
+        canWrite
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    await waitFor(() => expect(document.activeElement?.id).toBe("to-pay-heading"));
   });
 
   it("says when the rows add up to more than the total, naming the only item", () => {

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } fro
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { PageHeader } from "@/components/PageHeader";
 import { isWideNow, SideColumn } from "@/components/SideColumn";
 import { useHydrated } from "@/components/use-hydrated";
@@ -43,12 +44,13 @@ import {
   SupplierList,
 } from "./SuppliersList";
 import { SupplierSheet } from "./SupplierSheet";
-import type { SupplierStart, SupplierView } from "./types";
+import type { DeletedSupplier, SupplierStart, SupplierView } from "./types";
 
 const LIST = "/budget/fornitori";
 const ADD_ID = "add-supplier";
 const DETAIL_ID = "supplier-detail";
 const MAX_SUPPLIERS = 100;
+const NOT_RESTORED = "Non è stato possibile rimetterlo.";
 /** Past the closing of a sheet or dialog, which gives the focus back to its own opener. */
 const FOCUS_AFTER_MS = 100;
 
@@ -132,7 +134,12 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
   const groups = paymentGroups(budgetInput(snapshot), today);
   const orphans = orphanItems(snapshot);
   const named = rows.find((r) => r.supplier.id === segment) ?? null;
-  const shown = named ?? firstToShow(rows);
+  // The one first shown beside the list stays while it exists: paying it must not swap the card.
+  const [first, setFirst] = useState(() => firstToShow(rows)?.supplier.id ?? null);
+  const stays = rows.some((r) => r.supplier.id === first);
+  const kept = stays ? first : (firstToShow(rows)?.supplier.id ?? null);
+  if (kept !== first) setFirst(kept);
+  const shown = named ?? rows.find((r) => r.supplier.id === kept) ?? null;
   const onDetail = named !== null && !wide;
 
   // A phone goes back to where it left the list.
@@ -167,18 +174,66 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
   }
 
   const add = (start: SupplierStart) => show({ kind: "add", start });
-  const addButton = () => document.getElementById(ADD_ID);
+  // A supplier's own page on a phone has no "Aggiungi": its card then.
+  const addButton = () => document.getElementById(ADD_ID) ?? document.getElementById(DETAIL_ID);
 
   const paymentById = (id: string) => snapshot.payments.find((p) => p.id === id);
   const markPaid = (payment: PaymentView) => void payments.markPaid(payment);
 
+  // A toast can outlive the page: then "Annulla" must not navigate back to it.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /** "Annulla": `deleted` is the only copy of the contacts, so a failure keeps it on screen. */
+  async function restore(deleted: DeletedSupplier) {
+    const restored = await attempt(() => restoreSupplierAction(deleted));
+    if (restored === "lost" || !restored.ok) {
+      const description =
+        restored === "lost"
+          ? lostMessage(`la scheda di ${deleted.contacts.name}`)
+          : restored.code === "session"
+            ? "La sessione è scaduta: entrate di nuovo in un'altra scheda, poi toccate «Riprova»."
+            : restored.message === NOT_RESTORED
+              ? undefined
+              : restored.message;
+      toast.error(NOT_RESTORED, {
+        ...(description ? { description } : {}),
+        duration: Infinity,
+        closeButton: true,
+        action: { label: "Riprova", onClick: () => void restore(deleted) },
+      });
+      return;
+    }
+    const lost = deleted.itemIds.length - restored.data.relinked;
+    if (lost > 0) {
+      toast(
+        lost === 1
+          ? "È tornato; 1 voce aveva già un altro fornitore."
+          : `È tornato; ${lost} voci avevano già un altro fornitore.`,
+      );
+    }
+    if (!here.current) return;
+    const { supplierId } = restored.data;
+    if (isWideNow()) router.replace(`${LIST}/${supplierId}`, { scroll: false });
+    setFocusId(rowId(supplierId));
+  }
+
   async function remove(supplier: SupplierView) {
     const at = rows.findIndex((r) => r.supplier.id === supplier.id);
     const neighbour = (rows[at + 1] ?? rows[at - 1])?.supplier.id;
-    const result = await deleteSupplierAction({
-      supplierId: supplier.id,
-      version: supplier.version,
-    });
+    const result = await attempt(() =>
+      deleteSupplierAction({ supplierId: supplier.id, version: supplier.version }),
+    );
+    if (result === "lost") {
+      toast.error(lostMessage(`l'eliminazione di ${supplier.name}`));
+      readAgain(() => router.refresh());
+      return;
+    }
     if (!result.ok) {
       toast.error(result.message);
       router.refresh();
@@ -189,27 +244,7 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
     setFocusId(neighbour ? rowId(neighbour) : ADD_ID);
     toast(`«${supplier.name}» eliminato.`, {
       duration: UNDO_MS,
-      action: {
-        label: "Annulla",
-        onClick: async () => {
-          const restored = await restoreSupplierAction(deleted);
-          if (!restored.ok) {
-            toast.error(restored.message);
-            return;
-          }
-          const lost = deleted.itemIds.length - restored.data.relinked;
-          if (lost > 0) {
-            toast(
-              lost === 1
-                ? "È tornato; 1 voce aveva già un altro fornitore."
-                : `È tornato; ${lost} voci avevano già un altro fornitore.`,
-            );
-          }
-          const { supplierId } = restored.data;
-          if (isWideNow()) router.replace(`${LIST}/${supplierId}`, { scroll: false });
-          setFocusId(rowId(supplierId));
-        },
-      },
+      action: { label: "Annulla", onClick: () => restore(deleted) },
     });
   }
 
@@ -295,7 +330,11 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
         <div className="flex min-w-0 flex-col gap-4">
           <SummaryCard totals={groups.totals} />
           <Notice
-            totals={groups.totals}
+            allPaid={
+              groups.totals.agreed > 0 &&
+              groups.uncovered.length === 0 &&
+              rows.every((r) => r.figures.left === 0)
+            }
             late={groups.late}
             onPaid={
               canWrite

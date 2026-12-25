@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Input } from "@/components/ui/input";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { VersionedResult } from "@/features/budget/types";
@@ -103,8 +104,19 @@ function Body({
       onOpenChange(false);
       return;
     }
-    const send = (version: number) =>
-      updateSupplierAction({ supplierId: supplier.id, version, contacts });
+    // Also "Salva comunque" goes through here: no answer is a failure like the others.
+    const send = async (version: number): Promise<VersionedResult> => {
+      const sent = await attempt(() =>
+        updateSupplierAction({ supplierId: supplier.id, version, contacts }),
+      );
+      if (sent !== "lost") return sent;
+      readAgain(() => router.refresh());
+      return {
+        ok: false,
+        code: "unreachable",
+        message: lostMessage(`la scheda di ${contacts.name}`),
+      };
+    };
     setPending(true);
     const result = await send(supplier.version);
     setPending(false);

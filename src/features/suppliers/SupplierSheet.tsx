@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ItemView, PaymentView } from "@/features/budget/types";
@@ -265,9 +266,22 @@ function Body({
       return;
     }
     setErrors({});
+    // A new supplier for an item that has one: the save must say which it takes the place of.
+    const replaced = start.kind === "item" ? item?.supplierId : null;
+    const { item: wanted } = parsed.input;
+    const input =
+      replaced && wanted && wanted.mode !== "new"
+        ? { ...parsed.input, item: { ...wanted, fromSupplierId: replaced } }
+        : parsed.input;
     setPending(true);
-    const result = await saveSupplierAction(parsed.input);
+    const result = await attempt(() => saveSupplierAction(input));
     setPending(false);
+    if (result === "lost") {
+      // The request key and the versions make the retry safe.
+      setFormError(lostMessage(`la scheda di ${values.name.trim()}`));
+      readAgain(() => router.refresh());
+      return;
+    }
     if (!result.ok) {
       setFormError(result.message);
       if (STALE.has(result.code)) router.refresh();

@@ -612,6 +612,50 @@ describe("TotalSheet (AC33, AC38)", () => {
 });
 
 describe("ItemSheet (AC35, AC40)", () => {
+  it("names the supplier the partner gave the item while the sheet was open", async () => {
+    mocks.actions.updateItemAction.mockResolvedValue({
+      ok: false,
+      code: "conflict",
+      message: "Modificato.",
+      conflict: {
+        current: {
+          description: "Menu",
+          status: "planned",
+          plannedCents: 100_000,
+          agreedCents: null,
+          supplierId: "s1",
+          version: 2,
+        },
+        changedByName: "Tito",
+      },
+    });
+    render(
+      <ItemSheet
+        open
+        onOpenChange={() => {}}
+        categoryId="cat"
+        item={{
+          id: "i",
+          categoryId: "cat",
+          description: "Menu",
+          status: "planned",
+          plannedCents: 100_000,
+          agreedCents: null,
+          version: 1,
+        }}
+        partnerName="Jolanda"
+        onStale={() => {}}
+        supplierNames={{ s1: "Fiori Prova" }}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Descrizione"), " cena");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vedi cosa è cambiato" }));
+    expect(screen.getByRole("rowheader", { name: "Fornitore" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Fiori Prova" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Nessun fornitore" })).toBeTruthy();
+  });
+
   it("adds an item with planned amount and status", async () => {
     mocks.actions.addItemAction.mockResolvedValue({ ok: true, data: { itemId: "x" } });
     render(

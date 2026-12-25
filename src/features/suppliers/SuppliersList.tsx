@@ -75,18 +75,19 @@ export function PaymentsLink() {
 
 /** One late payment, several, or nothing left to pay. */
 export function Notice({
-  totals,
+  allPaid,
   late,
   onPaid,
 }: {
-  totals: PaymentGroups["totals"];
+  /** Nothing left to any supplier and no item without a payment: Soldi's netted total is not enough. */
+  allPaid: boolean;
   late: PaymentGroups["late"];
   /** Absent: read only. */
   onPaid?: ((paymentId: string) => void) | undefined;
 }) {
   const [first] = late;
   if (!first) {
-    if (totals.agreed === 0 || totals.remaining > 0) return null;
+    if (!allPaid) return null;
     return (
       <p className="bg-card shadow-card flex items-center gap-3 rounded-[20px] px-4 py-3 font-semibold lg:px-5">
         <CircleCheck aria-hidden className="text-success size-5 shrink-0" />

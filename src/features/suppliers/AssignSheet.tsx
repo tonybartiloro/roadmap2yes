@@ -4,10 +4,12 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supplierFigures } from "@/domain/suppliers";
 import { updateItemSupplierAction } from "@/features/budget/actions";
+import { SUPPLIER_LINK_FIELD_LABELS } from "@/features/budget/field-labels";
 import { useConflict } from "@/features/budget/use-conflict";
 import type { ItemView, PaymentView, VersionedResult } from "@/features/budget/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -23,6 +25,7 @@ import type { SupplierView } from "./types";
 
 /** Radio value of "Nessun fornitore": never an id. */
 const NONE = "none";
+const GONE: ReadonlySet<string> = new Set(["not_found", "supplier_gone"]);
 
 export type AssignSheetProps = SheetFrameProps & {
   /** An item with a supplier gives "Cambia fornitore", one without "Dai un fornitore". */
@@ -91,6 +94,8 @@ function Body({
   function finish(result: VersionedResult, supplierId: string | null) {
     if (!result.ok) {
       setFormError(result.message);
+      // The message says the page was read again, and a deleted supplier must leave the list.
+      if ("code" in result && GONE.has(result.code)) router.refresh();
       return;
     }
     toast(supplierId ? "Fornitore cambiato." : `«${item.description}» ora è senza fornitore.`);
@@ -99,7 +104,7 @@ function Body({
   }
 
   const conflict = useConflict({
-    labels: { supplierId: "Fornitore" },
+    labels: SUPPLIER_LINK_FIELD_LABELS,
     formatValue: (_field, value) => nameOf(value),
     partnerName,
     onResolved: (result) => finish(result, chosen === NONE ? null : chosen),
@@ -121,8 +126,15 @@ function Body({
       onOpenChange(false);
       return;
     }
-    const send = (version: number) =>
-      updateItemSupplierAction({ itemId: item.id, version, supplierId });
+    const send = async (version: number): Promise<VersionedResult> => {
+      const sent = await attempt(() =>
+        updateItemSupplierAction({ itemId: item.id, version, supplierId }),
+      );
+      if (sent !== "lost") return sent;
+      readAgain(() => router.refresh());
+      const what = `la scelta del fornitore di «${item.description}»`;
+      return { ok: false, code: "unreachable", message: lostMessage(what) };
+    };
     setPending(true);
     const result = await send(item.version);
     setPending(false);

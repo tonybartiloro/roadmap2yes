@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Clock } from "lucide-react";
@@ -71,6 +71,23 @@ export function PaymentsPage({
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // The sheet has no trigger: where the focus goes back, and the group's title if that row is gone.
+  const opener = useRef<{ from: HTMLElement | null; heading: string | undefined }>(null);
+  const openSheet = (next: Sheet) => {
+    const from = document.activeElement as HTMLElement | null;
+    const group = from?.closest("section[aria-labelledby]");
+    opener.current = { from, heading: group?.getAttribute("aria-labelledby") ?? undefined };
+    setSheet(next);
+  };
+  const closeSheet = () => {
+    setSheet(null);
+    setTimeout(() => {
+      const { from, heading } = opener.current ?? {};
+      if (from?.isConnected) return from.focus();
+      const title = heading ? document.getElementById(heading) : null;
+      (title ?? document.getElementById("to-pay-heading"))?.focus();
+    }, 0);
+  };
   const actions = usePaymentActions({ partnerName: snapshot.partnerName, today });
   const groups = paymentGroups(budgetInput(snapshot), today);
   const { totals, late, months, undated, uncovered, paid, notCounted } = groups;
@@ -103,7 +120,7 @@ export function PaymentsPage({
 
   const paymentOf = (id: string) => snapshot.payments.find((p) => p.id === id);
   const edit = (line: PaymentLine) =>
-    canWrite ? { onEdit: () => setSheet({ kind: "edit", paymentId: line.paymentId }) } : {};
+    canWrite ? { onEdit: () => openSheet({ kind: "edit", paymentId: line.paymentId }) } : {};
   const named = (line: PaymentLine) => `${titleOf(line)}, ${money(line.amountCents)}`;
   const paidText = (line: PaymentLine) =>
     line.paidOn ? `pagato il ${day(line.paidOn, today)}` : "pagato";
@@ -275,7 +292,7 @@ export function PaymentsPage({
                     detail="Restano senza un pagamento"
                     columns={{ date: "—", below: "restano senza un pagamento" }}
                     name={`${titleOf(row)}, ${money(row.amountCents)}`}
-                    {...(canWrite ? { onAdd: () => setSheet({ kind: "add", row }) } : {})}
+                    {...(canWrite ? { onAdd: () => openSheet({ kind: "add", row }) } : {})}
                   />
                 ))}
               </Section>
@@ -302,7 +319,7 @@ export function PaymentsPage({
           key={edited?.id ?? `new-${sheetItem.id}`}
           open
           onOpenChange={(open) => {
-            if (!open) setSheet(null);
+            if (!open) closeSheet();
           }}
           item={sheetItem}
           payment={edited ?? null}
@@ -339,7 +356,11 @@ function Summary({
   const only = overItems.length === 1 ? overItems[0]! : null;
   return (
     <section aria-labelledby="to-pay-heading" className={cn(CARD_BOX, "p-5")}>
-      <h2 id="to-pay-heading" className="text-muted-foreground font-sans text-sm font-semibold">
+      <h2
+        id="to-pay-heading"
+        tabIndex={-1}
+        className="text-muted-foreground font-sans text-sm font-semibold"
+      >
         Da pagare
       </h2>
       <p
@@ -398,7 +419,11 @@ function Section({ group, total, children }: { group: Group; total: string; chil
           group.late && "text-destructive",
         )}
       >
-        <h2 id={heading} className={cn(CARD_TITLE, "flex items-center gap-2 xl:col-span-2")}>
+        <h2
+          id={heading}
+          tabIndex={-1}
+          className={cn(CARD_TITLE, "flex items-center gap-2 xl:col-span-2")}
+        >
           {group.late ? <Clock aria-hidden className="size-[18px] shrink-0" /> : null}
           {group.title}
         </h2>
