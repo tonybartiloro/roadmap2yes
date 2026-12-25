@@ -1,21 +1,69 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attempt, lostMessage, readAgain } from "./lost-write";
 
-afterEach(() => vi.restoreAllMocks());
+const answer = vi.fn<typeof fetch>();
+beforeEach(() => {
+  answer.mockReset().mockResolvedValue(new Response(null, { status: 200 }));
+  vi.stubGlobal("fetch", answer);
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("lost writes", () => {
-  it("reads again at once, or once the connection is back", () => {
+  const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  const refused = () => Promise.reject(new TypeError("Failed to fetch"));
+
+  it("reads again only after the app has answered", async () => {
     const refresh = vi.fn();
     readAgain(refresh);
+    expect(refresh).not.toHaveBeenCalled();
+    await settle();
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(answer).toHaveBeenCalledWith(
+      "/brand/mark.svg",
+      expect.objectContaining({ method: "HEAD", cache: "no-store" }),
+    );
+  });
 
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  it("online but out of reach: no reload, it tries again later", async () => {
+    answer
+      .mockImplementationOnce(refused)
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const refresh = vi.fn();
     readAgain(refresh);
+    await settle(2000);
+    expect(refresh).not.toHaveBeenCalled();
+    await settle(5000);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops trying after a while; a new connection starts again", async () => {
+    answer.mockImplementation(refused);
+    const refresh = vi.fn();
+    readAgain(refresh);
+    await settle(10 * 60_000);
+    expect(answer).toHaveBeenCalledTimes(6);
+    answer.mockResolvedValue(new Response(null, { status: 200 }));
     window.dispatchEvent(new Event("online"));
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("offline: asks nothing until the connection is back", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const refresh = vi.fn();
+    readAgain(refresh);
+    await settle(60_000);
+    expect(answer).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
     window.dispatchEvent(new Event("online"));
-    expect(refresh).toHaveBeenCalledTimes(2);
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("turns a rejection into 'lost' and passes an answer through", async () => {
