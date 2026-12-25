@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "Ok" to "fornitori e pagamenti: acconti, saldi e scadenze"; "procedi pure con la prossima feature" | R-20 | M | in discussion |
+| "Ok" to "fornitori e pagamenti: acconti, saldi e scadenze"; "procedi pure con la prossima feature" | R-20 | M | approved 2026-12-25 |
 
 ## Goal
 The couple knows whom to pay, how much and when, and finds a supplier's phone number in one tap. Deposits, balances and due dates already exist in Soldi, but the way there is four steps long (estimated cost, "Porta in Soldi", agreed price, payment). One sheet must do it all: who, how much, deposit, balance.
@@ -40,7 +40,7 @@ The couple knows whom to pay, how much and when, and finds a supplier's phone nu
 | # | Rule / case | Source |
 |---|---|---|
 | BR1 | Money and category live only in Soldi items and payments. A supplier has neither: its figures are sums of its items. | no duplicates |
-| BR2 | Deposit greater than the agreed price: refused beside the field. Deposit equal to it: no balance. | proposed |
+| BR2 | Deposit greater than the agreed price: refused beside the field. Deposit equal to it: no balance. | developer, 2026-12-25 |
 | BR3 | A payment with no date is allowed and is shown under "Senza data", never lost. | today it is in no list |
 | BR4 | A cancelled item keeps its supplier; its payments count nowhere, as today, and are shown under "Non contati". | existing Soldi rule |
 | BR5 | Names, phones, emails and notes of third parties never enter the change log, News, emails to others or analytics, as for guests (ADR-0002). Only the supplier's name may be in the couple's own emails. A name typed by hand in an item stays in the log: said in the Guida. | privacy |
@@ -54,10 +54,10 @@ Additive migration only, no existing row changed. RLS as the other Soldi tables.
 ## Decisions
 | # | Question | Answer | Date |
 |---|---|---|---|
-| D1 | Is the location a supplier too? | proposed: yes | |
-| D2 | Contracts and quotes as files? | proposed: no, not now; notes and a link are enough. Files need storage, to be decided with R-24 | |
-| D3 | An email before a payment is due? | proposed: yes, 7 days before and on the day, in the same daily reminder as the tasks, to both; today only the Monday summary names payments. It ships as a second release, after the pages | |
-| D4 | Date of the balance | proposed: chosen by the couple, with a shortcut "Il giorno del matrimonio" when the date is chosen; empty is allowed. The date is copied: it does not follow later changes | |
-| D5 | A deposit already paid on an item later cancelled | proposed: the totals stay as today, and "Pagamenti" shows it under "Non contati" | |
-| D6 | Starting from an estimate, is the amount already written as the agreed price? | proposed: yes, with "È la stima: scrivete la cifra dell'accordo" under it | |
-| D7 | With no supplier yet, buttons by category ("Chi altro vi serve?") | proposed: yes, they open the sheet with the category chosen | |
+| D1 | Is the location a supplier too? | yes | 2026-12-25 |
+| D2 | Contracts and quotes as files? | no, not now; notes and a link are enough. Files need storage, to be decided with R-24 | 2026-12-25 |
+| D3 | An email before a payment is due? | yes, 7 days before and on the day, in the same daily reminder as the tasks, to both; today only the Monday summary names payments. It ships as a second release, after the pages | 2026-12-25 |
+| D4 | Date of the balance | chosen by the couple, with a shortcut "Il giorno del matrimonio" when the date is chosen; empty is allowed. The date is copied: it does not follow later changes | 2026-12-25 |
+| D5 | A deposit already paid on an item later cancelled | the totals stay as today, and "Pagamenti" shows it under "Non contati" | 2026-12-25 |
+| D6 | Starting from an estimate, is the amount already written as the agreed price? | yes, with "È la stima: scrivete la cifra dell'accordo" under it | 2026-12-25 |
+| D7 | With no supplier yet, buttons by category ("Chi altro vi serve?") | yes, they open the sheet with the category chosen | 2026-12-25 |

@@ -14,3 +14,4 @@
 - Two releases: pages first, reminder emails after. In one PR it would be size L.
 - Existing defect found: the Monday email lists payments of cancelled items. Fixed here (AC10).
 - Designer: `design.md` draft and mock-ups with invented data. DES-1 and DES-2 are in the brief (D6, AC7), DES-3 is D7, DES-4 (own icon for more categories) goes in the plan. The coordinator corrected the pictures: empty space in the total card, supplier name first in the next payments, a selected category on the phone.
+- Gate A: the developer saw the mock-ups and the seven answers and wrote "Confermo".
