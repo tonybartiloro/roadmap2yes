@@ -26,7 +26,7 @@ Logo in alto a sinistra, **copertina** con colori, ornamento e sigillo dello sti
 - **"Scarica tutto"** (uscita 3, AC14), solo con permesso di scrittura. Prima numero e peso, nascosti compresi. Chrome/Edge: scelta della cartella, "32 di 51 file", quanto manca, "Ferma", ripresa dai mancanti. Altri: parti zip numerate (500 MB, ipotesi fino alla prova), fatte con spunta, "Riprova" sulla sola fallita, consiglio Chrome/Edge. File illeggibili: elenco alla fine. Nomi `2027-06-12_18-40_Anna_0012.jpg`. Telefono: "usate un computer", "Copia l'indirizzo della pagina", file singoli.
 - **Prima volta**: tre passi, "Collega Google Drive", anteprima ospite.
 - **Impostazioni** (`OptionsFrame`, `SideIndex`): interruttore, Ferma, Prova (telefono: a tutta larghezza); limiti; "Elimina tutte le foto e i video" (parola da scrivere, BR18).
-- **Dove stanno le foto**: "Foto: Google Drive, poi Cloudflare, poi Backblaze. Video: Cloudflare, poi Backblaze, poi Google Drive." Si usa il primo collegato con posto; l'ordine non si cambia. "I video su Google Drive li guardate solo voi." Per spazio: stato, occupato, quanti file. Uscita 1: solo Drive e Backblaze.
+- **Dove stanno le foto**: un solo elenco numerato, uguale per foto e video: 1. Google Drive, 2. Cloudflare, 3. Backblaze (nelle bozze le righe Foto/Video sono superate). Si usa il primo collegato con posto; l'ordine non si cambia. Per spazio: stato, occupato, quanti file. Uscita 1: solo Drive e Backblaze.
 - **Collega Google Drive**: (1) account: si collega solo quello che crea il progetto, detto subito; (2) progetto in "Personal mode" (scelta definitiva): tipo Web, indirizzo di ritorno, Drive attivo; (3) due codici mai rimostrati, codice di accesso, "Collega con Google"; (4) scrive, rilegge, cancella. Guida con immagini.
 - **Collega Backblaze** (non disegnato, stessa forma): regione europea all'iscrizione (non si cambia); chiave principale usata una volta e non conservata. **Cloudflare** (uscita 3): prima di tutto "chiede un metodo di pagamento".
 - **Cartoncino**: 4 su A4 o un A4; titolo proposto "Il nostro matrimonio, visto da voi", riga, "Scarica il PDF".
@@ -36,7 +36,7 @@ Logo in alto a sinistra, **copertina** con colori, ornamento e sigillo dello sti
 |---|---|---|---|---|---|
 | Pagina QR | scheletro | "Ancora nessuna foto. La prima può essere tua." | BR12; codice vecchio: `LinkUnavailable` | — | "Da questo telefono non si può caricare." |
 | Carico | "Preparo…" | — | BR13; "Hai finito il tuo spazio"; "2 file non sono finiti: sceglili di nuovo" | "Caricata"; "Già caricata"; con P1 "La vedranno dopo il sì degli sposi" | — |
-| Galleria | quadrati grigi | "Non hai ancora caricato niente." | "Non si vede su questo dispositivo"; video su Drive: "Questo video lo possono guardare solo gli sposi" | toast "Eliminata." / "Fatto: non la vede più nessuno." | — |
+| Galleria | quadrati grigi | "Non hai ancora caricato niente." | "Non si vede su questo dispositivo"; traffico gratuito del mese finito (AC10): immagine ferma, "Questo video per ora non si può guardare qui" | toast "Eliminata." / "Fatto: non la vede più nessuno." | — |
 | Scheda Foto | `Skeleton` | "Le foto appariranno qui." | `ErrorState`; "Non c'è più"; "Non raggiungibile"; "Da eliminare"; "Nascosta" con "Rimettila" / "Elimina" | toast | sola lettura: resta "Scarica" |
 | Spazi | "Sto provando…" | "Non collegato" | passo fallito e cosa fare | "Collegato" | solo stato |
 

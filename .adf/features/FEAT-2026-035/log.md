@@ -25,3 +25,9 @@
 ## F1 — 2026-12-25
 Developer confirmed the F0 decisions ("il resto confermo tutto e puoi partire qui in questa sessione") and asked for the personal link after the yes, for a certain name.
 Written: brief.md (15 AC, 3 releases, P1-P10), feasibility.md, design.md with mock-ups for phone and computer. One round of corrections on the mock-ups by the coordinator ("Scarica tutto" was missing, guest gallery off centre, card text). Waiting for Gate A. Trials S1-S5 before Gate B need accounts opened by the developer.
+
+## Gate A — 2026-12-25
+Developer: "Confermo tutto ma tieni l'ordine delle preferenze di caricamento come ti ho detto io". Requirements, designs and P1-P8, P10 approved. **P9 rejected:** one order for photos AND videos: Google Drive, Cloudflare, Backblaze. The architect must find how guests watch the videos kept on Google Drive within the free limits; the order does not change.
+
+## Instruction for the night — 2026-12-25
+Developer: "vai avanti tutta la notte senza chiedermi più nulla anche per il resto della roadmap che manca, domattina quando mi sveglio troverò un riepilogo di tutto quello che hai fatto". Gate B of this feature is taken by the coordinator under this instruction, with the critical points listed for the developer in the morning. Not covered: opening accounts, merges to production.

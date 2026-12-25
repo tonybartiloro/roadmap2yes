@@ -2,7 +2,7 @@
 
 | Request | Ticket | Size | Status |
 |---|---|---|---|
-| "gli ospiti potranno caricare foto e video della giornata? Perché quella è una cosa che vorrei" | R-24 | L | draft, proposed answers P1-P10 applied |
+| "gli ospiti potranno caricare foto e video della giornata? Perché quella è una cosa che vorrei" | R-24 | L | approved 2026-12-25 |
 
 ## Goal
 On the wedding day a guest frames a QR code and sends photos and videos from the phone, with no account. The couple finds them all in the app, in original quality, with the name of who took them, and takes them home. The files live in free storage the couple connects; guests never have to know about it.
@@ -11,14 +11,14 @@ On the wedding day a guest frames a QR code and sends photos and videos from the
 - **In:** connecting the storage services; one public QR; upload from the QR and from the personal link; limits; the guests' gallery; hiding, deleting, reporting; a trial before the day; downloading everything; a card to print; the Guida.
 - **Out:** editing or converting videos; face recognition; comments and likes; albums; moving files from one service to another; a PIN on the QR; emails to guests about photos; more than one QR; uploads outside the window; iCloud, Dropbox, OneDrive, MEGA (D2).
 
-## Releases (proposed)
+## Releases
 | Release | What the couple has at the end | AC |
 |---|---|---|
 | 1. The QR works | Google Drive and Backblaze, one or both, QR to share or print as an image, guests upload, the couple sees, deletes and downloads single files; trial | AC1-AC9, AC13 for these two |
 | 2. Everybody sees | the guests' gallery with names, reporting, upload from the personal link | AC10-AC12 |
 | 3. More room, and home | Cloudflare, "Scarica tutto", the table card | AC13 for Cloudflare, AC14, AC15 |
 
-Backblaze is in release 1 because it asks for no card at sign-up and lets guests watch videos in release 2. Sending from the browser to Google Drive is not documented: it is proven before Gate B (`feasibility.md` §8). If it fails, release 1 starts with Backblaze alone, Drive goes through our server or out, and the developer is told.
+Backblaze is in release 1 because it asks for no card at sign-up: more room when Drive is full or stops, and the way out if Drive fails its trial. Sending from the browser to Google Drive is not documented: it is proven before Gate B (`feasibility.md` §8). If it fails, release 1 starts with Backblaze alone, Drive goes through our server or out, and the developer is told.
 
 ## Users and permissions
 "Permission" is the one of Invitati: no new area.
@@ -53,16 +53,16 @@ Backblaze is in release 1 because it asks for no card at sign-up and lets guests
 | AC8 | "Fai una prova" gives a link and a QR valid 72 hours that behave like the real page, with the band "È una prova: gli ospiti non la vedono", also before the window and with no date. Trial files never reach guests, limits of guests or "Scarica tutto"; "Elimina le prove" removes them. |
 | AC9 | A guest sees their own files and deletes any of them for good after a confirmation. From the QR this works on the same phone and browser; elsewhere the page says to ask the couple. The couple can block who uploads ("Blocca"): their files are hidden from guests and that phone, or that person, cannot send any more; "Sblocca" undoes both. |
 | **R2** | |
-| AC10 | From the QR and from the personal link guests see everybody's photos and videos with the name of who sent them, in a light version, loaded little by little. Each photo can be saved in the light version; videos are only watched (P4). A video kept on Google Drive is a still picture with "Questo video lo possono guardare solo gli sposi" (P9); the couple watches and downloads it. A new upload is visible at once, or after the couple's "Mostra" when "Prima le guardiamo noi" is on (P1). "Nascondi" and "Mostra" take effect at the next loading. |
+| AC10 | From the QR and from the personal link guests see everybody's photos and videos with the name of who sent them, in a light version, loaded little by little. Each photo can be saved in the light version; videos are only watched (P4). Videos can be watched whichever service holds them, Google Drive included: how is the architect's choice, within the free limits. When the month's free traffic is over, guests see a still picture with "Questo video per ora non si può guardare qui"; the couple can still download it. A new upload is visible at once, or after the couple's "Mostra" when "Prima le guardiamo noi" is on (P1). "Nascondi" and "Mostra" take effect at the next loading. |
 | AC11 | Every photo and video of others has "Chiedi di toglierla", with no name and no reason required. The file is hidden from guests at once and the couple finds it first in the list and in Home, with "Rimettila" and "Elimina". One put back by the couple is not hidden again by another report: the couple is only told. |
 | AC12 | A personal link shows "Foto e video" only when the feature is on and at least one of its people said yes, also with answers closed. With one yes the name is already there; with several, "Chi sei?" lists only those, the phone remembers it and it can be changed. Files belong to the person: a new link, another group or a corrected name keeps them. Before the window it says from when. |
 | **R3** | |
-| AC13 | (Drive and Backblaze in R1, Cloudflare in R3) The services can be on together. Each file goes whole to the first one that works and has room: **photos** Google Drive, Cloudflare, Backblaze; **videos** Cloudflare, Backblaze, Google Drive (P9). If it fails halfway the file starts again on the next without the guest doing anything. Cloudflare's guide says before the first step that it asks for a payment method (P10). The couple sees state, files and space of each. "Non usarlo più" stops new files and leaves the old ones visible; "Scollega" says how many files it holds and that they stay there but disappear from the app until the same account is connected again. |
+| AC13 | (Drive and Backblaze in R1, Cloudflare in R3) The services can be on together. Each file goes whole to the first one that works and has room, in one order for photos and videos: Google Drive, Cloudflare, Backblaze. If it fails halfway the file starts again on the next without the guest doing anything. Cloudflare's guide says before the first step that it asks for a payment method (P10). The couple sees state, files and space of each. "Non usarlo più" stops new files and leaves the old ones visible; "Scollega" says how many files it holds and that they stay there but disappear from the app until the same account is connected again. |
 | AC14 | From a computer "Scarica tutto" gives all files, hidden ones included, saying number and size first. With Chrome or Edge they go into a folder the couple chooses, and an interrupted download goes on from the missing files. With other browsers they come in numbered zip parts, of a size fixed after a trial: a part that fails is repeated alone, the parts done stay ticked, and the page suggests Chrome or Edge. Names are like `2027-06-12_18-40_Anna_0012.jpg`. If some files cannot be read, a list says which. On a phone the page explains to use a computer, and offers single files. |
 | AC15 | "Cartoncino da stampare" makes a PDF with the QR: small cards, four on an A4 sheet, or one A4 sign. Style and colours are those of the invitations (matrimonio or party); the title and the line are editable; the code is always dark on white with its margin. It can be read by a phone camera from the printed sheet. |
 
 ## Business rules and edge cases
-"Proposed" = from the product-owner, to be confirmed at Gate A.
+"Proposed" = from the product-owner, approved at Gate A.
 
 | # | Rule / case | Source |
 |---|---|---|
@@ -101,16 +101,15 @@ Taken by the developer on 2026-12-25; full text in `log.md`, same numbers.
 
 | # | Decision |
 |---|---|
-| D1-D2 | Google Drive, Cloudflare R2, Backblaze B2 together, in this order, at least one; guests never see which. **P9 proposes another order for videos** |
+| D1-D2 | Google Drive, Cloudflare R2, Backblaze B2 together, in this order, at least one; guests never see which. One order for photos and videos (P9) |
 | D3 | 15 MB photo, 100 MB video, 200 MB per guest, changeable |
 | D4 | one public QR with a typed name; the personal link after the yes, with a certain name |
 | D5-D6 | guests see the others' files with names; the couple downloads everything |
 | D7 | original quality; from the day before to 30 days after; one year, nothing deleted by itself; stop button; photos only or both; per phone without a personal link, plus a total; refusal before sending |
 
-## Open questions
-`question-for-developer`: each proposed answer is already applied above.
+Decided at Gate A, 2026-12-25: P1-P8 and P10 as proposed, P9 rejected.
 
-| # | Question | Proposed answer | Why |
+| # | Question | Answer | Why |
 |---|---|---|---|
 | P1 | Are photos visible to guests at once? | Yes; "Prima le guardiamo noi" can be switched on at any time | on the day nobody has time to approve; the fun is seeing them immediately |
 | P2 | What happens when someone asks to remove a picture? | Hidden at once, then the couple decides | a wrong picture of a child must not wait; a joke report is undone with one tap |
@@ -119,6 +118,9 @@ Taken by the developer on 2026-12-25; full text in `log.md`, same numbers.
 | P5 | A link for a whole family: who is uploading? | "Chi sei?" among those who said yes; 200 MB each | the name is certain, as asked, without new links |
 | P6 | Who said no or never answered, and party-only guests? | No and no answer: only from the QR. Party only: like everybody | the QR is the same for all, so different galleries would not hold |
 | P7 | How much of the free space is used? | All but a small reserve (1 GB in Google, 0.5 GB in the others); at that point the app stops | a full Google account also stops receiving mail; beyond the free space the others charge |
-| P8 | How strict is "guests never learn the service"? | Never written anywhere they can read; accepted that an expert inspecting the traffic could work it out | hiding it there too means passing every video through our server, which has 10 GB a month: one 100 MB video seen by 100 guests uses it all |
-| P9 | Change to D1: may videos follow another order? | Yes: Cloudflare, Backblaze, then Google Drive. Photos keep the developer's order. With Google Drive alone guests see a still picture of each video, the couple watches it | Drive can show a video to guests only through our server (P8) |
+| P8 | How strict is "guests never learn the service"? | Never written anywhere they can read; accepted that an expert inspecting the traffic could work it out | hiding it there too means passing every file through our server, which has 10 GB a month: one 100 MB video seen by 100 guests uses it all |
+| P9 | May videos follow another order (Cloudflare, Backblaze, Google Drive)? | **Rejected: one order**, the developer's, for photos and videos | developer's choice; how guests watch the videos on Drive: AC10 |
 | P10 | Is a card on Cloudflare acceptable? | It stays available and optional: the couple decides when they get there | it asks for a payment method even for the free part, and we found no spending cap; the app stops at 9.5 GB |
+
+## Open questions
+None.
