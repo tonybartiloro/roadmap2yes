@@ -26,6 +26,7 @@ export function task(id: string, overrides: Partial<TaskView> = {}): TaskView {
     updatedBy: null,
     deletedAt: null,
     completedAt: null,
+    autoDone: false,
     ...overrides,
   };
 }

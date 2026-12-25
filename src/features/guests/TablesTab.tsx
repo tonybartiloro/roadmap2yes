@@ -25,7 +25,10 @@ export function TablesTab({
   strip,
   panel,
   panelTitleId = "",
+  proposeButton = null,
 }: {
+  /** "Proponi i posti", beside "Crea tavolo"; absent for who cannot write. */
+  proposeButton?: ReactNode;
   tables: readonly TableView[];
   occupancies: ReadonlyMap<string, Occupancy>;
   onCreate: () => void;
@@ -48,9 +51,12 @@ export function TablesTab({
         description="Sono facoltativi: la lista funziona benissimo anche senza."
         action={
           readOnly ? undefined : (
-            <Button type="button" data-create-table="" onClick={onCreate}>
-              Crea tavolo
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" data-create-table="" onClick={onCreate}>
+                Crea tavolo
+              </Button>
+              {proposeButton}
+            </div>
           )
         }
       />
@@ -59,7 +65,7 @@ export function TablesTab({
   return (
     <div className="flex flex-col gap-4" data-testid="tables-tab">
       {readOnly ? null : (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             data-create-table=""
@@ -69,6 +75,7 @@ export function TablesTab({
             <Plus aria-hidden />
             Crea tavolo
           </Button>
+          {proposeButton}
         </div>
       )}
       {strip}

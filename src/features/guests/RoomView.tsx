@@ -262,6 +262,8 @@ export function RoomView(props: {
   ready: boolean;
   onOpen: (table: TableView) => void;
   onCreate: () => void;
+  /** "Proponi i posti", right after "Crea tavolo". */
+  proposeButton?: ReactNode;
   moveRequest: MoveRequest | null;
   onMoveHandled: () => void;
   /** A table just created from the Sala: focus it (on the map, or in "Da posizionare"). */
@@ -306,6 +308,7 @@ function ReadyRoom({
   canWrite,
   onOpen,
   onCreate,
+  proposeButton = null,
   moveRequest,
   onMoveHandled,
   focusRequest = null,
@@ -352,8 +355,7 @@ function ReadyRoom({
     ? placeLabels(
         roomOrder(items).map((item) => ({
           item,
-          at:
-            move.moving?.id === item.table.id ? { ...item.fp, ...move.moving.at } : item.rect,
+          at: move.moving?.id === item.table.id ? { ...item.fp, ...move.moving.at } : item.rect,
         })),
         cellPx,
       )
@@ -434,7 +436,8 @@ function ReadyRoom({
             data-testid="room-card"
             className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:rounded-lg lg:p-5 print:hidden"
           >
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {/* on a phone the buttons fill their row, so the edges line up */}
+            <div className="flex flex-wrap items-center gap-2 print:hidden max-sm:[&>button]:grow">
               {canWrite ? (
                 <Button
                   type="button"
@@ -447,6 +450,7 @@ function ReadyRoom({
                   Crea tavolo
                 </Button>
               ) : null}
+              {proposeButton}
               <Button type="button" variant="outline" onClick={() => window.print()}>
                 <Printer aria-hidden />
                 Stampa

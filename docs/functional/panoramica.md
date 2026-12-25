@@ -40,7 +40,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Non ci sono ancora la scheda dei fornitori con acconti e saldi, il programma della giornata per gli invitati e la raccolta delle foto degli ospiti. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Non c'è ancora la raccolta delle foto degli ospiti. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 
@@ -62,3 +62,4 @@ Non ci sono ancora la scheda dei fornitori con acconti e saldi, il programma del
 | 2026-12-08 | FEAT-2026-009 | Settima sezione Regali (Lista nozze); la lista nozze esce da "Cosa ancora non c'è" |
 | 2026-12-12 | FEAT-2026-014 | Logo in cima a ogni pagina dell'app (tocco per la Home); "Aggiungi a Home" con l'icona roadmap2yes |
 | 2026-12-24 | FEAT-2026-029 | Nuova grafica: menu a cinque voci sul telefono e a sette sul computer; "Budget" diventa "Soldi", "Scelte" diventa "Data e location"; testata con Aiuto e Indietro; logo sempre visibile |
+| 2026-12-25 | FEAT-2026-037 | Il [programma della giornata](programma-della-giornata.md) per gli invitati e i fornitori escono da "Cosa ancora non c'è" |

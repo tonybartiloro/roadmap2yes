@@ -280,7 +280,8 @@ export function buildPercorsoView(input: {
     adesso: rows(grouped.adesso.filter((t) => !isLate(t))),
     mesi: byMonth(rows(grouped.prossimi3Mesi), today),
     piuAvanti: rows(grouped.piuAvanti),
-    fatti: rows(grouped.fatti),
+    // Those the app closed come first (FEAT-2026-036); the sort is stable for the rest.
+    fatti: rows(grouped.fatti).sort((a, b) => Number(b.task.autoDone) - Number(a.task.autoDone)),
   };
 
   const upcoming = [...grouped.prossimi3Mesi, ...grouped.piuAvanti].find((t) => t.dueDate !== null);

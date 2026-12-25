@@ -100,6 +100,8 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
   it("the functions denied to the secret key are exactly these", () => {
     expect([...SESSION_ONLY].sort()).toEqual([
       "delete_supplier",
+      "guests_accept_seats",
+      "guests_undo_accept_seats",
       "invite_email_claim",
       "invite_email_settle",
       "invite_email_usage",
@@ -110,6 +112,7 @@ describe("EXECUTE allowlist through the API (generated from the catalog)", () =>
       "invite_settings_save",
       "invite_text_save",
       "invite_unmark_sent",
+      "programme_set_visible",
       "restore_supplier",
       "rsvp_open_invite",
       "rsvp_set_name_order",

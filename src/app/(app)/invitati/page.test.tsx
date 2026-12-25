@@ -4,8 +4,9 @@ import type { InvitesProps } from "@/features/guests/GuestsScreen";
 import GuestsRoute from "./page";
 
 /** The page with the archive of the invitations sent: there, not there yet, or not readable (FEAT-2026-026, T21). */
-const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn(), service: vi.fn(), column: vi.fn(), card: vi.fn() }));
+const reads = vi.hoisted(() => ({ latest: vi.fn(), invites: vi.fn(), service: vi.fn(), column: vi.fn(), card: vi.fn(), programme: vi.fn() }));
 vi.mock("@/features/invites/save-the-date/data", () => ({ loadSaveTheDate: reads.card }));
+vi.mock("@/features/programme/data", () => ({ loadProgrammeEntry: reads.programme }));
 vi.mock("@/lib/email", () => ({ loadEmailState: reads.service }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/guests/GuestsScreen", () => ({ GuestsScreen: () => null }));
@@ -55,6 +56,7 @@ beforeEach(() => {
   reads.service.mockResolvedValue({ state: "on" });
   reads.column.mockResolvedValue({ data: [], error: null });
   reads.card.mockReset().mockResolvedValue(null);
+  reads.programme.mockReset().mockResolvedValue(null);
 });
 afterEach(() => log.mockClear());
 
@@ -107,6 +109,12 @@ describe("/invitati and the invitations sent", () => {
     reads.card.mockRejectedValue(new Error("Anna"));
     expect((await open())?.saveTheDate).toBe("error");
     expect(log.mock.calls).toEqual([["invitati: save the date load failed"]]);
+  });
+
+  it("programme of the day: its box's facts; none on a database without it (FEAT-2026-037)", async () => {
+    expect(await open()).not.toHaveProperty("programme");
+    reads.programme.mockResolvedValue({ count: 7, visible: true, canWrite: true });
+    expect((await open())?.programme).toEqual({ count: 7, visible: true, canWrite: true });
   });
 
   it("?scheda=save-the-date asks for the sheet, anything else does not", async () => {

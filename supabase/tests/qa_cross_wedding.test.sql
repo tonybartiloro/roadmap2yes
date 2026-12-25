@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(647);-- generated per table: adding a table to the oracle changes this number (and must)
+select plan(671);-- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -115,6 +115,11 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('suppliers', 'wedding_id', 'wedding_id', true, 'name', false,
     $q$insert into public.suppliers (wedding_id, name) values (%1$L, 'Extra')$q$, null);
+-- FEAT-2026-037: the programme of the day (area guests; column grants, no delete) and its switch (SELECT-only)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('programme_moments', 'wedding_id', 'wedding_id', true, 'title', false,
+    $q$insert into public.programme_moments (wedding_id, starts_at, title) values (%1$L, '18:00', 'Extra')$q$, null),
+  ('programme_settings', 'wedding_id', 'wedding_id', true, null, false, null, null);
 -- FEAT-2026-035: guest photos (SELECT-only: written by RPCs)
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('photo_settings', 'wedding_id', 'wedding_id', true, null, false, null, null),
@@ -220,6 +225,8 @@ begin
   insert into public.other_costs (wedding_id, category_id, name, kind, amount_cents)
     select p_wedding, id, 'Fiori', 'one_off', 50000 from public.budget_categories where wedding_id = p_wedding;
   insert into public.suppliers (wedding_id, name) values (p_wedding, 'Fornitore Finto');
+  insert into public.programme_moments (wedding_id, starts_at, title) values (p_wedding, '16:30', 'Momento Finto');
+  insert into public.programme_settings (wedding_id, visible) values (p_wedding, true);
   insert into public.photo_settings (wedding_id) values (p_wedding);
   insert into public.photo_services (wedding_id, kind) values (p_wedding, 'b2');
   insert into public.photo_uploaders (wedding_id, name) values (p_wedding, 'Ospite Finto');

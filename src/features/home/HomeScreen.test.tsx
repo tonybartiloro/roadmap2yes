@@ -269,6 +269,54 @@ describe("header states (design §6)", () => {
   });
 });
 
+describe("tasks the app has closed (FEAT-2026-036)", () => {
+  const closed = (...ids: string[]) => steps({}, { closedByApp: ids });
+  const row = () => screen.queryByRole("link", { name: /si (è chiuso|sono chiusi) da sol/ });
+  // an explicit "nothing read": a cleared storage would leave the in-memory copy of a past test
+  beforeEach(() => window.localStorage.setItem("r2y-auto-seen:u1", "[]"));
+
+  it("says how many and leads to the Percorso, just before the news", () => {
+    show({
+      steps: closed("a", "b"),
+      partnerJoined: false,
+      news: { ok: false },
+    });
+    expect(row()!.textContent).toBe(
+      "2 compiti si sono chiusi da soliNel Percorso trovate quali e perché",
+    );
+    expect(row()!.getAttribute("href")).toBe("/percorso");
+    const news = screen.getByText("Non riesco a mostrarti le novità");
+    expect(row()!.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const invite = screen.getByRole("link", { name: /Invita Jolanda/ });
+    expect(invite.compareDocumentPosition(row()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("speaks of one in the singular", () => {
+    show({ steps: closed("a") });
+    expect(row()!.textContent).toBe(
+      "1 compito si è chiuso da soloNel Percorso trovate quale e perché",
+    );
+  });
+
+  it("is gone once read in the Percorso, and only counts the new ones", () => {
+    window.localStorage.setItem("r2y-auto-seen:u1", JSON.stringify(["a"]));
+    show({ steps: closed("a") });
+    expect(row()).toBeNull();
+    cleanup();
+    show({ steps: closed("a", "b") });
+    expect(row()!.textContent).toContain("1 compito si è chiuso da solo");
+  });
+
+  it.each([
+    ["on the wedding day", { reference: reference(TODAY) }],
+    ["after it", { reference: reference("2026-11-12") }],
+    ["without 'tasks/read'", { access: { ...ALL, readTasks: false } }],
+  ])("is not there %s", (_, over) => {
+    show({ steps: closed("a"), ...over });
+    expect(row()).toBeNull();
+  });
+});
+
 describe("Da fare adesso", () => {
   const one = steps({ tasks: [task("t1", "Contattare il comune", "2026-11-30")] });
 
@@ -384,6 +432,7 @@ describe("Fatto (AC6)", () => {
       id: "t1",
       expectedVersion: 3,
       done: false,
+      undo: true,
     });
   });
 

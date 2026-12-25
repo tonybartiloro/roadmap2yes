@@ -14,6 +14,8 @@ import type { ReferenceData, Slot, StepsData, TaskProgress, VisitState } from ".
 /** Task with who it belongs to (the Home keeps the viewer's and the shared ones by default). */
 export interface HomeTask extends StepTask {
   readonly assignee: "both" | Slot;
+  /** Done because the app knows it (FEAT-2026-036), as `rowToTask` says. */
+  readonly autoDone?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -125,6 +127,7 @@ export function buildSteps(input: {
     ),
     quiet: quietMessage(mineTasks, today),
     progress: taskProgress(live, today),
+    closedByApp: live.filter((t) => t.autoDone).map((t) => t.id),
   };
 }
 
