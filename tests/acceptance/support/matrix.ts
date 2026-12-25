@@ -385,7 +385,16 @@ export const TABLES: Record<string, TableSpec> = {
     key: "wedding_id",
     select: true,
     delete: false,
-    insert: ["amount_cents", "kind", "name", "notes", "promised", "promised_by", "url", "wedding_id"],
+    insert: [
+      "amount_cents",
+      "kind",
+      "name",
+      "notes",
+      "promised",
+      "promised_by",
+      "url",
+      "wedding_id",
+    ],
     update: [
       "amount_cents",
       "deleted_at",
