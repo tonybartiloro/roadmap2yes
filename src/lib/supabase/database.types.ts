@@ -761,14 +761,14 @@ isOneToOne: false
                   ]
                 },"photo_settings": {
                   Row: {
-                    "allow_videos": boolean,"created_at": string,"created_by": string | null,"enabled": boolean,"guests_until": string | null,"id": string,"max_guest_mb": number,"max_photo_mb": number,"max_total_mb": number | null,"max_video_mb": number,"qr_hash": string | null,"qr_id": string | null,"review_first": boolean,"stopped": boolean,"trial_hash": string | null,"trial_id": string | null,"trial_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "allow_videos": boolean,"created_at": string,"created_by": string | null,"drive_videos": boolean,"enabled": boolean,"gallery": boolean,"guests_until": string | null,"id": string,"max_guest_mb": number,"max_photo_mb": number,"max_total_mb": number | null,"max_video_mb": number,"qr_hash": string | null,"qr_id": string | null,"review_first": boolean,"stopped": boolean,"trial_hash": string | null,"trial_id": string | null,"trial_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"enabled"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"drive_videos"?: boolean,"enabled"?: boolean,"gallery"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"enabled"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"drive_videos"?: boolean,"enabled"?: boolean,"gallery"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -807,14 +807,14 @@ isOneToOne: false
                   ]
                 },"photos": {
                   Row: {
-                    "address_id": string | null,"codec": string | null,"created_at": string,"declared_bytes": number,"duration_ms": number | null,"fingerprint": string,"finished_at": string | null,"height": number | null,"id": string,"ip_key": string | null,"kind": string,"last_error": string | null,"m_bytes": number | null,"m_ref": string | null,"m_tries": number,"m_version": string | null,"mime": string,"real_bytes": number | null,"received_at": string | null,"relay_bytes": number,"remote_ref": string | null,"remote_version": string | null,"reserved_at": string,"s_bytes": number | null,"s_ref": string | null,"s_tries": number,"s_version": string | null,"seen_at": string,"seq": number,"service_id": string,"state": string,"trial": boolean,"tried_at": string | null,"upload_ref": string | null,"upload_way": string,"uploader_id": string,"wedding_id": string,"width": number | null
+                    "address_id": string | null,"codec": string | null,"created_at": string,"declared_bytes": number,"duration_ms": number | null,"fingerprint": string,"finished_at": string | null,"height": number | null,"hidden_why": string | null,"id": string,"ip_key": string | null,"kind": string,"last_error": string | null,"m_bytes": number | null,"m_ref": string | null,"m_tries": number,"m_version": string | null,"mime": string,"real_bytes": number | null,"received_at": string | null,"relay_bytes": number,"remote_ref": string | null,"remote_version": string | null,"reported_at": string | null,"reports": number,"reserved_at": string,"s_bytes": number | null,"s_ref": string | null,"s_tries": number,"s_version": string | null,"seen_at": string,"seq": number,"service_id": string,"shown_at": string | null,"state": string,"to_decide": boolean,"trial": boolean,"tried_at": string | null,"upload_ref": string | null,"upload_way": string,"uploader_id": string,"wedding_id": string,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_id"?: string | null,"codec"?: string | null,"created_at"?: string,"declared_bytes": number,"duration_ms"?: number | null,"fingerprint": string,"finished_at"?: string | null,"height"?: number | null,"id"?: string,"ip_key"?: string | null,"kind": string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_tries"?: number,"m_version"?: string | null,"mime": string,"real_bytes"?: number | null,"received_at"?: string | null,"relay_bytes"?: number,"remote_ref"?: string | null,"remote_version"?: string | null,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_tries"?: number,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id": string,"state"?: string,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id": string,"wedding_id": string,"width"?: number | null
+                    "address_id"?: string | null,"codec"?: string | null,"created_at"?: string,"declared_bytes": number,"duration_ms"?: number | null,"fingerprint": string,"finished_at"?: string | null,"height"?: number | null,"hidden_why"?: string | null,"id"?: string,"ip_key"?: string | null,"kind": string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_tries"?: number,"m_version"?: string | null,"mime": string,"real_bytes"?: number | null,"received_at"?: string | null,"relay_bytes"?: number,"remote_ref"?: string | null,"remote_version"?: string | null,"reported_at"?: string | null,"reports"?: number,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_tries"?: number,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id": string,"shown_at"?: string | null,"state"?: string,"to_decide"?: never,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id": string,"wedding_id": string,"width"?: number | null
                   }
                   Update: {
-                    "address_id"?: string | null,"codec"?: string | null,"created_at"?: string,"declared_bytes"?: number,"duration_ms"?: number | null,"fingerprint"?: string,"finished_at"?: string | null,"height"?: number | null,"id"?: string,"ip_key"?: string | null,"kind"?: string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_tries"?: number,"m_version"?: string | null,"mime"?: string,"real_bytes"?: number | null,"received_at"?: string | null,"relay_bytes"?: number,"remote_ref"?: string | null,"remote_version"?: string | null,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_tries"?: number,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id"?: string,"state"?: string,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id"?: string,"wedding_id"?: string,"width"?: number | null
+                    "address_id"?: string | null,"codec"?: string | null,"created_at"?: string,"declared_bytes"?: number,"duration_ms"?: number | null,"fingerprint"?: string,"finished_at"?: string | null,"height"?: number | null,"hidden_why"?: string | null,"id"?: string,"ip_key"?: string | null,"kind"?: string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_tries"?: number,"m_version"?: string | null,"mime"?: string,"real_bytes"?: number | null,"received_at"?: string | null,"relay_bytes"?: number,"remote_ref"?: string | null,"remote_version"?: string | null,"reported_at"?: string | null,"reports"?: number,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_tries"?: number,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id"?: string,"shown_at"?: string | null,"state"?: string,"to_decide"?: never,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id"?: string,"wedding_id"?: string,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -1422,6 +1422,12 @@ isOneToOne: false
 "photo_file_read":
 { Args: { "p_id": string }; Returns: Json
                            },
+"photo_gallery":
+{ Args: { "p_after_at"?: string,"p_after_id"?: string,"p_device_hash"?: string,"p_ip_key"?: string,"p_limit"?: number,"p_mine"?: boolean,"p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
+"photo_gallery_take":
+{ Args: { "p_id": string,"p_n"?: number,"p_now"?: string,"p_what": string }; Returns: Json
+                           },
 "photo_gate":
 { Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
                            },
@@ -1440,8 +1446,14 @@ isOneToOne: false
 "photo_page":
 { Args: { "p_device_hash"?: string,"p_ip_key"?: string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
                            },
+"photo_play":
+{ Args: { "p_id": string,"p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
 "photo_qr_set":
 { Args: { "p_hash": string,"p_id": string,"p_old_id": string }; Returns: undefined
+                           },
+"photo_report":
+{ Args: { "p_device_hash": string,"p_id": string,"p_ip_key": string,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "photo_service_disconnect":
 { Args: { "p_kind": string,"p_version": number }; Returns: Json
@@ -1469,6 +1481,12 @@ isOneToOne: false
                            },
 "photo_sweep":
 { Args: { "p_limit": number,"p_now"?: string,"p_wedding_id"?: string }; Returns: Json
+                           },
+"photo_tidy":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"photo_traffic_month":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "photo_traffic_take":
 { Args: { "p_bytes": number,"p_now"?: string,"p_purpose": string }; Returns: boolean
@@ -1508,6 +1526,12 @@ isOneToOne: false
                            },
 "photos_delete_all":
 { Args: { "p_trial_only": boolean }; Returns: Json
+                           },
+"photos_hide":
+{ Args: { "p_ids": (string)[] }; Returns: Json
+                           },
+"photos_show":
+{ Args: { "p_ids": (string)[] }; Returns: Json
                            },
 "record_heartbeat":
 { Args: { "p_details"?: Json,"p_source": string }; Returns: undefined

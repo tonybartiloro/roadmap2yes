@@ -748,7 +748,15 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   photo_uploader_rename: "user",
   photo_uploader_block: "user",
   photo_overview: "user",
+  photos_hide: "user",
+  photos_show: "user",
+  photo_traffic_month: "user",
   // FEAT-2026-035: the server's surface, secret key only
+  photo_gallery: "service",
+  photo_gallery_take: "service",
+  photo_play: "service",
+  photo_report: "service",
+  photo_tidy: "service",
   photo_gate: "service",
   photo_page: "service",
   photo_identify: "service",
@@ -819,6 +827,9 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "photo_uploader_rename",
   "photo_uploader_block",
   "photo_overview",
+  "photos_hide",
+  "photos_show",
+  "photo_traffic_month",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

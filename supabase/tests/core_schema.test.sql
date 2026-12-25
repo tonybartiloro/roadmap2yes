@@ -31,9 +31,9 @@ select is(
     'last_heartbeat(text)', 'location_cost_items_level()', 'location_estimate_counts()', 'location_operator_count()',
     'move_budget_items(uuid,uuid)',
     'photo_overview()', 'photo_qr_set(uuid,uuid,bytea)', 'photo_service_disconnect(text,integer)',  -- FEAT-2026-035 (T1)
-    'photo_service_pause(text,integer)', 'photo_settings_save(integer,jsonb)', 'photo_trial_set(uuid,bytea)',
+    'photo_service_pause(text,integer)', 'photo_settings_save(integer,jsonb)', 'photo_traffic_month()', 'photo_trial_set(uuid,bytea)',
     'photo_uploader_block(uuid,boolean)', 'photo_uploader_rename(uuid,text)', 'photos_delete(uuid[])',
-    'photos_delete_all(boolean)', 'record_seen()',
+    'photos_delete_all(boolean)', 'photos_hide(uuid[])', 'photos_show(uuid[])', 'record_seen()',
     'reopen_decision(uuid,text,integer)',
     'restore_supplier(jsonb,uuid[])', 'revoke_invitation(uuid)',  -- FEAT-2026-034 (T1): restore_, delete_, save_supplier
     'rotate_invitation(uuid,bytea)',
@@ -71,9 +71,9 @@ select is(
   array['auth_user_id_by_email', 'email_service_read', 'email_service_report', 'email_service_save', 'email_service_test_take', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
     'job_mark_notification_sent', 'job_quota_status', 'job_recipients', 'job_sent_item_keys',
     'job_unsubscribe', 'login_gate', 'login_record',
-    'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gate', 'photo_guest_take', 'photo_hit', 'photo_identify', 'photo_page',  -- FEAT-2026-035 (T1)
-    'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
-    'photo_traffic_take', 'photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
+    'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gallery', 'photo_gallery_take', 'photo_gate', 'photo_guest_take', 'photo_hit', 'photo_identify', 'photo_page',  -- FEAT-2026-035 (T1)
+    'photo_play', 'photo_report', 'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
+    'photo_tidy', 'photo_traffic_take','photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
     'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
