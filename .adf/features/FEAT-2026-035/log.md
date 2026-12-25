@@ -1,0 +1,27 @@
+# FEAT-2026-035 — decision log
+
+<!-- One section per phase transition, stop, step update or discussion round: who decided what, and why, in a few lines. Details stay in reviews/ and in the commits. Length target: method → Keep files short. -->
+
+## F0 intake — 2026-12-25
+- Request: {sentence or ticket link}
+- Size: {XS|S|M|L} — {reason}
+- Team: {roles}
+
+## F0 — 2026-12-25
+**Request (developer's words):** "gli ospiti potranno caricare foto e video della giornata? Perché quella è una cosa che vorrei"; "questa è la feature più importante".
+
+**Decided by the developer in chat, 2026-12-25:**
+1. Storage chosen inside the app and used for this feature only: Google Drive, Cloudflare R2, Backblaze B2, "facciamoli lavorare insieme" with this priority. None is compulsory, at least one is needed to switch the feature on. Free allowances first (15 + 10 + 10 GB).
+2. Guests never see or learn which service is behind: the app uploads through the services' APIs. Shared iCloud albums, Dropbox, OneDrive and MEGA are out.
+3. Limits set by the couple: photo 15 MB, video 100 MB, 200 MB per guest (starting values).
+4. One public QR code, the same for everybody. A guest who confirmed the presence also gets the feature in their own invitation link, so that the name is certain. From the QR the name is typed.
+5. Guests see what the others uploaded, with the name of who uploaded it.
+6. The couple can download everything.
+7. Proposed by the coordinator and confirmed ("il resto confermo tutto"): original quality; uploads from the day before to 30 days after the wedding; files kept one year and nothing deleted by itself; a button that stops the uploads at any time; photos only or photos and videos; the limit without a personal link counts per phone, plus a total limit; a file too big is refused before uploading, with the space left shown.
+8. Work in this session.
+
+**Size:** L (new external services with credentials, public uploads by anonymous guests, personal data and images of people, data model). **Team:** product-owner, architect, designer, developers, qa-engineer, reviewer (plus a security round), technical-writer.
+
+## F1 — 2026-12-25
+Developer confirmed the F0 decisions ("il resto confermo tutto e puoi partire qui in questa sessione") and asked for the personal link after the yes, for a certain name.
+Written: brief.md (15 AC, 3 releases, P1-P10), feasibility.md, design.md with mock-ups for phone and computer. One round of corrections on the mock-ups by the coordinator ("Scarica tutto" was missing, guest gallery off centre, card text). Waiting for Gate A. Trials S1-S5 before Gate B need accounts opened by the developer.
