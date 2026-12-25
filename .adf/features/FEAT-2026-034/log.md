@@ -8,3 +8,9 @@
 - Team: coordinator writes the brief; `adf:architect` and `adf:designer` challenge it; then developers, reviewer, QA.
 - Found: deposits, balances, due dates and "Segna pagato" already exist in Soldi, in code and in the Guida. A payment without a date, or on an item not agreed, is in no list.
 - The way to the first payment is four steps long, so the goal is one sheet.
+
+## F1 — 2026-12-25
+- Architect: 4 blocking, 9 should, 7 minor (`reviews/brief-architect.md`). All accepted and in the brief. The main ones: a deleted supplier is really erased (ADR-0002); its name never goes in the item, which the log copies; what happens when the item is already in Soldi; the category belongs to the item.
+- Two releases: pages first, reminder emails after. In one PR it would be size L.
+- Existing defect found: the Monday email lists payments of cancelled items. Fixed here (AC10).
+- Designer: `design.md` draft and mock-ups with invented data. DES-1 and DES-2 are in the brief (D6, AC7), DES-3 is D7, DES-4 (own icon for more categories) goes in the plan. The coordinator corrected the pictures: empty space in the total card, supplier name first in the next payments, a selected category on the phone.
