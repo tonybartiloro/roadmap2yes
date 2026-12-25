@@ -37,9 +37,9 @@ export function RsvpPersonCard({
     person.category === "child" ? "Bambino" : person.category === "infant" ? "Neonato" : null;
 
   const choice = (status: "yes" | "no", label: string, Icon: typeof Check) => (
-    // Icon above the text on narrow screens (320 px): the label stays balanced and centred, and
-    // the height does not change when the icon appears on selection (DES-39).
-    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 px-2 py-2 text-center text-balance has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 sm:flex-row sm:gap-2 sm:px-3">
+    // Check and label on one line. The check keeps its place when hidden and the weight never
+    // changes, so choosing moves nothing (DES-39).
+    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring flex min-h-12 cursor-pointer items-center justify-center gap-1 rounded-md border-2 px-1 py-2 text-center text-base text-balance has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 sm:gap-2 sm:px-3 sm:text-lg">
       <input
         type="radio"
         name={`status:${id}`}
@@ -55,10 +55,10 @@ export function RsvpPersonCard({
         className="sr-only"
       />
       <Icon
-        className={`size-5 shrink-0 ${value.status === status ? "" : "opacity-0"}`}
+        className={`size-4 shrink-0 sm:size-5 ${value.status === status ? "" : "opacity-0"}`}
         aria-hidden="true"
       />
-      <span className={value.status === status ? "font-semibold" : ""}>{label}</span>
+      <span className="font-semibold">{label}</span>
     </label>
   );
 
@@ -74,7 +74,7 @@ export function RsvpPersonCard({
       <legend className="sr-only">
         {kind ? `${fullName(person)} · ${kind}` : fullName(person)}
       </legend>
-      <div className="bg-card shadow-card flex flex-col gap-4 rounded-lg p-4 lg:rounded-xl">
+      <div className="bg-card shadow-card @container flex flex-col gap-4 rounded-lg p-4 lg:rounded-xl">
         <p className="font-semibold" aria-hidden="true">
           {fullName(person)}
           {kind ? (
@@ -97,7 +97,8 @@ export function RsvpPersonCard({
         ) : null}
         <input type="hidden" name="p" value={id} />
         <input type="hidden" name={`seen:${id}`} value={person.answered_at ?? ""} />
-        <div className="grid grid-cols-2 gap-2">
+        {/* side by side where both labels fit on one line, one above the other on the narrowest */}
+        <div className="grid grid-cols-1 gap-2 @[18.5rem]:grid-cols-2">
           {choice("yes", "Sì, ci sono", Check)}
           {choice("no", "No, non posso", X)}
         </div>
