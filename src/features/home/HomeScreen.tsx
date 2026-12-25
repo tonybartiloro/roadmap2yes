@@ -82,7 +82,7 @@ export function HomeScreen({
 
       {/* on the day and after, what is beside the header takes its height */}
       <div
-        className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${dayBelow ? "lg:row-span-2 lg:self-start" : special && !photos ? "lg:*:flex-1" : ""}`}
+        className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${dayBelow ? "lg:row-span-2 lg:self-start" : special && !photos ? "lg:*:flex-1" : state === "after" ? "lg:*:last:flex-1" : ""}`}
       >
         {view ? null : <SectionError title="Non riesco a mostrarti il conto alla rovescia" />}
         {welcome ? (
