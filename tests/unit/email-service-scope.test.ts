@@ -59,7 +59,8 @@ function importers(pattern: RegExp): string[] {
 }
 
 describe("who may reach the stored email secret", () => {
-  const STORE = /from\s+["'](@\/lib\/email\/service-store|\.\/service-store|\.\.?\/[^"']*service-store)["']/;
+  const STORE =
+    /from\s+["'](@\/lib\/email\/service-store|\.\/service-store|\.\.?\/[^"']*service-store)["']/;
   const BOX = /from\s+["'](@\/lib\/email\/secret-box|\.\/secret-box|\.\.?\/[^"']*secret-box)["']/;
 
   it("only service.ts and the email-service run and actions import service-store", () => {
@@ -70,8 +71,11 @@ describe("who may reach the stored email secret", () => {
     ]);
   });
 
-  it("only service.ts and the email-service run and actions import secret-box", () => {
-    expect(importers(BOX)).toEqual([
+  // ADR-0017: the photo storage keys use the same box (its own label), sealed and opened in one place only.
+  const PHOTO_STORE = "src/features/photos/service-store.ts";
+
+  it("only service.ts, the email-service run and actions and the photo service store import secret-box", () => {
+    expect(importers(BOX).filter((file) => file !== PHOTO_STORE)).toEqual([
       "src/features/email-service/actions.ts",
       "src/features/email-service/run.ts",
       "src/lib/email/service.ts",
