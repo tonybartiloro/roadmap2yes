@@ -4,7 +4,7 @@ import type { PlainDate } from "@/lib/dates/plain-date";
 import { isPlainDate } from "@/lib/dates/plain-date";
 import type { Rite } from "@/content/milestones/types";
 import { isRite } from "@/content/milestones";
-import type { SuggestionDismissal, TimelineTask } from "@/domain/timeline";
+import { autoDoneReason, type SuggestionDismissal, type TimelineTask } from "@/domain/timeline";
 import { displayName } from "@/lib/display-name";
 
 /**
@@ -27,6 +27,8 @@ export interface TaskView extends TimelineTask {
   readonly updatedBy: string | null;
   readonly deletedAt: string | null;
   readonly completedAt: string | null;
+  /** Done because the app knows it (FEAT-2026-036): nothing is written, the row is still `todo`. */
+  readonly autoDone: boolean;
 }
 
 export interface PartnerView {
@@ -89,11 +91,20 @@ function asAssignee(value: string): Assignee {
   return value === "A" || value === "B" ? value : "both";
 }
 
-export function rowToTask(row: Tables<"tasks">): TaskView {
+/**
+ * `autoIds` are the tasks the database says are proved by a fact: they come out as done. A task
+ * marked by hand, a deleted one or a key this version has no words for stays as it is stored.
+ */
+export function rowToTask(row: Tables<"tasks">, autoIds?: ReadonlySet<string>): TaskView {
+  const autoDone =
+    autoIds?.has(row.id) === true &&
+    row.status !== "done" &&
+    row.deleted_at === null &&
+    autoDoneReason(row.template_key) !== null;
   return {
     id: row.id,
     title: row.title,
-    status: row.status === "done" ? "done" : "todo",
+    status: autoDone || row.status === "done" ? "done" : "todo",
     dueDate: row.due_date && isPlainDate(row.due_date) ? row.due_date : null,
     dueOverridden: row.due_overridden,
     source: row.source === "template" ? "template" : "user",
@@ -110,7 +121,8 @@ export function rowToTask(row: Tables<"tasks">): TaskView {
     updatedAt: row.updated_at,
     updatedBy: row.updated_by,
     deletedAt: row.deleted_at,
-    completedAt: row.completed_at,
+    completedAt: autoDone ? null : row.completed_at,
+    autoDone,
   };
 }
 

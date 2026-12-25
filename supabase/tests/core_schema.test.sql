@@ -14,7 +14,7 @@ select is(
      and has_function_privilege('authenticated', p.oid, 'execute')),
   array[
     'accept_pending_invitation()', 'acknowledge_task_review(uuid)', 'add_decision_note(uuid,text,uuid)',
-    'authorize_account_op(text,text,text)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
+    'authorize_account_op(text,text,text)', 'auto_done_tasks(uuid)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_other_cost_with_operators(jsonb,text[])',
     'create_wedding()', 'delete_supplier(uuid,integer)', 'dismiss_welcome()',
@@ -153,7 +153,7 @@ select is(
     'programme_moments.audience', 'programme_moments.deleted_at', 'programme_moments.note', 'programme_moments.place',
     'programme_moments.starts_at', 'programme_moments.title',  -- FEAT-2026-037
     'suppliers.contact_name', 'suppliers.email', 'suppliers.name', 'suppliers.notes', 'suppliers.phone', 'suppliers.site',
-    'tasks.assignee', 'tasks.category', 'tasks.deleted_at', 'tasks.due_date', 'tasks.notes',
+    'tasks.assignee', 'tasks.category', 'tasks.deleted_at', 'tasks.due_date', 'tasks.keep_open', 'tasks.notes',
     'tasks.reminders_enabled', 'tasks.status', 'tasks.title',
     'wedding_partners.first_name', 'wedding_partners.label', 'wedding_partners.last_name',
     'weddings.comune', 'weddings.guest_band', 'weddings.onboarding_answers', 'weddings.onboarding_unknown',

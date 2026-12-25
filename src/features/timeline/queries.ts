@@ -4,6 +4,7 @@ import { isPlainDate } from "@/lib/dates/plain-date";
 import { allPages } from "@/lib/supabase/all-pages";
 import { classifyDbError, type DbErrorKind } from "@/lib/supabase/errors";
 import type { SuggestionDismissal } from "@/domain/timeline";
+import { loadAutoDone } from "./auto-done-read";
 import {
   parseRite,
   rowToPartner,
@@ -61,7 +62,7 @@ export async function loadPercorsoData(db: Db, userId: string): Promise<Percorso
   if (!wedding.data) return null;
   const weddingId = wedding.data.id;
 
-  const [membership, partners, decisions, tasks, dismissals, state] = await Promise.all([
+  const [membership, partners, decisions, tasks, dismissals, state, autoDone] = await Promise.all([
     db.from("memberships").select("partner_slot").eq("user_id", userId).maybeSingle(),
     db.from("wedding_partners").select("*"),
     db.from("decisions").select("id, key, status"),
@@ -79,6 +80,9 @@ export async function loadPercorsoData(db: Db, userId: string): Promise<Percorso
     ),
     db.from("task_suggestion_dismissals").select("template_key, kind"),
     db.from("user_wedding_state").select("previous_seen_at").eq("user_id", userId).maybeSingle(),
+    loadAutoDone(db).catch((error: unknown) => {
+      throw new PercorsoLoadError("auto_done_tasks", classifyDbError(error), error);
+    }),
   ]);
   if (membership.error)
     throw new PercorsoLoadError("memberships", classifyDbError(membership.error), membership.error);
@@ -143,7 +147,7 @@ export async function loadPercorsoData(db: Db, userId: string): Promise<Percorso
       : null,
     scenarios,
     locations,
-    tasks: must(tasks, "tasks").map(rowToTask),
+    tasks: must(tasks, "tasks").map((row) => rowToTask(row, autoDone)),
     dismissals: must(dismissals, "task_suggestion_dismissals").map((d): SuggestionDismissal => ({
       templateKey: d.template_key,
       kind: d.kind === "remove" ? "remove" : "add",

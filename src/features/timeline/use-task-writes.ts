@@ -33,9 +33,16 @@ export function reduceTasks(
     if (task.id !== action.id) return task;
     switch (action.type) {
       case "status":
+        // Either way the person has decided: it is no longer the app's doing.
         return action.done
-          ? { ...task, status: "done" as const, completedAt: action.at, needsReview: false }
-          : { ...task, status: "todo" as const, completedAt: null };
+          ? {
+              ...task,
+              status: "done" as const,
+              completedAt: action.at,
+              needsReview: false,
+              autoDone: false,
+            }
+          : { ...task, status: "todo" as const, completedAt: null, autoDone: false };
       case "delete":
         return { ...task, deleted: true, deletedAt: action.at };
       case "restore":
@@ -199,6 +206,8 @@ export function useTaskWrites({
                 id: taskId,
                 expectedVersion: latest(taskId, saved.version),
                 done: false,
+                // taking back a slip, not a reopening: the app may still close it
+                undo: true,
               }),
             task.title,
           ),
@@ -272,7 +281,7 @@ export function useTaskWrites({
     const { saved, message } = await write(
       task,
       `la modifica di «${task.title}»`,
-      { ...fields, status: task.status },
+      { ...fields, status: taskToFields(task).status },
       (version) => updateTaskAction({ id: task.id, expectedVersion: version, fields }),
     );
     if (saved) toast("Modifiche salvate.");

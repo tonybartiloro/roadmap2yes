@@ -211,6 +211,7 @@ describe("task actions (AC31, AC40)", () => {
         id: "a",
         expectedVersion: 2,
         done: false,
+        undo: true,
       }),
     );
   });
@@ -435,7 +436,8 @@ describe("reopened date, suggestions (AC16, AC20)", () => {
     );
     // two in sight; the others only when asked for, and back (FEAT-2026-033)
     expect(screen.queryByTestId("suggestion-accept-scegli-il-rito")).toBeNull();
-    const rows = () => within(screen.getByTestId("suggestions-card")).getAllByRole("listitem").length;
+    const rows = () =>
+      within(screen.getByTestId("suggestions-card")).getAllByRole("listitem").length;
     expect(rows()).toBe(2);
     await userEvent.click(screen.getByRole("button", { name: /^Mostra gli altri \d+$/ }));
     expect(rows()).toBeGreaterThan(2);
@@ -787,6 +789,149 @@ describe("scenario selector and preview (AC32)", () => {
       { previewId: "p1" },
     );
     expect(screen.getByTestId("preview-banner").textContent).toContain("calcolata dal 1 mag");
+  });
+});
+
+describe("tasks the app has closed (FEAT-2026-036)", () => {
+  const closed = (key: string, title: string) =>
+    templateTask(key, {
+      title,
+      status: "done",
+      autoDone: true,
+      dueDate: at(20),
+      category: "musica",
+      version: 3,
+    });
+  const music = closed("scegli-musica", "Scegliere musica");
+  const byHand = task("hand", {
+    title: "Fatto a mano",
+    status: "done",
+    completedAt: "2026-11-01T10:00:00Z",
+    dueDate: at(1),
+    category: "fiori",
+  });
+  const openFatti = () => userEvent.click(screen.getByTestId("group-toggle-fatti"));
+
+  // an explicit "nothing read": a cleared storage would leave the in-memory copy of the last test
+  beforeEach(() => window.localStorage.setItem(`r2y-auto-seen:${ME}`, "[]"));
+
+  it("comes first in Fatti and says why, in place of deadline and category", async () => {
+    renderScreen({ tasks: [byHand, music] });
+    await openFatti();
+    const [first, second] = rowsIn("fatti") as [HTMLElement, HTMLElement];
+    expect(within(first).getByTestId("task-auto-reason").textContent).toBe(
+      "Fatto: avete un accordo per la musica",
+    );
+    expect(within(first).queryByTestId("task-due")).toBeNull();
+    expect(within(first).queryByText("Musica")).toBeNull();
+    expect(within(second).queryByTestId("task-auto-reason")).toBeNull();
+    expect(within(second).getByTestId("task-due")).toBeTruthy();
+  });
+
+  it("the detail gives the reason and the page, with no 'Fatto il'", async () => {
+    renderScreen({ tasks: [music] });
+    await openFatti();
+    await userEvent.click(screen.getByTestId("task-title"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByTestId("task-auto-done").textContent).toBe(
+      "Fatto: avete un accordo per la musica.Lo ha segnato l'app. Se lo riaprite, non si chiuderà più da solo.",
+    );
+    expect(within(sheet).getByRole("link", { name: "Vai a Fornitori" }).getAttribute("href")).toBe(
+      "/budget/fornitori",
+    );
+    expect(within(sheet).queryByText("Fatto il")).toBeNull();
+    expect(within(sheet).getByTestId("task-done").textContent).toBe("Riapri");
+  });
+
+  it("never draws the same link twice on a guest task", async () => {
+    renderScreen({ tasks: [closed("raccogli-conferme", "Raccogliere le conferme")] });
+    await openFatti();
+    await userEvent.click(screen.getByTestId("task-title"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getAllByRole("link", { name: "Vai a Invitati" })).toHaveLength(1);
+  });
+
+  it("reopens with one tap, as a reopening and not as an undo", async () => {
+    renderScreen({ tasks: [music] });
+    await openFatti();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Riapri: Scegliere musica" }));
+    await waitFor(() =>
+      expect(actions.setTaskStatusAction).toHaveBeenCalledWith({
+        id: "t-scegli-musica",
+        expectedVersion: 3,
+        done: false,
+      }),
+    );
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it("a conflict while reopening shows no difference of status", async () => {
+    actions.setTaskStatusAction.mockResolvedValueOnce({
+      ok: false,
+      code: "conflict",
+      message: "",
+      conflict: {
+        currentVersion: 4,
+        changedByName: "Jolanda",
+        changedAt: null,
+        theirs: {
+          title: "Scegliere musica",
+          dueDate: at(20),
+          category: "musica",
+          notes: "Sentire due preventivi",
+          assignee: "both",
+          remindersEnabled: true,
+          status: "todo",
+        },
+      },
+    });
+    renderScreen({ tasks: [music] });
+    await openFatti();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Riapri/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Vedi cosa è cambiato/ }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("Sentire due preventivi");
+    expect(dialog.textContent).not.toContain("Stato");
+  });
+
+  it("says how many are new until 'Ho capito', then only for new ones", async () => {
+    const view = renderScreen({ tasks: [music] });
+    expect(screen.getByTestId("auto-done-notice").textContent).toContain(
+      "1 compito risulta già fatto. Lo dicono le altre pagine dell'app. Se non è così, riapritelo: non si chiuderà più da solo.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ho capito" }));
+    expect(screen.queryByTestId("auto-done-notice")).toBeNull();
+    const more = [
+      music,
+      closed("scegli-fedi", "Fedi"),
+      closed("scegli-fiori-allestimento", "Fiori"),
+    ];
+    view.rerender(
+      <PercorsoScreen
+        data={makeData({ tasks: more })}
+        today={TODAY}
+        previewId={null}
+        emailEnabled
+        openTaskId={null}
+      />,
+    );
+    expect(screen.getByTestId("auto-done-notice").textContent).toContain(
+      "2 compiti risultano già fatti.",
+    );
+  });
+
+  it("'Vedi quali' opens Fatti, goes there and counts as read", async () => {
+    renderScreen({ tasks: [music] });
+    await userEvent.click(screen.getByRole("button", { name: "Vedi quali" }));
+    const toggle = screen.getByTestId("group-toggle-fatti");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(toggle);
+    expect(screen.queryByTestId("auto-done-notice")).toBeNull();
+  });
+
+  it("says nothing when the app has closed nothing", () => {
+    renderScreen({ tasks: [byHand] });
+    expect(screen.queryByTestId("auto-done-notice")).toBeNull();
   });
 });
 

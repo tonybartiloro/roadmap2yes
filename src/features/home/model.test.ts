@@ -125,6 +125,23 @@ describe("Prossimo passo, per person (design §3.3)", () => {
     expect(steps.hasPartnerTasks).toBe(false);
   });
 
+  it("lists the live tasks the app has closed, whoever they are of (FEAT-2026-036)", () => {
+    const closed = { status: "done", autoDone: true } as const;
+    const steps = buildSteps({
+      openDecisions: [],
+      tasks: [
+        ...tasks,
+        { ...task({ id: "e", assignee: "B", dueDate: "2026-11-26" }), ...closed },
+        { ...task({ id: "f", dueDate: null, deleted: true }), ...closed },
+        task({ id: "g", status: "done", dueDate: null }),
+      ],
+      payments: [],
+      mySlot: "A",
+      today: TODAY,
+    });
+    expect(steps.closedByApp).toEqual(["e"]);
+  });
+
   it("an open decision leads, then the payments due within 14 days", () => {
     const steps = buildSteps({
       openDecisions: [{ id: "dec", kind: "date", title: "Scegli la data" }],

@@ -1085,14 +1085,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "advice": string | null,"assignee": string,"category": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"due_date": string | null,"due_overridden": boolean,"id": string,"needs_review": boolean,"notes": string | null,"reminders_enabled": boolean,"source": string,"status": string,"template_key": string | null,"template_offset": Json | null,"template_version": number | null,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "advice": string | null,"assignee": string,"category": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"due_date": string | null,"due_overridden": boolean,"id": string,"keep_open": boolean,"needs_review": boolean,"notes": string | null,"reminders_enabled": boolean,"source": string,"status": string,"template_key": string | null,"template_offset": Json | null,"template_version": number | null,"title": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "advice"?: string | null,"assignee"?: string,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"due_date"?: string | null,"due_overridden"?: boolean,"id"?: string,"needs_review"?: boolean,"notes"?: string | null,"reminders_enabled"?: boolean,"source"?: string,"status"?: string,"template_key"?: string | null,"template_offset"?: Json | null,"template_version"?: number | null,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "advice"?: string | null,"assignee"?: string,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"due_date"?: string | null,"due_overridden"?: boolean,"id"?: string,"keep_open"?: boolean,"needs_review"?: boolean,"notes"?: string | null,"reminders_enabled"?: boolean,"source"?: string,"status"?: string,"template_key"?: string | null,"template_offset"?: Json | null,"template_version"?: number | null,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "advice"?: string | null,"assignee"?: string,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"due_date"?: string | null,"due_overridden"?: boolean,"id"?: string,"needs_review"?: boolean,"notes"?: string | null,"reminders_enabled"?: boolean,"source"?: string,"status"?: string,"template_key"?: string | null,"template_offset"?: Json | null,"template_version"?: number | null,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "advice"?: string | null,"assignee"?: string,"category"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"due_date"?: string | null,"due_overridden"?: boolean,"id"?: string,"keep_open"?: boolean,"needs_review"?: boolean,"notes"?: string | null,"reminders_enabled"?: boolean,"source"?: string,"status"?: string,"template_key"?: string | null,"template_offset"?: Json | null,"template_version"?: number | null,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -1180,6 +1180,9 @@ isOneToOne: false
                            },
 "auth_user_id_by_email":
 { Args: { "p_email": string }; Returns: string
+                           },
+"auto_done_tasks":
+{ Args: { "p_wedding_id"?: string }; Returns: string[]
                            },
 "authorize_account_op":
 { Args: { "p_new_email"?: string,"p_op": string,"p_target_slot"?: string }; Returns: Json

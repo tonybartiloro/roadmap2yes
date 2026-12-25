@@ -45,3 +45,6 @@
 ## Release 2 (AC13) — 2026-12-25
 - E1, E2: payments in the daily reminder, same email and switch as the tasks. Default text loses "dal compito"; saved texts untouched. Subject without amounts. The email keeps talking to one person, as the others do.
 - E3: words of the switch and Guida. No migration.
+
+## Closed — 2026-12-25
+Both releases online: PR 51 (suppliers and payments) and PR 52 (reminder emails). Production READY, no runtime errors after the merge.

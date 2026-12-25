@@ -57,11 +57,36 @@ Potete filtrare per "Miei", "Di {partner}" o "Tutti". Il filtro "Filtri" mostra 
 
 Il badge **Da rivedere** compare sui compiti collegati a una data che è stata riaperta. "Va bene così" lo toglie.
 
+## Compiti che si chiudono da soli
+
+Alcuni compiti l'app li segna fatti da sola, quando le altre pagine dimostrano che lo sono. Li trovate in **Fatti**, per primi, con il motivo: "Fatto: avete scelto la data e la location". Nel dettaglio c'è anche il pulsante che porta alla pagina che lo dimostra.
+
+| Compito | Si chiude quando |
+|---|---|
+| Scegliere il rito | il rito è scelto nelle Impostazioni nozze |
+| Scegliere data e location | tutte e due sono scelte in **Data e location** |
+| Fissare il budget iniziale | in **Soldi** c'è un budget |
+| Confermare la location e versare la caparra | in **Soldi** la voce della location scelta è concordata, e un suo pagamento di tipo caparra è segnato come pagato |
+| Fare la lista preliminare degli invitati, Spedire le partecipazioni | avete mandato l'invito a tutte le persone in lista |
+| Raccogliere le conferme degli invitati | hanno risposto tutti |
+| Organizzare i tavoli | hanno un tavolo tutti, tranne chi ha detto no e chi viene solo al party |
+| Aprire la lista nozze | gli invitati vedono la lista, e c'è almeno un regalo |
+| Scegliere musica e intrattenimento, fiori e allestimento, le fedi | in quella categoria di **Soldi** c'è una voce concordata con un fornitore, e nessuna è ancora "Previsto" |
+
+- **Non è così? Riapritelo**, con **Riapri** o con la casella. Da quel momento non si chiude più da solo, per tutti e due e su ogni dispositivo.
+- **Quello che fate a mano vale sempre.** Un compito segnato fatto da voi resta fatto. Uno riaperto da voi, anche prima di questa novità, resta aperto.
+- **Se il fatto non è più vero, il compito torna da fare** con la sua scadenza. Per esempio, se riaprite la scelta della data, o se aggiungete un invitato senza invito. Per tenerlo chiuso, segnatelo fatto voi.
+- **Niente promemoria** per un compito chiuso dall'app: né prima della scadenza, né nel riepilogo del lunedì.
+- Quando ne trova di nuovi, l'app ve lo dice nel Percorso, con **Vedi quali**, e nella Home. L'avviso resta finché non lo leggete.
+- Chi può solo leggere vede lo stesso stato e il motivo, ma non può riaprire.
+
+Tutti gli altri compiti li segnate voi: l'app non può sapere se sono fatti. Per esempio **Scegliere il catering**, perché nella stessa categoria c'è anche la torta, o **Mandare il save the date**, perché l'app non sa se è arrivato a tutti.
+
 ## Invitati
 
 Due tappe riguardano gli invitati: **Fare la lista preliminare degli invitati** e **Raccogliere le conferme degli invitati**. Nel dettaglio di ciascuna trovi il link **Vai a Invitati**, che apre la pagina [Invitati](invitati.md).
 
-Il link non completa nulla: la tappa si segna fatta solo da te, anche se avete già aggiunto tutti gli invitati.
+Il link non completa nulla. Le due tappe si chiudono da sole quando tutti hanno l'invito, e quando tutti hanno risposto (vedi sopra, **Compiti che si chiudono da soli**); potete anche segnarle voi prima.
 
 ## Save the date
 
@@ -82,6 +107,7 @@ Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle c
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-036 | Sezione "Compiti che si chiudono da soli": 12 compiti, con il motivo e **Riapri** |
 | 2026-12-25 | FEAT-2026-033 | "Suggerimenti da rivedere": due in vista, gli altri con **Mostra gli altri** |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-003 | Link "Vai a Invitati" nelle tappe sugli invitati; nessun completamento automatico |

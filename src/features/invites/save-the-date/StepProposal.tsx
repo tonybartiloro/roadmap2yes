@@ -11,7 +11,15 @@ type Step = Readonly<{ id: string; version: number }>;
  * "Hai finito? Segna la tappa come fatta" (AC11), with "Annulla". `step` = still to do, or null; `sent`: at least one
  * send. Sending never completes it by itself.
  */
-export function StepProposal({ step, sent, onChanged }: { step: Step | null; sent: boolean; onChanged: () => void }) {
+export function StepProposal({
+  step,
+  sent,
+  onChanged,
+}: {
+  step: Step | null;
+  sent: boolean;
+  onChanged: () => void;
+}) {
   /** Completed from here: what "Annulla" reopens. */
   const [done, setDone] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,9 +36,12 @@ export function StepProposal({ step, sent, onChanged }: { step: Step | null; sen
   async function set(target: Step, value: boolean) {
     setBusy(true);
     setNote(null);
-    const result = await setTaskStatusAction({ id: target.id, expectedVersion: target.version, done: value }).catch(
-      () => null,
-    );
+    const result = await setTaskStatusAction({
+      id: target.id,
+      expectedVersion: target.version,
+      done: value,
+      ...(value ? {} : { undo: true }),
+    }).catch(() => null);
     setBusy(false);
     if (result?.ok) {
       focusStatus.current = true;
@@ -50,18 +61,35 @@ export function StepProposal({ step, sent, onChanged }: { step: Step | null; sen
   const offer = !done && step !== null && sent;
   return (
     <div className="flex flex-col items-start gap-2 empty:hidden" data-testid="std-step">
-      <p ref={status} tabIndex={-1} role={note?.failed ? "alert" : "status"} className="text-base outline-none empty:hidden">
+      <p
+        ref={status}
+        tabIndex={-1}
+        role={note?.failed ? "alert" : "status"}
+        className="text-base outline-none empty:hidden"
+      >
         {note?.text ?? ""}
       </p>
       {done ? (
-        <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void set(done, false)}>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => void set(done, false)}
+        >
           {busy ? "Un attimo…" : "Annulla"}
         </Button>
       ) : null}
       {offer ? (
         <>
           <p className="text-base font-medium">Hai finito?</p>
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void set(step, true)}>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => void set(step, true)}
+          >
             {busy ? "Un attimo…" : COPY.stepAction}
           </Button>
         </>
