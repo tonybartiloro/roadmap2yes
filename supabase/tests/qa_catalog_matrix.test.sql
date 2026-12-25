@@ -52,8 +52,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
     '{assigned_cents,default_key,name,sort_order,wedding_id}',
     '{assigned_cents,deleted_at,name,sort_order}', false),
   ('budget_items', 'wedding', '{}',
-    '{agreed_cents,category_id,description,location_option_id,other_cost_id,planned_cents,status,wedding_id}',
-    '{agreed_cents,deleted_at,description,planned_cents,status}', false),   -- location_option_id, other_cost_id: insert only (FEAT-2026-006, 013)
+    '{agreed_cents,category_id,description,location_option_id,other_cost_id,planned_cents,status,supplier_id,wedding_id}',
+    '{agreed_cents,deleted_at,description,planned_cents,status,supplier_id}', false),   -- location_option_id, other_cost_id: insert only (FEAT-2026-006, 013)
   ('payments', 'wedding', '{}',
     '{amount_cents,due_date,item_id,kind,paid,paid_on,wedding_id}',
     '{amount_cents,deleted_at,due_date,kind,paid,paid_on}', false),
@@ -113,6 +113,11 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('sent_invite_people', 'wedding', '{}', '{}', '{}', false),
   ('sent_save_the_dates', 'wedding', '{}', '{}', '{}', false);  -- FEAT-2026-028: the archive of the save the date
 
+-- FEAT-2026-034: suppliers and their contacts (area budget). NO delete grant: only delete_supplier deletes.
+insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
+  ('suppliers', 'wedding', '{}', '{contact_name,email,name,notes,phone,request_key,site,wedding_id}',
+    '{contact_name,email,name,notes,phone,site}', false);
+
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
 -- marked * are not in the plan text but were added and accepted in the T2/T9 reviews:
 -- has_permission is used by every RLS policy, move_budget_items is the P5 "Sposta in..." RPC).
@@ -153,6 +158,7 @@ insert into qa_functions (name, klass) values
   ('invite_sent_list', 'session'), ('invite_sent_latest', 'session'),
   ('invite_email_claim', 'session'), ('invite_email_settle', 'session'), ('invite_email_usage', 'session'),  -- FEAT-2026-026 (T25)
   ('save_the_date_mark_sent', 'session'), ('save_the_date_unmark_sent', 'session'),  -- FEAT-2026-028
+  ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

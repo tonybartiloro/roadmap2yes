@@ -28,6 +28,7 @@ type Ids = {
   category: string;
   item: string;
   task: string;
+  supplier: string;
   /** guests module (FEAT-2026-003): live and soft-deleted rows of each table */
   group: string;
   gtable: string;
@@ -72,6 +73,7 @@ const INSERT_ROWS: Record<string, (w: string, p: Ids, user: string) => Record<st
   notification_preferences: (w, _p, u) => ({ user_id: u, wedding_id: w }),
   // the seed holds the 'invite' row; the valid payload uses another kind (unique per wedding and kind)
   email_texts: (w) => ({ wedding_id: w, kind: "digest", subject: "Oggetto finto" }),
+  suppliers: (w) => ({ wedding_id: w, name: "Extra" }),
   guest_groups: (w) => ({ wedding_id: w, name: "Extra" }),
   guest_tables: (w) => ({ wedding_id: w, name: "Extra" }),
   guests: (w) => ({ wedding_id: w, first_name: "Extra" }),
@@ -160,6 +162,12 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     kind: "deposit",
     amount_cents: 100_000,
   });
+  // FEAT-2026-034: by the founder's session, the secret key has no insert on suppliers (invented contacts).
+  const supplier = await loose(w.founderClient)
+    .from("suppliers")
+    .insert({ wedding_id: w.weddingId, name: "Fornitore Finto", phone: "333 0000000" })
+    .select("id");
+  if (supplier.error) throw new Error(`seed suppliers: ${supplier.error.message}`);
   await insertOne("option_reactions", {
     option_id: optionLoc,
     wedding_id: w.weddingId,
@@ -396,6 +404,7 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
     category,
     item,
     task,
+    supplier: rows(supplier)[0]!["id"] as string,
     group,
     gtable,
     guest,
@@ -409,7 +418,8 @@ async function seed(w: TestWedding, label: string, invite: boolean): Promise<Ids
 /**
  * Every table of W1 as the secret key reads it. `rsvp_splits`, `rsvp_split_people`, `rsvp_name_order`,
  * `invite_settings`, `invite_texts`, `sent_invites`, `sent_invite_people` and `sent_save_the_dates` are always empty here:
- * the secret key cannot read them (FEAT-2026-026, FEAT-2026-028). That nobody can write them is asserted table by table
+ * the secret key cannot read them (FEAT-2026-026, FEAT-2026-028), nor `suppliers` with `select *` (three columns only:
+ * FEAT-2026-034, whose unchanged rows are proven in supabase/tests/suppliers.test.sql). That nobody can write them is asserted table by table
  * below (42501) and in supabase/tests/{rsvp_splits,invite_settings,invites_sent,save_the_date,qa_cross_wedding}.test.sql.
  */
 async function snapshot(wedding: string, label: string): Promise<Record<string, unknown>> {
@@ -602,6 +612,14 @@ describe("catalog matrix through the API (AC1, AC10, AC11, AC21)", () => {
         expect(result.error?.code, table).toBe(table === "date_scenarios" ? "P0001" : "23503");
       },
     );
+
+    it("an item of W1 cannot name a supplier of W2", async () => {
+      const result = await loose(b1.client)
+        .from("budget_items")
+        .update({ supplier_id: ids2.supplier })
+        .eq("id", ids1.item);
+      expect(result.error?.code).toBe("23503");
+    });
 
     it("a date of W1 cannot link a location option of W2", async () => {
       const result = await loose(w1.founderClient)
