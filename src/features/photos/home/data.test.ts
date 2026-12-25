@@ -76,12 +76,14 @@ describe("the guests' photos in the Home (BR12, BR17)", () => {
     expect(photos?.notices.map((n) => n.title)).toEqual(["Lo spazio per le foto è finito"]);
   });
 
-  it("suggests saving a copy from thirty days before the first anniversary", async () => {
+  it("suggests saving a copy for the thirty days before the first anniversary", async () => {
     await expect(load(world(), "2028-05-12")).resolves.toBeNull();
     const photos = await load(world(), "2028-05-13");
     expect(photos?.notices).toEqual([
       expect.objectContaining({ id: "year", href: "/invitati/foto" }),
     ]);
+    expect((await load(world(), "2028-06-11"))?.notices).toHaveLength(1);
+    await expect(load(world(), "2028-06-12")).resolves.toBeNull();
     await expect(load(world({ files: 0 }), "2028-05-13")).resolves.toBeNull();
   });
 

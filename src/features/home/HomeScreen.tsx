@@ -54,7 +54,8 @@ export function HomeScreen({
 
   return (
     <Rise className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 md:gap-3.5 lg:grid-cols-12 lg:gap-4">
-      <div className="grid min-w-0 lg:col-span-7">
+      {/* before the day the photos card makes the column tall: the header keeps its own height */}
+      <div className={`grid min-w-0 lg:col-span-7 ${photos && !special ? "md:self-start" : ""}`}>
         <Hero names={data.coupleName} {...(view ? { view } : {})} />
       </div>
 

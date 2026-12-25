@@ -143,8 +143,10 @@ async function read(db: Db, today: PlainDate): Promise<HomePhotos | null> {
     }
   }
 
-  // BR17: the wedding is the day after uploads open; a month before its first anniversary.
-  if (opensOn && files > 0 && today >= addDays(addMonths(addDays(opensOn, 1), 12), -30)) {
+  // BR17: the wedding is the day after uploads open. The notices of the Home cannot be dismissed, so this one
+  // stays the thirty days before the first anniversary and then goes.
+  const year = opensOn ? addMonths(addDays(opensOn, 1), 12) : null;
+  if (year && files > 0 && today >= addDays(year, -30) && today < year) {
     notices.push({
       id: "year",
       tone: "default",
