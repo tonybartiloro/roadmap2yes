@@ -53,7 +53,7 @@ export function RsvpClosed({
         ref={banner}
         role={refused ? "alert" : "note"}
         tabIndex={refused ? -1 : undefined}
-        className={`border-border bg-card focus-visible:ring-ring flex items-start gap-3 rounded-lg p-4 focus-visible:ring-2 focus-visible:ring-offset-2 ${refused ? "border-4 border-double" : "border"}`}
+        className={`bg-card focus-visible:ring-ring flex items-start gap-3 rounded-lg p-4 focus-visible:ring-2 focus-visible:ring-offset-2 lg:rounded-xl ${refused ? "border-border border-4 border-double" : "shadow-card"}`}
         data-testid="rsvp-closed-banner"
       >
         <Icon className="mt-1 size-5 shrink-0" aria-hidden="true" />

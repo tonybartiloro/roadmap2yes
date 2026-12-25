@@ -213,7 +213,8 @@ export function GiftSection({
               </p>
             </noscript>
           ) : null}
-          <p className="min-h-7 font-medium">{chosen > 0 ? countLine(chosen) : null}</p>
+          {/* reserved, so the first choice moves no card; pulled into the gaps so it is not a hole */}
+          <p className="-my-3 min-h-7 font-medium">{chosen > 0 ? countLine(chosen) : null}</p>
         </>
       ) : null}
       {gifts ? (
@@ -227,15 +228,12 @@ export function GiftSection({
             ))}
           </ul>
           {arranged.taken.length > 0 ? (
-            <details
-              className="border-border rounded-lg border"
-              open={esito === "preso-da-altri" ? true : undefined}
-            >
-              <summary className="text-foreground flex min-h-11 cursor-pointer items-center gap-2 px-4 font-semibold">
+            <details open={esito === "preso-da-altri" ? true : undefined}>
+              <summary className="bg-card shadow-card text-foreground focus-visible:ring-ring flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none">
                 <Lock className="size-5 shrink-0" aria-hidden="true" />
                 {`Già presi (${layout.taken.length})`}
               </summary>
-              <ul className="flex flex-col gap-4 p-4 pt-2">
+              <ul className="flex flex-col gap-4 pt-4">
                 {arranged.taken.map((item) => (
                   <GiftRow key={item.id} item={item} {...rowProps} />
                 ))}
@@ -305,7 +303,7 @@ function GiftRow({
     <li
       id={`voce-${item.id}`}
       tabIndex={-1}
-      className="border-border bg-card focus-visible:ring-ring target:ring-ring flex min-w-0 scroll-mt-28 flex-col gap-2 rounded-lg border p-4 target:ring-2 target:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+      className="bg-card shadow-card focus-visible:ring-ring target:ring-ring flex min-w-0 scroll-mt-28 flex-col gap-2 rounded-lg p-4 target:ring-2 target:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 lg:rounded-xl"
     >
       <h3 className="min-w-0 text-lg font-semibold break-words">{item.name}</h3>
       <p className="flex items-center gap-2 tabular-nums">

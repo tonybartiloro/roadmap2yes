@@ -39,14 +39,10 @@ export function RsvpSummary({
       ref={panelRef}
       tabIndex={-1}
       role={thanks ? "status" : undefined}
-      className="border-border bg-card rounded-lg border p-4 focus:outline-none"
+      className="bg-card shadow-card rounded-lg p-4 focus:outline-none lg:rounded-xl"
       data-testid="rsvp-summary"
     >
-      {thanks ? (
-        <h2 className="font-heading mb-2 text-[22px] leading-7">
-          {title}
-        </h2>
-      ) : null}
+      {thanks ? <h2 className="font-heading mb-2 text-[22px] leading-7">{title}</h2> : null}
       {changedNames.length > 0 ? (
         <p className="mb-3" data-testid="rsvp-changed">
           {changedNames.length === 1

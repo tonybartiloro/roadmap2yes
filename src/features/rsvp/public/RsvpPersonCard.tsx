@@ -74,7 +74,7 @@ export function RsvpPersonCard({
       <legend className="sr-only">
         {kind ? `${fullName(person)} · ${kind}` : fullName(person)}
       </legend>
-      <div className="border-border bg-card flex flex-col gap-4 rounded-lg border p-4">
+      <div className="bg-card shadow-card flex flex-col gap-4 rounded-lg p-4 lg:rounded-xl">
         <p className="font-semibold" aria-hidden="true">
           {fullName(person)}
           {kind ? (
@@ -86,7 +86,9 @@ export function RsvpPersonCard({
             <p className="font-medium">Invito: solo al party</p>
             <p>Ti aspettano al party.</p>
             {/* With the invitation sent and the party time chosen, the real time and place (BR7). */}
-            <p className="text-muted-foreground">{partyLine ?? "Ora e luogo te li dicono gli sposi."}</p>
+            <p className="text-muted-foreground">
+              {partyLine ?? "Ora e luogo te li dicono gli sposi."}
+            </p>
           </div>
         ) : linkHasParty ? (
           <p className="font-medium" data-testid={`rsvp-invite-${id}`}>

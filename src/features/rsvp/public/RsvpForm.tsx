@@ -185,19 +185,15 @@ export function RsvpForm({
             changed={state.status === "saved" ? state.changed : []}
             panelRef={panel}
           />
-          <details
-            key={saves}
-            open={errorKind !== null}
-            className="border-border group rounded-lg border"
-          >
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          <details key={saves} open={errorKind !== null} className="group">
+            <summary className="bg-card shadow-card focus-visible:ring-ring flex min-h-12 cursor-pointer list-none items-center justify-between rounded-lg px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
               Modifica
               <ChevronDown
                 className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
                 aria-hidden="true"
               />
             </summary>
-            <div className="p-4 pt-0">{form}</div>
+            <div className="pt-4">{form}</div>
           </details>
         </>
       ) : (
