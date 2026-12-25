@@ -21,6 +21,9 @@ Paths: `ph/` = `src/features/photos/`, `pub.sql` = `supabase/migrations/20261231
 | REV-12 | nit | `ph/settings/check.ts:64-67`, `codes.ts` (`NEGATO`), `DriveGuide.tsx` | After a cancelled "Ricollega" the pending box hides the working keys: "Controlla di nuovo" says there is nothing to check. After `NEGATO` the secret must be pasted again, and Google shows it once. The guide says nothing about `redirect_uri_mismatch`, which never comes back to us. | Friction for the couple alone. | Fall back to `secret_box` when the pending box is incomplete; "Riprova con Google" from the pending codes; one line in step 4 for the mismatch. | Keys in use are used when the waiting box is incomplete; `redirect_uri_mismatch` line in the guide. Not done: 'Riprova con Google' from the waiting codes. It is not cheap: the access code is not kept, so it needs its own action and field; left out. | 59349462 (partial) |
 | REV-13 | nit | `src/features/home/HomeScreen.tsx:85` | With the photos card, the "after" state loses `lg:*:flex-1`: the column no longer matches the header's height. | Alignment. | Keep `flex-1` on the last child when `state === "after"`. | Fixed: the last card keeps flex-1 after the wedding. | 3864aeca |
 
+## Round 2 (`c3a822e1..4f40a2bc`, security reviewer, read only, nothing run)
+REV-1 to REV-11 and REV-13 closed (REV-8 and REV-13 not checked in a browser). REV-12 closed as partial: "Riprova con Google" left out, accepted. A side effect of the REV-4 fix is SEC-13 in `security-1.md`. The AC5, AC9 and AC13 gaps of round 1 are covered.
+
 ## AC coverage
 AC1 ✅ (connect, check tests) · AC2 ✅ · AC3 ✅ · AC4 ✅ · AC5 ❌ (REV-1) · AC6 see SEC-1, SEC-3; REV-5 · AC7 ✅ · AC8 ✅ · AC9 partial (REV-7) · AC13 partial (REV-4)
 

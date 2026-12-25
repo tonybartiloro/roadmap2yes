@@ -256,6 +256,7 @@ QR readability: one scan with a real phone, by the developer. Single files while
 | P4 | No dependency for QR (and for zip in R3) | architect | 2026-12-25 |
 | S1 | Security round (replaces P1 where nothing arrived): 15 min without a byte, else 2 h; caps per phone and IP; guests' traffic at most 6 of the 8 GB; previews 3 tries, relay 2x the file + 8 MB (numbers in reviews/security-1.md) | coordinator, developer | 2026-12-25 |
 | S2 | Drive's session cancel is proven by the check and stored (`config.cancel`), not assumed; another account is refused while files are in the current one | coordinator | 2026-12-25 |
+| S3 | Security round 2: counters only for identified phones, 1 day, cap 50,000 rows; no limit per IP for a phone with a file arrived; `next` 600 a day; a silent service is retried after 10 minutes; `alive` every 5 minutes while sending | coordinator, developer | 2026-12-26 |
 
 ## Change log
 | Date | Change | Why | Approved by |
