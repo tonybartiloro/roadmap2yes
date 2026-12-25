@@ -50,7 +50,8 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
         <p>
           Serve un quarto d’ora, meglio da un computer. Tenete questa pagina aperta in una scheda e
           fate i passi su Google in un’altra. Google cambia ogni tanto i nomi: se un pulsante non si
-          trova, mandateci uno screenshot.
+          trova, cercatene uno con un nome simile lì vicino. Alla fine la prova dice se manca
+          qualcosa.
         </p>
         <WarningBox>
           <p>
@@ -218,7 +219,7 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
           <Step n={9} title="La prova parte da sola">
             <p>
               Tornate qui e l’app manda un file di prova, lo rilegge e lo cancella. Vede solo i file
-              che mette lei. Se qualcosa non va leggete che cosa fare e un codice da mandarci.
+              che mette lei. Se manca qualcosa, la prova lo dice: leggete che cosa fare.
             </p>
           </Step>
         </ol>

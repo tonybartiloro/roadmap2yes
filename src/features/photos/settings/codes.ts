@@ -25,7 +25,7 @@ export function codeStep(code: string): number | null {
 
 export type Explanation = { what: string; todo: string };
 
-const SCREENSHOT = "Se si ripete, mandateci uno screenshot di questo riquadro.";
+const SCREENSHOT = "Se si ripete, fate uno screenshot di questo riquadro: il codice dice che cosa non va.";
 
 export function explain(code: string): Explanation {
   const kind: CheckKind = code.startsWith("B") ? "b2" : "drive";
@@ -113,7 +113,7 @@ export function explain(code: string): Explanation {
     case "CSP":
       return {
         what: "È un errore nostro, non di Google o Backblaze: la pagina ha bloccato l’invio.",
-        todo: "Ricaricate la pagina. Se resta, mandateci uno screenshot di questo riquadro.",
+        todo: "Ricaricate la pagina. Se resta, fate uno screenshot di questo riquadro, con il codice.",
       };
     case "RETE":
     case "TEMPO":
