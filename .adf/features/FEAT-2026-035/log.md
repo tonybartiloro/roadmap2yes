@@ -41,3 +41,11 @@ Added by the developer: "Anche se non ti do gli account tu pubblica comunque tut
 
 ## Gate B — 2026-12-25
 Taken by the coordinator under the night's instruction. Plan accepted as written, published last tonight (its migrations have the highest prefix). For the morning: relay limits for Google Drive (5 GB in 30 days), traffic stop at 8 GB, no antivirus, first real trial made by the developer when connecting.
+
+## F3 — T1 and T2 built (2026-12-25)
+Coordinator confirms T1's choices: with the feature off the QR page does not exist (guests cannot delete meanwhile); the trial address works even when off or stopped; "Ferma" lets files in flight finish.
+The exact signatures of the server functions are in the two migrations; pgTAP pins the key sets.
+
+## F3 — T4 built (2026-12-25)
+Accepted: on a refused send the server writes a tiny test file to learn why before moving service; a rate limit moves the file without marking the service; preview traffic counted on upload and on view; with the feature off guests cannot delete.
+For later tasks: T9 clears `failed_code` after `openPhotoStorage` + `space()` succeed; T7 repeats `removeBatch` until nothing is left; T11 corrects the comment on the scopes in `lib/supabase/admin.ts` (now 9).
