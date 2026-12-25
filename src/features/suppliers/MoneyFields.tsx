@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { Chip } from "@/components/Chip";
 import { DateField } from "@/components/DateField";
 import { formatDayMonth, formatShortDate } from "@/components/format";
@@ -144,19 +145,25 @@ export function MoneyFields(props: MoneyFieldsProps) {
               ) : (
                 <Field label="Categoria" error={errors.categoryId}>
                   {(control) => (
-                    <NativeSelect
-                      {...control}
-                      className="bg-card"
-                      value={values.categoryId}
-                      onChange={(event) => onChange({ categoryId: event.target.value })}
-                    >
-                      <option value="">Scegliete</option>
-                      {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                    <div className="relative">
+                      <NativeSelect
+                        {...control}
+                        className="bg-card appearance-none truncate pr-10"
+                        value={values.categoryId}
+                        onChange={(event) => onChange({ categoryId: event.target.value })}
+                      >
+                        <option value="">Scegliete</option>
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                      <ChevronDown
+                        aria-hidden
+                        className="pointer-events-none absolute top-3 right-3 size-5"
+                      />
+                    </div>
                   )}
                 </Field>
               )}
@@ -214,7 +221,7 @@ export function MoneyFields(props: MoneyFieldsProps) {
                     : {
                         // The muted suffix of the picture, without touching the shared field.
                         className:
-                          "[&_input]:bg-muted [&_label]:after:text-muted-foreground [&_label]:after:text-sm [&_label]:after:font-normal [&_label]:after:content-['·_calcolato']",
+                          "[&_input]:bg-muted [&_label]:after:text-muted-foreground [&_label]:after:text-sm [&_label]:after:font-normal [&_label]:after:ml-1 [&_label]:after:content-['·_calcolato']",
                       })}
                 />
                 <DateField

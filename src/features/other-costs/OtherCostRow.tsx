@@ -184,7 +184,7 @@ export function OtherCostRow({
       </div>
       {linkEnv ? (
         // beside the name when there is room: on the right edge of the card
-        <div className="min-w-0 empty:hidden @lg:max-w-72 @lg:shrink-0 @lg:text-right @lg:[&>[data-testid=budget-link]]:items-end">
+        <div className="min-w-0 empty:hidden @lg:max-w-72 @lg:shrink-0 @lg:text-right @2xl:max-w-96 @lg:[&>[data-testid=budget-link]]:items-end">
           <CostLinkControl row={row} env={linkEnv} />
         </div>
       ) : null}

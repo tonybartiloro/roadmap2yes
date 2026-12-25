@@ -26,7 +26,7 @@ async function locationDetails(
   ]);
   return {
     comune: option.data?.comune ?? null,
-    people: headcount ? forPeopleText({ ...headcount.main, infants: 0 }) : null,
+    people: headcount ? forPeopleText(headcount) : null,
   };
 }
 

@@ -398,7 +398,7 @@ function Section({ group, total, children }: { group: Group; total: string; chil
           group.late && "text-destructive",
         )}
       >
-        <h2 id={heading} className={cn(CARD_TITLE, "flex items-center gap-2 lg:col-span-2")}>
+        <h2 id={heading} className={cn(CARD_TITLE, "flex items-center gap-2 xl:col-span-2")}>
           {group.late ? <Clock aria-hidden className="size-[18px] shrink-0" /> : null}
           {group.title}
         </h2>
@@ -434,7 +434,7 @@ function Fold({
             PAYMENT_COLUMNS,
           )}
         >
-          <span className="flex min-w-0 items-center gap-2 lg:col-span-2">
+          <span className="flex min-w-0 items-center gap-2 xl:col-span-2">
             <ChevronDown aria-hidden className={cn("size-5 shrink-0", open && "rotate-180")} />
             <span className="min-w-0">
               <span className="block font-semibold">{title}</span>

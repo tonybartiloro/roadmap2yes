@@ -38,9 +38,13 @@ export function PageHeader({
           <ArrowLeft aria-hidden className="size-[22px]" />
         </Link>
       ) : null}
-      <h1 className="text-page min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{title}</h1>
+      <h1 className="text-page min-w-0 flex-1 text-balance [overflow-wrap:anywhere] max-[359px]:text-[30px]">
+        {title}
+      </h1>
       {help ? <HelpLink route={help} variant="round" className="print:hidden" /> : null}
-      {action ? <div className={cn("flex shrink-0 print:hidden", actionClassName)}>{action}</div> : null}
+      {action ? (
+        <div className={cn("flex shrink-0 print:hidden", actionClassName)}>{action}</div>
+      ) : null}
     </header>
   );
 }

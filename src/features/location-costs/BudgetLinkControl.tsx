@@ -106,9 +106,11 @@ export function BringControl({
     textLink && "@lg:justify-end",
     textLink && existing && "gap-x-4 gap-y-0",
   );
+  // In a narrow card the two buttons of a cost share one line.
+  const outline = cn("min-h-11", textLink && "max-xl:flex-auto max-xl:px-3 max-xl:text-sm");
   const supplierLink = (style: "link" | "outline") =>
     supplier ? (
-      <Button asChild variant={style} className={style === "link" ? "h-11 px-0" : "min-h-11"}>
+      <Button asChild variant={style} className={style === "link" ? "h-11 px-0" : outline}>
         <Link href={supplier.href}>{supplier.label}</Link>
       </Button>
     ) : null;
@@ -145,7 +147,7 @@ export function BringControl({
               variant="outline"
               aria-disabled={allowed.ok ? undefined : true}
               aria-describedby={allowed.ok ? undefined : reasonId}
-              className={allowed.ok ? undefined : "opacity-60"}
+              className={cn(supplier && outline, !allowed.ok && "opacity-60")}
               onClick={() => {
                 if (allowed.ok) setOpen(true);
               }}

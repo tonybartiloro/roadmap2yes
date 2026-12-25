@@ -13,7 +13,7 @@ import { dueText, KIND_LABELS } from "./model";
 import { AMOUNT, CARD_BOX, CARD_TITLE, euroList } from "./parts";
 import type { PaymentView } from "./types";
 
-/** "15 gennaio": the soonest one needs no year unless it is another than the next. */
+/** "15 gennaio": the soonest one needs no year, unless it is late by about a year or more. */
 function dayMonth(date: PlainDate): string {
   const { month, day } = parsePlainDate(date);
   return `${day} ${MONTHS_LONG[month - 1]}`;
@@ -59,7 +59,7 @@ export function UpcomingCard({
           {upcoming.map((payment, index) => {
             const row = payments.find((p) => p.id === payment.paymentId);
             const first = index === 0;
-            const due = payment.daysUntil < 0 ? formatLongDate : dayMonth;
+            const due = payment.daysUntil < -300 ? formatLongDate : dayMonth;
             const title = payment.supplierName ?? payment.itemDescription;
             const kind = payment.kind ? KIND_LABELS[payment.kind] : null;
             const paid =
@@ -103,7 +103,7 @@ export function UpcomingCard({
                     aria-label={
                       payment.supplierName ? `${title} · ${payment.itemDescription}` : undefined
                     }
-                    className="focus-visible:ring-ring -my-2.5 flex min-h-11 min-w-0 items-center rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-ring relative min-w-0 rounded-md font-semibold [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {title}
                   </Link>

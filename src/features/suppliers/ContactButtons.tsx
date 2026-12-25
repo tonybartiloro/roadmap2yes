@@ -28,7 +28,12 @@ export function ContactButtons({ supplier }: { supplier: SupplierContacts }) {
   return (
     <div className="flex flex-wrap gap-2">
       {links.map(({ href, label, of, Icon, outside }) => (
-        <Button key={label} asChild variant="secondary" className="text-primary flex-auto px-3">
+        <Button
+          key={label}
+          asChild
+          variant="secondary"
+          className="text-primary flex-auto px-3 max-xl:gap-1.5 max-xl:px-2 max-xl:text-sm"
+        >
           <a
             href={href}
             aria-label={of}

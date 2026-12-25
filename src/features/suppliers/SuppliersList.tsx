@@ -40,7 +40,7 @@ export function SummaryCard({ totals }: { totals: PaymentGroups["totals"] }) {
         </span>
       </p>
       <StackedBar
-        className="[&_[data-segment=primary]]:bg-primary/60 min-w-0 lg:min-w-48 lg:flex-1"
+        className="[&_[data-segment=primary]]:bg-success/50 min-w-0 lg:min-w-48 lg:flex-1"
         segments={[
           { value: paid, tone: "yes", label: "Pagato" },
           { value: Math.max(0, agreed - paid), tone: "primary", label: "Da pagare" },
@@ -133,7 +133,7 @@ export function Notice({
  * "Concordato" (and the icon) from 36rem. Widths are fixed so the header stays over them.
  */
 const ROW =
-  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 lg:@min-[24rem]:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem] lg:@min-[36rem]:grid-cols-[2.5rem_minmax(0,1fr)_10.5rem_6rem_6rem] lg:@min-[36rem]:gap-x-3.5 lg:px-5";
+  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] content-center items-center gap-x-3 px-4 lg:@min-[24rem]:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem] lg:@min-[36rem]:grid-cols-[2.5rem_minmax(0,1fr)_10.5rem_6rem_6rem] lg:@min-[36rem]:gap-x-3.5 lg:px-5";
 const WIDE_ONLY = "hidden lg:@min-[36rem]:block";
 
 const TONES = {
@@ -199,7 +199,12 @@ export function SupplierList({
                 >
                   <Icon className="size-5" />
                 </span>
-                <span className="col-start-2 row-start-1 min-w-0 self-end lg:@min-[24rem]:col-start-1 lg:@min-[36rem]:col-start-2">
+                <span
+                  className={cn(
+                    "col-start-2 row-start-1 min-w-0 self-baseline lg:@min-[24rem]:col-start-1 lg:@min-[36rem]:col-start-2",
+                    !category && "lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:self-center",
+                  )}
+                >
                   {/* A long name takes two lines, then "…"; the title says it whole. */}
                   <span
                     title={supplier.name}
@@ -238,7 +243,7 @@ export function SupplierList({
                 <span
                   className={cn(
                     AMOUNT,
-                    "col-start-3 row-start-1 self-end justify-self-end font-semibold lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:self-center lg:@min-[36rem]:col-start-5",
+                    "col-start-3 row-start-1 self-baseline justify-self-end font-semibold lg:@min-[24rem]:row-span-2 lg:@min-[24rem]:self-center lg:@min-[36rem]:col-start-5",
                     figures.settled && "text-success",
                   )}
                 >

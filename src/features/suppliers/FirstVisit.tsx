@@ -74,7 +74,12 @@ function LocationCard({
         </Circle>
         <div className="min-w-0">
           <p className="text-sm font-semibold">La location che avete scelto</p>
-          <h3 className="text-section [overflow-wrap:anywhere]">{offer.title}</h3>
+          {/* An h3 is in Figtree: the display face goes on the words. */}
+          <h3>
+            <span className="font-heading text-section block [overflow-wrap:anywhere]">
+              {offer.title}
+            </span>
+          </h3>
           {details.comune ? <p className="text-sm">{details.comune}</p> : null}
         </div>
       </div>

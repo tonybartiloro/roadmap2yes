@@ -215,6 +215,8 @@ While developing, run single files; the complete e2e once, on a fresh `db:reset`
 ## Change log
 | Date | Change | Why | Approved by |
 |---|---|---|---|
-| 2026-12-25 | QA-1..QA-10, final design states, P3 | plan challenge, coordinator's decision | Gate B pending |
+| 2026-12-25 | QA-1..QA-10, final design states, P3 | plan challenge, coordinator's decision | developer (Gate B) |
+| 2026-12-25 | Pagamenti rows are one line from 1280 px, not 1024: between the two they keep the phone's two lines | at 1024 px long names broke inside a word | coordinator |
+| 2026-12-25 | `save_supplier`: the item block may carry `from_supplier_id`, the supplier it replaces (REV-5) | "Cambia fornitore" with a new supplier was always refused | coordinator |
 
 ## Outcome

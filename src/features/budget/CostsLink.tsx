@@ -43,10 +43,7 @@ export function CostsLink({ summary }: { summary: CostsSummary }) {
         "focus-visible:ring-ring flex min-h-11 items-center gap-3 px-5 py-4 transition-shadow hover:shadow-[0_2px_4px_rgb(0_0_0/0.06),0_12px_30px_rgb(0_0_0/0.1)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
       )}
     >
-      <span
-        aria-hidden
-        className="bg-muted hidden size-10 shrink-0 place-items-center rounded-full lg:grid"
-      >
+      <span aria-hidden className="bg-muted grid size-10 shrink-0 place-items-center rounded-full">
         <SlidersHorizontal className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
