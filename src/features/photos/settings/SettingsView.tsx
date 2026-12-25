@@ -7,14 +7,14 @@ import { ServicesCard } from "./ServicesCard";
 import { WhoSeesCard } from "./WhoSeesCard";
 
 /**
- * Two columns from 1280 px, one below, with one DOM order (the phone's). The QR and the trial are a
- * column of their own beside the other cards; the last row takes the height that is left.
+ * Two columns from 1280 px, one below, with one DOM order (the phone's). The QR, the trial and
+ * who sees the photos are a column of their own beside the other cards; the last row takes the height that is left.
  */
 const PAIR = "grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2";
-const COLUMNS = `${PAIR} xl:grid-rows-[repeat(4,auto)_1fr]`;
+const COLUMNS = `${PAIR} xl:grid-rows-[repeat(3,auto)_1fr]`;
 const STACK = "flex min-w-0 flex-col gap-4";
 const LEFT = "min-w-0 xl:col-start-1";
-const CODES = `${STACK} xl:col-start-2 xl:row-span-5 xl:row-start-1`;
+const CODES = `${STACK} xl:col-start-2 xl:row-span-4 xl:row-start-1`;
 
 export function SettingsView({ page }: { page: SettingsPage }) {
   if (page.kind !== "ok") {
@@ -54,12 +54,8 @@ export function SettingsView({ page }: { page: SettingsPage }) {
       <div className={CODES}>
         <QrCard page={page} />
         <TrialCard page={page} />
+        <WhoSeesCard page={page} />
       </div>
-      {page.viewing ? (
-        <div className={LEFT}>
-          <WhoSeesCard page={page} />
-        </div>
-      ) : null}
       <div className={LEFT}>
         <LimitsCard page={page} />
       </div>
