@@ -719,6 +719,124 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"photo_events": {
+                  Row: {
+                    "actor_id": string | null,"at": string,"id": number,"kind": string,"n": number,"service_kind": string | null,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"at"?: string,"id"?: never,"kind": string,"n"?: number,"service_kind"?: string | null,"wedding_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"at"?: string,"id"?: never,"kind"?: string,"n"?: number,"service_kind"?: string | null,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_events_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"photo_services": {
+                  Row: {
+                    "account_key": string | null,"check_code": string | null,"checked_at": string | null,"config": NonNullable<Json>,"created_at": string,"created_by": string | null,"failed_at": string | null,"failed_code": string | null,"id": string,"kind": string,"pending_at": string | null,"pending_box": string | null,"secret_box": string | null,"space_checked_at": string | null,"space_limit": number | null,"space_used": number | null,"state": string,"updated_at": string,"updated_by": string | null,"upload_way": string,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_key"?: string | null,"check_code"?: string | null,"checked_at"?: string | null,"config"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"failed_at"?: string | null,"failed_code"?: string | null,"id"?: string,"kind": string,"pending_at"?: string | null,"pending_box"?: string | null,"secret_box"?: string | null,"space_checked_at"?: string | null,"space_limit"?: number | null,"space_used"?: number | null,"state"?: string,"updated_at"?: string,"updated_by"?: string | null,"upload_way"?: string,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "account_key"?: string | null,"check_code"?: string | null,"checked_at"?: string | null,"config"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"failed_at"?: string | null,"failed_code"?: string | null,"id"?: string,"kind"?: string,"pending_at"?: string | null,"pending_box"?: string | null,"secret_box"?: string | null,"space_checked_at"?: string | null,"space_limit"?: number | null,"space_used"?: number | null,"state"?: string,"updated_at"?: string,"updated_by"?: string | null,"upload_way"?: string,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_services_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"photo_settings": {
+                  Row: {
+                    "allow_videos": boolean,"created_at": string,"created_by": string | null,"enabled": boolean,"guests_until": string | null,"id": string,"max_guest_mb": number,"max_photo_mb": number,"max_total_mb": number | null,"max_video_mb": number,"qr_hash": string | null,"qr_id": string | null,"review_first": boolean,"stopped": boolean,"trial_hash": string | null,"trial_id": string | null,"trial_until": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"enabled"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "allow_videos"?: boolean,"created_at"?: string,"created_by"?: string | null,"enabled"?: boolean,"guests_until"?: string | null,"id"?: string,"max_guest_mb"?: number,"max_photo_mb"?: number,"max_total_mb"?: number | null,"max_video_mb"?: number,"qr_hash"?: string | null,"qr_id"?: string | null,"review_first"?: boolean,"stopped"?: boolean,"trial_hash"?: string | null,"trial_id"?: string | null,"trial_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_settings_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: true
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"photo_uploaders": {
+                  Row: {
+                    "blocked_at": string | null,"created_at": string,"device_hash": string | null,"guest_id": string | null,"id": string,"ip_key": string | null,"name": string | null,"notice_at": string | null,"trial": boolean,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_at"?: string | null,"created_at"?: string,"device_hash"?: string | null,"guest_id"?: string | null,"id"?: string,"ip_key"?: string | null,"name"?: string | null,"notice_at"?: string | null,"trial"?: boolean,"wedding_id": string
+                  }
+                  Update: {
+                    "blocked_at"?: string | null,"created_at"?: string,"device_hash"?: string | null,"guest_id"?: string | null,"id"?: string,"ip_key"?: string | null,"name"?: string | null,"notice_at"?: string | null,"trial"?: boolean,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_uploaders_guest_id_wedding_id_fkey"
+      columns: ["guest_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "guests"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "photo_uploaders_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"photos": {
+                  Row: {
+                    "codec": string | null,"created_at": string,"declared_bytes": number,"duration_ms": number | null,"fingerprint": string,"finished_at": string | null,"height": number | null,"id": string,"kind": string,"last_error": string | null,"m_bytes": number | null,"m_ref": string | null,"m_version": string | null,"mime": string,"real_bytes": number | null,"remote_ref": string | null,"remote_version": string | null,"reserved_at": string,"s_bytes": number | null,"s_ref": string | null,"s_version": string | null,"seen_at": string,"seq": number,"service_id": string,"state": string,"trial": boolean,"tried_at": string | null,"upload_ref": string | null,"upload_way": string,"uploader_id": string,"wedding_id": string,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "codec"?: string | null,"created_at"?: string,"declared_bytes": number,"duration_ms"?: number | null,"fingerprint": string,"finished_at"?: string | null,"height"?: number | null,"id"?: string,"kind": string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_version"?: string | null,"mime": string,"real_bytes"?: number | null,"remote_ref"?: string | null,"remote_version"?: string | null,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id": string,"state"?: string,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id": string,"wedding_id": string,"width"?: number | null
+                  }
+                  Update: {
+                    "codec"?: string | null,"created_at"?: string,"declared_bytes"?: number,"duration_ms"?: number | null,"fingerprint"?: string,"finished_at"?: string | null,"height"?: number | null,"id"?: string,"kind"?: string,"last_error"?: string | null,"m_bytes"?: number | null,"m_ref"?: string | null,"m_version"?: string | null,"mime"?: string,"real_bytes"?: number | null,"remote_ref"?: string | null,"remote_version"?: string | null,"reserved_at"?: string,"s_bytes"?: number | null,"s_ref"?: string | null,"s_version"?: string | null,"seen_at"?: string,"seq"?: never,"service_id"?: string,"state"?: string,"trial"?: boolean,"tried_at"?: string | null,"upload_ref"?: string | null,"upload_way"?: string,"uploader_id"?: string,"wedding_id"?: string,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photos_service_id_wedding_id_fkey"
+      columns: ["service_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "photo_services"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "photos_uploader_id_wedding_id_fkey"
+      columns: ["uploader_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "photo_uploaders"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "photos_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rsvp_link_people": {
                   Row: {
                     "guest_id": string,"link_id": string,"wedding_id": string
@@ -1294,6 +1412,93 @@ isOneToOne: false
                            },
 "move_budget_items":
 { Args: { "p_from": string,"p_to": string }; Returns: number
+                           },
+"photo_delete_own":
+{ Args: { "p_device_hash": string,"p_id": string }; Returns: Json
+                           },
+"photo_deleted":
+{ Args: { "p_ids": (string)[],"p_trash_ids"?: (number)[] }; Returns: number
+                           },
+"photo_file_read":
+{ Args: { "p_id": string }; Returns: Json
+                           },
+"photo_gate":
+{ Args: { "p_ip_key"?: string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
+                           },
+"photo_identify":
+{ Args: { "p_device_hash": string,"p_ip_key": string,"p_name": string,"p_notice": boolean,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
+                           },
+"photo_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"photo_page":
+{ Args: { "p_device_hash"?: string,"p_ip_key"?: string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
+                           },
+"photo_qr_set":
+{ Args: { "p_hash": string,"p_id": string,"p_old_id": string }; Returns: undefined
+                           },
+"photo_service_disconnect":
+{ Args: { "p_kind": string,"p_version": number }; Returns: Json
+                           },
+"photo_service_pause":
+{ Args: { "p_kind": string,"p_version": number }; Returns: Json
+                           },
+"photo_service_read":
+{ Args: { "p_actor"?: string,"p_id"?: string,"p_kind"?: string,"p_with_secret"?: boolean }; Returns: Json
+                           },
+"photo_service_report":
+{ Args: { "p_code": string,"p_id": string,"p_version": number }; Returns: boolean
+                           },
+"photo_service_save":
+{ Args: { "p_action": string,"p_actor": string,"p_box"?: string,"p_fields"?: Json,"p_kind": string }; Returns: Json
+                           },
+"photo_service_space":
+{ Args: { "p_id": string,"p_limit": number,"p_used": number }; Returns: undefined
+                           },
+"photo_settings_save":
+{ Args: { "p_fields": Json,"p_version": number }; Returns: Json
+                           },
+"photo_sweep":
+{ Args: { "p_limit": number,"p_now"?: string,"p_wedding_id"?: string }; Returns: Json
+                           },
+"photo_traffic_take":
+{ Args: { "p_bytes": number,"p_now"?: string,"p_purpose": string }; Returns: boolean
+                           },
+"photo_trial_set":
+{ Args: { "p_hash": string,"p_id": string }; Returns: string
+                           },
+"photo_upload_finished":
+{ Args: { "p_bytes": number,"p_device_hash": string,"p_id": string,"p_mime": string,"p_now"?: string,"p_version"?: string }; Returns: Json
+                           },
+"photo_upload_moved":
+{ Args: { "p_device_hash": string,"p_error": string,"p_id": string,"p_now"?: string }; Returns: Json
+                           },
+"photo_upload_opened":
+{ Args: { "p_device_hash": string,"p_id": string,"p_now"?: string,"p_ref": string,"p_upload_ref": string,"p_way": string }; Returns: Json
+                           },
+"photo_upload_previews":
+{ Args: { "p_bytes": number,"p_codec"?: string,"p_device_hash": string,"p_duration_ms"?: number,"p_height"?: number,"p_id": string,"p_ref": string,"p_size": string,"p_version": string,"p_width"?: number }; Returns: Json
+                           },
+"photo_upload_read":
+{ Args: { "p_device_hash": string,"p_id": string,"p_now"?: string }; Returns: Json
+                           },
+"photo_upload_seen":
+{ Args: { "p_device_hash": string,"p_id": string,"p_now"?: string,"p_relay"?: boolean }; Returns: Json
+                           },
+"photo_upload_start":
+{ Args: { "p_device_hash": string,"p_file": Json,"p_ip_key": string,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
+                           },
+"photo_uploader_block":
+{ Args: { "p_id": string,"p_on": boolean }; Returns: boolean
+                           },
+"photo_uploader_rename":
+{ Args: { "p_id": string,"p_name": string }; Returns: string
+                           },
+"photos_delete":
+{ Args: { "p_ids": (string)[] }; Returns: Json
+                           },
+"photos_delete_all":
+{ Args: { "p_trial_only": boolean }; Returns: Json
                            },
 "record_heartbeat":
 { Args: { "p_details"?: Json,"p_source": string }; Returns: undefined

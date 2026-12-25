@@ -593,6 +593,52 @@ export const TABLES: Record<string, TableSpec> = {
     update: ["contact_name", "email", "name", "notes", "phone", "site"],
     patch: { name: "Hacked" },
   },
+  // FEAT-2026-035: guest photos (area guests). SELECT-only, by column: no hash, box, upload address or device. The
+  // secret key has no privilege on these tables (RPCs only).
+  photo_settings: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["qr_hash", "trial_hash"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  photo_services: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["account_key", "pending_box", "secret_box"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  photo_uploaders: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["device_hash", "ip_key"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  photos: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    hidden: ["upload_ref"],
+    insert: [],
+    update: [],
+    delete: false,
+  },
+  photo_events: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    insert: [],
+    update: [],
+    delete: false,
+  },
 };
 
 /**
@@ -674,6 +720,37 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   save_supplier: "user", // FEAT-2026-034: the couple's session only (SESSION_ONLY)
   delete_supplier: "user", // FEAT-2026-034: as above
   restore_supplier: "user", // FEAT-2026-034: as above
+  // FEAT-2026-035: the couple's session only (SESSION_ONLY)
+  photo_settings_save: "user",
+  photo_qr_set: "user",
+  photo_trial_set: "user",
+  photo_service_pause: "user",
+  photo_service_disconnect: "user",
+  photos_delete: "user",
+  photos_delete_all: "user",
+  photo_uploader_rename: "user",
+  photo_uploader_block: "user",
+  photo_overview: "user",
+  // FEAT-2026-035: the server's surface, secret key only
+  photo_gate: "service",
+  photo_page: "service",
+  photo_identify: "service",
+  photo_upload_start: "service",
+  photo_upload_opened: "service",
+  photo_upload_read: "service",
+  photo_upload_seen: "service",
+  photo_upload_moved: "service",
+  photo_upload_finished: "service",
+  photo_upload_previews: "service",
+  photo_delete_own: "service",
+  photo_file_read: "service",
+  photo_deleted: "service",
+  photo_service_read: "service",
+  photo_service_save: "service",
+  photo_service_report: "service",
+  photo_service_space: "service",
+  photo_traffic_take: "service",
+  photo_sweep: "service",
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -712,6 +789,16 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "save_supplier",
   "delete_supplier",
   "restore_supplier",
+  "photo_settings_save",
+  "photo_qr_set",
+  "photo_trial_set",
+  "photo_service_pause",
+  "photo_service_disconnect",
+  "photos_delete",
+  "photos_delete_all",
+  "photo_uploader_rename",
+  "photo_uploader_block",
+  "photo_overview",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };
