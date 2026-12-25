@@ -94,13 +94,13 @@ Un codice dice dove si è fermata la prova. Ha questa forma: una lettera, **D** 
 | REGIONE | L'account Backblaze non è nella regione europea. | Create un nuovo account scegliendo **EU Central**. |
 | SESSIONE | È passato troppo tempo, oppure il ritorno da Google è arrivato in un altro browser. Al passo 5, l'invio di prova è scaduto. | Ripartite dalla guida nello stesso browser, senza chiudere la scheda. Al passo 5 premete **Riprova**. |
 | CORS | Il browser non è riuscito a mandare il file. | Provate senza estensioni che bloccano i contenuti, o con un altro browser. Su Backblaze aspettate un minuto: le regole appena scritte possono tardare. |
-| CSP | L'errore è nostro, non del servizio: la pagina ha bloccato l'invio. | Ricaricate la pagina. Se resta, mandateci uno screenshot del riquadro. |
+| CSP | L'errore è nostro, non del servizio: la pagina ha bloccato l'invio. | Ricaricate la pagina. Se resta, fate uno screenshot del riquadro, con il codice. |
 | RETE, oppure TEMPO | Nessuna risposta dal servizio, oppure troppo lenta. | Controllate la connessione e premete **Riprova**. |
 | INCOMPLETO | Il file di prova non è arrivato tutto. | Premete **Riprova** e tenete aperta la pagina. |
 | DIMENSIONE, oppure HASH | Il file riletto non è uguale a quello mandato. | Premete **Riprova**. |
 | RIMASTO | Il file di prova è ancora lì dopo la cancellazione. | Riprovate. Il file si chiama `roadmap2yes-prova.bin`: potete cancellarlo a mano. |
 | NON-TROVATO, oppure 404 | Il servizio non trova più la cartella o lo spazio che avevamo creato. | Rifate il collegamento dalla guida. |
-| altre parole | Il servizio ha risposto in un modo che non riconosciamo. | Riprovate tra qualche minuto. Se si ripete, mandateci uno screenshot. |
+| altre parole | Il servizio ha risposto in un modo che non riconosciamo. | Riprovate tra qualche minuto. Se si ripete, fate uno screenshot del riquadro, con il codice. |
 
 ## Accendere la raccolta
 
@@ -149,7 +149,7 @@ I numeri che proteggono lo spazio:
 
 - L'app si ferma prima del limite gratuito: lascia 1 GB libero su Google Drive e 0,5 GB libero su Backblaze, che si ferma a 9,5 GB. Sono i nostri conti, non una garanzia dei servizi.
 - Un file in arrivo tiene il suo posto mentre il telefono si fa sentire. Se non è arrivato ancora niente, il posto dura 15 minuti. Dopo che è arrivato qualcosa, dura 2 ore. In nessun caso più di 24 ore.
-- Il traffico passa da noi solo entro un tetto: in 30 giorni al massimo 8 GB in totale, al massimo 5 GB per i file di Google Drive che passano dal nostro server, e al massimo 6 GB per gli ospiti. Oltre, l'app smette di far passare i file da noi. Che cosa vede l'ospite in quel caso è da confermare.
+- Il traffico passa da noi solo entro un tetto: in 30 giorni al massimo 8 GB in totale, al massimo 5 GB per i file di Google Drive che passano dal nostro server, e al massimo 6 GB per gli ospiti. Oltre, l'app smette di far passare i file da noi: chi carica legge "Per ora non si può caricare" se non c'è un altro spazio, e può riprovare più tardi.
 
 ## Che cosa vedono gli ospiti
 
