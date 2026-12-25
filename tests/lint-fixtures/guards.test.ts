@@ -79,6 +79,11 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/features/rsvp/public/RsvpForm.tsx",
     "src/features/rsvp/limiter.ts",
     "src/app/(public)/rsvp/[token]/page.tsx",
+    // ADR-0017: only public-rpc.ts and service-store.ts, not the rest of the guest photos.
+    "src/features/photos/uploads.ts",
+    "src/features/photos/removal.ts",
+    "src/features/photos/device.ts",
+    "src/app/(public)/foto/dati/carico/route.ts",
   ];
   const allowed = [
     "src/features/auth/login.ts",
@@ -92,6 +97,8 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
     "src/features/auth/recovery.ts",
     // ADR-0010: the seventh scope is this one file.
     "src/lib/email/service-store.ts",
+    "src/features/photos/public-rpc.ts",
+    "src/features/photos/service-store.ts",
   ];
 
   it.each([
@@ -125,7 +132,7 @@ describe("guard: lib/supabase/admin.ts import scopes", () => {
   });
 
   it.each(["admin-import-alias", "admin-import-relative"])(
-    "accepts %s in the 5 allowed scopes",
+    "accepts %s in the allowed scopes",
     async (name) => {
       for (const path of allowed) {
         expect(await ruleIds(name, path), `${name} in ${path}`).toEqual([]);
