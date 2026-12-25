@@ -3,12 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { readAgain } from "@/components/lost-write";
 import type { ActionResult } from "@/features/decisions/types";
 import { markSharedAction, unmarkSharedAction } from "@/features/rsvp/actions";
 import { SHARE_ERROR } from "@/features/rsvp/constants";
 import { MARK_UNSURE, type SharedWhole } from "@/features/rsvp/invite-send";
 import type { SendMark } from "../files/share";
-import { lastSentAction, markSentAction, openInviteAction, unmarkSentAction } from "../send-actions";
+import {
+  lastSentAction,
+  markSentAction,
+  openInviteAction,
+  unmarkSentAction,
+} from "../send-actions";
 import {
   ask,
   isChanged,
@@ -81,6 +87,23 @@ export function useInviteSend({
   const opened = useRef<Promise<string | null> | null>(null);
   /** What was in that file and in the text copied with it: "L'ho mandato" archives this, not the card of now. */
   const saved = useRef<SendWhat | null>(null);
+  /** The last request of a send or of its undo got no answer (REV-1). */
+  const unanswered = useRef(false);
+
+  async function tracked<T>(
+    call: () => Promise<ActionResult<T>>,
+    onLate?: (data: T) => void,
+  ): Promise<Reply<T>> {
+    const reply = await ask(call, onLate);
+    unanswered.current = reply.kind === "lost";
+    return reply;
+  }
+
+  /** The page is read again; after no answer only once the app answers, or typed text is lost. */
+  function reread() {
+    if (unanswered.current) readAgain(() => router.refresh());
+    else router.refresh();
+  }
 
   useEffect(() => {
     alive.current = true;
@@ -97,6 +120,7 @@ export function useInviteSend({
     if (running.current) return false;
     running.current = true;
     turns.current++;
+    unanswered.current = false;
     setBusy(true);
     setProblem(null);
     setStillOpen(false);
@@ -105,7 +129,7 @@ export function useInviteSend({
   function stop() {
     running.current = false;
     setBusy(false);
-    router.refresh();
+    reread();
     for (const go of waiting.current.splice(0)) go();
   }
 
@@ -120,13 +144,13 @@ export function useInviteSend({
   async function takeBack({ id, sent: what }: Written): Promise<boolean> {
     if (what.kind === "plain") {
       const { previous } = what;
-      const reply = await ask(() => unmarkSharedAction({ linkId, previous }));
+      const reply = await tracked(() => unmarkSharedAction({ linkId, previous }));
       if (reply.kind !== "ok") return false;
       if (previous.invite_mark) opens.current = Boolean(previous.invite_at);
       return true;
     }
     known.current.add(id);
-    const reply = await ask(() => unmarkSentAction({ sentId: id }));
+    const reply = await tracked(() => unmarkSentAction({ sentId: id }));
     if (reply.kind !== "ok") return false;
     opens.current = reply.data.opens;
     return true;
@@ -138,7 +162,7 @@ export function useInviteSend({
     setSent(null);
     let left: LastSent | null = null;
     if (gone.kind === "copy") {
-      const look = await ask(() => lastSentAction({ linkId }));
+      const look = await tracked(() => lastSentAction({ linkId }));
       if (look.kind === "ok") {
         sync(look.data);
         left = look.data.last;
@@ -165,7 +189,7 @@ export function useInviteSend({
       if (data.sent.kind === "copy") known.current.add(data.id);
       if (mine?.id === data.id) return;
       if (mine) {
-        void takeBack(data).then(() => router.refresh());
+        void takeBack(data).then(reread);
         return;
       }
       mine = data;
@@ -179,10 +203,10 @@ export function useInviteSend({
     const undoLate = (data: Written) =>
       void takeBack(data).then((done) => {
         if (done) setProblem(null);
-        router.refresh();
+        reread();
       });
     const late = (data: Written) => (cancelled ? undoLate(data) : keep(data));
-    const request = () => ask(write, late);
+    const request = () => tracked(write, late);
     const first = request();
 
     /** Once more, unless the lost one turns out to be there. */
@@ -219,7 +243,10 @@ export function useInviteSend({
       async done() {
         let reply = await first;
         // `mine`: the answer came after the wait, with the share still open
-        if (!mine && (reply.kind === "lost" || (reply.kind === "refused" && !isFinal(reply.code)))) {
+        if (
+          !mine &&
+          (reply.kind === "lost" || (reply.kind === "refused" && !isFinal(reply.code)))
+        ) {
           reply = await again(reply);
         }
         settle(reply);
@@ -275,7 +302,7 @@ export function useInviteSend({
           : result;
       },
       async () => {
-        const look = await ask(() => lastSentAction({ linkId }));
+        const look = await tracked(() => lastSentAction({ linkId }));
         if (look.kind !== "ok") return look;
         const { last } = look.data;
         const lost = last?.mine && !known.current.has(last.id);
@@ -308,7 +335,7 @@ export function useInviteSend({
     if (!start()) return null;
     const before = counted.current;
     const done = async () => {
-      const reply = await ask(
+      const reply = await tracked(
         () => markSharedAction({ linkId }),
         () => router.refresh(),
       );

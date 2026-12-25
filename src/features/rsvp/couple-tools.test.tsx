@@ -44,6 +44,11 @@ const fail = (code: string, message = "boom") => ({ ok: false as const, code, me
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // `readAgain` asks the app before reading again
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -245,6 +250,19 @@ describe("MarkPresenceDialog", () => {
     expect(nav.refresh).toHaveBeenCalled();
     expect(props.onOpenChange).not.toHaveBeenCalled();
     expect(screen.queryByText(/Segno…/)).toBeNull(); // buttons are back
+  });
+
+  it("a lost batch or a lost undo reads again only once the app answers (REV-1)", async () => {
+    let answers: (v: Response) => void = () => {};
+    const probe = vi.fn(() => new Promise<Response>((r) => (answers = r)));
+    vi.stubGlobal("fetch", probe);
+    actions.markPresenceAction.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => usePresenceActions());
+    await act(async () => void (await result.current.mark(["g1"], "yes")));
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(nav.refresh).not.toHaveBeenCalled();
+    await act(async () => answers(new Response(null, { status: 200 })));
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("a thrown batch (network): outcome unknown, earlier batches rolled back, always refreshed", async () => {
