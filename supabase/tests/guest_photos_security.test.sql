@@ -45,14 +45,16 @@ select tests.login_service();
 select pg_temp.name('tel-anna', 'Anna');
 
 -- ===== SEC-5: how often =====
+select pg_temp.name('tel-x', 'Xeno');
+select pg_temp.name('tel-y', 'Yara');
 select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day'), true, 'a call is counted');
 select count(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day')) from generate_series(1, 59);
 select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day'), false, 'the 61st next in 10 minutes');
 select is(public.photo_hit('next', pg_temp.h('tel-y'), pg_temp.h('ip-x'), :'day'), true, 'the phone next to it goes on');
 select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), timestamptz '2031-06-12 18:10:00+02'), true, 'ten minutes later');
 select count(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-12 18:00:00+02' + n * interval '10 minutes'))
-from generate_series(2, 100) n;
-select is(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-13 17:00:00+02'), false, '150 a day');
+from (select n from generate_series(2, 100) n, generate_series(1, 6) order by n) t;  -- time only goes forward
+select is(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-13 17:00:00+02'), false, '600 a day');
 select is(public.photo_hit('cancel', pg_temp.h('tel-x'), null, :'day'), true, 'each kind of call apart');
 -- 150 guests behind one Wi-Fi, 40 files each in 10 minutes: never refused
 :su
@@ -62,6 +64,35 @@ select is(public.photo_hit('start', pg_temp.h('tel-x'), pg_temp.h('ip-sala'), :'
 select is(public.photo_hit('start', pg_temp.h('tel-y'), pg_temp.h('ip-sala'), :'day'), false, 'the 6001st');
 select throws_ok($$select public.photo_hit('boh', null)$$, 'P0001', 'invalid_field', 'an unknown call');
 
+-- ===== SEC-12: invented cookies and wrong addresses write no row per phone =====
+:su
+select count(*) as rows from private.photo_hits \gset
+select tests.login_service();
+select count(public.photo_hit('start', pg_temp.h('inventato-' || n), pg_temp.h('ip-x'), :'day')) from generate_series(1, 500) n;
+select count(public.photo_upload_start(pg_temp.h('sbagliato'), pg_temp.h('ip-guess'), pg_temp.h('inventato-' || n),
+  '{"kind": "photo", "mime": "image/jpeg", "bytes": 10}'::jsonb, :'day')) from generate_series(1, 500) n;
+select count(public.photo_identify(pg_temp.h('sbagliato'), pg_temp.h('ip-guess'), pg_temp.h('inventato-' || n), 'Ugo', true, :'day'))
+from generate_series(1, 100) n;
+:su
+select is((select count(*) from private.photo_hits), :rows::bigint, '500 invented cookies: not one counter row');
+select is((select count(*)::int from private.rsvp_attempts where key_hash = pg_temp.h('ip-guess')), 1, 'wrong addresses: one row for the IP');
+select is((select count(*)::int from public.photo_uploaders where device_hash = pg_temp.h('inventato-1')), 0, 'and no phone');
+-- call counters live one day, the byte ones a month
+insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('vecchio'), 'start', timestamptz '2031-06-11 17:00:00+02', 1),
+  (pg_temp.h('vecchio'), 'bytes', timestamptz '2031-06-11 17:00:00+02', 1);
+select tests.login_service();
+select public.photo_hit('finish', pg_temp.h('tel-y'), null, :'day');
+:su
+select is((select array_agg(what) from private.photo_hits where key = pg_temp.h('vecchio')), array['bytes'], 'pruned on the way');
+-- the hard cap of the table
+insert into private.photo_hits (key, what, slot, n)
+select pg_temp.h('pieno'), 'start', :'day'::timestamptz - n * interval '1 second', 1 from generate_series(1, 50000) n;
+select tests.login_service();
+select is(public.photo_hit('finish', pg_temp.h('tel-y'), null, :'day'), false, 'full table: a phone with no file waits');
+:su
+delete from private.photo_hits where key = pg_temp.h('pieno');
+select tests.login_service();
+
 -- ===== SEC-9: only what the content check accepts =====
 select is(pg_temp.start('tel-anna', 1, 10, :'day', 'ip', 'image/x-icon') ->> 'reason', 'not_media', 'a type we would refuse at the end');
 
@@ -69,6 +100,9 @@ select is(pg_temp.start('tel-anna', 1, 10, :'day', 'ip', 'image/x-icon') ->> 're
 select (pg_temp.start('tel-anna', 2, 1000000) ->> 'photo_id') as p2 \gset
 select is(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), timestamptz '2031-06-12 18:14:59+02') -> 'me' ->> 'space_left', '199000000', 'held for 15 minutes');
 select is(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), timestamptz '2031-06-12 18:15:01+02') -> 'me' ->> 'space_left', '200000000', 'then free');
+-- SEC-15: a phone that says it is still sending keeps the space
+select public.photo_upload_seen(:'p2'::uuid, pg_temp.h('tel-anna'), false, timestamptz '2031-06-12 18:10:00+02');
+select is(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), timestamptz '2031-06-12 18:24:00+02') -> 'me' ->> 'space_left', '199000000', 'renewed');
 select public.photo_upload_seen(:'p2'::uuid, pg_temp.h('tel-anna'), false, :'day', true);
 select is(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), timestamptz '2031-06-12 19:59:00+02') -> 'me' ->> 'space_left', '199000000', 'with bytes received: 2 hours');
 select count(pg_temp.start('tel-anna', n, 1000)) from generate_series(10, 19) n;
@@ -157,6 +191,35 @@ select is(public.photo_service_trouble(:'p4'::uuid, pg_temp.h('tel-anna'), false
 select is(public.photo_service_trouble(:'p4'::uuid, pg_temp.h('tel-anna'), false, :'day'), '{"mark": false, "move": false}'::jsonb, 'one phone never marks; no next service to move to');
 select is(public.photo_service_trouble(:'p5'::uuid, pg_temp.h('tel-c'), false, :'day'), '{"mark": true, "move": false}'::jsonb, 'a second phone: marked');
 select is(public.photo_service_trouble(:'p5'::uuid, pg_temp.h('tel-c'), true, :'day') ->> 'move', 'true', 'gone for good: no waiting');
+
+-- ===== SEC-13: a silence expires, a refusal does not =====
+:su
+update public.photo_services set failed_code = 'D5-RETE', failed_at = :'day' where id = :'drive'::uuid;
+select tests.login_service();
+select is(pg_temp.start('tel-c', 303, 100, timestamptz '2031-06-12 18:09:00+02') ->> 'reason', 'unavailable', 'skipped for 10 minutes');
+select is(pg_temp.start('tel-c', 303, 100, timestamptz '2031-06-12 18:10:01+02') ->> 'action', 'send', 'then the next guest tries it');
+select is(public.photo_service_report(:'drive'::uuid, (select (public.photo_service_read(:'drive'::uuid) ->> 'version')::int), 'D5-RICOLLEGA'), true, 'a refusal takes its place');
+select is(public.photo_service_report(:'drive'::uuid, (select (public.photo_service_read(:'drive'::uuid) ->> 'version')::int), 'D4-TEMPO'), false, 'a silence never replaces a refusal');
+:su
+update public.photo_services set failed_at = :'day' where id = :'drive'::uuid;
+select tests.login_service();
+select is(pg_temp.start('tel-c', 304, 100, timestamptz '2031-06-12 20:00:00+02') ->> 'reason', 'unavailable', 'a refusal stays');
+:su
+update public.photo_services set failed_code = 'B5-503', failed_at = now() - interval '11 minutes' where id = :'drive'::uuid;
+select tests.login_service();
+select is(public.photo_service_report(:'drive'::uuid, (select (public.photo_service_read(:'drive'::uuid) ->> 'version')::int), 'B5-503'), true, 'silent again: marked anew');
+select public.photo_service_report(:'drive'::uuid, (select (public.photo_service_read(:'drive'::uuid) ->> 'version')::int), null);
+
+-- ===== SEC-14: a phone with a file arrived is never stopped by the numbers of its IP =====
+:su
+insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('ip-sala'), 'start:ip', date_bin('10 minutes', :'day'::timestamptz, timestamptz '2000-01-01 00:00:00+00'), 6000);
+insert into private.photo_hits (key, what, slot, n)
+select pg_temp.h('pieno'), 'start', :'day'::timestamptz - n * interval '1 second', 1 from generate_series(1, 50000) n;
+select tests.login_service();
+select is(public.photo_hit('start', pg_temp.h('tel-anna'), pg_temp.h('ip-sala'), :'day'), true, 'full IP and full table: Anna goes on');
+select is(public.photo_hit('start', pg_temp.h('tel-c'), pg_temp.h('ip-sala'), :'day'), false, 'Carla has nothing arrived yet');
+:su
+delete from private.photo_hits where key in (pg_temp.h('pieno'), pg_temp.h('ip-sala'));
 
 -- ===== REV-3: not another account while files are there =====
 select throws_ok(format($$select public.photo_service_save(%L, 'drive', 'activate', jsonb_build_object('account_key',

@@ -18,7 +18,7 @@ vi.mock("@/features/photos/service-store", () => ({
   noteStorageFailure: mocks.note,
 }));
 
-import { runPhotoJob } from "./daily";
+import { PHOTO_ASK_AGAIN_MS, runPhotoJob } from "./daily";
 
 const NOW = new Date("2027-06-13T05:30:00Z");
 const ref = (id: string) => ({ id, kind: "drive", version: 3, state: "on", way: "direct" });
@@ -81,16 +81,44 @@ describe("daily job of the guest photos", () => {
     expect(mocks.removeBatch).toHaveBeenCalledTimes(3);
   });
 
-  it("a service with no answer to the daily job is skipped until it answers (REV-4)", async () => {
+  it("a service is marked only after two silences some seconds apart (REV-4, SEC-13)", async () => {
     mocks.removeBatch.mockResolvedValue(batch({ services: [ref("gone")] }));
     mocks.note.mockResolvedValue(false);
-    mocks.open.mockResolvedValue(
-      opened("gone", async () => {
-        throw new StorageError("drive", "RETE");
-      }),
-    );
-    await runPhotoJob(NOW);
+    const space = vi.fn(async () => {
+      throw new StorageError("drive", "RETE");
+    });
+    mocks.open.mockResolvedValue(opened("gone", space));
+    vi.useFakeTimers();
+    try {
+      const running = runPhotoJob(NOW);
+      await vi.advanceTimersByTimeAsync(PHOTO_ASK_AGAIN_MS - 1);
+      expect(space).toHaveBeenCalledTimes(1);
+      expect(mocks.report).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await running;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(space).toHaveBeenCalledTimes(2);
     expect(mocks.report.mock.calls).toEqual([["gone", 3, "D4-RETE"]]);
+  });
+
+  it("one silence and then an answer marks nothing (SEC-13)", async () => {
+    mocks.removeBatch.mockResolvedValue(batch({ services: [ref("slow")] }));
+    const space = vi
+      .fn()
+      .mockRejectedValueOnce(new StorageError("drive", "TEMPO"))
+      .mockResolvedValue({ limit: 100, used: 5 });
+    mocks.open.mockResolvedValue(opened("slow", space));
+    vi.useFakeTimers();
+    try {
+      const running = runPhotoJob(NOW);
+      await vi.advanceTimersByTimeAsync(PHOTO_ASK_AGAIN_MS);
+      expect(await running).toMatchObject({ answered: 1, silent: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(mocks.report.mock.calls).toEqual([["slow", 3, null]]);
   });
 
   it("a hanging service does not keep the job past its time", async () => {

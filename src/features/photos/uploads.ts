@@ -28,6 +28,7 @@ import {
   type Reason,
   type Refusal,
   type RemoveResponse,
+  type AliveResponse,
   type StartResponse,
 } from "./contract";
 import { deviceHash, photoIpKey } from "./device";
@@ -346,6 +347,15 @@ export async function startUpload(
 }
 
 // ------------------------------------------------------------------------------------------ finish, remove
+
+/**
+ * Pieces going straight to a service pass nowhere near us: the page says it is still sending, and the space
+ * stays reserved. No counter: one update of this phone's own row.
+ */
+export async function keepAlive(ctx: Ctx): Promise<AliveResponse> {
+  const seen = await photoUploadSeen({ ...ctx, relay: false });
+  return seen?.["ok"] === true ? { ok: true } : refusal(seen, "gone");
+}
 
 /** Takes a file of this phone off the database (at once) and off the service (now, else the job). */
 export async function removeOwn(input: { id: string; device: string }): Promise<RemoveResponse> {

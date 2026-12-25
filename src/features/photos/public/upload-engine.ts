@@ -87,6 +87,8 @@ export type EngineLimits = PhotoLimits & {
 };
 
 const PARALLEL_FILES = 2;
+/** While pieces fly: well under the 15 minutes a reservation lasts with nothing arrived. */
+export const ALIVE_MS = 5 * 60_000;
 /** Errors in a row, with the network there, before a file is shown as not arrived (with "Riprova"). */
 const MAX_ERRORS = 12;
 const MAX_RESTARTS = 2;
@@ -357,9 +359,17 @@ export function createUploadEngine(deps: EngineDeps, initial: EngineLimits) {
     }
 
     show();
-    await Promise.all(
-      Array.from({ length: Math.max(1, Math.min(plan.parallel, plan.sends.length)) }, one),
-    );
+    // A piece straight to the service can take long, and our server sees nothing of it: say we are here.
+    const alive = setInterval(() => {
+      if (job.id) void deps.api<"alive">({ op: "alive", token: deps.token, id: job.id });
+    }, ALIVE_MS);
+    try {
+      await Promise.all(
+        Array.from({ length: Math.max(1, Math.min(plan.parallel, plan.sends.length)) }, one),
+      );
+    } finally {
+      clearInterval(alive);
+    }
     job.abort.signal.removeEventListener("abort", onAbort);
     stopIfCancelled(job);
     return failure;

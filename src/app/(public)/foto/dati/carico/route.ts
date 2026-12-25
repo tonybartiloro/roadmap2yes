@@ -9,6 +9,7 @@ import { isPhotoTokenShape } from "@/features/photos/tokens";
 import {
   finishUpload,
   identify,
+  keepAlive,
   nextPlan,
   removeOwn,
   startUpload,
@@ -41,6 +42,7 @@ const schema: z.ZodType<CaricoRequest> = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("next"), token, id, refused: z.boolean().optional() }),
   z.object({ op: z.literal("finish"), token, id }),
+  z.object({ op: z.literal("alive"), token, id }),
   z.object({ op: z.literal("cancel"), token, id }),
   z.object({ op: z.literal("delete"), token, id }),
 ]);
@@ -92,20 +94,25 @@ export async function POST(request: Request): Promise<Response> {
         result.ok ? { "Set-Cookie": deviceCookie(device, origin.startsWith("https:")) } : undefined,
       );
     }
+    // The address first: nothing is counted per phone for one that does not work.
+    const gate = await photoGate({ token: input.token, ipKey: null, now, timeoutMs: 5000 });
+    if (!gate) return json({ ok: false, reason: "retry" });
+    const device = deviceHash(known);
     if (input.op === "start") {
-      const busy = await tooOften("start", { device: deviceHash(known), ip, now });
-      if (busy) return json(busy);
+      // A wrong address goes on to the database, which counts it by IP alone (one row per IP).
+      if (gate.themeId !== null) {
+        const busy = await tooOften("start", { device, ip, now });
+        if (busy) return json(busy);
+      }
       return json(await startUpload({ ...guest, origin }, input.file));
     }
 
     // The later steps: the address must still work (BR6, BR19) and the file be of this phone.
-    const gate = await photoGate({ token: input.token, ipKey: null, now, timeoutMs: 5000 });
-    if (!gate) return json({ ok: false, reason: "retry" });
     if (gate.themeId === null) return json({ ok: false, reason: "link" });
-    const device = deviceHash(known);
     // Without the phone's cookie no file is its own.
     if (!device) return json({ ok: false, reason: "gone" });
     const ctx = { id: input.id, device, now, origin };
+    if (input.op === "alive") return json(await keepAlive(ctx));
     const op = input.op === "delete" ? "cancel" : input.op;
     const busy = await tooOften(op, { device, ip, now });
     if (busy) return json(busy);

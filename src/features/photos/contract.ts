@@ -93,6 +93,8 @@ export type CaricoRequest =
    */
   | { op: "next"; token: string; id: string; refused?: boolean }
   | { op: "finish"; token: string; id: string }
+  /** Every few minutes while pieces go straight to a service: the reserved space stays this file's. */
+  | { op: "alive"; token: string; id: string }
   /** `cancel` and `delete` do the same: the file of this phone goes. Repeating it is not an error. */
   | { op: "cancel"; token: string; id: string }
   | { op: "delete"; token: string; id: string };
@@ -146,12 +148,14 @@ export type StartResponse =
 export type NextResponse = { ok: true; plan: UploadPlan } | Refusal;
 export type FinishResponse = { ok: true; id: string } | Refusal;
 export type RemoveResponse = { ok: true } | Refusal;
+export type AliveResponse = { ok: true } | Refusal;
 
 export type CaricoResponse<Op extends CaricoRequest["op"] = CaricoRequest["op"]> = {
   identify: IdentifyResponse;
   start: StartResponse;
   next: NextResponse;
   finish: FinishResponse;
+  alive: AliveResponse;
   cancel: RemoveResponse;
   delete: RemoveResponse;
 }[Op];

@@ -35,6 +35,8 @@ export type PhotoJobSummary = {
 /** Under the route's `maxDuration` of 60 s: the answer leaves even when a service hangs. */
 export const PHOTO_JOB_MS = 45_000;
 const BATCH = 20;
+/** Between the two questions to a service that did not answer: one lost call marks nothing. */
+export const PHOTO_ASK_AGAIN_MS = 5_000;
 
 async function checkService(ref: ServiceRef, summary: PhotoJobSummary): Promise<void> {
   const opened = await openPhotoStorage(ref.id).catch(() => null);
@@ -44,12 +46,16 @@ async function checkService(ref: ServiceRef, summary: PhotoJobSummary): Promise<
   }
   const { storage, service } = opened;
   try {
-    const space = await storage.space();
+    const space = await storage.space().catch(async (error) => {
+      if (!unanswered(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, PHOTO_ASK_AGAIN_MS));
+      return storage.space();
+    });
     await reportPhotoService(service.id, service.version, null);
     await savePhotoSpace(service.id, space);
     summary.answered += 1;
   } catch (error) {
-    // The job asks once a day: no answer to it is enough to skip the service until it answers again.
+    // Silent twice: new files skip it (a silence for 10 minutes, a refusal until it is put right).
     if (!(await noteStorageFailure(service, 4, error)) && unanswered(error)) {
       await reportPhotoService(service.id, service.version, errorCode(service.kind, 4, error));
     }

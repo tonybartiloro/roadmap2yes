@@ -185,8 +185,21 @@ $$;
 -- How often and how much
 -- ---------------------------------------------------------------------------------------------
 
+-- Has this phone a file that arrived? Such a guest is never stopped by the numbers per IP (a shared Wi-Fi).
+create function private.photo_has_sent(p_device_hash bytea)
+returns boolean
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select exists (select 1 from public.photo_uploaders u join public.photos p on p.uploader_id = u.id
+    where u.device_hash = p_device_hash and p.state = 'ready');
+$$;
+
 -- One call of the public page (p_op: start|next|finish|cancel). false = too many, nothing counted.
--- Per phone in 10 minutes and in 24 hours, per IP in 10 minutes. The daily numbers keep one phone far below the
+-- Counted only for a phone that has identified itself: an invented cookie writes nothing. Per phone in 10 minutes
+-- and in 24 hours; per IP in 10 minutes, only while the phone has no file arrived. Call counters live one day.
+-- With 50,000 counter rows, only phones with a file arrived go on. The daily numbers keep one phone far below the
 -- daily caps of a service (Backblaze: 2,500 "list" calls).
 create function public.photo_hit(
   p_op text, p_device_hash bytea, p_ip_key bytea default null, p_now timestamptz default null)
@@ -201,34 +214,47 @@ declare
   v_phone integer;
   v_day integer;
   v_ip integer;
+  v_sent boolean;
+  v_ip_key bytea := p_ip_key;
 begin
   perform private.photo_check_keys(p_ip_key, p_device_hash);
   select l.phone, l.day, l.ip into v_phone, v_day, v_ip
-  from (values ('start', 400, 1500, 6000), ('next', 60, 150, 3000), ('finish', 400, 500, 6000),
+  from (values ('start', 400, 1500, 6000), ('next', 60, 600, 3000), ('finish', 400, 500, 6000),
                ('cancel', 150, 500, 3000)) as l (op, phone, day, ip)
   where l.op = p_op;
   if v_phone is null then
     raise exception 'invalid_field' using errcode = 'P0001', detail = 'op:invalid';
   end if;
-  if (p_device_hash is not null and (
-        private.photo_hit_sum(p_device_hash, p_op, v_slot - interval '1 second') >= v_phone
-        or private.photo_hit_sum(p_device_hash, p_op, v_now - interval '24 hours') >= v_day))
-     or (p_ip_key is not null and private.photo_hit_sum(p_ip_key, p_op || ':ip', v_slot - interval '1 second') >= v_ip)
+  if p_device_hash is null
+     or not exists (select 1 from public.photo_uploaders u where u.device_hash = p_device_hash) then
+    return true;
+  end if;
+  -- a few old ones each time, so the table does not wait for the daily job
+  delete from private.photo_hits where ctid = any (array(
+    select h.ctid from private.photo_hits h where h.what <> 'bytes' and h.slot <= v_now - interval '24 hours'
+    limit 200 for update skip locked));
+  v_sent := private.photo_has_sent(p_device_hash);
+  if v_sent then
+    v_ip_key := null;
+  elsif exists (select 1 from private.photo_hits offset 49999) then
+    return false;
+  end if;
+  if private.photo_hit_sum(p_device_hash, p_op, v_slot - interval '1 second') >= v_phone
+     or private.photo_hit_sum(p_device_hash, p_op, v_now - interval '24 hours') >= v_day
+     or (v_ip_key is not null and private.photo_hit_sum(v_ip_key, p_op || ':ip', v_slot - interval '1 second') >= v_ip)
   then
     return false;
   end if;
-  if p_device_hash is not null then
-    perform private.photo_hit_add(p_device_hash, p_op, v_slot, 1);
-  end if;
-  if p_ip_key is not null then
-    perform private.photo_hit_add(p_ip_key, p_op || ':ip', v_slot, 1);
+  perform private.photo_hit_add(p_device_hash, p_op, v_slot, 1);
+  if v_ip_key is not null then
+    perform private.photo_hit_add(v_ip_key, p_op || ':ip', v_slot, 1);
   end if;
   return true;
 end;
 $$;
 
 -- A service did not answer (or what we made in it is gone) while a phone was sending. Counted per phone:
---   mark: at least two phones and three failures in 30 minutes: new files skip the service until it answers again;
+--   mark: at least two phones and three failures in 30 minutes: new files skip the service (`photo_down`);
 --   move: this file goes to the next one (there is one, and the service is marked or failed this phone twice in
 --         10 minutes; p_gone = the folder or bucket is not there, no point in waiting).
 create function public.photo_service_trouble(
@@ -530,7 +556,7 @@ begin
   -- Same file, half sent: go on. Its size was accepted then (BR4: lowering a limit does not stop it).
   if v_p.id is not null and v_p.declared_bytes = v_bytes then
     select * into v_service from public.photo_services where id = v_p.service_id;
-    if v_service.state <> 'off' and v_service.failed_code is null then
+    if v_service.state <> 'off' and not private.photo_down(v_service.failed_code, v_service.failed_at, v_now) then
       if not private.photo_reserved(v_p.reserved_at, v_p.seen_at, v_p.received_at, v_now) then
         if not private.photo_refit(v_p, v_now) then
           return jsonb_build_object('ok', false, 'reason', 'no_space',
@@ -586,7 +612,8 @@ begin
   end if;
   if (select count(*) from public.photos p where p.uploader_id = v_u.id and p.state = 'uploading'
         and p.received_at is null and private.photo_reserved(p.reserved_at, p.seen_at, null, v_now)) >= 10
-     or (p_ip_key is not null and (select count(*) >= 600 or coalesce(sum(p.declared_bytes), 0) + v_bytes > 6000000000
+     or (p_ip_key is not null and not private.photo_has_sent(p_device_hash)
+         and (select count(*) >= 600 or coalesce(sum(p.declared_bytes), 0) + v_bytes > 6000000000
            from public.photos p where p.wedding_id = v_a.wedding_id and p.ip_key = p_ip_key and p.state = 'uploading'
              and p.received_at is null and private.photo_reserved(p.reserved_at, p.seen_at, null, v_now))) then
     return jsonb_build_object('ok', false, 'reason', 'busy');
@@ -1106,7 +1133,12 @@ begin
   end if;
   perform set_config('r2y.photo_quiet', 'on', true);
   update public.photo_services set failed_code = p_code, failed_at = case when p_code is not null then now() end
-  where id = p_id and version = p_version and failed_code is distinct from p_code;
+  -- A silence never replaces a refusal (it would expire); a silence seen again after 10 minutes starts anew.
+  where id = p_id and version = p_version
+    and (p_code is null or failed_code is null or failed_code ~ '-(RETE|TEMPO|5[0-9]{2})$'
+      or p_code !~ '-(RETE|TEMPO|5[0-9]{2})$')
+    and (failed_code is distinct from p_code
+      or (p_code is not null and not private.photo_down(failed_code, failed_at, now())));
   get diagnostics v_n = row_count;
   perform set_config('r2y.photo_quiet', 'off', true);
   return v_n = 1;
@@ -1187,7 +1219,8 @@ begin
     and not exists (select 1 from public.photos p where p.uploader_id = u.id);
   update public.photo_uploaders set ip_key = null where ip_key is not null and created_at < v_now - interval '1 day';
   update public.photos set ip_key = null where ip_key is not null and created_at < v_now - interval '1 day';
-  delete from private.photo_hits where slot < v_now - interval '31 days';
+  delete from private.photo_hits
+  where slot < v_now - interval '31 days' or (what <> 'bytes' and slot <= v_now - interval '24 hours');
   delete from private.photo_traffic where day < (v_now at time zone 'Europe/Rome')::date - 40;
 
   with batch as (
@@ -1237,6 +1270,7 @@ revoke all on function
   private.photo_own(uuid, bytea),
   private.photo_refit(public.photos, timestamptz),
   private.photo_actor_wedding(uuid),
+  private.photo_has_sent(bytea),
   private.photo_hit_sum(bytea, text, timestamptz),
   private.photo_hit_add(bytea, text, timestamptz, bigint),
   public.photo_hit(text, bytea, bytea, timestamptz),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MB } from "@/domain/photos";
 import type { CaricoRequest, CaricoResponse, UploadPlan } from "../contract";
-import { createUploadEngine, type EngineDeps, type PutResult } from "./upload-engine";
+import { ALIVE_MS, createUploadEngine, type EngineDeps, type PutResult } from "./upload-engine";
 
 const limits = {
   allowVideos: true,
@@ -108,6 +108,28 @@ describe("choosing files", () => {
     w.engine.add([photo("a.jpg"), photo("a.jpg")]);
     await w.until("already");
     expect(w.puts).toEqual([]);
+  });
+});
+
+describe("a long piece (SEC-15)", () => {
+  it("says every few minutes that it is still sending, and stops when the piece has gone", async () => {
+    vi.useFakeTimers();
+    try {
+      let arrive: (result: PutResult) => void = () => undefined;
+      const w = world({
+        put: (url) =>
+          url === DIRECT ? new Promise((done) => (arrive = done)) : { status: 200, text: "" },
+      });
+      w.engine.add([photo("a.jpg")]);
+      await vi.advanceTimersByTimeAsync(2 * ALIVE_MS);
+      expect(w.ops()).toEqual(["start", "alive", "alive"]);
+      expect(w.calls[1]).toEqual({ op: "alive", token: "t", id: "id1" });
+      arrive({ status: 200, text: "" });
+      await vi.advanceTimersByTimeAsync(2 * ALIVE_MS);
+      expect(w.ops()).toEqual(["start", "alive", "alive", "finish"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

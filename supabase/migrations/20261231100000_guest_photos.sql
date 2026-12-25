@@ -193,6 +193,7 @@ create table private.photo_hits (
   n bigint not null,
   primary key (key, what, slot)
 );
+create index photo_hits_calls on private.photo_hits (slot) where what <> 'bytes';
 
 -- ---------------------------------------------------------------------------------------------
 -- Triggers: audit columns, version, immutables. Technical writes (space, failure, QR, trial) set the
@@ -410,6 +411,18 @@ $$;
 
 -- The first service that can take this file: on, not failed, with room, in the one order (after p_after).
 -- A Drive that sends through our server is skipped once that way's budget is used up.
+-- Is a service skipped by new files? "No answer" (RETE, TEMPO, 5xx) for 10 minutes, then the next guest tries it
+-- again; a real refusal (access revoked, folder or bucket gone, full) until reconnection or a good job.
+create function private.photo_down(p_code text, p_at timestamptz, p_now timestamptz)
+returns boolean
+language sql
+immutable
+set search_path = pg_catalog, pg_temp
+as $$
+  select p_code is not null
+    and (p_code !~ '-(RETE|TEMPO|5[0-9]{2})$' or coalesce(p_at > p_now - interval '10 minutes', true));
+$$;
+
 create function private.photo_pick(p_wedding uuid, p_bytes bigint, p_now timestamptz, p_after integer default 0)
 returns uuid
 language sql
@@ -417,7 +430,7 @@ stable
 set search_path = pg_catalog, pg_temp
 as $$
   select s.id from public.photo_services s
-  where s.wedding_id = p_wedding and s.state = 'on' and s.failed_code is null
+  where s.wedding_id = p_wedding and s.state = 'on' and not private.photo_down(s.failed_code, s.failed_at, p_now)
     and private.photo_service_order(s.kind) > p_after
     and coalesce(private.photo_room(s, p_now) >= p_bytes, true)
     and (s.upload_way <> 'relay' or private.photo_traffic_fits('relay', p_bytes, p_now))
@@ -444,7 +457,7 @@ stable
 set search_path = pg_catalog, pg_temp
 as $$
   select exists (select 1 from public.photo_services s
-    where s.wedding_id = p_wedding and s.state = 'on' and s.failed_code is null);
+    where s.wedding_id = p_wedding and s.state = 'on' and not private.photo_down(s.failed_code, s.failed_at, now()));
 $$;
 
 -- A guest's name: trimmed, one space, 2-40, no control or direction characters. null = not valid.
@@ -849,6 +862,7 @@ revoke all on function
   private.photo_taken(public.photos, timestamptz),
   private.photo_space_left(uuid, uuid, boolean, timestamptz, uuid, boolean),
   private.photo_room(public.photo_services, timestamptz),
+  private.photo_down(text, timestamptz, timestamptz),
   private.photo_pick(uuid, bigint, timestamptz, integer),
   private.photo_full(uuid, boolean, timestamptz),
   private.photo_usable(uuid),

@@ -518,9 +518,10 @@ describe("another phone, another site, another ticket", () => {
     const url = plan.sends[0]!.url;
 
     const luca = await new Phone(token).join("Luca");
-    for (const op of ["next", "finish"] as const) {
+    for (const op of ["next", "finish", "alive"] as const) {
       expect(await luca.call(op, { id })).toEqual({ ok: false, reason: "gone" });
     }
+    expect(await anna.call("alive", { id })).toEqual({ ok: true });
     expect(await luca.call("delete", { id })).toEqual({ ok: true });
     expect(await (await luca.piece(url, data)).json()).toEqual({ ok: false, reason: "gone" });
     expect(await rows(w)).toMatchObject([{ id, state: "uploading" }]);
