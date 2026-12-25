@@ -47,8 +47,19 @@ const item = z.discriminatedUnion("mode", [
     source: source.nullable(),
     expectedCents: cents.nullable(),
   }),
-  z.object({ mode: z.literal("agree"), itemId: uuid, itemVersion: version, agreedCents: cents }),
-  z.object({ mode: z.literal("link"), itemId: uuid, itemVersion: version }),
+  z.object({
+    mode: z.literal("agree"),
+    itemId: uuid,
+    itemVersion: version,
+    agreedCents: cents,
+    fromSupplierId: uuid.optional(),
+  }),
+  z.object({
+    mode: z.literal("link"),
+    itemId: uuid,
+    itemVersion: version,
+    fromSupplierId: uuid.optional(),
+  }),
 ]);
 
 const deposit = z

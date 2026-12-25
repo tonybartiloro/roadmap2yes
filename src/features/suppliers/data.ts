@@ -146,6 +146,7 @@ export async function saveSupplier(
         id: item.itemId,
         version: item.itemVersion,
         agreed_cents: item.mode === "agree" ? item.agreedCents : null,
+        from_supplier_id: item.fromSupplierId ?? null,
       };
     }
     const payments = [

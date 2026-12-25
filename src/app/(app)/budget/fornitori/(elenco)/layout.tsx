@@ -22,7 +22,7 @@ async function locationDetails(
   if (source?.kind !== "location") return { comune: null, people: null };
   const [option, headcount] = await Promise.all([
     db.from("decision_options").select("comune").eq("id", source.locationOptionId).maybeSingle(),
-    loadHeadcount(db as unknown as CostsDb, weddingId),
+    loadHeadcount(db as unknown as CostsDb, weddingId).catch(() => null),
   ]);
   return {
     comune: option.data?.comune ?? null,

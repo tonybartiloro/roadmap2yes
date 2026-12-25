@@ -108,8 +108,9 @@ grant update (supplier_id) on public.budget_items to authenticated;
 --   p_item:     null (contacts only) or { mode, ... }:
 --               new   = { category_id, description, planned_cents, agreed_cents, location_option_id, other_cost_id };
 --                       without agreed_cents it stays 'planned', only from a source and with no payments;
---               agree = { id, version, agreed_cents }: 'planned' or 'cancelled' becomes 'agreed';
---               link  = { id, version }: only the supplier.
+--               agree = { id, version, agreed_cents, from_supplier_id }: 'planned' or 'cancelled' becomes 'agreed';
+--               link  = { id, version, from_supplier_id }: only the supplier.
+--               An item of another supplier is taken only when `from_supplier_id` names exactly that one.
 --   p_payments: null or [{ kind: deposit|balance, amount_cents, due_date, paid, paid_on }], with new and agree only.
 -- ---------------------------------------------------------------------------------------------
 
@@ -196,7 +197,9 @@ begin
     where i.id = (p_item ->> 'id')::uuid and i.wedding_id = v_wedding for update;
     if not found or v_row.deleted_at is not null
        or v_row.version is distinct from (p_item ->> 'version')::integer
-       or (v_row.supplier_id is not null and v_row.supplier_id <> v_supplier)
+       -- Another supplier's item is taken only from the one the page names (REV-5).
+       or (v_row.supplier_id is not null and v_row.supplier_id <> v_supplier
+           and v_row.supplier_id is distinct from (p_item ->> 'from_supplier_id')::uuid)
        or (v_mode = 'agree' and v_row.status = 'agreed') then
       raise exception 'item_changed' using errcode = 'P0001';
     end if;

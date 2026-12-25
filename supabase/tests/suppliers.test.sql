@@ -5,7 +5,7 @@
 -- All names are FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(135);
+select plan(143);
 
 select * from tests.make_wedding('su1') \gset w1_
 select * from tests.make_wedding('su2') \gset w2_
@@ -235,6 +235,29 @@ select throws_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'No'),
 select throws_ok(format('update public.budget_items set supplier_id = %L where description = %L', gen_random_uuid(), 'Arco'),
   '23503', null, 'no link to a supplier that is not of the wedding');
 select is(pg_temp.fp(), :'before', 'nothing is written');
+
+-- another supplier's item, replaced (REV-5): only from the one that has it now
+select pg_temp.sid('Zero Prova') as from_id \gset
+:su
+insert into public.suppliers (wedding_id, name) values (:'w2_wedding'::uuid, 'Di altre nozze') returning id as foreign_id \gset
+select tests.login(:'w1_founder'::uuid);
+select pg_temp.fp() as before \gset
+select throws_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'No'), pg_temp.act(c.mode, 'Voce zero', 1) || jsonb_build_object('from_supplier_id', c.id)),
+  'P0001', 'item_changed', c.label)
+from (values ('link', pg_temp.sid('Uno Prova'), 'link: a from id that is not the current one'),
+  ('agree', pg_temp.sid('Uno Prova'), 'agree: a wrong from id'),
+  ('link', :'foreign_id'::uuid, 'link: a supplier of another wedding as from id')) c(mode, id, label);
+select is(pg_temp.fp(), :'before', 'nothing is written');
+:su
+delete from public.suppliers where id = :'foreign_id';
+select tests.login(:'w1_founder'::uuid);
+select lives_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'Sostituto'),
+  pg_temp.act('link', 'Voce zero') || jsonb_build_object('from_supplier_id', :'from_id')), 'link: the current supplier is replaced');
+select is(pg_temp.item('Voce zero'), 'agreed|120000|100000|Sostituto', 'only the supplier changed');
+update public.budget_items set status = 'planned', agreed_cents = null where description = 'Voce zero';
+select lives_ok(pg_temp.save(pg_temp.sj(:'w1_wedding'::uuid, 'Sostituto due'),
+  pg_temp.act('agree', 'Voce zero', 500) || jsonb_build_object('from_supplier_id', pg_temp.sid('Sostituto'))), 'agree: the current supplier is replaced');
+select is(pg_temp.item('Voce zero'), 'agreed|120000|500|Sostituto due', 'agreed and replaced');
 
 -- ===== 7. Who may not: error code, and no row changed in either wedding ==========================
 select pg_temp.sid('Fiorista Prova') as fid, pg_temp.sver('Fiorista Prova') as fver \gset

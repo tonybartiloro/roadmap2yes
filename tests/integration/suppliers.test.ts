@@ -285,15 +285,13 @@ describe("supplier server actions", () => {
     category = row.data!.id;
     cost = await addCost("Arco finto");
     notCounted = await addCost("Forse", false);
-    await db()
-      .from("location_estimates")
-      .insert({
-        wedding_id: w.weddingId,
-        source: "manual",
-        manual_adults: 10,
-        manual_children: 0,
-        manual_infants: 0,
-      });
+    await db().from("location_estimates").insert({
+      wedding_id: w.weddingId,
+      source: "manual",
+      manual_adults: 10,
+      manual_children: 0,
+      manual_infants: 0,
+    });
     const decision = await db().from("decisions").select("id").eq("key", "location").single();
     const option = await db()
       .from("decision_options")
@@ -574,5 +572,67 @@ describe("supplier server actions", () => {
     spy.mockRestore();
     expect(result).toMatchObject({ ok: false, code: "invalid" });
     expect(logged).toEqual(["suppliers: save failed: 23514"]);
+  });
+
+  it("replaces the supplier of an item with a new one, only from the one that has it (REV-5, AC7)", async () => {
+    const item = await db()
+      .from("budget_items")
+      .insert({ wedding_id: w.weddingId, category_id: category, description: "Torta sostituita" })
+      .select("id, version")
+      .single();
+    const itemId = item.data!.id;
+    const first = await saved(
+      save(fresh("Dolci Prova"), { mode: "link", itemId, itemVersion: item.data!.version }),
+    );
+    const [linked] = await items(first.supplierId);
+    const link = { mode: "link", itemId, itemVersion: linked!.version } as const;
+
+    const before = await count();
+    expect(await saveSupplierAction(save(fresh("No"), link))).toMatchObject({
+      ok: false,
+      code: "item_changed",
+    });
+    expect(
+      await saveSupplierAction(save(fresh("No"), { ...link, fromSupplierId: randomUUID() })),
+    ).toMatchObject({
+      ok: false,
+      code: "item_changed",
+    });
+    expect(await count()).toBe(before);
+
+    const second = await saved(
+      save(fresh("Forno Prova"), { ...link, fromSupplierId: first.supplierId }),
+    );
+    expect(await items(second.supplierId)).toMatchObject([{ id: itemId }]);
+    expect(await items(first.supplierId)).toEqual([]);
+  });
+
+  it("offers are read once, and a failed read gives none instead of the error page (REV-12)", async () => {
+    const asked: string[] = [];
+    const through = (broken?: string) =>
+      new Proxy(db(), {
+        get(target, prop) {
+          if (prop === "from") {
+            return (table: string) => {
+              asked.push(table);
+              return target.from((table === broken ? "missing_table" : table) as "tasks");
+            };
+          }
+          const value = Reflect.get(target, prop, target) as unknown;
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    await addCost("Secondo finto");
+    expect((await loadSupplierOffers(through())).map((o) => o.title)).toContain("Secondo finto");
+    expect(asked.filter((t) => t === "other_costs")).toHaveLength(1);
+    expect(asked.filter((t) => t === "budget_categories")).toHaveLength(1);
+
+    const logged: string[] = [];
+    const spy = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args) => void logged.push(args.join(" ")));
+    expect(await loadSupplierOffers(through("other_costs"))).toEqual([]);
+    spy.mockRestore();
+    expect(logged).toEqual(["suppliers: offers failed: PGRST205"]);
   });
 });

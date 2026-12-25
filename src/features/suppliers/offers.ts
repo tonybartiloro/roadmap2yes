@@ -6,13 +6,14 @@ import { costLine } from "@/domain/other-costs/total";
 import { DESCRIPTION_MAX } from "@/features/budget/model";
 import { computeEstimate, loadEstimateContext } from "@/features/location-costs/reads";
 import { costFromRow, loadHeadcount } from "@/features/other-costs/reads";
+import type { Headcount } from "@/domain/location-costs/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import type { Cents } from "@/lib/money";
 import type { SupplierSource } from "./types";
 
 /**
  * What the chosen location and a counted cost offer to "Aggiungi come fornitore", computed by the SERVER from its
- * own reads: the save uses it again, so no description or previsto ever comes from the page. Read errors are thrown.
+ * own reads: the save uses it again, so no description or previsto ever comes from the page.
  */
 type Db = SupabaseClient<Database>;
 
@@ -37,22 +38,11 @@ function check<D>(result: { data: D; error: { message: string; code?: string } |
   return result.data;
 }
 
-async function locationOffer(db: Db, optionId: string): Promise<OfferResult> {
-  const option = check(
-    await db.from("decision_options").select("*").eq("id", optionId).maybeSingle(),
-  ) as Tables<"decision_options"> | null;
-  if (!option || option.deleted_at || option.status !== "chosen") {
-    return { ok: false, code: "location_not_chosen" };
-  }
-  const category = check(
-    await db
-      .from("budget_categories")
-      .select("id")
-      .eq("wedding_id", option.wedding_id)
-      .eq("default_key", "location")
-      .is("deleted_at", null)
-      .maybeSingle(),
-  );
+async function locationOffer(
+  db: Db,
+  option: Tables<"decision_options">,
+  categoryId: string | null,
+) {
   const estimate = computeEstimate(
     {
       adultCents: option.price_adult_cents,
@@ -70,57 +60,73 @@ async function locationOffer(db: Db, optionId: string): Promise<OfferResult> {
   );
   const usable = estimate.state === "complete" && canBring(estimate, true).ok;
   return {
-    ok: true,
-    offer: {
-      source: { kind: "location", locationOptionId: option.id },
-      title: option.title,
-      description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
-      categoryId: category?.id ?? null,
-      estimateCents: usable ? Number(estimate.total) : null,
-    },
-  };
+    source: { kind: "location", locationOptionId: option.id },
+    title: option.title,
+    description: `Location: ${option.title}`.slice(0, DESCRIPTION_MAX),
+    categoryId,
+    estimateCents: usable ? Number(estimate.total) : null,
+  } satisfies SupplierOffer;
 }
 
-async function costOffer(db: Db, costId: string): Promise<OfferResult> {
+function costOffer(
+  row: Tables<"other_costs">,
+  headcount: Headcount | null,
+  categoryId: string | null,
+) {
+  const cost = costFromRow(row);
+  const result = costLine(cost, headcount);
+  const usable = canBringCost(cost, result, true).ok && result.line;
+  return {
+    source: { kind: "cost", otherCostId: row.id },
+    title: row.name,
+    description: row.name.slice(0, DESCRIPTION_MAX),
+    categoryId,
+    estimateCents: usable ? Number(usable.cents) : null,
+  } satisfies SupplierOffer;
+}
+
+/** The live categories: a cost may live in a deleted one, then there is nothing to preselect. */
+async function liveCategories(db: Db) {
+  return check(
+    await db.from("budget_categories").select("id, default_key").is("deleted_at", null),
+  )!;
+}
+
+type Categories = Awaited<ReturnType<typeof liveCategories>>;
+
+const locationCategory = (all: Categories) =>
+  all.find((c) => c.default_key === "location")?.id ?? null;
+const ownCategory = (all: Categories, id: string | null) =>
+  all.find((c) => c.id === id)?.id ?? null;
+
+async function chosenOption(db: Db, optionId: string) {
+  const option = check(
+    await db.from("decision_options").select("*").eq("id", optionId).maybeSingle(),
+  ) as Tables<"decision_options"> | null;
+  return option && !option.deleted_at && option.status === "chosen" ? option : null;
+}
+
+/** One source, for the save. Read errors are thrown. */
+export async function loadOffer(db: Db, source: SupplierSource): Promise<OfferResult> {
+  if (source.kind === "location") {
+    const option = await chosenOption(db, source.locationOptionId);
+    if (!option) return { ok: false, code: "location_not_chosen" };
+    const offer = await locationOffer(db, option, locationCategory(await liveCategories(db)));
+    return { ok: true, offer };
+  }
   const row = check(
-    await db.from("other_costs").select("*").eq("id", costId).maybeSingle(),
+    await db.from("other_costs").select("*").eq("id", source.otherCostId).maybeSingle(),
   ) as Tables<"other_costs"> | null;
   if (!row || row.deleted_at || !row.included) return { ok: false, code: "cost_not_countable" };
-  const cost = costFromRow(row);
-  const result = costLine(cost, await loadHeadcount(db, row.wedding_id));
-  const usable = canBringCost(cost, result, true).ok && result.line;
-  // A cost may live in a deleted category: then there is nothing to preselect.
-  const category = row.category_id
-    ? check(
-        await db
-          .from("budget_categories")
-          .select("id")
-          .eq("id", row.category_id)
-          .is("deleted_at", null)
-          .maybeSingle(),
-      )
-    : null;
+  const headcount = await loadHeadcount(db, row.wedding_id);
   return {
     ok: true,
-    offer: {
-      source: { kind: "cost", otherCostId: row.id },
-      title: row.name,
-      description: row.name.slice(0, DESCRIPTION_MAX),
-      categoryId: category?.id ?? null,
-      estimateCents: usable ? Number(usable.cents) : null,
-    },
+    offer: costOffer(row, headcount, ownCategory(await liveCategories(db), row.category_id)),
   };
 }
 
-export function loadOffer(db: Db, source: SupplierSource): Promise<OfferResult> {
-  return source.kind === "location"
-    ? locationOffer(db, source.locationOptionId)
-    : costOffer(db, source.otherCostId);
-}
-
-/** Every source there is now: the chosen location first, then the counted costs, oldest first. */
-export async function loadSupplierOffers(db: Db): Promise<SupplierOffer[]> {
-  const [location, costs] = await Promise.all([
+async function readOffers(db: Db): Promise<SupplierOffer[]> {
+  const [decision, costs, categories] = await Promise.all([
     db
       .from("decisions")
       .select("chosen_option_id")
@@ -129,17 +135,35 @@ export async function loadSupplierOffers(db: Db): Promise<SupplierOffer[]> {
       .maybeSingle(),
     db
       .from("other_costs")
-      .select("id")
+      .select("*")
       .is("deleted_at", null)
       .eq("included", true)
       .order("created_at")
       .order("id"),
+    liveCategories(db),
   ]);
-  const chosen = check(location)?.chosen_option_id;
-  const sources: SupplierSource[] = [
-    ...(chosen ? [{ kind: "location" as const, locationOptionId: chosen }] : []),
-    ...check(costs)!.map((c) => ({ kind: "cost" as const, otherCostId: c.id })),
+  const chosen = check(decision)?.chosen_option_id;
+  const option = chosen ? await chosenOption(db, chosen) : null;
+  const rows = check(costs) as Tables<"other_costs">[];
+  const headcount = rows[0] ? await loadHeadcount(db, rows[0].wedding_id) : null;
+  return [
+    ...(option ? [await locationOffer(db, option, locationCategory(categories))] : []),
+    ...rows.map((row) => costOffer(row, headcount, ownCategory(categories, row.category_id))),
   ];
-  const offers = await Promise.all(sources.map((source) => loadOffer(db, source)));
-  return offers.flatMap((o) => (o.ok ? [o.offer] : []));
+}
+
+/**
+ * Every source there is now: the chosen location first, then the counted costs, oldest first. Offers only feed the
+ * first visit and the sheet: a failed read gives none, never the error page. Only the code is logged.
+ */
+export async function loadSupplierOffers(db: Db): Promise<SupplierOffer[]> {
+  try {
+    return await readOffers(db);
+  } catch (error) {
+    const cause = (error instanceof Error && error.cause ? error.cause : error) as {
+      code?: string;
+    };
+    console.error(`suppliers: offers failed: ${cause?.code ?? "unknown"}`);
+    return [];
+  }
 }

@@ -689,6 +689,8 @@ Tutte `search_path = pg_catalog, pg_temp`, eseguibili solo da `authenticated`. C
 - `agree`: una voce `planned` o annullata diventa `agreed`, con `id` e `version`. Categoria e descrizione non cambiano.
 - `link`: solo `supplier_id`, con `id` e `version`.
 
+Con `agree` e `link`, una voce di un altro fornitore è rifiutata (`item_changed`), salvo che `from_supplier_id` indichi proprio quel fornitore (nell'azione: `fromSupplierId`): così il foglio sostituisce il fornitore.
+
 I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payments`). Se la voce ha già pagamenti vivi, i nuovi sono rifiutati (`item_has_payments`).
 
 **Ripetizioni.** Fornitore nuovo: la `request_key` resta fino alla chiusura del foglio. Fornitore esistente: il primo salvataggio alza la versione, il secondo riceve `supplier_changed` e non scrive.
