@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -375,6 +375,8 @@ describe("GiftsScreen visibility switch (R-15)", () => {
   });
 
   it("with no answer it names the switch and is usable again", async () => {
+    // The screen is read again only once the app answers the probe (REV-1).
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
     const user = userEvent.setup();
     mockSet().mockRejectedValue(new TypeError("Failed to fetch"));
     showSwitch(true);
@@ -383,7 +385,7 @@ describe("GiftsScreen visibility switch (R-15)", () => {
       "Non so se la scelta di mostrare la lista agli invitati è stata salvata. Controlla.",
     );
     expect(screen.getByRole("switch").getAttribute("aria-disabled")).toBe("false");
-    expect(mocks.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
   it("AC1: a failure shows the error toast and the value stays as it was", async () => {

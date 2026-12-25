@@ -1095,11 +1095,13 @@ describe("writes with no answer name the item and leave no button busy", () => {
   };
 
   it("delete", async () => {
+    // The screen is read again only once the app answers the probe (REV-1).
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
     actions.removeItemAction.mockImplementation(lost);
     renderPanel({ items: [item({ name: "Piatti" })] });
     await open("Piatti", "Elimina");
     await said("l'eliminazione di «Piatti»");
-    expect(nav.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
     expect(screen.getByRole("button", { name: "Segna ricevuto: Piatti" })).toBeEnabled();
   });
 

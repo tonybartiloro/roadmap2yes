@@ -254,7 +254,7 @@ export function GiftsScreen({
                     id="received-title"
                     ref={receivedTitle}
                     tabIndex={-1}
-                    className="text-section focus-visible:outline-none"
+                    className="text-section lg:focus-visible:outline-none"
                   >
                     Ricevuti
                   </h2>

@@ -31,7 +31,7 @@ import { ItemRow } from "./ItemRow";
 import { ItemSheet, KIND_LOCKED, KIND_LOCKED_CHOICES } from "./ItemSheet";
 import { PromiseDialog } from "./PromiseDialog";
 import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
-import { EMPTY_CARD, LIST_CARD } from "./list-card";
+import { EMPTY_CARD, LIST_CARD, TAB_TITLE } from "./list-card";
 import type { GiftChoice, GiftsFailure, GiftsVersionedResult } from "./types";
 import { conflictSubject, LOST, write } from "./write";
 
@@ -299,7 +299,7 @@ export function ItemsPanel({
   return (
     <section aria-labelledby="items-title" className="flex flex-col gap-3">
       {/* Below 1024 px the tab already says "Lista": the title stays for who listens and for focus */}
-      <div className="flex items-center max-lg:sr-only lg:min-h-11">
+      <div className={`flex items-center lg:min-h-11 ${TAB_TITLE}`}>
         <h2 id="items-title" ref={title} tabIndex={-1} className="text-section">
           Lista
         </h2>

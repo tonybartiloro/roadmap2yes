@@ -1,4 +1,11 @@
 /** The one card of "Lista" and of "Ricevuti": rows divided by a line (design §5). */
+/**
+ * The row of a column's title. Below 1024 px the tab names the column and the title stays for who
+ * listens: with the focus it shows as a chip over the list, which does not move (WCAG 2.4.7).
+ */
+export const TAB_TITLE =
+  "max-lg:[&:not(:focus-within)]:sr-only max-lg:focus-within:bg-card max-lg:focus-within:ring-ring max-lg:focus-within:absolute max-lg:focus-within:z-10 max-lg:focus-within:rounded-lg max-lg:focus-within:px-4 max-lg:focus-within:py-1 max-lg:focus-within:shadow-md max-lg:focus-within:ring-2";
+
 export const LIST_CARD = "bg-card shadow-card divide-border divide-y rounded-lg lg:rounded-xl";
 
 export const LIST_ROW =

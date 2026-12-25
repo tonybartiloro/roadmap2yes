@@ -287,6 +287,35 @@ describe("AC8 ringraziato: doppio tocco, Cambia data dal toast, focus", () => {
   });
 });
 
+describe("REV-20 AC7 l'errore dopo un conflitto nomina il regalo", () => {
+  it("Salva comunque rifiutato: il messaggio dice di chi è il regalo", async () => {
+    mocks.thank
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "conflict",
+        message: "x",
+        conflict: {
+          current: { version: 9, thankedOn: "2027-03-02" },
+          changedByName: "Jolanda",
+          changedAt: "2027-03-09T10:00:00Z",
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "unknown",
+        message: "Non sono riuscito a salvare.",
+      });
+    render(<Harness received={[gift("a")]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Segna ringraziato: Da a" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Salva comunque" }));
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith("Non sono riuscito a salvare.", {
+        description: "Regalo di Da a",
+      }),
+    );
+  });
+});
+
 describe("AC10 elimina un ricevuto", () => {
   it("AC10 subito, toast con Annulla di almeno 8 s; Annulla ripristina o spiega", async () => {
     mocks.remove.mockResolvedValue(ok(5));
@@ -557,6 +586,8 @@ describe("scritture senza risposta", () => {
   const lost = () => Promise.reject(new TypeError("Failed to fetch"));
 
   it("ringraziato: il messaggio nomina la persona e il pulsante torna attivo", async () => {
+    // The screen is read again only once the app answers the probe (REV-1).
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
     mocks.thank.mockImplementation(lost);
     render(<Harness received={[gift("a")]} />);
     const button = screen.getByRole("button", { name: "Segna ringraziato: Da a" });
@@ -567,7 +598,7 @@ describe("scritture senza risposta", () => {
       ),
     );
     expect((button as HTMLButtonElement).disabled).toBe(false);
-    expect(mocks.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
   it("elimina: il messaggio nomina la persona", async () => {

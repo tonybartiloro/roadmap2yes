@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { removeReceivedAction, restoreReceivedAction, setThankedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
 import { focusAfterToast } from "./focus-after-toast";
-import { EMPTY_CARD, LIST_CARD } from "./list-card";
+import { EMPTY_CARD, LIST_CARD, TAB_TITLE } from "./list-card";
 import { ReceivedRow } from "./ReceivedRow";
 import { ReceivedSheet } from "./ReceivedSheet";
 import { ThankDateDialog } from "./ThankDateDialog";
@@ -66,6 +66,8 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
   const regionRef = useRef<HTMLDivElement>(null);
   const atLimit = all.length >= MAX_RECEIVED;
 
+  /** Whose gift the open conflict is about, to name it if "Salva comunque" fails. */
+  const inConflict = useRef("");
   const conflict = useConflict({
     labels: RECEIVED_FIELD_LABELS,
     formatValue: (field, value) =>
@@ -73,7 +75,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         itemNames: new Map(items.map((i) => [i.id, i.name])),
       }),
     partnerName,
-    onResolved: (result) => (result.ok ? toast("Salvato") : toast.error(result.message)),
+    onResolved: (result) => (result.ok ? toast("Salvato") : fail(result, inConflict.current)),
     onCancel: () => router.refresh(),
   });
 
@@ -167,7 +169,8 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
       );
     const result = await send(versionOf(r));
     if (result.ok) saved.current.set(r.id, result.data.version);
-    conflict.handle(result, { thankedOn: date }, send, conflictSubject(r.giver));
+    if (conflict.handle(result, { thankedOn: date }, send, conflictSubject(r.giver)))
+      inConflict.current = r.giver;
     return result;
   }
 
@@ -265,7 +268,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     <div className="flex flex-col gap-3">
       {/* The same row as "Lista" next to it. Below 1024 px the tab says "Ricevuti" and the "+" of
           the header adds: the title stays for who listens and for focus. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-lg:sr-only lg:min-h-11">
+      <div className={`flex flex-wrap items-center justify-between gap-2 lg:min-h-11 ${TAB_TITLE}`}>
         {title}
         {canWrite ? (
           <Button
