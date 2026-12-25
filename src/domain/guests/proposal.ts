@@ -10,7 +10,7 @@ import type { Guest, GuestGroup, GuestTable } from "./types";
 
 export type ProposalPresence = "yes" | "no" | "pending";
 
-export type LeftOutReason = "no_room" | "too_big" | "no_adult" | "witness";
+export type LeftOutReason = "no_room" | "too_big" | "few_adults" | "no_adult" | "witness";
 
 export interface SeatProposal {
   /** Only tables that receive someone; people of a group one after the other (BR10). */
@@ -119,7 +119,7 @@ function preference(unit: Unit, slot: Slot, useSides: boolean): number {
 /** Cuts a unit into bundles that must not be separated. */
 type Bundles = Guest[][];
 
-/** One bundle per last name; children of a name without adults join the largest one with them. */
+/** One bundle per last name; children of a name without adults join the smallest family with one. */
 function byLastName(people: readonly Guest[]): Bundles {
   const clusters = new Map<string, Guest[]>();
   for (const g of people) {
@@ -222,6 +222,8 @@ function run(
   units: readonly Unit[],
   base: readonly Slot[],
   largest: number,
+  /** Groups with a coming adult already at a table, full ones and the couple's included. */
+  seatedAdults: ReadonlySet<string>,
   useSides: boolean,
 ): { slots: Slot[]; leftOut: SeatProposal["leftOut"]; missing: number } {
   const slots = base.map((s) => ({
@@ -244,7 +246,9 @@ function run(
       ? slots.filter((s) => unit.groupId !== null && s.adultsOf.has(unit.groupId))
       : slots;
     if (alone && allowed.length === 0) {
-      leave(unit, "no_adult");
+      // their adult may sit where nobody else can go: then what is missing is the seat, not the adult
+      const adultThere = unit.groupId !== null && seatedAdults.has(unit.groupId);
+      leave(unit, adultThere ? "no_room" : "no_adult");
       continue;
     }
     const fitting = allowed.filter((s) => s.free >= size);
@@ -257,8 +261,12 @@ function run(
         return order <= 0 ? a : b;
       });
       addTo(best, unit.people, unit.groupId);
-    } else if (unit.groupId !== null && largest > 0 && size > largest) {
-      if (alone || !divide(unit, slots, useSides)) leave(unit, "too_big");
+    } else if (!alone && unit.groupId !== null && largest > 0 && size > largest) {
+      // one adult and their share of the children may already be more than any table holds
+      const seats = slots.reduce((n, s) => n + s.free, 0);
+      if (seats >= size && byAdult(byLastName(unit.people)).some((b) => b.length > largest))
+        leave(unit, "few_adults");
+      else if (!divide(unit, slots, useSides)) leave(unit, "too_big");
     } else {
       leave(unit, "no_room");
     }
@@ -292,13 +300,15 @@ export function proposeSeats({ guests, groups, tables, presenceOf }: ProposalInp
       continue;
     }
     const there = everyone.filter((g) => !g.deletedAt && g.tableId === table.id);
+    // who said no keeps the seat but is not there to look after a child
+    const adults = there.filter((g) => isAdult(g) && presenceOf(g.id) !== "no");
     slots.push({
       id: table.id,
       order,
       free,
       occupied: there.length,
       sides: new Set(there.map(sideOf).filter((s) => s !== null)),
-      adultsOf: new Set(there.flatMap((g) => (g.groupId && isAdult(g) ? [g.groupId] : []))),
+      adultsOf: new Set(adults.flatMap((g) => (g.groupId ? [g.groupId] : []))),
       people: [],
     });
   }
@@ -315,6 +325,19 @@ export function proposeSeats({ guests, groups, tables, presenceOf }: ProposalInp
       (witnessesAway && g.witness === true ? witnesses : toSeat).push(g);
     }
   }
+
+  const seatedAdults = new Set(
+    everyone.flatMap((g) =>
+      !g.deletedAt &&
+      !g.partyOnly &&
+      g.groupId &&
+      isAdult(g) &&
+      presenceOf(g.id) !== "no" &&
+      liveTableOf(g, live)
+        ? [g.groupId]
+        : [],
+    ),
+  );
 
   const byGroup = new Map<string, Guest[]>();
   const units: Unit[] = [];
@@ -346,8 +369,8 @@ export function proposeSeats({ guests, groups, tables, presenceOf }: ProposalInp
       compareText(a.people[0]!.id, b.people[0]!.id),
   );
 
-  const sided = run(units, slots, largest, true);
-  const plain = run(units, slots, largest, false);
+  const sided = run(units, slots, largest, seatedAdults, true);
+  const plain = run(units, slots, largest, seatedAdults, false);
   const best = plain.missing < sided.missing ? plain : sided;
 
   const used = best.slots.filter((s) => s.people.length > 0);
@@ -385,6 +408,35 @@ export function proposeSeats({ guests, groups, tables, presenceOf }: ProposalInp
     ],
     unused: { full, noCapacity },
   };
+}
+
+/**
+ * The proposed children who, with these ticks, would sit without an adult of their group: they are
+ * not written (BR6 holds for a partial acceptance too).
+ */
+export function heldBack(
+  proposal: SeatProposal,
+  off: ReadonlySet<string>,
+  guests: readonly Guest[],
+  presenceOf: (id: string) => ProposalPresence,
+): Set<string> {
+  const byId = new Map(guests.map((g) => [g.id, g]));
+  const held = new Set<string>();
+  for (const { tableId, people } of proposal.tables) {
+    const adults = new Set(
+      guests.flatMap((g) => {
+        const comes = people.includes(g.id)
+          ? !off.has(g.id)
+          : g.tableId === tableId && !g.deletedAt && !g.partyOnly && presenceOf(g.id) !== "no";
+        return comes && isAdult(g) && g.groupId ? [g.groupId] : [];
+      }),
+    );
+    for (const id of people) {
+      const g = byId.get(id)!;
+      if (!isAdult(g) && !(g.groupId && adults.has(g.groupId))) held.add(id);
+    }
+  }
+  return held;
 }
 
 /** What "Fai sedere" writes: the people still ticked, in seating order. */

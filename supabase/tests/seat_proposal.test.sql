@@ -3,7 +3,7 @@
 -- there, "Annulla" skipping who was moved or deleted, permissions and wrong shapes. All data is FAKE.
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(37);
+select plan(43);
 
 select * from tests.make_wedding('sg1') \gset w1_
 select * from tests.make_wedding('sg2') \gset w2_
@@ -125,6 +125,35 @@ select tests.login(:'w1_founder'::uuid);
 select throws_ok($$select public.guests_accept_seats(tests.items(3, 2, 5, 2))$$, 'P0001', 'seats_changed', 'BR2: seatless people and who said no count');
 :su
 update public.guests set table_id = null where id = tests.pid(9);
+
+-- ===== Witnesses and children (BR6, BR7) =============================================================
+insert into public.guest_groups (id, wedding_id, name)
+  values ('a8000000-0000-4000-8000-000000000001', :'w1_wedding'::uuid, 'Famiglia Prova');
+update public.guests set group_id = 'a8000000-0000-4000-8000-000000000001' where id in (tests.pid(3), tests.pid(5));
+update public.guests set category = 'child' where id = tests.pid(5);
+update public.guests set witness = true where id = tests.pid(6);
+update public.guest_tables set seat_witnesses = true where id = :'sposi';
+select tests.login(:'w1_founder'::uuid);
+select throws_ok($$select public.guests_accept_seats(tests.items(6, 1))$$, 'P0001', 'seats_changed', 'BR7: a witness, the switch is on');
+select throws_ok($$select public.guests_accept_seats(tests.items(5, 1))$$, 'P0001', 'seats_changed', 'BR6: a child alone');
+select throws_ok($$select public.guests_accept_seats(tests.items(5, 1, 3, 2))$$, 'P0001', 'seats_changed', 'BR6: the adult goes to another table');
+:su
+update public.guest_tables set seat_witnesses = false where id = :'sposi';
+update public.guests set table_id = tests.tid(1) where id = tests.pid(3);
+insert into public.rsvp_responses (id, wedding_id, status) values (tests.pid(3), :'w1_wedding'::uuid, 'no');
+select tests.login(:'w1_founder'::uuid);
+select throws_ok($$select public.guests_accept_seats(tests.items(5, 1))$$, 'P0001', 'seats_changed', 'BR6: the adult there said no');
+:su
+update public.rsvp_responses set status = 'yes' where id = tests.pid(3);
+select tests.login(:'w1_founder'::uuid);
+select lives_ok($$select public.guests_accept_seats(tests.items(5, 1, 6, 1))$$, 'BR6: with an adult already there; BR7: switch off');
+select public.guests_undo_accept_seats(tests.items(5, 1, 6, 1)) \gset undo_
+:su
+update public.guests set table_id = null where id = tests.pid(3);
+select tests.login(:'w1_founder'::uuid);
+select lives_ok($$select public.guests_accept_seats(tests.items(5, 1, 3, 1))$$, 'BR6: child and adult arriving together');
+select public.guests_undo_accept_seats(tests.items(5, 1, 3, 1)) \gset undo2_
+:su
 
 -- ===== Wrong shapes ==================================================================================
 select tests.login(:'w1_founder'::uuid);

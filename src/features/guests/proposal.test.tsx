@@ -182,7 +182,36 @@ describe("Proponi i posti", () => {
     expect(within(sheet()).getByText("4 / 8 posti")).toBeTruthy();
   });
 
-  it("writes the ticked people, closes and offers Annulla (AC6, AC8)", async () => {
+  it("unticks a child left without an adult and brings them back (BR6)", async () => {
+    const user = await open();
+    await user.click(person("Anna"));
+    expect(person("Carla").getAttribute("aria-checked")).toBe("true");
+    await user.click(person("Bruno"));
+    expect(person("Carla").getAttribute("aria-checked")).toBe("false");
+    expect((person("Carla") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(sheet()).getByText("Nessuno scelto")).toBeTruthy();
+    expect(
+      within(sheet()).getByText("Carla resta senza un adulto del gruppo: scegliete voi."),
+    ).toBeTruthy();
+    await user.click(person("Anna"));
+    expect(person("Carla").getAttribute("aria-checked")).toBe("true");
+    expect(primary().textContent).toBe("Fai sedere 2 persone");
+  });
+
+  it("says it may already be saved after a save with no answer (AC7)", async () => {
+    actions.acceptSeatsAction
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ ok: false, code: "seats_changed", message: "x" });
+    const user = await open();
+    await user.click(primary());
+    await within(sheet()).findByRole("alert");
+    await user.click(primary());
+    const notice = await within(sheet()).findByRole("status");
+    expect(notice.textContent).toBe("Forse erano già salvati: ricarico i tavoli.");
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("writes the ticked people, waits for the tables, closes and offers Annulla (AC6, AC8)", async () => {
     actions.acceptSeatsAction.mockResolvedValue({
       ok: true,
       data: { seated: [{ id: "a", table_id: "t1", seat: 2 }] },
@@ -194,6 +223,12 @@ describe("Proponi i posti", () => {
     await user.click(primary());
     expect(actions.acceptSeatsAction).toHaveBeenCalledWith({
       items: [{ id: "a", table_id: "t1" }],
+    });
+    // saved, but the tables behind do not show it yet
+    expect(within(sheet()).getByRole("button", { name: "Un attimo…" })).toBeTruthy();
+    replace({
+      ...base,
+      guests: base.guests.map((g) => (g.id === "a" ? { ...g, tableId: "t1" } : g)),
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(toast.mock.calls[0]![0]).toBe("1 persona a tavola.");

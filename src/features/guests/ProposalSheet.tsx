@@ -88,6 +88,7 @@ export function proposalCards(data: ProposalData, proposal: SeatProposal): Propo
       rows.at(-1)!.people.push({
         id,
         name: fullName(person),
+        firstName: person.firstName,
         tags: [childWord(person.category), waiting ? "in attesa" : ""].filter(Boolean).join(" · "),
       });
     }
@@ -131,6 +132,8 @@ export function leftOutText(
       return n === 1
         ? `${names}, ${word}: a tavola non c'è un adulto del suo gruppo. Scegliete voi il posto.`
         : `${names}, ${word}: a tavola non c'è un adulto del loro gruppo. Scegliete voi il posto.`;
+    case "few_adults":
+      return `${who}: ci sono troppo pochi adulti per dividerli fra più tavoli. Scegliete voi i posti.`;
     case "too_big":
       return `${who}: anche dividendoli, i posti non bastano.`;
     case "no_room":
@@ -226,7 +229,7 @@ export function ProposalSheet({
   /** "Crea tavolo": the preview closes and today's form opens. */
   onCreate: () => void;
 }) {
-  const { data, proposal, off, pending, error, remade } = seats;
+  const { data, proposal, off, held, pending, error, remade, maybeSaved } = seats;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const creating = useRef(false);
@@ -319,8 +322,9 @@ export function ProposalSheet({
                   tabIndex={-1}
                   className="bg-gold-soft focus-visible:ring-ring rounded-lg p-4 focus-visible:ring-2 focus-visible:outline-none"
                 >
-                  Nel frattempo qualcosa è cambiato: non ho salvato niente e ho rifatto la proposta.
-                  Controllatela.
+                  {maybeSaved
+                    ? "Forse erano già salvati: ricarico i tavoli."
+                    : "Nel frattempo qualcosa è cambiato: non ho salvato niente e ho rifatto la proposta. Controllatela."}
                 </p>
               ) : null}
               {message ? <p className="font-semibold">{message}</p> : null}
@@ -328,12 +332,13 @@ export function ProposalSheet({
               {cards.length === 0 ? createBlock : null}
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
                 {cards.length > 0 ? (
-                  <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-2 lg:gap-4">
+                  <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">
                     {cards.map((card) => (
                       <ProposalTable
                         key={card.tableId}
                         card={card}
                         off={off}
+                        held={held}
                         disabled={pending}
                         onSet={seats.set}
                       />

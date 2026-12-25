@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  heldBack,
   proposalItems,
   proposeSeats,
   seatsMissing,
@@ -154,6 +155,48 @@ describe("proposeSeats", () => {
     expect(at(seated, "T2")).toEqual(["figlio"]);
   });
 
+  it("says the seat is missing, not the adult, when the parents' table takes nobody", () => {
+    const kid = person("figlio", { groupId: "g", category: "child" });
+    const parent = person("mamma", { groupId: "g" });
+    const atFull = propose([{ ...parent, tableId: "F" }, kid], [table("F", 1), table("T1", 8)]);
+    expect(atFull.leftOut.map((l) => l.reason)).toEqual(["no_room"]);
+    const atSpouses = propose(
+      [{ ...parent, tableId: "S", witness: true }, kid],
+      [table("S", 6, { spouses: true }), table("T1", 8)],
+    );
+    expect(atSpouses.leftOut.map((l) => l.reason)).toEqual(["no_room"]);
+  });
+
+  it("does not leave a child with an adult who holds a seat but said no", () => {
+    const parent = person("mamma", { groupId: "g", tableId: "T1" });
+    const kid = person("figlio", { groupId: "g", category: "child" });
+    const p = propose([parent, kid], [table("T1", 8)], { mamma: "no" });
+    expect(p.tables).toEqual([]);
+    expect(p.leftOut.map((l) => l.reason)).toEqual(["no_adult"]);
+  });
+
+  it("says when the adults are too few to divide a large group, and asks for no table", () => {
+    const guests = [
+      person("mamma", { groupId: "g" }),
+      ...many("k", 9, { groupId: "g", category: "child" }),
+    ];
+    const p = propose(guests, [table("T1", 8), table("T2", 8)]);
+    expect(p.leftOut.map((l) => l.reason)).toEqual(["few_adults"]);
+    expect(seatsMissing(p)).toBe(0);
+  });
+
+  it("holds back the children whose adults are all unticked", () => {
+    const guests = [
+      person("mamma", { groupId: "g" }),
+      person("papa", { groupId: "g" }),
+      person("figlio", { groupId: "g", category: "child" }),
+    ];
+    const p = propose(guests, [table("T1", 8)]);
+    const held = (off: string[]) => [...heldBack(p, new Set(off), guests, () => "pending")];
+    expect(held(["mamma"])).toEqual([]);
+    expect(held(["mamma", "papa"])).toEqual(["figlio"]);
+  });
+
   it("leaves witnesses to the spouses' table only while the switch is on", () => {
     const witness = person("teste", { witness: true });
     const spouses = table("SPOSI", 4, { spouses: true });
@@ -300,6 +343,7 @@ describe("proposeSeats, on 500 generated weddings", () => {
             after.some(
               (a) =>
                 !a.deletedAt &&
+                w.presenceOf(a.id) !== "no" &&
                 a.category === "adult" &&
                 a.groupId === g.groupId &&
                 g.groupId !== null &&

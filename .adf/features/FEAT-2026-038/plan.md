@@ -135,5 +135,7 @@ Existing tests of `room`, `tables`, `shell-tables` and the Sala e2e must pass un
 ## Change log
 | Date | Change | Why | Approved by |
 |---|---|---|---|
+| 2026-12-25 | "Largest table" (step 4) includes full ones | AC4, D3: a group is not split because a table is full | coordinator |
+| 2026-12-25 | Accept also rechecks the children and witness rules; unticking the last adult unticks the child | REV-3, REV-4 | coordinator |
 
 ## Outcome

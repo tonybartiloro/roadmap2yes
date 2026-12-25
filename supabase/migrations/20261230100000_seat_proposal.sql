@@ -17,6 +17,7 @@ as $$
 declare
   v_ids uuid[];
   v_tables uuid[];
+  v_locked uuid[];
   v_visible integer;
   v_n integer;
   v_seated jsonb;
@@ -42,15 +43,29 @@ begin
     raise exception 'invalid_items' using errcode = 'P0001';
   end if;
 
+  -- Locked with them: the adults of their children's groups already at those tables, whom the
+  -- children rule below relies on.
+  v_locked := array(
+    select g.id from public.guests g where g.id = any (v_ids)
+    union
+    select a.id
+    from unnest(v_ids, v_tables) item(id, table_id)
+    join public.guests c on c.id = item.id and c.category <> 'adult'
+    join public.guests a on a.group_id = c.group_id and a.category = 'adult' and a.table_id = item.table_id);
+
   -- A person we can see but not lock means a read-only member: forbidden (SEC-5).
-  select count(*)::integer into v_visible from public.guests g where g.id = any (v_ids);
+  v_visible := cardinality(v_locked);
   select count(*)::integer into v_n from (
-    select g.id from public.guests g where g.id = any (v_ids) order by g.id for update) l;
+    select g.id from public.guests g where g.id = any (v_locked) order by g.id for update) l;
   if v_n < v_visible then
     raise exception 'forbidden' using errcode = '42501';
   end if;
+  -- the couple's table too: its witnesses switch decides where a witness may go
   perform 1 from (
-    select t.id from public.guest_tables t where t.id = any (v_tables) order by t.id for no key update) l;
+    select t.id from public.guest_tables t
+    where t.id = any (v_tables)
+       or (t.spouses and t.wedding_id in (select g.wedding_id from public.guests g where g.id = any (v_ids)))
+    order by t.id for no key update) l;
 
   -- Every person: found, live, neither a spouse nor party only, without a live table, not a "no",
   -- going to a live table of their wedding that has a capacity and is not the couple's.
@@ -73,6 +88,29 @@ begin
        where t.id = any (v_tables) and t.capacity <
          (select count(*) from public.guests g where g.table_id = t.id and g.deleted_at is null)
          + (select count(*) from unnest(v_tables) u where u = t.id))
+  then
+    raise exception 'seats_changed' using errcode = 'P0001';
+  end if;
+
+  -- A witness stays for the couple's table while its switch is on (BR7).
+  if exists (
+       select 1 from public.guests g
+       join public.guest_tables t on t.wedding_id = g.wedding_id
+       where g.id = any (v_ids) and g.witness and t.spouses and t.seat_witnesses and t.deleted_at is null)
+  then
+    raise exception 'seats_changed' using errcode = 'P0001';
+  end if;
+  -- A child or infant only with a coming adult of their group, there already or arriving (BR6).
+  if exists (
+       select 1 from unnest(v_ids, v_tables) item(id, table_id)
+       join public.guests c on c.id = item.id and c.category <> 'adult'
+       where not exists (
+         select 1 from public.guests a
+         where a.group_id = c.group_id and a.category = 'adult' and a.deleted_at is null and not a.party_only
+           and not exists (select 1 from public.rsvp_responses r where r.id = a.id and r.status = 'no')
+           and (a.table_id = item.table_id
+                or exists (select 1 from unnest(v_ids, v_tables) other(id, table_id)
+                           where other.id = a.id and other.table_id = item.table_id))))
   then
     raise exception 'seats_changed' using errcode = 'P0001';
   end if;

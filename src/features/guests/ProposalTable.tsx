@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 export interface ProposalPerson {
   id: string;
   name: string;
+  firstName: string;
   /** "bambino · in attesa", or empty. */
   tags: string;
 }
@@ -37,15 +38,24 @@ export function hereText(names: readonly string[]): string {
 // one grid for header and rows: the boxes are on one vertical, and so are the texts on the right
 const ROW = "grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3";
 
+/** Why the children without an adult of their group are not ticked. */
+export function heldText(names: readonly string[]): string {
+  const who = names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+  return `${who} ${names.length === 1 ? "resta" : "restano"} senza un adulto del gruppo: scegliete voi.`;
+}
+
 /** One table of the proposal: who would arrive, who is there, and the seats that follow the ticks. */
 export function ProposalTable({
   card,
   off,
+  held,
   disabled,
   onSet,
 }: {
   card: ProposalCard;
   off: ReadonlySet<string>;
+  /** Children without an adult of their group: out until one is ticked. */
+  held: ReadonlySet<string>;
   disabled: boolean;
   onSet: (ids: readonly string[], on: boolean) => void;
 }) {
@@ -53,6 +63,10 @@ export function ProposalTable({
   const ids = card.groups.flatMap((g) => g.people.map((p) => p.id));
   const ticked = ids.filter((p) => !off.has(p)).length;
   const seated = card.here.length + ticked;
+  const alone = card.groups.flatMap((g) => g.people).filter((p) => held.has(p.id));
+  const notes = alone.length
+    ? [...card.notes, heldText(alone.map((p) => p.firstName))]
+    : card.notes;
   return (
     <section
       aria-labelledby={`${id}-name`}
@@ -101,14 +115,20 @@ export function ProposalTable({
                   <label className={cn(ROW, "min-h-11 cursor-pointer py-1")}>
                     <Checkbox
                       checked={on}
-                      disabled={disabled}
+                      disabled={disabled || held.has(person.id)}
                       onCheckedChange={(next) => onSet([person.id], next === true)}
                       aria-label={`${person.name} al ${card.label}`}
+                      aria-describedby={person.tags ? `${id}-${person.id}` : undefined}
                     />
                     <span className={cn("min-w-0 break-words", !on && "text-muted-foreground")}>
                       {person.name}
                     </span>
-                    <span className="text-muted-foreground text-right text-sm">{person.tags}</span>
+                    <span
+                      id={`${id}-${person.id}`}
+                      className="text-muted-foreground text-right text-sm"
+                    >
+                      {person.tags}
+                    </span>
                   </label>
                 </li>
               );
@@ -116,13 +136,12 @@ export function ProposalTable({
           </ul>
         </div>
       ))}
-      {card.here.length > 0 || card.notes.length > 0 ? (
-        // at the bottom, so that the cards of a row end alike
-        <div className="border-border mt-auto flex flex-col gap-2 border-t pt-3 text-sm">
+      {card.here.length > 0 || notes.length > 0 ? (
+        <div className="border-border flex flex-col gap-2 border-t pt-3 text-sm">
           {card.here.length > 0 ? (
             <p className="text-muted-foreground break-words">{hereText(card.here)}</p>
           ) : null}
-          {card.notes.map((note) => (
+          {notes.map((note) => (
             <p key={note} className="flex items-start gap-3">
               <span className="flex h-5 w-6 shrink-0 items-center justify-center">
                 <Info aria-hidden className="size-4" />

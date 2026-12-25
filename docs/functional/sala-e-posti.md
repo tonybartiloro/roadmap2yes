@@ -109,13 +109,13 @@ In **Tavoli**, accanto a **Crea tavolo**, **Proponi i posti** prepara una propos
 - **Chi viene contato**: chi ha detto sì e chi non ha ancora risposto, segnato "in attesa". Mai chi ha detto no, chi viene solo al party e voi due.
 - **Chi ha già un tavolo resta dov'è.** Anche chi è "Senza posto" a un tavolo troppo pieno.
 - **I gruppi restano insieme.** Se nessun tavolo ha posto per tutti, il gruppo resta fuori e leggete perché. Solo un gruppo più grande del vostro tavolo più grande viene diviso, in parti simili.
-- **I bambini** vanno solo a un tavolo con un adulto del loro gruppo. Se non c'è, scegliete voi.
+- **I bambini** vanno solo a un tavolo con un adulto del loro gruppo. Se non c'è, scegliete voi. Se togliete la spunta all'ultimo adulto, la perde anche il bambino; torna con l'adulto.
 - **Il Tavolo degli sposi** non viene mai riempito. Con "Fai sedere i testimoni qui" acceso, anche i testimoni restano fuori dalla proposta.
 - **I tavoli senza capienza** non vengono usati: l'app non sa quanti posti hanno. Per tenere libero un altro tavolo, togliete la sua spunta.
 
 Potete togliere la spunta a un tavolo intero o a una persona. Se i posti non bastano, la proposta dice quanti ne mancano e apre **Crea tavolo**: l'app non crea tavoli da sola.
 
-Dopo **Fai sedere**, **Annulla** toglie dal tavolo le persone appena sistemate, tranne chi nel frattempo è stato spostato. Se il partner cambia qualcosa mentre guardate la proposta, l'app non salva e ne prepara una nuova.
+Dopo **Fai sedere**, **Annulla** toglie dal tavolo le persone appena sistemate, tranne chi nel frattempo è stato spostato. Se il partner cambia qualcosa mentre guardate la proposta, l'app non salva e ne prepara una nuova. Se la connessione cade mentre salva e riprovate, vi avvisa che forse i posti erano già salvati e ricarica i tavoli.
 
 Il Lato (di chi è l'invitato) conta solo per scegliere fra due tavoli adatti. Le diete non contano. I numeri dei posti li dà l'app, come sempre: si cambiano con **Cambia posto**.
 

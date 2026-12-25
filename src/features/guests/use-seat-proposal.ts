@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { plural } from "@/components/format";
-import { EMPTY_PROPOSAL, proposalItems, proposeSeats } from "@/domain/guests";
+import { EMPTY_PROPOSAL, heldBack, proposalItems, proposeSeats } from "@/domain/guests";
 import type { Presence } from "@/features/rsvp/view";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { GENERIC_ERROR, type GroupView, type GuestView, type TableView } from "./data";
@@ -21,6 +21,9 @@ export interface ProposalData {
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
+
+/** How long to wait for the fresh guests after a save before closing anyway. */
+const LANDING_MS = 6000;
 
 /** What the toast says after "Annulla" (AC8). */
 export function undoneText(removed: number, kept: number): string {
@@ -62,6 +65,10 @@ export function useSeatProposal(current: ProposalData) {
   const [retaking, setRetaking] = useState(false);
   /** A save whose answer never came: it may have arrived. */
   const [unsure, setUnsure] = useState(false);
+  /** The proposal was made again after a save that may have arrived. */
+  const [maybeSaved, setMaybeSaved] = useState(false);
+  /** Saved, waiting for the tables behind to show it: the preview stays until then. */
+  const [landing, setLanding] = useState<SeatItem[] | null>(null);
   const [refreshing, startRefresh] = useTransition();
 
   if (retaking && !refreshing) {
@@ -82,12 +89,44 @@ export function useSeatProposal(current: ProposalData) {
     });
   }, [data]);
 
+  const held = useMemo(() => {
+    if (!data?.presence) return NOBODY;
+    const { presence, guests } = data;
+    return heldBack(proposal, off, guests, (id) => presence.get(id)?.presence ?? "pending");
+  }, [data, proposal, off]);
+  /** Unticked by the couple, or a child left without an adult of the group. */
+  const out = useMemo(() => new Set([...off, ...held]), [off, held]);
+
+  const landed =
+    landing !== null &&
+    landing.every((item) =>
+      current.guests.some((g) => g.id === item.id && g.tableId === item.table_id),
+    );
+
+  useEffect(() => {
+    if (!landing) return;
+    const timer = setTimeout(
+      () => {
+        setLanding(null);
+        setPending(false);
+        setData(null);
+        toast(`${plural(landing.length, "persona", "persone")} a tavola.`, {
+          duration: UNDO_TOAST_MS,
+          action: { label: "Annulla", onClick: () => void undo(landing, () => router.refresh()) },
+        });
+      },
+      landed ? 0 : LANDING_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [landing, landed, router]);
+
   function open() {
     setData(current);
     setOff(NOBODY);
     setError(null);
     setRemade(0);
     setUnsure(false);
+    setMaybeSaved(false);
   }
 
   function close() {
@@ -109,7 +148,7 @@ export function useSeatProposal(current: ProposalData) {
   }
 
   async function accept() {
-    const items = proposalItems(proposal, off);
+    const items = proposalItems(proposal, out);
     if (items.length === 0 || pending) return;
     setPending(true);
     setError(null);
@@ -123,14 +162,10 @@ export function useSeatProposal(current: ProposalData) {
       return;
     }
     if (result.ok) {
-      const seated = result.data.seated.map(({ id, table_id }) => ({ id, table_id }));
-      setPending(false);
-      setData(null);
-      toast(`${plural(seated.length, "persona", "persone")} a tavola.`, {
-        duration: UNDO_TOAST_MS,
-        action: { label: "Annulla", onClick: () => void undo(seated, () => router.refresh()) },
-      });
+      setLanding(result.data.seated.map(({ id, table_id }) => ({ id, table_id })));
     } else if (result.code === "seats_changed") {
+      setMaybeSaved(unsure);
+      setUnsure(false);
       setRetaking(true);
       startRefresh(() => router.refresh());
     } else {
@@ -139,5 +174,18 @@ export function useSeatProposal(current: ProposalData) {
     }
   }
 
-  return { data, proposal, off, pending, error, remade, open, close, set, accept };
+  return {
+    data,
+    proposal,
+    off: out,
+    held,
+    pending,
+    error,
+    remade,
+    maybeSaved,
+    open,
+    close,
+    set,
+    accept,
+  };
 }
