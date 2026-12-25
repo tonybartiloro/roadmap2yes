@@ -26,6 +26,18 @@ describe("HelpLink", () => {
     expect(screen.getByRole("link", { name: "Aiuto" }).getAttribute("href")).toBe("/guida/inviti");
   });
 
+  it("opens the guide of the photos from the Foto page and from its options page", () => {
+    render(<HelpLink route="/invitati/foto" />);
+    expect(screen.getByRole("link", { name: "Aiuto" }).getAttribute("href")).toBe(
+      "/guida/foto-degli-ospiti",
+    );
+    cleanup();
+    render(<HelpLink route="/altro/foto-ospiti" />);
+    expect(screen.getByRole("link", { name: "Aiuto" }).getAttribute("href")).toBe(
+      "/guida/foto-degli-ospiti",
+    );
+  });
+
   it("keeps the text in the DOM and hides it visually only below 360 px", () => {
     render(<HelpLink route="/budget" />);
     const text = screen.getByText("Aiuto");

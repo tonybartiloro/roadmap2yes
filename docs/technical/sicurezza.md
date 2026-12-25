@@ -495,6 +495,24 @@ Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-
 - **Freni dell'email.** Prima di ogni invio: origine stessa del sito, sessione, permesso `guests/write`, servizio email acceso, un solo indirizzo valido (massimo 254 caratteri), GIF riconosciuta, dimensioni. Il posto nel contatore delle prove si prende per ultimo, appena prima dell'invio (`send.ts`). Il limite (5 in 10 minuti, 20 in 24 ore) è condiviso con Servizio email: vedete [Email e job](email-e-job.md).
 - **Dati personali.** Nessun nome, indirizzo o biglietto nei log o nelle risposte: il codice scrive solo codici di errore. La prova non scrive nulla in `localStorage`. Gli esempi e i test usano dati inventati (`@example.test`).
 
+## Foto degli ospiti: archivio esterno (FEAT-2026-035, ADR-0017, SEC-11)
+
+Le foto e i video stanno nello spazio della coppia (Google Drive o Backblaze B2), non nel database. Il database tiene solo i metadati e i riferimenti.
+
+- **Minacce.** Un ospite che carica file troppo grandi o troppi; un link del QR inoltrato; un telefono che tenta di scrivere due volte la stessa foto; un servizio che risponde in modo strano; una chiave di spazio letta dal browser; un file che resta in uno spazio dopo la cancellazione nell'app.
+- **Limiti.** Massimo 300 file per ospite. Foto, video e totale hanno tetti configurabili dalla coppia, con minimi e massimi nei limiti di `src/domain/photos/limits.ts`. Il controllo è fatto dal server, non solo dal browser.
+- **Caricamento.** Il file arriva a Google Drive direttamente dal browser con una sessione `resumable`. Se il browser non ci riesce, passa dal nostro server (relay), con un tetto di 2 volte la dimensione del file più 8 MB. Backblaze B2 usa SigV4 e parti da 5 MiB.
+- **Prenotazione del posto.** Un file in arrivo tiene il suo posto nel conto: 15 minuti senza byte, 2 ore dopo i primi byte, mai oltre 24 ore (regola nell'intestazione della migrazione `20261231100000_guest_photos.sql`).
+- **Tetti di traffico.** `private.photo_traffic_fits`, su 30 giorni mobili, ora di Roma: 8 GB in totale; 5 GB per il relay di Google Drive; 6 GB per il totale degli ospiti. Il contatore è `photo_traffic`, separato dai dati. Un tetto superato ferma il relay, non il resto dell'app.
+- **Per telefono.** Tetti giornalieri e mensili per telefono, nelle RPC pubbliche (`photo_traffic_take`, `photo_hit`).
+- **Chiavi.** Due chiavi per spazio: quella di Google (Client ID e Client secret, rimasti in una cassetta cifrata finché la coppia non collega davvero) e quella di Backblaze (la chiave principale è usata una sola volta, per creare uno spazio privato e una chiave che apre solo quello; la chiave principale non si conserva). Le chiavi stanno nelle cassette cifrate (`src/lib/email/secret-box.ts`, legate a sposo e servizio) e si aprono solo nel terzo ambito segreto.
+- **Ambiti della chiave `service_role`.** Otto e nove ambiti (ADR-0017): `src/features/photos/public-rpc.ts` (solo le RPC `photo_*` della pagina ospiti) e `src/features/photos/service-store.ts` (solo le RPC `photo_service_*`, le uniche che aprono o chiudono le chiavi degli spazi). Nessun altro file importa `createAdminClient` per le foto. Il test `tests/unit/photos-scope.test.ts` lo verifica.
+- **Privilegi delle tabelle.** `anon` e `service_role` non hanno privilegi diretti sulle tabelle foto. `authenticated` legge solo alcune colonne, senza hash, senza riferimenti agli spazi, senza `upload_ref`, `device_hash` e `ip_key`. Le scritture passano da RPC `SECURITY DEFINER` con il permesso `guests/write`.
+- **Log.** Solo codici (per esempio `D2-API-SPENTA`). Mai nomi di file, indirizzi del QR, chiavi, token o nomi degli ospiti.
+- **Nome dello spazio.** Non compare mai nei testi, negli errori o negli indirizzi della pagina ospiti (BR16).
+- **Eliminazione.** Un file eliminato diventa `deleting` e sparisce dall'app subito. La rimozione dallo spazio è fatta dal job giornaliero `/api/cron/foto` (05:30 UTC) e dal passo manuale, sempre con batch limitati.
+- **Residui.** (1) Il video caricato può contenere il luogo: arriva agli sposi nel file originale, mai in anteprima. (2) Un ospite con il link può inoltrarlo e caricare: il limite per telefono e per totale lo contiene, non lo impedisce. (3) Una foto scaricata dalla coppia resta fuori dall'app. (4) I backup di Supabase e dello spazio online non si cancellano con l'app. (5) Il traffico è un conto nostro, non una garanzia del servizio. Ticket di follow-up: da confermare (numeri e scadenze non ancora registrati).
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -519,4 +537,5 @@ Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-
 | 2026-12-22 | FEAT-2026-026 | Servizio email (ADR-0010): settimo ambito della chiave segreta, cassetta cifrata, codice d'accesso anche per gli indirizzi, prove limitate, avviso ai due partner, rotazione di `RSVP_LINK_SECRET`, nuovo residuo R28 (SEC-3); `RESEND_*`, `GMAIL_*` e `EMAIL_FROM` tolti dai segreti di Vercel |
 | 2026-12-24 | FEAT-2026-028 | Save the date: tabella `sent_save_the_dates` con lettura solo ad `authenticated` con `guests/read`, due funzioni `SECURITY DEFINER` con `guests/write`, nessun audit, nessun dato di invitati, tetto di 500 cartoline |
 | 2026-12-24 | FEAT-2026-030 | Manda una prova: biglietto AES-256-GCM su `RSVP_LINK_SECRET` (etichetta `v1`), link di 72 ore senza database e non revocabili uno per uno, email di 30 minuti per chi l'ha preparata, freni dell'email (sessione, `guests/write`, un indirizzo, limite condiviso); ADR-0015 |
+| 2026-12-26 | FEAT-2026-035 | Foto degli ospiti: archivio esterno (ADR-0017), ottavo e nono ambito della chiave segreta, tetti di traffico e di prenotazione, SEC-11 con minacce, limiti, residui e ticket (release 1) |
 | 2026-12-25 | FEAT-2026-034 | Fornitori: primi contatti di terzi, lettura con `budget/read`, `service_role` solo su id, matrimonio e nome, `DELETE` solo via `delete_supplier`, audit senza dati personali, link sicuri (BR6), residui del nome scritto a mano e dei backup |

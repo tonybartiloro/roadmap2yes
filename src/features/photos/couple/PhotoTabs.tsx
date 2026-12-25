@@ -22,7 +22,7 @@ export function PhotosTabLink() {
 export function PhotosHeader() {
   return (
     <div className="flex flex-col gap-3 md:gap-4 lg:flex-row lg:flex-wrap lg:items-center [&>header>h1]:lg:order-1 [&>header>h1]:lg:flex-none [&>header>h1+*]:lg:ml-auto [&>header>h1~*]:lg:order-3">
-      <PageHeader title="Invitati" help="/invitati" className="mb-0 md:mb-0 lg:contents" />
+      <PageHeader title="Invitati" help="/invitati/foto" className="mb-0 md:mb-0 lg:contents" />
       <nav aria-label="Sezioni" className={cn(tabsListClass, TABS_LIST)}>
         {[
           ["/invitati", "Persone"],

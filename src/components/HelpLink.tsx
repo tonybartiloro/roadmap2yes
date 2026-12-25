@@ -19,6 +19,9 @@ export const HELP_PAGES = {
   "/regali": "lista-nozze",
   "/altro": "opzioni",
   "/altro/servizio-email": "servizio-email",
+  "/altro/foto-ospiti": "foto-degli-ospiti",
+  // The Foto tab of Invitati is a page of its own (`/invitati/foto`), with the same guide.
+  "/invitati/foto": "foto-degli-ospiti",
 } as const;
 
 export type HelpRoute = keyof typeof HELP_PAGES;

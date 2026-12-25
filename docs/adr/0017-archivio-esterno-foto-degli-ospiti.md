@@ -2,7 +2,7 @@
 
 | Status | Date | Deciders | Related feature | Supersedes |
 |---|---|---|---|---|
-| proposed | 2026-12-25 | architect (proposta); sviluppatore (servizi, ordine e pubblicazione senza account, 2026-12-25) | FEAT-2026-035 (`.adf/features/FEAT-2026-035/plan.md`) | — (cambia ADR-0001 dove dice "nessun object storage esterno"; estende ADR-0003 e ADR-0010) |
+| accepted | 2026-12-25 (accettata alla chiusura della release 1, 2026-12-26) | architect (proposta); sviluppatore (servizi, ordine e pubblicazione senza account, 2026-12-25) | FEAT-2026-035 (`.adf/features/FEAT-2026-035/plan.md`) | — (cambia ADR-0001 dove dice "nessun object storage esterno"; estende ADR-0003 e ADR-0010) |
 
 ## Context
 - Gli ospiti mandano foto e video senza account. Servono decine di GB, tutto gratuito: Supabase free dà 1 GB, Vercel Hobby 10 GB al mese di traffico fra CDN e funzioni, oltre i quali può mettere in pausa **tutta l'app**.
@@ -36,7 +36,8 @@
 | SDK ufficiali | meno codice nostro | dipendenze pesanti per una decina di chiamate |
 
 ## Consequences
-- **Positive:** circa 25-35 GB gratuiti; gli originali restano della coppia; se un servizio si ferma si passa al successivo; nessuna dipendenza nuova; spento finché non si collega qualcosa.
+- **Stato di rilascio:** la release 1 usa Google Drive e Backblaze B2. Cloudflare R2 (ordine 2) è rinviato alla release 3: le cifre di spazio e di traffico che lo contano valgono da allora. Il solo ordine già in SQL è Drive, R2, B2.
+- **Positive:** spazio gratuito di 15 GB su Drive e 10 GB su Backblaze, senza R2 (circa 25 GB con R2 in più); gli originali restano della coppia; se un servizio si ferma si passa al successivo; nessuna dipendenza nuova; spento finché non si collega qualcosa.
 - **Negative:**
   - persone anonime scrivono nell'app: chi ha l'indirizzo del QR può riempire lo spazio finché la coppia non ferma o cambia il codice;
   - nessun antivirus: gli originali non si aprono mai dentro le nostre pagine;

@@ -4,9 +4,9 @@ La pagina **Invitati** è la lista delle persone che inviti al matrimonio: adult
 
 ## Le schede
 
-Sotto il titolo ci sono tre schede: **Persone**, **Tavoli** e **Inviti**. In **Inviti** scegliete come è fatto l'invito animato e vedete quanti ne avete mandati: vedi [Inviti](inviti.md).
+Sotto il titolo ci sono quattro schede: **Persone**, **Tavoli**, **Inviti** e **Foto**. In **Inviti** scegliete come è fatto l'invito animato e vedete quanti ne avete mandati: vedi [Inviti](inviti.md). **Foto** apre la pagina delle foto e dei video degli ospiti, con il suo elenco: vedi [Foto degli ospiti](foto-degli-ospiti.md).
 
-Sul computer (da 1024 px) la pagina ha due parti: la lista a sinistra e, a destra, la persona o il tavolo scelto. Sul telefono non c'è questa colonna: la stessa cosa si apre in un foglio che sale dal basso. Le tre schede stanno in una cornice più larga sul computer, così passare da una all'altra non sposta la testata.
+Sul computer (da 1024 px) la pagina ha due parti: la lista a sinistra e, a destra, la persona o il tavolo scelto. Sul telefono non c'è questa colonna: la stessa cosa si apre in un foglio che sale dal basso. Le quattro schede stanno in una cornice più larga sul computer, così passare da una all'altra non sposta la testata.
 
 ## Riepilogo
 
@@ -223,4 +223,5 @@ I tavoli sono facoltativi, tranne il **Tavolo degli sposi**, che c'è sempre. La
 | 2026-12-23 | FEAT-2026-026 | Scheda Inviti; "Come rispondono" con "Scegli tu"; una riga di link per ogni invito di un gruppo diviso; "senza invito" negli stati; invitato finto da eliminare definitivamente |
 | 2026-12-20 | FEAT-2026-018 | Importazione ed esportazione CSV tolte (R-18): sezioni "Importare un elenco" ed "Esportare gli invitati", "Importa" tolto dallo stato vuoto |
 | 2026-12-24 | FEAT-2026-029 | Voce "Invitati" nel menu, senza più la barra in basso su computer; "Data e location" al posto di "Scelte" nei rimandi |
+| 2026-12-26 | FEAT-2026-035 | Quarta scheda **Foto**, che apre la pagina delle foto degli ospiti (release 1) |
 | 2026-12-24 | FEAT-2026-031 | Persone nella nuova grafica: riepilogo con pastiglie, gruppi chiusi sul telefono, un pulsante per gruppo con menu Azioni, scheda della persona a destra sul computer con Presenza in un tocco e Annulla, foglio Presenze con Dettagli; Tavoli con Elenco e Sala e tavolo scelto a destra; cornice più larga per le tre schede |

@@ -763,6 +763,31 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 - Le viste SQL devono avere `security_invoker = true`, altrimenti bypassano la RLS.
 - Il `DELETE` fisico è ammesso solo per le tabelle degli invitati, e solo su righe già eliminate logicamente (ADR-0002). Le tabelle `rsvp_*` non si cancellano direttamente: vanno a cascata quando la persona o il gruppo sono eliminati definitivamente. Le altre tabelle di dominio non hanno `DELETE`; l'unica eccezione precedente è `option_reactions`, con le proprie righe. Dal FEAT-2026-034 `suppliers` ha il `DELETE` fisico solo tramite `delete_supplier` (ADR-0002).
 
+## Foto degli ospiti (FEAT-2026-035)
+
+Migrazioni: `20261231100000_guest_photos.sql` (tabelle e regole) e `20261231200000_guest_photos_public.sql` (RPC pubbliche e di coppia). Le tabelle nuove sono otto: cinque in `public`, tre in `private`.
+
+| Tabella | Schema | Cosa contiene |
+|---|---|---|
+| `photo_settings` | public | Interruttore, limiti, versione, identificativo del QR e della prova (solo hash). |
+| `photo_services` | public | Uno per spazio: `kind` (`drive`, `b2`, `r2`), `state` (`on`, `paused`, `off`), `way` (`direct`, `relay`), tetto e uso dello spazio, codice di controllo. Le chiavi non sono qui. |
+| `photo_uploaders` | public | Un ospite per telefono: nome scelto, blocco, contatori. Niente IP in chiaro. |
+| `photos` | public | Un file: `state` (`uploading`, `ready`, `hidden`, `reported`, `deleting`), riferimento allo spazio, `fingerprint`, `trial`. Unico per `(uploader_id, fingerprint)` quando lo stato non è `deleting` (BR14). |
+| `photo_events` | public | Storico della coppia con tipo chiuso: `switched_on`, `switched_off`, `stopped`, `reopened`, `limits_changed`, `qr_created`, `qr_changed`, `trial_started`, `service_connected`, `service_paused`, `service_disconnected`, `photos_deleted`, `all_deleted`, `trial_deleted`, `uploader_renamed`, `uploader_blocked`, `uploader_unblocked`. Solo nomi di campo, mai valori. |
+| `photo_trash` | private | File da togliere dallo spazio, in attesa del job. |
+| `photo_traffic` | private | Byte per giorno e per tipo (relay, anteprima, originale). |
+| `photo_hits` | private | Conteggi per telefono delle richieste pubbliche. |
+
+Regole:
+
+- **Finestra.** `private.photo_window`: da `e - 31` a `e`, dove `e` è `private.rsvp_expires_on`. Cioè dal giorno prima del matrimonio fino a 30 giorni dopo.
+- **Ordine dei servizi.** `private.photo_service_order`: Google Drive = 1, R2 = 2, Backblaze = 3. Un file va al primo che ha posto.
+- **Traffico.** `private.photo_traffic_fits`: 8 GB in tutto, 5 GB per il relay di Google, 6 GB per il totale degli ospiti; 30 giorni mobili, ora di Roma.
+- **Prenotazioni.** Un posto tenuto da un file in arrivo: 15 minuti senza byte, 2 ore dopo i byte, mai oltre 24 ore.
+- **Permessi di tabella.** `anon` e `service_role` non hanno privilegi sulle tabelle foto. `authenticated` legge solo alcune colonne, senza hash, riferimenti agli spazi, `upload_ref`, `device_hash` e `ip_key`.
+- **Scritture.** Tutte passano da RPC `SECURITY DEFINER` con controllo del permesso (`guests/write` per la coppia, nessun permesso per l'ospite che usa il proprio token).
+- **Eliminazione.** Un file cancellato passa a `deleting`, poi il job lo toglie dallo spazio. Non c'è `DELETE` diretto.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -788,4 +813,5 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |
 | 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
+| 2026-12-26 | FEAT-2026-035 | Otto tabelle foto (cinque in `public`, tre in `private`), finestra, ordine dei servizi, tetti di traffico e prenotazioni (release 1) |
 | 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |

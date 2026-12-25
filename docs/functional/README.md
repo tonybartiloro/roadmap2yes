@@ -25,6 +25,7 @@ Convenzioni per chi scrive qui:
 | [Opzioni](opzioni.md) | Guida, profili, impostazioni, aspetto, promemoria, Esci |
 | [Promemoria email](promemoria-email.md) | Email accese e spente |
 | [Servizio email](servizio-email.md) | Da dove partono le email: guide per Gmail e per Resend, cambiare, spegnere |
+| [Foto degli ospiti](foto-degli-ospiti.md) | Collegare Google Drive o Backblaze, il QR, la prova, i limiti, che cosa vedono gli ospiti, eliminare |
 | [Temi e aspetto](temi-e-aspetto.md) | I 4 temi, il tema che non c'è più e il chiaro/scuro |
 | [Servizio in pausa](servizio-in-pausa.md) | Cosa vedi se il servizio non risponde |
 
@@ -45,3 +46,4 @@ Convenzioni per chi scrive qui:
 | 2026-12-23 | FEAT-2026-026 | Nuova pagina [Inviti](inviti.md); [Invitati](invitati.md) e [Conferme di presenza](conferme-di-presenza.md) con "Scegli tu" e l'invito animato |
 | 2026-12-20 | FEAT-2026-018 | Pagina Esportazione tolta (R-18): niente più download dei dati dall'app; la Guida non promette copie di sicurezza |
 | 2026-12-24 | FEAT-2026-029 | Nuova grafica: nomi "Soldi" e "Data e location" (indirizzi invariati), quattro temi, Home e menu nuovi, pagina Altro; [Temi e aspetto](temi-e-aspetto.md), [Home e Novità](home-e-novita.md), [Opzioni](opzioni.md), [Panoramica](panoramica.md), [Soldi](budget.md) e [Data e location](scelte.md) riscritte o aggiornate |
+| 2026-12-26 | FEAT-2026-035 | Nuova pagina [Foto degli ospiti](foto-degli-ospiti.md) (release 1); [Invitati](invitati.md), [Opzioni](opzioni.md) e [Home e Novità](home-e-novita.md) con la scheda, la pagina e la card |

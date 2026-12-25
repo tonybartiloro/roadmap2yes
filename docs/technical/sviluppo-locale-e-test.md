@@ -318,6 +318,17 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 - **Video.** Il Chromium di Playwright non ha H.264: lì il foglio propone **Scarica il video**, ed è il modo più semplice per provare quel caso.
 - **E2e.** Il file e2e dedicato a Manda una prova è in lavorazione e non è ancora nel repository (To be confirmed: il nome e i casi li decide il lavoro di QA).
 
+## Foto degli ospiti: spazio finto e progetto `foto` (FEAT-2026-035)
+
+- **Spazio finto.** `tests/support/storage-stand-in/main.ts` imita Google Drive e Backblaze in locale. Si avvia con `npx tsx tests/support/storage-stand-in/main.ts`, con la variabile `STORAGE_STAND_IN_PORT`; la salute si legge su `/__health`.
+- **Porte.** Il server delle foto usa `E2E_PHOTO_PORT` (predefinita 3206). Lo spazio finto usa `E2E_STAND_IN_PORT` (predefinita 3207).
+- **Avvio.** I server delle foto partono solo con `E2E_ALL_SERVERS=1` oppure quando il comando contiene `foto`.
+- **Progetto `foto`.** In `playwright.config.ts` è il progetto che esegue i file `foto*.spec.ts` (regola `SPECIAL.photos`), con un solo worker. Il browser risolve i domini di Google e Backblaze verso `127.0.0.1:9`, così nessuna prova tocca i servizi veri.
+- **Deviazione.** `e2e/support/photo-divert.cjs` devia le richieste verso lo spazio finto. È caricato in anteprima solo dal progetto `foto`.
+- **Dati.** I file di prova sono generati nella prova; nessun file reale entra nel repository.
+
+Comando: `npx playwright test --project=foto`. Per la sola prova di unità: `npx vitest run` sui file `photos`.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -340,4 +351,5 @@ Riferimento dal log della feature, non un contratto: unit circa 850, integration
 | 2026-12-23 | FEAT-2026-026 | Inviti animati: `check:invite`, `check:fonts`, `check:flashes`, `invite:sheet`; ganci di prova solo con `E2E_CLOCK`; progetto e2e `old-schema` su database di prima di M1; golden dell'RSVP e contratti del client vecchio |
 | 2026-12-22 | FEAT-2026-024 | Job `plan`: niente test doppi fra PR e `main`, `e2e-full` in due metà senza `mobile` |
 | 2026-12-24 | FEAT-2026-029 | `gen:roses`; matrice dei temi con quattro temi, Percorso e Soldi; logo email: dodici file, quattro attuali e otto per i temi tolti |
+| 2026-12-26 | FEAT-2026-035 | Spazio finto (`tests/support/storage-stand-in/`), porte 3206 e 3207, progetto Playwright `foto`, deviazione `photo-divert.cjs` (release 1) |
 | 2026-12-24 | FEAT-2026-030 | Sezione "Manda una prova": unit, controllo della Guida, prova a mano con Mailpit, video su Chromium, e2e in lavorazione |

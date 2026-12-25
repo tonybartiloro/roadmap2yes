@@ -15,7 +15,11 @@ export default async function PhotoOptionsPage() {
   await connection();
   const page = await loadSettingsPage(await createClient(), await getNow());
   return (
-    <OptionPage title="Foto degli ospiti" className="max-w-[760px] xl:max-w-none">
+    <OptionPage
+      title="Foto degli ospiti"
+      help="/altro/foto-ospiti"
+      className="max-w-[760px] xl:max-w-none"
+    >
       <SettingsView page={page} />
     </OptionPage>
   );

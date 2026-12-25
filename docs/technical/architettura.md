@@ -310,6 +310,24 @@ Opzioni (`app/(app)/altro/layout.tsx`): nessuna lettura, quindi non può fallire
 
 Regali (`src/features/gifts/`): nessuna colonna di dettaglio, perché nessuna riga ne apre uno. Lista e Ricevuti restano i due pannelli montati, con il CSS; le linguette ci sono solo sotto 1024 px.
 
+## Foto degli ospiti (FEAT-2026-035)
+
+Moduli:
+
+- `src/features/photos/` — la logica: `couple/` (pagina Invitati > Foto), `settings/` (Opzioni > Foto degli ospiti, guide, prova, codici), `public/` (la pagina degli ospiti), `home/` (la card), `jobs/daily.ts` (il job), `public-rpc.ts` e `service-store.ts` (i due ambiti della chiave segreta, ADR-0017), `traffic.ts` (i tetti).
+- `src/domain/photos/` — regole pure: `limits.ts` (MB, 300 file, testi dei rifiuti), `page.ts` (stati della pagina ospiti).
+- `src/lib/storage/` — i connettori: Google Drive (sessione `resumable`) e Backblaze B2 (SigV4, parti da 5 MiB). Il cifrario e le chiavi restano in `src/lib/email/secret-box.ts`.
+- `src/lib/qr/` — il QR del link.
+- `src/app/(app)/altro/foto-ospiti/` (opzioni), `src/app/(app)/invitati/foto/` (pagina della coppia).
+- `src/app/api/cron/foto/route.ts` — il job giornaliero (vedete [Email e job](email-e-job.md)).
+
+Percorsi pubblici:
+
+- `/foto/dati/*` sono le API della pagina ospiti. Sono fuori dal `proxy` della coppia, con i propri limiti, con risposta uniforme per ogni errore di identità.
+- Il token del QR non contiene il nome di nessuno. Il telefono ha un suo identificativo, salvato come hash.
+
+Il flusso del caricamento: il browser chiede un indirizzo di sessione alla RPC; manda il file allo spazio (direttamente o tramite il relay); chiude il caricamento con una RPC. Un file che non arriva resta in `uploading` e poi viene ripulito dal job.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
