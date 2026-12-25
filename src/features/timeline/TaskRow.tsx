@@ -159,7 +159,7 @@ export function TaskRow({
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           {auto ? (
             // one sentence alone: nothing beside it that could leave a word by itself underneath
-            <span data-testid="task-auto-reason" className="[overflow-wrap:anywhere] text-pretty">
+            <span data-testid="task-auto-reason" className="text-pretty [overflow-wrap:anywhere]">
               Fatto: {auto.reason}
             </span>
           ) : (
