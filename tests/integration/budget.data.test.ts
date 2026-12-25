@@ -16,12 +16,13 @@ import {
   seedDefaultCategories,
   setTotal,
   type Db,
+  updateItemSupplier,
   updateCategory,
   updateItem,
   updateItemPlanned,
   updatePayment,
 } from "@/features/budget/data";
-import { budgetInput } from "@/features/budget/model";
+import { budgetInput, withSupplierNames } from "@/features/budget/model";
 import type { ItemInput, PaymentInput } from "@/features/budget/types";
 import {
   addOption,
@@ -30,8 +31,10 @@ import {
   removeOption,
   reopenDecision,
 } from "@/features/decisions/data";
+import { loadHomeData } from "@/features/home/data";
 import { bringToBudget } from "@/features/location-costs/data";
 import { bringCostToBudget, createCost, deleteCost, updateCost } from "@/features/other-costs/data";
+import { loadSupplierNames } from "@/features/suppliers/reads";
 import {
   addPartnerB,
   createWedding,
@@ -422,6 +425,71 @@ describe("budget data", () => {
       toId: "00000000-0000-4000-8000-000000000000",
     });
     expect(missing).toMatchObject({ ok: false, code: "category_not_found" });
+  });
+
+  it("two partners change an item's supplier: conflict, never an overwrite; the name reaches Home", async () => {
+    const { weddingId, categories } = await loadBudget(db(), me());
+    const supplier = async (name: string) => {
+      const row = await db()
+        .from("suppliers")
+        .insert({ wedding_id: weddingId, name })
+        .select("id")
+        .single();
+      if (row.error) throw row.error;
+      return row.data.id;
+    };
+    const flowers = await supplier("Fiori Prova");
+    const photos = await supplier("Foto Prova");
+    const added = await addItem(db(), {
+      categoryId: categories[0]!.id,
+      item: item({ description: "Bouquet", status: "agreed", agreedCents: 60_000 }),
+    });
+    if (!added.ok) throw new Error(added.message);
+    const { itemId } = added.data;
+    const paid = await addPayment(db(), {
+      itemId,
+      payment: payment({ dueDate: "2027-01-02" }),
+    });
+    if (!paid.ok) throw new Error(paid.message);
+
+    const given = await updateItemSupplier(db(), wedding.founder.id, {
+      itemId,
+      version: 1,
+      supplierId: flowers,
+    });
+    expect(given).toMatchObject({ ok: true, data: { version: 2 } });
+
+    const stale = { itemId, version: 1 };
+    expect(
+      await updateItemSupplier(partnerB.client, partnerB.user.id, { ...stale, supplierId: photos }),
+    ).toMatchObject({
+      ok: false,
+      code: "conflict",
+      conflict: { current: { supplierId: flowers } },
+    });
+    // the same choice as the other partner: already saved
+    expect(
+      await updateItemSupplier(partnerB.client, partnerB.user.id, {
+        ...stale,
+        supplierId: flowers,
+      }),
+    ).toEqual({ ok: true, data: { version: 2 } });
+
+    const names = await loadSupplierNames(db());
+    const snapshot = withSupplierNames(await loadBudget(db(), me()), names);
+    expect(snapshot.items.find((i) => i.id === itemId)?.supplierId).toBe(flowers);
+    const upcoming = upcomingPayments(budgetInput(snapshot), "2027-01-01");
+    expect(upcoming.find((p) => p.itemId === itemId)?.supplierName).toBe("Fiori Prova");
+
+    const home = await loadHomeData(db(), wedding.founder.id, { today: "2027-01-01" });
+    if (!home?.payments.ok) throw new Error("Home without payments");
+    expect(home.payments.data.open.find((p) => p.itemId === itemId)?.supplierName).toBe(
+      "Fiori Prova",
+    );
+
+    expect(
+      await updateItemSupplier(db(), wedding.founder.id, { itemId, version: 2, supplierId: null }),
+    ).toMatchObject({ ok: true });
   });
 
   it("another wedding sees and writes nothing of this one", async () => {

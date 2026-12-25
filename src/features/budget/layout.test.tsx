@@ -7,6 +7,10 @@ vi.mock("./server", () => ({
   pageContext: async () => ({ db: {}, userId: "u", today: "2026-11-24" }),
 }));
 vi.mock("./data", () => ({ loadBudget: mocks.loadBudget }));
+vi.mock("./model", () => ({ withSupplierNames: (snapshot: unknown) => snapshot }));
+vi.mock("@/features/suppliers/reads", () => ({
+  loadSupplierNames: async () => ({ status: "off" }),
+}));
 vi.mock("./MoneyShell", () => ({ MoneyShell: () => null }));
 vi.mock("@/features/other-costs/reads", () => ({
   loadCostsSummary: async () => ({ status: "off" }),

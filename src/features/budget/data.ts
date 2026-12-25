@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_BUDGET_CATEGORIES } from "@/content/budget-categories";
 import { loadLinkedLocations } from "@/features/location-costs/reads";
 import { costAmountCents, costFromRow, loadHeadcount } from "@/features/other-costs/reads";
+import type { AssignSupplierInput } from "@/features/suppliers/types";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { classifyDbError } from "@/lib/supabase/errors";
 import {
@@ -327,6 +328,7 @@ function itemFields(row: Tables<"budget_items">): Record<string, unknown> {
     status: row.status,
     plannedCents: row.planned_cents,
     agreedCents: row.agreed_cents,
+    supplierId: row.supplier_id ?? null,
     version: row.version,
   };
 }
@@ -548,6 +550,30 @@ export async function updateItemPlanned(
     { planned_cents: input.plannedCents },
     itemFields,
   );
+}
+
+/**
+ * Gives an item its supplier, changes it or removes it (AC7). A conflict where the other partner
+ * already chose the same one counts as saved.
+ */
+export async function updateItemSupplier(
+  db: Db,
+  userId: string,
+  input: AssignSupplierInput,
+): Promise<VersionedResult> {
+  const result = await versioned(
+    db,
+    userId,
+    "budget_items",
+    input.itemId,
+    input.version,
+    { supplier_id: input.supplierId },
+    itemFields,
+  );
+  if (result.ok || !("conflict" in result)) return result;
+  const current = result.conflict.current;
+  if (current?.["supplierId"] !== input.supplierId) return result;
+  return { ok: true, data: { version: current["version"] as number } };
 }
 
 /** Soft delete; its payments stay in the database so "Annulla" brings everything back (REV-5a). */

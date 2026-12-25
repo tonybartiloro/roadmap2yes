@@ -1,0 +1,118 @@
+import type { ReactNode } from "react";
+import { Clock, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { AMOUNT } from "./parts";
+
+/**
+ * One payment, on the supplier's page and in "Pagamenti". Two lines: title and amount, then the
+ * detail and the commands. With `columns`, from 1024 px it is one line: date, title · note, amount,
+ * command, pencil; those widths are fixed, so rows of different groups stay in column.
+ */
+export function PaymentRow({
+  title,
+  amount,
+  detail,
+  tone,
+  name,
+  onPaid,
+  onEdit,
+  columns,
+  className,
+  testId,
+}: {
+  title: ReactNode;
+  /** Already formatted. */
+  amount: string;
+  detail: string;
+  /** Colour of the detail; "late" also has a clock. */
+  tone?: "late" | "paid";
+  /** Completes the names of the commands: "Segna pagato, <name>". */
+  name: string;
+  /** Absent: no "Segna pagato" (paid, not counted, read only). */
+  onPaid?: () => void;
+  /** Absent: no pencil. */
+  onEdit?: () => void;
+  columns?: { readonly date: string; readonly note?: string };
+  className?: string;
+  testId?: string;
+}) {
+  const toneClass =
+    tone === "late"
+      ? "text-destructive font-semibold"
+      : tone === "paid"
+        ? "text-success"
+        : "text-muted-foreground";
+  const clock =
+    tone === "late" ? <Clock aria-hidden className="mr-1.5 inline size-4 align-[-3px]" /> : null;
+
+  return (
+    <li
+      data-testid={testId}
+      className={cn(
+        "border-border grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t py-2 first:border-t-0",
+        columns && "lg:min-h-16 lg:grid-cols-[6rem_minmax(0,1fr)_7rem_9.5rem_2.75rem] lg:gap-x-3.5",
+        className,
+      )}
+    >
+      {columns ? (
+        <span className={cn("hidden text-sm lg:block", toneClass)}>
+          {clock}
+          {columns.date}
+        </span>
+      ) : null}
+      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+        {title}
+        {columns?.note ? (
+          <span className="text-muted-foreground hidden font-normal lg:inline">
+            {" · "}
+            {columns.note}
+          </span>
+        ) : null}
+      </span>
+      <span className={cn(AMOUNT, "justify-self-end font-semibold")}>{amount}</span>
+      <span className={cn("min-w-0 text-sm", toneClass, columns && "lg:hidden")}>
+        {clock}
+        {detail}
+      </span>
+      {/* From 1024 px the two commands are cells of the row's own grid. */}
+      <span
+        className={cn("flex min-h-11 items-center justify-end gap-1", columns && "lg:contents")}
+      >
+        {onPaid ? (
+          <Button
+            type="button"
+            variant="ghost"
+            // the words, not the padding, end under the amount
+            className={cn(
+              "px-2",
+              !onEdit && "-mr-2",
+              columns && "lg:border-input lg:mr-0 lg:w-full lg:border",
+            )}
+            aria-label={`Segna pagato, ${name}`}
+            onClick={onPaid}
+          >
+            Segna pagato
+          </Button>
+        ) : columns ? (
+          <span aria-hidden className="hidden lg:block" />
+        ) : null}
+        {onEdit ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            // the icon, not its 44 px target, ends under the amounts
+            className={cn("text-foreground -mr-3.5", columns && "lg:mr-0")}
+            aria-label={`Modifica il pagamento, ${name}`}
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden className="size-4" />
+          </Button>
+        ) : columns ? (
+          <span aria-hidden className="hidden lg:block" />
+        ) : null}
+      </span>
+    </li>
+  );
+}

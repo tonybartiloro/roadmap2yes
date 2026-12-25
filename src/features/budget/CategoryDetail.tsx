@@ -409,6 +409,9 @@ export function CategoryDetail({
         ) : (
           <ul className={cn("flex flex-col", wide ? "" : "gap-3")}>
             {items.map((item) => {
+              const supplier = item.supplierId
+                ? snapshot.supplierNames?.[item.supplierId]
+                : undefined;
               const itemPayments = paymentsOf(item);
               const shown = item.status === "agreed" ? (item.agreedCents ?? 0) : item.plannedCents;
               return (
@@ -430,6 +433,18 @@ export function CategoryDetail({
                       <p className="text-muted-foreground text-sm">
                         {STATUS_LABELS[item.status]}
                         {item.locationOptionId ? " · dalla location scelta" : ""}
+                        {supplier ? (
+                          <>
+                            {" · fornitore "}
+                            <Link
+                              href={`/budget/fornitori/${item.supplierId}`}
+                              // a 44 px target that does not make the line taller
+                              className="text-primary focus-visible:ring-ring -my-3 inline-block rounded-md py-3 font-semibold [overflow-wrap:anywhere] underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
+                            >
+                              {supplier}
+                            </Link>
+                          </>
+                        ) : null}
                       </p>
                     </div>
                     <div className="flex flex-col items-end">

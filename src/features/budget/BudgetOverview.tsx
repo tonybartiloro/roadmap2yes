@@ -15,6 +15,7 @@ import {
   type MoneyOutlook,
 } from "@/domain/budget";
 import type { CostsSummary } from "@/features/other-costs/types";
+import type { SupplierNames, SupplierRead } from "@/features/suppliers/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { formatEuroNb } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ import { CostsLink } from "./CostsLink";
 import { HistorySheet } from "./HistorySheet";
 import { budgetInput } from "./model";
 import { WarningList } from "./parts";
+import { SuppliersLink } from "./SuppliersLink";
 import { TotalCard } from "./TotalCard";
 import { TotalSheet } from "./TotalSheet";
 import type { BudgetSnapshot } from "./types";
@@ -44,6 +46,7 @@ export function BudgetOverview({
   snapshot,
   today,
   costs,
+  suppliers,
   canWrite,
   selectedId = null,
   foldOpen = false,
@@ -52,6 +55,8 @@ export function BudgetOverview({
   today: PlainDate;
   /** The "Costi stimati" card (FEAT-2026-013); absent = no card. */
   costs?: CostsSummary;
+  /** The "Fornitori" row; absent = no row. */
+  suppliers?: SupplierRead<SupplierNames>;
   canWrite: boolean;
   /** The category shown on the right (computer only). */
   selectedId?: string | null;
@@ -128,6 +133,10 @@ export function BudgetOverview({
           onEdit={() => openSheet("total")}
           onHistory={() => openSheet("history")}
         />
+        {/* Under the total on a phone; on a computer it heads the left column, below. */}
+        {suppliers ? (
+          <SuppliersLink suppliers={suppliers} remaining={totals.remaining} className="lg:hidden" />
+        ) : null}
         <WarningList
           warnings={warnings}
           className="lg:order-last lg:col-span-2 min-[105rem]:order-none"
@@ -141,6 +150,13 @@ export function BudgetOverview({
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
+        {suppliers ? (
+          <SuppliersLink
+            suppliers={suppliers}
+            remaining={totals.remaining}
+            className="max-lg:hidden"
+          />
+        ) : null}
         <CategoriesCard
           snapshot={snapshot}
           lines={lines}

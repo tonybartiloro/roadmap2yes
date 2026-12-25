@@ -1,5 +1,6 @@
 import type { BudgetInput, ItemStatus, PaymentKind } from "@/domain/budget";
 import type { EstimateContext, LinkedLocation } from "@/features/location-costs/types";
+import type { SupplierNames, SupplierRead } from "@/features/suppliers/types";
 import { displayName } from "@/lib/display-name";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
 import { formatCents, MONEY_ERROR_MESSAGE, parseEuroToCents, type Cents } from "@/lib/money";
@@ -73,6 +74,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_amount: MONEY_ERROR_MESSAGE,
   duplicate: "Esiste già.",
   not_found: "Questo elemento non c'è più. Ho ricaricato la pagina.",
+  supplier_gone: "Questo fornitore non c'è più.",
 };
 
 export const STALE_CODES: ReadonlySet<string> = new Set([
@@ -106,6 +108,10 @@ export function mapDbError(error: { code?: string; message?: string } | null | u
       };
     }
     return { code: "duplicate", message: ERROR_MESSAGES["duplicate"]! };
+  }
+  // The chosen supplier was deleted while the sheet was open.
+  if (error.code === "23503" && (error.message ?? "").includes("supplier")) {
+    return { code: "supplier_gone", message: ERROR_MESSAGES["supplier_gone"]! };
   }
   const code = (error.message ?? "").trim();
   const text = ERROR_MESSAGES[code];
@@ -200,6 +206,7 @@ export function buildSnapshot(input: {
       // `select *` on a schema without the column leaves it undefined.
       locationOptionId: i.location_option_id ?? null,
       otherCostId: i.other_cost_id ?? null,
+      supplierId: i.supplier_id ?? null,
     }));
   const liveItems = new Set(items.map((i) => i.id));
 
@@ -238,7 +245,16 @@ export function budgetInput(snapshot: BudgetSnapshot): BudgetInput {
     categories: snapshot.categories,
     items: snapshot.items,
     payments: snapshot.payments,
+    ...(snapshot.supplierNames ? { supplierNames: snapshot.supplierNames } : {}),
   };
+}
+
+/** The snapshot with the suppliers' names when they could be read. */
+export function withSupplierNames(
+  snapshot: BudgetSnapshot,
+  suppliers: SupplierRead<SupplierNames>,
+): BudgetSnapshot {
+  return suppliers.status === "ready" ? { ...snapshot, supplierNames: suppliers.data } : snapshot;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,13 +385,21 @@ export function parsePaymentForm(
   };
 }
 
+/** What a new payment starts with ("Aggiungi il pagamento" of what is uncovered). */
+export interface PaymentStart {
+  readonly kind: PaymentKind;
+  readonly amountCents: Cents;
+}
+
 export function paymentToFormValues(
   payment: PaymentView | null,
   today: PlainDate,
+  start?: PaymentStart,
 ): PaymentFormValues {
+  const from = payment ?? start;
   return {
-    kind: payment?.kind ?? "deposit",
-    amountText: payment ? centsText(payment.amountCents) : "",
+    kind: from?.kind ?? "deposit",
+    amountText: from ? centsText(from.amountCents) : "",
     dueDate: payment?.dueDate ?? "",
     paid: payment?.paid ?? false,
     paidOn: payment?.paidOn ?? (payment ? "" : today),

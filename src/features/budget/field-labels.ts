@@ -1,5 +1,6 @@
 import type { FieldLabels } from "@/components/ConflictDialog";
 import { formatShortDate } from "@/components/format";
+import type { SupplierNames } from "@/features/suppliers/types";
 import { isPlainDate } from "@/lib/dates/plain-date";
 import { formatEuro } from "@/lib/money";
 import { asKind, asStatus, KIND_LABELS, STATUS_LABELS } from "./model";
@@ -19,6 +20,19 @@ export const ITEM_FIELD_LABELS: FieldLabels = {
   plannedCents: "Importo previsto",
   agreedCents: "Importo concordato",
 };
+
+/** The conflict on an item's supplier (AssignSheet). */
+export const SUPPLIER_LINK_FIELD_LABELS: FieldLabels = {
+  supplierId: "Fornitore",
+};
+
+/** Names, never ids. A name not known here is one the other partner has just added. */
+export function formatSupplierValue(
+  names: SupplierNames,
+): (field: string, value: unknown) => string {
+  return (_field, value) =>
+    typeof value === "string" ? (names[value] ?? "Un altro fornitore") : "Nessun fornitore";
+}
 
 export const PAYMENT_FIELD_LABELS: FieldLabels = {
   kind: "Tipo",

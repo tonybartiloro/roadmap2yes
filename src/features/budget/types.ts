@@ -1,5 +1,6 @@
 import type { BudgetCategory, BudgetItem, ItemStatus, Payment, PaymentKind } from "@/domain/budget";
 import type { EstimateContext, LinkedLocation } from "@/features/location-costs/types";
+import type { SupplierNames } from "@/features/suppliers/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import type { Cents } from "@/lib/money";
 
@@ -65,6 +66,8 @@ export interface BudgetSnapshot {
   /** Live payments of live items. */
   readonly payments: readonly PaymentView[];
   readonly partnerName: string;
+  /** Supplier id -> name; absent when they cannot be read (`withSupplierNames` of `./model`). */
+  readonly supplierNames?: SupplierNames;
   /**
    * The locations behind linked items and the estimate context, for "La stima della location è
    * cambiata" (FEAT-2026-006). Plain JSON: the estimate is computed where it is shown.

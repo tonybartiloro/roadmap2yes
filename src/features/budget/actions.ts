@@ -33,6 +33,9 @@ function refreshed<T extends { ok: boolean }>(result: T, scope: "budget" | "wide
   if (result.ok) {
     revalidatePath("/budget");
     revalidatePath("/budget/[id]", "page");
+    revalidatePath("/budget/fornitori");
+    revalidatePath("/budget/fornitori/[id]", "page");
+    revalidatePath("/budget/pagamenti");
     if (scope === "wide") revalidatePath("/");
   }
   return result;
@@ -104,6 +107,15 @@ export async function updateItemAction(input: unknown): Promise<VersionedResult>
   const ctx = await session();
   if (!ctx) return expired;
   return refreshed(await data.updateItem(ctx.db, ctx.userId, parsed.data), "wide");
+}
+
+export async function updateItemSupplierAction(input: unknown): Promise<VersionedResult> {
+  const parsed = schemas.assignSupplier.safeParse(input);
+  if (!parsed.success) return invalid;
+  const ctx = await session();
+  if (!ctx) return expired;
+  // "wide": Home names the supplier of a payment.
+  return refreshed(await data.updateItemSupplier(ctx.db, ctx.userId, parsed.data), "wide");
 }
 
 export async function removeItemAction(input: unknown): Promise<VersionedResult> {
