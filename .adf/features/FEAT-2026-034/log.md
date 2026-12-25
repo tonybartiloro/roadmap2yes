@@ -35,3 +35,5 @@
 ## F5 — 2026-12-25
 - PR 51 opened with the `e2e-full` label. Merge only with the explicit yes of the developer: it deploys production and starts the migration.
 - First CI run: everything green but 4 cases of `budget.actions.test.ts`, whose list of refreshed pages did not have Fornitori and Pagamenti. Product right, test updated. Locally only `suppliers` and `budget.data` had been run: the action tests of a touched area must run too.
+- Second CI run: one unit test of the invitation sheet failed by a race in the test itself (a failure told before the video had started). Reproduced 6 times in 1500 under load, none after the fix; the app was right.
+- 2026-12-25: the developer said "Ti dico già che puoi metterla online": merge PR 51 once every check is green.
