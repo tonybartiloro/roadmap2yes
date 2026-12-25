@@ -86,7 +86,7 @@ Tutti gli altri compiti li segnate voi: l'app non può sapere se sono fatti. Per
 
 Due tappe riguardano gli invitati: **Fare la lista preliminare degli invitati** e **Raccogliere le conferme degli invitati**. Nel dettaglio di ciascuna trovi il link **Vai a Invitati**, che apre la pagina [Invitati](invitati.md).
 
-Il link non completa nulla. Le due tappe si chiudono da sole quando tutti hanno l'invito, e quando tutti hanno risposto (vedi [Compiti che si chiudono da soli](#compiti-che-si-chiudono-da-soli)); potete anche segnarle voi prima.
+Il link non completa nulla. Le due tappe si chiudono da sole quando tutti hanno l'invito, e quando tutti hanno risposto (vedi sopra, **Compiti che si chiudono da soli**); potete anche segnarle voi prima.
 
 ## Save the date
 
