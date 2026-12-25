@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Gift, MailX, UserPlus } from "lucide-react";
 import { NoticeRow } from "@/components/NoticeRow";
 import { plural } from "@/components/format";
+import { PhotosCard } from "@/features/photos/home/PhotosCard";
+import { PhotosNotices } from "@/features/photos/home/PhotosNotices";
 import { Hero } from "./Hero";
 import { heroView, showWelcome, type HeroState } from "./model";
 import { NewsRow } from "./NewsRow";
@@ -46,6 +48,9 @@ export function HomeScreen({
   const welcome = !special && showWelcome(data.visit, data.mySlot);
   const payments = data.payments.ok ? data.payments.data : null;
   const invite = !data.partnerJoined && data.access.invite && !special;
+  const photos = data.photos?.card ?? null;
+  // on the day, with the photos beside the header, "La giornata" goes under it
+  const dayBelow = state === "today" && photos !== null;
 
   return (
     <Rise className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 md:gap-3.5 lg:grid-cols-12 lg:gap-4">
@@ -73,16 +78,21 @@ export function HomeScreen({
         </div>
       ) : null}
 
+      <PhotosNotices notices={data.photos?.notices ?? []} />
+
       {/* on the day and after, what is beside the header takes its height */}
       <div
-        className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${special ? "lg:*:flex-1" : ""}`}
+        className={`flex min-w-0 flex-col gap-3 md:gap-3.5 lg:col-span-5 lg:gap-4 ${dayBelow ? "lg:row-span-2 lg:self-start" : special && !photos ? "lg:*:flex-1" : ""}`}
       >
         {view ? null : <SectionError title="Non riesco a mostrarti il conto alla rovescia" />}
         {welcome ? (
           <WelcomeCard userId={data.userId} name={data.myName} partnerName={data.partnerName} />
         ) : null}
+        {photos ? <PhotosCard card={photos} /> : null}
         {state === "today" ? (
-          slots.day
+          dayBelow ? null : (
+            slots.day
+          )
         ) : state === "after" ? (
           <>
             {slots.thanks}
@@ -101,6 +111,8 @@ export function HomeScreen({
           <SectionError title="Non riesco a mostrarti il prossimo passo" />
         )}
       </div>
+
+      {dayBelow ? <div className="grid min-w-0 lg:col-span-7">{slots.day}</div> : null}
 
       {special ? null : (
         <>

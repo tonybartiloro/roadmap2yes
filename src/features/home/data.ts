@@ -19,6 +19,7 @@ import {
   type DecisionEventKind,
   type NewsItem,
   type NewsPerson,
+  type PhotoEventEntry,
 } from "@/domain/news";
 import { resolveReference, type ScenarioInput } from "@/domain/timeline";
 import { isPlainDate, type PlainDate } from "@/lib/dates/plain-date";
@@ -26,6 +27,7 @@ import { displayName } from "@/lib/display-name";
 import type { Database } from "@/lib/supabase/database.types";
 import { allPages } from "@/lib/supabase/all-pages";
 import { classifyDbError } from "@/lib/supabase/errors";
+import { loadHomePhotos } from "@/features/photos/home/data";
 import { loadSupplierNames } from "@/features/suppliers/reads";
 import { rowToTask } from "@/features/timeline/model";
 import {
@@ -413,7 +415,7 @@ async function newsSection(
   // a burst of own edits must not push the partner's changes out of the window. `userId` comes
   // from the verified claims; the shape check keeps it out of the `.or()` filter syntax otherwise.
   if (!UUID.test(userId)) throw new HomeLoadError("utente", new Error("invalid user id"));
-  const [audit, accounts, events] = await Promise.all([
+  const [audit, accounts, events, photoRows] = await Promise.all([
     db
       .from("audit_log")
       .select("id, at, actor_id, table_name, op, old_data, new_data")
@@ -434,6 +436,13 @@ async function newsSection(
       .select("id, at, kind, actor_id, decision_id, option_id, payload")
       .gt("at", since)
       .or(`actor_id.is.null,actor_id.neq.${userId}`)
+      .order("at", { ascending: false })
+      .limit(EVENT_FETCH),
+    db
+      .from("photo_events")
+      .select("id, at, kind, n, service_kind, actor_id")
+      .gt("at", since)
+      .neq("actor_id", userId)
       .order("at", { ascending: false })
       .limit(EVENT_FETCH),
   ]);
@@ -487,6 +496,16 @@ async function newsSection(
     ];
   });
 
+  // a database without the photos (or a failed read) simply has no such news
+  const photoEntries: PhotoEventEntry[] = (photoRows.data ?? []).map((r) => ({
+    id: r.id,
+    at: r.at,
+    kind: r.kind as PhotoEventEntry["kind"],
+    actorId: r.actor_id,
+    serviceKind: r.service_kind as PhotoEventEntry["serviceKind"],
+    n: r.n,
+  }));
+
   const newsPeople: NewsPerson[] = people.flatMap((p) =>
     p.userId
       ? [{ userId: p.userId, firstName: p.firstName, lastName: p.lastName, label: p.label }]
@@ -498,6 +517,7 @@ async function newsSection(
     audit: auditEntries,
     accountEvents: accountEntries,
     decisionEvents: decisionEntries,
+    photoEvents: photoEntries,
     people: newsPeople,
     limit: NEWS_LIMIT,
   });
@@ -600,7 +620,7 @@ export async function loadHomeData(
 
   const manualReferenceId = wedding.data.manual_reference_option_id;
   const referenceOf = async () => referenceSection(await facts, manualReferenceId, people, today);
-  const [reference, steps, payments, news] = await Promise.all([
+  const [reference, steps, payments, news, photos] = await Promise.all([
     section(referenceOf),
     section(async () => {
       // while the header asks for the date, the card goes on to the next step (design §6)
@@ -615,6 +635,7 @@ export async function loadHomeData(
         ? null
         : newsSection(db, await facts, people, userId, visit.previousSeenAt),
     ),
+    access.readGuests ? loadHomePhotos(db, today) : null,
   ]);
 
   return {
@@ -632,5 +653,6 @@ export async function loadHomeData(
     steps,
     payments,
     news,
+    photos,
   };
 }
