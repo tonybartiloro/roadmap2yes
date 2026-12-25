@@ -470,6 +470,14 @@ Migrazione `20261227100000_suppliers.sql`, struttura in [Modello dati](modello-d
 - **Ripetizioni.** La `request_key` riconosce un salvataggio ripetuto; il secondo invio di un fornitore esistente riceve `supplier_changed`. Nessun secondo fornitore.
 - **Residui accettati.** Un nome scritto a mano in una voce di Soldi o nelle email che mandate resta lì: l'app non può riconoscerlo (come per gli invitati, ADR-0002). I backup del provider conservano i contatti cancellati fino alla rotazione, come per gli invitati.
 
+## Programma della giornata sulla pagina pubblica (FEAT-2026-037)
+
+- **Rischio principale**: chi è invitato solo al party scopre che c'è altro. Il filtro è nel database: la pagina riceve solo i momenti di quel link. Nessun conteggio, nessun identificativo, nessuna chiave in più.
+- `rsvp_programme` è una funzione a parte, solo per `service_role`: `rsvp_page` e `rsvp_submit` non cambiano. Si chiama dopo che una delle due ha risposto per lo stesso link, quindi non consuma il limite dei tentativi.
+- Se la lettura non riesce o supera 3 secondi, la pagina funziona senza programma e nel log va solo un codice fisso. Se le risposte sono cambiate e la lettura non riesce, il programma di prima sparisce.
+- **Residuo accettato**: su un link di gruppo con tutti e due i tipi di invitati, chiunque lo apra legge i momenti di chi ha detto sì. La Guida lo dice, con il rimedio: un link proprio.
+- Prove: `supabase/tests/programme.test.sql`, `tests/acceptance/rsvp.programme.test.ts` (cerca i titoli nell'HTML e nella risposta).
+
 ## Segreti
 
 | Dove | Cosa | Regola |
@@ -520,3 +528,4 @@ Il link di prova è un secondo tipo di link pubblico, accanto al link RSVP (ADR-
 | 2026-12-24 | FEAT-2026-028 | Save the date: tabella `sent_save_the_dates` con lettura solo ad `authenticated` con `guests/read`, due funzioni `SECURITY DEFINER` con `guests/write`, nessun audit, nessun dato di invitati, tetto di 500 cartoline |
 | 2026-12-24 | FEAT-2026-030 | Manda una prova: biglietto AES-256-GCM su `RSVP_LINK_SECRET` (etichetta `v1`), link di 72 ore senza database e non revocabili uno per uno, email di 30 minuti per chi l'ha preparata, freni dell'email (sessione, `guests/write`, un indirizzo, limite condiviso); ADR-0015 |
 | 2026-12-25 | FEAT-2026-034 | Fornitori: primi contatti di terzi, lettura con `budget/read`, `service_role` solo su id, matrimonio e nome, `DELETE` solo via `delete_supplier`, audit senza dati personali, link sicuri (BR6), residui del nome scritto a mano e dei backup |
+| 2026-12-25 | FEAT-2026-037 | Programma sulla pagina pubblica: filtro nel database, funzione a parte, residuo dei link misti |

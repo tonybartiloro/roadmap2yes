@@ -48,6 +48,8 @@ export interface StepsData {
   readonly quiet: string;
   /** Every live task of the wedding, both partners: the "Attività" ring and "Avete fatto tutto". */
   readonly progress: TaskProgress;
+  /** Ids of the live tasks the app has closed by itself (FEAT-2026-036), both partners'. */
+  readonly closedByApp: readonly string[];
 }
 
 export interface TaskProgress {

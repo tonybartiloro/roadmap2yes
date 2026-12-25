@@ -22,6 +22,8 @@ import {
   type StyleId,
 } from "@/domain/invites";
 import type { GuestView } from "@/features/guests/data";
+import { ProgrammeEntry } from "@/features/programme/ProgrammeEntry";
+import type { ProgrammeSummary } from "@/features/programme/types";
 import type { Recipient } from "@/features/rsvp/view";
 import type { EditableText, InvitesData } from "../data";
 import {
@@ -93,9 +95,12 @@ export function InvitesTab({
   queue,
   canWrite,
   saveTheDate,
+  programme,
 }: {
   /** The save the date (optional); absent on a database without its archive. */
   saveTheDate?: SaveTheDateEntry | undefined;
+  /** The box of the programme of the day; absent on a database without its tables. */
+  programme?: NonNullable<ProgrammeSummary> | undefined;
   /** The emails to guests; absent on a database that does not have them yet. */
   email?: TabEmail | undefined;
   /** Leads to the recipients "Da rimandare" in Persone; absent when nobody can say who they are. */
@@ -291,6 +296,7 @@ export function InvitesTab({
             fieldOf={fieldOf}
           />
           {std ? <SaveTheDateBlock state={std} canWrite={canWrite} /> : null}
+          {programme ? <ProgrammeEntry summary={programme} /> : null}
         </div>
       </div>
 

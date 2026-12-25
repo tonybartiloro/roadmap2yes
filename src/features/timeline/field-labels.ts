@@ -35,7 +35,8 @@ export function taskToFields(task: TaskView): TaskFields {
     notes: task.notes,
     assignee: task.assignee,
     remindersEnabled: task.remindersEnabled,
-    status: task.status,
+    // as stored: a task the app shows as done is still `todo` for the partner and the database
+    status: task.autoDone ? "todo" : task.status,
   };
 }
 

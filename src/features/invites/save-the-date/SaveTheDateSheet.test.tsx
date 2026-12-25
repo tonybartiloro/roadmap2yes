@@ -643,7 +643,7 @@ describe("the step (AC11)", () => {
     expect(step.set).toHaveBeenCalledWith({ id: "t1", expectedVersion: 3, done: true });
     expect(screen.getByText("Tappa segnata come fatta.")).toBeTruthy();
     await press("Annulla");
-    expect(step.set).toHaveBeenLastCalledWith({ id: "t1", expectedVersion: 4, done: false });
+    expect(step.set).toHaveBeenLastCalledWith({ id: "t1", expectedVersion: 4, done: false, undo: true });
   });
 
   it("not there with nothing sent, or with the step done or removed", async () => {

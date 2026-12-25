@@ -115,6 +115,7 @@ Passi, in ordine:
    - destinatari per assegnatario, **solo partner con membership**: per il partner B vuol dire dopo il suo primo accesso;
    - niente "7 giorni" per le scadenze impostate o cambiate dentro la finestra;
    - il compito con il promemoria spento è escluso;
+   - i compiti chiusi dall'app sono esclusi, anche dal riepilogo del lunedì (`auto_done_tasks`, letta una volta per matrimonio); se la lettura non riesce si scrive il codice nel log e l'email parte come se non ce ne fossero;
    - pagamenti: a tutti e due i partner, solo da pagare, vivi, con data e di voci `agreed`. La chiave contiene la data, quindi una data nuova si ricorda di nuovo.
 4. **Una sola email al giorno per utente**, con due blocchi ("tra 7 giorni" e "oggi") per i compiti e uno per i pagamenti.
 5. **Riepilogo del lunedì**, con recupero da lunedì a mercoledì, una volta per settimana ISO. Se non c'è nulla da segnalare non si scrive nulla.
@@ -162,3 +163,4 @@ Una prova per email è una route propria, `POST /api/inviti/prova` (`src/app/api
 | 2026-12-22 | FEAT-2026-022 | Permessi di lettura del job in produzione (prima i promemoria sarebbero falliti con le email accese); via il ping dello staging |
 | 2026-12-22 | FEAT-2026-025 | Trasporto `gmail` |
 | 2026-12-24 | FEAT-2026-030 | Manda una prova per email: route `POST /api/inviti/prova`, contatore `email_service_test_take` preso per ultimo, esiti e limiti (5 in 10 minuti, 20 in 24 ore), ADR-0015 |
+| 2026-12-25 | FEAT-2026-036 | Il job lascia fuori i compiti chiusi dall'app |

@@ -59,6 +59,8 @@ function codeOf(error: { message?: string; code?: string } | null | undefined): 
   }
 }
 
+const isMissingColumn = (code: string | undefined) => code === "PGRST204" || code === "42703";
+
 const dateSchema = z.string().refine(isPlainDate, "invalid date");
 const idSchema = z.uuid();
 const versionSchema = z.number().int().min(1);
@@ -104,9 +106,18 @@ async function writeTask(
   id: string,
   expectedVersion: number,
   patch: VersionedPatch<"tasks">,
+  /** Written instead when the database does not know a column of `patch` yet. */
+  onOldSchema?: VersionedPatch<"tasks">,
 ): Promise<ActionResult<TaskSaved>> {
   try {
-    const result = await versionedUpdate(db, "tasks", id, expectedVersion, patch);
+    const write = (p: VersionedPatch<"tasks">) =>
+      versionedUpdate(db, "tasks", id, expectedVersion, p);
+    const result = await write(patch).catch((error: unknown) => {
+      if (onOldSchema && error instanceof VersionedUpdateError && isMissingColumn(error.code)) {
+        return write(onOldSchema);
+      }
+      throw error;
+    });
     if (!result.conflict) {
       revalidatePath("/percorso");
       return { ok: true, data: { id: result.row.id, version: result.row.version } };
@@ -159,14 +170,27 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult<Tas
   });
 }
 
-/** Checkbox: complete or reopen. Same concurrency rule as every other edit. */
+/**
+ * Checkbox: complete or reopen. Same concurrency rule as every other edit. A reopening also writes `keep_open`, so the
+ * app never closes that task by itself again; `undo` ("Annulla" right after "Fatto") is not a reopening.
+ */
 export async function setTaskStatusAction(input: unknown): Promise<ActionResult<TaskSaved>> {
   const parsed = z
-    .object({ id: idSchema, expectedVersion: versionSchema, done: z.boolean() })
+    .object({
+      id: idSchema,
+      expectedVersion: versionSchema,
+      done: z.boolean(),
+      undo: z.boolean().optional(),
+    })
     .safeParse(input);
   if (!parsed.success) return fail("invalid");
-  const { id, expectedVersion, done } = parsed.data;
-  return writeTask(await userClient(), id, expectedVersion, { status: done ? "done" : "todo" });
+  const { id, expectedVersion, done, undo } = parsed.data;
+  const db = await userClient();
+  if (done) return writeTask(db, id, expectedVersion, { status: "done" });
+  const patch = { status: "todo" };
+  if (undo) return writeTask(db, id, expectedVersion, patch);
+  // without the column (old schema) the task is reopened as before
+  return writeTask(db, id, expectedVersion, { ...patch, keep_open: true }, patch);
 }
 
 /** Logical deletion: the task stays in "Eliminati di recente" and is never regenerated (AC31). */

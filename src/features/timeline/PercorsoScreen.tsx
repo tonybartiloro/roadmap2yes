@@ -20,7 +20,9 @@ import { DEFAULT_FILTERS, type Filters } from "./filters";
 import { taskFieldFormatter, TASK_FIELD_LABELS, type TaskFields } from "./field-labels";
 import { PERCORSO_HREF } from "./links";
 import type { PercorsoData } from "./model";
+import { useAutoSeen } from "./auto-seen";
 import {
+  AutoDoneNotice,
   PreviewClosedNotice,
   RecalculatedStrip,
   RecentlyDeleted,
@@ -114,6 +116,11 @@ export function PercorsoScreen({
   );
   const previewing = view.preview !== null;
   const { groups } = view;
+  // as the server says them: a reopening that fails must not count as a new task afterwards
+  const auto = useAutoSeen(
+    data.userId,
+    data.tasks.filter((t) => t.autoDone && !t.deleted).map((t) => t.id),
+  );
 
   /** The groups as drawn, in order. */
   const drawn: Group[] = [];
@@ -292,6 +299,15 @@ export function PercorsoScreen({
         ? { kind: sheet.kind, row: sheetRow }
         : { kind: "none" };
 
+  /** "Vedi quali": Fatti open, whatever the filters were hiding, and brought into view. */
+  function showAutoDone() {
+    auto.markSeen();
+    setRevealId(null);
+    setFilters(DEFAULT_FILTERS);
+    setGroupState((all) => ({ ...all, fatti: { open: true, all: true } }));
+    setScroll({ group: "fatti" });
+  }
+
   async function saveSheet(fields: TaskFields): Promise<boolean> {
     const target = sheet;
     setSavingSheet(target);
@@ -464,6 +480,9 @@ export function PercorsoScreen({
       {view.recalculated && view.reference && !previewing ? (
         <RecalculatedStrip byName={view.recalculated.byName} reference={view.reference} />
       ) : null}
+      {previewing ? null : (
+        <AutoDoneNotice count={auto.unseen.length} onShow={showAutoDone} onRead={auto.markSeen} />
+      )}
 
       {/* one instance: under the detail on a computer, above the line elsewhere */}
       {hasSuggestions && !(wide && current) ? (
