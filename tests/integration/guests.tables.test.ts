@@ -441,10 +441,10 @@ describe("the room: position actions (AC4-AC11, BR4, BR9, P10)", () => {
     const party = await partyId();
     const all = await placeTablesAction({});
     expect(all).toMatchObject({ ok: true });
-    // party table: no capacity, 2 seats, side 4, rect 6 x 4: after Y (0..4) it is at column 5
-    expect(at(await table(party))).toEqual({ x: 5, y: 0 });
-    expect(at(await table(alfa.tableId))).toEqual({ x: 11, y: 0 });
-    expect(at(await table(zeta.tableId))).toEqual({ x: 16, y: 0 });
+    // party table: no capacity, 2 seats, side 4, rect 6 x 4: after Y (0..4) and four free cells it is at column 9
+    expect(at(await table(party))).toEqual({ x: 9, y: 0 });
+    expect(at(await table(alfa.tableId))).toEqual({ x: 19, y: 0 });
+    expect(at(await table(zeta.tableId))).toEqual({ x: 28, y: 0 });
     expect((all as { data: { placed: { id: string }[] } }).data.placed.map((p) => p.id)).toEqual([
       party,
       alfa.tableId,
@@ -707,8 +707,9 @@ describe("the room: position actions (AC4-AC11, BR4, BR9, P10)", () => {
       data: { placed: [{ id: party.id }] },
     });
     expect(at((await loadGuests(old.founderClient as Db)).tables.find((t) => t.spouses))).toEqual({
-      x: 0,
-      y: 0,
+      // alone in an empty room: in the middle (FEAT-2026-033)
+      x: 21,
+      y: 13,
     });
   });
 

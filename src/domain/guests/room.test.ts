@@ -12,10 +12,12 @@ import {
   footprint,
   overlaps,
   placeAll,
+  spreadAll,
   step,
   tableSide,
   tableSidePx,
   touchingPairs,
+  type Footprint,
   type Rect,
 } from ".";
 
@@ -155,6 +157,124 @@ describe("firstFree / placeAll (BR5, AC4)", () => {
   });
   it("a table bigger than the room never fits", () => {
     expect(firstFree({ w: 49, h: 4 }, [])).toBeNull();
+  });
+});
+
+describe("spreadAll, \"Posiziona tutti\" (FEAT-2026-033, AC8)", () => {
+  const six = { w: 6, h: 6 };
+  const many = (n: number, fp = six) =>
+    Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, fp, rect: null as Rect | null }));
+  const rects = (plan: ReturnType<typeof spreadAll>, fp = six) =>
+    plan.placed.map((p) => ({ id: p.id, rect: { ...p.position, ...fp } }));
+  /** The narrowest free space between two boxes that share a row or a column. */
+  const narrowest = (list: readonly { rect: Rect }[]) =>
+    Math.min(
+      ...list.flatMap(({ rect: a }, i) =>
+        list.slice(i + 1).map(({ rect: b }) =>
+          Math.max(b.x - a.x - a.w, a.x - b.x - b.w, b.y - a.y - a.h, a.y - b.y - b.h),
+        ),
+      ),
+    );
+
+  it("ten tables: four free cells between them, and the group in the middle of the empty room", () => {
+    const plan = spreadAll(many(10));
+    expect(plan.unplaced).toEqual([]);
+    expect(narrowest(rects(plan))).toBe(4);
+    const xs = plan.placed.map((p) => p.position.x);
+    const ys = plan.placed.map((p) => p.position.y);
+    expect([Math.min(...xs), ROOM.cols - Math.max(...xs) - 6]).toEqual([1, 1]);
+    expect([Math.min(...ys), ROOM.rows - Math.max(...ys) - 6]).toEqual([7, 7]);
+  });
+  it("even rows: tables of different sizes stand on the same line, and no row has a hole", () => {
+    const sizes = [box(0, 0, 6, 4), ...[5, 6, 6, 5, 5, 6, 6, 5].map((s) => box(0, 0, s, s))];
+    const tables = sizes.map(({ w, h }, i) => ({ id: `t${i}`, fp: { w, h }, rect: null }));
+    const at = spreadAll(tables).placed.map((p, i) => ({ ...p.position, ...tables[i]!.fp }));
+    const rows = [at.slice(0, 5), at.slice(5)];
+    for (const row of rows) {
+      const middles = row.map((r) => r.y + r.h / 2);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(0.5); // half a cell: odd sizes
+      for (const [i, r] of row.slice(1).entries()) expect(r.x - row[i]!.x - row[i]!.w).toBe(4);
+      const right = ROOM.cols - row.at(-1)!.x - row.at(-1)!.w;
+      expect(Math.abs(right - row[0]!.x)).toBeLessThanOrEqual(1);
+    }
+    // six tables: three and three, not five and one
+    const six6 = spreadAll(many(6)).placed.map((p) => p.position.y);
+    expect(six6.filter((y) => y === six6[0])).toHaveLength(3);
+  });
+  it("more tables, less space, and never one out for the space", () => {
+    for (const n of [1, 15, 16, 24, 28, 35, 40]) {
+      const plan = spreadAll(many(n));
+      expect(plan.placed.map((p) => p.id), `${n}`).toEqual(many(n).map((t) => t.id));
+      expect(touchingPairs(rects(plan)), `${n}`).toEqual([]);
+      for (const { rect } of rects(plan)) {
+        expect(rect.x >= 0 && rect.y >= 0 && rect.x + 6 <= ROOM.cols && rect.y + 6 <= ROOM.rows).toBe(true);
+      }
+    }
+    expect(narrowest(rects(spreadAll(many(40))))).toBe(0);
+    expect(spreadAll(many(41))).toEqual(placeAll(many(41), []));
+  });
+  it("tables already in the room are not moved: the others keep away from them", () => {
+    const there = box(20, 10, 6, 6);
+    const plan = spreadAll([{ id: "there", fp: six, rect: there }, ...many(6)]);
+    expect(narrowest([...rects(plan), { rect: there }])).toBe(4);
+    expect(plan.placed[0]!.position).toEqual({ x: 0, y: 0 });
+  });
+  it("two partners at once: whoever reads the room half written works out the same places", () => {
+    for (const start of [[], [{ id: "first", fp: six, rect: box(0, 0, 6, 6) }]]) {
+      const tables = [...start, ...many(20, { w: 5, h: 5 }), ...many(3, { w: 8, h: 5 }).map((t) => ({ ...t, id: `r${t.id}` }))];
+      const { placed } = spreadAll(tables);
+      expect(placed).toHaveLength(23);
+      for (let k = 1; k < placed.length; k += 1) {
+        const written = new Map(placed.slice(0, k).map((p) => [p.id, p.position]));
+        const half = tables.map((t) => (written.has(t.id) ? { ...t, rect: { ...written.get(t.id)!, ...t.fp } } : t));
+        expect(spreadAll(half).placed, `after ${k}`).toEqual(placed.slice(k));
+      }
+    }
+  });
+  it("two partners at once in crowded rooms: same places, and as many tables as without the space", () => {
+    // small generator with a fixed seed: the same rooms at every run
+    let seed = 33;
+    const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+    const sizes: Footprint[] = [box(0, 0, 9, 6), box(0, 0, 6, 4), box(0, 0, 12, 8), box(0, 0, 4, 4), box(0, 0, 6, 9), box(0, 0, 8, 12), box(0, 0, 5, 5)].map(({ w, h }) => ({ w, h }));
+    const size = () => sizes[pick(sizes.length)]!;
+    const check = (tables: Parameters<typeof spreadAll>[0]) => {
+      const { placed, unplaced } = spreadAll(tables);
+      const there = tables.flatMap((t) => (t.rect ? [t.rect] : []));
+      expect(unplaced.length).toBeLessThanOrEqual(placeAll(tables.filter((t) => !t.rect), there).unplaced.length);
+      for (const k of [1, Math.floor(placed.length / 2), placed.length - 1]) {
+        const written = new Map(placed.slice(0, Math.max(0, k)).map((p) => [p.id, p.position]));
+        const half = tables.map((t) => (written.has(t.id) ? { ...t, rect: { ...written.get(t.id)!, ...t.fp } } : t));
+        expect(spreadAll(half)).toEqual({ placed: placed.slice(Math.max(0, k)), unplaced });
+      }
+    };
+    // found by the review: the second partner read the room after three tables
+    const byHand = [box(7, 20, 6, 9), box(29, 6, 6, 4), box(23, 21, 12, 8), box(38, 5, 8, 12), box(8, 1, 8, 12)];
+    const asked = [[9, 6], [6, 4], [12, 8], [4, 4], [6, 9], [9, 6], [8, 12], [5, 8]];
+    check([
+      ...byHand.map((r, i) => ({ id: `h${i}`, fp: { w: r.w, h: r.h }, rect: r })),
+      ...asked.map(([w, h], i) => ({ id: `a${i}`, fp: { w: w!, h: h! }, rect: null })),
+    ]);
+    for (let round = 0; round < 150; round += 1) {
+      const there: Rect[] = [];
+      for (let i = 0; i < 6; i += 1) {
+        const fp = size();
+        const at = { x: pick(ROOM.cols - fp.w + 1), y: pick(ROOM.rows - fp.h + 1) };
+        if (canDrop(fp, at, there)) there.push({ ...at, ...fp });
+      }
+      check([
+        ...there.map((r, i) => ({ id: `h${i}`, fp: { w: r.w, h: r.h }, rect: r })),
+        ...Array.from({ length: 4 + pick(12) }, (_, i) => ({ id: `a${i}`, fp: size(), rect: null })),
+      ]);
+    }
+  });
+  it("a crowded room: no table is left out for the space", () => {
+    const row = Array.from({ length: 16 }, (_, i) => ({ id: `o${i}`, fp: six, rect: box((i % 8) * 6, i < 8 ? 0 : 12, 6, 6) }));
+    const plan = spreadAll([...row, ...many(24)]);
+    expect(plan.unplaced).toEqual([]);
+    expect(touchingPairs([...rects(plan), ...row])).toEqual([]);
+  });
+  it("nothing to place", () => {
+    expect(spreadAll([])).toEqual({ placed: [], unplaced: [] });
   });
 });
 

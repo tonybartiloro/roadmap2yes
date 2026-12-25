@@ -72,6 +72,25 @@ describe("Inviti next to Persone and Tavoli", () => {
     expect(chosen()).toBe("Persone");
   });
 
+  it("the address follows the tab: `?vista=inviti` goes away, and Inviti opens also from the room (FEAT-2026-033)", async () => {
+    window.history.replaceState(null, "", "/invitati?vista=inviti");
+    const common = { snapshot, partners: { a: "Jolanda", b: "Tito" }, canWrite: true, invites };
+    const chosen = () => screen.getByRole("tab", { selected: true }).textContent;
+    const { unmount } = render(<GuestsScreen {...common} openInvites />);
+    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
+    expect(chosen()).toBe("Tavoli");
+    expect(window.location.search).toBe("");
+    unmount();
+
+    window.history.replaceState(null, "", "/invitati?vista=sala");
+    render(<GuestsScreen {...common} initialVista="sala" />);
+    expect(chosen()).toBe("Tavoli");
+    await userEvent.click(screen.getByRole("tab", { name: "Inviti" }));
+    expect(chosen()).toBe("Inviti");
+    expect(window.location.search).toBe("");
+    window.history.replaceState(null, "", "/invitati");
+  });
+
   it("without the invitation tables there is no tab", () => {
     render(<GuestsScreen snapshot={snapshot} partners={{ a: "Jolanda", b: "Tito" }} canWrite />);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Persone", "Tavoli"]);

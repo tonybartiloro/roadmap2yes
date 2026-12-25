@@ -7,6 +7,7 @@ import {
   footprint,
   parseCapacity,
   placeAll,
+  spreadAll,
   ROOM,
   seatCount,
   TABLE_SHAPES,
@@ -323,7 +324,7 @@ export async function moveTable(
 }
 
 /**
- * "Posiziona" (`ids`) and "Posiziona tutti": the tables with no position take the first free spot,
+ * "Posiziona" (`ids`) and "Posiziona tutti" (spread over the room): the tables with no position take a free spot,
  * the wedding-party table first, then by name. Each is written only while it still has no position
  * (another partner may have placed it meanwhile). Tables that do not fit stay in "Da posizionare".
  */
@@ -334,18 +335,21 @@ export async function placeTables(
   const room = await readRoom(db);
   if (!room.ok) return room;
   const wanted = input.ids ? new Set(input.ids) : null;
-  const pending = room.data.tables
-    .filter((t) => !t.deleted && t.rect === null && (!wanted || wanted.has(t.id)))
+  const live = room.data.tables
+    .filter((t) => !t.deleted)
     .sort(
       (a, b) =>
         Number(b.spouses) - Number(a.spouses) ||
         a.name.localeCompare(b.name, "it", { sensitivity: "base" }) ||
         a.id.localeCompare(b.id),
     );
-  const plan = placeAll(
-    pending.map((t) => ({ id: t.id, fp: t.fp })),
-    othersOf(room.data.tables, null),
-  );
+  // one table asked for by name keeps the first free spot; all of them together are spread
+  const plan = wanted
+    ? placeAll(
+        live.filter((t) => t.rect === null && wanted.has(t.id)),
+        othersOf(room.data.tables, null),
+      )
+    : spreadAll(live);
   const placed: { id: string; position: Position }[] = [];
   for (const item of plan.placed) {
     const written = await retryDeadlock(() =>

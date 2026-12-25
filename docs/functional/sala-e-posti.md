@@ -28,7 +28,7 @@ La lista **I tavoli** riporta ogni tavolo con la sigla che si vede sulla mappa, 
 Un tavolo che non ha ancora una posizione sta in **Da posizionare (N)**, sotto la sala (accanto, da uno schermo largo).
 
 - **Posiziona** mette il tavolo nel primo spazio libero, partendo dall'alto a sinistra.
-- **Posiziona tutti** li mette tutti in una volta. Se alcuni non entrano, l'app lo dice: "2 tavoli posizionati, 1 non entra nella sala."
+- **Posiziona tutti** li mette tutti in una volta, con dello spazio fra un tavolo e l'altro. In una sala vuota li mette in file ordinate, al centro. Se ci sono già dei tavoli non li sposta: gli altri vanno negli spazi liberi, partendo dall'alto a sinistra. Se sono tanti lo spazio si stringe, e in una sala molto piena le file non sono più ordinate. Se alcuni non entrano, l'app lo dice: "2 tavoli posizionati, 1 non entra nella sala."
 - Se la sala è piena, il tavolo resta in Da posizionare e l'app te lo dice.
 - Il Tavolo degli sposi è sempre il primo della lista.
 
@@ -135,6 +135,7 @@ Con il permesso di sola lettura vedi la sala, i posti, i nomi, Da posizionare e 
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | **Posiziona tutti** lascia spazio fra i tavoli e li centra in una sala vuota |
 | 2026-12-24 | FEAT-2026-031 | Sala nella nuova grafica: lista "I tavoli" a sinistra da 1680 px, sotto la mappa sul telefono e tra 1024 e 1679 px solo se un tavolo mostra la sigla; tavolo scelto a destra da 1280 px; nomi sulla mappa sistemati in un solo passaggio |
 | 2026-12-10 | FEAT-2026-012 | Solo al party: non siedono mai (regola del database), Cambia posto li rifiuta, Sala e stampa senza di loro, conferma con i nomi quando qualcuno lascia il tavolo |
 | 2026-12-09 | FEAT-2026-010 | Prima stesura: Sala (vista, mappa, Da posizionare, spostamento, Sposta, tastiera), posti numerati e Cambia posto, Tavolo degli sposi, testimoni, Mostra nomi, stampa |

@@ -26,10 +26,23 @@ function Row({ href, label, description, icon: Icon }: OptionItem) {
   );
 }
 
+/** Drawn twice, one per width: each is read and reached where it is seen (FEAT-2026-033, AC10). */
+function Guide({ className }: { className: string }) {
+  return (
+    <div className={`${CARD} ${className}`}>
+      <OptionRow
+        href="/guida"
+        icon={<BookOpen />}
+        title="Guida"
+        detail="Come si usa roadmap2yes, passo passo"
+      />
+    </div>
+  );
+}
+
 /**
  * The route `/altro`: "Altro" with the Regali and Data e location cards below 1024 px; from there
- * "Opzioni", its three groups side by side, then Guida, Info and "Esci" (design §7, AC62). The DOM
- * order is the phone's; the grid only moves Guida under the groups.
+ * "Opzioni", its three groups side by side, then Guida, Info and "Esci" (design §7, AC62).
  */
 export default function AltroPage() {
   return (
@@ -43,21 +56,12 @@ export default function AltroPage() {
         }
         help="/altro"
       />
-      {/* The DOM is the phone's order; where Guida is drawn under the groups, `reading-flow` makes the
-          keyboard follow the drawing in the browsers that have it (REV-41). */}
-      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:[reading-flow:grid-order]">
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
         <HubCards />
-        <div className={`${CARD} lg:order-2 lg:col-span-2`}>
-          <OptionRow
-            href="/guida"
-            icon={<BookOpen />}
-            title="Guida"
-            detail="Come si usa roadmap2yes, passo passo"
-          />
-        </div>
+        <Guide className="lg:hidden" />
         <h2 className="text-section mt-2 lg:hidden">{OPTIONS_SECTION_LABEL}</h2>
         {OPTION_GROUPS.map(({ title, links }) => (
-          <div key={title} className="lg:bg-card lg:shadow-card lg:order-1 lg:rounded-xl">
+          <div key={title} className="lg:bg-card lg:shadow-card lg:rounded-xl">
             <h2 className="text-section max-lg:text-muted-foreground mb-2 max-lg:font-sans max-lg:text-sm max-lg:font-semibold lg:mb-1 lg:px-4 lg:pt-4">
               {title}
             </h2>
@@ -68,10 +72,11 @@ export default function AltroPage() {
             </ul>
           </div>
         ))}
-        <ul className={`${CARD} lg:order-2`}>
+        <Guide className="hidden lg:col-span-2 lg:block" />
+        <ul className={CARD}>
           <Row {...INFO_ITEM} />
         </ul>
-        <section aria-label="Esci" className="lg:order-3 lg:col-span-3">
+        <section aria-label="Esci" className="lg:col-span-3">
           <SignOutButton>Esci</SignOutButton>
         </section>
       </div>

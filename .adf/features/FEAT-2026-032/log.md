@@ -29,3 +29,5 @@
 ## F5, 2026-12-25
 - PR 49. The couple saw the pictures (phone and computer) and answered "Si metti online": production approved for this PR once every check is green.
 - First CI run: two red, two flaky, no product change needed. cache.spec: the task title is now twice on the same page (list and column), the checks on other people's data are unchanged. nuova-grafica: a guide table taller than a 320x700 screen cannot be wholly above the bar. nuova-grafica-2: amounts read before the rows arrived.
+- Second CI run: all green, nothing flaky. Merged as 97fdd62a, live 2026-12-25. Looked at the live pages by navigation only, at computer and phone width; no runtime errors. The first opening of Data e location right after the release still showed its placeholder after 3 s; four later loads under 1 s. Cause not proven, probably the first start of the server.
+- The scheduled run of 2026-12-25 on main had failed on the nuova-grafica-2 amounts check, corrected in this PR.

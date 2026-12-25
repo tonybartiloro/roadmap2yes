@@ -500,17 +500,21 @@ Il save the date non ha un link e non registra chi lo riceve. Il video esce dall
 
 ### Provarlo prima su di voi
 
-Prima di mandarlo agli altri, provate:
+Nel foglio, sotto l'anteprima, toccate **Manda una prova**. La cartolina e il messaggio sono quelli che vedete in quel momento, anche se non li avete ancora mandati a nessuno. Il pulsante si accende quando la cartolina si può mandare.
 
-1. Mandate la cartolina a voi stessi in chat, con il messaggio.
-2. Guardate il video e controllate che sotto ci sia il testo.
-3. Tornate nel foglio e, nella riga in **Save the date mandati**, toccate **Annulla**.
-4. Cancellate il messaggio dalla chat: **Annulla** toglie solo la riga, non ritira il messaggio.
+Scegliete dove:
+
+- **Video in chat**: il video con il testo, come quello vero. Sul telefono si apre la condivisione e scegliete la vostra chat, anche su Telegram. Dove il browser non sa condividere il video (di solito il computer) lo scaricate e lo allegate voi: il testo viene copiato.
+- **WhatsApp**: solo il testo, senza video.
+- **Copia**: solo il testo.
+
+Una prova **non conta come invio**: non compare in **Save the date mandati** e la tappa del Percorso resta com'è. Il video fatto per la prova è lo stesso che poi mandate agli altri: non si rifà, se non cambiate stile o frase.
 
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | Save the date: **Manda una prova** a voi stessi, con il video, su WhatsApp o copiando il testo, senza segnare un invio |
 | 2026-12-24 | FEAT-2026-030 | Pagina Inviti rifatta: Riepilogo, Matrimonio e Party, Aspetto, Cosa c'è scritto, Messaggi, Per chi; menu "Manda gli inviti"; **Manda una prova** (email, video, Copia, WhatsApp, Telegram) al posto di "Provare con un invitato finto" |
 | 2026-12-24 | FEAT-2026-028 | Nuova sezione [Save the date](#save-the-date): cartolina facoltativa, versioni Matrimonio e Party, invio dal telefono e dal computer, "Save the date mandati", Annulla, avviso se cambia la data, prova su di voi |
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: invito per email con anteprima esatta, "Manda a tutti" con chi resta fuori, Interrompi e Riprendi, limite al giorno, esiti e che cosa fare, copie che restano nella posta inviata |

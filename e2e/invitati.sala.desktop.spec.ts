@@ -237,6 +237,18 @@ test("AC4: the first open invites to place the party table; 'Posiziona tutti' pl
   await unplaced.getByRole("button", { name: "Posiziona tutti" }).click();
   await expect(toastOf(page, "2 tavoli posizionati")).toBeVisible();
   await expect(unplaced).toHaveCount(0);
+  // room to walk: no two tables edge to edge (FEAT-2026-033)
+  const boxes = await Promise.all(
+    ["Tavolo degli sposi", "Tavolo A", "Tavolo B"].map(async (label) => (await mapTable(page, label).boundingBox())!),
+  );
+  boxes.sort((a, b) => a.x - b.x);
+  expect(boxes[1]!.x - boxes[0]!.x - boxes[0]!.width).toBeGreaterThan(8);
+  expect(boxes[2]!.x - boxes[1]!.x - boxes[1]!.width).toBeGreaterThan(8);
+
+  // from the room straight to Inviti, and the address goes with it
+  await page.getByRole("tab", { name: "Inviti" }).click();
+  await expect(page.getByRole("heading", { name: "Riepilogo" })).toBeVisible();
+  await expect(page).toHaveURL(/\/invitati$/);
 });
 
 test("AC11, D26: tables that touch: banner with 'Sposta il Tavolo N', dashed sign, and it clears when one moves", async ({

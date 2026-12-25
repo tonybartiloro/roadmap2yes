@@ -87,6 +87,9 @@ export function PreviewClosedNotice({ reason }: { reason: PreviewClosedReason })
   );
 }
 
+/** The suggestions in sight: with more of them the list of the tasks would start too far down. */
+const SUGGESTIONS_SHOWN = 2;
+
 /** "Suggerimenti da rivedere" (AC16, AC48): accept or ignore, nothing happens by itself. */
 export function SuggestionsCard({
   additions,
@@ -103,7 +106,12 @@ export function SuggestionsCard({
   onAcceptRemove: (task: TaskView) => void;
   onDismiss: (templateKey: string, kind: "add" | "remove", title: string) => void;
 }) {
-  if (additions.length === 0 && removals.length === 0) return null;
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  const total = additions.length + removals.length;
+  if (total === 0) return null;
+  const shown = all ? total : SUGGESTIONS_SHOWN;
+  const hidden = total - SUGGESTIONS_SHOWN;
   return (
     <section
       aria-labelledby="suggestions-title"
@@ -120,8 +128,8 @@ export function SuggestionsCard({
       <p className="text-muted-foreground text-sm">
         Hai cambiato qualcosa nelle risposte. Non aggiungiamo né togliamo nulla da soli: decidi tu.
       </p>
-      <ul className="flex flex-col gap-3">
-        {additions.map((m) => (
+      <ul id={listId} className="flex flex-col gap-3">
+        {additions.slice(0, shown).map((m) => (
           <li
             key={`add-${m.key}`}
             className="flex flex-col gap-2"
@@ -155,7 +163,7 @@ export function SuggestionsCard({
             </div>
           </li>
         ))}
-        {removals.map((task) => (
+        {removals.slice(0, Math.max(0, shown - additions.length)).map((task) => (
           <li
             key={`remove-${task.id}`}
             className="flex flex-col gap-2"
@@ -193,6 +201,19 @@ export function SuggestionsCard({
           </li>
         ))}
       </ul>
+      {hidden > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          aria-expanded={all}
+          aria-controls={listId}
+          onClick={() => setAll((open) => !open)}
+        >
+          {all ? "Mostra meno" : hidden === 1 ? "Mostra l'altro suggerimento" : `Mostra gli altri ${hidden}`}
+        </Button>
+      ) : null}
     </section>
   );
 }

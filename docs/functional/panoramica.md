@@ -40,7 +40,7 @@ Su iPhone puoi aggiungere l'app alla schermata Home con **Condividi > Aggiungi a
 
 ## Cosa ancora non c'è
 
-Fornitori, abiti, sito per gli invitati e area del giorno del matrimonio arrivano nelle prossime versioni. Invitati ha già tavoli. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
+Non ci sono ancora la scheda dei fornitori con acconti e saldi, il programma della giornata per gli invitati e la raccolta delle foto degli ospiti. Non ci sono notifiche push, calendario esterno, modifica offline né più lingue.
 
 ## Come leggere le date
 
@@ -51,6 +51,7 @@ Fornitori, abiti, sito per gli invitati e area del giorno del matrimonio arrivan
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-25 | FEAT-2026-033 | "Cosa ancora non c'è" aggiornata |
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | Aggiunta la voce Guida; "Altro" diventa "Opzioni" |
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: le email agli invitati escono da "Cosa ancora non c'è" |

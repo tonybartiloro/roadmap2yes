@@ -5,7 +5,7 @@
      Approving the roadmap approves the requirements of every item at high level (gate A for its features);
      each feature still needs its plan approved (gate B). Adding or changing items needs the developer's approval again. -->
 
-Approval: approved 2026-12-22 by tonybartiloro
+Approval: approved 2026-12-25 by tonybartiloro
 
 Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001](../docs/adr/0001-stack-auth-ambienti.md)
 
@@ -35,6 +35,12 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-18 | Togliere le funzioni di esportazione e importazione che non servono | M | — | done | FEAT-2026-018 |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | done | FEAT-2026-020 |
 | R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | done | FEAT-2026-026 |
+| R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | in-progress | FEAT-2026-033 |
+| R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | todo | — |
+| R-21 | Compiti che si completano da soli | M | R-01 | todo | — |
+| R-22 | Pagina degli invitati dopo il sì: programma, canzone, navetta | M | R-04, R-19 | todo | — |
+| R-23 | Suggerimenti per i tavoli | M | R-06 | todo | — |
+| R-24 | Foto e video degli ospiti con un codice QR | L | R-04 | todo | — |
 
 Le voci R-02…R-05 formano insieme la release "R2", approvata dallo sviluppatore il 2026-11-25. Fornitori, scheda location e confronto data×location (indicati come "R2" nel brief di FEAT-2026-001) sono rimandati a dopo questa release. R-03 e R-04 sono L per il rischio (dati personali di terzi, pagina pubblica senza login), non per la quantità di lavoro.
 
@@ -169,3 +175,49 @@ Aggiunta dallo sviluppatore il 2026-12-22, dopo un prototipo visto e scelto insi
 - **Scope (da precisare in F1):** sei stili scelti dallo sviluppatore (matrimonio: Ceralacca, Fioritura, Fedi; party: Nero e oro, Champagne, Luci in giardino), ognuno in quattro varianti di colore; scelta di stile e colori con anteprima; testi automatici da nomi degli sposi, data, location e orari, con le frasi modificabili; orari di matrimonio e party (oggi non ci sono nell'app); invito al matrimonio per tutti e invito al party per chi viene solo al party; pagina dell'invito aperta dal link personale; animazione dentro l'email (GIF) con pulsante per aprirla nel browser; video da mandare in chat; file con i nomi di ogni gruppo creati dal browser degli sposi, senza costi.
 - **Main acceptance criteria (high level):** la coppia sceglie stile, colori e testi e vede l'anteprima; ogni gruppo vede i propri nomi nell'email, in chat e nella pagina; chi ha già un link continua a usarlo; se data, location o nomi cambiano la coppia lo vede; chi ha chiesto meno animazioni, usa un lettore di schermo o un telefono vecchio legge comunque l'invito; nessun dato di un gruppo è raggiungibile da un altro.
 - **Out:** editor grafico libero, musica, inviti stampati, sito del matrimonio.
+
+### R-20…R-25 — Novità scelte dallo sviluppatore il 2026-12-25
+Dall'elenco proposto dopo la nuova grafica. Lo sviluppatore ha detto sì a queste sei e no a "copia di sicurezza dei dati e avvisi sul budget". R-25 va per prima perché il save the date è vicino. Ogni voce si precisa in F1.
+
+### R-20 — Fornitori e pagamenti: acconti, saldi e scadenze
+- **Goal:** la coppia sa chi deve pagare, quanto e quando.
+- **Scope (da precisare in F1):** fornitori con contatti; acconti e saldi con importo, scadenza e stato; rapporto con le voci di Soldi e con i Costi stimati, senza doppioni.
+- **Main acceptance criteria (high level):** i prossimi pagamenti si vedono a colpo d'occhio; un pagamento segnato aggiorna il pagato in Soldi; il totale torna.
+- **Out:** pagamenti fatti dall'app, copia di sicurezza, avvisi sul budget.
+
+### R-21 — Compiti che si completano da soli
+- **Goal:** un compito già risolto altrove nell'app non resta "da fare".
+- **Scope (da precisare in F1):** quali compiti si riconoscono (per esempio data scelta, location scelta, inviti mandati), come si dice e come si annulla.
+- **Main acceptance criteria (high level):** il compito si chiude quando il fatto è vero; la coppia vede il perché e può riaprirlo; un compito riaperto a mano non si richiude da solo.
+- **Out:** completare compiti che l'app non può verificare.
+
+### R-22 — Pagina degli invitati dopo il sì: programma, canzone, navetta
+- **Goal:** chi ha risposto sì trova nel proprio link ciò che serve per la giornata.
+- **Scope (da precisare in F1):** programma della giornata scritto dalla coppia; domande facoltative su canzone e navetta; risposte viste dalla coppia; differenze per chi viene solo al party.
+- **Main acceptance criteria (high level):** si vede solo dopo il sì e solo con il link personale; ogni domanda si può spegnere; chi viene solo al party vede solo la sua parte.
+- **Out:** sito pubblico del matrimonio.
+
+### R-23 — Suggerimenti per i tavoli
+- **Goal:** la coppia parte da una proposta di posti invece che da zero.
+- **Scope (da precisare in F1):** proposta che tiene insieme i gruppi e rispetta la capienza; anteprima, accettazione anche in parte, annullamento.
+- **Main acceptance criteria (high level):** niente cambia senza conferma; i posti già assegnati restano.
+- **Out:** invio dei dati degli invitati a servizi esterni.
+
+### R-24 — Foto e video degli ospiti con un codice QR
+Lo sviluppatore il 2026-12-25: "gli ospiti potranno caricare foto e video della giornata? Perché quella è una cosa che vorrei".
+- **Goal:** gli ospiti inquadrano un codice QR e caricano foto **e video** della giornata, senza registrarsi; la coppia li ritrova tutti nell'app.
+- **Scope (da precisare in F1):** codice QR da stampare; caricamento dal telefono con rete debole; raccolta, eliminazione e scaricamento per la coppia; chi può vedere le foto; limiti contro gli abusi. **Spazio:** i video superano in fretta i piani gratuiti: opzioni e costi vanno portati allo sviluppatore prima di costruire.
+- **Main acceptance criteria (high level):** foto e video arrivano alla qualità scelta; un caricamento interrotto riprende o lo dice; solo chi ha il codice può caricare; la coppia può scaricare tutto.
+- **Out:** montaggio dei video, riconoscimento dei volti.
+
+### R-25 — Save the date: "Manda una prova", come per l'invito, e piccoli difetti
+- **Goal:** la coppia manda la cartolina a sé stessa prima di mandarla agli altri.
+- **Scope:** dal foglio del save the date, prova con il video, su WhatsApp o copiando il testo. Nella stessa uscita i piccoli difetti trovati con la nuova grafica ("Sistema anche i piccoli difetti che hai trovato"):
+  1. Percorso: il cerchio delle iniziali di "Entrambi" si confonde con lo sfondo della riga scelta (`timeline/TaskRow.tsx`, tema Velluto);
+  2. Percorso: molti "Suggerimenti da rivedere" spingono giù la lista (`timeline/Notices.tsx`);
+  3. Sala: "Posiziona tutti" ammassa i tavoli in alto (`domain/guests/room.ts`, `placeAll`);
+  4. Invitati: l'indirizzo tiene `?vista=inviti` dopo il cambio di scheda (`guests/GuestsScreen.tsx`, `changeTab`); da verificare anche il passaggio da Sala a Inviti;
+  5. Opzioni sul computer: il lettore di schermo legge Guida prima dei gruppi (`altro/page.tsx`, REV-41);
+  6. Guida: frasi superate su funzioni "nelle prossime versioni" (`scelte.md`, `panoramica.md`).
+- **Main acceptance criteria (high level):** la prova è uguale alla cartolina vera; non compare tra i mandati e non tocca la tappa; ogni difetto ha un test, dove il comportamento cambia.
+- **Out:** email (il save the date si manda solo in chat).

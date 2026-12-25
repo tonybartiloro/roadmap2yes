@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-033
+title: "Prova del save the date e piccoli difetti"
+type: feature
+size: S
+phase: F5
+branch: feature/FEAT-2026-033-prova-save-the-date
+ticket: ""
+roadmap: R-25
+created: 2026-12-25
+updated: 2026-12-25
+gates:
+  a_requirements: "skipped 2026-12-25"
+  b_plan: "skipped 2026-12-25"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: ""
+  docs_technical: ""
