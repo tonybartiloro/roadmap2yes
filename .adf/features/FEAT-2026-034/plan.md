@@ -2,7 +2,7 @@
 
 | Brief | Design | Size | Status |
 |---|---|---|---|
-| brief.md (approved 2026-12-25) | design.md | M, two releases | in discussion |
+| brief.md (approved 2026-12-25) | design.md | M, two releases | approved 2026-12-25 |
 
 Release 1 = everything except AC13. Release 2 = AC13 (reminder emails), second PR. Unless stated, this plan is about release 1.
 

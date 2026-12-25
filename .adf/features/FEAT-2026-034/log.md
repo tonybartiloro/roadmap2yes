@@ -21,3 +21,4 @@
 - QA: 3 blocking, 5 should, 2 minor (`reviews/plan-qa.md`), all accepted. The worst: a save that answered "already saved" and wrote nothing.
 - Designer: `design.md` final; the states missing from the plan are now in its tasks.
 - Coordinator: with no price, the supplier stays linked to the estimate as "Previsto" (AC5), so the same cost is not offered twice.
+- Gate B: the developer read the critical points and wrote "Approvo". It covers building, invented-data tests and the PR, not the merge.
