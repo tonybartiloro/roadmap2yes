@@ -134,6 +134,65 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+/** A generated task whose fact can be turned on and off with the rite of the wedding (FEAT-2026-036). */
+async function addRiteTask(weddingId: string, due: PlainDate): Promise<void> {
+  sql(
+    `insert into public.tasks (wedding_id, title, due_date, source, template_key, template_version) values ('${weddingId}', 'Chiuso dalle app', '${due}', 'template', 'scegli-il-rito', 1)`,
+  );
+  sql(`update public.weddings set rite = 'civile' where id = '${weddingId}'`);
+}
+
+describe("daily job: tasks closed by the app (FEAT-2026-036, AC7)", () => {
+  const titles = (sender: CaptureSender) => sender.sent.map((m) => m.text).join("\n");
+
+  it("no reminder for them; reopened, they are back by the usual rules", async () => {
+    const w = await createWedding();
+    const { today, now } = freshDay(REMINDER_DAYS);
+    await addTask(w.weddingId, "Ancora aperto", addDays(today, 3));
+    await addRiteTask(w.weddingId, addDays(today, 3));
+
+    const sender = new CaptureSender();
+    await job(now, sender, scopedDb([w.weddingId]));
+    expect(titles(sender)).toContain("Ancora aperto");
+    expect(titles(sender)).not.toContain("Chiuso dalle app");
+
+    sql(`update public.tasks set keep_open = true where wedding_id = '${w.weddingId}'`);
+    const again = new CaptureSender();
+    await job(new Date(now.getTime() + 24 * 3600 * 1000), again, scopedDb([w.weddingId]));
+    expect(titles(again)).toContain("Chiuso dalle app");
+  });
+
+  it("if the check fails the email leaves as before, and only the code is logged", async () => {
+    const w = await createWedding();
+    const { today, now } = freshDay(REMINDER_DAYS);
+    await addRiteTask(w.weddingId, addDays(today, 3));
+    const failing = new Proxy(service, {
+      get(target, property) {
+        if (property === "rpc") {
+          return (name: string, args: never) =>
+            name === "auto_done_tasks"
+              ? Promise.resolve({
+                  data: null,
+                  error: { code: "XX000", message: "Chiuso dalle app" },
+                })
+              : target.rpc(name as never, args);
+        }
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const base = createSupabaseJobDb(failing);
+    const db = scopedDb([w.weddingId], { loadWeddingData: base.loadWeddingData });
+
+    const sender = new CaptureSender();
+    await job(now, sender, db);
+    expect(titles(sender)).toContain("Chiuso dalle app");
+    expect(console.error).toHaveBeenCalledWith(
+      "[daily-job] reading the tasks closed by the app failed: XX000",
+    );
+  });
+});
+
 describe("daily job: reminders against the real ledger (AC50, AC53)", () => {
   it("sends one grouped email per user, by assignee, and records it as sent", async () => {
     const w = await createWedding();
@@ -640,7 +699,8 @@ describe("daily job: payment reminders (FEAT-2026-034, AC13)", () => {
   it("one email with tasks and payments to each partner, once a day; a new date is reminded again", async () => {
     const w = await createWedding();
     const b = await addPartnerB(w);
-    const { today, now } = freshDay(REMINDER_DAYS);
+    // a Saturday: the run five days later is a Thursday, outside the digest (Mon-Wed)
+    const { today, now } = freshDay([6]);
     await addTask(w.weddingId, "Scegliere le fedi", today);
     const id = await addPayment(w, addDays(today, 3));
     const db = scopedDb([w.weddingId]);

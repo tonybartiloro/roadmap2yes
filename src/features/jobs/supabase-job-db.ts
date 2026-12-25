@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { readStoredTexts } from "@/features/email-texts/read";
+import { loadAutoDone } from "@/features/timeline/auto-done-read";
+import { autoDoneReason } from "@/domain/timeline";
 import { allPages, chunk } from "@/lib/supabase/all-pages";
 import type { ItemStatus, PaymentKind } from "@/domain/budget";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
@@ -230,12 +232,15 @@ async function loadWeddingData(
     eventRows,
     weddingRow,
     storedTexts,
+    autoDone,
   ] = await Promise.all([
     // Every list below is read page by page with a unique ORDER BY (`max_rows` truncates).
     allPages((from, to) =>
       client
         .from("tasks")
-        .select("id, title, due_date, status, assignee, reminders_enabled, deleted_at")
+        .select(
+          "id, title, due_date, status, assignee, reminders_enabled, deleted_at, template_key",
+        )
         .eq("wedding_id", weddingId)
         .is("deleted_at", null)
         .eq("status", "todo")
@@ -289,9 +294,18 @@ async function loadWeddingData(
     client.from("weddings").select("theme_id").eq("id", weddingId).maybeSingle(),
     // Saved texts: never throws, a failed read gives the defaults and is not a job error.
     readStoredTexts(client, weddingId, ["reminder", "digest"]),
+    // Tasks the app sees as done (FEAT-2026-036): on any error the email leaves as before. Only the code is logged.
+    loadAutoDone(client, weddingId).catch((error: { code?: string }): ReadonlySet<string> => {
+      console.error(`[daily-job] reading the tasks closed by the app failed: ${error.code}`);
+      return new Set();
+    }),
   ]);
 
-  const tasks = taskRows.map((t): PlanTask => ({
+  // as the pages: a key this version has no words for stays open
+  const open = taskRows.filter(
+    (t) => !(autoDone.has(t.id) && autoDoneReason(t.template_key) !== null),
+  );
+  const tasks = open.map((t): PlanTask => ({
     id: t.id,
     title: t.title,
     dueDate: t.due_date,

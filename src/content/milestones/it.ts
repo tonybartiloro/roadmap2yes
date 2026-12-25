@@ -11,7 +11,7 @@ export const MILESTONES: readonly Milestone[] = [
     version: 1,
     title: "Scegliere data e location",
     advice:
-      "Tutto il resto ruota attorno a questa scelta. Confronta le opzioni in Data e location e registra la decisione quando l'avete presa. Spunta questa tappa solo allora.",
+      "Tutto il resto ruota attorno a questa scelta. Confronta le opzioni in Data e location e registra la decisione quando l'avete presa. Quando le avete scelte tutte e due, la tappa si chiude da sola.",
     category: "location",
     offset: null,
     rites: ["civile", "religioso", "simbolico", "unknown"],

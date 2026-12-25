@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { BUREAUCRATIC_DISCLAIMER, getMilestone } from "@/content/milestones";
 import { CATEGORY_LABELS } from "@/content/milestones/categories";
 import type { MilestoneCategory } from "@/content/milestones/types";
+import { autoDoneReason } from "@/domain/timeline";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { cn } from "@/lib/utils";
 import { COPY, relativeDue } from "./copy";
@@ -90,8 +91,25 @@ export function TaskDetail({
     ? (CATEGORY_LABELS[task.category as MilestoneCategory] ?? task.category)
     : null;
 
+  const auto = task.autoDone ? autoDoneReason(task.templateKey) : null;
+
   return (
     <div className="flex flex-col gap-4">
+      {auto ? (
+        <>
+          <div className="bg-muted rounded-md p-3 text-base" data-testid="task-auto-done">
+            <p>Fatto: {auto.reason}.</p>
+            <p className="text-muted-foreground text-sm">{COPY.autoDoneHint}</p>
+          </div>
+          {/* null where the sheet already has that link further down: never twice */}
+          {auto.link ? (
+            <Button asChild variant="outline" className="self-start">
+              <Link href={auto.link.href}>{auto.link.label}</Link>
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+
       <dl className="flex flex-col gap-2 text-base">
         <Row label="Chi">{assigneeName(partners, task.assignee)}</Row>
         {categoryLabel ? <Row label="Categoria">{categoryLabel}</Row> : null}

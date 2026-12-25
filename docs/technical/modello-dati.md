@@ -709,6 +709,17 @@ I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payment
 | `too_many_suppliers` (`P0001`) | Già 100 fornitori vivi | `suppliers_guard`, `restore_supplier` |
 | `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
 
+## Compiti che si chiudono da soli (FEAT-2026-036)
+
+Migrazione `20261228100000_auto_done_tasks` (additiva, ADR-0018). L'app non scrive mai "fatto" su un compito: lo stato si calcola quando si legge.
+
+- `tasks.keep_open boolean not null default false`: la coppia ha riaperto il compito, che non si chiude più da solo. Lo scrive la stessa azione che riapre; "Annulla" subito dopo "Fatto" non lo scrive.
+- `private.tasks_reopened_before (task_id)`: i compiti riaperti a mano prima del rilascio, letti da `audit_log`. La riempie una volta `private.record_reopened_tasks()` durante la migrazione, solo con inserimenti: nessuna riga di `tasks` cambia.
+- `private.task_facts(p_wedding uuid) → setof text`: le chiavi dei compiti il cui fatto è vero. Nessun permesso di esecuzione.
+- `public.auto_done_tasks(p_wedding_id uuid default null) → setof uuid`: gli id dei compiti generati, aperti, non riaperti a mano, con il fatto vero. Con un utente vale il suo matrimonio, il parametro è ignorato e serve `tasks/read` (`42501`); senza utente (`service_role`, per il job) vale il parametro. Restituisce solo id: nessun nome, importo o data.
+- I lettori (`src/features/timeline/auto-done-read.ts`) trattano questi compiti come `done`. Se la funzione non esiste ancora, l'insieme è vuoto e l'app funziona come prima. Le frasi sono in `src/domain/timeline/auto-done.ts`: una chiave senza frase resta aperta.
+- **Aggiungere un compito**: una condizione in `task_facts`, una frase in `AUTO_DONE`, la riga nella Guida. Solo fatti certi: un compito chiuso troppo presto perde il suo promemoria.
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -789,3 +800,4 @@ Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `s
 | 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
 | 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |
+| 2026-12-25 | FEAT-2026-036 | Migrazione `20261228100000_auto_done_tasks`: `tasks.keep_open`, `private.tasks_reopened_before`, `private.task_facts`, `auto_done_tasks`; additiva; ADR-0018 |

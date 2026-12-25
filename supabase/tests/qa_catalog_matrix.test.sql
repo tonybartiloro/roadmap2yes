@@ -46,7 +46,7 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('task_suggestion_dismissals', 'wedding', '{}', '{kind,template_key,wedding_id}', '{}', false),
   ('tasks', 'wedding', '{}',
     '{assignee,category,due_date,notes,reminders_enabled,title,wedding_id}',
-    '{assignee,category,deleted_at,due_date,notes,reminders_enabled,status,title}', false),
+    '{assignee,category,deleted_at,due_date,keep_open,notes,reminders_enabled,status,title}', false),
   ('budget_versions', 'wedding', '{}', '{reason,total_cents,wedding_id}', '{}', false),
   ('budget_categories', 'wedding', '{}',
     '{assigned_cents,default_key,name,sort_order,wedding_id}',
@@ -159,6 +159,7 @@ insert into qa_functions (name, klass) values
   ('invite_email_claim', 'session'), ('invite_email_settle', 'session'), ('invite_email_usage', 'session'),  -- FEAT-2026-026 (T25)
   ('save_the_date_mark_sent', 'session'), ('save_the_date_unmark_sent', 'session'),  -- FEAT-2026-028
   ('save_supplier', 'session'), ('delete_supplier', 'session'), ('restore_supplier', 'session'),  -- FEAT-2026-034
+  ('auto_done_tasks', 'user'),  -- FEAT-2026-036: the couple's session and the secret key (daily job)
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

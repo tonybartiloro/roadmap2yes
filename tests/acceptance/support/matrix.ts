@@ -221,6 +221,7 @@ export const TABLES: Record<string, TableSpec> = {
       "category",
       "deleted_at",
       "due_date",
+      "keep_open",
       "notes",
       "reminders_enabled",
       "status",
@@ -384,7 +385,16 @@ export const TABLES: Record<string, TableSpec> = {
     key: "wedding_id",
     select: true,
     delete: false,
-    insert: ["amount_cents", "kind", "name", "notes", "promised", "promised_by", "url", "wedding_id"],
+    insert: [
+      "amount_cents",
+      "kind",
+      "name",
+      "notes",
+      "promised",
+      "promised_by",
+      "url",
+      "wedding_id",
+    ],
     update: [
       "amount_cents",
       "deleted_at",
@@ -674,6 +684,7 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   save_supplier: "user", // FEAT-2026-034: the couple's session only (SESSION_ONLY)
   delete_supplier: "user", // FEAT-2026-034: as above
   restore_supplier: "user", // FEAT-2026-034: as above
+  auto_done_tasks: "user", // FEAT-2026-036: the couple's session and the secret key (daily job)
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",

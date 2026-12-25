@@ -27,6 +27,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { allPages } from "@/lib/supabase/all-pages";
 import { classifyDbError } from "@/lib/supabase/errors";
 import { loadSupplierNames } from "@/features/suppliers/reads";
+import { loadAutoDone } from "@/features/timeline/auto-done-read";
 import { rowToTask } from "@/features/timeline/model";
 import {
   buildSteps,
@@ -347,8 +348,8 @@ async function stepsSection(
     return [];
   });
   // Every live task, page by page (the DB allows up to 2000 per wedding; `max_rows` is lower).
-  const tasks: HomeTask[] = (
-    await allPages((from, to) =>
+  const [rows, autoDone] = await Promise.all([
+    allPages((from, to) =>
       db
         .from("tasks")
         .select("*")
@@ -356,8 +357,12 @@ async function stepsSection(
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to),
-    )
-  ).map(rowToTask);
+    ),
+    loadAutoDone(db).catch((error: unknown) => {
+      throw new HomeLoadError("compiti chiusi", error);
+    }),
+  ]);
+  const tasks: HomeTask[] = rows.map((row) => rowToTask(row, autoDone));
   const payments: PendingPayment[] = upcomingPayments(budget, today).map((p) => ({
     id: p.paymentId,
     title: p.supplierName ?? p.itemDescription,
