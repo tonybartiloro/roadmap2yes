@@ -43,7 +43,9 @@ export default function AltroPage() {
         }
         help="/altro"
       />
-      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
+      {/* The DOM is the phone's order; where Guida is drawn under the groups, `reading-flow` makes the
+          keyboard follow the drawing in the browsers that have it (REV-41). */}
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:[reading-flow:grid-order]">
         <HubCards />
         <div className={`${CARD} lg:order-2 lg:col-span-2`}>
           <OptionRow

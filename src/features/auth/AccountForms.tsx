@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { answered, lostForm } from "@/features/invitations/answered";
+import { answered, lostForm, useReread } from "@/features/invitations/answered";
 import type { AccessCodeSubject } from "@/lib/access-code";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { changeCodeAction, changeEmailAction } from "./actions";
@@ -33,8 +33,9 @@ export function ChangeCodeForm({
   forced: boolean;
   subject: AccessCodeSubject;
 }) {
+  const reread = useReread();
   const [state, action] = useActionState(
-    answered(changeCodeAction, lostForm("la modifica del codice")),
+    answered(changeCodeAction, lostForm("la modifica del codice"), reread),
     IDLE,
   );
   const [current, setCurrent] = useState("");
@@ -84,8 +85,9 @@ export function ChangeCodeForm({
 }
 
 export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
+  const reread = useReread();
   const [state, action] = useActionState(
-    answered(changeEmailAction, lostForm("la modifica dell'email")),
+    answered(changeEmailAction, lostForm("la modifica dell'email"), reread),
     IDLE,
   );
   const [email, setEmail] = useState("");

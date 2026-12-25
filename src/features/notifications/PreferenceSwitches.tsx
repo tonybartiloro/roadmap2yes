@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { attempt, lostMessage } from "@/components/lost-write";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { OPTION_CARD } from "@/features/settings/card";
@@ -35,6 +36,16 @@ const ROWS: ReadonlyArray<{
 export function PreferenceSwitches({ initial }: { initial: Preferences }) {
   const [values, setValues] = useState<Preferences>(initial);
   const [pending, setPending] = useState<PreferenceKind | null>(null);
+  const router = useRouter();
+  // Fresh data wins (read again after a lost answer), but never over a write in progress.
+  const [seen, setSeen] = useState(initial);
+  if (
+    pending === null &&
+    (seen.reminders !== initial.reminders || seen.digest !== initial.digest)
+  ) {
+    setSeen(initial);
+    setValues(initial);
+  }
 
   async function change(kind: PreferenceKind, label: string, enabled: boolean) {
     const before = values[kind];
@@ -46,6 +57,7 @@ export function PreferenceSwitches({ initial }: { initial: Preferences }) {
     if (result === "lost") {
       revert();
       toast.error(lostMessage(`la scelta «${label}»`));
+      readAgain(() => router.refresh());
     } else if (!result.ok) {
       revert();
       toast.error(result.message, { description: label });

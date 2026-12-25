@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, type ComponentProps } from "react";
 import { Check, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import {
   AlertDialog,
@@ -28,7 +29,7 @@ import {
   revokeInviteAction,
   setTemporaryCodeAction,
 } from "./actions";
-import { answered, lostForm } from "./answered";
+import { answered, lostForm, useReread } from "./answered";
 import type { InviteFormState } from "./form-state";
 
 /**
@@ -44,6 +45,15 @@ function useClearOnSuccess(state: InviteFormState, clear: () => void) {
     setSeen(state);
     if (state.status === "success") clear();
   }
+}
+
+/** A lost answer: said in a toast as well, since reading the page again can take the form away. */
+function useLost(what: string): () => void {
+  const reread = useReread();
+  return () => {
+    toast.error(lostForm(what).message);
+    reread();
+  };
 }
 
 type TextFieldProps = {
@@ -142,8 +152,9 @@ type PartnerDefaults = { email: string; firstName: string; lastName: string; lab
 // -------------------------------------------------------------------------------- B with a code
 
 export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) {
+  const onLost = useLost("la creazione dell'accesso");
   const [state, action] = useActionState(
-    answered(createPartnerWithCodeAction, lostForm("la creazione dell'accesso")),
+    answered(createPartnerWithCodeAction, lostForm("la creazione dell'accesso"), onLost),
     IDLE,
   );
   const [email, setEmail] = useState(defaults.email);
@@ -214,8 +225,9 @@ export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) 
 // ------------------------------------------------------------------------------- B by email
 
 export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
+  const onLost = useLost("la creazione dell'invito");
   const [state, action] = useActionState(
-    answered(inviteByEmailAction, lostForm("la creazione dell'invito")),
+    answered(inviteByEmailAction, lostForm("la creazione dell'invito"), onLost),
     IDLE,
   );
   const [email, setEmail] = useState(defaults.email);
@@ -262,8 +274,9 @@ export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
 // ------------------------------------------------------------------------- pending invitation
 
 export function ResendForm({ invitationId }: { invitationId: string }) {
+  const onLost = useLost("la modifica all'invito");
   const [state, action] = useActionState(
-    answered(resendInviteAction, lostForm("la modifica all'invito")),
+    answered(resendInviteAction, lostForm("la modifica all'invito"), onLost),
     IDLE,
   );
   const link = linkOf(state);
@@ -285,8 +298,9 @@ export function RevokeForm({
   invitationId: string;
   partnerName: string;
 }) {
+  const onLost = useLost("la revoca dell'invito");
   const [state, action] = useActionState(
-    answered(revokeInviteAction, lostForm("la revoca dell'invito")),
+    answered(revokeInviteAction, lostForm("la revoca dell'invito"), onLost),
     IDLE,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -333,8 +347,9 @@ export function RevokeForm({
 }
 
 export function ChangePendingEmailForm({ currentEmail }: { currentEmail: string }) {
+  const onLost = useLost("la modifica dell'email del tuo partner");
   const [state, action] = useActionState(
-    answered(changePendingEmailAction, lostForm("la modifica dell'email del tuo partner")),
+    answered(changePendingEmailAction, lostForm("la modifica dell'email del tuo partner"), onLost),
     IDLE,
   );
   const [email, setEmail] = useState("");
@@ -373,8 +388,9 @@ export function TemporaryCodeForm({
   partnerName: string;
   subject: { email: string; firstName: string | null; lastName: string | null };
 }) {
+  const onLost = useLost("la modifica del codice temporaneo");
   const [state, action] = useActionState(
-    answered(setTemporaryCodeAction, lostForm("la modifica del codice temporaneo")),
+    answered(setTemporaryCodeAction, lostForm("la modifica del codice temporaneo"), onLost),
     IDLE,
   );
   const [code, setCode] = useState("");

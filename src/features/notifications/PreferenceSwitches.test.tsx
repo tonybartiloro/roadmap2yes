@@ -8,7 +8,9 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const mocks = vi.hoisted(() => ({
   setPreferenceAction: vi.fn(),
   error: vi.fn(),
+  refresh: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("./actions", () => ({ setPreferenceAction: mocks.setPreferenceAction }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error } }));
 
@@ -73,5 +75,21 @@ describe("PreferenceSwitches", () => {
     expect(
       screen.getByRole("switch", { name: "Riepilogo del lunedì" }).getAttribute("aria-checked"),
     ).toBe("true");
+  });
+
+  it("REV-43: after a lost answer it reads again and shows what was really saved", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    mocks.setPreferenceAction.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    const { rerender } = render(<PreferenceSwitches initial={{ reminders: true, digest: true }} />);
+    const digest = () => screen.getByRole("switch", { name: "Riepilogo del lunedì" });
+    await user.click(digest());
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.error).toHaveBeenCalledWith(
+      "Non so se la scelta «Riepilogo del lunedì» è stata salvata. Controlla.",
+    );
+    // the write had landed: the page read again says so
+    rerender(<PreferenceSwitches initial={{ reminders: true, digest: false }} />);
+    expect(digest().getAttribute("aria-checked")).toBe("false");
   });
 });

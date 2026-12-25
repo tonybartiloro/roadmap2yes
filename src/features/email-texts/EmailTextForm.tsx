@@ -99,7 +99,8 @@ export function EmailTextForm({
   const [forcing, setForcing] = useState(false);
   const [lostDraft, setLostDraft] = useState<Draft | null>(null);
   const [tab, setTab] = useState("text");
-  // From 1280 px the text and its preview are side by side (design §7): no tabs, both mounted.
+  // From 1280 px the text and its preview are side by side (design §7). The classes draw it, so the
+  // server's page already has the two columns; the query only says both are mounted and how named.
   const sideBySide = useMediaQuery("(min-width: 1280px)");
   /** What a column is when there are no tabs to name it. */
   const column = (label: string) =>
@@ -343,9 +344,9 @@ export function EmailTextForm({
       <Tabs
         value={tab}
         onValueChange={setTab}
-        className={sideBySide ? "grid grid-cols-2 items-start gap-6" : ""}
+        className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-6"
       >
-        <TabsList className={sideBySide ? "hidden" : "lg:w-fit lg:self-start"}>
+        <TabsList className="lg:w-fit lg:self-start xl:hidden">
           <TabsTrigger value="text">{FORM_COPY.tabText}</TabsTrigger>
           <TabsTrigger value="preview">{FORM_COPY.tabPreview}</TabsTrigger>
         </TabsList>

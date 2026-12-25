@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { InviteEvent } from "@/domain/invites";
+import { readAgain } from "@/components/lost-write";
 import type { Recipient } from "@/features/rsvp/view";
 import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { changedPart, seenMark, type ChangedPart } from "../email/seen";
@@ -33,7 +34,19 @@ import {
 import { EmailPreviewBox, TroubleText } from "./EmailPreviewBox";
 import { NameGroup, RunProgress, RunSummary, useEmailRun, type DoneJob } from "./EmailRunner";
 import type { RunOutcome, RunState } from "./email-run";
-import { DROPPED, EMAIL_OFF, EMAIL_UNKNOWN, laterText, limitText, openFirst, SEE_BLOCKED, SEE_FIRST, withoutThem, wordsChanged, type Trouble } from "./email-words";
+import {
+  DROPPED,
+  EMAIL_OFF,
+  EMAIL_UNKNOWN,
+  laterText,
+  limitText,
+  openFirst,
+  SEE_BLOCKED,
+  SEE_FIRST,
+  withoutThem,
+  wordsChanged,
+  type Trouble,
+} from "./email-words";
 import { hasLongNames } from "./send-invite";
 import { useEmailDraft, type EmailDraft } from "./use-email-draft";
 
@@ -44,9 +57,14 @@ type PageContext = Omit<EmailContext, "latest">;
 /** `before`: the links the page had when it asked. */
 type Board = EmailBoard & Readonly<{ readAt: Date; before: ReadonlySet<string> }>;
 
-async function readBoard(page: PageContext): Promise<{ ok: true; board: Board } | { ok: false; trouble: Trouble }> {
+async function readBoard(
+  page: PageContext,
+): Promise<{ ok: true; board: Board } | { ok: false; trouble: Trouble }> {
   const before = new Set(page.snapshot.links.map((l) => l.id));
-  const result = await emailBoardAction().catch(() => ({ ok: false as const, message: DROPPED.text }));
+  const result = await emailBoardAction().catch(() => ({
+    ok: false as const,
+    message: DROPPED.text,
+  }));
   return result.ok
     ? { ok: true, board: { ...result.data, readAt: new Date(), before } }
     : { ok: false, trouble: { text: result.message } };
@@ -77,18 +95,29 @@ const NOW: Partial<Record<OutReason, string>> = {
 function outcomeNow({ out, words }: EmailPlan, { key, recipient, event }: EmailJob): RunOutcome {
   const whole = `${recipient.kind}:${recipient.id}`;
   // the reasons about a whole invitation, or a whole card, have its key
-  const reason = [key, `${whole}:${event}`, whole].flatMap((k) => out.find((o) => o.key === k)?.reason ?? [])[0];
+  const reason = [key, `${whole}:${event}`, whole].flatMap(
+    (k) => out.find((o) => o.key === k)?.reason ?? [],
+  )[0];
   if (reason === "sent" || reason === "chat") return { kind: "already" };
   if (reason === "leaving" || reason === "uncertain") return { kind: reason };
   const missing = reason === "text" ? words[event] : null;
   if (missing) return { kind: "skipped", text: missing.text };
-  return { kind: "skipped", text: (reason && NOW[reason]) ?? "Nel frattempo sono cambiati l'indirizzo o il gruppo" };
+  return {
+    kind: "skipped",
+    text: (reason && NOW[reason]) ?? "Nel frattempo sono cambiati l'indirizzo o il gruppo",
+  };
 }
 
 /** What the couple has of an email: its place, why there is none, or the email. */
 type View = "waiting" | "blocked" | "wordless" | "ready";
 const viewOf = (draft: EmailDraft): View =>
-  draft.phase === "ready" ? "ready" : draft.phase === "blocked" ? (draft.wordless ? "wordless" : "blocked") : "waiting";
+  draft.phase === "ready"
+    ? "ready"
+    : draft.phase === "blocked"
+      ? draft.wordless
+        ? "wordless"
+        : "blocked"
+      : "waiting";
 
 /** One address: in or out, and its exact email on request. */
 function PersonRow({
@@ -125,7 +154,11 @@ function PersonRow({
   return (
     <li className="border-border flex min-w-0 flex-col gap-2 border-b py-2 last:border-b-0">
       <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 text-base">
-        <Checkbox checked={checked} disabled={locked} onCheckedChange={(next) => onChecked(next === true)} />
+        <Checkbox
+          checked={checked}
+          disabled={locked}
+          onCheckedChange={(next) => onChecked(next === true)}
+        />
         <span className="min-w-0 [overflow-wrap:anywhere]">
           {`${job.names}${job.event === "party" ? " (party)" : ""} · ${job.to}`}
           {job.why ? <span className="text-muted-foreground block text-sm">{job.why}</span> : null}
@@ -143,7 +176,9 @@ function PersonRow({
         {label}
       </Button>
       <div id={id} hidden={!open}>
-        {open ? <EmailPreviewBox draft={draft} names={job.names} to={job.to} onAgain={again} /> : null}
+        {open ? (
+          <EmailPreviewBox draft={draft} names={job.names} to={job.to} onAgain={again} />
+        ) : null}
       </div>
     </li>
   );
@@ -223,14 +258,18 @@ function People({
 
 /** Taken off by person and card, never by address: an address can change under the list (REV4-12). */
 const peopleOf = (job: EmailJob): string[] => job.ids.map((id) => `${job.event}:${id}`);
-const isOut = (job: EmailJob, removed: ReadonlySet<string>): boolean => peopleOf(job).some((id) => removed.has(id));
+const isOut = (job: EmailJob, removed: ReadonlySet<string>): boolean =>
+  peopleOf(job).some((id) => removed.has(id));
 
 type Marks = Readonly<Record<InviteEvent, string>>;
 type NewWords = NonNullable<RunState["newWords"]>;
 /** The words of the emails of each event, as marks to compare. */
 function marksOf({ texts, responsesUntil }: EmailBoard["facts"]): Marks {
   const mark = (event: InviteEvent) =>
-    seenMark({ subject: texts[event].subject.value, email: texts[event].email.value, responsesUntil }, null);
+    seenMark(
+      { subject: texts[event].subject.value, email: texts[event].email.value, responsesUntil },
+      null,
+    );
   return { wedding: mark("wedding"), party: mark("party") };
 }
 /** The first event of these jobs whose words are not the ones that were on screen. One at a time: each is shown. */
@@ -272,7 +311,13 @@ export type EmailAllDialogProps = {
  * "Manda a tutti" (design 3.4; AC13, AC15): who gets it and who does not, then one at a time, then what became of it.
  * "Riprendi" always starts from the ledger: after "Interrompi", after a reload, from the other partner's phone.
  */
-export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels, createRunner }: EmailAllDialogProps) {
+export function EmailAllDialog({
+  recipients,
+  context,
+  onOpenChange,
+  returnLabels,
+  createRunner,
+}: EmailAllDialogProps) {
   const router = useRouter();
   const returnFocus = useFocusReturn(true, returnLabels);
   const title = useRef<HTMLHeadingElement | null>(null);
@@ -280,7 +325,10 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
   const [board, setBoard] = useState<Board | null>(null);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const [also, setAlso] = useState<{ outdated: boolean; chat: boolean }>({ outdated: false, chat: false });
+  const [also, setAlso] = useState<{ outdated: boolean; chat: boolean }>({
+    outdated: false,
+    chat: false,
+  });
   const [listed, setListed] = useState(false);
   /** Undefined = nobody touched it: with new words the first email opens by itself. */
   const [preview, setPreview] = useState<string | null | undefined>(undefined);
@@ -314,36 +362,54 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
     };
   }, [turn]);
 
-  const plan = useMemo(() => (board ? planOf(recipients, context, board) : null), [board, recipients, context]);
+  const plan = useMemo(
+    () => (board ? planOf(recipients, context, board) : null),
+    [board, recipients, context],
+  );
   const phase = run === null ? "confirm" : run.phase;
   useEffect(() => {
     title.current?.focus();
   }, [phase]);
 
-  const offered = plan ? [...plan.jobs, ...(also.outdated ? plan.outdated : []), ...(also.chat ? plan.chat : [])] : [];
+  const offered = plan
+    ? [...plan.jobs, ...(also.outdated ? plan.outdated : []), ...(also.chat ? plan.chat : [])]
+    : [];
   const going = offered.filter((job) => !isOut(job, removed));
   const free = board ? Math.max(0, board.cap - board.used) : 0;
   const today = Math.min(going.length, free);
   const groups = new Set(going.map((j) => `${j.recipient.kind}:${j.recipient.id}`)).size;
   const longNames = [
     ...new Map(
-      going.filter((j) => hasLongNames(j.onCard)).map((j) => [`${j.recipient.kind}:${j.recipient.id}:${j.event}`, j]),
+      going
+        .filter((j) => hasLongNames(j.onCard))
+        .map((j) => [`${j.recipient.kind}:${j.recipient.id}:${j.event}`, j]),
     ),
   ];
-  const service = board?.service === "off" ? EMAIL_OFF : board?.service === "unknown" ? EMAIL_UNKNOWN : null;
+  const service =
+    board?.service === "off" ? EMAIL_OFF : board?.service === "unknown" ? EMAIL_UNKNOWN : null;
 
-  function launch(jobs: readonly EmailJob[], from: EmailBoard, all: readonly EmailJob[], settled: readonly DoneJob[]) {
+  function launch(
+    jobs: readonly EmailJob[],
+    from: EmailBoard,
+    all: readonly EmailJob[],
+    settled: readonly DoneJob[],
+  ) {
     setChosen(all);
     setBefore(settled);
     const { texts, responsesUntil } = from.facts;
     const seen = ({ event, to }: EmailJob) =>
-      seenMark({ subject: texts[event].subject.value, email: texts[event].email.value, responsesUntil }, to);
+      seenMark(
+        { subject: texts[event].subject.value, email: texts[event].email.value, responsesUntil },
+        to,
+      );
     setNews(null);
     setListed(false);
     setPreview(undefined);
     setWantsOut(false);
     start(jobs, from.latest, seen, (end) => {
-      router.refresh();
+      // the connection dropped: reading at once would lose the report of who got the email (REV-44)
+      if (end.trouble === DROPPED) readAgain(() => router.refresh());
+      else router.refresh();
       const { newWords } = end;
       if (!newWords) return;
       tellNews(newWords, false);
@@ -361,10 +427,17 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
     setListed(true);
     setPreview(undefined);
     setUnseen((old) => new Map(old).set(event, part));
-    setNews((old) => ({ event, trouble: wordsChanged(part, retry), retry, view: "waiting", turn: (old?.turn ?? 0) + 1 }));
+    setNews((old) => ({
+      event,
+      trouble: wordsChanged(part, retry),
+      retry,
+      view: "waiting",
+      turn: (old?.turn ?? 0) + 1,
+    }));
   }
   /** Only the event that is being shown: new words of the other one are still to be seen. */
-  const markShown = (event: InviteEvent, now: Marks) => setShown((old) => (old ? { ...old, [event]: now[event] } : old));
+  const markShown = (event: InviteEvent, now: Marks) =>
+    setShown((old) => (old ? { ...old, [event]: now[event] } : old));
 
   async function begin() {
     if (!board) return;
@@ -397,13 +470,17 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
     }
     const keys = new Set(wanted.map((j) => j.key));
     // changed before and never on screen; words that still lack a datum are left out by the plan
-    const owed = [...unseen].find(([event]) => !now.words[event] && wanted.some((j) => j.event === event));
+    const owed = [...unseen].find(
+      ([event]) => !now.words[event] && wanted.some((j) => j.event === event),
+    );
     if (owed) {
       setStarting(false);
       return tellNews({ event: owed[0], part: owed[1] }, retry);
     }
     const settled = done.filter((d) => !keys.has(d.job.key));
-    const linked = await withLinks([...now.jobs, ...now.outdated, ...now.chat].filter((j) => keys.has(j.key)));
+    const linked = await withLinks(
+      [...now.jobs, ...now.outdated, ...now.chat].filter((j) => keys.has(j.key)),
+    );
     setStarting(false);
     if (!linked.ok) return setTrouble(linked.trouble);
     const still = new Set(linked.jobs.map((j) => j.key));
@@ -433,7 +510,10 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
   const next = still.filter(ticked);
   const pending = news !== null && (news.view === "waiting" || news.view === "blocked");
   const toSee = pending && next.some((job) => job.event === news.event);
-  const opened = news && (still.find((j) => j.event === news.event && ticked(j)) ?? still.find((j) => j.event === news.event));
+  const opened =
+    news &&
+    (still.find((j) => j.event === news.event && ticked(j)) ??
+      still.find((j) => j.event === news.event));
   const previewed = preview === undefined ? (opened?.key ?? null) : preview;
   const coming = listed && still.some((j) => j.key === previewed && j.event === news?.event);
   const said = news?.trouble ?? run?.trouble ?? null;
@@ -477,7 +557,11 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
                   "Ho finito."
                 )
               ) : !board ? (
-                trouble ? "Non so ancora a chi mandarle." : "Guardo che cosa è già partito…"
+                trouble ? (
+                  "Non so ancora a chi mandarle."
+                ) : (
+                  "Guardo che cosa è già partito…"
+                )
               ) : going.length === 0 ? (
                 "Adesso non c'è nessuno a cui mandare l'invito per email."
               ) : (
@@ -495,7 +579,13 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
         </AlertDialogHeader>
 
         {phase === "running" && run ? (
-          <RunProgress state={run} before={before.length} total={chosen.length} wantsOut={wantsOut} onStop={stop} />
+          <RunProgress
+            state={run}
+            before={before.length}
+            total={chosen.length}
+            wantsOut={wantsOut}
+            onStop={stop}
+          />
         ) : null}
 
         {phase === "ended" && run ? (
@@ -509,27 +599,40 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
                 open={listed}
                 onOpen={setListed}
                 labels={
-                  retry ? ["Vedi chi non è partito", "Nascondi chi non è partito"] : ["Vedi chi manca", "Nascondi chi manca"]
+                  retry
+                    ? ["Vedi chi non è partito", "Nascondi chi non è partito"]
+                    : ["Vedi chi manca", "Nascondi chi manca"]
                 }
                 removed={removed}
                 onRemoved={setRemoved}
                 preview={previewed}
                 onPreview={setPreview}
                 onView={(event, view) => {
-                  if (view === "ready") setUnseen((old) => new Map([...old].filter(([other]) => other !== event)));
-                  setNews((now) => (now && now.event === event ? { ...now, view: nextView(now.view, view) } : now));
+                  if (view === "ready")
+                    setUnseen((old) => new Map([...old].filter(([other]) => other !== event)));
+                  setNews((now) =>
+                    now && now.event === event ? { ...now, view: nextView(now.view, view) } : now,
+                  );
                 }}
                 createRunner={createRunner}
               />
             )}
             {toSee && !starting ? (
               <p className="text-base">
-                {!coming ? openFirst(opened?.names ?? "") : news.view === "blocked" ? SEE_BLOCKED : SEE_FIRST}
+                {!coming
+                  ? openFirst(opened?.names ?? "")
+                  : news.view === "blocked"
+                    ? SEE_BLOCKED
+                    : SEE_FIRST}
               </p>
             ) : null}
             {news?.view === "wordless" && !starting && next.some((j) => j.event === news.event) ? (
               <p className="text-base">
-                {withoutThem(news.event, next.some((j) => j.event !== news.event), retry)}
+                {withoutThem(
+                  news.event,
+                  next.some((j) => j.event !== news.event),
+                  retry,
+                )}
               </p>
             ) : null}
           </>
@@ -538,9 +641,7 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
         {phase === "confirm" && plan && board ? (
           <>
             {service ? <TroubleText role="note" trouble={service} /> : null}
-            {plan.expired ? (
-              <TroubleText role="note" trouble={EXPIRED} />
-            ) : null}
+            {plan.expired ? <TroubleText role="note" trouble={EXPIRED} /> : null}
             {plan.troubles.map((words) => (
               <TroubleText key={words.text} role="note" trouble={words} />
             ))}
@@ -549,18 +650,28 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
                 role="note"
                 trouble={{
                   text: board.resumeAt
-                    ? limitText({ ...board, resumeAt: board.resumeAt, left: going.length, now: board.readAt })
+                    ? limitText({
+                        ...board,
+                        resumeAt: board.resumeAt,
+                        left: going.length,
+                        now: board.readAt,
+                      })
                     : "Per oggi il limite è raggiunto.",
                 }}
               />
             ) : null}
             {(["outdated", "chat"] as const).map((kind) =>
               plan[kind].length > 0 ? (
-                <label key={kind} className="flex min-h-11 cursor-pointer items-center gap-3 text-base">
+                <label
+                  key={kind}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 text-base"
+                >
                   <Checkbox
                     checked={also[kind]}
                     disabled={locked}
-                    onCheckedChange={(next) => setAlso((now) => ({ ...now, [kind]: next === true }))}
+                    onCheckedChange={(next) =>
+                      setAlso((now) => ({ ...now, [kind]: next === true }))
+                    }
                   />
                   <span className="min-w-0">
                     {kind === "outdated"
@@ -583,7 +694,11 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
               createRunner={createRunner}
             />
             <Excluded
-              out={plan.out.filter((o) => !(o.reason === "outdated" && also.outdated) && !(o.reason === "chat" && also.chat))}
+              out={plan.out.filter(
+                (o) =>
+                  !(o.reason === "outdated" && also.outdated) &&
+                  !(o.reason === "chat" && also.chat),
+              )}
             />
             {longNames.length > 0 ? (
               <NameGroup
@@ -595,9 +710,13 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
               />
             ) : null}
             {context.data.place === null && going.length > 0 ? (
-              <p className="text-base">Il luogo non è ancora scelto: l&apos;invito dirà Luogo da confermare.</p>
+              <p className="text-base">
+                Il luogo non è ancora scelto: l&apos;invito dirà Luogo da confermare.
+              </p>
             ) : null}
-            {neverEmailed(board.latest) && going.length > 0 ? <p className="text-base">{TRIAL}</p> : null}
+            {neverEmailed(board.latest) && going.length > 0 ? (
+              <p className="text-base">{TRIAL}</p>
+            ) : null}
           </>
         ) : null}
 
@@ -605,7 +724,13 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
 
         {phase === "running" ? null : (
           <AlertDialogFooter className="flex-wrap">
-            <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={locked}
+              onClick={() => onOpenChange(false)}
+            >
               {phase === "confirm" && going.length > 0 ? "Non ora" : "Chiudi"}
             </Button>
             {phase === "confirm" && (board ? board.service === "unknown" : trouble) ? (
@@ -622,8 +747,17 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
               </Button>
             ) : null}
             {phase === "confirm" && going.length > 0 && free > 0 && !service ? (
-              <Button type="button" className="min-h-11" disabled={locked} onClick={() => void begin()}>
-                {starting ? "Un attimo…" : going.length === 1 ? "Manda 1 email" : `Manda ${going.length} email`}
+              <Button
+                type="button"
+                className="min-h-11"
+                disabled={locked}
+                onClick={() => void begin()}
+              >
+                {starting
+                  ? "Un attimo…"
+                  : going.length === 1
+                    ? "Manda 1 email"
+                    : `Manda ${going.length} email`}
               </Button>
             ) : null}
             {phase === "ended" && still.length > 0 && (next.length > 0 || !retry || news) ? (
@@ -649,7 +783,16 @@ export function EmailAllDialog({ recipients, context, onOpenChange, returnLabels
 }
 
 /** "Chi resta fuori", by reason, with the number and the names (AC13). */
-function Excluded({ out }: { out: readonly { reason: (typeof OUT_REASONS)[number]; key: string; names: string; to: string | null }[] }) {
+function Excluded({
+  out,
+}: {
+  out: readonly {
+    reason: (typeof OUT_REASONS)[number];
+    key: string;
+    names: string;
+    to: string | null;
+  }[];
+}) {
   const id = useId();
   if (out.length === 0) return null;
   return (
@@ -663,7 +806,10 @@ function Excluded({ out }: { out: readonly { reason: (typeof OUT_REASONS)[number
           <NameGroup
             key={reason}
             label={OUT_LABEL[reason]}
-            entries={list.map((o) => ({ key: `${reason}:${o.key}`, text: o.to ? `${o.names} · ${o.to}` : o.names }))}
+            entries={list.map((o) => ({
+              key: `${reason}:${o.key}`,
+              text: o.to ? `${o.names} · ${o.to}` : o.names,
+            }))}
           />
         ) : null;
       })}

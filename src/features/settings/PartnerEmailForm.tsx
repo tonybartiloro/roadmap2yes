@@ -5,7 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { FormFeedback, SubmitButton, fieldError } from "@/features/auth/form-parts";
 import { IDLE } from "@/features/auth/form-state";
 import { changePendingEmailAction } from "@/features/invitations/actions";
-import { answered, lostForm } from "@/features/invitations/answered";
+import { answered, lostForm, useReread } from "@/features/invitations/answered";
 import type { InviteFormState } from "@/features/invitations/form-state";
 import { LinkBox } from "@/features/invitations/InviteForms";
 import { TextField } from "@/features/onboarding/PersonForm";
@@ -21,8 +21,9 @@ function linkOf(state: InviteFormState): string | null {
  */
 export function PartnerEmailForm({ currentEmail }: { currentEmail: string }) {
   const router = useRouter();
+  const reread = useReread();
   const [state, action] = useActionState(
-    answered(changePendingEmailAction, lostForm("la modifica dell'email del tuo partner")),
+    answered(changePendingEmailAction, lostForm("la modifica dell'email del tuo partner"), reread),
     IDLE,
   );
   const [email, setEmail] = useState("");

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { OPTION_CARD } from "@/features/settings/card";
 import { serviceAction } from "./actions";
-import { answered } from "@/features/invitations/answered";
+import { answered, useReread } from "@/features/invitations/answered";
 import { lostMessage } from "@/components/lost-write";
 import { COPY, SERVICE_LABEL, runningFrom } from "./copy";
 import { ConflictNotice } from "./ServiceDialogs";
@@ -59,12 +59,17 @@ function statusText(snapshot: AppSnapshot): string {
 
 function AppView({ snapshot }: { snapshot: AppSnapshot }) {
   const router = useRouter();
+  const reread = useReread();
   const [state, dispatch, pending] = useActionState(
-    answered(serviceAction, {
-      status: "error",
-      kind: "other",
-      message: lostMessage("la modifica al servizio email"),
-    }),
+    answered(
+      serviceAction,
+      {
+        status: "error",
+        kind: "other",
+        message: lostMessage("la modifica al servizio email"),
+      },
+      reread,
+    ),
     IDLE,
   );
   const [selected, setSelected] = useState<ServiceName>(snapshot.active ?? "gmail");

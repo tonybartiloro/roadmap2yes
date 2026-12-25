@@ -18,12 +18,22 @@ import { COPY, countWords, EVENT_NAME } from "./copy";
 import type { SaveTheDateSend } from "./use-save-the-date";
 
 /** "A chi mandarlo" (AC7): names and groups of the people a version is for. A list only. */
-export function Audience({ event, people }: { event: InviteEvent; people: readonly SaveTheDatePerson[] }) {
+export function Audience({
+  event,
+  people,
+}: {
+  event: InviteEvent;
+  people: readonly SaveTheDatePerson[];
+}) {
   const [open, setOpen] = useState(false);
   const panel = useId();
   const heading = useId();
   return (
-    <section aria-labelledby={heading} className="flex min-w-0 flex-col gap-2" data-testid="std-audience">
+    <section
+      aria-labelledby={heading}
+      className="flex min-w-0 flex-col gap-2"
+      data-testid="std-audience"
+    >
       <h3 id={heading} className="text-base font-medium">
         A chi mandarlo
       </h3>
@@ -44,7 +54,9 @@ export function Audience({ event, people }: { event: InviteEvent; people: readon
             {people.map((person) => (
               <li key={person.id} className="min-w-0 text-base break-words">
                 {person.name}
-                {person.group ? <span className="text-muted-foreground">{` · ${person.group}`}</span> : null}
+                {person.group ? (
+                  <span className="text-muted-foreground">{` · ${person.group}`}</span>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -100,11 +112,17 @@ export function SentList({
   }
 
   return (
-    <section aria-labelledby={heading} className="flex min-w-0 flex-col gap-2" data-testid="std-sent">
+    <section
+      aria-labelledby={heading}
+      className="flex min-w-0 flex-col gap-2"
+      data-testid="std-sent"
+    >
       <h3 id={heading} ref={title} tabIndex={-1} className="text-base font-medium outline-none">
         Save the date mandati
       </h3>
-      {groups.length === 0 ? <p className="text-muted-foreground text-base">Ancora nessuno.</p> : null}
+      {groups.length === 0 ? (
+        <p className="text-muted-foreground text-base">Ancora nessuno.</p>
+      ) : null}
       <ul className="flex flex-col gap-2">
         {groups.map((group) => {
           const { card } = group;
@@ -115,7 +133,11 @@ export function SentList({
           const key = sameCardKey(card);
           const open = shown === key;
           return (
-            <li key={key} className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-lg p-3" data-testid="std-sent-row">
+            <li
+              key={key}
+              className="bg-card shadow-card dark:border-border flex min-w-0 flex-col gap-2 rounded-lg p-3 dark:border"
+              data-testid="std-sent-row"
+            >
               <p className="text-base break-words">
                 <span className="font-medium">{EVENT_NAME[card.event]}</span>
                 {` · ${when}${sender ? ` · da ${sender}` : ""}`}

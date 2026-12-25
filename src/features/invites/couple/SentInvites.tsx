@@ -50,7 +50,8 @@ const whenText = (sentAt: string): string =>
 const namesOf = (copy: SentInvite): string =>
   joinNames(sentNames(copy.email ? copy.people.filter((p) => p.part === copy.event) : copy.people));
 /** Where an email went; empty when who had that address was deleted for good. */
-const addressOf = (copy: SentInvite): string => copy.people.find((p) => p.address !== null)?.address ?? "";
+const addressOf = (copy: SentInvite): string =>
+  copy.people.find((p) => p.address !== null)?.address ?? "";
 
 const channelText = (copy: SentInvite): string =>
   copy.email ? `Email${addressOf(copy) ? ` a ${addressOf(copy)}` : ""}` : "Chat";
@@ -168,7 +169,8 @@ export function SentInvites({
     const wanted = focusRow.current;
     if (!wanted || chosen || !list.current) return;
     const rows = [...list.current.querySelectorAll<HTMLElement>("button")];
-    const row = "id" in wanted ? rows.find((r) => r.dataset.sentId === wanted.id) : rows[wanted.index];
+    const row =
+      "id" in wanted ? rows.find((r) => r.dataset.sentId === wanted.id) : rows[wanted.index];
     if (!row) return;
     focusRow.current = null;
     row.focus();
@@ -188,7 +190,11 @@ export function SentInvites({
   ) : (
     <>
       {busy && !page ? (
-        <div role="status" aria-label={COPY.loading} className="bg-muted h-11 animate-pulse rounded-md" />
+        <div
+          role="status"
+          aria-label={COPY.loading}
+          className="bg-muted h-11 animate-pulse rounded-md"
+        />
       ) : null}
       {page && items.length === 0 && !error ? (
         <p className="text-base">
@@ -196,7 +202,10 @@ export function SentInvites({
         </p>
       ) : null}
       {items.length > 0 ? (
-        <ul ref={list} className="bg-card shadow-card divide-border flex flex-col divide-y overflow-hidden rounded-lg">
+        <ul
+          ref={list}
+          className="bg-card shadow-card divide-border dark:border-border flex flex-col divide-y overflow-hidden rounded-lg dark:border"
+        >
           {items.map((copy) => (
             <li key={copy.id}>
               <button
@@ -207,7 +216,9 @@ export function SentInvites({
               >
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   {`${whenText(copy.sentAt)} · ${channelText(copy)} · per ${namesOf(copy)} · da ${senders[copy.sentBy] ?? COPY.someone}`}
-                  {emailNote(copy) ? <span className="block font-medium">{emailNote(copy)}</span> : null}
+                  {emailNote(copy) ? (
+                    <span className="block font-medium">{emailNote(copy)}</span>
+                  ) : null}
                 </span>
                 <ChevronRight aria-hidden className="size-4 shrink-0" />
               </button>
@@ -249,7 +260,10 @@ export function SentInvites({
     );
   }
   return (
-    <div className="border-border flex min-w-0 flex-col gap-3 border-t pt-2" data-testid="sent-invites">
+    <div
+      className="border-border flex min-w-0 flex-col gap-3 border-t pt-2"
+      data-testid="sent-invites"
+    >
       <h3 className="text-base font-medium">
         <button
           type="button"
@@ -277,7 +291,15 @@ export function SentInvites({
 }
 
 /** "Com'era": the banner, the invitation with the data of then, its text. Read only, and without the link (BR12). */
-function AsItWas({ copy, still: startsStill, onBack }: { copy: SentInvite; still: boolean; onBack: () => void }) {
+function AsItWas({
+  copy,
+  still: startsStill,
+  onBack,
+}: {
+  copy: SentInvite;
+  still: boolean;
+  onBack: () => void;
+}) {
   const title = useRef<HTMLHeadingElement | null>(null);
   const content = useMemo(() => sentContent(copy), [copy]);
   const message = useMemo(() => sentMessage(copy), [copy]);
@@ -295,9 +317,7 @@ function AsItWas({ copy, still: startsStill, onBack }: { copy: SentInvite; still
       <h3 ref={title} tabIndex={-1} className="text-base font-semibold outline-none">
         Com&apos;era
       </h3>
-      <p className="bg-muted rounded-md p-3 text-base">
-        {bannerText(copy, linkOnly)}
-      </p>
+      <p className="bg-muted rounded-md p-3 text-base">{bannerText(copy, linkOnly)}</p>
       {copy.email ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base [&>dd]:min-w-0 [&>dd]:[overflow-wrap:anywhere] [&>dt]:font-medium">
           <dt>A</dt>
@@ -320,7 +340,9 @@ function AsItWas({ copy, still: startsStill, onBack }: { copy: SentInvite; still
       {linkOnly ? null : (
         <div className="flex flex-col gap-1">
           <h3 className="text-base font-medium">{copy.email ? "Testo dell'email" : "Messaggio"}</h3>
-          <p className="text-base whitespace-pre-line [overflow-wrap:anywhere]">{message ?? TEXT_REMOVED}</p>
+          <p className="text-base [overflow-wrap:anywhere] whitespace-pre-line">
+            {message ?? TEXT_REMOVED}
+          </p>
         </div>
       )}
     </div>
