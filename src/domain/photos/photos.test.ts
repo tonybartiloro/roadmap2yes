@@ -121,6 +121,11 @@ describe("the type, from the bytes (BR13)", () => {
       mime: "video/quicktime",
     });
     expect(guessType("a.svg", "image/svg+xml")).toBeNull();
+    // only what the content check accepts, under the other names phones use
+    expect(guessType("a.webm", "video/webm")).toBeNull();
+    expect(guessType("a.ico", "image/x-icon")).toBeNull();
+    expect(guessType("a.m4v", "video/x-m4v")).toEqual({ kind: "video", mime: "video/mp4" });
+    expect(guessType("a.jpg", "image/pjpeg")).toEqual({ kind: "photo", mime: "image/jpeg" });
     expect(guessType("a.jpg", "text/html")).toBeNull();
     expect(guessType("documento", "")).toBeNull();
   });

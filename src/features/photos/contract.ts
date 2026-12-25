@@ -65,6 +65,8 @@ export type PhotoPage = {
   maxGuestBytes: number;
   /** The lower of the guest's and the total allowance. */
   spaceLeft: number;
+  /** The collection is full (the couple's total): nothing to ask the guest to delete. */
+  full: boolean;
   /** Null until this phone gave a name. */
   me: Me | null;
 };

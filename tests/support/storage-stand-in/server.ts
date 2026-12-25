@@ -220,6 +220,13 @@ export async function startStandIn(options: { port?: number } = {}) {
       return reply(302, undefined, { location: back.toString() });
     }
 
+    if (r.host === "oauth2.googleapis.com" && path === "/revoke") {
+      // What was given out stops working, as after a real revocation.
+      if (await stop("drive.revoke")) return;
+      accessTokens.clear();
+      return reply(200);
+    }
+
     if (r.host === "oauth2.googleapis.com") {
       const tokenError = (reason: string) => JSON.stringify({ error: reason });
       if (await stop("drive.token", tokenError)) return;

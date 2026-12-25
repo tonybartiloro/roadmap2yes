@@ -92,6 +92,8 @@ export type RawPage = {
   maxVideoBytes: number;
   maxGuestBytes: number;
   spaceLeft: number;
+  /** The couple's total is used up. */
+  full: boolean;
   me: {
     name: string;
     blocked: boolean;
@@ -136,6 +138,7 @@ function pickPage(data: Obj): RawPage | null {
     maxVideoBytes: num(data["max_video_bytes"]),
     maxGuestBytes: num(data["max_guest_bytes"]),
     spaceLeft: num(data["space_left"]),
+    full: data["full"] === true,
     me: isObj(me)
       ? {
           name: str(me["name"]),
@@ -170,6 +173,61 @@ export async function photoPage(
   } catch {
     return { state: "retry" };
   }
+}
+
+// ------------------------------------------------------------------------------------------ how often, how much
+
+/** One call of a phone and an IP. `false` = too many; `null` = no answer. */
+export async function photoHit(input: {
+  op: "start" | "next" | "finish" | "cancel";
+  device: string | null;
+  ipKey: string | null;
+  now: Date;
+}): Promise<boolean | null> {
+  const data = await run(
+    createAdminClient().rpc("photo_hit", {
+      p_op: input.op,
+      p_device_hash: nullable(input.device),
+      p_ip_key: nullable(input.ipKey),
+      p_now: input.now.toISOString(),
+    }),
+  );
+  return typeof data === "boolean" ? data : null;
+}
+
+/** A service that did not answer a phone: whether to mark it, and whether this file moves on. null = no answer. */
+export async function photoServiceTrouble(
+  input: Own & { gone: boolean },
+): Promise<{ mark: boolean; move: boolean } | null> {
+  const data = await runObj(
+    createAdminClient().rpc("photo_service_trouble", {
+      p_id: input.id,
+      p_device_hash: input.device,
+      p_gone: input.gone,
+      p_now: input.now.toISOString(),
+    }),
+  );
+  return data ? { mark: data["mark"] === true, move: data["move"] === true } : null;
+}
+
+export type GuestTake = "ok" | "file" | "phone" | "budget" | "gone";
+
+/** Bytes a guest makes us carry, counted before they move. `null` = no answer: nothing is sent. */
+export async function photoGuestTake(
+  id: string,
+  what: "relay" | "s" | "m" | "view",
+  bytes: number,
+  now: Date,
+): Promise<GuestTake | null> {
+  const data = await run(
+    createAdminClient().rpc("photo_guest_take", {
+      p_id: id,
+      p_what: what,
+      p_bytes: bytes,
+      p_now: now.toISOString(),
+    }),
+  );
+  return typeof data === "string" ? (data as GuestTake) : null;
 }
 
 // ------------------------------------------------------------------------------------------ uploads
@@ -248,6 +306,8 @@ export function pickServiceRef(raw: unknown): ServiceRef | null {
 export type UploadRead = {
   state: "uploading" | "ready" | "hidden" | "reported" | "deleting";
   blocked: boolean;
+  /** The QR or trial it was started with still works. */
+  linked: boolean;
   service: ServiceRef;
   ref: string | null;
   uploadRef: string | null;
@@ -274,6 +334,7 @@ export async function photoUploadRead(input: Own): Promise<UploadRead | false | 
   return {
     state: str(data["state"]) as UploadRead["state"],
     blocked: data["blocked"] === true,
+    linked: data["linked"] === true,
     service,
     ref: strOrNull(upload["ref"]),
     uploadRef: strOrNull(upload["upload_ref"]),
@@ -284,13 +345,14 @@ export async function photoUploadRead(input: Own): Promise<UploadRead | false | 
   };
 }
 
-export function photoUploadSeen(input: Own & { relay: boolean }) {
+export function photoUploadSeen(input: Own & { relay: boolean; received?: boolean }) {
   return runObj(
     createAdminClient().rpc("photo_upload_seen", {
       p_id: input.id,
       p_device_hash: input.device,
       p_relay: input.relay,
       p_now: input.now.toISOString(),
+      p_received: input.received ?? false,
     }),
   );
 }
@@ -472,6 +534,7 @@ export async function photoSweep(input: { limit: number; now: Date; weddingId?: 
   trash: TrashObject[];
   services: ServiceRef[];
   left: number;
+  trashLeft: number;
 } | null> {
   const data = await runObj(
     createAdminClient().rpc("photo_sweep", {
@@ -488,6 +551,7 @@ export async function photoSweep(input: { limit: number; now: Date; weddingId?: 
     trash: list(data["trash"], pickTrash),
     services: list(data["services"], pickServiceRef),
     left: num(data["left"]),
+    trashLeft: num(data["trash_left"]),
   };
 }
 

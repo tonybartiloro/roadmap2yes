@@ -66,6 +66,13 @@ const SERVICE_FAILED: ReadonlySet<StorageWord> = new Set([
  * True when the service as a whole cannot take files now (the upload moves to the next one). False for what
  * may pass by retrying, or concerns only this file.
  */
+/** The service did not answer, or what we made in it (folder, bucket) is not there any more. */
+export function unanswered(error: unknown): boolean {
+  if (!(error instanceof StorageError)) return false;
+  if (error.word === "RETE" || error.word === "TEMPO" || error.word === "NON-TROVATO") return true;
+  return !error.word && (error.status ?? 0) >= 500;
+}
+
 export function serviceFailed(error: unknown): boolean {
   if (!(error instanceof StorageError)) return false;
   return error.word ? SERVICE_FAILED.has(error.word) : error.status === 401 || error.status === 403;

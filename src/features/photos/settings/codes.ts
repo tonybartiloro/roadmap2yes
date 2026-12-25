@@ -25,7 +25,8 @@ export function codeStep(code: string): number | null {
 
 export type Explanation = { what: string; todo: string };
 
-const SCREENSHOT = "Se si ripete, fate uno screenshot di questo riquadro: il codice dice che cosa non va.";
+const SCREENSHOT =
+  "Se si ripete, fate uno screenshot di questo riquadro: il codice dice che cosa non va.";
 
 export function explain(code: string): Explanation {
   const kind: CheckKind = code.startsWith("B") ? "b2" : "drive";
@@ -70,6 +71,11 @@ export function explain(code: string): Explanation {
         todo: drive
           ? "Rifate il collegamento accettando il permesso su Google Drive. Se l’account è di lavoro o di scuola, usate un account personale."
           : "Controllate di aver incollato la chiave principale (Master Application Key), non una chiave normale, e che l’account non abbia avvisi in attesa.",
+      };
+    case "ALTRO-ACCOUNT":
+      return {
+        what: `Questo non è lo stesso account di prima: nel ${name} di prima ci sono dei file, che sparirebbero dall’app.`,
+        todo: "Rifate il collegamento con l’account di prima. Per cambiare davvero, premete prima “Scollega” nella pagina delle impostazioni.",
       };
     case "PIENO":
       return {

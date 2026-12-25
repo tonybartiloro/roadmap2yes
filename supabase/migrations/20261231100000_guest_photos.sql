@@ -1,5 +1,5 @@
 -- FEAT-2026-035 / T1 - Guest photos and videos: tables, shared rules and the couple's RPCs (plan "Data", ADR-0017).
--- ADDITIVE ONLY: seven new tables, private helpers and new functions. No existing table, row, function or grant is
+-- ADDITIVE ONLY: eight new tables, private helpers and new functions. No existing table, row, function or grant is
 -- touched. The server's RPCs are in 20261231200000_guest_photos_public.sql.
 --
 -- Rules (read before touching):
@@ -92,6 +92,7 @@ create table public.photo_uploaders (
   blocked_at timestamptz,
   ip_key bytea check (octet_length(ip_key) = 32),  -- emptied after a day
   created_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),  -- last name given or file started
   unique (id, wedding_id),
   unique (wedding_id, device_hash, trial),
   foreign key (guest_id, wedding_id) references public.guests (id, wedding_id) on delete set null (guest_id),
@@ -131,6 +132,13 @@ create table public.photos (
   height integer check (height between 1 and 100000),
   duration_ms integer check (duration_ms between 0 and 86400000),
   codec text check (char_length(codec) <= 80 and codec ~ '^[A-Za-z0-9 .,_-]*$'),
+  -- limits (FEAT-2026-035 security round), never read by the browser
+  received_at timestamptz,  -- first bytes of the file we know the phone really sent
+  address_id uuid,  -- the QR or trial the upload was last started with
+  ip_key bytea check (octet_length(ip_key) = 32),  -- emptied after a day
+  s_tries smallint not null default 0,
+  m_tries smallint not null default 0,
+  relay_bytes bigint not null default 0,
   created_at timestamptz not null default now(),
   foreign key (uploader_id, wedding_id) references public.photo_uploaders (id, wedding_id),
   foreign key (service_id, wedding_id) references public.photo_services (id, wedding_id)
@@ -163,6 +171,8 @@ create table private.photo_trash (
   ref text not null,
   version text,
   upload_ref text,
+  bytes bigint not null default 0,  -- it takes room until it is really removed
+  finished_at timestamptz,
   at timestamptz not null default now(),
   tried_at timestamptz
 );
@@ -170,9 +180,18 @@ create table private.photo_trash (
 -- Our own count of the bytes that pass through our functions (plan P3). One installation: not per wedding.
 create table private.photo_traffic (
   day date not null,
-  purpose text not null check (purpose in ('relay', 'preview', 'original', 'watch')),
+  purpose text not null check (purpose in ('relay', 'guest', 'preview', 'original', 'watch')),
   bytes bigint not null check (bytes >= 0),
   primary key (day, purpose)
+);
+
+-- Counters of the public page, per phone or per IP (digests): calls in 10-minute slots, bytes in hour slots.
+create table private.photo_hits (
+  key bytea not null check (octet_length(key) = 32),
+  what text not null,
+  slot timestamptz not null,
+  n bigint not null,
+  primary key (key, what, slot)
 );
 
 -- ---------------------------------------------------------------------------------------------
@@ -226,6 +245,7 @@ alter table public.photos enable row level security;
 alter table public.photo_events enable row level security;
 alter table private.photo_trash enable row level security;
 alter table private.photo_traffic enable row level security;
+alter table private.photo_hits enable row level security;
 
 create policy photo_settings_select on public.photo_settings for select to authenticated
   using (public.has_permission(wedding_id, 'guests', 'read'));
@@ -240,7 +260,7 @@ create policy photo_events_select on public.photo_events for select to authentic
 
 revoke all on public.photo_settings, public.photo_services, public.photo_uploaders, public.photos, public.photo_events
   from public, anon, authenticated, service_role;
-revoke all on private.photo_trash, private.photo_traffic from public, anon, authenticated, service_role;
+revoke all on private.photo_trash, private.photo_traffic, private.photo_hits from public, anon, authenticated, service_role;
 revoke all on sequence public.photos_seq_seq, public.photo_events_id_seq, private.photo_trash_id_seq
   from public, anon, authenticated, service_role;
 
@@ -283,6 +303,7 @@ as $$
 $$;
 
 -- The budgets in 30 rolling days (P3): the relay 5 GB, everything our functions send 8 GB, videos watched 60 GB.
+-- What guests cause (relay and their previews) stops at 6 GB: 2 GB are always the couple's.
 create function private.photo_traffic_fits(p_purpose text, p_bytes bigint, p_now timestamptz)
 returns boolean
 language sql
@@ -300,17 +321,22 @@ as $$
       coalesce((select sum(bytes) from used where purpose <> 'watch'), 0) + p_bytes <= 8000000000
       and (p_purpose <> 'relay'
         or coalesce((select sum(bytes) from used where purpose = 'relay'), 0) + p_bytes <= 5000000000)
+      and (p_purpose not in ('relay', 'guest')
+        or coalesce((select sum(bytes) from used where purpose in ('relay', 'guest')), 0) + p_bytes <= 6000000000)
   end;
 $$;
 
--- A reservation counts while the phone shows up (2 hours) and never after 24 (plan P1, BR11).
-create function private.photo_reserved(p_reserved timestamptz, p_seen timestamptz, p_now timestamptz)
+-- A reservation counts while the phone shows up (15 minutes, 2 hours once bytes arrived) and never after 24
+-- (plan P1, BR11). A lapsed one is taken again if it still fits.
+create function private.photo_reserved(
+  p_reserved timestamptz, p_seen timestamptz, p_received timestamptz, p_now timestamptz)
 returns boolean
 language sql
 immutable
 set search_path = pg_catalog, pg_temp
 as $$
-  select p_seen > p_now - interval '2 hours' and p_reserved > p_now - interval '24 hours';
+  select p_seen > p_now - case when p_received is null then interval '15 minutes' else interval '2 hours' end
+    and p_reserved > p_now - interval '24 hours';
 $$;
 
 -- What a file takes from the allowance of a guest and of the total: sent files and live reservations.
@@ -322,7 +348,7 @@ set search_path = pg_catalog, pg_temp
 as $$
   select case
     when p.state in ('ready', 'hidden', 'reported') then coalesce(p.real_bytes, p.declared_bytes)
-    when p.state = 'uploading' and private.photo_reserved(p.reserved_at, p.seen_at, p_now) then p.declared_bytes
+    when p.state = 'uploading' and private.photo_reserved(p.reserved_at, p.seen_at, p.received_at, p_now) then p.declared_bytes
     else 0
   end;
 $$;
@@ -330,7 +356,8 @@ $$;
 -- "Ti restano": the lower of the guest's and the total allowance (DES-3). p_exclude: the file being decided.
 -- Trial files count against trial files only (AC8); they still take room in the service.
 create function private.photo_space_left(
-  p_wedding uuid, p_uploader uuid, p_trial boolean, p_now timestamptz, p_exclude uuid default null)
+  p_wedding uuid, p_uploader uuid, p_trial boolean, p_now timestamptz, p_exclude uuid default null,
+  p_total boolean default true)  -- false = the guest's own allowance only
 returns bigint
 language sql
 stable
@@ -340,14 +367,15 @@ as $$
     s.max_guest_mb::bigint * 1000000 - coalesce((
       select sum(private.photo_taken(p, p_now)) from public.photos p
       where p.uploader_id = p_uploader and p.id is distinct from p_exclude), 0),
-    case when s.max_total_mb is not null then s.max_total_mb::bigint * 1000000 - coalesce((
+    case when p_total and s.max_total_mb is not null then s.max_total_mb::bigint * 1000000 - coalesce((
       select sum(private.photo_taken(p, p_now)) from public.photos p
       where p.wedding_id = p_wedding and p.trial = p_trial and p.id is distinct from p_exclude), 0) end))::bigint
   from public.photo_settings s where s.wedding_id = p_wedding;
 $$;
 
 -- Room left in a service, by our count (BR11): 1 GB stays free in Google, 0.5 GB elsewhere. null = no limit known.
--- What the last check of the service did not see yet (files sent since, reservations) is added to its "used".
+-- What the last check of the service did not see yet (files sent since, reservations, files waiting to be removed)
+-- is added to its "used".
 create function private.photo_room(p_service public.photo_services, p_now timestamptz)
 returns bigint
 language sql
@@ -363,12 +391,19 @@ as $$
           select sum(
             case
               when p.state = 'uploading' then
-                case when private.photo_reserved(p.reserved_at, p.seen_at, p_now) then p.declared_bytes else 0 end
+                case when private.photo_reserved(p.reserved_at, p.seen_at, p.received_at, p_now)
+                  then p.declared_bytes else 0 end
+              when p.state = 'deleting' and p.finished_at is null and p.received_at is null then 0
               else coalesce(p.real_bytes, p.declared_bytes)
             end + coalesce(p.s_bytes, 0) + coalesce(p.m_bytes, 0))
           from public.photos p
           where p.service_id = p_service.id
             and (p.finished_at is null or p.finished_at > coalesce(p_service.space_checked_at, '-infinity'::timestamptz))
+        ), 0)::bigint
+      - coalesce((
+          select sum(t.bytes) from private.photo_trash t
+          where t.service_id = p_service.id
+            and (t.finished_at is null or t.finished_at > coalesce(p_service.space_checked_at, '-infinity'::timestamptz))
         ), 0)::bigint
   end;
 $$;
@@ -388,6 +423,18 @@ as $$
     and (s.upload_way <> 'relay' or private.photo_traffic_fits('relay', p_bytes, p_now))
   order by private.photo_service_order(s.kind)
   limit 1;
+$$;
+
+-- "In tutto" used up (BR12): under 100 KB left, less than any photo.
+create function private.photo_full(p_wedding uuid, p_trial boolean, p_now timestamptz)
+returns boolean
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $$
+  select exists (select 1 from public.photo_settings s where s.wedding_id = p_wedding and s.max_total_mb is not null
+    and s.max_total_mb::bigint * 1000000 - coalesce((select sum(private.photo_taken(p, p_now)) from public.photos p
+      where p.wedding_id = p_wedding and p.trial = p_trial), 0) < 100000);
 $$;
 
 create function private.photo_usable(p_wedding uuid)
@@ -543,6 +590,11 @@ begin
   if v_current is distinct from p_old_id then
     raise exception 'changed_elsewhere' using errcode = 'P0001';
   end if;
+  -- Who reserved space with the old code and never sent a byte keeps no space.
+  if v_current is not null then
+    update public.photos set seen_at = least(seen_at, now() - interval '2 hours')
+    where wedding_id = v_w and state = 'uploading' and not trial and received_at is null;
+  end if;
   perform set_config('r2y.photo_quiet', 'on', true);
   update public.photo_settings set qr_id = p_id, qr_hash = p_hash where wedding_id = v_w;
   perform set_config('r2y.photo_quiet', 'off', true);
@@ -665,6 +717,15 @@ begin
   update public.photos set state = 'deleting', tried_at = null
   where wedding_id = v_w and state <> 'deleting' and (not p_trial_only or trial);
   get diagnostics v_n = row_count;
+  if not p_trial_only then
+    -- the names go too; a phone the couple blocked stays blocked
+    delete from public.photo_uploaders u
+    where u.wedding_id = v_w and u.blocked_at is null
+      and not exists (select 1 from public.photos p where p.uploader_id = u.id);
+    update public.photo_uploaders u set name = null, notice_at = null
+    where u.wedding_id = v_w and u.blocked_at is null
+      and not exists (select 1 from public.photos p where p.uploader_id = u.id and p.state <> 'deleting');
+  end if;
   if v_n > 0 then
     perform private.photo_event(v_w, case when p_trial_only then 'trial_deleted' else 'all_deleted' end, v_n);
   end if;
@@ -713,13 +774,18 @@ begin
   end if;
   if (v_was is not null) <> p_on then
     update public.photo_uploaders set blocked_at = case when p_on then now() end where id = p_id;
+    if p_on then  -- what it reserved comes back at once
+      update public.photos set seen_at = least(seen_at, now() - interval '2 hours')
+      where uploader_id = p_id and state = 'uploading';
+    end if;
     perform private.photo_event(v_w, case when p_on then 'uploader_blocked' else 'uploader_unblocked' end);
   end if;
   return p_on;
 end;
 $$;
 
--- Counts and space by service and by person. Bytes: sent files (originals), not reservations.
+-- Counts and space by service and by person. Bytes: sent files (originals); `sending` and `reserved` are the
+-- unfinished uploads holding space now, so that the couple sees (and can block) who holds it.
 create function public.photo_overview()
 returns jsonb
 language plpgsql
@@ -756,12 +822,17 @@ begin
     'uploaders', coalesce((select jsonb_agg(jsonb_build_object(
         'id', u.id, 'name', u.name, 'from', case when u.device_hash is null then 'link' else 'qr' end,
         'trial', u.trial, 'blocked', u.blocked_at is not null, 'created_at', u.created_at,
-        'files', f.files, 'bytes', f.bytes) order by u.created_at, u.id)
+        'files', f.files, 'bytes', f.bytes, 'sending', r.sending, 'reserved', r.reserved)
+        order by u.created_at, u.id)
       from public.photo_uploaders u
       cross join lateral (
         select count(*) as files, coalesce(sum(p.real_bytes), 0) as bytes from public.photos p
         where p.uploader_id = u.id and p.state in ('ready', 'hidden', 'reported')) f
-      where u.wedding_id = v_w and (f.files > 0 or u.blocked_at is not null)), '[]'::jsonb));
+      cross join lateral (
+        select count(*) as sending, coalesce(sum(p.declared_bytes), 0) as reserved from public.photos p
+        where p.uploader_id = u.id and p.state = 'uploading'
+          and private.photo_reserved(p.reserved_at, p.seen_at, p.received_at, v_now)) r
+      where u.wedding_id = v_w and (f.files > 0 or r.sending > 0 or u.blocked_at is not null)), '[]'::jsonb));
 end;
 $$;
 
@@ -774,11 +845,12 @@ revoke all on function
   private.photo_window(uuid),
   private.photo_service_order(text),
   private.photo_traffic_fits(text, bigint, timestamptz),
-  private.photo_reserved(timestamptz, timestamptz, timestamptz),
+  private.photo_reserved(timestamptz, timestamptz, timestamptz, timestamptz),
   private.photo_taken(public.photos, timestamptz),
-  private.photo_space_left(uuid, uuid, boolean, timestamptz, uuid),
+  private.photo_space_left(uuid, uuid, boolean, timestamptz, uuid, boolean),
   private.photo_room(public.photo_services, timestamptz),
   private.photo_pick(uuid, bigint, timestamptz, integer),
+  private.photo_full(uuid, boolean, timestamptz),
   private.photo_usable(uuid),
   private.photo_name(text),
   private.photo_event(uuid, text, integer, text),

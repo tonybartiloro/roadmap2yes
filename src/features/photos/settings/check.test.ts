@@ -118,6 +118,19 @@ describe.each(["drive", "b2"] as const)("the check of %s", (kind) => {
     await expect(checkStart(actor, kind)).resolves.toMatchObject({ ok: true });
   });
 
+  it("the result says when a cancelled upload still takes data (SEC-6)", async () => {
+    const started = await checkStart(actor, kind);
+    if (!started.ok) throw new Error(started.code);
+    await put(started.sends);
+    if (kind === "drive") standIn.fail({ at: "drive.cancel", status: 500 });
+    await expect(checkVerify(actor, kind, started.ticket, hash)).resolves.toMatchObject({
+      ok: true,
+    });
+    const config = boxes()[0]!.fields!.config as Record<string, string>;
+    expect(config.cancel).toBe(kind === "drive" ? "accepts" : undefined);
+    expect(standIn.state().drive.filter((f) => !f.folder)).toEqual([]);
+  });
+
   it("a file read back different is step 6 and switches nothing on", async () => {
     const started = await checkStart(actor, kind);
     if (!started.ok) throw new Error(started.code);

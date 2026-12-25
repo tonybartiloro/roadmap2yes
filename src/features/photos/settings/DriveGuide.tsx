@@ -129,6 +129,10 @@ export function DriveGuide({ returnAddress }: { returnAddress: string }) {
               Poi spuntate la casella delle condizioni, se c’è, e premete <En>Continue</En> (o{" "}
               <En>Create</En>).
             </p>
+            <p>
+              Se poi Google scrive <En>redirect_uri_mismatch</En>, l’indirizzo incollato non è
+              identico: tornate qui e correggetelo.
+            </p>
           </Step>
           <Step n={5} title="Copiate i due codici: si vedono adesso">
             <p>

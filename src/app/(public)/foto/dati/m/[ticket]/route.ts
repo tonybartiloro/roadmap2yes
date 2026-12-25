@@ -1,7 +1,7 @@
 import { photoFileRead } from "@/features/photos/public-rpc";
 import { noteStorageFailure, openPhotoStorage } from "@/features/photos/service-store";
 import { readTicket } from "@/features/photos/tickets";
-import { takeTraffic } from "@/features/photos/traffic";
+import { takeGuestTraffic, takeTraffic } from "@/features/photos/traffic";
 import { getNow } from "@/lib/clock";
 import { BASE_HEADERS, empty, failed, foreignRead } from "../../edge";
 
@@ -16,13 +16,20 @@ export async function GET(
   try {
     const now = await getNow();
     const raw = (await params).ticket;
-    const ticket = raw.endsWith(".jpg") ? readTicket(raw.slice(0, -4), ["s", "m"], now) : null;
+    const ticket = raw.endsWith(".jpg")
+      ? readTicket(raw.slice(0, -4), ["s", "m", "gs", "gm"], now)
+      : null;
     if (!ticket) return empty(404);
     const stored = await photoFileRead(ticket.id);
     if (stored === null) return empty(503);
-    const preview = stored && stored.previews[ticket.purpose as "s" | "m"];
+    const guest = ticket.purpose.startsWith("g");
+    const preview = stored && stored.previews[ticket.purpose.slice(-1) as "s" | "m"];
     if (!stored || stored.state === "deleting" || !preview) return empty(404);
-    if (!(await takeTraffic("preview", preview.bytes, now))) return empty(429);
+    // A guest's looks come out of that phone's share and the guests' part of the month, never the couple's.
+    const counted = guest
+      ? (await takeGuestTraffic(ticket.id, "view", preview.bytes, now)) === "ok"
+      : await takeTraffic("preview", preview.bytes, now);
+    if (!counted) return empty(429);
     const opened = await openPhotoStorage(stored.service.id);
     if (!opened) return empty(404);
     let source: Response;

@@ -1,8 +1,20 @@
 import "server-only";
 import { cleanJpeg, fileName, sniffMime } from "@/domain/photos";
 // By the full path: a source test reads "./service-store" as the email one.
-import { noteStorageFailure, openPhotoStorage } from "@/features/photos/service-store";
-import { StorageError, type Plan, type Storage, type Upload, type Way } from "@/lib/storage";
+import {
+  noteStorageFailure,
+  openPhotoStorage,
+  reportPhotoService,
+} from "@/features/photos/service-store";
+import {
+  errorCode,
+  StorageError,
+  unanswered,
+  type Plan,
+  type Storage,
+  type Upload,
+  type Way,
+} from "@/lib/storage";
 import {
   PIECE_MAX_BYTES,
   type FileToSend,
@@ -22,8 +34,10 @@ import { deviceHash, photoIpKey } from "./device";
 import {
   photoDeleteOwn,
   photoFileRead,
+  photoHit,
   photoIdentify,
   photoPage,
+  photoServiceTrouble,
   photoUploadFinished,
   photoUploadMoved,
   photoUploadOpened,
@@ -38,8 +52,8 @@ import {
   type UploadRead,
 } from "./public-rpc";
 import { removeNow } from "./removal";
-import { previewUrl, sealTicket } from "./tickets";
-import { takeTraffic } from "./traffic";
+import { guestPreviewUrl, sealTicket } from "./tickets";
+import { takeGuestTraffic } from "./traffic";
 
 /**
  * The life of one upload (plan "Solution"): the server decides (who, limits, which service), the browser sends,
@@ -50,6 +64,7 @@ export type Guest = { token: string; ip: string | null; device: string | null; n
 
 type Obj = Record<string, unknown>;
 type Ctx = { id: string; device: string; now: Date; origin: string };
+type Op = "start" | "next" | "finish" | "cancel";
 
 const REASONS: ReadonlySet<string> = new Set<Reason>([
   "bad_name",
@@ -91,6 +106,23 @@ function refusal(data: Obj | null, fallback: Reason): Refusal {
   };
 }
 
+/**
+ * Null = go on; else the answer to give: `busy` (the page waits and asks again) past the numbers of a phone or an
+ * IP, `retry` without an answer.
+ */
+export async function tooOften(
+  op: Op,
+  who: { device: string | null; ip: string | null; now: Date },
+): Promise<Refusal | null> {
+  const allowed = await photoHit({
+    op,
+    device: who.device,
+    ipKey: photoIpKey(who.ip),
+    now: who.now,
+  });
+  return allowed === null ? RETRY : allowed ? null : no("busy");
+}
+
 // ------------------------------------------------------------------------------------------ page, name
 
 /** For the server page of `/foto/{token}`: `readGuestContext()` gives `ip`, `device`, `now`. */
@@ -111,8 +143,8 @@ export async function loadPhotoPage(guest: Guest): Promise<PageResult> {
         ...me,
         files: me.files.map(({ preview, large, ...file }) => ({
           ...file,
-          preview: preview ? previewUrl(file.id, "s", guest.now) : null,
-          large: large ? previewUrl(file.id, "m", guest.now) : null,
+          preview: preview ? guestPreviewUrl(file.id, "s", guest.now) : null,
+          large: large ? guestPreviewUrl(file.id, "m", guest.now) : null,
         })),
       },
     },
@@ -173,6 +205,26 @@ async function move(ctx: Ctx, error: string): Promise<ServiceRef | Refusal> {
   return pickServiceRef(data["service"]) ?? RETRY;
 }
 
+/**
+ * After a failed call on the file's service: true = the file goes to the next one. A service that refuses is
+ * marked at once; one that does not answer only after more than one phone saw it (BR12).
+ */
+async function failing(
+  ctx: Ctx,
+  service: { id: string; version: number; kind: ServiceRef["kind"] },
+  step: number,
+  error: unknown,
+): Promise<boolean> {
+  if (await noteStorageFailure(service, step, error)) return true;
+  if (!unanswered(error)) return false;
+  const gone = error instanceof StorageError && error.word === "NON-TROVATO";
+  const trouble = await photoServiceTrouble({ ...ctx, gone });
+  if (trouble?.mark) {
+    await reportPhotoService(service.id, service.version, errorCode(service.kind, step, error));
+  }
+  return trouble?.move ?? false;
+}
+
 /** Opens a session on `service` (or the ones after it, if it cannot take files) and plans the sends. */
 async function openSession(ctx: Ctx, service: ServiceRef): Promise<NextResponse> {
   let target = service;
@@ -200,7 +252,7 @@ async function openSession(ctx: Ctx, service: ServiceRef): Promise<NextResponse>
           m: stored.previews.m !== null,
         });
       } catch (error) {
-        if (!(await noteStorageFailure(opened.service, 5, error))) return RETRY;
+        if (!(await failing(ctx, opened.service, 5, error))) return RETRY;
       }
     }
     const next = await move(ctx, "service_failed");
@@ -244,6 +296,8 @@ export async function nextPlan(ctx: Ctx, refused = false): Promise<NextResponse>
   if (!opened) return moveAndOpen(ctx);
   try {
     let plan = await opened.storage.next(upload);
+    // The service holds bytes of it: its space stays reserved for longer.
+    if (plan.received > 0) await photoUploadSeen({ ...ctx, relay: false, received: true });
     if (refused) {
       if (read.service.kind === "drive" && upload.way === "direct" && plan.received === 0) {
         // Plan "Per file too": nothing arrived straight from the browser, so this file goes through us.
@@ -260,7 +314,7 @@ export async function nextPlan(ctx: Ctx, refused = false): Promise<NextResponse>
     if (error instanceof StorageError && error.word === "SESSIONE") {
       return openSession(ctx, read.service);
     }
-    return (await noteStorageFailure(opened.service, 5, error)) ? moveAndOpen(ctx) : RETRY;
+    return (await failing(ctx, opened.service, 5, error)) ? moveAndOpen(ctx) : RETRY;
   }
 }
 
@@ -282,6 +336,11 @@ export async function startUpload(
   const ctx: Ctx = { id, device, now: guest.now, origin: guest.origin };
   const service = pickServiceRef(data["service"]);
   if (!service) return RETRY;
+  if (data["action"] === "resume") {
+    // Going on asks the service what it holds, as `next` does.
+    const busy = await tooOften("next", { device, ip: guest.ip, now: guest.now });
+    if (busy) return busy;
+  }
   const next = data["action"] === "resume" ? await nextPlan(ctx) : await openSession(ctx, service);
   return next.ok ? { ok: true, action: "send", id, plan: next.plan } : next;
 }
@@ -334,7 +393,7 @@ export async function finishUpload(ctx: Ctx): Promise<FinishResponse> {
 
   const opened = await openPhotoStorage(read.service.id).catch(() => null);
   const onFailure = async (step: number, error: unknown): Promise<FinishResponse> => {
-    if (opened && !(await noteStorageFailure(opened.service, step, error))) return RETRY;
+    if (opened && !(await failing(ctx, opened.service, step, error))) return RETRY;
     // The file starts again on the next service: the page asks `next`.
     const next = await move(ctx, "service_failed");
     return "ok" in next ? next : no("incomplete");
@@ -373,6 +432,8 @@ export async function relayPiece(ctx: Ctx, from: number, data: Uint8Array): Prom
   const read = await photoUploadRead(ctx);
   if (!read) return read === false ? GONE : RETRY;
   if (read.state !== "uploading") return GONE;
+  // The ticket outlives "Cambia il codice", the switch and the trial: the address is looked at again.
+  if (!read.linked) return no("link");
   if (read.blocked) return no("blocked");
   const upload = uploadOf(read);
   if (!upload || upload.way !== "relay" || read.service.kind !== "drive") return no("incomplete");
@@ -384,7 +445,10 @@ export async function relayPiece(ctx: Ctx, from: number, data: Uint8Array): Prom
     return "ok" in next ? next : no("incomplete");
   };
   // Counted before it goes. Over the month's budget the file takes the next service.
-  if (!(await takeTraffic("relay", data.length, ctx.now))) return elsewhere("relay_budget");
+  const taken = await takeGuestTraffic(ctx.id, "relay", data.length, ctx.now);
+  if (taken === null) return RETRY;
+  if (taken === "budget") return elsewhere("relay_budget");
+  if (taken !== "ok") return taken === "gone" ? GONE : no("unavailable");
   const opened = await openPhotoStorage(read.service.id).catch(() => null);
   if (!opened) return elsewhere("service_failed");
   try {
@@ -394,9 +458,7 @@ export async function relayPiece(ctx: Ctx, from: number, data: Uint8Array): Prom
     const word = error instanceof StorageError ? error.word : undefined;
     if (word === "DIMENSIONE") return no("bad_request");
     if (word === "SESSIONE") return no("incomplete");
-    return (await noteStorageFailure(opened.service, 5, error))
-      ? elsewhere("service_failed")
-      : RETRY;
+    return (await failing(ctx, opened.service, 5, error)) ? elsewhere("service_failed") : RETRY;
   }
 }
 
@@ -416,8 +478,11 @@ export async function storePreview(
   const read = await photoUploadRead(ctx);
   if (!read) return read === false ? GONE : RETRY;
   if (read.state !== "uploading") return GONE;
+  if (!read.linked) return no("link");
   if (read.blocked) return no("blocked");
-  if (!(await takeTraffic("preview", data.length, ctx.now))) return no("unavailable");
+  const taken = await takeGuestTraffic(ctx.id, size, data.length, ctx.now);
+  if (taken === null) return RETRY;
+  if (taken !== "ok") return taken === "gone" ? GONE : no("unavailable");
   const opened = await openPhotoStorage(read.service.id).catch(() => null);
   if (!opened) return RETRY;
   try {

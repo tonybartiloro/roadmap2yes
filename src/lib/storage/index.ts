@@ -10,6 +10,7 @@ export {
   DRIVE_SCOPE,
   exchangeCode,
   newOauthState,
+  revokeDrive,
   type OauthState,
 } from "./drive-auth";
 export { DRIVE_CHUNK_BYTES, DRIVE_FOLDER_NAME, driveStorage, setUpDrive } from "./drive";

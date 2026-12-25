@@ -81,7 +81,10 @@ function Disconnect({ service }: { service: ServiceView }) {
             <AlertDialogDescription>
               {service.files > 0
                 ? `Ha ${plural(service.files, "file", "file")}: restano lì, ma spariscono dall’app finché non ricollegate lo stesso account.`
-                : "Cancelliamo la chiave che abbiamo salvato. Nessun file viene toccato."}
+                : "Cancelliamo la chiave che abbiamo salvato. Nessun file viene toccato."}{" "}
+              {service.kind === "drive"
+                ? "Chiediamo anche a Google di togliere il permesso dato all’app."
+                : "La chiave resta valida su Backblaze: cancellatela anche lì, in Application Keys."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form
@@ -236,6 +239,11 @@ function ServiceRow({
             </>
           )}
         </div>
+      ) : null}
+      {canWrite && connected ? (
+        <p className="text-muted-foreground text-sm">
+          “Ricollega” vale per lo stesso account. Per cambiarlo, prima “Scollega”.
+        </p>
       ) : null}
       {notice}
     </li>

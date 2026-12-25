@@ -7,11 +7,12 @@ import type { PreviewSize } from "./contract";
  * Signed tickets for the byte routes: one file, one purpose, a limited time. No session is needed, so whoever
  * makes a ticket must already have decided that the caller may see (or send) that file.
  * `s`/`m` = see a preview, `o` = open the original (12 hours); `u` = send pieces and previews (24 hours).
+ * `gs`/`gm` = a preview shown to the guest who sent it: its views count against that phone's traffic.
  */
-export type TicketPurpose = PreviewSize | "o" | "u";
+export type TicketPurpose = PreviewSize | `g${PreviewSize}` | "o" | "u";
 
 const HOUR = 3600;
-const HOURS: Record<TicketPurpose, number> = { s: 12, m: 12, o: 12, u: 24 };
+const HOURS: Record<TicketPurpose, number> = { s: 12, m: 12, gs: 12, gm: 12, o: 12, u: 24 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function mac(body: string): Buffer {
@@ -48,6 +49,11 @@ export function readTicket(
 
 export function previewUrl(id: string, size: PreviewSize, now: Date): string {
   return `/foto/dati/m/${sealTicket(size, id, now)}.jpg`;
+}
+
+/** The same for the guest's own page. */
+export function guestPreviewUrl(id: string, size: PreviewSize, now: Date): string {
+  return `/foto/dati/m/${sealTicket(`g${size}`, id, now)}.jpg`;
 }
 
 /** For the couple's pages only. `download` = save with a name instead of opening. */

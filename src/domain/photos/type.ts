@@ -58,7 +58,18 @@ const BY_EXTENSION: Record<string, string> = {
   m4v: "video/mp4",
   mov: "video/quicktime",
   "3gp": "video/3gpp",
-  webm: "video/webm",
+};
+
+/** What `sniffMime` can say: nothing else is accepted when a file is declared. */
+const ACCEPTED = new Set(Object.values(BY_EXTENSION));
+/** Other names phones give to the same things. */
+const ALIASES: Record<string, string> = {
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "image/heic-sequence": "image/heic",
+  "image/heif-sequence": "image/heif",
+  "video/x-m4v": "video/mp4",
+  "video/3gpp2": "video/3gpp",
 };
 
 /**
@@ -67,11 +78,9 @@ const BY_EXTENSION: Record<string, string> = {
  */
 export function guessType(name: string, type: string): { kind: FileKind; mime: string } | null {
   const said = type.toLowerCase();
-  const mime = /^(image|video)\/[a-z0-9.+-]{1,60}$/.test(said)
-    ? said
-    : said
-      ? undefined
-      : BY_EXTENSION[name.slice(name.lastIndexOf(".") + 1).toLowerCase()];
-  if (!mime || mime === "image/svg+xml") return null;
+  const mime = said
+    ? (ALIASES[said] ?? said)
+    : BY_EXTENSION[name.slice(name.lastIndexOf(".") + 1).toLowerCase()];
+  if (!mime || !ACCEPTED.has(mime)) return null;
   return { kind: mime.startsWith("image/") ? "photo" : "video", mime };
 }

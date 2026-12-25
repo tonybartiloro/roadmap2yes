@@ -17,6 +17,9 @@ const SCOPES: Record<string, string[]> = {
   "src/features/photos/public-rpc.ts": [
     "photo_gate",
     "photo_page",
+    "photo_hit",
+    "photo_service_trouble",
+    "photo_guest_take",
     "photo_identify",
     "photo_upload_start",
     "photo_upload_opened",

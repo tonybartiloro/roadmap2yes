@@ -1,5 +1,6 @@
 import "server-only";
 import type { ServiceRef } from "@/features/photos/public-rpc";
+import { errorCode, unanswered } from "@/lib/storage";
 import { removeBatch } from "@/features/photos/removal";
 // By the full path: a source test reads "./service-store" as the email one.
 import {
@@ -48,7 +49,10 @@ async function checkService(ref: ServiceRef, summary: PhotoJobSummary): Promise<
     await savePhotoSpace(service.id, space);
     summary.answered += 1;
   } catch (error) {
-    await noteStorageFailure(service, 4, error);
+    // The job asks once a day: no answer to it is enough to skip the service until it answers again.
+    if (!(await noteStorageFailure(service, 4, error)) && unanswered(error)) {
+      await reportPhotoService(service.id, service.version, errorCode(service.kind, 4, error));
+    }
     summary.silent += 1;
   }
 }
@@ -64,7 +68,7 @@ async function work(now: Date, deadline: number, summary: PhotoJobSummary): Prom
   summary.left = batch.left;
   await Promise.all(batch.services.map((ref) => checkService(ref, summary)));
   // More batches while they get somewhere: a service that is down is left for tomorrow.
-  while (batch.left > 0 && batch.removed > 0) {
+  while ((batch.left > 0 && batch.removed > 0) || (batch.trashLeft > 0 && batch.trashRemoved > 0)) {
     if (Date.now() >= deadline) {
       summary.cut = true;
       return;

@@ -89,6 +89,9 @@ export type RemovalBatch = {
   failed: number;
   /** Still "deleting" after it (of the wedding, if asked). */
   left: number;
+  /** Leftover objects (replaced, moved, abandoned) removed in this batch, and still waiting after it. */
+  trashRemoved: number;
+  trashLeft: number;
   /** The connected services, for the job's other chores. */
   services: ServiceRef[];
 };
@@ -118,5 +121,13 @@ export async function removeBatch(input: {
   }
   const saved = ids.length + trashIds.length === 0 || (await photoDeleted(ids, trashIds));
   const removed = saved ? ids.length : 0;
-  return { removed, failed, left: Math.max(0, batch.left - removed), services: batch.services };
+  const trashRemoved = saved ? trashIds.length : 0;
+  return {
+    removed,
+    failed,
+    left: Math.max(0, batch.left - removed),
+    trashRemoved,
+    trashLeft: Math.max(0, batch.trashLeft - trashRemoved),
+    services: batch.services,
+  };
 }

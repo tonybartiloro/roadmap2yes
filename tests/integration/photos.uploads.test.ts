@@ -25,6 +25,8 @@ vi.mock("@/features/photos/traffic", async (original) => {
   return {
     takeTraffic: (...args: Parameters<typeof real.takeTraffic>) =>
       budget.over ? Promise.resolve(false) : real.takeTraffic(...args),
+    takeGuestTraffic: (...args: Parameters<typeof real.takeGuestTraffic>) =>
+      budget.over ? Promise.resolve("budget" as const) : real.takeGuestTraffic(...args),
   };
 });
 
@@ -427,6 +429,82 @@ describe("when something goes wrong", () => {
       reason: "too_big",
       maxBytes: 1_000_000,
     });
+  });
+});
+
+describe("what one phone can cost", () => {
+  it("a new code, then nothing more is written with the old ticket", async () => {
+    const { w, token } = await world("drive");
+    const anna = await new Phone(token).join();
+    const data = jpeg(30_000);
+    const { id, plan } = await anna.begin(data);
+    const relay = await anna.next(id, true);
+    const again = newPhotoAddress("trial");
+    const made = await w.founderClient.rpc("photo_trial_set", {
+      p_id: again.id,
+      p_hash: again.hash,
+    });
+    expect(made.error).toBeNull();
+    for (const answer of [
+      await anna.piece(relay.sends[0]!.url, data),
+      await anna.preview(plan.previewUrls.s, PREVIEW),
+    ]) {
+      expect(await answer.json()).toEqual({ ok: false, reason: "link" });
+    }
+  });
+
+  it("a preview goes three times, not for ever; its guest's views are apart from the couple's", async () => {
+    const { token } = await world("drive");
+    const anna = await new Phone(token).join();
+    const data = jpeg(30_000);
+    const { plan } = await anna.begin(data);
+    const answers = [];
+    for (let i = 0; i < 4; i++) {
+      answers.push(await (await anna.preview(plan.previewUrls.s, PREVIEW)).json());
+    }
+    expect(answers).toEqual([
+      { ok: true },
+      { ok: true },
+      { ok: true },
+      { ok: false, reason: "unavailable" },
+    ]);
+    const page = await loadPhotoPage({
+      token,
+      ip: null,
+      device: anna.cookie.split("=")[1]!,
+      now: new Date(),
+    });
+    if (page.state !== "ok") throw new Error(page.state);
+    const url = page.page.me!.files[0]!.preview!;
+    expect(url).toContain("/foto/dati/m/gs~");
+    expect((await view(url)).status).toBe(200);
+  });
+
+  it("too many calls wait, whatever they ask", async () => {
+    const { token } = await world("drive");
+    const anna = await new Phone(token).join();
+    const { id } = await anna.begin(jpeg(30_000));
+    const answers = [];
+    for (let i = 0; i < 61; i++) answers.push(await anna.call("next", { id }));
+    expect(answers.filter((a) => a.ok)).toHaveLength(60);
+    expect(answers.at(-1)).toEqual({ ok: false, reason: "busy" });
+  });
+
+  it("a service that does not answer: the second failure takes the file to the next one", async () => {
+    const { w, token } = await world("drive", "b2");
+    const anna = await new Phone(token).join();
+    const { id } = await anna.begin(jpeg(200_000));
+    standIn.fail({ at: "drive.status", status: 503, reason: "backendError" });
+    expect(await anna.call("next", { id })).toEqual({ ok: false, reason: "retry" });
+    const moved = await anna.next(id);
+    expect(moved.sends[0]!.url).toContain("backblazeb2");
+    // One phone is not enough to mark the service.
+    const drive = await w.founderClient
+      .from("photo_services")
+      .select("failed_code")
+      .eq("kind", "drive")
+      .single();
+    expect(drive.data?.failed_code).toBeNull();
   });
 });
 

@@ -2,6 +2,13 @@
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
 select no_plan();
+-- the local database is shared with the integration tests: their rows go, inside this rolled back transaction
+delete from private.photo_trash;
+delete from public.photos;
+delete from public.photo_uploaders;
+delete from public.photo_services;
+delete from public.photo_events;
+delete from public.photo_settings;
 
 select * from tests.make_wedding('gph1') \gset w1_
 select * from tests.make_wedding('gph2') \gset w2_

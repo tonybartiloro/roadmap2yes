@@ -123,8 +123,8 @@ insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
 insert into qa_tables (name, tenancy, sel_hidden, ins, upd, del) values
   ('photo_settings', 'wedding', '{qr_hash,trial_hash}', '{}', '{}', false),
   ('photo_services', 'wedding', '{account_key,pending_box,secret_box}', '{}', '{}', false),
-  ('photo_uploaders', 'wedding', '{device_hash,ip_key}', '{}', '{}', false),
-  ('photos', 'wedding', '{upload_ref}', '{}', '{}', false),
+  ('photo_uploaders', 'wedding', '{device_hash,ip_key,seen_at}', '{}', '{}', false),
+  ('photos', 'wedding', '{upload_ref,address_id,ip_key,m_tries,received_at,relay_bytes,s_tries}', '{}', '{}', false),
   ('photo_events', 'wedding', '{}', '{}', '{}', false);
 
 -- Oracle: functions in `public`. 'user' = EXECUTE for authenticated (plan 3.1 allowlist; the two
@@ -179,6 +179,7 @@ insert into qa_functions (name, klass) values
   ('photo_delete_own', 'service'), ('photo_file_read', 'service'), ('photo_deleted', 'service'),
   ('photo_service_read', 'service'), ('photo_service_save', 'service'), ('photo_service_report', 'service'),
   ('photo_service_space', 'service'), ('photo_traffic_take', 'service'), ('photo_sweep', 'service'),
+  ('photo_hit', 'service'), ('photo_guest_take', 'service'), ('photo_service_trouble', 'service'),
   ('record_heartbeat', 'service'), ('login_gate', 'service'), ('login_record', 'service'),
   ('auth_user_id_by_email', 'service'), ('invitation_by_token', 'service'), ('sync_timeline', 'service'),
   ('job_claim_notification', 'service'), ('job_fail_notification', 'service'),

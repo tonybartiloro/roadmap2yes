@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { clientIp } from "@/features/auth/limiter-keys";
 import type { CaricoRequest } from "@/features/photos/contract";
 import { deviceCookie, deviceHash, newDevice, readDeviceCookie } from "@/features/photos/device";
 import { photoGate } from "@/features/photos/public-rpc";
+import { removeBatch } from "@/features/photos/removal";
 import { isPhotoTokenShape } from "@/features/photos/tokens";
 import {
   finishUpload,
@@ -10,6 +12,7 @@ import {
   nextPlan,
   removeOwn,
   startUpload,
+  tooOften,
 } from "@/features/photos/uploads";
 import { resolveNow, TEST_NOW_COOKIE } from "@/lib/clock";
 import { failed, json, readLimited, refuse, writeOrigin } from "../edge";
@@ -56,6 +59,15 @@ function cookie(request: Request, name: string): string | undefined {
   return request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))?.[1];
 }
 
+/** A few leftovers go after a guest's delete too, not only in the daily job. */
+function sweepSome(now: Date) {
+  try {
+    after(() => removeBatch({ limit: 5, now }).catch(() => null));
+  } catch {
+    // Outside a request (tests): the daily job does it.
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const origin = writeOrigin(request);
   if (!origin) return refuse("bad_request", 403);
@@ -81,6 +93,8 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
     if (input.op === "start") {
+      const busy = await tooOften("start", { device: deviceHash(known), ip, now });
+      if (busy) return json(busy);
       return json(await startUpload({ ...guest, origin }, input.file));
     }
 
@@ -92,9 +106,14 @@ export async function POST(request: Request): Promise<Response> {
     // Without the phone's cookie no file is its own.
     if (!device) return json({ ok: false, reason: "gone" });
     const ctx = { id: input.id, device, now, origin };
+    const op = input.op === "delete" ? "cancel" : input.op;
+    const busy = await tooOften(op, { device, ip, now });
+    if (busy) return json(busy);
     if (input.op === "next") return json(await nextPlan(ctx, input.refused));
     if (input.op === "finish") return json(await finishUpload(ctx));
-    return json(await removeOwn(ctx));
+    const removed = await removeOwn(ctx);
+    sweepSome(now);
+    return json(removed);
   } catch {
     return failed(`carico ${input.op}`);
   }

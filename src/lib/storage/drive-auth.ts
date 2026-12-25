@@ -6,6 +6,7 @@ import type { DriveSecret, StorageDeps } from "./types";
 
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
+const REVOKE = "https://oauth2.googleapis.com/revoke";
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 export type OauthState = { state: string; verifier: string };
@@ -98,6 +99,20 @@ const cacheKey = (s: DriveSecret) =>
   createHash("sha256")
     .update(`${s.clientId}\0${s.clientSecret}\0${s.refreshToken}`)
     .digest("base64");
+
+/** "Scollega": Google forgets the permission it gave us. Best effort, never throws: our copy is deleted anyway. */
+export async function revokeDrive(secret: DriveSecret, deps: StorageDeps = {}): Promise<void> {
+  forgetToken(secret);
+  try {
+    await send("drive", deps, REVOKE, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: secret.refreshToken }).toString(),
+    });
+  } catch {
+    // The couple can also remove the access from their Google account.
+  }
+}
 
 export function forgetToken(secret: DriveSecret): void {
   tokens.delete(cacheKey(secret));

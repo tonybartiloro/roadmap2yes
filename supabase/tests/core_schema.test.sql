@@ -71,8 +71,8 @@ select is(
   array['auth_user_id_by_email', 'email_service_read', 'email_service_report', 'email_service_save', 'email_service_test_take', 'invitation_by_token', 'job_claim_notification', 'job_fail_notification',
     'job_mark_notification_sent', 'job_quota_status', 'job_recipients', 'job_sent_item_keys',
     'job_unsubscribe', 'login_gate', 'login_record',
-    'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gate', 'photo_identify', 'photo_page',  -- FEAT-2026-035 (T1)
-    'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_sweep',
+    'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gate', 'photo_guest_take', 'photo_hit', 'photo_identify', 'photo_page',  -- FEAT-2026-035 (T1)
+    'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
     'photo_traffic_take', 'photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
     'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
     'sync_timeline']::text[],

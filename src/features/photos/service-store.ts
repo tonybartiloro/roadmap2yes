@@ -203,6 +203,12 @@ export async function noteStorageFailure(
   const code = errorCode(service.kind, step, error);
   console.warn(`foto: ${code}`);
   if (!serviceFailed(error)) return false;
+  // Refused while reading (6) or removing (7) one file: that file, not the whole service.
+  const oneFile =
+    (step === 6 || step === 7) &&
+    error instanceof StorageError &&
+    (error.word === "PERMESSO" || (!error.word && error.status === 403));
+  if (oneFile) return false;
   const passing =
     service.kind === "drive" && error instanceof StorageError && error.word === "LIMITE";
   if (!passing) await reportPhotoService(service.id, service.version, code);

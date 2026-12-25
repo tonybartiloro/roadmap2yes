@@ -4,6 +4,13 @@ begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
 \set day '2031-06-12 18:00:00+02'
 select no_plan();
+-- the local database is shared with the integration tests: their rows go, inside this rolled back transaction
+delete from private.photo_trash;
+delete from public.photos;
+delete from public.photo_uploaders;
+delete from public.photo_services;
+delete from public.photo_events;
+delete from public.photo_settings;
 delete from private.photo_traffic;  -- one count per installation (rolled back)
 
 create function pg_temp.h(t text) returns bytea language sql as $$ select extensions.digest(t, 'sha256') $$;
@@ -78,7 +85,7 @@ select is(public.photo_page(pg_temp.h('qr'), null, null, '2031-06-11 00:00:00 Eu
 select is(public.photo_page(pg_temp.h('qr'), null, null, '2031-07-12 23:59:59 Europe/Rome') ->> 'state', 'open', 'last second of day 30');
 select is(public.photo_page(pg_temp.h('qr'), null, null, '2031-07-13 00:00:00 Europe/Rome') ->> 'state', 'closed', 'then closed');
 select is(pg_temp.keys(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), :'day')),
-  array['allow_videos', 'closes_on', 'couple', 'date', 'max_guest_bytes', 'max_photo_bytes', 'max_video_bytes', 'me',
+  array['allow_videos', 'closes_on', 'couple', 'date', 'full', 'max_guest_bytes', 'max_photo_bytes', 'max_video_bytes', 'me',
     'ok', 'opens_on', 'palette', 'space_left', 'state', 'style', 'theme_id', 'trial']::text[], 'page: closed keys');
 select is(public.photo_page(pg_temp.h('qr'), null, pg_temp.h('tel-anna'), :'day') -> 'me', 'null'::jsonb, 'an unknown phone is nobody');
 select is(public.photo_page(pg_temp.h('qr'), null, null, :'day') ->> 'date', '2031-06-12', 'the date');
@@ -288,6 +295,7 @@ select is(pg_temp.start('tel-luca', 22, 100) -> 'service' ->> 'id', :'drive', 'a
 select public.photo_service_space(:'drive'::uuid, 15000000000, 13999999900);
 :su
 delete from public.photos;  -- refused files still waiting to be removed take room too
+delete from private.photo_trash;  -- and so does what waits in the trash
 select tests.login_service();
 select is(pg_temp.start('tel-luca', 23, 101) -> 'service' ->> 'id', :'b2', 'one byte over the room of Drive: next');
 select is(pg_temp.start('tel-luca', 24, 100) -> 'service' ->> 'id', :'drive', 'exactly the room left');
@@ -337,7 +345,7 @@ select is(public.photo_service_read(:'drive'::uuid) ->> 'check_code', 'D5-CORS',
 delete from public.photos;
 insert into public.photos (wedding_id, uploader_id, service_id, state, kind, mime, declared_bytes, real_bytes, fingerprint, finished_at)
 select :'w1_wedding'::uuid, u.id, :'drive'::uuid, 'ready', 'photo', 'image/jpeg', 1, 1, lpad(to_hex(1000 + n), 64, '0'), now()
-from public.photo_uploaders u, generate_series(1, 299) n where u.name = 'Luca';
+from public.photo_uploaders u, generate_series(1, 299) n where u.name = 'Luca' and u.wedding_id = :'w1_wedding'::uuid;
 select tests.login_service();
 select is(pg_temp.start('tel-luca', 40, 1) ->> 'action', 'send', 'the 300th');
 select is(pg_temp.start('tel-luca', 41, 1) ->> 'reason', 'too_many', 'the 301st');

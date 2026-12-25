@@ -9,6 +9,7 @@ import {
 } from "@/features/photos/service-store";
 import { takeTraffic } from "@/features/photos/traffic";
 import {
+  DRIVE_CHUNK_BYTES,
   driveStorage,
   errorCode,
   s3Storage,
@@ -60,13 +61,17 @@ export async function readSecrets(
   kind: CheckKind,
 ): Promise<{ box: Boxed; waiting: boolean } | null> {
   const row = await readPhotoService({ actorId: actor.userId, kind }, { withSecret: true });
-  const sealed = row?.pending_box ?? row?.secret_box;
-  if (!row || !sealed) return null;
-  const box = openStorageSecret<Boxed>(sealed, actor.weddingId, kind);
-  const complete = kind === "drive" ? Boolean(box.refreshToken) : Boolean(box.keyId && box.key);
-  if (!complete) return null;
-  if (!box.config && !row.pending_box) box.config = row.config as Record<string, string>;
-  return { box, waiting: Boolean(row.pending_box) };
+  if (!row) return null;
+  // A "Ricollega" given up halfway leaves an incomplete box waiting: the keys in use are still there.
+  for (const sealed of [row.pending_box, row.secret_box]) {
+    if (!sealed) continue;
+    const box = openStorageSecret<Boxed>(sealed, actor.weddingId, kind);
+    if (!(kind === "drive" ? box.refreshToken : box.keyId && box.key)) continue;
+    const waiting = sealed === row.pending_box;
+    if (!box.config && !waiting) box.config = row.config as Record<string, string>;
+    return { box, waiting };
+  }
+  return null;
 }
 
 export function sealBox(box: Boxed, weddingId: string, kind: CheckKind): Buffer {
@@ -240,6 +245,50 @@ export async function checkPiece(
 const isGone = (error: unknown) =>
   error instanceof StorageError && (error.word === "NON-TROVATO" || error.status === 404);
 
+/**
+ * Google does not document cancelling an upload session, and the guest's phone holds its address: the check cancels
+ * one of its own and then tries to send to it. "refuses" is what we want; anything else is written in the result.
+ */
+async function cancelledSession(
+  storage: Storage,
+  origin: string,
+  way: Way,
+): Promise<"refuses" | "accepts" | "unknown"> {
+  const bytes = Math.min(1024, DRIVE_CHUNK_BYTES.relay);
+  try {
+    const opened = await storage.open({ name: CHECK_NAME, mime: CHECK_MIME, bytes, origin, way });
+    const upload: Upload = { ...opened, bytes };
+    await storage.abort(upload);
+    try {
+      await storage.append(upload, 0, new Uint8Array(bytes));
+    } catch (error) {
+      return error instanceof StorageError && error.word === "SESSIONE" ? "refuses" : "unknown";
+    }
+    await storage.remove(upload.ref);
+    return "accepts";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** "Scollega": Google's permission is taken back too. null = nothing to revoke. */
+export async function driveSecretInUse(actor: {
+  userId: string;
+  weddingId: string;
+}): Promise<DriveSecret | null> {
+  try {
+    const row = await readPhotoService(
+      { actorId: actor.userId, kind: "drive" },
+      { withSecret: true },
+    );
+    if (!row?.secret_box) return null;
+    const box = openStorageSecret<Boxed>(row.secret_box, actor.weddingId, "drive");
+    return box.refreshToken ? (box as DriveSecret) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Steps 6 and 7; if both pass the service is switched on with these keys. `hash` = SHA-256 of what was sent. */
 export async function checkVerify(
   actor: Actor,
@@ -267,8 +316,13 @@ export async function checkVerify(
     } catch (error) {
       if (!isGone(error)) throw error;
     }
+    const cancel =
+      kind === "drive" ? await cancelledSession(storage, actor.origin, upload.way) : "refuses";
     const space = await storage.space();
-    const { config, ...keys } = box;
+    const { config: known, ...keys } = box;
+    const config = { ...known };
+    delete config.cancel;
+    if (cancel !== "refuses") config.cancel = cancel;
     await savePhotoService({
       actorId: actor.userId,
       kind,
@@ -284,6 +338,9 @@ export async function checkVerify(
     });
     return { ok: true, way: upload.way };
   } catch (error) {
+    if (error instanceof Error && error.message.includes("other_account")) {
+      return failed(`${kind === "drive" ? "D" : "B"}7-ALTRO-ACCOUNT`);
+    }
     return failed(errorCode(kind, step, error));
   }
 }

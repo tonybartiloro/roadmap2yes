@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StorageError } from "@/lib/storage/errors";
 
 const mocks = vi.hoisted(() => ({
   removeBatch: vi.fn(),
@@ -69,6 +70,27 @@ describe("daily job of the guest photos", () => {
     expect(await runPhotoJob(NOW)).toMatchObject({ removed: 40, failed: 5, left: 5, cut: false });
     expect(mocks.removeBatch).toHaveBeenCalledTimes(3);
     expect(mocks.removeBatch).toHaveBeenCalledWith({ limit: 20, now: NOW });
+  });
+
+  it("goes on while the trash gets smaller too (SEC-4)", async () => {
+    mocks.removeBatch
+      .mockResolvedValueOnce(batch({ trashRemoved: 20, trashLeft: 30 }))
+      .mockResolvedValueOnce(batch({ trashRemoved: 20, trashLeft: 10 }))
+      .mockResolvedValueOnce(batch({ trashRemoved: 10, trashLeft: 0 }));
+    await runPhotoJob(NOW);
+    expect(mocks.removeBatch).toHaveBeenCalledTimes(3);
+  });
+
+  it("a service with no answer to the daily job is skipped until it answers (REV-4)", async () => {
+    mocks.removeBatch.mockResolvedValue(batch({ services: [ref("gone")] }));
+    mocks.note.mockResolvedValue(false);
+    mocks.open.mockResolvedValue(
+      opened("gone", async () => {
+        throw new StorageError("drive", "RETE");
+      }),
+    );
+    await runPhotoJob(NOW);
+    expect(mocks.report.mock.calls).toEqual([["gone", 3, "D4-RETE"]]);
   });
 
   it("a hanging service does not keep the job past its time", async () => {

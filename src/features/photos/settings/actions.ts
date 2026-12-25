@@ -11,13 +11,14 @@ import { sealOauthCookie } from "@/features/photos/service-store";
 import { newPhotoAddress } from "@/features/photos/tokens";
 import { readSiteUrl } from "@/lib/app-config";
 import { getNow } from "@/lib/clock";
-import { authorizeUrl, errorCode, newOauthState, setUpB2 } from "@/lib/storage";
+import { authorizeUrl, errorCode, newOauthState, revokeDrive, setUpB2 } from "@/lib/storage";
 import {
   checkAbandon,
   checkArrived,
   checkRelay,
   checkStart,
   checkVerify,
+  driveSecretInUse,
   saveCheckCode,
   savePending,
   type Actor,
@@ -182,11 +183,15 @@ export async function disconnectService(
   return write(async (writer) => {
     const wrong = await wrongCode(writer, accessCode);
     if (wrong) return refused("invalid", wrong);
+    // Read before the database forgets it, revoked only once the space is really disconnected.
+    const secret = kind === "drive" ? await driveSecretInUse(writer) : null;
     const { error } = await writer.db.rpc("photo_service_disconnect", {
       p_kind: kind,
       p_version: version,
     });
-    return error ? fromRpc(error) : { ok: true };
+    if (error) return fromRpc(error);
+    if (secret) await revokeDrive(secret);
+    return { ok: true };
   });
 }
 
