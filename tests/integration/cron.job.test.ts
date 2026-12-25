@@ -699,7 +699,8 @@ describe("daily job: payment reminders (FEAT-2026-034, AC13)", () => {
   it("one email with tasks and payments to each partner, once a day; a new date is reminded again", async () => {
     const w = await createWedding();
     const b = await addPartnerB(w);
-    const { today, now } = freshDay(REMINDER_DAYS);
+    // a Saturday: the run five days later is a Thursday, outside the digest (Mon-Wed)
+    const { today, now } = freshDay([6]);
     await addTask(w.weddingId, "Scegliere le fedi", today);
     const id = await addPayment(w, addDays(today, 3));
     const db = scopedDb([w.weddingId]);
