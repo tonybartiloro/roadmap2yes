@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Direction, Rect } from "@/domain/guests";
+import type { MapLabel } from "./map-labels";
 import { MapTable, type RoomItem } from "./MapTable";
 import type { useRoomMove } from "./use-room-move";
 
@@ -32,6 +33,9 @@ export function RoomMap({
   showNames,
   canWrite,
   canDrag,
+  selectedId = null,
+  labels,
+  placed,
   onOpen,
   onDrop,
   onRefuse,
@@ -44,6 +48,11 @@ export function RoomMap({
   showNames: boolean;
   canWrite: boolean;
   canDrag: boolean;
+  /** The table of the right column. */
+  selectedId?: string | null;
+  labels: "full" | "name" | "sign";
+  /** From 1024 px: the name of every table, placed in one pass. */
+  placed: ReadonlyMap<string, MapLabel>;
   onOpen: (item: RoomItem) => void;
   onDrop: (item: RoomItem, to: { x: number; y: number }) => void;
   onRefuse: () => void;
@@ -92,7 +101,7 @@ export function RoomMap({
       data-testid="room-map"
       // The outline is a ring (no layout): a border would take 2 px of the width and a 288 px
       // container would give cells of 5.96 px, a smallest table of 23.8 px (DESV-8).
-      className="bg-muted ring-input relative aspect-[8/5] w-full rounded-md ring-1 print:hidden"
+      className="bg-muted ring-input lg:bg-background lg:ring-border relative aspect-[8/5] w-full rounded-md ring-1 lg:bg-[radial-gradient(var(--border)_1px,transparent_1px)] lg:bg-[length:16px_16px] print:hidden"
     >
       {ordered.map((item) => {
         const taken = moving?.id === item.table.id;
@@ -104,6 +113,9 @@ export function RoomMap({
             at={at}
             cellPx={cellPx}
             showNames={showNames}
+            selected={item.table.id === selectedId}
+            labels={labels}
+            label={placed.get(item.table.id)}
             moving={taken ? moving : null}
             blocked={taken && move.blocked}
             tabIndex={item.table.id === tabbable ? 0 : -1}

@@ -16,7 +16,7 @@ import {
   NO_FILTERS,
   type GuestCategory,
   type GuestFilters,
-  type RsvpLinkFilter,
+  type LinkFilter,
   type RsvpPresenceFilter,
   type SideKey,
 } from "@/domain/guests";
@@ -34,13 +34,14 @@ const PARTY_OPTIONS: readonly { value: "everything" | "party"; label: string }[]
   { value: "everything", label: "Tutto" },
   { value: "party", label: "Solo al party" },
 ];
-const LINK_OPTIONS: readonly { value: RsvpLinkFilter; label: string }[] = [
+const LINK_OPTIONS: readonly { value: LinkFilter; label: string }[] = [
   { value: "none", label: "Nessun link" },
   { value: "to_share", label: "Da condividere" },
   { value: "shared", label: "Condiviso" },
   { value: "resend", label: "Da rimandare" },
   { value: "expired", label: "Scaduto" },
 ];
+const TO_SEND = { value: "to_send", label: "Inviti da mandare" } as const;
 
 function RadioRow<T extends string>({
   label,
@@ -170,7 +171,10 @@ export function FilterChips({
   if (filters.link !== null) {
     chips.push({
       key: "link",
-      label: `Link: ${LINK_OPTIONS.find((o) => o.value === filters.link)?.label}`,
+      label:
+        filters.link === "to_send"
+          ? TO_SEND.label
+          : `Link: ${LINK_OPTIONS.find((o) => o.value === filters.link)?.label}`,
       clear: () => onChange({ ...filters, link: null }),
     });
   }
@@ -389,7 +393,7 @@ export function FiltersSheet({
                 label="Link"
                 value={filters.link ?? ALL}
                 onChange={(link) => onChange({ ...filters, link })}
-                options={LINK_OPTIONS}
+                options={filters.link === "to_send" ? [...LINK_OPTIONS, TO_SEND] : LINK_OPTIONS}
               />
             </>
           ) : null}

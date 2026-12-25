@@ -135,7 +135,7 @@ const withTotal = (totalCents: number) => ({
 
 describe("BudgetOverview (AC33, AC37)", () => {
   it("without a total: 'Budget da definire' and one action to set it", () => {
-    render(<BudgetOverview snapshot={snapshot()} today={TODAY} />);
+    render(<BudgetOverview snapshot={snapshot()} today={TODAY} canWrite />);
     expect(screen.getByText("Budget da definire")).toBeTruthy();
     expect(screen.getByText("Parti da una cifra indicativa: potrai cambiarla.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Imposta il budget" })).toBeTruthy();
@@ -151,6 +151,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
           payments: [pay({ paid: true, paidOn: "2026-11-01", amountCents: 100_000 })],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     expect(screen.getByTestId("budget-total").textContent).toBe("€\u00a025.000");
@@ -170,6 +171,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
           items: [{ ...menu, agreedCents: 520_000 }],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     const warnings = screen.getByTestId("budget-warnings");
@@ -178,14 +180,14 @@ describe("BudgetOverview (AC33, AC37)", () => {
     expect(warnings.innerHTML).not.toMatch(/text-destructive|bg-destructive/);
     expect(warnings.querySelector("svg")).not.toBeNull();
     const card = screen.getByTestId("category-catering");
-    expect(within(card).getByTestId("bar-text").textContent).toContain("130% concordato");
-    expect(within(card).getByRole("progressbar").getAttribute("aria-valuetext")).toBe(
-      "130% concordato",
+    // the bar is decorative: the words next to it say everything (FEAT-2026-031)
+    expect(within(card).getByTestId("bar-text").textContent!.replaceAll("\u00a0", " ")).toBe(
+      "130% di € 4.000 · oltre di € 1.200 · concordato",
     );
     expect(card.getAttribute("href")).toBe("/budget/cat");
   });
 
-  it("a plain '62% concordato' for a category within budget", () => {
+  it("a plain '62% di Assegnato' for a category within it", () => {
     render(
       <BudgetOverview
         snapshot={snapshot({
@@ -193,9 +195,10 @@ describe("BudgetOverview (AC33, AC37)", () => {
           items: [{ ...menu, agreedCents: 248_000 }],
         })}
         today={TODAY}
+        canWrite
       />,
     );
-    expect(screen.getByText("62% concordato")).toBeTruthy();
+    expect(screen.getByText("62% di € 4.000 · concordato")).toBeTruthy();
     expect(screen.queryByTestId("budget-warnings")).toBeNull();
   });
 
@@ -216,6 +219,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
           ],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     expect(screen.getByText("Hai assegnato € 1.000 oltre il totale.")).toBeTruthy();
@@ -237,13 +241,15 @@ describe("BudgetOverview (AC33, AC37)", () => {
           ],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     const rows = within(screen.getByTestId("upcoming-payments")).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Scaduto da 4 giorni"),
-      expect.stringContaining("Scade tra 7 giorni"),
-      expect.stringContaining("Scade tra 97 giorni"),
+      // only the soonest says how far it is; the others carry their date
+      expect.stringContaining("1 dicembre 2026"),
+      expect.stringContaining("1 marzo 2027"),
     ]);
   });
 
@@ -253,6 +259,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
       <BudgetOverview
         snapshot={snapshot({ ...withTotal(2_500_000), items: [menu], payments: [pay()] })}
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Segna pagato" }));
@@ -292,6 +299,7 @@ describe("BudgetOverview (AC33, AC37)", () => {
           ],
         })}
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: /Storico/ }));
@@ -313,7 +321,7 @@ describe("CostsLink (FEAT-2026-013 AC1)", () => {
       ...over,
     }) as never;
   const overview = (costs: never, s = snapshot()) =>
-    render(<BudgetOverview snapshot={s} today={TODAY} costs={costs} />);
+    render(<BudgetOverview snapshot={s} today={TODAY} canWrite costs={costs} />);
 
   it("is a link to /budget/costi with the total, even without a Budget total", () => {
     overview(ready());
@@ -377,6 +385,7 @@ describe("Category delete with estimated costs (BR5)", () => {
         snapshot={snapshot({ costCounts: { cat: 2 } })}
         categoryId="cat"
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByTestId("category-delete"));
@@ -397,6 +406,7 @@ describe("Category delete with estimated costs (BR5)", () => {
         snapshot={snapshot({ costCounts: { cat: 1 } })}
         categoryId="cat"
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByTestId("category-delete"));
@@ -411,6 +421,7 @@ describe("Category delete with estimated costs (BR5)", () => {
         snapshot={snapshot({ items: [menu], costCounts: { cat: 3 } })}
         categoryId="cat"
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByTestId("category-delete"));
@@ -423,7 +434,7 @@ describe("Category delete with estimated costs (BR5)", () => {
 
   it("without costs nothing changes: no confirmation, no note", async () => {
     mocks.actions.removeCategoryAction.mockResolvedValue({ ok: true, data: { version: 4 } });
-    render(<CategoryDetail snapshot={snapshot()} categoryId="cat" today={TODAY} />);
+    render(<CategoryDetail snapshot={snapshot()} categoryId="cat" today={TODAY} canWrite />);
     await userEvent.click(screen.getByTestId("category-delete"));
     expect(mocks.actions.removeCategoryAction).toHaveBeenCalled();
   });
@@ -642,7 +653,7 @@ describe("PaymentSheet (AC36)", () => {
 
 describe("CategoryDetail (AC34, AC35)", () => {
   const detail = (s: BudgetSnapshot, categoryId = "cat") => (
-    <CategoryDetail snapshot={s} categoryId={categoryId} today={TODAY} />
+    <CategoryDetail snapshot={s} categoryId={categoryId} today={TODAY} canWrite />
   );
 
   it("shows the totals, items and payments of the category", () => {
@@ -718,7 +729,9 @@ describe("CategoryDetail (AC34, AC35)", () => {
     mocks.actions.removeItemAction.mockResolvedValue({ ok: true, data: { version: 3 } });
     mocks.actions.restoreItemAction.mockResolvedValue({ ok: true, data: { version: 4 } });
     render(detail(snapshot({ items: [menu] })));
-    await userEvent.click(screen.getByRole("button", { name: "Elimina «Menu per 80 persone»" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Elimina la voce «Menu per 80 persone»" }),
+    );
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
     const [, options] = mocks.toast.mock.calls.at(-1)!;
     expect(options.duration).toBeGreaterThanOrEqual(8000);
@@ -754,7 +767,12 @@ describe("T13 review round 1", () => {
       message: "Ho spostato le voci, ma non sono riuscito a eliminare la categoria. Riprova.",
     });
     render(
-      <CategoryDetail snapshot={snapshot({ items: [menu] })} categoryId="cat" today={TODAY} />,
+      <CategoryDetail
+        snapshot={snapshot({ items: [menu] })}
+        categoryId="cat"
+        today={TODAY}
+        canWrite
+      />,
     );
     await userEvent.click(screen.getByTestId("category-delete"));
     await userEvent.selectOptions(screen.getByLabelText("Sposta in…"), "loc");
@@ -771,7 +789,12 @@ describe("T13 review round 1", () => {
     });
     mocks.actions.restoreCategoryAction.mockResolvedValue({ ok: true, data: { version: 10 } });
     render(
-      <CategoryDetail snapshot={snapshot({ items: [menu] })} categoryId="cat" today={TODAY} />,
+      <CategoryDetail
+        snapshot={snapshot({ items: [menu] })}
+        categoryId="cat"
+        today={TODAY}
+        canWrite
+      />,
     );
     await userEvent.click(screen.getByTestId("category-delete"));
     await userEvent.selectOptions(screen.getByLabelText("Sposta in…"), "loc");
@@ -855,6 +878,7 @@ describe("T13 review round 1", () => {
       <BudgetOverview
         snapshot={snapshot({ ...withTotal(2_500_000), items: [menu], payments: [pay()] })}
         today={TODAY}
+        canWrite
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Segna pagato" }));
@@ -907,7 +931,7 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
       ...over,
     });
   const page = (s: BudgetSnapshot) => (
-    <CategoryDetail snapshot={s} categoryId="loc" today={TODAY} />
+    <CategoryDetail snapshot={s} categoryId="loc" today={TODAY} canWrite />
   );
 
   it("changed estimate: the notice on the item, a confirmation with both amounts, then the write", async () => {
@@ -932,9 +956,17 @@ describe("Voce collegata a una location (FEAT-2026-006, AC11, AC12)", () => {
     );
   });
 
+  it("read only: the changed estimate is told, without the command (REV-3)", () => {
+    render(<CategoryDetail snapshot={linked()} categoryId="loc" today={TODAY} canWrite={false} />);
+    expect(screen.getByTestId("estimate-changed").textContent).toContain("La stima della location");
+    expect(screen.queryByRole("button", { name: /Aggiorna il previsto/, hidden: true })).toBeNull();
+  });
+
   it("the same notice in the item sheet", async () => {
     render(page(linked()));
-    await userEvent.click(screen.getByRole("button", { name: "Modifica «Location: Villa Bella»" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Modifica la voce «Location: Villa Bella»" }),
+    );
     const sheet = within(await screen.findByRole("dialog", { name: "Modifica la voce" }));
     expect(
       sheet.getByText("La stima della location è cambiata: € 9.000 (in Soldi € 8.000)"),
@@ -992,8 +1024,22 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
       snapshot={snapshot({ items: [item], linkedCosts: [cost], ...over })}
       categoryId="loc"
       today={TODAY}
+      canWrite
     />
   );
+
+  it("read only: the changed cost is told, without the command (REV-3)", () => {
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ items: [costItem], linkedCosts: [cost] })}
+        categoryId="loc"
+        today={TODAY}
+        canWrite={false}
+      />,
+    );
+    expect(screen.getByTestId("cost-changed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Aggiorna il previsto/, hidden: true })).toBeNull();
+  });
 
   it("changed amount: the notice, a link to the cost, and the update with the confirmation", async () => {
     mocks.updateFromCost.mockResolvedValue({ ok: true, data: { version: 6 } });
@@ -1040,7 +1086,12 @@ describe("Voce collegata a un costo (FEAT-2026-013, AC12)", () => {
 
   it("old schema or unreadable costs (no linkedCosts): the item shows as today", () => {
     render(
-      <CategoryDetail snapshot={snapshot({ items: [costItem] })} categoryId="loc" today={TODAY} />,
+      <CategoryDetail
+        snapshot={snapshot({ items: [costItem] })}
+        categoryId="loc"
+        today={TODAY}
+        canWrite
+      />,
     );
     expect(screen.queryByTestId("cost-changed")).toBeNull();
     expect(screen.queryByRole("link", { name: "Vedi il costo" })).toBeNull();

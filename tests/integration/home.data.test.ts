@@ -33,6 +33,10 @@ import {
   loadToThank,
 } from "@/features/home/box-data";
 import { dismissWelcome, loadHomeData, registerVisit } from "@/features/home/data";
+import { budgetTotals, moneyEstimate, moneyOutlook } from "@/domain/budget";
+import { loadBudget } from "@/features/budget/data";
+import { budgetInput } from "@/features/budget/model";
+import { loadCostsSummary } from "@/features/other-costs/reads";
 
 const TODAY = "2026-11-24";
 const HOUR = 60 * 60 * 1000;
@@ -209,6 +213,29 @@ describe("Home (T14) on the local stack", () => {
     expect(await loadToThank(a)).toBe(0);
     const day = await loadDay(a, "2027-09-03", Promise.resolve(people));
     expect(day).toMatchObject({ time: null, guests: null });
+  });
+
+  it("Home and Soldi make the same count on the same wedding (FEAT-2026-031)", async () => {
+    const [home, money, snapshot, costs] = await Promise.all([
+      loadA(Date.now() + 60_000),
+      loadMoney(a),
+      loadBudget(a, { userId: wedding.founder.id }),
+      loadCostsSummary(a),
+    ]);
+    if (!home?.payments.ok || costs.status !== "ready") throw new Error("read failed");
+    const totals = budgetTotals(budgetInput(snapshot));
+    const soldi = moneyOutlook(
+      totals.total,
+      totals,
+      moneyEstimate({
+        state: costs.state,
+        totalCents: costs.totalCents === null ? null : Number(costs.totalCents),
+      }),
+    );
+    expect(moneyOutlook(money.budgetCents, home.payments.data.committed, money.estimate)).toEqual(
+      soldi,
+    );
+    expect(home.payments.data.committed).toEqual({ paid: 10000, remaining: 940000 });
   });
 
   it("who has answered, and whose link it was", async () => {

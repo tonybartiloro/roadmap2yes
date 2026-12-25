@@ -29,6 +29,7 @@ import {
   seedWedding,
   type SeededWedding,
 } from "./support/seed";
+import { tablePanel } from "./support/guests";
 import { ROOM_URL, drag, mapTable, openRoom, posOf, setPos, toastOf, undoButton } from "./support/sala";
 import type { Page } from "@playwright/test";
 
@@ -102,14 +103,25 @@ test("AC5, AC6, P10: drag onto a free spot (Annulla), onto a taken one, Esc; Ann
   expect(await posOf(t1)).toEqual({ x: 20, y: 10 });
 });
 
-test("QA-9, BR8: with 80 tables, dragging one changes only that table's box style", async ({ page }) => {
+test("QA-9, BR8: with 80 tables, dragging one works on that table only; the drop moves no other", async ({
+  page,
+}) => {
   const w = await start();
   await seedBigRoom(w, { tables: 80, placed: 36, seated: 40 });
   await openRoom(page, w);
   const table = mapTable(page, "Tavolo 36");
   const id = await table.getAttribute("data-table-id");
   expect(id).not.toBeNull();
-  // Not a timing: which boxes had their `style` attribute written, by a MutationObserver on the map.
+  /** Position and size of every box as written on it (labels are inside and not part of it). */
+  const boxes = () =>
+    page
+      .locator("[data-testid=room-map] [data-table-box]")
+      .evaluateAll((els) =>
+        Object.fromEntries(els.map((e) => [e.getAttribute("data-table-box")!, e.getAttribute("style")!])),
+      );
+  const before = await boxes();
+  const rows = await tableRows(w.weddingId);
+  // Not a timing: which boxes had a `style` attribute written, by a MutationObserver on the map.
   await page.evaluate(() => {
     const touched = new Set<string>();
     (window as unknown as { __styled: Set<string> }).__styled = touched;
@@ -124,11 +136,34 @@ test("QA-9, BR8: with 80 tables, dragging one changes only that table's box styl
       attributeFilter: ["style"],
     });
   });
-  await drag(page, table, 12, 0);
+  const touched = () =>
+    page.evaluate(() => [...(window as unknown as { __styled: Set<string> }).__styled]);
+
+  await drag(page, table, 12, 0, { release: false });
+  await expect.poll(touched, "while dragging, nothing is written on the other tables").toEqual([id]);
+  await page.mouse.up();
   await expect.poll(() => posOf(id!)).toEqual({ x: 30, y: 24 });
-  const touched = await page.evaluate(() => [...(window as unknown as { __styled: Set<string> }).__styled]);
-  expect(touched).toEqual([id]);
+  await expect(toastOf(page, /./)).toBeVisible(); // the save is answered: the names are placed again
+
+  // after the drop names may move, never a box
+  const after = await boxes();
+  expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+  expect(Object.keys(after).filter((k) => after[k] !== before[k])).toEqual([id]);
+  const written = await tableRows(w.weddingId);
+  expect(Object.keys(written).filter((k) => written[k] !== rows[k]), "rows written").toEqual([id]);
 });
+
+/** Every table of the wedding as one comparable line: any write changes `updated_at` or `version`. */
+async function tableRows(weddingId: string): Promise<Record<string, string>> {
+  const r = await serviceClient()
+    .from("guest_tables")
+    .select("id,version,updated_at,pos_x,pos_y")
+    .eq("wedding_id", weddingId);
+  if (r.error) throw new Error(r.error.message);
+  return Object.fromEntries(
+    r.data.map((t) => [t.id, `${t.version} ${t.updated_at} ${t.pos_x} ${t.pos_y}`]),
+  );
+}
 
 test("AC6: keyboard: Space takes, arrows and Shift move, a taken spot stays taken, Esc cancels, Space drops", async ({
   page,
@@ -138,7 +173,10 @@ test("AC6: keyboard: Space takes, arrows and Shift move, a taken spot stays take
   await addPlacedTable(w, "Tavolo 2", { x: 10, y: 0 });
   await openRoom(page, w);
   const live = page.getByTestId("room-live");
-  await expect(page.getByTestId("room-view").locator("[aria-live]"), "one live region of the room").toHaveCount(1);
+  await expect(
+    page.getByTestId("room-view").locator("[aria-live]:not([data-slot=side-column] *)"),
+    "one live region of the room",
+  ).toHaveCount(1);
 
   await mapTable(page, "Tavolo 1").focus();
   await page.keyboard.press("Space");
@@ -171,7 +209,7 @@ test("AC8: the 'Sposta' bar from the panel moves a table step by step and 'Fatto
   const t1 = await addPlacedTable(w, "Tavolo 1", { x: 0, y: 0 });
   await openRoom(page, w);
   await mapTable(page, "Tavolo 1").click();
-  await dialog(page).getByRole("button", { name: "Sposta", exact: true }).click();
+  await tablePanel(page).getByRole("button", { name: "Sposta", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
   const bar = page.getByTestId("move-bar");
   await expect(bar).toBeVisible();
@@ -231,7 +269,7 @@ async function restoreOverTakenSpot(page: Page): Promise<string> {
   await addGuest(w, { firstName: "Anna", lastName: "Prova" }); // a non-empty list: "Altro" is there
   await openRoom(page, w);
   await mapTable(page, "Tavolo 2").click();
-  await dialog(page).getByRole("button", { name: "Elimina il tavolo" }).click();
+  await tablePanel(page).getByRole("button", { name: "Elimina il tavolo" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Elimina il tavolo" }).click();
   await expect(mapTable(page, "Tavolo 2")).toHaveCount(0);
   await addPlacedTable(w, "Tavolo 3", { x: 10, y: 0 }); // somebody takes the spot
@@ -266,34 +304,42 @@ test("AC20-AC25: seats in the panel, 'Cambia posto' (free seat, swap), a capacit
   await addGuest(w, { firstName: "Neo", lastName: "Prova", category: "infant", tableId: t1 });
   await openRoom(page, w);
   await mapTable(page, "Tavolo 1").click();
-  const list = dialog(page).getByRole("list", { name: "Posti" });
+  const panel = tablePanel(page);
+  const list = panel.getByRole("list", { name: "Posti" });
   await expect(list).toContainText("1 · Anna Prova");
   await expect(list).toContainText("3 · Neo Prova");
   await expect(list).toContainText("Neonato");
-  await expect(list).toContainText("4 · libero");
+  await expect(list).toContainText("4 · Posto libero");
+  await expect(page.getByRole("dialog")).toHaveCount(0); // the column, no sheet on the computer
 
-  await dialog(page).getByRole("button", { name: "Cambia posto Anna Prova" }).click();
-  const change = page.getByRole("dialog").last();
+  const changeSeat = async () => {
+    await panel.getByRole("button", { name: "Azioni per Anna Prova" }).click();
+    await page.getByRole("menuitem", { name: "Cambia posto Anna Prova" }).click();
+  };
+  await changeSeat();
+  const change = page.getByRole("dialog");
   await change.getByText("Posto 4 · libero").click();
   await change.getByRole("button", { name: "Conferma" }).click();
   await expect.poll(async () => (await guestRow(w, "Anna")).seat).toBe(4);
 
-  // swap with Bruno (seat 2); the panel closed after the change, so the Annulla toast stays reachable
-  await expect(dialog(page)).toHaveCount(0);
-  await mapTable(page, "Tavolo 1").click();
-  await dialog(page).getByRole("button", { name: "Cambia posto Anna Prova" }).click();
-  await page.getByRole("dialog").last().getByText("Posto 2 · occupato da Bruno: vi scambiate").click();
-  await page.getByRole("dialog").last().getByRole("button", { name: "Conferma" }).click();
+  // swap with Bruno (seat 2); the dialog closed, the column stays open and the Annulla toast reachable
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(list).toContainText("4 · Anna Prova");
+  await changeSeat();
+  await change.getByText("Posto 2 · occupato da Bruno: vi scambiate").click();
+  await change.getByRole("button", { name: "Conferma" }).click();
   await expect.poll(async () => [(await guestRow(w, "Anna")).seat, (await guestRow(w, "Bruno")).seat]).toEqual([2, 4]);
 
   // capacity 4 -> 2: the warning names who loses the seat; saved, they are "Senza posto"
-  await expect(dialog(page)).toHaveCount(0);
-  await mapTable(page, "Tavolo 1").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(list).toContainText("4 · Bruno Prova");
+  await panel.getByRole("button", { name: "Nome, forma, capienza" }).click();
   await dialog(page).getByLabel("Capienza").fill("2");
   await expect(dialog(page).getByRole("alert")).toContainText("perdono il posto");
   await dialog(page).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(toastOf(page, /senza posto/)).toBeVisible();
   await expect.poll(async () => (await guestRow(w, "Bruno")).seat).toBeNull();
+  await expect(panel.getByRole("heading", { name: "Senza posto (2)" })).toBeVisible();
 });
 
 test("AC16-AC19: the party table: spouses at 1-2 without 'Rimuovi', witnesses switch seats them from 3", async ({
@@ -307,15 +353,26 @@ test("AC16-AC19: the party table: spouses at 1-2 without 'Rimuovi', witnesses sw
   await db.from("guests").update({ witness: true }).eq("wedding_id", w.weddingId).eq("first_name", "Teo");
   await openRoom(page, w);
   await mapTable(page, "Tavolo degli sposi").click();
-  const list = dialog(page).getByRole("list", { name: "Posti" });
+  const panel = tablePanel(page);
+  const list = panel.getByRole("list", { name: "Posti" });
   await expect(list).toContainText("1 · Tito");
   await expect(list).toContainText("2 · Jolanda");
   await expect(list.getByText("Sposi", { exact: true })).toHaveCount(2);
-  await expect(dialog(page).getByRole("button", { name: /^Rimuovi dal tavolo (Tito|Jolanda)/ })).toHaveCount(0);
+  // the spouses' menu has "Cambia posto" and no "Rimuovi"
+  await panel.getByRole("button", { name: /^Azioni per Tito/ }).click();
+  await expect(page.getByRole("menuitem", { name: /^Cambia posto Tito/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Rimuovi dal tavolo/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /^Rimuovi dal tavolo (Tito|Jolanda)/ })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Elimina il tavolo" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Nome, forma, capienza" }).click();
+  await expect(dialog(page).getByLabel("Nome del tavolo")).toBeVisible();
   await expect(dialog(page).getByLabel("Capienza")).toHaveCount(0);
   await expect(dialog(page).getByRole("button", { name: "Elimina il tavolo" })).toHaveCount(0);
-  await expect(dialog(page).getByText("1 testimone")).toBeVisible();
-  await dialog(page).getByRole("switch", { name: "Fai sedere i testimoni qui" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(panel.getByText("1 testimone")).toBeVisible();
+  await panel.getByRole("switch", { name: "Fai sedere i testimoni qui" }).click();
   await expect.poll(async () => (await guestRow(w, "Teo")).seat).toBe(3);
   expect((await guestRow(w, "Teo")).table_id).toBe(party);
 });
@@ -375,8 +432,10 @@ test("read only: no handle, no 'Sposta', no 'Posiziona', no 'Crea tavolo'; the s
     await expect(page.getByRole("button", { name: "Crea tavolo" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Posiziona/ })).toHaveCount(0);
     await mapTable(page, "Tavolo 1").click();
-    await expect(dialog(page).getByRole("button", { name: "Sposta", exact: true })).toHaveCount(0);
-    await expect(dialog(page)).toContainText("Puoi guardare, non modificare.");
+    const panel = tablePanel(page);
+    await expect(panel).toContainText("Puoi guardare, non modificare.");
+    for (const name of [/^Sposta$/, /^Nome, forma, capienza$/, /^Elimina il tavolo$/, /^Aggiungi/, /^Azioni per/])
+      await expect(panel.getByRole("button", { name })).toHaveCount(0);
     await expect(page.locator("[data-testid^=seat-handle]")).toHaveCount(0);
   });
 });

@@ -71,6 +71,35 @@ describe("rings", () => {
     expect(text()).toContain("oltre di € 168");
   });
 
+  it("what is committed beyond the estimate counts, as on Soldi", () => {
+    render(<MoneyRing data={money} committed={{ paid: 500000, remaining: 4500000 }} />);
+    expect(screen.getByText("103%")).toBeTruthy();
+    expect(text()).toContain("oltre di € 1.500");
+  });
+
+  it("over on commitments alone, without an estimate: no percentage", () => {
+    render(
+      <MoneyRing
+        data={{ ...money, estimate: { state: "partial" } }}
+        committed={{ paid: 0, remaining: 4866800 }}
+      />,
+    );
+    expect(text()).toContain("oltre di € 168");
+    expect(text()).not.toContain("%");
+  });
+
+  it("the tile takes what is committed from the payments", () => {
+    const payments = {
+      upcoming: [],
+      open: [],
+      budgetDefined: true,
+      committed: { paid: 150000, remaining: 2850000 },
+    };
+    render(<MoneyTile data={money} payments={payments} />);
+    expect(text()).toContain("€ 18.500");
+    expect(text()).toContain("liberi, su € 48.500");
+  });
+
   it.each([
     [{ estimate: { state: "no_location" } }, "senza la location"],
     [{ budgetCents: null }, "da definire"],

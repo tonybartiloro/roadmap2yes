@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BudgetBar } from "./BudgetBar";
 import {
   DateScenarioList,
   scenarioDateText,
@@ -20,31 +19,6 @@ describe("ReferenceBadge", () => {
     expect(b).toContain("provvisorio · scelto da Jolanda");
     expect(b).toContain("Villa Aurora");
     expect(b).toContain("Location collegata");
-  });
-});
-
-describe("BudgetBar", () => {
-  it("renders the text equivalent and an accessible progressbar", () => {
-    const html = renderToStaticMarkup(
-      <BudgetBar label="Catering" value={500000} total={1000000} />,
-    );
-    expect(html).toContain("Concordato €\u00a05.000 di €\u00a010.000");
-    expect(html).toContain('role="progressbar"');
-    expect(html).toContain('aria-valuenow="50"');
-  });
-
-  it("warns warmly, with icon and text, when over the total", () => {
-    const html = renderToStaticMarkup(
-      <BudgetBar label="Catering" value={1120000} total={1000000} />,
-    );
-    expect(html).toContain("Sei oltre di €\u00a01.200.");
-    expect(html).toContain('aria-valuenow="100"');
-    expect(html).not.toContain("-€");
-  });
-
-  it("does not divide by zero", () => {
-    const html = renderToStaticMarkup(<BudgetBar label="Totale" value={0} total={0} />);
-    expect(html).toContain('aria-valuenow="0"');
   });
 });
 

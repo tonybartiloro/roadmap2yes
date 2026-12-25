@@ -103,6 +103,12 @@ export type OldSchemaOptions = {
    * every other column stay. Writes that carry the column count in `newColumnWrites`.
    */
   costLink?: boolean;
+  /**
+   * FEAT-2026-031: who reads Soldi but may not write it. No role of the database is like that yet, so
+   * `has_permission(.., 'budget', 'write')` answers `false`; everything else is forwarded as is.
+   * Refusals count in `refused`.
+   */
+  readOnlyBudget?: boolean;
 };
 
 const ROOM_MODES = {
@@ -261,6 +267,16 @@ export async function startOldSchemaProxy(
           const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
           const path = parsed.pathname;
           const table = tableOf(path);
+
+          if (options.readOnlyBudget && path === "/rest/v1/rpc/has_permission" && body) {
+            const asked = body.toString("utf8");
+            if (/"p_area"\s*:\s*"budget"/.test(asked) && /"p_action"\s*:\s*"write"/.test(asked)) {
+              refused += 1;
+              response.writeHead(200, { "content-type": "application/json" });
+              response.end("false");
+              return;
+            }
+          }
 
           if (gifts) {
             const giftTable = path === "/rest/v1/gift_items" || path === "/rest/v1/gifts_received";

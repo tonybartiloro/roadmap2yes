@@ -129,7 +129,10 @@ function makeHome(over: Partial<HomeData> = {}): HomeData {
     visit: { previousSeenAt: "2026-11-20T08:00:00Z", welcomeDismissedAt: null },
     reference: reference(),
     steps: steps(),
-    payments: { ok: true, data: { upcoming: [], open: [], budgetDefined: true } },
+    payments: {
+      ok: true,
+      data: { upcoming: [], open: [], budgetDefined: true, committed: { paid: 0, remaining: 0 } },
+    },
     news: { ok: true, data: [] },
     ...over,
   };
@@ -246,7 +249,15 @@ describe("header states (design §6)", () => {
   it("after: days as spouses, who to thank, and only what is still to pay", () => {
     show({
       reference: reference("2026-11-12"),
-      payments: { ok: true, data: { upcoming: [], open: [PAYMENT], budgetDefined: true } },
+      payments: {
+        ok: true,
+        data: {
+          upcoming: [],
+          open: [PAYMENT],
+          budgetDefined: true,
+          committed: { paid: 0, remaining: 0 },
+        },
+      },
     });
     expect(screen.getByText("giorni da sposi")).toBeTruthy();
     expect(screen.getByText("i ringraziamenti")).toBeTruthy();
@@ -592,7 +603,15 @@ describe("rows and blocks", () => {
 
   it("payments near, only if there are any", () => {
     const view = show({
-      payments: { ok: true, data: { upcoming: [PAYMENT], open: [PAYMENT], budgetDefined: true } },
+      payments: {
+        ok: true,
+        data: {
+          upcoming: [PAYMENT],
+          open: [PAYMENT],
+          budgetDefined: true,
+          committed: { paid: 0, remaining: 0 },
+        },
+      },
     });
     const block = screen.getByRole("region", { name: "Pagamenti vicini" });
     expect(within(block).getByText(/Catering · Entro il 1 dic 2026/)).toBeTruthy();

@@ -40,8 +40,23 @@ export function AnswersRingSection({ people }: { people: Promise<People> }) {
   return guarded("Risposte", async () => <AnswersRing data={answersOf(await people)} />, true);
 }
 
-export function MoneyRingSection({ money }: { money: Promise<MoneyData> }) {
-  return guarded("Soldi", async () => <MoneyRing data={await money} />, true);
+/**
+ * `payments` also carries what is committed in Soldi: without it the figure could be wrong, so
+ * the money boxes show their error instead.
+ */
+export function MoneyRingSection({
+  money,
+  payments,
+}: {
+  money: Promise<MoneyData>;
+  payments: PaymentsData | null;
+}) {
+  if (!payments) return <SectionError title="Soldi" compact />;
+  return guarded(
+    "Soldi",
+    async () => <MoneyRing data={await money} committed={payments.committed} />,
+    true,
+  );
 }
 
 export function AnswersTileSection({ people }: { people: Promise<People> }) {
@@ -57,6 +72,7 @@ export function MoneyTileSection({
   money: Promise<MoneyData>;
   payments: PaymentsData | null;
 }) {
+  if (!payments) return <SectionError title="Non riesco a mostrarti i soldi" />;
   return guarded("Non riesco a mostrarti i soldi", async () => (
     <MoneyTile data={await money} payments={payments} />
   ));

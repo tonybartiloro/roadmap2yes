@@ -30,6 +30,9 @@ import {
 
 const MAX_NAMES = 5;
 
+/** The sheet the bar has open. */
+export type BarSheet = "menu" | "assign" | "seat" | "party" | null;
+
 /** "12 cambiano, 3 hanno già questo valore, 2 sposi saltati." computed before confirming (AC3). */
 function outcomeText(plan: PartyPlan): string {
   const parts = [
@@ -97,7 +100,13 @@ export function SelectionBar({
   skippedParty = 0,
   partyPlan,
   onSetParty,
+  vertical = false,
+  sheet,
+  onSheet,
 }: {
+  /** The open sheet, held by the caller so it outlives the bar moving at 1024 px. */
+  sheet?: BarSheet;
+  onSheet?: (sheet: BarSheet) => void;
   /** "Solo al party" among the selected: "Assegna a tavolo" says it leaves them out (AC6). */
   skippedParty?: number;
   /** The outcome of "Viene a" before it is done; given with `onSetParty`. */
@@ -130,18 +139,28 @@ export function SelectionBar({
    */
   onMarkPresence?: () => void;
   extraActions?: React.ReactNode;
+  /** In the right column of the computer: a card with the buttons one under the other. */
+  vertical?: boolean;
 }) {
   const { bar, height } = useBarHeight();
-  const [menu, setMenu] = useState(false);
-  const [assigning, setAssigning] = useState(false);
-  const [seating, setSeating] = useState(false);
+  const [own, setOwn] = useState<BarSheet>(null);
+  const opened = sheet === undefined ? own : sheet;
+  const show = (next: BarSheet) => (onSheet ?? setOwn)(next);
+  const opener = (name: BarSheet) => (open: boolean) => show(open ? name : null);
+  const menu = opened === "menu";
+  const assigning = opened === "assign";
+  const seating = opened === "seat";
+  const partyOpen = opened === "party";
+  const setMenu = opener("menu");
+  const setAssigning = opener("assign");
+  const setSeating = opener("seat");
+  const setPartyOpen = opener("party");
   const canSeat = tables.length > 0 && onAssignTable !== undefined;
   const [tableId, setTableId] = useState("");
   const [tableError, setTableError] = useState<string | undefined>();
   const [choice, setChoice] = useState<GroupChoice>(NO_GROUP);
   const [error, setError] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
-  const [partyOpen, setPartyOpen] = useState(false);
   const [partyValue, setPartyValue] = useState(true);
   const plan = onSetParty && partyPlan && partyOpen ? partyPlan(partyValue) : null;
   const tooMany = selectedCount > MAX_SELECTION;
@@ -170,12 +189,16 @@ export function SelectionBar({
 
   return (
     <>
-      <div aria-hidden className="h-52 print:hidden" style={{ height }} />
+      {vertical ? null : <div aria-hidden className="h-52 print:hidden" style={{ height }} />}
       <div
         ref={bar}
         role="region"
         aria-label="Azioni sulla selezione"
-        className="border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+        className={
+          vertical
+            ? "bg-card shadow-card flex flex-col gap-2 rounded-[24px] p-5"
+            : "border-border bg-card fixed inset-x-3 bottom-[var(--bar-space)] z-30 flex flex-col gap-1 rounded-lg border p-2 shadow-lg md:right-4 md:bottom-4 md:left-auto md:w-[28rem]"
+        }
         data-testid="selection-bar"
       >
         {/* Mounted before the sheet opens, so the first outcome (and each change) is announced. */}
@@ -188,7 +211,13 @@ export function SelectionBar({
           <p role="status" className="text-base font-semibold">
             {selectedCount} {selectedCount === 1 ? "selezionato" : "selezionati"}
           </p>
-          <Button type="button" variant="ghost" onClick={allSelected ? onClear : onSelectAll}>
+          {/* the negative margin puts the words flush with the edge of the buttons below */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mr-2 px-2"
+            onClick={allSelected ? onClear : onSelectAll}
+          >
             {allSelected
               ? "Deseleziona tutti"
               : `Seleziona tutti i ${filteredCount}${filtering ? " filtrati" : ""}`}
@@ -204,7 +233,11 @@ export function SelectionBar({
           </p>
         ) : null}
         {/* From 768 px the panel is 28 rem: a 2 x 2 grid, never one button alone on a second row. */}
-        <div className="flex flex-wrap gap-2 md:grid md:grid-cols-2">
+        <div
+          className={
+            vertical ? "flex flex-col gap-2" : "flex flex-wrap gap-2 md:grid md:grid-cols-2"
+          }
+        >
           {onMarkPresence ? (
             <>
               <Button type="button" disabled={none || busy} onClick={onMarkPresence}>
@@ -262,7 +295,7 @@ export function SelectionBar({
           >
             Elimina
           </Button>
-          <Button type="button" onClick={onDone}>
+          <Button type="button" variant="ghost" onClick={onDone}>
             Fine
           </Button>
         </div>
@@ -279,7 +312,6 @@ export function SelectionBar({
                 variant="outline"
                 className="justify-start"
                 onClick={() => {
-                  setMenu(false);
                   setAssigning(true);
                 }}
               >

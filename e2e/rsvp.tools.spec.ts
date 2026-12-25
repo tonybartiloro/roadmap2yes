@@ -25,6 +25,7 @@ import { loginAs } from "./support/auth";
 import { axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { queueAt } from "./support/chat";
+import { openSearch, summaryDetail } from "./support/guests";
 import { queueTitle, STILL_PREVIEW, whatsappTextOf, withoutShare } from "./support/inviti";
 import {
   addGuest,
@@ -67,7 +68,18 @@ async function openFilters(page: Page) {
   await page.getByTestId("filters-button").filter({ visible: true }).click();
   await expect(dialog(page).getByRole("heading", { name: "Filtri" })).toBeVisible();
 }
-const diet = (page: Page) => page.getByRole("button", { name: "Riepilogo alimentare" });
+const diet = (page: Page) =>
+  page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true });
+const openDiet = async (page: Page) => {
+  await summaryDetail(page);
+  await diet(page).click();
+};
+/** Closes the "Dettagli" sheet of a phone; nothing to close from 768 px. */
+const closeDetail = async (page: Page) => {
+  if (page.viewportSize()!.width >= 768) return;
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+};
 
 // ----------------------------------------------------------------------------- the queue's bits
 const queue = (page: Page) => page.getByRole("dialog", { name: "Invia i link" });
@@ -89,7 +101,7 @@ test("Presenze card: the numbers add up, the detail line, the toggles filter wit
 
   await expect(card(page).getByRole("heading", { level: 2, name: "Presenze" })).toBeVisible();
   const toggle = (word: string, n: number) =>
-    card(page).getByRole("button", { name: `${word} ${n}, mostra solo loro` });
+    card(page).getByRole("button", { name: `${n} ${word.toLowerCase()}, mostra solo loro` });
   for (const [word, n] of [
     ["Sì", d.counts.yes],
     ["No", d.counts.no],
@@ -99,11 +111,12 @@ test("Presenze card: the numbers add up, the detail line, the toggles filter wit
   }
   expect(d.counts.yes + d.counts.no + d.counts.pending).toBe(d.counts.total);
   // the 2 spouses are in the Sì (R-06): 11 adults; infants are in the Sì, and now take a seat
-  await expect(card(page)).toContainText(
+  await expect(await summaryDetail(page)).toContainText(
     new RegExp(
       `${d.counts.yesAdults} adulti\\s*·\\s*${d.counts.yesChildren} bambini\\s*·\\s*${d.counts.yesInfants} neonato\\s*·\\s*${d.counts.seats} posti`,
     ),
   );
+  await closeDetail(page);
   await expect(count(page)).toHaveText(`${d.counts.total} persone`);
 
   // a tap filters: chip, "14 di 44", the other numbers do not move
@@ -159,24 +172,26 @@ test("a zero is text, not a button; an empty card says 'Ancora nessun sì' and, 
   await open(page, w);
 
   await expect(
-    card(page).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+    card(page).getByRole("button", { name: "3 in attesa, mostra solo loro" }),
   ).toBeVisible();
   for (const word of ["Sì", "No"]) {
     await expect(card(page).getByTestId(`presence-${word === "Sì" ? "yes" : "no"}`)).toHaveText(
-      new RegExp(`${word}\\s*0`),
+      new RegExp(`0\\s*${word.toLowerCase()}`),
     );
-    await expect(card(page).getByRole("button", { name: new RegExp(`^${word} 0`) })).toHaveCount(0);
+    await expect(card(page).getByRole("button", { name: new RegExp(`^0 ${word.toLowerCase()}`) })).toHaveCount(0);
   }
-  await expect(card(page).getByText("Ancora nessun sì")).toBeVisible();
+  await expect((await summaryDetail(page)).getByText("Ancora nessun sì").first()).toBeVisible();
+  await closeDetail(page);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toBeVisible();
 
-  await diet(page).click();
+  await openDiet(page);
   await expect(
     page.getByTestId("diet-summary").filter({ visible: true }).getByText("Ancora nessun sì"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mostra nell'elenco" })).toHaveCount(0);
 
   // the empty state leads to the queue, whose step 1 says what is missing; "Non ora" closes it
+  await closeDetail(page);
   await card(page).getByRole("button", { name: "Invia i link" }).click();
   const q = queue(page);
   await expect(q.getByText("3 destinatari non hanno un link che funziona.")).toBeVisible();
@@ -192,13 +207,14 @@ test("a new wedding: the card starts with the 2 spouses as Sì, 'No' is a zero i
   await addGuest(w, { firstName: "Mario", lastName: "Verdi" });
   await open(page, w);
   await expect(
-    card(page).getByRole("button", { name: `Sì ${SPOUSES}, mostra solo loro` }),
+    card(page).getByRole("button", { name: `${SPOUSES} sì, mostra solo loro` }),
   ).toBeVisible();
-  await expect(card(page).getByTestId("presence-no")).toHaveText(/No\s*0/);
+  await expect(card(page).getByTestId("presence-no")).toHaveText(/0\s*no/);
   await expect(
-    card(page).getByRole("button", { name: "In attesa 1, mostra solo loro" }),
+    card(page).getByRole("button", { name: "1 in attesa, mostra solo loro" }),
   ).toBeVisible();
-  await expect(card(page)).toContainText(/2 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*2 posti/);
+  await expect(await summaryDetail(page)).toContainText(/2 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*2 posti/);
+  await closeDetail(page);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toBeVisible();
   // the spouses are no recipient: the queue holds only Mario
   await card(page).getByRole("button", { name: "Invia i link" }).click();
@@ -215,11 +231,12 @@ test("a Sì with no preference says so; once a link exists the 'no link yet' lin
   await open(page, w);
   // Mario and the 2 spouses
   await expect(
-    card(page).getByRole("button", { name: `Sì ${1 + SPOUSES}, mostra solo loro` }),
+    card(page).getByRole("button", { name: `${1 + SPOUSES} sì, mostra solo loro` }),
   ).toBeVisible();
-  await expect(card(page)).toContainText(/3 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*3 posti/);
+  await expect(await summaryDetail(page)).toContainText(/3 adulti\s*·\s*0 bambini\s*·\s*0 neonati\s*·\s*3 posti/);
+  await closeDetail(page);
   await expect(card(page).getByText("Non hai ancora mandato nessun link")).toHaveCount(0);
-  await diet(page).click();
+  await openDiet(page);
   await expect(
     page
       .getByTestId("diet-summary")
@@ -302,6 +319,7 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   const d = await seedRsvpTools(w);
   await open(page, w);
 
+  await summaryDetail(page);
   await expect(diet(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
   await diet(page).click();
@@ -340,13 +358,16 @@ test("dietary summary: closed, names under each diet, notes in full, 'Mostra nel
   await expect(
     page.getByRole("button", { name: "Rimuovi filtro Con preferenze alimentari" }),
   ).toBeVisible();
-  await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
+  // a phone closes "Dettagli" to show the list; from 768 px the summary stays open
+  if (page.viewportSize()!.width >= 768) await expect(diet(page)).toHaveAttribute("aria-expanded", "true");
+  else await expect(dialog(page)).toHaveCount(0);
   await expect(
-    card(page).getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }),
+    card(page).getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }),
   ).toBeVisible();
 
   // health data of other people: closed again after a reload
   await page.reload();
+  await summaryDetail(page);
   await expect(diet(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("diet-summary").filter({ visible: true })).toBeHidden();
 });
@@ -609,20 +630,24 @@ test.describe("320 px", () => {
       expect(box.height, key).toBeGreaterThanOrEqual(44);
       expect(box.width, key).toBeGreaterThanOrEqual(44);
     }
-    // "In attesa" may wrap, but never under 16 px
+    // secondary text is 14 px in the approved design, never smaller; what is typed into stays 16 px (iOS zoom)
     const sizes = await card(page).evaluate((el) =>
-      [...el.querySelectorAll("span, p")].map((n) => parseFloat(getComputedStyle(n).fontSize)),
+      [...el.querySelectorAll("span, p, button")].map((n) => parseFloat(getComputedStyle(n).fontSize)),
     );
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+    const typed = await (await openSearch(page)).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(typed, "search field").toBeGreaterThanOrEqual(16);
+    await page.getByRole("button", { name: "Chiudi la ricerca" }).click();
     const findings = await axeFindings(page, { include: "[data-testid=presence-card]" });
     expect(findings, describeFindings(findings)).toEqual([]);
 
     // the list is not buried: card + the two disclosures stay within two screens
-    const first = (await page.getByTestId("guest-row").first().boundingBox())!;
+    // a phone starts with the groups closed: the list begins with the first group card
+    const first = (await page.getByTestId("guest-group").first().boundingBox())!;
     test.info().annotations.push({ type: "first row y", description: String(Math.round(first.y)) });
     expect(first.y).toBeLessThan(2 * 740);
 
-    await diet(page).click();
+    await openDiet(page);
     await page
       .getByTestId("diet-summary")
       .filter({ visible: true })
@@ -630,6 +655,7 @@ test.describe("320 px", () => {
       .getByRole("button", { name: "Vegano · 1" })
       .click();
     expect(await noScroll(page)).toBeLessThanOrEqual(0);
+    await closeDetail(page);
 
     await openFilters(page);
     const show = dialog(page).getByRole("button", { name: /^Mostra \d+ persone$/ });

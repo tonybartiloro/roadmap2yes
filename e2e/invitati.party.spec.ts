@@ -15,6 +15,7 @@
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
+import { openPerson, summaryDetail, tablePanel } from "./support/guests";
 import { openRoom, ROOM_URL, tableById } from "./support/sala";
 import {
   addGuest,
@@ -237,10 +238,12 @@ test.describe("long flow at 320 px", () => {
     await open(page, w, 320);
     const card = page.getByTestId("presence-card").filter({ visible: true });
     // Sì = 2 spouses + Anna + Bruno + Neo; 2 of them at the party; seats = the other 3 (the infant at the party has none)
-    await expect(card.getByTestId("presence-party")).toHaveText("Sì 5, di cui 2 solo al party");
-    await expect(card).toContainText("Posti a tavola 3");
-    await expect(card).toContainText("1 neonato"); // the detail stays on every Sì
-    await expect(card.getByRole("button", { name: "No 1, mostra solo loro" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "1 no, mostra solo loro" })).toBeVisible();
+    const detail = await summaryDetail(page);
+    await expect(detail.getByTestId("presence-party").filter({ visible: true })).toHaveText("Sì 5, di cui 2 solo al party");
+    await expect(detail).toContainText("Posti a tavola 3");
+    await expect(detail).toContainText("1 neonato"); // the detail stays on every Sì
+    await page.keyboard.press("Escape");
     // the sign is in the row, and "Segna presenza" still takes them
     await expect(row(page, "Bruno Prova").getByTestId("party-badge")).toBeVisible();
     await page.getByRole("button", { name: "Altro", exact: true }).click();
@@ -302,7 +305,7 @@ test.describe("long flow at 320 px", () => {
 
     // 4. mark a seated person from the form: the table is named first, then Annulla puts them back
     const seat = (await stateOf(w)).get("Anna")!.seat;
-    await row(page, "Anna Prova").click();
+    await openPerson(page, "Anna Prova");
     await partyPick(page).getByText("Solo al party", { exact: true }).click();
     await expect(sheet(page).getByLabel("Tavolo")).toHaveCount(0); // the field gives way to the hint
     await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
@@ -402,7 +405,7 @@ test("desktop pass: the sign in the row, the candidate list and the confirmation
   await expect(row(page, "Bruno Prova").getByTestId("party-badge")).toHaveText("Solo al party");
   await expect(row(page, "Anna Prova").getByTestId("party-badge")).toHaveCount(0);
 
-  await row(page, "Anna Prova").click();
+  await openPerson(page, "Anna Prova");
   await partyPick(page).getByText("Solo al party", { exact: true }).click();
   await sheet(page).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Anna Prova lascia il tavolo «Rosa».");
@@ -413,7 +416,7 @@ test("desktop pass: the sign in the row, the candidate list and the confirmation
   await page.goto(ROOM_URL); // already signed in
   await expect(page.getByTestId("room-view")).toBeVisible();
   await tableById(page, rosa).click();
-  await sheet(page).getByRole("button", { name: "Aggiungi persone" }).click();
+  await tablePanel(page).getByRole("button", { name: "Aggiungi persone" }).click();
   const add = sheet(page).last();
   await expect(add.getByRole("checkbox", { name: "Aggiungi Bruno Prova" })).toHaveCount(0);
   await expect(add.getByText("1 persona solo al party non ha tavolo.")).toBeVisible();

@@ -81,7 +81,7 @@ export function slotsOf(db: Db, data: HomeData, now: Date): HomeSlots {
               ) : null}
               {access.readBudget ? (
                 <Suspense fallback={ringSkeleton}>
-                  <MoneyRingSection money={money()} />
+                  <MoneyRingSection money={money()} payments={payments.ok ? payments.data : null} />
                 </Suspense>
               ) : null}
               {!access.readTasks ? null : steps.ok ? (

@@ -29,7 +29,13 @@ export function useInviteRow(recipient: Recipient | null | undefined): InviteRow
 }
 
 /** The marks that ask for something to be done. */
-const TO_LOOK_AT: ReadonlySet<InviteRow["mark"]["kind"]> = new Set(["resend", "email_failed", "email_uncertain"]);
+const TO_LOOK_AT: ReadonlySet<InviteRow["mark"]["kind"]> = new Set([
+  "resend",
+  "email_failed",
+  "email_uncertain",
+]);
+
+export const needsAction = (row: InviteRow): boolean => TO_LOOK_AT.has(row.mark.kind);
 
 /** ", da rimandare": what the title of a group adds to its accessible name; empty when there is nothing to do. */
 export const markSuffix = (row: InviteRow | null): string =>
@@ -49,10 +55,10 @@ export function MarkLines({ row, state }: { row: InviteRow | null; state: LinkSt
   );
 }
 
-/** "Nuovo link" when the one they have stopped working, "Link" next to "Manda l'invito", else "Invia" as before. */
+/** "Nuovo link" when the one they have stopped working, "Link" next to "Manda l'invito", else "Invia il link". */
 export function linkButton(name: string, row: InviteRow | null, dead: boolean) {
   if (dead) return { text: "Nuovo link", label: `Nuovo link per ${name}` };
-  return { text: row?.sendable ? "Link" : "Invia", label: `Invia il link di ${name}` };
+  return { text: row?.sendable ? "Link" : "Invia il link", label: `Invia il link di ${name}` };
 }
 
 export const sendLabel = (name: string) => `Manda l'invito a ${name}`;
@@ -95,4 +101,60 @@ export function InviteButton({ row, className }: { row: InviteRow | null; classN
       ) : null}
     </>
   );
+}
+
+export interface InviteChoice {
+  key: "send" | "link" | "email" | "archive";
+  text: string;
+  /** Accessible name: says for whom. */
+  label: string;
+  onSelect: () => void;
+}
+
+/**
+ * What can be done with one invitation, the most useful first (design §3): "Manda l'invito", the link
+ * ("Nuovo link" when the old one is dead, "Invia il link" when none left yet), "Manda per email", "Inviti mandati".
+ */
+export function inviteChoices({
+  recipient,
+  row,
+  list,
+  dead,
+  onLink,
+}: {
+  recipient: Recipient;
+  row: InviteRow | null;
+  list: InviteList | null;
+  dead: boolean;
+  /** Opens the sheet of the link; null without the permission to write. */
+  onLink: ((recipient: Recipient) => void) | null;
+}): InviteChoice[] {
+  const choices: InviteChoice[] = [];
+  const send = Boolean(list?.canWrite && row?.sendable);
+  if (send)
+    choices.push({
+      key: "send",
+      text: "Manda l'invito",
+      label: sendLabel(recipient.name),
+      onSelect: () => list!.onOpen("invite", recipient),
+    });
+  if (onLink) {
+    const button = linkButton(recipient.name, row, dead);
+    choices.push({ key: "link", ...button, onSelect: () => onLink(recipient) });
+  }
+  if (list?.canWrite && list.email && row?.emailable)
+    choices.push({
+      key: "email",
+      text: "Manda per email",
+      label: emailLabel(recipient.name),
+      onSelect: () => list.onOpen("email", recipient),
+    });
+  if (list && row?.archived && !send)
+    choices.push({
+      key: "archive",
+      text: "Inviti mandati",
+      label: archiveLabel(recipient.name),
+      onSelect: () => list.onOpen("archive", recipient),
+    });
+  return choices;
 }

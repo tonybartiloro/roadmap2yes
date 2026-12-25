@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { GripVertical, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { GripVertical, Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,8 +12,10 @@ import {
   withoutSeat,
   type GuestTable,
 } from "@/domain/guests";
+import { cn } from "@/lib/utils";
 import { STALE_CODES, type GuestView } from "./data";
 import { restoreSeatsAction, setSeatAction } from "./seats-actions";
+import { SeatMenu } from "./SeatMenu";
 import { toastOverModal, undoToastOverModal } from "./toast-over-modal";
 import { compareNames, fullName } from "./view";
 
@@ -107,7 +109,8 @@ export async function moveToSeat(input: {
  * Drag: the handle (decorative, 44 px) moves a person to another seat of THIS table with pointer
  * events and no library; the target row says "Libero" or "Scambia con Anna". The keyboard and
  * screen-reader equivalent is always "Cambia posto" (WCAG 2.5.7). Without `numbered` (database
- * without seats) it is the plain list of people.
+ * without seats) it is the plain list of people. `compact` (the right column): the number in a
+ * circle is the handle, and the two commands of a person are under "⋯".
  */
 export function SeatList({
   table,
@@ -115,6 +118,7 @@ export function SeatList({
   tables,
   numbered,
   readOnly,
+  compact = false,
   onAdd,
   onChangeSeat,
   onRemove,
@@ -126,6 +130,7 @@ export function SeatList({
   tables: readonly GuestTable[];
   numbered: boolean;
   readOnly: boolean;
+  compact?: boolean;
   onAdd: () => void;
   onChangeSeat: (guest: GuestView) => void;
   onRemove: (guest: GuestView) => void;
@@ -133,8 +138,36 @@ export function SeatList({
 }) {
   const [drag, setDrag] = useState<{ id: string; from: number; over: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const seatlessId = useId();
   const origin = useRef<{ x: number; y: number } | null>(null);
   const active = useRef(false);
+  // the person of the last "⋯" used, with the seat they had: their row is about to change
+  const pending = useRef<{ id: string; seat: number | null } | null>(null);
+
+  // Every render: the answer of the server may come long after the command, or before the dialog closes.
+  useEffect(() => {
+    const was = pending.current;
+    if (!was) return;
+    const now = members.find((g) => g.id === was.id);
+    if (now && (now.seat ?? null) === was.seat) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const settle = (tries: number) => {
+      const held = document.activeElement;
+      if (held?.closest('[role="dialog"], [role="menu"]')) {
+        if (tries > 0) timer = setTimeout(() => settle(tries - 1), 100);
+        return;
+      }
+      pending.current = null;
+      if (held && held !== document.body) return;
+      const panel = document.querySelector('[data-testid="table-panel"]');
+      const target = now
+        ? panel?.querySelector<HTMLElement>(`[data-seat-more="${was.id}"]`)
+        : panel?.querySelector<HTMLElement>(`[data-seat-row="${was.seat}"] button`);
+      (target ?? panel?.querySelector<HTMLElement>("h2"))?.focus();
+    };
+    timer = setTimeout(() => settle(10), 80);
+    return () => clearTimeout(timer);
+  });
 
   useEffect(() => {
     if (!drag) return;
@@ -165,8 +198,38 @@ export function SeatList({
     );
   }
 
+  function menu(g: GuestView) {
+    if (readOnly) return null;
+    const follow = () => {
+      pending.current = { id: g.id, seat: g.seat ?? null };
+    };
+    return (
+      <SeatMenu
+        id={g.id}
+        name={fullName(g)}
+        onChangeSeat={
+          numbered
+            ? () => {
+                follow();
+                onChangeSeat(g);
+              }
+            : undefined
+        }
+        onRemove={
+          isSpouse(g)
+            ? undefined
+            : () => {
+                follow();
+                onRemove(g);
+              }
+        }
+      />
+    );
+  }
+
   function actions(g: GuestView) {
     if (readOnly) return null;
+    if (compact) return menu(g);
     return (
       <>
         <Button
@@ -206,7 +269,7 @@ export function SeatList({
             className="border-border flex items-center justify-between gap-2 border-b py-1 last:border-b-0"
           >
             <span className="min-w-0 break-words">{fullName(g)}</span>
-            {removable(g)}
+            {compact ? menu(g) : removable(g)}
           </li>
         ))}
       </ul>
@@ -269,19 +332,36 @@ export function SeatList({
         {slots.map(({ seat, person }) => {
           const target = overText(seat);
           const reserved = table.spouses && (seat === SPOUSE_SEAT.A || seat === SPOUSE_SEAT.B);
+          const circle = compact ? (
+            <span
+              className={cn(
+                "tabular flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                person ? "bg-muted text-foreground" : "border-input text-foreground border",
+              )}
+            >
+              {seat}
+            </span>
+          ) : null;
           return (
             <li
               key={seat}
               data-seat-row={seat}
-              className={`border-border flex flex-wrap items-center gap-x-2 border-b py-1 last:border-b-0 ${
-                target ? "ring-primary ring-2" : ""
-              } ${drag?.id === person?.id && drag ? "opacity-60" : ""}`}
+              className={cn(
+                "border-border flex items-center gap-x-2",
+                compact ? "" : "flex-wrap border-b py-1 last:border-b-0",
+                target && "ring-primary ring-2",
+                drag && drag.id === person?.id && "opacity-60",
+              )}
             >
               {person && !readOnly ? (
                 <span
                   aria-hidden
                   data-testid={`seat-handle-${seat}`}
-                  className="text-muted-foreground flex size-11 shrink-0 cursor-grab touch-none items-center justify-center"
+                  className={cn(
+                    "text-muted-foreground flex size-11 shrink-0 cursor-grab touch-none items-center justify-center",
+                    // the circle starts at the edge of the column, the target stays 44 px
+                    compact && "-ml-2",
+                  )}
                   onPointerDown={(event) => {
                     if (busy || (event.pointerType === "mouse" && event.button !== 0)) return;
                     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -296,18 +376,28 @@ export function SeatList({
                     active.current = false;
                   }}
                 >
-                  <GripVertical className="size-5" />
+                  {circle ?? <GripVertical className="size-5" />}
                 </span>
               ) : (
-                <span aria-hidden className="size-11 shrink-0" />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-11 shrink-0 items-center justify-center",
+                    compact && "-ml-2",
+                  )}
+                >
+                  {circle}
+                </span>
               )}
-              <span className={NAME_CLASS}>
-                <span className="tabular-nums">{seat}</span>
-                {" · "}
+              <span className={compact ? "min-w-0 flex-1 break-words" : NAME_CLASS}>
+                <span className={compact ? "sr-only" : "tabular-nums"}>{seat}</span>
+                <span className={compact ? "sr-only" : undefined}>{" · "}</span>
                 {person ? (
                   fullName(person)
                 ) : (
-                  <span className="text-muted-foreground">libero</span>
+                  <span className="text-muted-foreground">
+                    {compact ? "Posto libero" : "libero"}
+                  </span>
                 )}{" "}
                 {person ? tags(person) : null}
                 {reserved && !(person && isSpouse(person)) ? (
@@ -319,7 +409,18 @@ export function SeatList({
               </span>
               {person ? (
                 actions(person)
-              ) : readOnly ? null : (
+              ) : readOnly ? null : compact ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-foreground -mr-3 shrink-0"
+                  aria-label={`Aggiungi al posto ${seat}`}
+                  onClick={onAdd}
+                >
+                  <Plus aria-hidden />
+                </Button>
+              ) : (
                 <Button type="button" variant="ghost" onClick={onAdd}>
                   Aggiungi
                 </Button>
@@ -334,8 +435,8 @@ export function SeatList({
         </p>
       ) : null}
       {without.length > 0 ? (
-        <section aria-labelledby="seatless" className="flex flex-col gap-1">
-          <h3 id="seatless" className="text-lg font-semibold">
+        <section aria-labelledby={seatlessId} className="flex flex-col gap-1">
+          <h3 id={seatlessId} className="text-lg font-semibold">
             Senza posto ({without.length})
           </h3>
           <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
@@ -346,9 +447,13 @@ export function SeatList({
             {without.map((g) => (
               <li
                 key={g.id}
-                className="border-border flex flex-wrap items-center gap-x-2 border-b py-1 last:border-b-0"
+                className={cn(
+                  "border-border flex flex-wrap items-center gap-x-2",
+                  !compact && "border-b py-1 last:border-b-0",
+                )}
               >
-                <span className={NAME_CLASS}>
+                {/* in the column the names start where those of the seats do */}
+                <span className={compact ? "min-w-0 flex-1 pl-11 break-words" : NAME_CLASS}>
                   {fullName(g)} {tags(g)}
                 </span>
                 {actions(g)}

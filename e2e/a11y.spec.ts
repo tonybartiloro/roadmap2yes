@@ -11,6 +11,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { openGroup, openPerson, summaryDetail } from "./support/guests";
 import { setNow } from "./support/clock";
 import { animationsDone, axeFindings, bestPracticeFindings, describeFindings } from "./support/axe";
 import { expect, newFounder, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -388,11 +389,13 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
         await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
         await check(`${theme} / card`);
 
-        await page.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
-        await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
+        await page.getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }).click();
+        await summaryDetail(page);
+        await page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true }).click();
         const panel = page.getByTestId("diet-summary").filter({ visible: true });
         await panel.getByRole("button", { name: "Vegano · 1" }).click();
         await check(`${theme} / Sì on, summary open`);
+        if (page.viewportSize()!.width < 768) await page.keyboard.press("Escape"); // "Dettagli"
         await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
 
         await page.getByTestId("filters-button").filter({ visible: true }).click();
@@ -481,7 +484,7 @@ test.describe("axe on the couple's PR2 screens (WCAG 2.2 AA)", () => {
         await page.keyboard.press("Escape");
         await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
 
-        await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+        await openPerson(page, "Anna Rossi");
         await expect(
           page.getByRole("dialog").getByRole("group", { name: "Presenza" }),
         ).toBeVisible();
@@ -968,12 +971,16 @@ test.describe("axe on the party-only surfaces (FEAT-2026-012, 320 px)", () => {
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.setViewportSize({ width: 320, height: 760 });
     await page.goto("/invitati");
+    await openGroup(page, "Famiglia Verdi"); // a phone starts with the groups closed
     await expect(page.getByTestId("party-badge").first()).toBeVisible();
     await settled(); // list, rows with the sign, summary "di cui 2 solo al party", Presenze with "Posti a tavola"
-    await expect(page.getByTestId("presence-party")).toBeVisible();
+    const detail = await summaryDetail(page);
+    await expect(detail.getByTestId("presence-party").filter({ visible: true })).toBeVisible();
+    await settled(); // the detail of the summary ("Dettagli" on a phone)
+    if (page.viewportSize()!.width < 768) await page.keyboard.press("Escape");
     expect(await noScroll(page), "320 px").toBeLessThanOrEqual(0);
 
-    await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+    await openPerson(page, "Anna Rossi");
     await dialog
       .getByRole("group", { name: "Viene a" })
       .getByText("Solo al party", { exact: true })

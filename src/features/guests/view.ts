@@ -7,6 +7,7 @@ import {
   type GuestSide,
 } from "@/domain/guests";
 import type { BulkPrevious, GroupView, GuestView } from "./data";
+import { formatSharedDay, type RsvpResponse } from "@/features/rsvp/view";
 
 /**
  * The `party` entry the Annulla of the form's mark sends to `undoPartyAction` (INVOKER, under RLS):
@@ -138,4 +139,51 @@ export function buildSections(
     });
   }
   return sections;
+}
+
+/** "AV" of "Anna Verdi"; one letter without a last name. */
+export const initials = (g: Pick<Guest, "firstName" | "lastName">): string =>
+  [g.firstName, g.lastName].map((part) => part?.trim().charAt(0).toUpperCase() ?? "").join("");
+
+/** Where a group sits: "Tavolo 2", "2 tavoli", "Tavolo 2, 1 senza", "Senza tavolo"; `null` without tables. */
+export function groupTableText(
+  members: readonly Pick<GuestView, "tableId" | "partyOnly">[],
+  labels: ReadonlyMap<string, string> | null,
+): string | null {
+  // who comes only to the party has no table by rule
+  const seated = members.filter((m) => m.partyOnly !== true);
+  if (!labels || seated.length === 0) return null;
+  const at = seated.flatMap((m) => (m.tableId && labels.has(m.tableId) ? [m.tableId] : []));
+  const tables = new Set(at);
+  const without = seated.length - at.length;
+  if (tables.size === 0) return "Senza tavolo";
+  const where = tables.size === 1 ? labels.get([...tables][0]!)! : `${tables.size} tavoli`;
+  return without > 0 ? `${where}, ${without} senza` : where;
+}
+
+export interface GroupAnswer {
+  /** "Vengono", "Non vengono", "In attesa", "4 sì, 2 no", "2 su 8". */
+  text: string;
+  tone: "yes" | "no" | "pending";
+}
+
+/** The one state of a group, in words. `null` for an empty one. */
+export function groupAnswer(presences: readonly ("yes" | "no" | "pending")[]): GroupAnswer | null {
+  const all = presences.length;
+  if (all === 0) return null;
+  const yes = presences.filter((p) => p === "yes").length;
+  const no = presences.filter((p) => p === "no").length;
+  if (yes === all) return { text: all === 1 ? "Viene" : "Vengono", tone: "yes" };
+  if (no === all) return { text: all === 1 ? "Non viene" : "Non vengono", tone: "no" };
+  if (yes + no === 0) return { text: "In attesa", tone: "pending" };
+  if (yes + no === all) return { text: `${yes} sì, ${no} no`, tone: "yes" };
+  return { text: `${yes + no} su ${all}`, tone: "pending" };
+}
+
+export const SPOUSE_PRESENCE = "La presenza degli sposi è sempre Sì.";
+
+/** "Ultima risposta: 12 dic, da voi". */
+export function lastAnswer(response: Pick<RsvpResponse, "source" | "answeredAt">): string {
+  const who = response.source === "couple" ? "da voi" : "dall'invitato";
+  return `Ultima risposta: ${formatSharedDay(response.answeredAt)}, ${who}`;
 }

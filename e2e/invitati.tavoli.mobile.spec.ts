@@ -180,7 +180,7 @@ test("capacity: over it is allowed and written in text and in the summary; infan
   await expect(card(page, "Rosa")).toContainText("3 / 2 posti");
   await expect(card(page, "Rosa")).toContainText("Oltre la capienza di 2");
   await tabs.people(page).click();
-  await expect(page.getByTestId("guests-summary")).toContainText("1 tavolo oltre la capienza");
+  await expect(page.getByText("1 tavolo oltre la capienza", { exact: true })).toBeVisible();
 
   // an infant is seated and takes a place (AC24)
   await tabs.tables(page).click();
@@ -243,7 +243,7 @@ test("a whole group at a table: those seated elsewhere are asked about; 'Lascia 
   // 1. Mario sits at "Uno": the other two go to "Due" only after the question; "Lascia dove sono"
   await addGroup("Due");
   const ask = page.getByRole("alertdialog");
-  await expect(ask).toContainText("1 di loro sono già al tavolo Uno: li sposto qui?");
+  await expect(ask).toContainText("1 di loro è già al tavolo Uno: li sposto qui?");
   await ask.getByRole("button", { name: "Lascia dove sono" }).click();
   await expect(sheet(page)).toHaveCount(0); // nothing stays open behind the toast
   await expect.poll(() => tableOf(w, "Luisa")).toBe(t2);

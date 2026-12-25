@@ -172,7 +172,7 @@ describe("summary and empty state (AC1, AC8)", () => {
     expect(screen.getByTestId("guests-summary").textContent).toContain(
       "5 persone · 3 adulti · 1 bambino · 1 neonato",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Per lato/ }));
     expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
     expect(screen.getByTestId("side-none").textContent).toContain("Non indicato: 1 persona");
   });
@@ -192,9 +192,7 @@ describe("row accessible name (WCAG 2.5.3)", () => {
 
 describe("desktop columns (design 7, DES-03)", () => {
   const headers = (container: HTMLElement) =>
-    [...container.querySelectorAll("[aria-hidden=true].md\\:grid > span")].map(
-      (s) => s.textContent,
-    );
+    [...container.querySelectorAll("[data-testid=column-header] > span")].map((s) => s.textContent);
   it("shows the column header once for the whole grouped list, and keeps the separators in the DOM (REV-60, REV-62)", () => {
     const { container } = renderScreen({
       guests: [
@@ -203,8 +201,10 @@ describe("desktop columns (design 7, DES-03)", () => {
       ],
       groups: [group("g1", "Famiglia Rossi"), group("g2", "Famiglia Verdi")],
     });
-    expect(container.querySelectorAll("[aria-hidden=true].md\\:grid")).toHaveLength(1);
-    const sep = screen.getByRole("button", { name: /^Luca Rossi/ }).querySelector(".md\\:sr-only");
+    expect(container.querySelectorAll("[data-testid=column-header]")).toHaveLength(1);
+    const sep = screen
+      .getByRole("button", { name: /^Luca Rossi/ })
+      .querySelector('[class~="@min-[640px]:sr-only"]');
     expect(sep?.textContent).toBe("·");
   });
 
@@ -215,7 +215,7 @@ describe("desktop columns (design 7, DES-03)", () => {
     });
     expect(headers(container)).toEqual(["Nome", "Tipo", "Lato"]);
     const row = screen.getByTestId("guest-row");
-    expect(row.innerHTML).toContain("md:grid-cols-[minmax(8rem,1fr)_5rem_minmax(0,6.5rem)]");
+    expect(row.innerHTML).toContain("@min-[640px]:grid-cols-[40px_minmax(8rem,1fr)_5rem_6.5rem]");
     // an adult reads "Adulto" (visible from 768 px, screen reader below)
     expect(row.textContent).toContain("Bambino");
   });
@@ -246,8 +246,12 @@ describe("desktop columns (design 7, DES-03)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Seleziona Luca Rossi" }));
     expect(screen.getByText("1 selezionato")).toBeTruthy();
-    const header = container.querySelector("[aria-hidden=true].md\\:grid");
-    expect(header?.className).toContain("md:pl-12");
+    // the checkbox sits where the initials were: header and rows keep the same columns
+    const columns = (el: Element | null) =>
+      el?.className.split(" ").filter((c) => c.includes("grid-cols"));
+    expect(columns(container.querySelector("[data-testid=column-header]"))).toEqual(
+      columns(screen.getByTestId("guest-row").querySelector("label")),
+    );
   });
 });
 
@@ -259,7 +263,7 @@ describe("filters (AC9)", () => {
     const panel = screen.getByRole("dialog");
     await userEvent.click(within(panel).getByRole("button", { name: /Mostra 2 persone/ }));
     expect(screen.getByTestId("guests-count").textContent).toBe("2 di 5 persone");
-    await userEvent.click(screen.getByRole("button", { name: "Per lato" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Per lato/ }));
     expect(screen.getByTestId("side-A").textContent).toContain("Tito: 2 persone");
     await userEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Lato: Tito" }));
     expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
@@ -756,276 +760,6 @@ const tbl = (
   version: 1,
 });
 
-describe("tables (AC14-AC16)", () => {
-  it("shows the Tavoli tab with 'Crea tavolo' and no trace of tables elsewhere when there are none", async () => {
-    renderScreen({ guests: [guest(), guest()] });
-    expect(screen.getByRole("tab", { name: "Tavoli" })).toBeTruthy();
-    // no table filter, no table field, no 'Assegna a tavolo', no summary line
-    await userEvent.click(screen.getByRole("button", { name: /Filtri/ }));
-    expect(screen.queryByLabelText("Tavolo")).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
-    await userEvent.click(screen.getByRole("button", { name: "Una persona" }));
-    expect(screen.queryByLabelText("Tavolo")).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    expect(screen.getByText("Ti servono i tavoli? Creali quando vuoi.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Crea tavolo" })).toBeTruthy();
-  });
-
-  it("creates a table; a capacity outside 1-50 is refused in Italian", async () => {
-    tableActions.addTableAction.mockResolvedValue(ok({ tableId: "t" }));
-    renderScreen();
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    await userEvent.click(screen.getByRole("button", { name: "Crea tavolo" }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Nome del tavolo" }), "Rossi");
-    await userEvent.type(screen.getByRole("textbox", { name: "Capienza" }), "51");
-    await userEvent.click(screen.getByRole("button", { name: "Crea tavolo" }));
-    expect(screen.getByText(/numero intero da 1 a 50/)).toBeTruthy();
-    expect(tableActions.addTableAction).not.toHaveBeenCalled();
-    await userEvent.clear(screen.getByRole("textbox", { name: "Capienza" }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Capienza" }), "8");
-    await userEvent.click(screen.getByRole("button", { name: "Crea tavolo" }));
-    await waitFor(() =>
-      expect(tableActions.addTableAction).toHaveBeenCalledWith({ name: "Rossi", capacity: 8 }),
-    );
-  });
-
-  it("shows seats in text, 'Oltre la capienza' without colour alone, infants apart, and the summary line", async () => {
-    const t = tbl("t1", "Rossi", 2);
-    const seated = [
-      guest({ tableId: "t1" }),
-      guest({ tableId: "t1" }),
-      guest({ tableId: "t1", category: "child" }),
-      guest({ tableId: "t1", category: "infant" }),
-    ];
-    renderScreen({ guests: seated, tables: [t] });
-    expect(screen.getByText("1 tavolo oltre la capienza")).toBeTruthy();
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    const card = screen.getByTestId("table-card");
-    expect(card.textContent).toContain("4 / 2 posti");
-    expect(card.textContent).toContain("Oltre la capienza di 2");
-    expect(card.textContent).not.toContain("non occupano posto");
-  });
-
-  it("with a table: the person sheet has the table field, the filter works, the row shows it", async () => {
-    const t = tbl("t1", "Rossi", 8);
-    renderScreen({
-      guests: [guest({ firstName: "Mario", tableId: "t1" }), guest({ firstName: "Luca" })],
-      tables: [t],
-    });
-    expect(screen.getByText(/Tavolo Rossi/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Filtri/ }));
-    await userEvent.selectOptions(screen.getByLabelText("Tavolo"), "none");
-    expect(screen.getByTestId("guests-count").textContent).toBe("1 di 2 persone");
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Rimuovi filtro Tavolo: Senza tavolo" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /^Mario Rossi/ }));
-    expect((screen.getByLabelText("Tavolo") as HTMLSelectElement).value).toBe("t1");
-  });
-
-  it("assigns the selected people to a table from the bar", async () => {
-    actions.bulkGuestsAction.mockResolvedValue(ok({ previous: [], changed: 2 }));
-    const guests = [guest(), guest()];
-    renderScreen({ guests, tables: [tbl("t1", "Rossi", 8)] });
-    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-    await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
-    await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 2" }));
-    await userEvent.click(screen.getByRole("button", { name: "Assegna a tavolo" }));
-    await userEvent.selectOptions(screen.getByLabelText("Tavolo"), "t1");
-    await userEvent.click(screen.getByRole("button", { name: "Assegna" }));
-    await waitFor(() =>
-      expect(actions.bulkGuestsAction).toHaveBeenCalledWith({
-        ids: guests.map((g) => g.id),
-        op: "assign_table",
-        target: "t1",
-      }),
-    );
-  });
-
-  it("closes every sheet after seating people, so the Annulla toast can be clicked (AC7)", async () => {
-    actions.bulkGuestsAction.mockResolvedValue(ok({ previous: [], changed: 1 }));
-    const mario = guest({ firstName: "Mario" });
-    renderScreen({ guests: [mario], tables: [tbl("t1", "Rossi", 8)] });
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Rossi/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Aggiungi persone" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Aggiungi Mario Rossi" }));
-    await userEvent.click(screen.getByRole("button", { name: "Aggiungi 1 persona" }));
-    await waitFor(() => expect(actions.bulkGuestsAction).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const toastButton = await screen.findAllByRole("button", { name: "Annulla" });
-    expect(toastButton.some((b) => b.closest("[data-sonner-toast]"))).toBe(true);
-  });
-
-  describe("a whole group (AC15)", () => {
-    const setup = async () => {
-      actions.bulkGuestsAction.mockResolvedValue(ok({ previous: [], changed: 1 }));
-      const free = guest({ groupId: "g1" });
-      const elsewhere = guest({ groupId: "g1", tableId: "t2" });
-      renderScreen({
-        guests: [free, elsewhere],
-        groups: [group("g1", "Famiglia Rossi")],
-        tables: [tbl("t1", "Uno", 8), tbl("t2", "Due", 8)],
-      });
-      await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-      await userEvent.click(screen.getByRole("button", { name: /^Uno/ }));
-      await userEvent.click(screen.getByRole("button", { name: "Aggiungi un gruppo intero" }));
-      await userEvent.selectOptions(screen.getByLabelText("Gruppo"), "g1");
-      await userEvent.click(screen.getByRole("button", { name: "Aggiungi il gruppo" }));
-      return { free, elsewhere };
-    };
-
-    it("asks first when someone sits elsewhere, and 'Sposta' moves everybody", async () => {
-      const { free, elsewhere } = await setup();
-      expect(screen.getByText("1 di loro sono già al tavolo Due: li sposto qui?")).toBeTruthy();
-      expect(actions.bulkGuestsAction).not.toHaveBeenCalled();
-      await userEvent.click(screen.getByRole("button", { name: "Sposta" }));
-      await waitFor(() =>
-        expect(actions.bulkGuestsAction).toHaveBeenCalledWith({
-          ids: [free.id, elsewhere.id],
-          op: "assign_table",
-          target: "t1",
-        }),
-      );
-    });
-
-    it("'Lascia dove sono' seats only the people without a table", async () => {
-      const { free } = await setup();
-      await userEvent.click(screen.getByRole("button", { name: "Lascia dove sono" }));
-      await waitFor(() =>
-        expect(actions.bulkGuestsAction).toHaveBeenCalledWith({
-          ids: [free.id],
-          op: "assign_table",
-          target: "t1",
-        }),
-      );
-    });
-
-    async function openGroupSheet(guests: GuestView[]) {
-      renderScreen({
-        guests,
-        groups: [group("g1", "Famiglia Rossi")],
-        tables: [tbl("t1", "Uno", 8), tbl("t2", "Due", 8)],
-      });
-      await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-      await userEvent.click(screen.getByRole("button", { name: /^Uno/ }));
-      await userEvent.click(screen.getByRole("button", { name: "Aggiungi un gruppo intero" }));
-      await userEvent.selectOptions(screen.getByLabelText("Gruppo"), "g1");
-      await userEvent.click(screen.getByRole("button", { name: "Aggiungi il gruppo" }));
-    }
-
-    it("'Lascia dove sono' with nobody free says so and closes, never a silent no-op", async () => {
-      await openGroupSheet([guest({ groupId: "g1", tableId: "t2" })]);
-      await userEvent.click(screen.getByRole("button", { name: "Lascia dove sono" }));
-      await waitFor(() =>
-        expect(toast).toHaveBeenCalledWith("Nessuno aggiunto: sono rimasti dove erano."),
-      );
-      expect(actions.bulkGuestsAction).not.toHaveBeenCalled();
-      expect(screen.queryByRole("button", { name: "Aggiungi il gruppo" })).toBeNull();
-    });
-
-    it("a group without people shows a note and writes nothing", async () => {
-      await openGroupSheet([guest()]);
-      expect(screen.getByText(/Questo gruppo non ha ancora persone/)).toBeTruthy();
-      expect(actions.bulkGuestsAction).not.toHaveBeenCalled();
-    });
-  });
-
-  it("deleting a group for good says how many people stay without a group", async () => {
-    actions.purgeEntityAction.mockResolvedValue({ ok: true, data: undefined });
-    renderScreen({
-      guests: [guest({ groupId: "g1" }), guest({ groupId: "g1" }), guest({ groupId: "g1" })],
-      groups: [group("g1", "Famiglia Rossi", "2026-11-01T10:00:00Z")],
-    });
-    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-    await userEvent.click(screen.getByRole("button", { name: /Eliminati di recente/ }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Elimina definitivamente Famiglia Rossi" }),
-    );
-    expect(
-      within(screen.getByRole("alertdialog")).getByText(
-        /Le 3 persone che ne fanno parte restano, senza gruppo\./,
-      ),
-    ).toBeTruthy();
-  });
-
-  it("shows a stale edit of a table as the conflict dialog", async () => {
-    tableActions.updateTableAction.mockResolvedValue({
-      ok: false,
-      code: "conflict",
-      message: "x",
-      conflict: {
-        current: { name: "Altro", capacity: 4, version: 3 },
-        changedByName: "Jolanda",
-        changedAt: new Date().toISOString(),
-      },
-    });
-    renderScreen({ tables: [tbl("t1", "Rossi", 8)] });
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Rossi/ }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Nome del tavolo" }), "x");
-    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
-    expect(await screen.findByText(/Jolanda ha modificato questo elemento/)).toBeTruthy();
-  });
-
-  it("removes a person from the table with a direct assignment", async () => {
-    actions.assignGuestAction.mockResolvedValue({ ok: true, data: undefined });
-    const mario = guest({ firstName: "Mario", tableId: "t1" });
-    renderScreen({ guests: [mario], tables: [tbl("t1", "Rossi", 8)] });
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Rossi/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Rimuovi dal tavolo Mario Rossi" }));
-    expect(actions.assignGuestAction).toHaveBeenCalledWith({ guestId: mario.id, tableId: null });
-  });
-
-  it("deleting a table asks first and says what happens to the people", async () => {
-    actions.removeEntityAction.mockResolvedValue(ok({ version: 2 }));
-    renderScreen({
-      guests: [guest({ tableId: "t1" }), guest({ tableId: "t1" })],
-      tables: [tbl("t1", "Rossi", 8)],
-    });
-    await userEvent.click(screen.getByRole("tab", { name: "Tavoli" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Rossi/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Elimina il tavolo" }));
-    expect(screen.getByText(/Le 2 persone restano, senza tavolo/)).toBeTruthy();
-    await userEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Elimina il tavolo" }),
-    );
-    await waitFor(() =>
-      expect(actions.removeEntityAction).toHaveBeenCalledWith({
-        kind: "table",
-        id: "t1",
-        version: 1,
-      }),
-    );
-  });
-
-  it("a deleted table sends its people to 'Senza tavolo', and permanent deletion names how many", async () => {
-    const deleted = "2026-11-01T10:00:00Z";
-    actions.purgeEntityAction.mockResolvedValue({ ok: true, data: undefined });
-    renderScreen({
-      guests: [guest({ tableId: "t1" }), guest({ tableId: "t1" })],
-      tables: [tbl("t1", "Rossi", 8, deleted)],
-    });
-    // no live table: no table text on the rows, no filter
-    expect(screen.queryByText(/Tavolo Rossi/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Altro" }));
-    await userEvent.click(screen.getByRole("button", { name: /Eliminati di recente/ }));
-    expect(screen.getByText("2 persone, rientrano se lo ripristini")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Elimina definitivamente Rossi" }));
-    expect(screen.getByText(/Le 2 persone che ne fanno parte restano, senza tavolo/)).toBeTruthy();
-    await userEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: "Elimina definitivamente",
-      }),
-    );
-    expect(actions.purgeEntityAction).toHaveBeenCalledWith({ kind: "table", id: "t1" });
-  });
-});
-
 describe("RSVP in the list (AC1, AC8, AC9)", () => {
   const NOW = "2027-01-10T10:00:00Z";
   const link = (extra: Partial<RsvpLink>): RsvpLink => ({
@@ -1116,9 +850,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       }),
     });
     const toggle = screen.getByRole("button", { name: /^Famiglia Rossi, / });
-    expect(toggle.textContent).toContain("1 sì · 1 in attesa");
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Famiglia Rossi, 2 adulti, 1 sì, 1 in attesa, link condiviso il 8 gennaio",
+    expect(toggle.textContent).toContain("1 su 2");
+    expect(toggle.querySelector(".sr-only")?.textContent).toMatch(
+      /^Famiglia Rossi, 2 adulti, 1 sì, 1 in attesa, link condiviso il 8 gennaio/,
     );
     expect(screen.getByText("Condiviso il 8 gennaio")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Invia il link di Famiglia Rossi" }));
@@ -1130,13 +864,16 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     const f = fixture();
     renderRsvp(f, { snapshot: snap({ responses: [answer(f.anna.id, "yes")] }) });
     expect(
-      within(screen.getByRole("button", { name: /^Anna Rossi/ })).getByText("Sì"),
+      within(screen.getByRole("button", { name: /^Anna Rossi/ })).getByText("Viene"),
     ).toBeTruthy();
     expect(
       within(screen.getByRole("button", { name: /^Paolo Rossi/ })).getByText("In attesa"),
     ).toBeTruthy();
+    // nothing to do: the row says nothing about the link, her sheet does
     const sara = screen.getByRole("button", { name: /^Sara Bianchi/ });
-    expect(within(sara).getByText("Nessun link")).toBeTruthy();
+    expect(within(sara).queryByText("Nessun link")).toBeNull();
+    await userEvent.click(sara);
+    expect(screen.getByText("Invito: link personale, nessun link")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Invia il link di Sara Bianchi" }));
     expect(await screen.findByText("Link di Sara Bianchi")).toBeTruthy();
   });
@@ -1146,7 +883,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     renderRsvp(f, { snapshot: snap({ links: [link({ groupId: "g1" })] }) });
     expect(screen.getByText("Risponde ognuno per sé")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Invia il link di Amici" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Anna Rossi/ }));
     expect(screen.getByRole("button", { name: "Invia il link di Anna Rossi" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
     await userEvent.click(screen.getByRole("button", { name: "Come rispondono" }));
     // the three choices, the group's own mode checked (AC17)
@@ -1250,7 +989,8 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(screen.getByText("Serve il permesso di modifica.")).toBeTruthy();
     expect(screen.getByText("Risponde ognuno per sé")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Invia il link/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Azioni del gruppo Famiglia Rossi" }));
+    // design §6: read only has no write action, so the group has no "Azioni" at all
+    expect(screen.queryByRole("button", { name: "Azioni del gruppo Famiglia Rossi" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Come rispondono" })).toBeNull();
   });
 
@@ -1269,7 +1009,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
     expect(within(section).getByText("Preferenze: Vegano")).toBeTruthy();
     expect(within(section).getByText(/Ultima risposta: 5 gennaio, dall'invitato/)).toBeTruthy();
     expect(within(section).getByText("Invito: risponde con il gruppo Famiglia Rossi")).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Apri link" })).toBeTruthy();
+    expect(
+      within(section).getByRole("button", { name: "Invia il link di Famiglia Rossi" }),
+    ).toBeTruthy();
   });
 
   describe("R-07 couple tools (AC1-AC3, AC8, AC12, AC13)", () => {
@@ -1282,19 +1024,19 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         }),
       });
       const card = screen.getByRole("region", { name: "Presenze" });
-      expect(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" })).toBeTruthy();
+      expect(within(card).getByRole("button", { name: "1 sì, mostra solo loro" })).toBeTruthy();
       expect(
-        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+        within(card).getByRole("button", { name: "3 in attesa, mostra solo loro" }),
       ).toBeTruthy();
       expect(within(card).queryByText("Non hai ancora mandato nessun link")).toBeNull();
-      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      await userEvent.click(within(card).getByRole("button", { name: "1 sì, mostra solo loro" }));
       expect(screen.getByTestId("guests-count").textContent).toBe("1 di 5 persone");
       expect(screen.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" })).toBeTruthy();
       // The numbers do not follow the filter (D3).
       expect(
-        within(card).getByRole("button", { name: "In attesa 3, mostra solo loro" }),
+        within(card).getByRole("button", { name: "3 in attesa, mostra solo loro" }),
       ).toBeTruthy();
-      await userEvent.click(within(card).getByRole("button", { name: "Sì 1, mostra solo loro" }));
+      await userEvent.click(within(card).getByRole("button", { name: "1 sì, mostra solo loro" }));
       expect(screen.getByTestId("guests-count").textContent).toBe("5 persone");
     });
 
@@ -1355,12 +1097,15 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         expect(screen.getByText(/Risposte aperte fino al 12 giu/)).toBeTruthy();
         cleanup();
         renderRsvp(fixture(), { snapshot: ready({ responsesUntil: "2027-01-10" }) });
-        expect(screen.getByText(/Le risposte si chiudono stasera alle 23:59/)).toBeTruthy();
+        // the row of the computer and the short line of the phone
+        expect(screen.getAllByText(/Le risposte si chiudono stasera alle 23:59/)).not.toHaveLength(
+          0,
+        );
         cleanup();
         renderRsvp(fixture(), {
           snapshot: ready({ responsesUntil: "2027-01-05", deadlineClosed: true }),
         });
-        expect(screen.getByText("Risposte chiuse il 5 gen")).toBeTruthy();
+        expect(screen.getAllByText("Risposte chiuse il 5 gen")).not.toHaveLength(0);
       });
 
       it("read only: the row is text (none without a deadline), no entry, no 'Segna presenza'", async () => {
@@ -1376,10 +1121,9 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
         expect(within(card).queryByRole("button", { name: /Risposte aperte/ })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Altro" }));
         expect(screen.queryByRole("button", { name: "Scadenza delle risposte" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Seleziona" }));
-        await userEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 5" }));
+        // no selection either: its bar only writes (REV3-6)
+        expect(screen.queryByRole("button", { name: "Seleziona" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Segna presenza" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Assegna a gruppo" })).toBeTruthy();
       });
 
       it("old schema: no row, no entry, the bar of R-03, no error", async () => {
@@ -1444,14 +1188,14 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
       expect(screen.getByTestId("filters-button").textContent).not.toMatch(/\(\d\)/);
-      await userEvent.click(screen.getByRole("button", { name: "In attesa 4, mostra solo loro" }));
+      await userEvent.click(screen.getByRole("button", { name: "4 in attesa, mostra solo loro" }));
       expect(screen.getByTestId("filters-button").textContent).toContain("(1)");
     });
 
     it("'Mostra nell'elenco' of the dietary summary sets the preferences filter", async () => {
       const f = fixture();
       renderRsvp(f, { snapshot: snap({ responses: [answer(f.mario.id, "yes")] }) });
-      await userEvent.click(screen.getByRole("button", { name: "Riepilogo alimentare" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Riepilogo alimentare/ }));
       expect(screen.getByText("1 persona su 1 con preferenze")).toBeTruthy();
       await userEvent.click(screen.getByRole("button", { name: "Mostra nell'elenco" }));
       expect(
@@ -1486,7 +1230,7 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       renderRsvp(fixture(), { canWrite: false });
       expect(screen.getByRole("region", { name: "Presenze" })).toBeTruthy();
       expect(screen.getByText("Non hai ancora mandato nessun link")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Riepilogo alimentare" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^Riepilogo alimentare/ })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Invia i link" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Altro" }));
       expect(screen.queryByRole("button", { name: /^Invia i link/ })).toBeNull();
@@ -1512,12 +1256,22 @@ describe("RSVP in the list (AC1, AC8, AC9)", () => {
       ]);
     });
 
+    it("on a phone the totals are the first line of 'Dettagli', and closing the search gives the focus back", async () => {
+      renderRsvp(fixture(), {});
+      await userEvent.click(screen.getByRole("button", { name: "Cerca" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chiudi la ricerca" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cerca" }));
+      await userEvent.click(screen.getByRole("button", { name: "Dettagli" }));
+      const sheet = screen.getByRole("dialog", { name: "Presenze" });
+      expect(sheet.textContent).toMatch(/\d+ adult[oi] · \d+ bambin[oi] · \d+ neonat[oi]/);
+    });
+
     it("the Altro menu has two entries without answers and read only (AC4)", async () => {
       renderRsvp(fixture());
       expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
       cleanup();
       renderRsvp(fixture(), { canWrite: false });
-      expect(await menuLabels()).toEqual(["Seleziona", "Eliminati di recente"]);
+      expect(await menuLabels()).toEqual(["Eliminati di recente"]);
     });
   });
 });

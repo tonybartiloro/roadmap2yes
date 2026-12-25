@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  budgetTotals,
   upcomingPayments,
   type BudgetCategory,
   type BudgetItem,
@@ -479,7 +480,9 @@ async function newsSection(
 }
 
 async function paymentsSection(budget: BudgetFacts, today: PlainDate): Promise<PaymentsData> {
+  const { paid, remaining } = budgetTotals({ ...budget, versions: [] });
   return {
+    committed: { paid, remaining },
     upcoming: upcomingPayments(budget, today, {
       withinDays: PAYMENT_WINDOW_DAYS,
       limit: PAYMENT_LIMIT,

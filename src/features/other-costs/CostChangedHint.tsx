@@ -14,7 +14,9 @@ export function CostChangedHint({
   item,
   cents,
   partnerName,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   item: HintItem;
   /** The amount the cost has now. */
   cents: bigint;
@@ -31,6 +33,7 @@ export function CostChangedHint({
       update={(version) => updatePlannedFromCostAction({ itemId: item.id, version, plannedCents })}
       toastText={costUpdatedText(cents)}
       partnerName={partnerName}
+      readOnly={readOnly}
       // The notice disappears once updated: the focus goes to "Vedi nel Budget" of the same row (DES-V2).
       focusAfterUpdate={(notice) =>
         notice.closest<HTMLElement>('[data-testid="budget-link"]')?.querySelector("a") ?? null

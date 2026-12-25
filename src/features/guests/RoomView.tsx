@@ -9,10 +9,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SideColumn, useWide } from "@/components/SideColumn";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -26,10 +28,12 @@ import {
   ROOM,
   type Position,
 } from "@/domain/guests";
+import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { SPOT_TAKEN, STALE_CODES, type GuestView, type TableView } from "./data";
-import type { RoomItem } from "./MapTable";
+import { placeLabels, type MapLabel } from "./map-labels";
+import { namesInside, type RoomItem } from "./MapTable";
 import { MoveBar } from "./MoveBar";
-import { RoomMap } from "./RoomMap";
+import { RoomMap, roomOrder } from "./RoomMap";
 import { RoomPrint } from "./RoomPrint";
 import { placeTablesAction } from "./tables-actions";
 import { TouchBanner } from "./TouchBanner";
@@ -79,19 +83,10 @@ export function useVista(
   return [vista, set];
 }
 
-const WIDE = "(min-width: 768px)";
-/** Dragging and "Mostra nomi" are for 768 px and more; the phone first renders as a phone. */
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia(WIDE);
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
-}
+const DRAGGABLE = "(min-width: 768px)";
+/** From here "I tavoli" is beside the map. */
+const LIST_ASIDE = "(min-width: 105rem)";
+const NO_LABELS: ReadonlyMap<string, MapLabel> = new Map();
 
 const NAMES_KEY = "sala-mostra-nomi";
 const namesListeners = new Set<() => void>();
@@ -221,18 +216,15 @@ export function VistaSwitch({ vista, onChange }: { vista: Vista; onChange: (v: V
     ["sala", "Sala"],
   ];
   return (
-    <fieldset className="flex items-center gap-2 print:hidden">
+    <fieldset className="min-w-0 print:hidden">
       <legend className="sr-only">Vista</legend>
-      <span aria-hidden className="text-muted-foreground text-base">
-        Vista:
-      </span>
-      <div className="border-input flex overflow-hidden rounded-md border">
+      <div className="bg-muted flex h-12 w-full items-center gap-1 rounded-md p-0.5 md:w-fit">
         {options.map(([value, text]) => (
           <label
             key={value}
             className={cn(
-              "has-[:focus-visible]:outline-ring flex min-h-11 min-w-20 cursor-pointer items-center justify-center px-4 text-base font-medium has-[:focus-visible]:outline-2",
-              vista === value && "bg-primary text-primary-foreground",
+              "has-[:focus-visible]:outline-ring flex h-11 min-w-20 flex-1 cursor-pointer items-center justify-center rounded-[10px] px-4 text-base font-semibold has-[:focus-visible]:outline-2 md:flex-none",
+              vista === value ? "bg-card text-foreground" : "text-muted-foreground",
             )}
           >
             <input
@@ -275,6 +267,15 @@ export function RoomView(props: {
   /** A table just created from the Sala: focus it (on the map, or in "Da posizionare"). */
   focusRequest?: MoveRequest | null;
   onFocusHandled?: () => void;
+  /** The table of the right column, marked on the map. */
+  chosenId?: string | null;
+  /** The over-capacity strip, under the map. */
+  strip?: ReactNode;
+  /** "I tavoli": it places itself by width. */
+  list?: ReactNode;
+  /** The chosen table: under the map from 1024 px, at its right from 1280 px. */
+  panel?: ReactNode;
+  panelTitleId?: string;
 }) {
   if (!props.ready) {
     return (
@@ -309,11 +310,17 @@ function ReadyRoom({
   onMoveHandled,
   focusRequest = null,
   onFocusHandled,
+  chosenId = null,
+  strip,
+  list,
+  panel,
+  panelTitleId = "",
 }: Parameters<typeof RoomView>[0]) {
   const router = useRouter();
+  const computer = useWide();
   const mapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(mapRef);
-  const wide = useWide();
+  const wide = useMediaQuery(DRAGGABLE); // dragging and "Mostra nomi"; a phone first
   const [showNames, setShowNames] = useShowNames();
   const [busy, setBusy] = useState(false);
   const pos = usePositionOverrides();
@@ -338,6 +345,33 @@ function ReadyRoom({
     );
   const pairs = touchingPairsOf(items);
   const spousesTable = unplaced.find((i) => i.spouses);
+
+  // The names, where they are drawn now (a table taken is where the hand holds it).
+  const aside = useMediaQuery(LIST_ASIDE);
+  const labels = computer
+    ? placeLabels(
+        roomOrder(items).map((item) => ({
+          item,
+          at:
+            move.moving?.id === item.table.id ? { ...item.fp, ...move.moving.at } : item.rect,
+        })),
+        cellPx,
+      )
+    : NO_LABELS;
+  // a table that shows only its sign: "I tavoli" must be on the page, under the map if not beside it
+  const namesMissing = !aside && [...labels.values()].some((l) => l.kind === "sign");
+
+  // Under 1280 the chosen table is below the map: it is brought into view.
+  function reveal() {
+    if (!computer) return;
+    setTimeout(
+      () =>
+        document
+          .querySelector('[data-testid="table-panel"]')
+          ?.scrollIntoView?.({ block: "nearest" }),
+      50,
+    );
+  }
 
   // "Sposta" from the panel or from the banner: the bar opens on that table.
   const { take } = move;
@@ -387,26 +421,7 @@ function ReadyRoom({
   const movingItem = move.moving ? items.find((i) => i.table.id === move.moving!.id) : undefined;
 
   return (
-    <div className="flex flex-col gap-3" data-testid="room-view">
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
-        {canWrite ? (
-          <Button type="button" variant="outline" className="min-h-11" onClick={onCreate}>
-            <Plus aria-hidden />
-            Crea tavolo
-          </Button>
-        ) : null}
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => window.print()}>
-          <Printer aria-hidden />
-          Stampa
-        </Button>
-        {canName ? (
-          <div className="ml-auto flex items-center gap-2">
-            <Label htmlFor="room-names">Mostra nomi</Label>
-            <Switch id="room-names" checked={showNames} onCheckedChange={setShowNames} />
-          </div>
-        ) : null}
-      </div>
-
+    <div className="flex flex-col gap-4" data-testid="room-view">
       <TouchBanner
         pairs={pairs}
         canWrite={canWrite}
@@ -414,83 +429,145 @@ function ReadyRoom({
       />
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <RoomMap
-            mapRef={mapRef}
-            items={items}
-            move={move}
-            cellPx={cellPx}
-            showNames={showNames}
-            canWrite={canWrite}
-            canDrag={canWrite && wide}
-            onOpen={(item) => onOpen(item.table)}
-            onDrop={(item, to) => void move.commit(item, to)}
-            onRefuse={refuse}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div
+            data-testid="room-card"
+            className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:rounded-lg lg:p-5 print:hidden"
           >
-            {placed.length === 0 ? (
-              <div
-                data-testid="room-empty"
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center"
-              >
-                {canWrite && spousesTable ? (
-                  <>
-                    <p className="text-base font-medium">
-                      Metti il Tavolo degli sposi per cominciare
-                    </p>
-                    <Button
-                      type="button"
-                      className="min-h-11"
-                      disabled={busy}
-                      onClick={() => void place([spousesTable.table.id])}
-                    >
-                      Posiziona
-                    </Button>
-                  </>
-                ) : (
-                  <p className="text-base font-medium">Nessun tavolo è ancora posizionato.</p>
-                )}
-              </div>
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              {canWrite ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-create-table=""
+                  className="lg:bg-primary lg:text-primary-foreground lg:hover:bg-primary/90 lg:border-primary"
+                  onClick={onCreate}
+                >
+                  <Plus aria-hidden />
+                  Crea tavolo
+                </Button>
+              ) : null}
+              <Button type="button" variant="outline" onClick={() => window.print()}>
+                <Printer aria-hidden />
+                Stampa
+              </Button>
+              {canName ? (
+                <div className="ml-auto flex min-h-11 items-center gap-2">
+                  <Label htmlFor="room-names">Mostra nomi</Label>
+                  <Switch id="room-names" checked={showNames} onCheckedChange={setShowNames} />
+                </div>
+              ) : null}
+            </div>
+            <RoomMap
+              mapRef={mapRef}
+              items={items}
+              move={move}
+              cellPx={cellPx}
+              showNames={showNames}
+              canWrite={canWrite}
+              canDrag={canWrite && wide}
+              selectedId={chosenId}
+              labels={computer ? "full" : namesInside(items, cellPx) ? "name" : "sign"}
+              placed={labels}
+              onOpen={(item) => {
+                onOpen(item.table);
+                reveal();
+              }}
+              onDrop={(item, to) => void move.commit(item, to)}
+              onRefuse={refuse}
+            >
+              {placed.length === 0 ? (
+                <div
+                  data-testid="room-empty"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center"
+                >
+                  {canWrite && spousesTable ? (
+                    <>
+                      <p className="text-base font-medium">
+                        Metti il Tavolo degli sposi per cominciare
+                      </p>
+                      <Button
+                        type="button"
+                        className="min-h-11"
+                        disabled={busy}
+                        onClick={() => void place([spousesTable.table.id])}
+                      >
+                        Posiziona
+                      </Button>
+                    </>
+                  ) : (
+                    <p className="text-base font-medium">Nessun tavolo è ancora posizionato.</p>
+                  )}
+                </div>
+              ) : null}
+            </RoomMap>
+            {movingItem && move.moving?.mode === "bar" ? (
+              <MoveBar
+                label={movingItem.label}
+                moving={move.moving}
+                onStep={(direction) => move.nudge(direction)}
+                onDone={move.confirm}
+                onCancel={() => move.cancel()}
+              />
             ) : null}
-          </RoomMap>
-          {movingItem && move.moving?.mode === "bar" ? (
-            <MoveBar
-              label={movingItem.label}
-              moving={move.moving}
-              onStep={(direction) => move.nudge(direction)}
-              onDone={move.confirm}
-              onCancel={() => move.cancel()}
-            />
-          ) : null}
-          <p className="text-muted-foreground text-sm print:hidden">
-            <span aria-hidden className="font-bold">
-              !
-            </span>{" "}
-            Oltre la capienza · <span aria-hidden>○</span> Posto libero
-            {pairs.length > 0 ? (
-              <>
-                {" · "}
-                <span aria-hidden className="font-bold">
-                  ⇄
-                </span>{" "}
-                Tocca un altro tavolo (contorno tratteggiato)
-              </>
-            ) : null}
-          </p>
-          {canWrite && !wide ? (
             <p className="text-muted-foreground text-sm print:hidden">
-              Per spostare un tavolo aprilo e scegli Sposta.
+              <span aria-hidden className="font-bold">
+                !
+              </span>{" "}
+              Oltre la capienza · <span aria-hidden>○</span> Posto libero
+              {pairs.length > 0 ? (
+                <>
+                  {" · "}
+                  <span aria-hidden className="font-bold">
+                    ⇄
+                  </span>{" "}
+                  Tocca un altro tavolo (contorno tratteggiato)
+                </>
+              ) : null}
+              {canWrite ? (
+                <span className="hidden lg:inline">
+                  {" "}
+                  · Trascinate un tavolo per spostarlo, apritelo per i posti
+                </span>
+              ) : null}
+              {canWrite && !wide ? (
+                <span className="block">Per spostare un tavolo aprilo e scegli Sposta.</span>
+              ) : null}
             </p>
+          </div>
+          {strip ? (
+            <div
+              className="contents"
+              onClick={(event) => {
+                if ((event.target as Element).closest("button")) reveal();
+              }}
+            >
+              {strip}
+            </div>
           ) : null}
+          {namesMissing ? <div data-names-missing="">{list}</div> : null}
         </div>
-        <div className="xl:w-64 xl:shrink-0">
-          <UnplacedList
-            items={unplaced}
-            canWrite={canWrite}
-            busy={busy}
-            onPlace={(item) => void place([item.table.id])}
-            onPlaceAll={() => void place()}
-          />
-        </div>
+        {namesMissing ? null : list}
+        {panel || unplaced.length > 0 ? (
+          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start xl:flex xl:w-[330px] xl:shrink-0">
+            {panel ? (
+              <SideColumn
+                labelledBy={panelTitleId}
+                // the page scrolls: "Da posizionare" follows the table
+                className="bg-card shadow-card rounded-lg p-5 lg:static lg:max-h-none lg:overflow-visible"
+              >
+                {panel}
+              </SideColumn>
+            ) : null}
+            <UnplacedList
+              items={unplaced}
+              canWrite={canWrite}
+              busy={busy}
+              onPlace={(item) => void place([item.table.id])}
+              onPlaceAll={() => void place()}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div aria-live="polite" aria-atomic="true" className="sr-only" data-testid="room-live">

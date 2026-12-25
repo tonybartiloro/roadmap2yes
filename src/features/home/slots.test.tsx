@@ -139,6 +139,13 @@ describe("which boxes (REV-8)", () => {
   });
 });
 
+const PAID = {
+  upcoming: [],
+  open: [],
+  budgetDefined: true,
+  committed: { paid: 0, remaining: 0 },
+};
+
 describe("a box that fails (REV-8)", () => {
   const broken = () => {
     const promise = Promise.reject(new Error("boom"));
@@ -151,8 +158,14 @@ describe("a box that fails (REV-8)", () => {
     reads.loadToThank.mockRejectedValue(new Error("boom"));
     for (const [section, title] of [
       [AnswersTileSection({ people: broken() as never }), "Non riesco a mostrarti le risposte"],
-      [MoneyTileSection({ money: broken(), payments: null }), "Non riesco a mostrarti i soldi"],
-      [MoneyRingSection({ money: broken() }), "Soldi"],
+      [MoneyTileSection({ money: broken(), payments: PAID }), "Non riesco a mostrarti i soldi"],
+      [MoneyRingSection({ money: broken(), payments: PAID }), "Soldi"],
+      // without what is committed the figure could be wrong: an error, never a number
+      [
+        MoneyTileSection({ money: Promise.resolve({} as never), payments: null }),
+        "Non riesco a mostrarti i soldi",
+      ],
+      [MoneyRingSection({ money: Promise.resolve({} as never), payments: null }), "Soldi"],
       [
         InvitesTileSection({
           db,

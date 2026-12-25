@@ -1,6 +1,7 @@
 import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
 import { expect } from "./fixtures";
 import { tapOwned } from "./hydration";
+import { openInvitationChoice } from "./guests";
 import { guestSession, layerOf, queueTitle, type InvitedFamily } from "./inviti";
 
 /**
@@ -263,7 +264,9 @@ export const inviteSheet = (page: Page) => page.getByTestId("send-invite");
 
 /** "Manda l'invito" of a recipient, from its row in Persone. */
 export async function openInviteSheet(page: Page, name: string): Promise<Locator> {
-  await tapOwned(page.getByRole("button", { name: `Manda l'invito a ${name}`, exact: true }));
+  // a group's button is in its open header; a person's is in their sheet (their column on a computer)
+  const label = `Manda l'invito a ${name}`;
+  await openInvitationChoice(page, name, label, label);
   const sheet = inviteSheet(page);
   await expect(sheet.getByText("Copia messaggio", { exact: true })).toBeVisible();
   return sheet;

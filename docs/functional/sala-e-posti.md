@@ -1,6 +1,6 @@
 # Sala e posti
 
-La **Sala** è la mappa dei tavoli del matrimonio: vedi dove stanno nella sala, li sposti e fai sedere ogni invitato al suo posto, come il segnaposto vero. Si apre da **Invitati > Tavoli**, con la scelta **Vista: Elenco · Sala** in cima. Se apri la Sala e poi ricarichi la pagina o usi il tasto Indietro, torni sulla mappa.
+La **Sala** è la mappa dei tavoli del matrimonio: vedi dove stanno nella sala, li sposti e fai sedere ogni invitato al suo posto, come il segnaposto vero. Si apre da **Invitati > Tavoli**, con il segmento **Elenco · Sala** sotto le linguette (sul computer accanto). Se apri la Sala e poi ricarichi la pagina o usi il tasto Indietro, torni sulla mappa.
 
 La Sala non sposta niente da sola. Un tavolo cambia posizione solo quando lo muovi tu, e si salva al momento.
 
@@ -12,6 +12,16 @@ La Sala non sposta niente da sola. Un tavolo cambia posizione solo quando lo muo
 - Il **Tavolo degli sposi** ha il segno **Sposi**.
 - Se un tavolo tocca un altro, ha un contorno tratteggiato e il segno **⇄**. Sopra la mappa compare un avviso con il nome dei due tavoli e il pulsante **Sposta**.
 - La grandezza del tavolo dipende da forma e capienza. La sala non è in scala: serve a disporre i tavoli, non a misurarli.
+
+## Il tavolo scelto e la lista "I tavoli"
+
+Sul computer (da 1024 px) il tavolo scelto ha il suo pannello: nome, forma, "7 / 8 posti", i posti con il menu **⋯** di ogni riga, **Aggiungi persone**, **Un gruppo intero**, **Sposta** (solo in Sala), nome, forma e capienza. Da 1024 a 1279 px il pannello sta sotto la mappa; da 1280 px sta a destra. Il tavolo scelto è segnato anche sulla mappa. Un clic su un altro tavolo lo sceglie. Sul telefono il tavolo si apre nel suo foglio, con gli stessi comandi.
+
+La lista **I tavoli** riporta ogni tavolo con la sigla che si vede sulla mappa, il nome per intero e "7 / 8". Dove sta:
+
+- **Sul telefono** sta sotto la mappa.
+- **Da 1024 a 1679 px** non c'è, a meno che un tavolo mostri solo la sigla sulla mappa: allora compare sotto la mappa, così ogni tavolo si riconosce.
+- **Da 1680 px** sta a sinistra della mappa.
 
 ## Da posizionare
 
@@ -94,7 +104,9 @@ Se un altro partner ha preso il posto poco prima di te, compare "Il posto 3 è a
 
 ## Mostra nomi
 
-Da uno schermo di 768 px in su, **Mostra nomi** scrive il nome di chi è seduto accanto al suo posto, dove c'è spazio. Dove il nome non entra resta il numero del posto. L'interruttore compare solo se almeno un tavolo può mostrare i nomi. La scelta resta su questo dispositivo. Sul telefono i nomi si leggono nel pannello del tavolo.
+**Il nome del tavolo** sulla mappa. Sul computer (da 1024 px) il nome sta dentro il tavolo se ci entra, altrimenti sotto, sopra o di lato, senza coprire sedie, altri nomi o la mappa. Se in nessun punto entra, sul tavolo resta la sigla corta e il nome per intero è nella lista **I tavoli**. Sul telefono i nomi stanno dentro i tavoli solo se ci stanno tutti; altrimenti ogni tavolo mostra la sua sigla e i nomi si leggono nella lista sotto la mappa. Sul computer ogni nome è sistemato insieme a quelli degli altri tavoli, così due nomi lunghi vicini non si sovrappongono.
+
+**Mostra nomi** scrive, accanto al posto di ogni persona seduta, il suo nome, dove c'è spazio. Dove il nome non entra resta il numero del posto. L'interruttore compare solo se almeno un tavolo può mostrare i nomi. La scelta resta su questo dispositivo.
 
 ## Stampa
 
@@ -123,5 +135,6 @@ Con il permesso di sola lettura vedi la sala, i posti, i nomi, Da posizionare e 
 
 | Data | Feature | Modifica |
 |---|---|---|
+| 2026-12-24 | FEAT-2026-031 | Sala nella nuova grafica: lista "I tavoli" a sinistra da 1680 px, sotto la mappa sul telefono e tra 1024 e 1679 px solo se un tavolo mostra la sigla; tavolo scelto a destra da 1280 px; nomi sulla mappa sistemati in un solo passaggio |
 | 2026-12-10 | FEAT-2026-012 | Solo al party: non siedono mai (regola del database), Cambia posto li rifiuta, Sala e stampa senza di loro, conferma con i nomi quando qualcuno lascia il tavolo |
 | 2026-12-09 | FEAT-2026-010 | Prima stesura: Sala (vista, mappa, Da posizionare, spostamento, Sposta, tastiera), posti numerati e Cambia posto, Tavolo degli sposi, testimoni, Mostra nomi, stampa |

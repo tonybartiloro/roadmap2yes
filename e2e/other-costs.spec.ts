@@ -498,7 +498,7 @@ test.describe("entry points, menu and routes (AC1)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Costi stimati" })).toBeVisible();
   });
 
-  test("/budget/costi/x and a non-uuid id are 404; /budget/{id} of a category is intact", async ({ page }) => {
+  test("/budget/costi/x and a non-uuid id are 404; /budget/{id} of a category is intact", async ({ page, isMobile }) => {
     const w = await fresh(page, { budgetCents: 2_000_000 });
     const musica = await budgetCategoryId(w, "musica");
     const deep = await page.goto("/budget/costi/x");
@@ -507,7 +507,12 @@ test.describe("entry points, menu and routes (AC1)", () => {
     await expect(page.getByText("Questa categoria non c'è più")).toBeVisible();
     const ok = await page.goto(`/budget/${musica}`);
     expect(ok?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Musica");
+    // FEAT-2026-031: a computer shows Soldi with the category beside it, as an h2
+    if (isMobile) await expect(page.getByRole("heading", { level: 1 })).toContainText("Musica");
+    else {
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Soldi");
+      await expect(page.getByRole("heading", { level: 2, name: "Musica" })).toBeVisible();
+    }
   });
 
   test("#cost-{id} opens the page on that cost with the focus on its name", async ({ page }) => {

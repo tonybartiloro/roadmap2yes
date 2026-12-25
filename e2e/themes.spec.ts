@@ -13,6 +13,7 @@
  */
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
+import { openPerson, summaryDetail } from "./support/guests";
 import { setNow } from "./support/clock";
 import { animationsDone, axeFindings, describeFindings } from "./support/axe";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -249,8 +250,9 @@ test("4 themes at night on /invitati with RSVP answers: Presenze (active toggle)
     // By role, not by test id: see the note in a11y.spec.ts (hidden streamed copy of the HTML).
     await expect(page.getByRole("region", { name: "Presenze" })).toBeVisible();
     // the active toggle is the filled one: its contrast is the risky one
-    await page.getByRole("button", { name: `Sì ${d.counts.yes}, mostra solo loro` }).click();
-    await page.getByRole("button", { name: "Riepilogo alimentare" }).click();
+    await page.getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }).click();
+    await summaryDetail(page);
+    await page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true }).click();
     await page
       .getByTestId("diet-summary")
       .filter({ visible: true })
@@ -258,6 +260,7 @@ test("4 themes at night on /invitati with RSVP answers: Presenze (active toggle)
       .getByRole("button", { name: "Vegano · 1" })
       .click();
     await check(`${theme} / card with Sì on, summary open`);
+    if (page.viewportSize()!.width < 768) await page.keyboard.press("Escape"); // "Dettagli"
     await page.getByRole("button", { name: "Rimuovi filtro Presenza: Sì" }).click();
 
     await page.getByTestId("filters-button").filter({ visible: true }).click();
@@ -331,7 +334,7 @@ test("4 themes at night on /invitati, R-07 PR2: deadline row and date notice, de
     await page.keyboard.press("Escape");
     await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
 
-    await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
+    await openPerson(page, "Anna Rossi");
     await page
       .getByRole("dialog")
       .getByRole("group", { name: "Presenza" })
@@ -438,7 +441,7 @@ test("4 themes x light/dark: a toast with an action is readable and clears the b
       await page.waitForLoadState("networkidle");
       // delete the person: the sheet closes and the toast with its "Annulla" button appears
       // (R-18: the import toast, the only one with a description, is gone)
-      await page.getByTestId("guest-row").filter({ hasText: "Prova Esempio" }).click();
+      await openPerson(page, "Prova Esempio");
       await page.getByRole("dialog").getByRole("button", { name: "Elimina", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const toast = page.locator("li[data-sonner-toast]").first();

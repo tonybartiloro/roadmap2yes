@@ -37,12 +37,15 @@ export function ResponseConflict({
   current,
   mine,
   saving = false,
+  subject,
   onForceSave,
   onCancel,
 }: {
   current: ResponseRow | null;
   mine: ResponseDraft;
   saving?: boolean;
+  /** What the title says was changed, when the person has to be named. */
+  subject?: string;
   onForceSave: () => void;
   onCancel: () => void;
 }) {
@@ -62,6 +65,7 @@ export function ResponseConflict({
         ),
       }}
       saving={saving}
+      {...(subject ? { subject } : {})}
       onForceSave={onForceSave}
       onCancel={onCancel}
     />

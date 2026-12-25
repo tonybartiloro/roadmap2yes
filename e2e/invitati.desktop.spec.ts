@@ -15,6 +15,7 @@ import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
 import { axeFindings, describeFindings } from "./support/axe";
+import { openPerson } from "./support/guests";
 import {
   addGuest,
   addGuestGroup,
@@ -43,7 +44,7 @@ async function bothOpenMario(page: Page, browser: import("@playwright/test").Bro
   await loginAs(b.page, w.partnerB!.user, uniqueIp());
   await b.page.goto("/invitati");
   for (const p of [page, b.page]) {
-    await row(p, "Mario Rossi").click();
+    await openPerson(p, "Mario Rossi");
     await expect(sheet(p).getByRole("heading", { name: "Modifica l'invitato" })).toBeVisible();
   }
   // Jolanda saves first: a new surname
@@ -117,14 +118,14 @@ test("desktop columns: 6 columns at 768 px keep the name readable and the rows s
   // a search makes the list flat: name, type, side, group, table and presence = 6 columns
   await page.getByRole("searchbox", { name: "Cerca per nome" }).fill("Esempio");
   await expect(page.getByTestId("guest-row")).toHaveCount(4);
-  await expect(page.locator('[aria-hidden="true"].md\\:grid')).toHaveCount(1); // one header per list
+  await expect(page.getByTestId("column-header")).toHaveCount(1); // one header per list
   const rows = page.getByTestId("guest-row");
   for (let i = 0; i < 4; i++) {
     const row = rows.nth(i);
-    const grid = row.locator("button > span").first();
-    const name = grid.locator("> span").first();
+    const grid = row.locator("button").first();
+    const name = grid.locator("> span").nth(1); // after the initials
     const tracks = await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-    expect(tracks, "6 columns").toBe(6);
+    expect(tracks, "the initials and 6 columns").toBe(7);
     const nameBox = (await name.boundingBox())!;
     const rowBox = (await row.boundingBox())!;
     const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));

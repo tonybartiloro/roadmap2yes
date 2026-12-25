@@ -44,7 +44,7 @@ Le scelte le gestisci tu in Lista nozze, dove vedi "Prenotato da" e puoi toglier
 
 ## Creare e mandare il link
 
-In **Invitati** ogni gruppo "insieme", ogni persona e ogni invito di un gruppo in "Scegli tu" ha la sua riga "link". Il pulsante **Invia** apre il foglio "Link di {nome}". Quando il link c'è, il pulsante si chiama **Link**, e accanto trovi **Manda l'invito**, che manda il video: vedi [Inviti](inviti.md#mandare-un-invito). Nel foglio trovi:
+In **Invitati** ogni gruppo "insieme", ogni persona e ogni invito di un gruppo in "Scegli tu" ha la sua riga "link". Su ognuna c'è un solo pulsante, il primo che vale: **Manda l'invito** se il link funziona (manda il video: vedi [Inviti](inviti.md#mandare-un-invito)), **Nuovo link** se quello vecchio non funziona più, **Invia il link** se il link manca, **Inviti mandati** se è già tutto mandato. Il menu **Azioni** del gruppo ha le altre. **Link** (o **Invia il link**) apre il foglio "Link di {nome}". Nel foglio trovi:
 
 - senza link, **Crea link**;
 - con il link, l'**anteprima** dell'invito esatto che riceverà, **Manda l'invito**, e **Copia link**, **Condividi** (dove il telefono lo offre) e **WhatsApp**. Da **Sposta i nomi** ordinate i nomi dell'invito.
@@ -53,7 +53,7 @@ Anche **Copia link** conta come invio: da quel momento il link apre l'invito ani
 
 Con **Altro > Crea link per tutti (N)** l'app crea i link che mancano: N sono i destinatari senza un link che funziona. Prima chiede conferma. Gli sposi non hanno link e non sono compresi in N: la loro presenza è sempre "Sì".
 
-Con **Altro > Invia i link** (o il pulsante **Invia i link** nella scheda Presenze, se non hai ancora nessun link) apri la coda, che ti fa mandare i link **uno alla volta**, nell'ordine della lista:
+Con **Altro > Invia i link** (o il pulsante **Invia i link** nel riepilogo, se non hai ancora nessun link) apri la coda, che ti fa mandare i link **uno alla volta**, nell'ordine della lista:
 
 1. Se mancano link che funzionano, la coda propone prima **Crea i link mancanti (N)**. Puoi anche scegliere **Continua con quelli pronti**. Chi ha un link che non funziona più conta tra i mancanti. All'inizio scegli anche **Con il video**: spento, parte solo il messaggio con il link.
 2. Per ogni destinatario vedi i nomi, l'anteprima, il messaggio e i pulsanti **Manda l'invito** (con il video), **Manda solo il messaggio** e **Copia messaggio**. Il messaggio si modifica solo per quel destinatario, con **Modifica il messaggio**. Se manca il nome di entrambi gli sposi l'invito non c'è, e trovi i pulsanti di prima: **WhatsApp**, **Condividi** e **Copia link**.
@@ -125,9 +125,11 @@ Puoi fissare una data entro cui gli invitati possono rispondere. Non ce n'è una
 
 ## Risposte scritte da voi
 
-Nel foglio di una persona, con il permesso di modifica, puoi scegliere la presenza (**In attesa**, **Sì**, **No**) e, con Sì, le preferenze alimentari e "Allergie o altro" (fino a 200 caratteri). Il foglio mostra "Ultima risposta: 12 giu, da voi" oppure "dall'invitato", secondo chi l'ha scritta.
+Con il permesso di modifica puoi scegliere la presenza (**In attesa**, **Sì**, **No**) e, con Sì, le preferenze alimentari e "Allergie o altro" (fino a 200 caratteri). La scelta della presenza sta nella scheda della persona: **Viene**, **Non viene** o **In attesa**. Il computer la salva con un tocco, senza **Salva**; il telefono la salva dal foglio della persona, con **Salva**. Dopo il tocco compare "Presenza salvata." con **Annulla** per circa 10 secondi. La scheda mostra "Ultima risposta: 12 giu, da voi" oppure "dall'invitato", secondo chi l'ha scritta.
 
-- **Un solo Salva**: salva prima i dati della persona, poi la risposta, e solo se presenza o preferenze sono cambiate. Correggere un cognome non tocca la risposta né la sua data.
+- **Presenza con un tocco (computer)**: toccando un'altra risposta la presenza cambia subito. Se la persona era "Viene" con preferenze, l'app chiede prima "Cambi la presenza?", con "Le preferenze di {nome} verranno cancellate.", e i pulsanti **Cambia** e **Annulla**. Un errore lascia la risposta com'era.
+- **Modifica (computer)**: il nome, il tipo, il lato, il tavolo, le preferenze e le note si cambiano nel modulo della persona, che si apre con **Modifica** dalla scheda.
+- **Un solo Salva (telefono)**: salva prima i dati della persona, poi la risposta, e solo se presenza o preferenze sono cambiate. Correggere un cognome non tocca la risposta né la sua data.
 - **Preferenze**: con No o In attesa, il foglio avvisa "Le preferenze di {nome} verranno cancellate." Dopo il salvataggio compare **Annulla** per almeno 10 secondi, che ripristina risposta, preferenze, origine e data com'erano. Annulla vale finché non ricarichi la pagina.
 - **Salvataggio parziale**: se i dati salvano ma la presenza no, il foglio resta aperto e dice "I dati di {nome} sono salvati, la presenza no. Riprova a salvare."
 - **Conflitto**: se la risposta è cambiata nel frattempo (dall'invitato o dall'altro partner), compare il dialogo "L'invitato" o "Il tuo partner", con la presenza e le preferenze salvate e le tue. Non c'è nessuna sovrascrittura silenziosa.
@@ -183,4 +185,5 @@ Questa versione non ha: +1 o correzione dei nomi dalla pagina pubblica, risposta
 | 2026-12-23 | FEAT-2026-026 | Uscita 4: il link si manda anche per email |
 | 2026-12-23 | FEAT-2026-026 | Uscita 3: "Manda l'invito" con il video, coda "Con il video"; "Da rimandare" vuol dire dati cambiati, il link guasto si chiama "Il link non funziona più" |
 | 2026-12-23 | FEAT-2026-026 | Invito animato prima delle risposte; terza scelta "Scegli tu" con un link per invito; anteprima nel foglio; Copia link conta come invio; stato "senza invito"; messaggio con i nomi di tutti; il link personale segue la persona |
+| 2026-12-24 | FEAT-2026-031 | Presenza dalla scheda della persona sul computer con un tocco e "Annulla" (circa 10 secondi), "Cambi la presenza?" con le preferenze; un solo pulsante per gruppo e persona, con il menu Azioni; "Invia i link" nel riepilogo |
 | 2026-12-20 | FEAT-2026-018 | Rimandi all'esportazione e frase su Annulla importazione tolti (R-18); risposte e link restano come prima |

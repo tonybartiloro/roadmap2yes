@@ -210,6 +210,7 @@ describe("the video", () => {
 
   it("is made from what was read, with percent, Annulla and one still drawing; then the live one comes back", async () => {
     await sheet();
+    await waitFor(() => expect(runner.open).toHaveBeenCalled());
     expect(runner.open.mock.calls[0]![0]).toMatchObject({
       namesText: "Anna e Luca",
       coupleText: "Jolanda e Tito",

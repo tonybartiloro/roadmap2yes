@@ -2,13 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import {
-  Circle,
-  RectangleHorizontal,
-  RectangleVertical,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
+import { Circle, RectangleHorizontal, RectangleVertical, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +16,6 @@ import {
 } from "@/components/ui/sheet";
 import {
   capacityLoss,
-  overText,
   parseCapacity,
   seatsText,
   TABLE_NAME_MAX,
@@ -35,12 +28,9 @@ import {
 import { Field } from "@/features/decisions/form-bits";
 import { useConflict } from "@/features/budget/use-conflict";
 import { PanelContent } from "@/features/timeline/PanelContent";
-import { assignGuestAction } from "./actions";
-import { ChangeSeatDialog } from "./ChangeSeatDialog";
 import type { GroupView, GuestView, TableView } from "./data";
 import { formatConflictValue, SHAPE_LABELS, TABLE_FIELD_LABELS } from "./field-labels";
-import { SeatList } from "./SeatList";
-import { TableAddPeople } from "./TableAddPeople";
+import { TableSeats } from "./TableSeats";
 import { addTableAction, updateTableAction } from "./tables-actions";
 import type { useGuestActions } from "./use-guest-actions";
 import { fullName } from "./view";
@@ -81,6 +71,7 @@ export function TableSheet({
   onTableSaved,
   placeOnCreate = false,
   onCreated,
+  formOnly = false,
 }: {
   /** `null` to create. */
   table: TableView | null;
@@ -110,6 +101,8 @@ export function TableSheet({
   placeOnCreate?: boolean;
   /** After a successful create; `placed` is false when the room was full. */
   onCreated?: (tableId: string, placed: boolean) => void;
+  /** Without the seats: they are in the right column. */
+  formOnly?: boolean;
 }) {
   const [name, setName] = useState(table?.name ?? "");
   const [capacity, setCapacity] = useState(
@@ -119,8 +112,6 @@ export function TableSheet({
   const [errors, setErrors] = useState<{ name?: string; capacity?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [adding, setAdding] = useState<"people" | "group" | null>(null);
-  const [changing, setChanging] = useState<GuestView | null>(null);
 
   const spousesTable = table?.spouses === true;
   const conflict = useConflict({
@@ -208,14 +199,6 @@ export function TableSheet({
     } else setFormError(result.message);
   }
 
-  async function remove(guest: GuestView) {
-    const result = await assignGuestAction({ guestId: guest.id, tableId: null });
-    if (!result.ok) toast.error(result.message);
-    else toast(`${fullName(guest)} non è più al tavolo.`);
-  }
-
-  const over = occupancy ? overText(occupancy) : null;
-
   return (
     <>
       <Sheet open onOpenChange={(next) => (next || pending ? undefined : onClose())}>
@@ -229,64 +212,21 @@ export function TableSheet({
             </SheetDescription>
           </SheetHeader>
 
-          {table ? (
-            <section aria-labelledby="table-members" className="flex flex-col gap-2">
-              <h3 id="table-members" className="text-lg font-semibold">
-                Posti
-              </h3>
-              {over ? (
-                <p className="text-destructive flex items-center gap-1.5 text-base font-semibold">
-                  <TriangleAlert aria-hidden className="size-4 shrink-0" />
-                  {over}
-                </p>
-              ) : null}
-              <SeatList
-                table={table}
-                members={members}
-                tables={tables}
-                numbered={table.shape !== undefined}
-                readOnly={readOnly}
-                onAdd={() => setAdding("people")}
-                onChangeSeat={setChanging}
-                onRemove={(g) => void remove(g)}
-                onStale={onStale}
-              />
-              {spousesTable ? witnesses : null}
-              {readOnly ? (
-                <p className="text-muted-foreground">Puoi guardare, non modificare.</p>
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={() => setAdding("people")}>
-                      Aggiungi persone
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => setAdding("group")}>
-                      Aggiungi un gruppo intero
-                    </Button>
-                    {onMove ? (
-                      <Button type="button" variant="outline" onClick={() => onMove(table)}>
-                        Sposta
-                      </Button>
-                    ) : null}
-                  </div>
-                  {spousesTable ? (
-                    <p className="text-muted-foreground text-sm">
-                      Il tavolo degli sposi non si elimina.
-                    </p>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-destructive justify-start"
-                      onClick={() => onDelete(table)}
-                    >
-                      <Trash2 aria-hidden />
-                      Elimina il tavolo
-                    </Button>
-                  )}
-                </>
-              )}
-            </section>
+          {table && !formOnly ? (
+            <TableSeats
+              table={table}
+              occupancy={occupancy}
+              tables={tables}
+              guests={guests}
+              groups={groups}
+              actions={actions}
+              canWrite={!readOnly}
+              onDelete={onDelete}
+              onStale={onStale}
+              onDone={onClose}
+              witnesses={witnesses}
+              {...(onMove ? { onMove: () => onMove(table) } : {})}
+            />
           ) : null}
           {readOnly && table ? null : (
             <form noValidate onSubmit={submit} className="flex flex-col gap-4">
@@ -370,29 +310,6 @@ export function TableSheet({
           )}
         </PanelContent>
       </Sheet>
-      {table && adding ? (
-        <TableAddPeople
-          mode={adding}
-          table={table}
-          tables={tables}
-          guests={guests}
-          groups={groups}
-          actions={actions}
-          onClose={() => setAdding(null)}
-          onDone={onClose}
-        />
-      ) : null}
-      {changing ? (
-        <ChangeSeatDialog
-          key={changing.id}
-          guest={changing}
-          tables={tables}
-          guests={guests}
-          onClose={() => setChanging(null)}
-          onDone={onClose}
-          onStale={onStale}
-        />
-      ) : null}
       {conflict.dialog}
     </>
   );

@@ -13,7 +13,7 @@ export type GuestFilters = {
   presence: RsvpPresenceFilter | null;
   /** Only people who said Sì and have at least one preference. */
   withDiet: boolean;
-  link: RsvpLinkFilter | null;
+  link: LinkFilter | null;
   /** Only people marked "Testimone" (AC18). Works on any guest carrying `witness`. */
   witnesses: boolean;
   /** "Viene a" (FEAT-2026-012): all, only "Tutto" or only "Solo al party". */
@@ -24,6 +24,8 @@ export type PartyFilter = "all" | "everything" | "party";
 
 export type RsvpPresenceFilter = "yes" | "no" | "pending";
 export type RsvpLinkFilter = "none" | "to_share" | "shared" | "resend" | "expired";
+/** `to_send`: has an invitation still to send, or to send again (not a state of the link). */
+export type LinkFilter = RsvpLinkFilter | "to_send";
 
 export const NO_FILTERS: GuestFilters = {
   query: "",
@@ -46,6 +48,8 @@ export type RsvpLookup = {
   presence: (id: string) => RsvpPresenceFilter;
   hasDiet: (id: string) => boolean;
   link: (id: string) => RsvpLinkFilter;
+  /** Has an invitation to send or to send again; absent without the invitations. */
+  toSend?: (id: string) => boolean;
 };
 
 type Context = {
@@ -111,7 +115,9 @@ export function filterGuests<G extends Guest & { witness?: boolean }>(
     if (rsvp) {
       if (filters.presence !== null && rsvp.presence(g.id) !== filters.presence) return false;
       if (filters.withDiet && !(rsvp.presence(g.id) === "yes" && rsvp.hasDiet(g.id))) return false;
-      if (filters.link !== null && rsvp.link(g.id) !== filters.link) return false;
+      if (filters.link === "to_send") {
+        if (!rsvp.toSend?.(g.id)) return false;
+      } else if (filters.link !== null && rsvp.link(g.id) !== filters.link) return false;
     }
     return matchesQuery(g, filters.query);
   });

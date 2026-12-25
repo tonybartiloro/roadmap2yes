@@ -1,21 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  CalendarCheck,
-  Camera,
-  Flower2,
-  MapPin,
-  Music,
-  Users,
-  Utensils,
-  Wallet,
-} from "lucide-react";
+import { CalendarCheck, MapPin, Users } from "lucide-react";
+import { categoryIcon } from "@/components/category-icon";
 import { formatShortDate, plural } from "@/components/format";
 import { StackedBar } from "@/components/StackedBar";
-import type { UpcomingPayment } from "@/domain/budget";
+import { moneyOutlook, type UpcomingPayment } from "@/domain/budget";
 import { formatEuro, formatEuroNb } from "@/lib/money";
 import { CARD } from "./card";
-import { moneyFigures } from "./Rings";
+import { NOTHING_COMMITTED } from "./Rings";
 import type { Answer, AnswersData, DayData, MoneyData } from "./box-data";
 import type { PaymentsData } from "./types";
 
@@ -144,21 +136,14 @@ function Empty({ href, action, children }: { href: string; action: string; child
 /** How many categories of the estimate the tile lists. */
 const TOP = 3;
 
-/** A picture for the usual categories; the others get the wallet. */
-function categoryIcon(name: string) {
-  const usual = [
-    [/location/i, MapPin],
-    [/foto|video/i, Camera],
-    [/catering|banchetto|torta/i, Utensils],
-    [/fior|allestiment/i, Flower2],
-    [/music/i, Music],
-  ] as const;
-  return usual.find(([words]) => words.test(name))?.[1] ?? Wallet;
-}
-
 export function MoneyTile({ data, payments }: { data: MoneyData; payments: PaymentsData | null }) {
   const { budgetCents, estimate, categories } = data;
-  const figures = moneyFigures(data);
+  // The same count as Soldi.
+  const { spent, free, over } = moneyOutlook(
+    budgetCents,
+    payments?.committed ?? NOTHING_COMMITTED,
+    estimate,
+  );
   return (
     <section aria-label="Soldi" className={TILE}>
       <TileTitle href="/budget">Soldi</TileTitle>
@@ -166,13 +151,13 @@ export function MoneyTile({ data, payments }: { data: MoneyData; payments: Payme
         <Empty href="/budget" action="Definisci il budget">
           Budget da definire. Parti da una cifra indicativa: potrai cambiarla.
         </Empty>
-      ) : figures ? (
+      ) : spent !== null || over > 0 ? (
         <>
-          <p className={`${BIG} mt-2.5 ${figures.free < 0 ? "text-destructive" : ""}`}>
-            {formatEuroNb(Math.abs(figures.free))}
+          <p className={`${BIG} mt-2.5 ${over > 0 ? "text-destructive" : ""}`}>
+            {formatEuroNb(over > 0 ? over : free)}
           </p>
           <p className="text-muted-foreground">
-            {figures.free < 0 ? "oltre il budget di" : "liberi, su"} {formatEuroNb(budgetCents)}
+            {over > 0 ? "oltre il budget di" : "liberi, su"} {formatEuroNb(budgetCents)}
           </p>
           <ul className="mt-2">
             {categories.slice(0, TOP).map((category) => {

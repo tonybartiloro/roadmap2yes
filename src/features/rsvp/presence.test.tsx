@@ -27,17 +27,18 @@ describe("PresenceCard", () => {
   it("names toggles from the visible text, 0 is text, details use singulars", () => {
     render(<PresenceCard counts={counts()} hasLinks presence={null} onPresenceChange={() => {}} />);
     expect(screen.getByRole("heading", { name: "Presenze" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sì 30, mostra solo loro" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "In attesa 12, mostra solo loro" })).toBeTruthy();
-    // WCAG 2.5.3: the visible text (word, space, number) is what the name starts with.
-    for (const name of ["Sì 30", "In attesa 12"]) {
+    expect(screen.getByRole("button", { name: "30 sì, mostra solo loro" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "12 in attesa, mostra solo loro" })).toBeTruthy();
+    // WCAG 2.5.3: the visible text (number, space, word) is what the name starts with.
+    for (const name of ["30 sì", "12 in attesa"]) {
       const button = screen.getByRole("button", { name: new RegExp(`^${name}`) });
       expect(button.textContent).toBe(name);
     }
-    expect(screen.queryByRole("button", { name: /^No/ })).toBeNull();
-    expect(screen.getByTestId("presence-no").textContent).toBe("No 0");
+    expect(screen.queryByRole("button", { name: /^0 no/ })).toBeNull();
+    expect(screen.getByTestId("presence-no").textContent).toBe("0 no");
     expect(screen.getByText(/24 adulti/).textContent).toContain("24 adulti");
-    expect(screen.getByText(/1 bambino ·/)).toBeTruthy();
+    // the parts are separate so that a line never starts or ends with "·": read the whole line
+    expect(screen.getByText(/24 adulti/).closest("p")?.textContent).toContain("24 adulti · 1 bambino · ");
     expect(screen.getByText(/25 posti/)).toBeTruthy();
     expect(screen.queryByText("Non hai ancora mandato nessun link")).toBeNull();
   });
@@ -55,7 +56,7 @@ describe("PresenceCard", () => {
     expect(screen.getByText(/Posti a tavola 22/)).toBeTruthy();
     expect(screen.queryByText(/posti$/)).toBeNull();
     // the toggle keeps its visible text, the detail stays on all the Sì
-    expect(screen.getByRole("button", { name: /^Sì 30/ }).textContent).toBe("Sì 30");
+    expect(screen.getByRole("button", { name: /^30 sì/ }).textContent).toBe("30 sì");
     expect(screen.getByText(/24 adulti/)).toBeTruthy();
   });
 
@@ -77,17 +78,17 @@ describe("PresenceCard", () => {
         onPresenceChange={onChange}
       />,
     );
-    expect(screen.getByRole("button", { name: /^Sì 30/ }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: /^30 sì/ }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    await userEvent.click(screen.getByRole("button", { name: /^No 5/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^5 no/ }));
     expect(onChange).toHaveBeenLastCalledWith("no");
-    await userEvent.click(screen.getByRole("button", { name: /^Sì 30/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^30 sì/ }));
     expect(onChange).toHaveBeenLastCalledWith(null);
     rerender(
       <PresenceCard counts={counts()} hasLinks presence={null} onPresenceChange={onChange} />,
     );
-    expect(screen.getByRole("button", { name: /^Sì 30/ }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: /^30 sì/ }).getAttribute("aria-pressed")).toBe(
       "false",
     );
   });

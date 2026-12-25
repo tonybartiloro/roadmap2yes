@@ -1,9 +1,10 @@
 import { Users, Wallet, CalendarCheck } from "lucide-react";
 import { plural } from "@/components/format";
 import { Ring } from "@/components/Ring";
+import { moneyOutlook } from "@/domain/budget";
 import { formatEuroNb } from "@/lib/money";
 import type { AnswersData, MoneyData } from "./box-data";
-import type { TaskProgress } from "./types";
+import type { PaymentsData, TaskProgress } from "./types";
 
 /**
  * The three rings of the phone (design §6). A ring at zero never writes "0": it shows an icon and
@@ -47,43 +48,43 @@ export function AnswersRing({ data }: { data: AnswersData }) {
   );
 }
 
-/** What the ring and the tile say about the estimate against the budget. */
-export function moneyFigures({ budgetCents, estimate }: MoneyData) {
-  if (budgetCents === null || estimate.state !== "ready") return null;
-  const free = budgetCents - estimate.cents;
-  // Never 100% when something is over, however little.
-  const exact = budgetCents > 0 ? (estimate.cents / budgetCents) * 100 : 100;
-  const percent = free < 0 ? Math.max(101, Math.round(exact)) : Math.min(100, Math.round(exact));
-  return { free, percent };
-}
+/** Nothing committed in Soldi: the estimate alone. */
+export const NOTHING_COMMITTED = { paid: 0, remaining: 0 } as const;
 
-export function MoneyRing({ data }: { data: MoneyData }) {
+export function MoneyRing({
+  data,
+  committed = NOTHING_COMMITTED,
+}: {
+  data: MoneyData;
+  committed?: PaymentsData["committed"];
+}) {
   const { budgetCents, estimate } = data;
   const icon = <Wallet aria-hidden className="size-6" />;
-  const figures = moneyFigures(data);
-  if (!figures) {
+  // The same count as Soldi.
+  const { spent, percent, over } = moneyOutlook(budgetCents, committed, estimate);
+  const overText = over > 0 ? `oltre di ${formatEuroNb(over)}` : null;
+  if (percent === null || spent === null || budgetCents === null) {
     const unit =
-      estimate.state === "no_location"
+      overText ??
+      (estimate.state === "no_location"
         ? "senza la location"
         : estimate.state === "partial"
           ? "stima parziale"
           : budgetCents === null
             ? "da definire"
-            : "da stimare";
+            : "da stimare");
     return <Ring href="/budget" name="Soldi" unit={unit} icon={icon} label={`Soldi: ${unit}`} />;
   }
-  const spent = estimate.state === "ready" ? estimate.cents : 0;
-  const over = figures.free < 0;
-  const unit = over ? `oltre di ${formatEuroNb(-figures.free)}` : formatEuroNb(spent);
+  const unit = overText ?? formatEuroNb(spent);
   return (
     <Ring
       href="/budget"
       name="Soldi"
       unit={<span className="[overflow-wrap:anywhere]">{unit}</span>}
-      value={`${figures.percent}%`}
-      segments={[{ value: Math.min(spent, budgetCents!), tone: over ? "no" : "wait" }]}
-      total={over ? 0 : budgetCents!}
-      label={`Soldi: spesa stimata ${formatEuroNb(spent)}, ${figures.percent}% del budget${over ? `, ${unit}` : ""}`}
+      value={`${percent}%`}
+      segments={[{ value: Math.min(spent, budgetCents), tone: over > 0 ? "no" : "wait" }]}
+      total={over > 0 ? 0 : budgetCents}
+      label={`Soldi: spesa stimata ${formatEuroNb(spent)}, ${percent}% del budget${overText ? `, ${overText}` : ""}`}
     />
   );
 }
@@ -93,7 +94,8 @@ export function TasksRing({ progress }: { progress: TaskProgress }) {
   const icon = <CalendarCheck aria-hidden className="size-6" />;
   const count = done > 0 ? `su ${total}` : `0 su ${total}`;
   // the wine part of the ring is said in words too: with nothing done it would read as work done
-  const unit = total === 0 ? "da iniziare" : overdue > 0 ? `${count}, ${overdue} in ritardo` : count;
+  const unit =
+    total === 0 ? "da iniziare" : overdue > 0 ? `${count}, ${overdue} in ritardo` : count;
   return (
     <Ring
       href="/percorso"

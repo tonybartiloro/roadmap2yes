@@ -1,0 +1,24 @@
+# p49 ADF feature status — updated through the ADF CLI (adf feature set / adf gate).
+id: FEAT-2026-031
+title: "Nuova grafica, seconda uscita: Invitati e Soldi"
+type: feature
+size: L
+phase: F5
+branch: feature/FEAT-2026-031-invitati-e-soldi
+ticket: ""
+roadmap: ""               # roadmap item (R-NN) when the feature comes from .adf/roadmap.md
+created: 2026-12-24
+updated: 2026-12-25
+gates:
+  a_requirements: "approved 2026-12-24 by tonybartiloro"
+  b_plan: "approved 2026-12-24 by tonybartiloro"
+  c_production: pending      # pending | approved <date> by <name> | not-needed
+environments:
+  staging: pending           # pending | deployed <date> | not-applicable
+  production: pending
+links:
+  pr: ""
+  brief: ""
+  plan: ""
+  docs_functional: docs/functional/invitati.md
+  docs_technical: docs/adr/0016-scheda-a-destra-sul-computer-foglio-sul-telefono.md

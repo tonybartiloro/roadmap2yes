@@ -1,8 +1,82 @@
 import { TriangleAlert } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
-import { barModel, type BudgetWarning } from "@/domain/budget";
-import { formatEuroNb, type Cents } from "@/lib/money";
+import type { BudgetWarning } from "@/domain/budget";
+import { formatCents, formatEuroNb, NBSP, type Cents } from "@/lib/money";
 import { cn } from "@/lib/utils";
+
+export const CARD_BOX = "bg-card shadow-card rounded-lg lg:rounded-xl";
+
+/** Small card title: under 20 px the titles are in Figtree. */
+export const CARD_TITLE = "font-sans text-base leading-6 font-semibold";
+
+export const AMOUNT = "lining-nums tabular-nums whitespace-nowrap";
+
+/** One format for a list of amounts (A5): no decimals, or two for all if any has cents. */
+export function euroList(values: readonly Cents[]): (cents: Cents) => string {
+  if (values.every((v) => v % 100 === 0)) return formatEuroNb;
+  return (cents) => `€${NBSP}${formatCents(cents)}`;
+}
+
+/** A plain bar, decorative: the words next to it say everything. */
+export function ThinBar({ percent, className }: { percent: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("bg-muted block h-[7px] overflow-hidden rounded-full", className)}
+    >
+      <span
+        className="bg-primary block h-full rounded-full"
+        style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
+      />
+    </span>
+  );
+}
+
+/** Share of the assigned amount; never 100 or less when over, `null` without a whole to compare. */
+export function shareOf(amount: Cents, assigned: Cents): number | null {
+  if (assigned <= 0) return null;
+  const rounded = Math.round((amount / assigned) * 100);
+  return amount > assigned ? Math.max(101, rounded) : Math.min(100, rounded);
+}
+
+export interface Figure {
+  readonly label: string;
+  readonly value: string;
+  readonly testId: string;
+  /** Written under the value ("previsto € 500"). */
+  readonly note?: { readonly text: string; readonly testId: string };
+}
+
+/**
+ * Cells of amounts: one width, labels on one line and values on one line even when a label wraps
+ * (A6, subgrid). The columns are the caller's.
+ */
+export function Figures({ rows, className }: { rows: readonly Figure[]; className?: string }) {
+  return (
+    <dl className={cn("grid gap-x-4 gap-y-3", className)}>
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="lg:border-border row-span-2 grid min-w-0 grid-rows-subgrid content-start gap-0 lg:border-l-2 lg:pl-3.5"
+        >
+          <dt className="text-muted-foreground text-sm">{row.label}</dt>
+          <dd className="min-w-0">
+            <span className="block font-semibold lining-nums tabular-nums" data-testid={row.testId}>
+              {row.value}
+            </span>
+            {row.note ? (
+              <span
+                className="text-muted-foreground block text-sm lining-nums tabular-nums"
+                data-testid={row.note.testId}
+              >
+                {row.note.text}
+              </span>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** Warm, non-blocking notices: icon + text, amber border, never a red fill (AC37, PO-7). */
 export function WarningList({
@@ -29,79 +103,5 @@ export function WarningList({
         </li>
       ))}
     </ul>
-  );
-}
-
-/** "Non assegnato" of the whole budget: always visible, it sticks to the top while scrolling. */
-export function UnassignedLine({
-  total,
-  unassigned,
-}: {
-  total: Cents | null;
-  unassigned: Cents | null;
-}) {
-  if (total === null) return null;
-  return (
-    <div
-      data-testid="budget-unassigned"
-      className="border-border bg-card sticky top-2 z-10 flex items-baseline justify-between gap-3 rounded-md border px-4 py-2 shadow-sm"
-    >
-      <span className="text-muted-foreground">Non assegnato</span>
-      <span className="font-semibold tabular-nums">{formatEuroNb(unassigned ?? 0)}</span>
-    </div>
-  );
-}
-
-/** Label + amount pairs of a scope (Assegnato, Previsto, Concordato, Pagato, Ancora da pagare). */
-export function AmountList({
-  rows,
-  className,
-}: {
-  rows: readonly { label: string; value: string; testId?: string }[];
-  className?: string;
-}) {
-  return (
-    <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3", className)}>
-      {rows.map((row) => (
-        <div key={row.label} className="flex flex-col">
-          <dt className="text-muted-foreground text-sm">{row.label}</dt>
-          <dd className="font-semibold tabular-nums" data-testid={row.testId}>
-            {row.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/**
- * Concordato over Assegnato with Pagato included (AC37): the bar is paired with its text
- * equivalent ("62% concordato"), which stays on screen and in `aria-valuetext`.
- */
-export function CategoryBar({
-  label,
-  agreed,
-  paid,
-  assigned,
-}: {
-  label: string;
-  agreed: Cents;
-  paid: Cents;
-  assigned: Cents | null;
-}) {
-  const bar = barModel(agreed, paid, assigned);
-  return (
-    <div className="flex flex-col gap-1">
-      <Progress
-        value={bar.agreedWidth}
-        aria-label={`${label}: ${bar.text}`}
-        aria-valuetext={bar.text}
-        className={cn(bar.overflow && "[&>div]:bg-warning")}
-      />
-      <p className="text-muted-foreground text-sm tabular-nums" data-testid="bar-text">
-        {bar.text}
-        {assigned !== null && paid > 0 ? ` (${formatEuroNb(paid)} pagati)` : ""}
-      </p>
-    </div>
   );
 }

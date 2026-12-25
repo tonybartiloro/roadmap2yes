@@ -13,6 +13,7 @@ import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { WCAG_TAGS } from "./support/axe";
 import { guestSees, linkMarks, openInviteSheet } from "./support/chat";
+import { openAllGroups, openGroupChoice, personInvite } from "./support/guests";
 import {
   addressOf,
   allDialog,
@@ -846,7 +847,7 @@ test("a read-only member reads what became of the email, its copy and the couple
     await page.goto("/invitati");
     await expect(row(page)).toContainText(/Condiviso il \d/);
     await expect(page.getByRole("button", { name: /^Manda / })).toHaveCount(0);
-    await page.getByRole("button", { name: `Inviti mandati a ${GROUP}` }).click();
+    await openGroupChoice(page, GROUP, `Inviti mandati a ${GROUP}`);
     const archive = page.getByRole("dialog", { name: "Inviti mandati" });
     await archive.getByRole("button", { name: /Email a .* · per Anna · da Jolanda/ }).click();
     await expect(archive).toContainText("L'invito di Jolanda e Tito");
@@ -896,16 +897,24 @@ test("one mark for each, chat and email mixed: Da rimandare, then Non partita wi
   const marks: [Locator, string | RegExp, string | null][] = [
     [person(page, "Anna"), "Non partita", "L'indirizzo non esiste o non riceve email"],
     [person(page, "Luca"), "Non sappiamo se è partita", null],
-    [person(page, "Marta"), /Condiviso il \d/, null],
-    [person(page, "Paolo"), /Condiviso il \d/, null],
     [person(page, "Nina"), "Da rimandare", "I nomi sono cambiati"],
     [row(page, "Gruppo Insieme"), "Non partita", "Non sono riuscito a collegarmi al servizio di posta"],
   ];
+  await openAllGroups(page);
   const all = /Da rimandare|Non partita|Non sappiamo se è partita|Condiviso il \d/g;
   for (const [where, mark, reason] of marks) {
     await expect(where).toContainText(mark);
     if (reason) await expect(where).toContainText(reason);
     expect((await where.innerText()).match(all), "one mark only").toHaveLength(1);
+  }
+  // a row writes only what needs doing (D 3): for who is all set the mark is in the person's sheet
+  for (const name of ["Marta", "Paolo"]) {
+    await expect(person(page, name)).not.toContainText(/Da rimandare|Non partita|Non sappiamo/);
+    const invite = await personInvite(page, `${name} Esempio`);
+    await expect(invite).toContainText(/condiviso il \d/i);
+    expect((await invite.innerText()).match(/Da rimandare|Non partita|Non sappiamo/g), "one mark only").toBeNull();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   // an email that did not leave closes nothing and opens nothing (BR16)
   expect(await linkMarks(f, links["Anna"]!)).toBe("-/-");

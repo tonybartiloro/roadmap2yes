@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronDown, ChevronRight, Clock, Heart, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,28 +44,34 @@ import {
   type GroupChoice,
 } from "./GroupPicker";
 import { DIET_OPTIONS } from "@/features/rsvp/constants";
-import { restoreResponsesAction, setResponseAction } from "@/features/rsvp/actions";
 import type { SetResponseOutcome } from "@/features/rsvp/data";
-import { ResponseConflict } from "@/features/rsvp/ResponseConflict";
 import {
   draftOf,
   hasPreferences,
   ResponseFields,
   sameResponse,
-  valuesOf,
 } from "@/features/rsvp/ResponseFields";
 import {
-  formatSharedDay as formatDay,
   restoreItemsOf,
   type Presence,
   type ResponseRow,
   type RsvpResponse,
 } from "@/features/rsvp/view";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { GuestInvite } from "./GuestInvite";
+import type { InviteChoice } from "./InviteRowParts";
 import { PARTY_HINT, PartyField } from "./PartyField";
 import { ConfirmDialog, type ConfirmRequest } from "./RecentlyDeleted";
 import { useGuestActions } from "./use-guest-actions";
-import { fullName, liveGroupId, partyUndoEntry, type PartnerNames } from "./view";
+import { useSetResponse } from "./use-set-response";
+import {
+  fullName,
+  lastAnswer,
+  liveGroupId,
+  partyUndoEntry,
+  SPOUSE_PRESENCE,
+  type PartnerNames,
+} from "./view";
 import type { BulkPrevious } from "./data";
 
 /** "Presenza" of the person sheet (design §1.2, §3): read only unless `canWrite` and `writesReady`. */
@@ -74,8 +79,8 @@ export interface GuestSheetRsvp {
   presence: Presence;
   /** With `source` ("guest" | "couple") and `updatedAt` (opaque token, handed back as it is). */
   response: RsvpResponse | null;
-  /** "Invito: risponde con il gruppo Famiglia Rossi" and what "Apri link" opens. */
-  invite: { text: string; onOpen: () => void } | null;
+  /** "Invito: risponde con il gruppo Famiglia Rossi" and what can be done with it. */
+  invite: { text: string; choices: InviteChoice[] } | null;
   /** "Invito per email: inviata il 14 giugno"; `onOpen` leads to its sheet, null when none can leave. */
   email?: { text: string; onOpen: (() => void) | null } | null;
   /** The person has `guests/write`. */
@@ -86,40 +91,9 @@ export interface GuestSheetRsvp {
 
 const PARTIAL = (name: string) =>
   `I dati di ${name} sono salvati, la presenza no. Riprova a salvare.`;
-const RESTORE_LEFT = "La risposta è cambiata nel frattempo: non l'ho ripristinata.";
-
-function lastAnswer(response: RsvpResponse): string {
-  const who = response.source === "couple" ? "da voi" : "dall'invitato";
-  return `Ultima risposta: ${formatDay(response.answeredAt)}, ${who}`;
-}
 
 const hasStoredPreferences = (row: ResponseRow): boolean =>
   row.status === "yes" && (row.diet.length > 0 || (row.diet_note ?? "").trim() !== "");
-
-function InviteRow({ rsvp: { invite, email } }: { rsvp: GuestSheetRsvp }) {
-  return (
-    <>
-      {invite ? (
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="text-base">{invite.text}</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={invite.onOpen}>
-            Apri link
-          </Button>
-        </div>
-      ) : null}
-      {email ? (
-        <div className="mt-2 flex flex-col gap-2">
-          <p className="text-base [overflow-wrap:anywhere]">{email.text}</p>
-          {email.onOpen ? (
-            <Button type="button" variant="outline" className="min-h-11" onClick={email.onOpen}>
-              Apri l&apos;email
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </>
-  );
-}
 
 const PRESENCE_VIEW = {
   yes: { Icon: Check, text: "Sì" },
@@ -149,7 +123,7 @@ function PresenceSection({ rsvp, spouse }: { rsvp: GuestSheetRsvp; spouse: boole
       {spouse ? <p className="text-muted-foreground text-sm">{SPOUSE_PRESENCE}</p> : null}
       {prefs.length > 0 ? <p className="text-base">Preferenze: {prefs.join(", ")}</p> : null}
       {response ? <p className="text-muted-foreground text-sm">{lastAnswer(response)}</p> : null}
-      <InviteRow rsvp={rsvp} />
+      <GuestInvite rsvp={rsvp} />
     </section>
   );
 }
@@ -178,7 +152,6 @@ const SPOUSE_TYPE = "Gli sposi sono sempre adulti.";
 const SPOUSE_GROUP = "Gli sposi non fanno parte di un gruppo.";
 const SPOUSE_TABLE = "Gli sposi siedono sempre al loro tavolo.";
 const SPOUSE_WITNESS = "Gli sposi non sono testimoni.";
-const SPOUSE_PRESENCE = "La presenza degli sposi è sempre Sì.";
 const SPOUSE_DELETE = "Gli sposi non si possono eliminare.";
 
 const orNull = (text: string): string | null => (text.trim() === "" ? null : text.trim());
@@ -232,6 +205,7 @@ export function GuestSheet({
   guests,
   partners,
   onDelete,
+  onAdded,
   onStale,
   rsvp,
   canWrite,
@@ -256,6 +230,8 @@ export function GuestSheet({
   guests: readonly GuestView[];
   partners: PartnerNames;
   onDelete: (guest: GuestView) => void;
+  /** A person just added from this sheet. */
+  onAdded?: (guestId: string) => void;
   onStale: () => void;
 }) {
   const returnFocusToOpener = useFocusReturn(open, []);
@@ -289,7 +265,6 @@ export function GuestSheet({
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   // The answer (AC4-AC6): written only when presence or preferences changed.
-  const router = useRouter();
   const saved = rsvp?.response ?? null;
   const writable = Boolean(guest && rsvp?.canWrite && rsvp.writesReady);
   // A spouse (AC17): name, type, group, table, presence and deletion are locked by the database;
@@ -308,10 +283,13 @@ export function GuestSheet({
   // The answer of a spouse is always "Sì": the draft starts there, so only preferences can differ.
   const baseDraft = () => (spouse ? { ...draftOf(saved), status: "yes" as const } : draftOf(saved));
   const [draft, setDraft] = useState(baseDraft);
-  const [responseConflict, setResponseConflict] = useState<{
-    current: ResponseRow | null;
-    resolve: (force: boolean) => void;
-  } | null>(null);
+  const answer = useSetResponse({
+    onStale: () => {
+      onOpenChange(false);
+      onStale();
+    },
+  });
+  const busy = pending || answer.pending;
   const responseChanged = writable && !sameResponse(draft, baseDraft());
   // What the first Salva wrote, so a retry after a failed answer writes only the answer.
   const guestDone = useRef<string | null>(null);
@@ -439,6 +417,7 @@ export function GuestSheet({
       });
       setPending(false);
       if (!added.ok) return setFormError(added.message);
+      onAdded?.(added.data.guestId);
       if (!another) {
         toast("Aggiunto.");
         onOpenChange(false);
@@ -540,34 +519,13 @@ export function GuestSheet({
   async function writeResponse(afterGuestSaved: boolean) {
     if (!guest) return;
     const name = fullName(guest);
-    let expected = saved?.updatedAt ?? null;
-    setPending(true);
-    for (;;) {
-      const out = await setResponseAction({ guestId: guest.id, ...valuesOf(draft), expected });
-      if (out.ok) {
-        setPending(false);
-        return answerSaved(out.data, name);
-      }
-      if (out.code === "conflict" && "current" in out) {
-        // `ActionFailure` also has a string `code`, so the shape is stated here.
-        const current = out.current as ResponseRow | null;
-        setPending(false);
-        const force = await new Promise<boolean>((resolve) =>
-          setResponseConflict({ current, resolve }),
-        );
-        setResponseConflict(null);
-        if (!force) {
-          onOpenChange(false);
-          onStale();
-          return;
-        }
-        setPending(true);
-        expected = current?.updated_at ?? null;
-        continue;
-      }
-      setPending(false);
-      return setFormError(afterGuestSaved ? PARTIAL(name) : out.message);
-    }
+    setPending(false); // `answer.pending` takes over
+    const out = await answer.save(guest, draft, saved?.updatedAt ?? null);
+    if (out.ok) return answerSaved(out.outcome, name);
+    if (out.message === null) return;
+    if (!afterGuestSaved) setFormError(out.message);
+    // a lost answer: the presence may have been saved too
+    else setFormError(out.lost ? `I dati di ${name} sono salvati. ${out.message}` : PARTIAL(name));
   }
 
   function answerSaved(outcome: SetResponseOutcome, name: string) {
@@ -588,7 +546,7 @@ export function GuestSheet({
             // One toast, one Annulla: the answer first, then the sign with its own outcome message.
             onClick: () =>
               void (async () => {
-                await undoResponse(items, name);
+                await answer.undo(items, name);
                 if (entry) await partyUndoNow([entry]);
               })(),
           },
@@ -600,17 +558,9 @@ export function GuestSheet({
     onOpenChange(false);
   }
 
-  async function undoResponse(items: ReturnType<typeof restoreItemsOf>, name: string) {
-    const result = await restoreResponsesAction({ items });
-    if (!result.ok) return void toast.error(result.message);
-    if (result.data.restored === 0 && result.data.left > 0) return void toast.error(RESTORE_LEFT);
-    toast(`Risposta di ${name} ripristinata.`);
-    router.refresh();
-  }
-
   return (
     <>
-      <Sheet open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
+      <Sheet open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
         <PanelContent
           className="max-h-[92dvh] overflow-y-auto"
           aria-describedby="guest-sheet-hint"
@@ -784,7 +734,7 @@ export function GuestSheet({
                   type="button"
                   variant="outline"
                   className="min-h-11"
-                  disabled={pending}
+                  disabled={busy}
                   onClick={() => setSeatOpen(true)}
                 >
                   Cambia posto
@@ -889,7 +839,7 @@ export function GuestSheet({
                 {saved ? (
                   <p className="text-muted-foreground text-sm">{lastAnswer(saved)}</p>
                 ) : null}
-                <InviteRow rsvp={rsvp} />
+                <GuestInvite rsvp={rsvp} />
               </fieldset>
             ) : guest && rsvp ? (
               <PresenceSection rsvp={rsvp} spouse={spouse} />
@@ -910,14 +860,14 @@ export function GuestSheet({
             </p>
 
             <SheetFooter>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Un attimo…" : "Salva"}
+              <Button type="submit" disabled={busy}>
+                {busy ? "Un attimo…" : "Salva"}
               </Button>
               {!guest ? (
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={pending}
+                  disabled={busy}
                   onClick={() => void submit(true)}
                 >
                   Salva e aggiungi un altro
@@ -926,7 +876,7 @@ export function GuestSheet({
               <Button
                 type="button"
                 variant="outline"
-                disabled={pending}
+                disabled={busy}
                 onClick={() => onOpenChange(false)}
               >
                 Annulla
@@ -935,7 +885,7 @@ export function GuestSheet({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={pending}
+                  disabled={busy}
                   className="text-destructive"
                   onClick={() => onDelete(guest)}
                 >
@@ -967,14 +917,7 @@ export function GuestSheet({
           onStale={onStale}
         />
       ) : null}
-      {responseConflict ? (
-        <ResponseConflict
-          current={responseConflict.current}
-          mine={draft}
-          onForceSave={() => responseConflict.resolve(true)}
-          onCancel={() => responseConflict.resolve(false)}
-        />
-      ) : null}
+      {answer.dialog}
     </>
   );
 }
