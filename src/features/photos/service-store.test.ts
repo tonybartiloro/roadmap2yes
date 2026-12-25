@@ -29,6 +29,17 @@ describe("when a service refuses", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("a cap reached while reading does not mark the service, while uploading it does", async () => {
+    for (const kind of ["b2", "drive"] as const) {
+      const cap = new StorageError(kind, "LIMITE", 403);
+      expect(await noteStorageFailure({ ...service, kind }, 6, cap)).toBe(false);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    const cap = new StorageError("b2", "LIMITE", 403);
+    expect(await noteStorageFailure({ ...service, kind: "b2" }, 5, cap)).toBe(true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it("a refusal while uploading, or a consent gone, marks it", async () => {
     expect(await noteStorageFailure(service, 5, new StorageError("drive", "PERMESSO", 403))).toBe(
       true,

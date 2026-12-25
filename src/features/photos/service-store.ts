@@ -203,6 +203,9 @@ export async function noteStorageFailure(
   const code = errorCode(service.kind, step, error);
   console.warn(`foto: ${code}`);
   if (!serviceFailed(error)) return false;
+  // A cap reached while reading (6) passes with the day and says nothing about uploads: the service is not
+  // marked and the file stays where it is (BR12).
+  if (step === 6 && error instanceof StorageError && error.word === "LIMITE") return false;
   // Refused while reading (6) or removing (7) one file: that file, not the whole service.
   const oneFile =
     (step === 6 || step === 7) &&
