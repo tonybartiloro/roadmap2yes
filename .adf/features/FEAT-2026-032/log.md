@@ -11,3 +11,4 @@
 - `design.md` (phone, Guide, sub-pages of Opzioni, nearly empty pages) and `plan.md` written. Pictures outside the repo.
 - Coordinator accepts plan deviations 1-6: after "Fatto" the column stays on that task; `/scelte` opens the location, as in the approved drawing.
 - Waiting for the couple: drawings, "In ritardo" in wine red with every overdue task, and the three questions of `design.md`.
+- Gate A and B, 2026-12-25: the couple saw the drawings (phone and computer) and the four points (In ritardo in wine red with every overdue task; Adesso = 30 days, months closed on the phone; Invito al partner under Voi; first steps and guests' pages refreshed in looks only) and answered "Vai avanti così". T11 is in. Not the production release.
