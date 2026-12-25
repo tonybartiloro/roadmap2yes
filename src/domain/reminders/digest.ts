@@ -11,6 +11,7 @@ export interface DigestTodoItem {
 }
 
 export interface DigestPaymentItem {
+  /** The supplier's name when there is one, else the item's description. */
   description: string;
   amountCents: number;
   dueDate: PlainDate;
@@ -37,7 +38,7 @@ export interface PlanDigestInput {
  *
  * - To do: the user's active tasks (assignee rules of AC50, per-task switch AC61) that are overdue
  *   or due within 7 days.
- * - Payments: unpaid, not deleted, of a live budget item, due within 7 days or already late.
+ * - Payments: unpaid, not deleted, of a live and agreed budget item, due within 7 days or already late.
  * - News: passed in. Returns `null` when the three sections are empty (nothing to report).
  */
 export function planDigest(input: PlanDigestInput): DigestPlan | null {
@@ -70,10 +71,15 @@ export function planDigest(input: PlanDigestInput): DigestPlan | null {
         !p.paid &&
         p.deletedAt === null &&
         !p.itemDeleted &&
+        p.itemStatus === "agreed" &&
         p.dueDate !== null &&
         comparePlainDates(p.dueDate, horizon) <= 0,
     )
-    .map((p) => ({ description: p.description, amountCents: p.amountCents, dueDate: p.dueDate! }))
+    .map((p) => ({
+      description: p.supplierName ?? p.description,
+      amountCents: p.amountCents,
+      dueDate: p.dueDate!,
+    }))
     .sort(
       (a, b) =>
         comparePlainDates(a.dueDate, b.dueDate) || a.description.localeCompare(b.description, "it"),

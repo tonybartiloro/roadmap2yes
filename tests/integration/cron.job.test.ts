@@ -521,6 +521,76 @@ describe("daily job: Monday digest (AC51, D41)", () => {
   });
 });
 
+describe("daily job: Monday digest, payments (FEAT-2026-034, AC10, BR8)", () => {
+  it("names the supplier, leaves out cancelled items, and goes on without names when they cannot be read", async () => {
+    const w = await createWedding();
+    const monday = freshDay([1]);
+    const founder = w.founderClient;
+    const category = await founder
+      .from("budget_categories")
+      .insert({ wedding_id: w.weddingId, name: "Fiori" })
+      .select("id")
+      .single();
+    const supplier = await founder
+      .from("suppliers")
+      .insert({ wedding_id: w.weddingId, name: "Fiorista Prova" })
+      .select("id")
+      .single();
+    for (const [description, status, supplierId] of [
+      ["Bouquet", "agreed", supplier.data!.id],
+      ["Addobbi annullati", "cancelled", null],
+    ] as const) {
+      const item = await founder
+        .from("budget_items")
+        .insert({
+          wedding_id: w.weddingId,
+          category_id: category.data!.id,
+          description,
+          status,
+          supplier_id: supplierId,
+        })
+        .select("id")
+        .single();
+      const paid = await founder.from("payments").insert({
+        wedding_id: w.weddingId,
+        item_id: item.data!.id,
+        amount_cents: 10_000,
+        due_date: addDays(monday.today, 3),
+      });
+      expect(paid.error).toBeNull();
+    }
+
+    const named = new CaptureSender();
+    await job(monday.now, named, scopedDb([w.weddingId]));
+    expect(named.sent).toHaveLength(1);
+    expect(named.sent[0]!.text).toContain("Fiorista Prova, € 100");
+    expect(named.sent[0]!.text).not.toContain("Bouquet");
+    expect(named.sent[0]!.text).not.toContain("Addobbi annullati");
+
+    // The same Monday of another week: the read of the names fails.
+    const unreadable = new Proxy(service, {
+      get(target, prop) {
+        if (prop === "from") {
+          return (table: string) =>
+            target.from((table === "suppliers" ? "missing_table" : table) as "tasks");
+        }
+        const value = Reflect.get(target, prop, target) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const base = createSupabaseJobDb(unreadable);
+    const unnamed = new CaptureSender();
+    const nextWeek = new Date(monday.now.getTime() + 7 * 86_400_000);
+    await job(nextWeek, unnamed, {
+      ...base,
+      recipients: async () => (await base.recipients()).filter((r) => r.weddingId === w.weddingId),
+    });
+    expect(unnamed.sent).toHaveLength(1);
+    expect(unnamed.sent[0]!.text).toContain("Bouquet, € 100");
+    expect(unnamed.sent[0]!.text).not.toContain("Fiorista Prova");
+  });
+});
+
 describe("daily job: the wedding's saved texts (AC3, AC11, AC14)", () => {
   const unique = () => `Marker${Math.random().toString(36).slice(2, 10)}`;
   const loggedErrors = () => vi.mocked(console.error).mock.calls.flat().join("\n");

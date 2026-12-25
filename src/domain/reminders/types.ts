@@ -1,3 +1,4 @@
+import type { ItemStatus } from "@/domain/budget/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 
 /** Pure inputs of the reminder planner (plan §7). No clock, no database: `today` is a parameter. */
@@ -41,6 +42,10 @@ export interface PlanPayment {
   readonly deletedAt: string | null;
   /** The payment belongs to a deleted budget item: it is excluded (REV-5a). */
   readonly itemDeleted: boolean;
+  /** Only agreed items are owed, as in Soldi (FEAT-2026-034, AC10). */
+  readonly itemStatus: ItemStatus;
+  /** Who the item is for; null without a supplier, or when the names could not be read. */
+  readonly supplierName: string | null;
 }
 
 /** A task as it appears in an email block. */

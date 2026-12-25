@@ -12,6 +12,11 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261222100000_service_role_reads.sql", import.meta.url),
   "utf8",
 );
+// The suppliers migration creates objects and cannot run twice: only its grant to the server key is replayed.
+const suppliersGrant = readFileSync(
+  new URL("../../supabase/migrations/20261227100000_suppliers.sql", import.meta.url),
+  "utf8",
+).match(/^grant select \([^)]*\) on public\.suppliers to service_role;$/m)![0];
 const likeProduction = (after: string) => `begin;
 revoke all on all tables in schema public from service_role;
 ${after}
@@ -38,6 +43,16 @@ describe("service_role reads, as in production", () => {
     ];
     const out = sql(likeProduction(`${migration}\n${asService(reads.join(" union all "))}`));
     expect(out.match(/^ok$/gm)).toHaveLength(tables.length + 1);
+  });
+
+  it("reads id, wedding and name of the suppliers, and no contact (FEAT-2026-034)", () => {
+    const granted = `${migration}\n${suppliersGrant}\n`;
+    const read =
+      "select 'ok' from (select count(*) from (select id, wedding_id, name from public.suppliers) t) c";
+    expect(sql(likeProduction(granted + asService(read))).match(/^ok$/gm)).toHaveLength(1);
+    expect(() =>
+      sql(likeProduction(granted + asService("select phone from public.suppliers"))),
+    ).toThrow(/permission denied for table suppliers/);
   });
 
   it.each([

@@ -28,6 +28,8 @@ const payment = (
   paid: false,
   deletedAt: null,
   itemDeleted: false,
+  itemStatus: "agreed",
+  supplierName: null,
   ...extra,
 });
 
@@ -93,6 +95,30 @@ describe("planDigest", () => {
       ],
     });
     expect(result?.payments.map((p) => p.description)).toEqual(["Voce late", "Voce soon"]);
+  });
+
+  it("leaves out the payments of cancelled and not yet agreed items (FEAT-2026-034, AC10)", () => {
+    const result = plan({
+      payments: [
+        payment("owed", "2027-03-10"),
+        payment("cancelled", "2027-03-02", { itemStatus: "cancelled" }),
+        payment("previsto", "2027-03-02", { itemStatus: "planned" }),
+      ],
+    });
+    expect(result?.payments.map((p) => p.description)).toEqual(["Voce owed"]);
+    expect(
+      plan({ payments: [payment("cancelled", "2027-03-02", { itemStatus: "cancelled" })] }),
+    ).toBeNull();
+  });
+
+  it("names the supplier when there is one, else the item", () => {
+    const result = plan({
+      payments: [
+        payment("a", "2027-03-10", { supplierName: "Fiorista Prova" }),
+        payment("b", "2027-03-10"),
+      ],
+    });
+    expect(result?.payments.map((p) => p.description)).toEqual(["Fiorista Prova", "Voce b"]);
   });
 
   it("is not empty when only the partner's news exist", () => {
