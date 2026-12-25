@@ -33,6 +33,11 @@ const SCOPES: Record<string, string[]> = {
     "photo_deleted",
     "photo_sweep",
     "photo_traffic_take",
+    "photo_gallery",
+    "photo_gallery_take",
+    "photo_play",
+    "photo_report",
+    "photo_tidy",
   ],
   "src/features/photos/service-store.ts": [
     "photo_service_read",
