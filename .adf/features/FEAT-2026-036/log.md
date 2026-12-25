@@ -14,3 +14,7 @@ ID 036: 035 is taken by the guest photos, on their own branch.
 
 ## Gates A and B — 2026-12-25
 Taken by the coordinator under the night's instruction. One change to the plan: no existing task row is updated by the migration (Decisions 2). For the morning: Q1-Q9, above all that the save the date is not closed by itself.
+
+## F3-F5 — 2026-12-25
+Built in two steps (T1-T7). Catering left the list: the cake is in the same category (12 tasks). Review 1: no blocking finding, 3 fixed. QA 1: 10/10 new browser tests, 78/78 on the touched pages, save the date 30/30; one small wrap fixed.
+Gate C: covered by the developer's words of the night (F0), on green checks.
