@@ -166,7 +166,7 @@ export function OtherCostRow({
         <button
           ref={nameRef}
           type="button"
-          className="focus-visible:ring-ring -my-2.5 inline-flex min-h-11 items-center self-start text-left font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring -my-2.5 inline-flex min-h-11 max-w-full items-center self-start text-left font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
           onClick={(event) => onOpen(cost, event.currentTarget)}
         >
           {cost.name}

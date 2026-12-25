@@ -2,7 +2,6 @@
 
 import { useId, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { plural } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import { isWideNow, useWide } from "@/components/SideColumn";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -92,6 +91,7 @@ export function TaskGroup({
       <span className="text-muted-foreground font-normal" data-testid={`group-count-${id}`}>
         ({rows.length})
       </span>
+      <span className="sr-only">{rows.length === 1 ? "compito" : "compiti"}</span>
     </span>
   );
   const marker = (
@@ -116,7 +116,6 @@ export function TaskGroup({
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
-            aria-label={`${open ? "Chiudi" : "Apri"} ${title}, ${plural(rows.length, "compito", "compiti")}`}
             data-testid={`group-toggle-${id}`}
             onClick={() => {
               const now = state?.open ?? (defaultOpen === "wide" ? isWideNow() : defaultOpen);
