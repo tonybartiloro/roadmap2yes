@@ -864,6 +864,46 @@ describe("buildListItems", () => {
     expect(items.map((i) => i.key)).toEqual(["date", "location"]);
     expect(items[0]).toMatchObject({ state: "taken", chosenText: "14 mag 2028", optionCount: 2 });
     expect(items[1]).toMatchObject({ state: "open", chosenText: null, optionCount: 1 });
+    // without names and today (the cards of "Altro") there is nothing more
+    expect(items[1]).not.toHaveProperty("date");
+    expect(items[0]).not.toHaveProperty("chosenByName");
+  });
+
+  it("adds who chose and when, the town, and the reference date of an open date", () => {
+    const items = buildListItems({
+      decisions: [
+        decision(),
+        decision({
+          id: "d-loc",
+          key: "location",
+          type: "location",
+          status: "taken",
+          chosen_option_id: "l1",
+          chosen_by: "u2",
+          chosen_at: "2026-12-02T10:00:00Z",
+        }),
+      ],
+      options: [
+        { id: "a", decision_id: "d-date", title: "A", deleted_at: null },
+        { id: "b", decision_id: "d-date", title: "B", deleted_at: null },
+        { id: "l1", decision_id: "d-loc", title: "L1", deleted_at: null, comune: "Fiesole" },
+      ],
+      scenarios: [
+        { option_id: "a", kind: "fixed", date_from: "2027-09-03", date_to: null },
+        { option_id: "b", kind: "fixed", date_from: "2028-05-14", date_to: null },
+      ],
+      events: [],
+      partners: [{ user_id: "u2", first_name: "Jolanda", last_name: null, label: null, slot: "B" }],
+      meUserId: "u1",
+      manualReferenceId: "b",
+      today: "2026-12-23",
+    });
+    expect(items[0]!.date).toEqual({ kind: "fixed", dateFrom: "2028-05-14", dateTo: null });
+    expect(items[1]).toMatchObject({
+      comune: "Fiesole",
+      chosenByName: "Jolanda",
+      chosenAt: "2026-12-02T10:00:00Z",
+    });
   });
 });
 
