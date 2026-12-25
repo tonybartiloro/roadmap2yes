@@ -1436,3 +1436,40 @@ test.describe("without the suppliers' table (BR8)", () => {
     }
   });
 });
+
+test.describe("without the photo tables (FEAT-2026-035)", () => {
+  test("no Foto tab, no card in Home, the options page says it is coming, a QR address is the neutral 404", async ({
+    page,
+  }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({
+      templateTasks: false,
+      scenarios: [{ kind: "fixed", date_from: seed.romeDate(0) }],
+    });
+    await seed.chooseDate(w);
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, photos: true });
+    try {
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      const main = page.getByRole("main");
+      await page.goto("/");
+      await expect(main).toBeVisible();
+      await expect(main).not.toContainText("Foto degli ospiti");
+      await page.goto("/invitati");
+      await expect(page.getByRole("tab", { name: "Persone" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Foto", exact: true })).toHaveCount(0);
+      await page.goto("/invitati/foto");
+      await expect(page).toHaveURL(/\/invitati$/);
+      await page.goto("/altro/foto-ospiti");
+      await expect(main).toContainText("Questa pagina è in arrivo: riprovate tra qualche minuto.");
+      const dead = await page.goto(`/foto/${"a".repeat(43)}`);
+      expect(dead!.status()).toBe(404);
+      await expect(page.locator("#nome-ospite")).toHaveCount(0);
+      expect(proxy.refused(), "the proxy did answer as the old schema").toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
