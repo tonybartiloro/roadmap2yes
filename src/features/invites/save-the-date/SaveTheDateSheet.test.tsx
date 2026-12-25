@@ -598,6 +598,31 @@ describe("Manda una prova (FEAT-2026-033)", () => {
     expect(actions.mark).not.toHaveBeenCalled();
   });
 
+  it("a card that cannot be sent any more closes the test, says so, and it does not open again by itself", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      await open();
+      await press("Manda una prova");
+      expect(screen.getByTestId("std-test")).toBeTruthy();
+      actions.load.mockResolvedValue(data({ date: null }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(screen.queryByTestId("std-test")).toBeNull();
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      expect(document.activeElement?.textContent).toMatch(/^Ho chiuso la prova/);
+      actions.load.mockResolvedValue(data());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(screen.getByRole("button", { name: "Manda una prova" })).toHaveProperty("disabled", false);
+      expect(screen.queryByTestId("std-test")).toBeNull();
+      expect(screen.queryByText(/^Ho chiuso la prova/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("not without a date, not with a text to fix, not for who can only read (AC1)", async () => {
     await open({ data: data({ date: null }) });
     expect(screen.getByRole("button", { name: "Manda una prova" })).toHaveProperty("disabled", true);

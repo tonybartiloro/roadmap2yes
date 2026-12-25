@@ -113,7 +113,7 @@ test.describe("index and menu (AC1)", () => {
   }) => {
     await enter(page);
     await page.goto("/altro");
-    const card = page.getByRole("main").locator('a[href="/guida"]');
+    const card = page.getByRole("main").locator('a[href="/guida"]:visible');
     await expect(card).toContainText("Come si usa roadmap2yes, passo passo");
     await page.goto("/budget");
     await page.getByRole("main").getByRole("link", { name: "Aiuto" }).click();
@@ -153,7 +153,7 @@ test.describe("links, focus and hidden changelog (AC3)", () => {
     await enter(page);
     // arriving from the options section (href, so the label can change): no focus
     await page.goto("/altro");
-    await page.getByRole("main").locator('a[href="/guida"]').click();
+    await page.getByRole("main").locator('a[href="/guida"]:visible').click();
     await expect(page).toHaveURL(/\/guida$/);
     await expect(page.locator("h1")).toHaveText(homeTitle(isMobile));
     await expect(page.locator("h1")).not.toBeFocused();
@@ -165,7 +165,7 @@ test.describe("links, focus and hidden changelog (AC3)", () => {
 
     // and back from another section again: no focus
     await page.goto("/altro");
-    await page.getByRole("main").locator('a[href="/guida"]').click();
+    await page.getByRole("main").locator('a[href="/guida"]:visible').click();
     await expect(page).toHaveURL(/\/guida$/);
     await entry().click();
     await expect(page.locator("h1")).toBeFocused();
@@ -246,7 +246,7 @@ test.describe("reading at 320 px (AC2, AC6)", () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/altro");
     expect(
-      await heights(page, page.getByRole("main").locator('a[href="/guida"]')),
+      await heights(page, page.getByRole("main").locator('a[href="/guida"]:visible')),
     ).toBeGreaterThanOrEqual(44);
     await page.goto("/guida");
     expect(

@@ -25,7 +25,7 @@ test("the index lists every area and 'Esci'", async ({ page, isMobile }) => {
   // the Guida card (it left the bar, FEAT-2026-003 AC23): first on a phone, under the three
   // groups on a computer (FEAT-2026-032)
   const main = page.getByRole("main");
-  const guide = (await main.locator('a[href="/guida"]').boundingBox())!;
+  const guide = (await main.locator('a[href="/guida"]:visible').boundingBox())!;
   const account = (await main.locator('a[href="/altro/account"]').boundingBox())!;
   if (isMobile) expect(guide.y + guide.height).toBeLessThanOrEqual(account.y);
   else expect(account.y + account.height).toBeLessThanOrEqual(guide.y);

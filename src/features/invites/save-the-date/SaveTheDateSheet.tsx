@@ -247,6 +247,20 @@ function Body({
   const making = wanted !== null && video.phase === "preparing";
   /** "Manda una prova" is open: it uses this same video. */
   const [testing, setTesting] = useState(false);
+  /** The card changed under the test and cannot be sent: the test is closed, not hidden, or it would open again alone. */
+  const [testClosed, setTestClosed] = useState(false);
+  if (testing && !sendable) {
+    setTesting(false);
+    setTestClosed(true);
+  }
+  if (testClosed && sendable) setTestClosed(false);
+  const testClosedLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!testClosed) return;
+    // after the closed sheet has given the focus back, which it also does one task later
+    const timer = setTimeout(() => testClosedLine.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [testClosed]);
   const videoArea = useRef<HTMLDivElement>(null);
   const markedLine = useRef<HTMLParagraphElement>(null);
 
@@ -442,10 +456,16 @@ function Body({
               >
                 <FlaskConical aria-hidden /> {TEST_WORDS.open}
               </Button>
-              <p className="text-muted-foreground text-sm">{TEST_WORDS.hint}</p>
+              {testClosed ? (
+                <p ref={testClosedLine} tabIndex={-1} className="text-base outline-none">
+                  {TEST_WORDS.closed}
+                </p>
+              ) : (
+                <p className="text-muted-foreground text-sm">{TEST_WORDS.hint}</p>
+              )}
             </div>
           ) : null}
-          {testing && sendable && stable ? (
+          {testing && stable ? (
             <SaveTheDateTestSheet
               content={stable}
               text={message.text}

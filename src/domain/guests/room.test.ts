@@ -17,6 +17,7 @@ import {
   tableSide,
   tableSidePx,
   touchingPairs,
+  type Footprint,
   type Rect,
 } from ".";
 
@@ -228,6 +229,42 @@ describe("spreadAll, \"Posiziona tutti\" (FEAT-2026-033, AC8)", () => {
         const half = tables.map((t) => (written.has(t.id) ? { ...t, rect: { ...written.get(t.id)!, ...t.fp } } : t));
         expect(spreadAll(half).placed, `after ${k}`).toEqual(placed.slice(k));
       }
+    }
+  });
+  it("two partners at once in crowded rooms: same places, and as many tables as without the space", () => {
+    // small generator with a fixed seed: the same rooms at every run
+    let seed = 33;
+    const pick = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+    const sizes: Footprint[] = [box(0, 0, 9, 6), box(0, 0, 6, 4), box(0, 0, 12, 8), box(0, 0, 4, 4), box(0, 0, 6, 9), box(0, 0, 8, 12), box(0, 0, 5, 5)].map(({ w, h }) => ({ w, h }));
+    const size = () => sizes[pick(sizes.length)]!;
+    const check = (tables: Parameters<typeof spreadAll>[0]) => {
+      const { placed, unplaced } = spreadAll(tables);
+      const there = tables.flatMap((t) => (t.rect ? [t.rect] : []));
+      expect(unplaced.length).toBeLessThanOrEqual(placeAll(tables.filter((t) => !t.rect), there).unplaced.length);
+      for (const k of [1, Math.floor(placed.length / 2), placed.length - 1]) {
+        const written = new Map(placed.slice(0, Math.max(0, k)).map((p) => [p.id, p.position]));
+        const half = tables.map((t) => (written.has(t.id) ? { ...t, rect: { ...written.get(t.id)!, ...t.fp } } : t));
+        expect(spreadAll(half)).toEqual({ placed: placed.slice(Math.max(0, k)), unplaced });
+      }
+    };
+    // found by the review: the second partner read the room after three tables
+    const byHand = [box(7, 20, 6, 9), box(29, 6, 6, 4), box(23, 21, 12, 8), box(38, 5, 8, 12), box(8, 1, 8, 12)];
+    const asked = [[9, 6], [6, 4], [12, 8], [4, 4], [6, 9], [9, 6], [8, 12], [5, 8]];
+    check([
+      ...byHand.map((r, i) => ({ id: `h${i}`, fp: { w: r.w, h: r.h }, rect: r })),
+      ...asked.map(([w, h], i) => ({ id: `a${i}`, fp: { w: w!, h: h! }, rect: null })),
+    ]);
+    for (let round = 0; round < 150; round += 1) {
+      const there: Rect[] = [];
+      for (let i = 0; i < 6; i += 1) {
+        const fp = size();
+        const at = { x: pick(ROOM.cols - fp.w + 1), y: pick(ROOM.rows - fp.h + 1) };
+        if (canDrop(fp, at, there)) there.push({ ...at, ...fp });
+      }
+      check([
+        ...there.map((r, i) => ({ id: `h${i}`, fp: { w: r.w, h: r.h }, rect: r })),
+        ...Array.from({ length: 4 + pick(12) }, (_, i) => ({ id: `a${i}`, fp: size(), rect: null })),
+      ]);
     }
   });
   it("a crowded room: no table is left out for the space", () => {

@@ -174,11 +174,12 @@ function packed(tables: readonly Boxed[], gap: number): Placed[] | null {
 /**
  * "Posiziona tutti": the tables with no `rect` get a place, with room to walk between them. `tables` = every live
  * table, in the order they are placed. An empty room gets even rows in the middle, with the widest space that lets them
- * all in; in a room with tables already there the others go around them. A table that finds no such spot takes
- * a closer one, and the room holds as many as with `placeAll`.
+ * all in. In a room with tables already there each one takes the first spot with that space around it, or with less
+ * when more would leave out one of the next: the room holds as many as with `placeAll`.
  *
- * Two partners may ask for it together, and one reads what the other has half written: the space and the group come
- * from ALL the tables, not from the ones still to place, so both work out the same places.
+ * Two partners may ask for it together, and one reads what the other has half written, so both must work out the same
+ * places: the space and the rows come from ALL the tables, and each spot only from the tables before it and the ones
+ * still to come, never from how many were found to place.
  */
 export function spreadAll(
   tables: readonly { id: string; fp: Footprint; rect: Rect | null }[],
@@ -203,14 +204,22 @@ export function spreadAll(
   }
   const taken = [...there];
   const placed: Placed[] = [];
-  for (const { id, fp } of pending) {
-    let spot: Position | null = null;
-    for (let g = gap; g >= 0 && !spot; g -= 1) spot = firstFree(fp, taken.map((r) => grown(r, g)));
-    if (!spot) return placeAll(pending, there); // the space left holes that cost somebody a place
+  const unplaced: string[] = [];
+  pending.forEach(({ id, fp }, i) => {
+    const next = pending.slice(i + 1);
+    let spot = firstFree(fp, taken);
+    if (!spot) return void unplaced.push(id);
+    for (let g = gap; g > 0; g -= 1) {
+      const wide = firstFree(fp, taken.map((r) => grown(r, g)));
+      if (wide && placeAll(next, [...taken, { ...wide, ...fp }]).unplaced.length === 0) {
+        spot = wide;
+        break;
+      }
+    }
     placed.push({ id, position: spot });
     taken.push({ ...spot, ...fp });
-  }
-  return { placed, unplaced: [] };
+  });
+  return { placed, unplaced };
 }
 
 /** Pairs of tables whose drawn boxes touch (AC11), in input order; each pair once. */

@@ -63,6 +63,7 @@ export const TEST_CHANNELS: readonly Channel<TestChannelId>[] = [
 export const TEST_WORDS = {
   open: "Manda una prova",
   hint: "Mandatela a voi stessi. Non conta come invio.",
+  closed: "Ho chiuso la prova: la cartolina è cambiata e così non si può mandare.",
   asOnScreen: "Come la vedete adesso, con gli stessi testi.",
   testOnlyRest: "Non finisce tra i save the date mandati e la tappa resta com'è.",
   whatsappNote: "Solo il testo: questo pulsante non può allegare il video.",
