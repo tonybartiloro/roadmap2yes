@@ -1,6 +1,6 @@
 import { comparePlainDates, diffDays, type PlainDate } from "@/lib/dates/plain-date";
 import type { Cents } from "@/lib/money";
-import type { BudgetCategory, BudgetItem, BudgetVersion, Payment } from "./types";
+import type { BudgetCategory, BudgetItem, BudgetVersion, Payment, PaymentKind } from "./types";
 
 /** Amounts of one scope (a category or the whole budget). All integer cents. */
 export interface Amounts {
@@ -95,6 +95,8 @@ export interface BudgetInput {
   readonly categories: readonly BudgetCategory[];
   readonly items: readonly BudgetItem[];
   readonly payments: readonly Payment[];
+  /** Supplier id to name; missing when they cannot be read (BR8). */
+  readonly supplierNames?: Readonly<Record<string, string>>;
 }
 
 export function budgetTotals({ versions, categories, items, payments }: BudgetInput): BudgetTotals {
@@ -123,6 +125,8 @@ export interface UpcomingPayment {
   readonly itemDescription: string;
   readonly categoryId: string;
   readonly categoryName: string;
+  readonly kind?: PaymentKind;
+  readonly supplierName?: string | null;
   readonly amountCents: Cents;
   readonly dueDate: PlainDate;
   /** Negative when overdue. */
@@ -141,7 +145,12 @@ export interface UpcomingOptions {
  * first (overdue ones lead). Payments without a due date are not listed.
  */
 export function upcomingPayments(
-  { categories, items, payments }: Pick<BudgetInput, "categories" | "items" | "payments">,
+  {
+    categories,
+    items,
+    payments,
+    supplierNames,
+  }: Pick<BudgetInput, "categories" | "items" | "payments" | "supplierNames">,
   today: PlainDate,
   options: UpcomingOptions = {},
 ): UpcomingPayment[] {
@@ -163,6 +172,8 @@ export function upcomingPayments(
       itemDescription: item.description,
       categoryId: category.id,
       categoryName: category.name,
+      kind: p.kind,
+      supplierName: (item.supplierId && supplierNames?.[item.supplierId]) || null,
       amountCents: p.amountCents,
       dueDate: p.dueDate,
       daysUntil,
