@@ -103,7 +103,7 @@ Premete **Aggiungi un fornitore**. Il foglio ha:
 - **Nome**: l'unico campo obbligatorio.
 - **Prezzo concordato** e **Categoria**. La categoria è obbligatoria quando c'è un prezzo.
 - **Acconto**: l'importo, la data ("Entro il") e se è già pagato. Se è già pagato, la data è quella del pagamento.
-- **Saldo**: si calcola da solo, come prezzo meno acconto. Potete cambiarlo a mano: da quel momento non segue più l'acconto. Il pulsante **Il giorno del matrimonio** mette la data del matrimonio, e la data resta quella scelta anche se la data del matrimonio cambia. Svuotato, il saldo non crea nessun pagamento.
+- **Saldo**: si calcola da solo, come prezzo meno acconto. Potete cambiarlo a mano: da quel momento non segue più l'acconto. Se avete già scelto il giorno, il pulsante **Il giorno del matrimonio** mette quella data, e la data resta quella scelta anche se la data del matrimonio cambia. Svuotato, il saldo non crea nessun pagamento.
 - **Telefono** ed **Email**. Sito, persona di riferimento e note stanno in una parte da aprire.
 
 Alcune regole:
@@ -112,7 +112,7 @@ Alcune regole:
 - L'acconto non può superare il prezzo. Se è uguale al prezzo, non c'è saldo.
 - Con il prezzo, **Salva** crea insieme il fornitore, la sua voce in Soldi come **Concordato**, e i pagamenti di acconto e saldo. Se qualcosa non va, non si salva niente e il foglio resta com'è.
 - La voce in Soldi prende il nome della categoria, del costo o della location da cui nasce, mai quello del fornitore.
-- Premendo **Salva** due volte non nasce un secondo fornitore. Il foglio dice "Era già salvato: controllate le cifre."
+- Se la connessione cade mentre salvate, premete di nuovo **Salva**: non nasce un secondo fornitore. Se il primo salvataggio era arrivato, il foglio dice "Era già salvato: controllate le cifre."
 - Il limite è di 100 fornitori.
 
 ### Da una location o da un costo
@@ -164,7 +164,7 @@ La pagina **Pagamenti** elenca tutti i pagamenti delle voci concordate, con i to
 5. **Pagati**: aperti con il tocco.
 6. **Non contati**: aperti con il tocco. Sono i pagamenti di voci annullate o non ancora concordate, con il motivo ("voce annullata" o "non ancora concordata"). Non entrano nei totali.
 
-Ogni riga ha **Segna pagato**. Se le righe superano il totale da pagare, sotto compare "Le righe fanno € 200 più del totale: su qualche voce i pagamenti superano il concordato." Con sola lettura non ci sono comandi.
+I pagamenti ancora da fare hanno **Segna pagato**. Se le righe superano il totale da pagare, sotto compare "Le righe fanno € 200 più del totale: su qualche voce i pagamenti superano il concordato." Con sola lettura non ci sono comandi.
 
 ## Avvisi
 
