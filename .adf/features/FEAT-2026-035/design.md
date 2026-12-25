@@ -62,6 +62,69 @@ Prova (AC8): banda "È una prova: gli ospiti non la vedono". Data non scelta: "P
 6. Da Home a foto e QR in un tocco; "Scarica tutto" visibile nella scheda Foto.
 7. Ogni stato della tabella, col fuoco dopo elimina e nascondi.
 
+## Uscita 2: galleria, richieste, link personale
+Completa le sezioni sopra; dove differisce vale questa. Solo componenti e colori che ci sono già.
+
+**Regola di allineamento.** Icona, parola e numero sempre su **una riga**, icona a sinistra, `gap-2`, centrate. Mai uno sopra l'altro. Pulsanti affiancati della stessa altezza (48 px) e larghezza. Titolo e conteggio sulla stessa linea di base; il conteggio va a capo intero, a sinistra. Bordo sinistro unico per copertina, titoli, filtri e griglia.
+
+### Pagina degli ospiti
+Ordine: logo, copertina bassa, eventuale riquadro di stato, carico (solo se c'è qualcosa), galleria. Con la galleria spenta la pagina resta quella dell'uscita 1.
+- **Larghezze.** Telefono: a tutta larghezza meno 16 px, 3 colonne, spazio 6 px. Da 640 px 4 colonne. Computer: colonna centrata di 1152 px, 6 colonne, spazio 8 px. Quadrati `rounded-md`, foto a riempire, nessun bordo.
+- **Testata**: "Le foto di tutti", a destra "248 foto e 12 video"; sotto, `Segmented` "Tutte" · "Le mie". Sul computer testata e `Segmented` su una riga.
+- **Giorni**: "Sabato 12 giugno" in `font-heading`, resta in alto scorrendo, fondo pieno del tema.
+- **Riquadro**: pastiglia scura col nome in basso a sinistra (una riga, tagliata); video: pastiglia in alto a destra "▶ 0:18" su una riga. Le proprie: "Tu". Comparsa in dissolvenza di 150 ms, spenta con movimento ridotto. Al passaggio del mouse la foto si schiarisce appena, senza muoversi.
+- **Pulsante fluttuante** (telefono): pillola in basso al centro, icona e "Aggiungi foto" su una riga; appare quando quello del carico esce dallo schermo; margine sotto l'ultima riga perché non copra nulla. Computer: resta nella copertina.
+- **Carico finito**: una riga sola, "3 file arrivati. Grazie!", con X. Le file restano aperte solo se qualcosa non è arrivato.
+- **Primo ingresso**: sotto "Ho capito, continua", pulsante leggero "Voglio solo guardare". In galleria "Aggiungi foto" riporta al nome.
+- **Altre foto**: a pezzi di 120 scorrendo, più "Mostra altre". Tornando alla pagina dopo un minuto si rilegge da sola; "Aggiorna" accanto al conteggio (icona con nome per il lettore).
+
+### Una foto o un video
+Tutto schermo scuro (`#140b0e`), come "Le tue foto". Sopra: chiudi, "12 di 260", al centro. Foto intera, mai tagliata; la successiva è già caricata.
+- **Telefono**: sotto, "Marta", poi "sabato 12 giugno, 21:42", poi due pulsanti uguali. **Computer**: una riga sola, a sinistra nome e ora, a destra i pulsanti (al massimo 1152 px).
+- Altrui: "Salva" (solo foto), "Chiedi di toglierla". Proprie: "Salva", "Elimina". Video altrui: solo "Chiedi di toglierla".
+- **Video**: fermo immagine e, al centro, pillola "▶ Guarda · 42 MB" su una riga. Poi "Preparo il video… 40%" con barra e "Ferma". Poi i comandi del telefono. Mai da solo.
+
+### Link personale
+- **Card** (dopo il programma, prima della lista nozze; stessa forma delle altre sezioni, titolo "Foto e video"): testo e un solo pulsante a tutta larghezza sul telefono, a misura sul computer. "Carica e guarda le foto della giornata." → "Apri foto e video". Con la galleria spenta: "Mandaci le foto della giornata." → "Carica le foto". Prima: "Potrai caricare dall'11 giugno." senza pulsante. Fermi: "Per ora non si può caricare." e, se la galleria è accesa, "Guarda le foto". Quando è aperta, in alto "Vai a foto e video" accanto al link della lista nozze.
+- **Una persona**: "Ciao Marta", BR9, "Ho capito, continua". **Più persone**: "Chi sei?", scelte grandi (56 px, un nome per riga, cerchio a sinistra), poi BR9; senza scelta il pulsante è spento e dice "Prima dicci chi sei". Nelle informazioni: "Carichi come Marta" e "Cambia persona".
+
+### Coppia
+- **Filtri**: "Da decidere (3)" per primo, solo se ce ne sono; poi Tutte, Foto, Video, Persona.
+- **Dettaglio**: riga di stato sopra i pulsanti. Pulsanti su griglia di due colonne uguali: "Rimettila" (o "Mostra") · "Elimina"; sotto "Scarica" · "Apri". Una foto visibile: "Scarica" · "Apri", "Nascondi" · "Elimina".
+- **Selezione**: "Nascondi", "Mostra", "Elimina" su una riga; a 320 px senza icone.
+- **Opzioni, card "Chi le vede"** (accanto ai Limiti): interruttore "Gli ospiti vedono le foto di tutti", con sotto "Fate prima una prova con i vostri telefoni."; scelta "Fino a quando" (30 giorni, 3 mesi, 6 mesi, 1 anno, ognuna con la data); interruttore "Prima le guardiamo noi"; solo con Drive, "Video salvati su Google Drive" con "Accendetelo se nella prova si vedono su iPhone e Android."; in fondo "Traffico del mese: 3,1 di 8 GB" con barra. Ogni interruttore a destra del suo testo, sulla prima riga.
+
+### Stati e testi
+| Dove | Quando | Testo |
+|---|---|---|
+| Galleria | carica | quadrati grigi, stesso numero di colonne |
+| Galleria | vuota | "Ancora nessuna foto. La prima può essere tua." (chiusa: "Qui non è arrivata nessuna foto.") |
+| Le mie | vuota | "Non hai ancora caricato niente." |
+| Galleria | rete assente | "Non riesco a caricare le altre foto." "Riprova" |
+| Galleria | raccolta chiusa | riquadro "La raccolta è chiusa", "Puoi guardare le foto fino al 12 settembre." |
+| Galleria | in pausa per traffico | riquadro "Per ora le foto non si vedono", "Puoi continuare a mandare le tue." |
+| Propria foto | attesa del sì | pastiglia "In attesa"; "Gli altri la vedranno dopo il sì degli sposi." |
+| Propria foto | nascosta o segnalata | pastiglia "Solo tu"; "Gli altri non la vedono." |
+| Foto | traffico finito | quadrato grigio, "Per ora non si vede. Riprova domani." |
+| Video | traffico finito, troppo grande, Drive spento | "Questo video per ora non si può guardare qui." |
+| Foto o video | formato non leggibile | "Non si vede su questo dispositivo." |
+| Chiedi di toglierla | conferma | "Chiedere di toglierla?" "La nascondiamo subito e avvisiamo gli sposi. Non serve dire chi sei né perché." "Annulla" · "Sì, chiedi di toglierla" |
+| Chiedi di toglierla | fatto | "Fatto: non la vede più nessuno." Oltre i limiti, o già rimessa: "Gli sposi lo sanno e decideranno loro." |
+| Coppia | richiesta | "Qualcuno ha chiesto di toglierla. Gli ospiti non la vedono." Di nuovo, dopo "Rimettila": "L'hanno chiesto di nuovo. Gli ospiti la vedono ancora." con "Va bene così" · "Elimina" |
+| Coppia | attesa | "Aspetta il vostro sì." · nascosta da loro: "Nascosta agli ospiti." |
+| Coppia | niente da decidere | "Avete deciso tutto." |
+| Home | richieste | "Hanno chiesto di togliere 2 foto" · "Decidete se rimetterle o eliminarle." "Guarda" |
+| Home | in attesa | "12 foto aspettano il vostro sì" "Guarda" |
+| Eliminati di recente | persona con foto | "Le sue 14 foto e video restano, senza il nome." |
+| Informazioni (BR9) | prima riga | "Le vedranno gli altri invitati, con il tuo nome, fino al 12 luglio. Gli sposi possono prolungare, al massimo fino a un anno dal matrimonio." |
+
+Dopo una richiesta o un'eliminazione il visore passa alla foto seguente, il fuoco resta sul visore e l'esito è annunciato. "la foto" / "il video" e i verbi concordano sempre.
+
+### Controlli visivi in più
+1. 320, 390, 1024, 1440, chiaro e scuro: bordi sinistri allineati; nessuna icona sopra parola o numero; niente tagliato a 320 anche col testo ingrandito.
+2. Nome di 40 caratteri, foto molto alte e molto larghe, foto bianca sotto la pastiglia, una sola foto, 1.600 file: scorre liscia.
+3. Visore da tastiera e da lettore di schermo; ritorno al riquadro di partenza.
+
 ## Obiezioni al brief
 | Id | Gravità | Cosa | Proposta (già applicata) |
 |---|---|---|---|

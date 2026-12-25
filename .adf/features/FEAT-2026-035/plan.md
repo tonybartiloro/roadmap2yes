@@ -4,7 +4,7 @@
 |---|---|---|---|
 | brief.md (approved 2026-12-25) | design.md | L, three releases | draft |
 
-Tasks are for **release 1** (R1: AC1-AC9, AC13 for Drive and Backblaze). R2 and R3 are outlines. R1 is built and tested against a stand-in and published **switched off**: the real trial is the connection check inside the app (log.md, 2026-12-25).
+Tasks are for **release 1** (R1: AC1-AC9, AC13 for Drive and Backblaze). R2 has its own detailed plan at the end of the file; R3 is an outline. R1 is built and tested against a stand-in and published **switched off**: the real trial is the connection check inside the app (log.md, 2026-12-25).
 
 ## Critical points
 | Area | What changes | Cost / risk | Reversible? |
@@ -200,11 +200,8 @@ Contracts: none changed. Shared files, small edits: `proxy.ts` (gate and matcher
 
 If time is short, cut from the end: T8's one-year suggestion, then renaming. Never: limits, deletion, the check, the job.
 
-### Release 2 outline (AC10-AC12)
-1. Migration: `photo_reports`, "via link" inside the functions (the person among those who said yes; same device cookie), the guests' list by pages.
-2. Gallery and viewer: previews from a **shared cache of one hour**, addresses the same for all, renewed every hour; no purge, no dependency (ADR-0017). Backblaze videos by signed address (`media-src`), Drive videos in pieces.
-3. "Chiedi di toglierla", "Nascondi", "Mostra", "Prima le guardiamo noi", notice in Home.
-4. Card in the personal page as its own component, one line in `GuestPageView` (R-22 is there), opening `/rsvp/{token}/foto` with a plain link; the proxy gate extended. Count in "Elimina definitivamente" (BR8).
+### Release 2 (AC10-AC12)
+Planned on 2026-12-26 on the code of release 1; see **"Release 2: detailed plan"** at the end of this file.
 
 ### Release 3 outline (AC14, AC15, Cloudflare)
 1. R2 = the S3 connector with another endpoint and a guide (payment method said first, CORS pasted by hand); viewing copy of Drive's videos.
@@ -261,5 +258,156 @@ QR readability: one scan with a real phone, by the developer. Single files while
 ## Change log
 | Date | Change | Why | Approved by |
 |---|---|---|---|
+| 2026-12-26 | Release 2 planned in detail; shared pictures and pieces live one day, not 1 and 6 hours; the personal link opens `/foto/{token}`, not `/rsvp/{token}/foto` | traffic numbers (R2-3); cookie, CSP and proxy already work there (R2-2) | coordinator, to confirm |
 
 ## Outcome
+
+---
+
+## Release 2: detailed plan
+AC10-AC12, BR2, BR7, BR8, BR10, BR12, BR16. `ph/` = `src/features/photos/`, `dati/` = `src/app/(public)/foto/dati/`. Texts and states: design.md, "Uscita 2".
+
+### Critical points
+| Area | What changes | Cost / risk | Reversible? |
+|---|---|---|---|
+| Not proven | Videos kept on Drive (joined in the phone from pieces), hits of Vercel's cache, videos of Backblaze inside the page: only real accounts and phones can tell | Two switches, **both off**: "Gli ospiti vedono le foto di tutti" and "Video salvati su Google Drive". "Fai una prova" shows everything while they are off | yes, one touch |
+| Traffic | The gallery shares the 8 GB of release 1. For 150 guests about 4 GB without Drive's videos | With Drive alone only about **10-25 different videos of 40 MB** can be watched in a month; the others stay a still picture (AC10). Backblaze's videos do not use this traffic | ceilings are ours |
+| Privacy | A light picture has an address the same for all, valid at most 26 hours, open to whoever has it, no session | A photo hidden or deleted leaves the gallery at the next loading; who had already opened it could reopen its address until it expires | residual, ADR-0017 |
+| Data | 2 new private tables, 7 new columns, two checks widened, 9 functions of release 1 rewritten with the same signature | Additive. The uploads pass through some of those functions: release 1's pgTAP must stay green unchanged | code goes back; schema stays |
+| Personal data | The QR shows the first names of who uploaded. The photo page of a personal link shows the first names of that link's people with a yes | Never surnames, never who is only invited | — |
+| New services, dependencies, costs, variables | none | € 0 | — |
+
+### Choices made for the developer (he sleeps: prudent, all changeable)
+| # | Choice | Why |
+|---|---|---|
+| R2-1 | Gallery and Drive's videos published **off**; the trial has them on | nothing of this was seen on a real phone |
+| R2-2 | The personal link opens `/foto/{its token}`, the same page as the QR | the phone's cookie, the wider CSP and the proxy gate exist only under `/foto`; no new route |
+| R2-3 | Shared pictures and pieces last **one day**, addresses change at 04:00 UTC | with one hour the grid alone could pass 20 GB a month; at that hour nobody is dancing |
+| R2-4 | Guests read the first name ("Marta", "Marta (2)"), the couple "Marta Rossi" | surnames would tell the guest list to who has the QR |
+| R2-5 | Looking does not ask for a name; uploading does | a typed name protects nothing |
+| R2-6 | "Chi sei?" is on the photo page, not in the card of the personal page | the phone's memory lives there |
+| R2-7 | A report hides at once, within the numbers below; over them it only tells the couple | nobody with the QR can empty the gallery |
+| R2-8 | Switching "Prima le guardiamo noi" off does not show what is waiting | showing is always a decision of theirs |
+| R2-9 | Files from a personal link have no name in the external space ("Ospite"); in the app and in downloads they do | BR8: a name inside Drive could not be taken away |
+
+### Data: `20270101100000_guest_photos_gallery.sql`, `20270101200000_guest_photos_link.sql`
+- `photo_settings`: `gallery` false, `drive_videos` false; `review_first` and `guests_until` exist. `photos`: `hidden_why` (`couple`,`review`), `reported_at`, `reports` 0, `shown_at`. `photo_uploaders`: unique `(wedding_id, guest_id)`; the row of a person has **no name and no phone**, the name is read from `guests`.
+- `private.photo_reports` (photo, `phone_key`, `ip_key`, at; unique per photo and phone; rows die after 2 days). `private.photo_phones` (`device_hash`, `link_id`, uploader, `notice_at`; key phone + link; dies with link or uploader).
+- Checks widened: purposes of `photo_traffic` (+ `gallery`, `pieces`, `shown`, `watch_far`), kinds of `photo_events` (+ `gallery_on`, `gallery_off`, `files_hidden`, `files_shown`).
+- **Review:** a small trigger on `photos`: `uploading` → `ready` becomes `hidden`/`review` when `review_first` is on (trials too).
+- **Seen by guests** (`private.photo_visible`, the only rule, used by list, pictures, videos, reports): `ready`; same trial or not; uploader not blocked; service connected and not down (full is fine, BR12); and, except in a trial, feature and `gallery` on and today ≤ the last day.
+- **Last day (BR2):** the end of the uploads, or `guests_until` if later, never beyond one year after the wedding.
+- **To decide:** `reported`, or `hidden`/`review`, or `ready` with `reported_at` after `shown_at`.
+
+| Function | For | Does |
+|---|---|---|
+| `photo_gallery(token_hash, ip_key, device_hash, mine, after_at, after_id, limit ≤ 120, now)` | server | closed keys per file: id, kind, at, name, `mine`, `seen` (`all`,`you`,`review`), sizes of the two previews, duration, bytes, `play` (yes or no); total photos and videos, last day. Newest first. Never uploader, service or reports |
+| `photo_gallery_take(id, what s\|m\|piece, n, now)` | server | visible? at most 8 runs a day for one address, within the ceilings → where to read. Counts **before** the bytes leave |
+| `photo_play(token_hash, id, now)` | server | visible? room for the whole file? counts it as watched → `far` (signed address), `pieces`, `none` |
+| `photo_report(token_hash, ip_key, device_hash, id, now)` | server | below |
+| `photo_identify_guest(token_hash, ip_key, device_hash, guest_id, notice, now)`, `photo_card(token_hash, now)` | server | ties this phone to a person of the link with a yes; what the card needs: state, dates, how many files |
+| `photos_hide(ids)`, `photos_show(ids)` | couple, write | ≤ 5,000; repeated = no error (BR20). `show` sets `shown_at`: reports hide it no more |
+| `photo_traffic_month()` | couple, read | bytes by purpose, for Options |
+| `photo_tidy(now)` | job | old reports, phones of deleted people |
+| rewritten, **same signature**: `photo_settings_save`, `photo_file_read`, `photo_traffic_fits` (first file); `photo_resolve`, `photo_own`, `photo_has_sent`, `photo_hit`, `photo_page`, `photo_upload_start`, `photo_upload_read` (second) | — | new fields; name from `guests`; address = QR, trial **or** personal link; "mine" = phone **or** person. `photo_page` adds `gallery`, `via`, `people` |
+
+A new `private` helper is revoked from everybody; public ones have one explicit grant. Lock `photos:<wedding>` for every decision.
+
+### Personal link (AC12, BR7)
+- An `rsvp_links` token works at `/foto/…` only if the feature is on, the link is valid (`rsvp_resolve`) and one of its people has a yes; else the neutral 404. After the 30th day only the QR (BR2).
+- One person with a yes: "Ciao Marta" and BR9 once per phone. Several: "Chi sei?" with only those; "Cambia persona" in the information.
+- Files, 200 MB and 300 files belong to the **person**, on any phone. Checked at every step: this phone chose that person, the link still covers them, the yes is still there. So "Nuovo link" cuts off a forwarded phone.
+- **Who already uploaded from the QR:** nothing moves. Those files keep the typed name and the phone's allowance; opening the personal link on the same phone, "Le mie" shows both and both can be deleted. The couple may see "Anna" and "Anna Rossi": two lines, no merging. They had already read that the other guests would see the files (BR9); the text now adds "gli sposi possono prolungare, al massimo un anno".
+- Yes changed to no: the card goes, files stay (BR7). **Deleted for good:** the foreign key empties the person, the photos say "Un ospite", the confirmation gives the number (BR8). In the bin the name stays.
+- Personal page: `loadPhotosCard` in `rsvp/[token]/page.tsx`, one prop, and **one line after `{timeline}`** in `RsvpForm`, one in the closed branch of `GuestPageView`, with `someoneComes` as the programme does. A failure or 3 seconds = no card. The test page never has it.
+
+### Pictures from the shared cache
+- `GET dati/g/{ticket}.jpg`: purposes `ps`, `pm`. The end is the next 04:00 UTC + 2 hours, so everybody has the same address. Answer: `public, max-age` and `s-maxage` = seconds left, never more. Everything else (404, 429, errors) `no-store`.
+- **Private enough because:** the list (never cached) decides who gets an address; 256-bit signature, no name or service in it, `noindex`; only the light copy without the place (BR10); it dies within 26 hours. Originals, pages, lists, one's own hidden files (`gs`/`gm`) and the couple's previews stay `private`.
+- **Nobody can force a miss:** query string, `Range`, `Authorization`, `HEAD`, or a path different from the one we would write (`%7E`) → refused before reading anything; at most 8 runs a day per address in SQL.
+- The Next documentation (`backend-for-frontend.md`, "Access to protected resources") confirms: checks run only when the handler runs, so only what may be given to who has the address is cached. `use cache` stays forbidden.
+
+### Traffic: how the gallery fits
+Vercel Hobby: 10 GB a month from the functions, 100 GB from the CDN (feasibility.md §9). Ceilings in 30 days, in `photo_traffic_fits`; the last three rows are not part of the 8 GB:
+
+| Use | Ceiling | When over |
+|---|---|---|
+| everything / guests | 8 GB / 6 GB (as today) | 2 GB always the couple's |
+| pictures of the gallery | 1.2 GB **a day** | grey square, "Per ora non si vede" |
+| Drive's videos in pieces | 2.5 GB | still picture and AC10's text |
+| pictures + pieces | 4.5 GB, so 1.5 GB always for who uploads. If Drive sends through our server: 2 GB and no pieces, and the uploads (up to 5 GB) can use up the guests' 6 first | the same |
+| Drive's videos watched, through the CDN (`watch`) | 40 GB (was 60, never used) | still picture |
+| small pictures handed out by the list, through the CDN (`shown`, an estimate from above) | 30 GB | the gallery pauses: "Per ora le foto non si vedono"; uploads go on |
+| Backblaze's videos | as many bytes as are stored there (free: 3 times, §9), so watching cannot stop the uploads | still picture |
+
+**150 guests** (my assumptions: 1,500 photos, 100 videos of 40 MB, 35 KB small, 300 KB large, two cache regions): previews sent 0.5 GB; grid 56 MB × 2 × 12 days = 1.3 GB; large ones 4,800 × 300 KB × 1.5 = 2.2 GB. **Total 4 GB of 6**, leaving 1 GB of the 4.5 for pieces: 25 loads of 40 MB, and a video loads again for each day and each region. Pages and lists, 0.15 GB, are not counted and stay in the 2 GB between 8 and 10. CDN: whole grid plus 60 large pictures = 74 MB per guest, 33 GB if all do it on three days. We cannot see the cache's hits: 40 + 30 GB of ceilings leave 30 GB for large pictures, 100,000 openings (660 per guest). All 150 opening every photo once would be 72 GB: unlikely, not prevented; the developer looks at Vercel's usage in the days after the wedding.
+
+### Videos (AC10)
+| Where | How | If not |
+|---|---|---|
+| Backblaze | `<video>` on a 1-hour signed address; `media-src` + `https://*.backblazeb2.com` for `/foto/*` only | still picture |
+| Google Drive, `drive_videos` on or trial | 4 MiB pieces `dati/v/{ticket}/{n}`, 3 at a time, same cache rules, joined in a Blob, "Preparo il video… 40%", can be stopped. At most 150 MB: beyond, a phone's memory is not safe | still picture |
+| Cloudflare | release 3 | — |
+
+`POST dati/galleria` `{op: "list" | "play" | "report"}`, token in the body, `no-store`. The size is written on the button. No autoplay, no "Salva", no request before the tap. A format the phone refuses: "Non si vede su questo dispositivo" (BR15). An error never names the service (BR16).
+
+### Reports, hiding, review (AC11, P1, P2)
+- **Report:** confirmation, no name, no reason. File → `reported`, gone at the next loading. One's own is deleted, not reported. Already put back by the couple: stays, the couple is told.
+- **Mass reports:** 5 a day per phone, 20 per IP (a phone without a name counts by IP), 30 files waiting per wedding. Over: the file stays and the couple is told. "Rimettila" makes it immune, so the same file cannot be attacked twice.
+- **Couple:** "Da decidere (n)" first in the filters, those files first; "Rimettila"/"Mostra", "Nascondi", "Elimina", also on many. They never learn who asked. Home: a `NoticeRow` for requests and one for files waiting for their yes.
+
+### Security: what somebody with only the QR can do
+| Can | Cannot |
+|---|---|
+| see and save the light copies, also with a script; pass an address on for a day | read originals, places, surnames, who is invited, who reported |
+| hide at most 20 files a day from one address, 30 in all until the couple decides | hide again what was put back; delete, rename or replace a file of others |
+| use up a day of pictures, or the month's ceilings of the gallery and of Drive's videos, from many addresses | touch the couple's 2 GB or the 1.5 GB of the uploads |
+| load cached files in a loop: we do not see it, as for any public file of the site today | — |
+
+Remedies: "Cambia il codice", the gallery switch, "Blocca". On a family's link one person can choose another's name and delete their files: accepted (P5), written in the Guida. **Security review before the merge**: cache, reports, "mine" through the link, the rewritten functions.
+
+### Old schema
+New code on release 1's schema: `photo_page` without `gallery` = today's page; missing functions = no card; the couple's reads retry without the new columns (`42703`) and hide the new commands. Old code on the new schema: unknown keys and events are already ignored.
+
+### Risks, and what cannot be proved here
+| Risk | Mitigation |
+|---|---|
+| iPhone does not play joined pieces, or runs out of memory | off by default; error → still picture; 150 MB |
+| Vercel does not cache as documented | "Traffico del mese" in Options: open the trial on two phones, the number must grow only for the first; ceilings hold anyway |
+| iPhone's videos (HEVC) black on Android | BR15 text; the couple downloads |
+| Backblaze refuses downloads before our ceiling | today `noteStorageFailure` would mark the service failed and stop its uploads: a `LIMITE` while **reading** must not (G5). Grey square or still picture until the next day |
+| Real previews larger than assumed | the counter counts real bytes |
+| Rewriting release 1's functions breaks uploads | its pgTAP and e2e unchanged and green; nothing connected in production |
+
+### Tasks
+Three developers, one local database: only A resets it in S1 and S2. Contract first (G2, first hour).
+
+| Step | # | Task | Owner | Files (owned) | Depends | AC |
+|---|---|---|---|---|---|---|
+| S1 | G1 | First migration, pgTAP, oracles, types | dev A | `…100000_guest_photos_gallery.sql`, its test, `{core_schema,qa_catalog_matrix,qa_cross_wedding}.test.sql`, `tests/acceptance/{support/matrix,rls-api.test}.ts`, `database.types.ts` | R1 | AC10, AC11, BR2, BR12 |
+| S1 | G2 | Contract, shared tickets, joining of pieces (no React), days and texts, CSP | dev B | `ph/{contract,tickets}.ts`, `ph/edge.test.ts`, `ph/public/video-pieces.ts`, `src/domain/photos/{gallery,index}.ts`, `next.config.ts`, `tests/unit/foto-edge-config.test.ts` | — | AC10, BR16 |
+| S1 | G3 | Gallery and viewer as components on invented data | dev C | `ph/public/gallery/**` | contract | AC10, AC11, BR15 |
+| S2 | G4 | Second migration, pgTAP, oracles, types | dev A | `…200000_guest_photos_link.sql`, its test, oracles and types of G1 | G1 | AC12, BR7, BR8 |
+| S2 | G5 | Server: list, play, report, `g`, `v`, traffic, `photo_tidy` | dev B | `ph/{public-rpc,uploads,gallery,traffic,service-store}.ts` and tests, `dati/{galleria,g,v}/**`, `dati/edge.ts`, `tests/unit/photos-scope.test.ts` | G1, G2 | AC10, AC11, BR10, BR12 |
+| S2 | G6 | Gallery in the guest page: "solo guardare", short uploads, floating button | dev C | `ph/public/{GuestPhotos,UploadList,OwnFiles,NameForm,Cover}.tsx` and test, `foto/[token]/page.tsx` | G3 | AC10, BR9 |
+| S3 | G7 | Couple: to decide, hide, show, names from the link; Home; Novità | dev A | `ph/couple/**`, `ph/home/**`, `src/domain/news/**` | G4, G5 | AC10, AC11, BR5, BR21 |
+| S3 | G8 | Options "Chi le vede" and traffic; job; number in "Elimina definitivamente" | dev B | `ph/settings/**`, `ph/jobs/**`, `ph/guest-files.ts`, `guests/RecentlyDeleted.tsx` | G4, G5 | BR2, BR8 |
+| S3 | G9 | Personal link: "Chi sei?", card, `identify` with a person | dev C | `ph/link/**`, `ph/{public-rpc,uploads}.ts`, `dati/carico/route.ts`, `GuestPhotos.tsx`, `rsvp/public/{GuestPageView,RsvpForm}.tsx`, `rsvp/[token]/page.tsx` | G4-G6, R-22 in main | AC12, BR7 |
+| S4 | G10 | e2e, headers, degraded, accessibility | qa-engineer | `e2e/foto*.spec.ts` and support, `tests/acceptance/headers.test.ts` | S3 | all |
+| S4 | G11 | Documentation | technical-writer | `docs/**` except ADR | S3 | — |
+
+After S1 there is nothing to try; after S2 the trial shows the gallery from the stand-in; after S3 everything.
+
+### Tests
+| Level | Cases |
+|---|---|
+| pgTAP | exact keys; `photo_visible` one case per condition, trial apart, last day at both edges and at one year; hidden or blocked never listed, taken, played; ceilings at and one byte over, 9th run of an address; reports: 6th of a phone, 21st of an IP, 31st waiting, own, put back, repeated; review on, then off; link: yes, no, revoked, moved, expired, bin, deleted for good, phone A with B's person, QR and link on one phone; release 1's files unchanged |
+| Unit, integration | same address for two guests, changes at 04:00 UTC, dies with its cache; query, `Range`, `Authorization`, `HEAD`, `%7E` → no RPC, no bytes; pieces: one missing, stopped, wrong size; Drive over the ceiling; Backblaze address never in the list |
+| Component | states of design.md, focus after report and delete, arrows, Esc, no name asked to look |
+| e2e, stand-in | phone: (1) trial gallery, viewer, report, gone for a second phone; (2) family link → "Chi sei?" → upload → seen from the QR with the name. Computer: (3) couple: to decide, put back, hide, review, last day. Then 320/390/1024/1440, dark, axe, old schema, CSP and `s-maxage` only on `g` and `v` |
+
+### Documentation and release
+- Guida `foto-degli-ospiti.md` (who sees, reports, families, still pictures, the trial), `invitati.md`, `opzioni.md`; technical: model, security with the residuals above, traffic. ADR-0017 note written; `.adf/project.md`: shared cache only for `g` and `v`.
+- **Order in main:** R-21, R-22, R-23, release 1, this one (prefix 20270101). Merge deploys production and migrates. Rollback: Vercel Instant Rollback, or the switch.
+- After the merge, read only: `migrate` green; personal page, QR and Options as before; `/foto/dati/g/x.jpg` is a 404 with `no-store`.
+- **Before the couple turns it on** (developer, one iPhone, one Android, one computer): connect the space, "Fai una prova", 5 photos and 2 videos from each phone; watch every video on every device; "Traffico del mese" as above; ask to remove one and put it back; then "Gli ospiti vedono le foto di tutti"; Drive's videos only if they played on both phones.

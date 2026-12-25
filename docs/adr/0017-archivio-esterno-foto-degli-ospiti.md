@@ -49,6 +49,14 @@
   - Drive vede solo i file creati dallo stesso progetto Google: con un progetto nuovo i vecchi non tornano;
   - un servizio nuovo richiede connettore, guida, codici e CSP.
 
+## Nota del 2026-12-26, uscita 2 (proposta, da confermare dallo sviluppatore)
+Cambia i punti 9 e 10; il resto vale.
+- **Un giorno, non una o sei ore.** Anteprime della galleria e pezzi di video hanno un indirizzo uguale per tutti che cambia alle 04:00 UTC e scade due ore dopo: al massimo 26 ore. Con un'ora la sola griglia di 150 ospiti potrebbe superare i 20 GB al mese. Una foto nascosta o eliminata sparisce dalla galleria al caricamento successivo; chi ne aveva già l'indirizzo può riaprirlo fino alla scadenza.
+- **Nessuno può aggirare la cache:** parametri, `Range`, `Authorization`, `HEAD` e percorsi scritti in altro modo sono rifiutati prima di leggere; al massimo 8 letture al giorno per indirizzo.
+- **Tetti:** galleria e pezzi insieme 4,5 GB in 30 giorni (2 GB, senza pezzi, se Drive passa dal nostro server), pezzi 2,5 GB; dalla CDN 40 GB di video di Drive guardati e 30 GB di miniature date dall'elenco (stima: i colpi della cache non si vedono). Il totale dalle funzioni resta 8 GB, quello degli ospiti 6 GB.
+- **Link personale** (estende ADR-0003): lo stesso token apre anche `/foto/{token}`, solo con la raccolta accesa e almeno un sì. Il telefono è legato alla persona scelta finché il link la copre.
+- **Spenti alla pubblicazione:** la galleria e i video di Drive si accendono dopo una prova su telefoni veri.
+
 ## Compliance
 - pgTAP: chiavi chiuse, nessun grant ad `anon` e `service_role` sulle tabelle, telefono A che non tocca i file di B, limiti in gara.
 - Unit e integration con un servizio finto: firma sugli esempi pubblicati, due strade per Drive, nessun segreto negli errori, tipo falso cancellato.
