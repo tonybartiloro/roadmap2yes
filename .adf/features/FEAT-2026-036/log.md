@@ -18,3 +18,7 @@ Taken by the coordinator under the night's instruction. One change to the plan: 
 ## F3-F5 — 2026-12-25
 Built in two steps (T1-T7). Catering left the list: the cake is in the same category (12 tasks). Review 1: no blocking finding, 3 fixed. QA 1: 10/10 new browser tests, 78/78 on the touched pages, save the date 30/30; one small wrap fixed.
 Gate C: covered by the developer's words of the night (F0), on green checks.
+
+## F5 — 2026-12-26
+PR 53 squash-merged (`b9626805`) under the night's instruction. Migration `20261228100000` applied; production deployment ready, no runtime errors; tasks, guests, tables and wedding identical before and after (fingerprints).
+One fix on the way: the payment reminder test started on a random Thursday to Saturday and, five days later, met the weekly digest; it now always starts on a Saturday.
