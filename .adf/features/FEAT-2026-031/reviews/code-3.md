@@ -47,3 +47,15 @@ Round 1, checked and clean: opening, resizing and selecting write nothing; coupl
 - With the filter "In attesa", saving removes the person and the column shows the **first** of the list (design §3). The next one in place would suit answering people one after another: keep as designed?
 
 Answer (coordinator): the saved person stays in the column until another one is chosen (plan, deviation 7).
+
+## Round after QA (c3980280, plus the uncommitted `RoomView.tsx` and two specs)
+Verdict: **approved**, nothing blocking; two small faults on the new "lens while selecting" path. Read `git diff 8265b4c8 -- src e2e`; `tsc` clean; `person-column`, `invites-tab` and `invitati/page` tests 40 pass; no build or browser run.
+
+| ID | Severity | Evidence | Finding | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|
+| REV3-15 | should | `G/GuestsScreen.tsx:675-696`; `components/PageHeader.tsx:40` | **"Aiuto" moves while selecting, from 768 px.** The header action is now drawn while selecting, but from `md` it holds only the hidden lens. The empty wrapper is still a flex item, so it takes a gap: "Aiuto" leaves the right edge by 10 px, and by 16 px from 1024 px (the header is `contents`, gap of the outer row). Read-only viewers have the same shift already (from before this fix). By reading, not measured. | `PageHeader`: optional `actionClassName` on the wrapper; pass `md:hidden` when `selecting \|\| !canWrite`. Browser check at 1280: right edge of "Aiuto" equal before and after "Seleziona". | Fixed: `actionClassName`; measured at three widths | ✅ |
+| REV3-16 | should | `G/GuestsScreen.tsx:738-743` (`onCloseSearch`), `:235-239` (`setFilters`) | **Closing an unused search drops the selection (phone).** Select people, tap the lens, close with the X without typing: no filter changes, but `setFilters` empties the selection. Easy to reach now that the lens stays while selecting. | In `onCloseSearch`, call `setFilters` only when `filters.query !== ""`. A typed search still clears the selection, as the rule says. | Fixed, with a browser check | ✅ |
+
+Checked, fine: lens while selecting opens and focuses the field; "Chiudi la ricerca" gives the focus back to the lens; no "Aggiungi" while selecting; empty list has no lens; read-only has no "Seleziona". `?vista=inviti` opens Inviti only with the invite tables; Sala, the plain address and the save the date are as before. From 768 px the card, gaps and number are unchanged; tabs and "Vista" are 48 px (44 px targets); rows lose padding where the list is 640 px or wider. Specs: 436 px matches plan deviation 9; `[data-style]` excludes only the drawn invitation.
+
+Note, no action needed: the address keeps `?vista=inviti` after a change of tab, so a reload opens Inviti again.

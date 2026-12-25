@@ -1,6 +1,6 @@
 # FEAT-2026-031: qa review, round 1
 
-Verdict: changes requested (one unmet AC: QA-1; QA-2 to decide)
+Verdict: all findings answered in c3980280; the rerun of the touched pages is recorded at the end
 Scope reviewed: Soldi, Tavoli/Sala, Persone, full e2e suite. Product code at 89cbdbc1; specs e2e/**.
 
 ## Results by part
@@ -27,10 +27,10 @@ Group buttons: open the group on a phone; the link is in "Azioni" when "Manda l'
 ## Findings
 | ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
 |---|---|---|---|---|---|---|---|
-| QA-1 | should | `nuova-grafica-2.spec.ts`, "list begins within 422 px" RED | 390x844, no notices, links already sent: the first row starts at 475 px. Steps: one group, open `/invitati`. The send button ("Manda in chat") between summary and filters takes the room; filters start at 417 | AC4 / design V1 | move or shrink the send button on a phone, or the developer accepts | | ❌ |
-| QA-2 | note | `invitati.desktop.spec.ts:99` RED | 768 px, search "Esempio": "Bartolomeo Esempio-Montefiascone" wraps on 3 lines, row 88 px (limit 80, others 59) | DES-03 kept rows short | more room for the name, or accept for very long names | | ❌ |
-| QA-3 | should | `GuestsScreen.tsx:672` (`!selecting`) | Phone: "Altro", "Seleziona": the "Cerca" lens disappears, a search cannot be started while selecting (it could before). Design line 143 removes only "+" and "Manda gli inviti" | "Seleziona tutti i N filtrati" unreachable from selection mode | keep the lens; `invitati.mobile` REV-24 opens the field first until then | | ❌ |
-| QA-4 | note | by reading: `invitati/page.tsx:58`, `home/InvitesTile.tsx:29` | `/invitati?vista=inviti` (Home tile) opens Persone (seen while taking pictures). Same code on 578ad79: not from this feature | wrong tab from Home | separate fix | | ❌ |
+| QA-1 | should | `nuova-grafica-2.spec.ts`, "list begins within 422 px" RED | 390x844, no notices, links already sent: the first row starts at 475 px. Steps: one group, open `/invitati`. The send button ("Manda in chat") between summary and filters takes the room; filters start at 417 | AC4 / design V1 | move or shrink the send button on a phone, or the developer accepts | Spacing tightened towards the drawing (tabs 48 px, card, gaps). Limit now 436: the drawing had a logo row 14 px lower than the real one (plan, deviation 9) | ✅ |
+| QA-2 | note | `invitati.desktop.spec.ts:99` RED | 768 px, search "Esempio": "Bartolomeo Esempio-Montefiascone" wraps on 3 lines, row 88 px (limit 80, others 59) | DES-03 kept rows short | more room for the name, or accept for very long names | Fixed: less padding in the columns, three lines fit in 80 px | ✅ |
+| QA-3 | should | `GuestsScreen.tsx:672` (`!selecting`) | Phone: "Altro", "Seleziona": the "Cerca" lens disappears, a search cannot be started while selecting (it could before). Design line 143 removes only "+" and "Manda gli inviti" | "Seleziona tutti i N filtrati" unreachable from selection mode | keep the lens; `invitati.mobile` REV-24 opens the field first until then | Fixed: the lens stays while selecting; new check in the browser | ✅ |
+| QA-4 | note | by reading: `invitati/page.tsx:58`, `home/InvitesTile.tsx:29` | `/invitati?vista=inviti` (Home tile) opens Persone (seen while taking pictures). Same code on 578ad79: not from this feature | wrong tab from Home | separate fix | Fixed here (small, same page): the address opens Inviti; unit and browser tests | ✅ |
 
 ## 500 guests (AC12, limit 1 s, unchanged, RED)
 This machine, alone, 3 loads per run: 89cbdbc1 2144-2482 ms, 578ad79 2126-2443 ms; open group 7-11 ms on both. In the loaded full run 3065-3315 ms. No regression; the limit is not met here on either. 1200 guests: passed (search 36 ms).
@@ -40,3 +40,6 @@ AC1 ✅ (specs updated, nuova-grafica-2) · AC2 ✅ · AC3 ✅ (nine widths) · 
 
 ## Unverified
 500 guests on CI; `old-schema*` projects (not run); real devices; pictures not compared with the drawings.
+
+## After the fixes (c3980280 and the commit that follows)
+Touched pages, 2 workers: desktop 61 passed, only the 500 guests red (loaded machine); mobile 150 passed, 8 red, all from the checks: seven widths of `nuova-grafica.spec` read `/invitati?vista=inviti`, which now really opens Inviti, and counted the invitation's own drawn type (excluded by intent, as on Home); the Home tile was looked for on a phone, where it is not shown. First row of Persone at 433 px. Last rerun: mobile 69 of 70 and desktop 29 of 29; the one red was the Home tile check (no tiles before the day is chosen), fixed and green. After REV3-15/16: 23 of 23, "Aiuto" in place at 768, 1024 and 1440.

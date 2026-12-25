@@ -14,6 +14,7 @@ export function PageHeader({
   back,
   help,
   action,
+  actionClassName,
   className,
 }: {
   title: ReactNode;
@@ -22,6 +23,8 @@ export function PageHeader({
   help?: HelpRoute;
   /** At most one, usually `<AddButton>`; leave it out in read-only. */
   action?: ReactNode;
+  /** For an action that is not at every width: its box would keep the gap beside "Aiuto". */
+  actionClassName?: string | undefined;
   className?: string;
 }) {
   return (
@@ -37,7 +40,7 @@ export function PageHeader({
       ) : null}
       <h1 className="text-page min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{title}</h1>
       {help ? <HelpLink route={help} variant="round" className="print:hidden" /> : null}
-      {action ? <div className="flex shrink-0 print:hidden">{action}</div> : null}
+      {action ? <div className={cn("flex shrink-0 print:hidden", actionClassName)}>{action}</div> : null}
     </header>
   );
 }

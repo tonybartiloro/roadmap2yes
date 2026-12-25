@@ -138,8 +138,8 @@ async function faults(page: Page, route: string, width: number): Promise<string[
     const small: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-      // the miniature of the invitation on the Home is inert and keeps the invitation's own type
-      if (!own || el.getClientRects().length === 0 || el.closest("[inert]")) continue;
+      // the invitation (miniature on the Home, preview in Inviti) keeps its own type
+      if (!own || el.getClientRects().length === 0 || el.closest("[inert], [data-style]")) continue;
       const style = getComputedStyle(el);
       const family = style.fontFamily.split(",")[0]!.toLowerCase();
       const box = el.getBoundingClientRect();

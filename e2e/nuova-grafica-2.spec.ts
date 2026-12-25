@@ -1560,11 +1560,18 @@ test("Persone on a phone, 390x844 without notices: the list begins within 436 px
   await expect(page.getByRole("button", { name: "Aggiungi", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cerca", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Cerca per nome" })).toBeFocused();
+  // closed without typing: who was chosen stays chosen (REV3-16)
+  await openGroup(page, "Famiglia Prova");
+  await page.getByRole("checkbox", { name: "Seleziona Anna Prova" }).check();
+  await page.getByRole("button", { name: "Chiudi la ricerca" }).click();
+  await expect(page.getByTestId("selection-bar")).toContainText("1 selezionato");
 });
 
 test("the tile 'I vostri inviti' of Home opens the Inviti tab (QA-4)", async ({ page }) => {
-  const { w } = await seedPersoneFull();
+  const { w } = await seedPersoneFull({ scenarios: [{ kind: "fixed", date_from: romeDate(200) }] });
+  await chooseDate(w); // no tiles before the day is chosen
   await loginAs(page, w.wedding.founder, uniqueIp());
+  await page.setViewportSize({ width: 1280, height: 900 }); // the tile is there from 1200 px
   await page.goto("/");
   await page.getByRole("link", { name: "I vostri inviti" }).click();
   await expect(page.getByRole("tab", { name: "Inviti" })).toHaveAttribute("aria-selected", "true");

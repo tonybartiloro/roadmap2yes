@@ -17,6 +17,11 @@
 - 500 guests, same machine: 2.2 s before and after this change (the 1 s limit is for CI, unchanged).
 - "Select all, delete, Annulla": looked like a production fault, it is not: the people come back, the screen needs some seconds under load.
 
+- Full suite (qa-1): four findings, fixed by the coordinator: list higher on a phone, lens while selecting, `?vista=inviti` really opens Inviti (it never did, also in production), long names in 80 px. "Elenco · Sala" got the height of the tabs.
+
+## F4, 2026-12-25
+- Docs written in F3 (functional, architecture, ADR 0016). None of the last fixes changes what they say. No in-app news item.
+
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.
 - "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.

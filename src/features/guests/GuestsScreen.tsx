@@ -693,6 +693,8 @@ export function GuestsScreen({
               </div>
             ) : null
           }
+          // only the lens of the phone is left
+          actionClassName={selecting || !canWrite ? "md:hidden" : undefined}
           className="mb-0 md:mb-0 lg:not-print:contents print:hidden"
         />
 
@@ -738,7 +740,8 @@ export function GuestsScreen({
                 onCloseSearch={() => {
                   flushSync(() => {
                     setSearchOpen(false);
-                    setFilters({ ...filters, query: "" });
+                    // a change of the filters empties the selection: not when nothing was typed
+                    if (filters.query !== "") setFilters({ ...filters, query: "" });
                   });
                   document.getElementById(SEARCH_ID)?.focus();
                 }}

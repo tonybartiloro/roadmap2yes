@@ -218,7 +218,7 @@ export function VistaSwitch({ vista, onChange }: { vista: Vista; onChange: (v: V
   return (
     <fieldset className="min-w-0 print:hidden">
       <legend className="sr-only">Vista</legend>
-      <div className="bg-muted flex h-14 w-full items-center gap-1 rounded-md p-1 md:w-fit lg:h-12 lg:p-0.5">
+      <div className="bg-muted flex h-12 w-full items-center gap-1 rounded-md p-0.5 md:w-fit">
         {options.map(([value, text]) => (
           <label
             key={value}
