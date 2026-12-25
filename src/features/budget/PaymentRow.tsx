@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
-import { Clock, Pencil } from "lucide-react";
+import { Clock, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AMOUNT } from "./parts";
+
+/** The columns of a row from 1024 px; the headings above the rows use them too. */
+export const PAYMENT_COLUMNS =
+  "lg:grid-cols-[4.5rem_minmax(0,1fr)_6rem_8.5rem_2.75rem] lg:gap-x-2 lg:px-4 xl:grid-cols-[6rem_minmax(0,1fr)_7rem_9.5rem_2.75rem] xl:gap-x-3.5 xl:px-5";
 
 /**
  * One payment, on the supplier's page and in "Pagamenti". Two lines: title and amount, then the
@@ -17,6 +21,8 @@ export function PaymentRow({
   name,
   onPaid,
   onEdit,
+  editWide,
+  onAdd,
   columns,
   className,
   testId,
@@ -33,7 +39,12 @@ export function PaymentRow({
   onPaid?: () => void;
   /** Absent: no pencil. */
   onEdit?: () => void;
-  columns?: { readonly date: string; readonly note?: string };
+  /** The pencil is only there from 1024 px. */
+  editWide?: boolean;
+  /** "Aggiungi", for what has no payment yet (instead of "Segna pagato"). */
+  onAdd?: () => void;
+  /** `note` follows the title, `below` goes under it. */
+  columns?: { readonly date: string; readonly note?: string; readonly below?: string };
   className?: string;
   testId?: string;
 }) {
@@ -51,7 +62,7 @@ export function PaymentRow({
       data-testid={testId}
       className={cn(
         "border-border grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t py-2 first:border-t-0",
-        columns && "lg:min-h-16 lg:grid-cols-[6rem_minmax(0,1fr)_7rem_9.5rem_2.75rem] lg:gap-x-3.5",
+        columns && cn("lg:min-h-16 lg:py-2.5", PAYMENT_COLUMNS),
         className,
       )}
     >
@@ -69,6 +80,11 @@ export function PaymentRow({
             {columns.note}
           </span>
         ) : null}
+        {columns?.below ? (
+          <span className="text-muted-foreground hidden text-sm font-normal lg:block">
+            {columns.below}
+          </span>
+        ) : null}
       </span>
       <span className={cn(AMOUNT, "justify-self-end font-semibold")}>{amount}</span>
       <span className={cn("min-w-0 text-sm", toneClass, columns && "lg:hidden")}>
@@ -79,20 +95,32 @@ export function PaymentRow({
       <span
         className={cn("flex min-h-11 items-center justify-end gap-1", columns && "lg:contents")}
       >
-        {onPaid ? (
+        {onPaid || onAdd ? (
           <Button
             type="button"
             variant="ghost"
             // the words, not the padding, end under the amount
             className={cn(
               "px-2",
-              !onEdit && "-mr-2",
-              columns && "lg:border-input lg:mr-0 lg:w-full lg:border",
+              // on a computer what is late stands out, the others are outlined
+              columns &&
+                (tone === "late"
+                  ? "lg:bg-primary lg:text-primary-foreground lg:hover:bg-primary/90"
+                  : "lg:border-input lg:border"),
+              (!onEdit || editWide) && "-mr-2",
+              columns && "lg:mr-0 lg:w-full",
             )}
-            aria-label={`Segna pagato, ${name}`}
-            onClick={onPaid}
+            aria-label={`${onPaid ? "Segna pagato" : "Aggiungi"}, ${name}`}
+            onClick={onPaid ?? onAdd}
           >
-            Segna pagato
+            {onPaid ? (
+              "Segna pagato"
+            ) : (
+              <>
+                <Plus aria-hidden className="size-4" />
+                Aggiungi
+              </>
+            )}
           </Button>
         ) : columns ? (
           <span aria-hidden className="hidden lg:block" />
@@ -103,7 +131,11 @@ export function PaymentRow({
             variant="ghost"
             size="icon"
             // the icon, not its 44 px target, ends under the amounts
-            className={cn("text-foreground -mr-3.5", columns && "lg:mr-0")}
+            className={cn(
+              "text-foreground -mr-3.5",
+              columns && "lg:mr-0",
+              editWide && "max-lg:hidden",
+            )}
             aria-label={`Modifica il pagamento, ${name}`}
             onClick={onEdit}
           >
