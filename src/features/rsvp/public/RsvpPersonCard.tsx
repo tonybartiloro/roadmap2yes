@@ -37,9 +37,10 @@ export function RsvpPersonCard({
     person.category === "child" ? "Bambino" : person.category === "infant" ? "Neonato" : null;
 
   const choice = (status: "yes" | "no", label: string, Icon: typeof Check) => (
-    // Check and label on one line. The check keeps its place when hidden and the weight never
-    // changes, so choosing moves nothing (DES-39).
-    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring flex min-h-12 cursor-pointer items-center justify-center gap-1 rounded-md border-2 px-1 py-2 text-center text-base text-balance has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 sm:gap-2 sm:px-3 sm:text-lg">
+    // The label is centred in the button, chosen or not; the check sits at the left edge, outside
+    // the text, and the weight never changes: choosing moves nothing (DES-39). The padding is the
+    // same on both sides and wider than the check.
+    <label className="border-input has-[:checked]:border-primary has-[:checked]:bg-primary/15 has-[:focus-visible]:ring-ring relative flex min-h-12 cursor-pointer items-center justify-center rounded-md border-2 px-[22px] py-2 text-center text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 sm:px-10 sm:text-lg">
       <input
         type="radio"
         name={`status:${id}`}
@@ -55,7 +56,7 @@ export function RsvpPersonCard({
         className="sr-only"
       />
       <Icon
-        className={`size-4 shrink-0 sm:size-5 ${value.status === status ? "" : "opacity-0"}`}
+        className={`absolute left-0.5 size-4 sm:left-3 sm:size-5 ${value.status === status ? "" : "opacity-0"}`}
         aria-hidden="true"
       />
       <span className="font-semibold">{label}</span>
@@ -98,7 +99,7 @@ export function RsvpPersonCard({
         <input type="hidden" name="p" value={id} />
         <input type="hidden" name={`seen:${id}`} value={person.answered_at ?? ""} />
         {/* side by side where both labels fit on one line, one above the other on the narrowest */}
-        <div className="grid grid-cols-1 gap-2 @[18.5rem]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @[19.5rem]:grid-cols-2">
           {choice("yes", "Sì, ci sono", Check)}
           {choice("no", "No, non posso", X)}
         </div>
