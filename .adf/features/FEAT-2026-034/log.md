@@ -34,3 +34,4 @@
 
 ## F5 — 2026-12-25
 - PR 51 opened with the `e2e-full` label. Merge only with the explicit yes of the developer: it deploys production and starts the migration.
+- First CI run: everything green but 4 cases of `budget.actions.test.ts`, whose list of refreshed pages did not have Fornitori and Pagamenti. Product right, test updated. Locally only `suppliers` and `budget.data` had been run: the action tests of a touched area must run too.

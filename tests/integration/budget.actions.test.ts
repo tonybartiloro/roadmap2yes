@@ -29,7 +29,14 @@ import {
 import { schemas } from "@/features/budget/schemas";
 
 const UUID = "00000000-0000-4000-8000-000000000000";
-const BUDGET_ONLY = [["/budget"], ["/budget/[id]", "page"]];
+// Suppliers and payments show the same amounts and names as Budget (FEAT-2026-034).
+const BUDGET_ONLY = [
+  ["/budget"],
+  ["/budget/[id]", "page"],
+  ["/budget/fornitori"],
+  ["/budget/fornitori/[id]", "page"],
+  ["/budget/pagamenti"],
+];
 const WIDE = [...BUDGET_ONLY, ["/"]];
 
 describe("budget server actions", () => {
