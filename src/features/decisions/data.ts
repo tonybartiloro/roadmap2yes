@@ -25,6 +25,7 @@ import {
   probePartyReady,
 } from "@/features/location-costs/data";
 import { loadOperatorsBySupplier } from "@/features/other-costs/reads";
+import { loadSupplierLinks } from "@/features/suppliers/reads";
 import type {
   ActionResult,
   DecisionDetailView,
@@ -140,16 +141,19 @@ function toTimelineTask(row: Tables<"tasks">): TimelineTask {
  */
 async function loadLocationCosts(db: Db, weddingId: string): Promise<LocationCostsView> {
   try {
-    const [context, links, categories] = await Promise.all([
+    const [context, links, categories, supplierRead] = await Promise.all([
       loadEstimateContext(db, weddingId),
       loadBudgetLinks(db, weddingId),
       loadLiveCategories(db, weddingId),
+      // Never throws: the page works without suppliers.
+      loadSupplierLinks(db),
     ]);
+    const suppliers = supplierRead.status === "ready" ? supplierRead.data : null;
     // The summary of the operators (AC5): the number always, the list only with `budget/read`.
     const count = context.operatorsReady ? (context.operators ?? 0) : 0;
-    if (count === 0) return { context, links, categories };
+    if (count === 0) return { context, links, categories, suppliers };
     const bySupplier = await loadOperatorsBySupplier(db, weddingId);
-    return { context, links, categories, operators: { count, bySupplier } };
+    return { context, links, categories, suppliers, operators: { count, bySupplier } };
   } catch (error) {
     throw new DecisionsLoadError(
       "Scelte: costi",

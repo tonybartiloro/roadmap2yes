@@ -5,6 +5,7 @@ import { nameBook, type PartnerRow } from "@/features/decisions/model";
 import { pageContext } from "@/features/budget/server";
 import { OtherCostsPage } from "@/features/other-costs/OtherCostsPage";
 import { loadCostsPage, type Db } from "@/features/other-costs/reads";
+import { loadSupplierLinks } from "@/features/suppliers/reads";
 
 export const metadata: Metadata = { title: "Costi stimati" };
 
@@ -15,6 +16,8 @@ export const metadata: Metadata = { title: "Costi stimati" };
 export default async function OtherCostsRoute() {
   const ctx = await pageContext();
   const db = ctx.db as unknown as Db;
+  // Started together with the page's reads; it never throws.
+  const suppliersRead = loadSupplierLinks(ctx.db);
   const page = await loadCostsPage(db);
 
   if (!page.ready) {
@@ -48,8 +51,10 @@ export default async function OtherCostsRoute() {
     : null;
   const canWrite = allowed?.data === true;
   const updatedBy = page.context?.setting?.updatedBy ?? null;
+  const suppliers = await suppliersRead;
   return (
     <OtherCostsPage
+      supplierLinks={suppliers.status === "ready" ? suppliers.data : null}
       snapshot={page}
       partnerName={book.partner}
       canWrite={canWrite}

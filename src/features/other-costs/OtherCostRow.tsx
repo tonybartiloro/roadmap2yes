@@ -12,8 +12,9 @@ import {
   type CostRow,
 } from "@/domain/other-costs";
 import { BringDialog } from "@/features/location-costs/BudgetLinkDialog";
-import { BringControl } from "@/features/location-costs/BudgetLinkControl";
+import { BringControl, supplierOffer } from "@/features/location-costs/BudgetLinkControl";
 import type { LiveCategory } from "@/features/location-costs/types";
+import type { SupplierLinks } from "@/features/suppliers/types";
 import { formatEuroBig } from "@/lib/money";
 import { bringCostToBudgetAction, categoryItemsAction } from "./actions";
 import { CostChangedHint } from "./CostChangedHint";
@@ -29,6 +30,7 @@ export interface CostLinkEnv {
   /** "per 90 persone": adults and children counted by a cost, `null` without people. */
   peopleText: string | null;
   partnerName: string;
+  suppliers?: SupplierLinks | null;
 }
 
 /** The calculation without the name (the name is the button above it). */
@@ -69,9 +71,13 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const shown = cents ?? last;
   const allowed = canBringCost(cost, { state: row.state, line: row.line }, env.ready);
   const note = costLinkNote(state);
+  const offer = supplierOffer(env.suppliers, { otherCostId: cost.id });
+  // Only a counted cost is offered; a supplier already there stays reachable.
+  const supplier = cost.included || offer?.label === "Vedi il fornitore" ? offer : null;
   return (
     <BringControl
       textLink
+      supplier={supplier}
       link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
       // Optional costs only say why there is no button (AC11).
       buttonless={!link && !cost.included}

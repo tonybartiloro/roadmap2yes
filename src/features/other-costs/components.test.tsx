@@ -55,6 +55,7 @@ import { OtherCostRow } from "./OtherCostRow";
 import { OtherCostsPage } from "./OtherCostsPage";
 import { OtherCostSheet } from "./OtherCostSheet";
 import type { CostBudgetLink, CostRecord, CostsSnapshot, OperatorItem } from "./types";
+import type { SupplierLinks } from "@/features/suppliers/types";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -1438,5 +1439,45 @@ describe("the link to the Budget on a cost row (AC11, AC12)", () => {
       version: 9,
       plannedCents: 250_000,
     });
+  });
+});
+
+describe("OtherCostsPage: the supplier (AC5, BR8)", () => {
+  const show = (included: boolean, supplierLinks: SupplierLinks | null) =>
+    render(
+      <OtherCostsPage
+        snapshot={snapshot({ costs: [cost({ id: "a", included })] })}
+        partnerName="Giulia"
+        writerName={null}
+        supplierLinks={supplierLinks}
+      />,
+    );
+  const offer = () => screen.queryByRole("link", { name: /fornitore/ });
+  const free: SupplierLinks = { canWrite: true, links: [] };
+  const taken: SupplierLinks = {
+    canWrite: true,
+    links: [{ itemId: "item-1", supplierId: "sup-1", locationOptionId: null, otherCostId: "a" }],
+  };
+
+  it("offers to add a counted cost, not an optional one", () => {
+    show(true, free);
+    expect(offer()?.getAttribute("href")).toBe("/budget/fornitori?costo=a");
+    cleanup();
+    show(false, free);
+    expect(offer()).toBeNull();
+  });
+
+  it("leads to the supplier the cost already has", () => {
+    show(true, taken);
+    expect(offer()?.textContent).toBe("Vedi il fornitore");
+    expect(offer()?.getAttribute("href")).toBe("/budget/fornitori/sup-1");
+  });
+
+  it.each([
+    ["off or not readable", null],
+    ["read only", { canWrite: false, links: [] }],
+  ])("shows nothing when %s", (_name, supplierLinks) => {
+    show(true, supplierLinks);
+    expect(offer()).toBeNull();
   });
 });

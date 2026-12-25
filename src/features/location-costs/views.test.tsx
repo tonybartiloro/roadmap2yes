@@ -1285,6 +1285,20 @@ describe("DecisionDetail wired with location costs", () => {
     };
   }
 
+  it("offers the chosen location as a supplier beside 'Porta in Soldi' (AC5)", () => {
+    const v = view();
+    v.status = "taken";
+    v.chosenOptionId = "a";
+    v.options = [option("a", "Villa Piccola", { status: "chosen", pricePerPerson: adults(50) })];
+    v.locationCosts = { ...v.locationCosts!, suppliers: { canWrite: true, links: [] } };
+    render(<DecisionDetail view={v} />);
+    const link = screen.getByRole("link", { name: "Aggiungi come fornitore" });
+    expect(link.getAttribute("href")).toBe("/budget/fornitori?location=a");
+    expect(link.parentElement).toBe(
+      screen.getByRole("button", { name: "Porta in Soldi" }).parentElement,
+    );
+  });
+
   it("shows Costi a confronto above the cards, the card rows, the writer, and 'Aggiungi i costi' opens the sheet", async () => {
     render(<DecisionDetail view={view()} />);
     const compare = screen.getByTestId("cost-compare");

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import type { SupplierLinks } from "@/features/suppliers/types";
 import {
   BRING_BLOCK_TEXT,
   canBring,
@@ -11,6 +12,7 @@ import {
   type PerPersonPrices,
 } from "@/domain/location-costs";
 import { formatEuroNb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { BudgetLinkDialog, type BroughtItem } from "./BudgetLinkDialog";
 import { computeFor } from "./EstimateSummary";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
@@ -28,6 +30,29 @@ function Slot({ render, slot }: { render: (slot: DialogSlot) => ReactNode; slot:
   return <>{render(slot)}</>;
 }
 
+export interface SupplierOffer {
+  readonly href: string;
+  readonly label: string;
+}
+
+/** `null` without the suppliers (off, error) or the write permission: nothing is shown then. */
+export function supplierOffer(
+  suppliers: SupplierLinks | null | undefined,
+  source: { locationOptionId: string } | { otherCostId: string },
+): SupplierOffer | null {
+  if (!suppliers?.canWrite) return null;
+  const [query, id] =
+    "locationOptionId" in source
+      ? (["location", source.locationOptionId] as const)
+      : (["costo", source.otherCostId] as const);
+  const own = suppliers.links.find(
+    (l) => (query === "location" ? l.locationOptionId : l.otherCostId) === id,
+  );
+  return own
+    ? { href: `/budget/fornitori/${own.supplierId}`, label: "Vedi il fornitore" }
+    : { href: `/budget/fornitori?${query}=${id}`, label: "Aggiungi come fornitore" };
+}
+
 /**
  * "Porta nel Budget" (disabled with the reason when `allowed` says no, but still focusable), or
  * "Vedi nel Budget" once the item exists. The source (a location or a cost) brings its own
@@ -41,7 +66,10 @@ export function BringControl({
   dialog,
   children,
   textLink = false,
+  supplier = null,
 }: {
+  /** The link to Fornitori, beside the command and in its style. */
+  supplier?: SupplierOffer | null;
   /** In a row of Costi stimati: "Vedi in Soldi" as a text, flush with the right edge. */
   textLink?: boolean;
   /** Keep an open dialog when `allowed` turns false (opt-in; the location does not). */
@@ -72,19 +100,35 @@ export function BringControl({
       seeLink.current?.focus();
     }
   }, [hasItem]);
+  // In a row of Costi stimati the controls end on the right edge of the card, also when they wrap.
+  const commands = cn(
+    "flex flex-wrap items-center gap-2",
+    textLink && "@lg:justify-end",
+    textLink && existing && "gap-x-4 gap-y-0",
+  );
+  const supplierLink = (style: "link" | "outline") =>
+    supplier ? (
+      <Button asChild variant={style} className={style === "link" ? "h-11 px-0" : "min-h-11"}>
+        <Link href={supplier.href}>{supplier.label}</Link>
+      </Button>
+    ) : null;
+
   if (existing) {
     return (
       <div className="flex flex-col items-start gap-1" data-testid="budget-link">
         <p className="tabular-nums">È in Soldi: {formatEuroNb(existing.plannedCents)} previsti</p>
-        <Button
-          asChild
-          variant={textLink ? "link" : "outline"}
-          className={textLink ? "h-11 px-0" : "min-h-11"}
-        >
-          <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
-            Vedi in Soldi
-          </Link>
-        </Button>
+        <div className={commands}>
+          <Button
+            asChild
+            variant={textLink ? "link" : "outline"}
+            className={textLink ? "h-11 px-0" : "min-h-11"}
+          >
+            <Link ref={seeLink} href={`/budget/${existing.categoryId}`}>
+              Vedi in Soldi
+            </Link>
+          </Button>
+          {supplierLink(textLink ? "link" : "outline")}
+        </div>
         {children}
       </div>
     );
@@ -92,20 +136,25 @@ export function BringControl({
 
   return (
     <div className="flex flex-col items-start gap-1" data-testid="budget-link">
-      {buttonless ? null : (
-        <Button
-          ref={button}
-          type="button"
-          variant="outline"
-          aria-disabled={allowed.ok ? undefined : true}
-          aria-describedby={allowed.ok ? undefined : reasonId}
-          className={allowed.ok ? undefined : "opacity-60"}
-          onClick={() => {
-            if (allowed.ok) setOpen(true);
-          }}
-        >
-          Porta in Soldi
-        </Button>
+      {buttonless && !supplier ? null : (
+        <div className={commands}>
+          {buttonless ? null : (
+            <Button
+              ref={button}
+              type="button"
+              variant="outline"
+              aria-disabled={allowed.ok ? undefined : true}
+              aria-describedby={allowed.ok ? undefined : reasonId}
+              className={allowed.ok ? undefined : "opacity-60"}
+              onClick={() => {
+                if (allowed.ok) setOpen(true);
+              }}
+            >
+              Porta in Soldi
+            </Button>
+          )}
+          {supplierLink("outline")}
+        </div>
       )}
       {allowed.ok ? null : (
         <p id={reasonId} className="text-muted-foreground text-sm">
@@ -140,7 +189,9 @@ export function BudgetLinkControl({
   categories,
   otherItemDescription,
   partnerName,
+  suppliers,
 }: {
+  suppliers?: SupplierLinks | null;
   option: {
     id: string;
     title: string;
@@ -169,6 +220,7 @@ export function BudgetLinkControl({
   const allowed = canBring(estimate, context.writesReady);
   return (
     <BringControl
+      supplier={supplierOffer(suppliers, { locationOptionId: option.id })}
       link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
       allowed={allowed.ok ? { ok: true } : { ok: false, text: BRING_BLOCK_TEXT[allowed.reason] }}
       dialog={(slot) => (
