@@ -30,6 +30,8 @@ export interface BudgetItem {
   readonly plannedCents: Cents;
   /** Set when the price is fixed. */
   readonly agreedCents: Cents | null;
+  /** Who it is paid to; missing before the migration. */
+  readonly supplierId?: string | null;
   readonly deleted?: boolean;
 }
 

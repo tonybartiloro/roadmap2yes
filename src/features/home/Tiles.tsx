@@ -248,7 +248,9 @@ function PaymentList({ payments }: { payments: readonly UpcomingPayment[] }) {
             className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2 focus-visible:outline-none"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
-              <span className="block font-semibold">{payment.itemDescription}</span>
+              <span className="block font-semibold">
+                {payment.supplierName ?? payment.itemDescription}
+              </span>
               <span
                 className={`block text-sm ${payment.overdue ? "text-destructive" : "text-muted-foreground"}`}
               >

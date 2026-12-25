@@ -6,6 +6,7 @@ import type {
   OperatorsSummaryData,
 } from "@/features/location-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
+import type { SupplierLinks } from "@/features/suppliers/types";
 
 /**
  * View models of the Scelte screens (T12). Everything here is plain JSON (no `Date`, no class),
@@ -114,6 +115,8 @@ export interface LocationCostsView {
   estimateWriterName?: string | null;
   /** The counted operators for "· 5 operatori"; absent = none (below `operatorsReady` or 0). Only with N > 0. */
   operators?: OperatorsSummaryData;
+  /** For the link to Fornitori; `null` = not there or not readable, nothing is shown. */
+  suppliers?: SupplierLinks | null;
 }
 
 export interface DecisionDetailView {

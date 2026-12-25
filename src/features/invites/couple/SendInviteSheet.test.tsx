@@ -262,6 +262,8 @@ describe("the video", () => {
 
   it("a browser without video says so, with nothing to retry; a failure can be retried", async () => {
     await sheet();
+    // a failure before the start would be covered by the start itself
+    await waitFor(() => expect(runner.open).toHaveBeenCalled());
     await video({ phase: "failed", reason: "unsupported" });
     expect(screen.getByRole("alert").textContent).toBe(
       "Questo browser non riesce a creare il video. Il messaggio con il link apre comunque l'invito animato.",

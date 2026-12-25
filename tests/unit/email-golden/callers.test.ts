@@ -186,6 +186,8 @@ const payment: PlanPayment = {
   paid: false,
   deletedAt: null,
   itemDeleted: false,
+  itemStatus: "agreed",
+  supplierName: null,
 };
 
 /** Both partners act on the 9th: each one's digest carries the other's news. */

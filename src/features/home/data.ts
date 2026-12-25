@@ -26,6 +26,7 @@ import { displayName } from "@/lib/display-name";
 import type { Database } from "@/lib/supabase/database.types";
 import { allPages } from "@/lib/supabase/all-pages";
 import { classifyDbError } from "@/lib/supabase/errors";
+import { loadSupplierNames } from "@/features/suppliers/reads";
 import { rowToTask } from "@/features/timeline/model";
 import {
   buildSteps,
@@ -205,6 +206,26 @@ interface BudgetFacts {
   readonly categories: BudgetCategory[];
   readonly items: BudgetItem[];
   readonly payments: Payment[];
+  /** Empty when the suppliers cannot be read: the payments keep the items' words. */
+  readonly supplierNames: Readonly<Record<string, string>>;
+}
+
+/** Who each item is paid to, apart from the reads above: it never fails them (nor the old schema). */
+async function loadPayees(
+  db: Db,
+): Promise<{ names: Readonly<Record<string, string>>; byItem: ReadonlyMap<string, string> }> {
+  const [names, links] = await Promise.all([
+    loadSupplierNames(db),
+    db.from("budget_items").select("id, supplier_id").not("supplier_id", "is", null),
+  ]);
+  if (names.status !== "ready") return { names: {}, byItem: new Map() };
+  if (links.error) console.error("home: supplier links failed", { code: links.error.code });
+  return {
+    names: names.data,
+    byItem: new Map(
+      (links.data ?? []).flatMap((r) => (r.supplier_id ? [[r.id, r.supplier_id] as const] : [])),
+    ),
+  };
 }
 
 const ITEM_STATUSES: readonly string[] = ["planned", "agreed", "cancelled"];
@@ -213,7 +234,7 @@ const PAYMENT_KINDS: readonly string[] = ["deposit", "balance", "other"];
 // Budget categories, items and payments are bounded by realistic counts (tens to a few hundred
 // per wedding, far below `max_rows`), so they are read with a single query on purpose.
 async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
-  const [versions, categories, items, payments] = await Promise.all([
+  const [versions, categories, items, payments, payees] = await Promise.all([
     db
       .from("budget_versions")
       .select("id")
@@ -227,6 +248,7 @@ async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
     db
       .from("payments")
       .select("id, item_id, kind, amount_cents, due_date, paid, paid_on, deleted_at"),
+    loadPayees(db),
   ]);
   return {
     budgetDefined: must(versions, "budget").length > 0,
@@ -244,7 +266,9 @@ async function loadBudgetFacts(db: Db): Promise<BudgetFacts> {
       plannedCents: i.planned_cents,
       agreedCents: i.agreed_cents,
       deleted: i.deleted_at !== null,
+      supplierId: payees.byItem.get(i.id) ?? null,
     })),
+    supplierNames: payees.names,
     payments: must(payments, "pagamenti").map((p) => ({
       id: p.id,
       itemId: p.item_id,
@@ -336,7 +360,7 @@ async function stepsSection(
   ).map(rowToTask);
   const payments: PendingPayment[] = upcomingPayments(budget, today).map((p) => ({
     id: p.paymentId,
-    title: p.itemDescription,
+    title: p.supplierName ?? p.itemDescription,
     dueDate: p.dueDate,
     amountCents: p.amountCents,
   }));

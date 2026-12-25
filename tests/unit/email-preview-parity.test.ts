@@ -209,6 +209,8 @@ const payment: PlanPayment = {
   paid: false,
   deletedAt: null,
   itemDeleted: false,
+  itemStatus: "agreed",
+  supplierName: null,
 };
 
 /** What the job really builds for the sample sentence: the other partner's `option_added` event. */

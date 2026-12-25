@@ -257,9 +257,10 @@ export const TABLES: Record<string, TableSpec> = {
       "location_option_id",
       "planned_cents",
       "status",
+      "supplier_id",
       "wedding_id",
     ],
-    update: ["agreed_cents", "deleted_at", "description", "planned_cents", "status"],
+    update: ["agreed_cents", "deleted_at", "description", "planned_cents", "status", "supplier_id"],
     patch: { description: "Hacked" },
   },
   payments: {
@@ -573,6 +574,25 @@ export const TABLES: Record<string, TableSpec> = {
     update: [],
     delete: false,
   },
+  // FEAT-2026-034: suppliers and their contacts (area budget; no delete: only delete_supplier).
+  suppliers: {
+    tenancy: "wedding",
+    key: "wedding_id",
+    select: true,
+    delete: false,
+    insert: [
+      "contact_name",
+      "email",
+      "name",
+      "notes",
+      "phone",
+      "request_key",
+      "site",
+      "wedding_id",
+    ],
+    update: ["contact_name", "email", "name", "notes", "phone", "site"],
+    patch: { name: "Hacked" },
+  },
 };
 
 /**
@@ -651,6 +671,9 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   invite_email_usage: "user", // FEAT-2026-026 (SEC4-4): as above
   save_the_date_mark_sent: "user", // FEAT-2026-028: as above
   save_the_date_unmark_sent: "user", // FEAT-2026-028: as above
+  save_supplier: "user", // FEAT-2026-034: the couple's session only (SESSION_ONLY)
+  delete_supplier: "user", // FEAT-2026-034: as above
+  restore_supplier: "user", // FEAT-2026-034: as above
   rsvp_gate: "service",
   rsvp_page: "service",
   rsvp_submit: "service",
@@ -686,6 +709,9 @@ export const SESSION_ONLY: ReadonlySet<string> = new Set([
   "invite_email_usage",
   "save_the_date_mark_sent",
   "save_the_date_unmark_sent",
+  "save_supplier",
+  "delete_supplier",
+  "restore_supplier",
 ]);
 
 type OpenApiProperty = { format?: string; type?: string; items?: { type?: string } };

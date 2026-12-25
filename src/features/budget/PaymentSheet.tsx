@@ -29,6 +29,7 @@ import {
   type FormErrors,
   type PaymentFormField,
   type PaymentFormValues,
+  type PaymentStart,
 } from "./model";
 import type { ItemView, PaymentInput, PaymentView, VersionedResult } from "./types";
 import { useConflict } from "./use-conflict";
@@ -57,6 +58,7 @@ export function PaymentSheet({
   today,
   partnerName,
   onStale,
+  start,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -68,8 +70,12 @@ export function PaymentSheet({
   today: PlainDate;
   partnerName: string;
   onStale: () => void;
+  /** Starting values of a new payment. */
+  start?: PaymentStart;
 }) {
-  const [values, setValues] = useState<PaymentFormValues>(paymentToFormValues(payment, today));
+  const [values, setValues] = useState<PaymentFormValues>(
+    paymentToFormValues(payment, today, start),
+  );
   const [errors, setErrors] = useState<FormErrors<PaymentFormField>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

@@ -132,6 +132,8 @@ test.describe("axe on the main screens (WCAG 2.2 AA)", () => {
       "/scelte/date",
       "/scelte/location",
       "/budget",
+      "/budget/fornitori",
+      "/budget/pagamenti",
       "/altro",
       "/altro/account",
       "/altro/profili",

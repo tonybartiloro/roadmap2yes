@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { readStoredTexts } from "@/features/email-texts/read";
 import { allPages, chunk } from "@/lib/supabase/all-pages";
+import type { ItemStatus } from "@/domain/budget";
 import { todayInRome, type PlainDate } from "@/lib/dates/plain-date";
 import type { AuditEntry, DecisionEventEntry, DecisionEventKind } from "@/domain/news";
 import type { PlanPayment, PlanTask } from "@/domain/reminders";
@@ -179,6 +180,40 @@ export function createSupabaseJobDb(client: SupabaseClient<Database>): JobDb {
   };
 }
 
+/**
+ * Supplier name per item (FEAT-2026-034). Reads of their own: on the old schema, or on any error, the email leaves
+ * without names and the job goes on. Only the code is logged.
+ */
+async function readSupplierNames(
+  client: SupabaseClient<Database>,
+  weddingId: string,
+  itemIds: readonly string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (itemIds.length === 0) return names;
+  const failed = (code: string) => {
+    console.error(`[daily-job] reading the supplier names failed: ${code}`);
+    return new Map<string, string>();
+  };
+  const suppliers = await client.from("suppliers").select("id, name").eq("wedding_id", weddingId);
+  if (suppliers.error) return failed(suppliers.error.code);
+  const byId = new Map(suppliers.data.map((s) => [s.id, s.name]));
+  if (byId.size === 0) return names;
+  for (const ids of chunk([...itemIds])) {
+    const links = await client
+      .from("budget_items")
+      .select("id, supplier_id")
+      .eq("wedding_id", weddingId)
+      .in("id", ids);
+    if (links.error) return failed(links.error.code);
+    for (const link of links.data) {
+      const name = link.supplier_id ? byId.get(link.supplier_id) : undefined;
+      if (name !== undefined) names.set(link.id, name);
+    }
+  }
+  return names;
+}
+
 async function loadWeddingData(
   client: SupabaseClient<Database>,
   weddingId: string,
@@ -268,19 +303,24 @@ async function loadWeddingData(
 
   const rawPayments = paymentRows;
   const itemIds = [...new Set(rawPayments.map((p) => p.item_id))];
-  const items = new Map<string, { description: string; deleted: boolean }>();
+  const items = new Map<string, { description: string; deleted: boolean; status: ItemStatus }>();
   // Chunked: a long `.in()` list would exceed URL limits (and each chunk is far below max_rows).
   for (const ids of chunk(itemIds)) {
     const rows = unwrap(
       await client
         .from("budget_items")
-        .select("id, description, deleted_at")
+        .select("id, description, deleted_at, status")
         .eq("wedding_id", weddingId)
         .in("id", ids),
     );
     for (const r of rows)
-      items.set(r.id, { description: r.description, deleted: r.deleted_at !== null });
+      items.set(r.id, {
+        description: r.description,
+        deleted: r.deleted_at !== null,
+        status: r.status as ItemStatus,
+      });
   }
+  const supplierNames = await readSupplierNames(client, weddingId, itemIds);
   const payments = rawPayments.map((p): PlanPayment => ({
     id: p.id,
     description: items.get(p.item_id)?.description ?? "Pagamento",
@@ -289,6 +329,8 @@ async function loadWeddingData(
     paid: p.paid,
     deletedAt: p.deleted_at,
     itemDeleted: items.get(p.item_id)?.deleted ?? true,
+    itemStatus: items.get(p.item_id)?.status ?? "planned",
+    supplierName: supplierNames.get(p.item_id) ?? null,
   }));
 
   const decision = decisionRows.error ? null : decisionRows.data;

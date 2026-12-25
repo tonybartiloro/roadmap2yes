@@ -17,7 +17,12 @@ import {
 } from "@/components/ui/sheet";
 import { Field } from "@/features/decisions/form-bits";
 import { addItemAction, updateItemAction } from "./actions";
-import { formatConflictValue, ITEM_FIELD_LABELS } from "./field-labels";
+import {
+  formatConflictValue,
+  formatSupplierValue,
+  ITEM_FIELD_LABELS,
+  SUPPLIER_LINK_FIELD_LABELS,
+} from "./field-labels";
 import {
   DESCRIPTION_MAX,
   ITEM_STATUSES,
@@ -28,6 +33,7 @@ import {
   type ItemFormField,
   type ItemFormValues,
 } from "./model";
+import type { SupplierNames } from "@/features/suppliers/types";
 import type { ItemInput, ItemView, VersionedResult } from "./types";
 import { useConflict } from "./use-conflict";
 
@@ -53,7 +59,10 @@ export function ItemSheet({
   partnerName,
   onStale,
   hint = null,
+  supplierNames = {},
 }: {
+  /** For the conflict table: the partner may have only given the item a supplier. */
+  supplierNames?: SupplierNames;
   /** The linked location's "stima cambiata" notice, for a linked item. */
   hint?: ReactNode;
   open: boolean;
@@ -82,8 +91,11 @@ export function ItemSheet({
   }
 
   const conflict = useConflict({
-    labels: ITEM_FIELD_LABELS,
-    formatValue: formatConflictValue,
+    labels: { ...ITEM_FIELD_LABELS, ...SUPPLIER_LINK_FIELD_LABELS },
+    formatValue: (field, value) =>
+      field === "supplierId"
+        ? formatSupplierValue(supplierNames)(field, value)
+        : formatConflictValue(field, value),
     partnerName,
     onResolved: finish,
     onCancel: () => {
@@ -124,7 +136,9 @@ export function ItemSheet({
     setPending(true);
     const result = await send(item.version);
     setPending(false);
-    if (conflict.handle(result, { ...parsed.input }, send)) return;
+    // This form does not change the supplier: "mine" is the one it opened with.
+    const mine = { ...parsed.input, supplierId: item.supplierId ?? null };
+    if (conflict.handle(result, mine, send)) return;
     finish(result);
   }
 

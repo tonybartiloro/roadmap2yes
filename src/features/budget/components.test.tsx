@@ -56,6 +56,7 @@ vi.stubGlobal(
 import { BudgetOverview } from "./BudgetOverview";
 import { CategoryDetail } from "./CategoryDetail";
 import { ItemSheet } from "./ItemSheet";
+import { PaymentRow } from "./PaymentRow";
 import { UNDO_MS } from "./model";
 import { PaymentSheet } from "./PaymentSheet";
 import { TotalSheet } from "./TotalSheet";
@@ -247,10 +248,81 @@ describe("BudgetOverview (AC33, AC37)", () => {
     const rows = within(screen.getByTestId("upcoming-payments")).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Scaduto da 4 giorni"),
-      // only the soonest says how far it is; the others carry their date
-      expect.stringContaining("1 dicembre 2026"),
-      expect.stringContaining("1 marzo 2027"),
+      // only the soonest says how far it is; the others carry kind and date
+      expect.stringContaining("Acconto · 1 dicembre 2026"),
+      expect.stringContaining("Saldo · 1 marzo 2027"),
     ]);
+  });
+
+  it("'Prossimi pagamenti' name the supplier first, else the item; all are one tap away", () => {
+    const flowers: ItemView = {
+      ...menu,
+      id: "item-flowers",
+      description: "Fiori",
+      supplierId: "s1",
+    };
+    render(
+      <BudgetOverview
+        snapshot={snapshot({
+          items: [menu, flowers],
+          supplierNames: { s1: "Fiori Prova" },
+          payments: [
+            pay({ id: "a", itemId: "item-flowers", dueDate: "2026-12-01" }),
+            pay({ id: "b", dueDate: "2027-01-01" }),
+          ],
+        })}
+        today={TODAY}
+        canWrite
+      />,
+    );
+    const rows = within(screen.getByTestId("upcoming-payments")).getAllByRole("listitem");
+    expect(within(rows[0]!).getByRole("link", { name: "Fiori Prova · Fiori" }).textContent).toBe(
+      "Fiori Prova",
+    );
+    expect(rows[0]!.textContent).toContain("Acconto · Catering");
+    expect(within(rows[1]!).getByRole("link", { name: "Menu per 80 persone" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Tutti i pagamenti" }).getAttribute("href")).toBe(
+      "/budget/pagamenti",
+    );
+    expect(screen.getByRole("button", { name: "Altro 1 pagamento" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("da fare");
+  });
+
+  it("with nothing due, 'Tutti i pagamenti' is still there", () => {
+    render(<BudgetOverview snapshot={snapshot()} today={TODAY} canWrite />);
+    expect(screen.getByRole("link", { name: "Tutti i pagamenti" })).toBeTruthy();
+  });
+
+  it("'Fornitori' says how many and what is left; none, failed read and old schema", () => {
+    const view = (suppliers: Parameters<typeof BudgetOverview>[0]["suppliers"]) =>
+      render(
+        <BudgetOverview
+          snapshot={snapshot({ items: [menu] })}
+          today={TODAY}
+          canWrite
+          suppliers={suppliers!}
+        />,
+      );
+    // one for the phone and one for the computer's left column
+    const texts = () =>
+      screen
+        .queryAllByTestId("suppliers-link")
+        .map((a) => a.textContent!.replaceAll("\u00a0", " "));
+
+    view({ status: "ready", data: { s1: "Fiori Prova", s2: "Foto Prova" } });
+    expect(texts()).toEqual(Array(2).fill("Fornitori2 fornitoriAncora da pagare€ 5.200"));
+    expect(screen.getAllByTestId("suppliers-link")[0]!.getAttribute("href")).toBe(
+      "/budget/fornitori",
+    );
+    cleanup();
+    view({ status: "ready", data: {} });
+    expect(texts()).toEqual(Array(2).fill("FornitoriNessuno ancora"));
+    cleanup();
+    view({ status: "error" });
+    expect(texts()).toEqual(Array(2).fill("Fornitori"));
+    cleanup();
+    view({ status: "off" });
+    expect(texts()).toEqual([]);
   });
 
   it("'Segna pagato' sends the payment as paid today", async () => {
@@ -307,6 +379,63 @@ describe("BudgetOverview (AC33, AC37)", () => {
     expect(within(history).getAllByRole("listitem")).toHaveLength(2);
     expect(within(history).getByText("Regalo dei nonni")).toBeTruthy();
     expect(history.textContent).toContain("Jolanda");
+  });
+});
+
+describe("Fornitore di una voce (FEAT-2026-034)", () => {
+  const detail = (item: ItemView, names?: Record<string, string>) =>
+    render(
+      <CategoryDetail
+        snapshot={snapshot({ items: [item], ...(names ? { supplierNames: names } : {}) })}
+        categoryId="cat"
+        today={TODAY}
+        canWrite={false}
+      />,
+    );
+
+  it("is named under the item and leads to its page", () => {
+    detail({ ...menu, supplierId: "s1" }, { s1: "Fiori Prova" });
+    expect(screen.getByRole("link", { name: "Fiori Prova" }).getAttribute("href")).toBe(
+      "/budget/fornitori/s1",
+    );
+    expect(screen.getByTestId("item-item-menu").textContent).toContain(
+      "Concordato · fornitore Fiori Prova",
+    );
+  });
+
+  it("is not there without the names", () => {
+    detail({ ...menu, supplierId: "s1" });
+    expect(screen.getByTestId("item-item-menu").textContent).not.toContain("fornitore");
+  });
+});
+
+describe("PaymentRow", () => {
+  it("names its commands after the payment and shows only those it has", async () => {
+    const paid = vi.fn();
+    const edit = vi.fn();
+    const view = render(
+      <ul>
+        <PaymentRow
+          title="Fiori Prova"
+          amount="€ 600"
+          detail="Acconto · 21 dic"
+          name="Fiori Prova, € 600"
+          onPaid={paid}
+          onEdit={edit}
+        />
+      </ul>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Segna pagato, Fiori Prova, € 600" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Modifica il pagamento, Fiori Prova, € 600" }),
+    );
+    expect([paid.mock.calls.length, edit.mock.calls.length]).toEqual([1, 1]);
+    view.rerender(
+      <ul>
+        <PaymentRow title="Fiori Prova" amount="€ 600" detail="Saldo" name="x" />
+      </ul>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
@@ -483,6 +612,50 @@ describe("TotalSheet (AC33, AC38)", () => {
 });
 
 describe("ItemSheet (AC35, AC40)", () => {
+  it("names the supplier the partner gave the item while the sheet was open", async () => {
+    mocks.actions.updateItemAction.mockResolvedValue({
+      ok: false,
+      code: "conflict",
+      message: "Modificato.",
+      conflict: {
+        current: {
+          description: "Menu",
+          status: "planned",
+          plannedCents: 100_000,
+          agreedCents: null,
+          supplierId: "s1",
+          version: 2,
+        },
+        changedByName: "Tito",
+      },
+    });
+    render(
+      <ItemSheet
+        open
+        onOpenChange={() => {}}
+        categoryId="cat"
+        item={{
+          id: "i",
+          categoryId: "cat",
+          description: "Menu",
+          status: "planned",
+          plannedCents: 100_000,
+          agreedCents: null,
+          version: 1,
+        }}
+        partnerName="Jolanda"
+        onStale={() => {}}
+        supplierNames={{ s1: "Fiori Prova" }}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Descrizione"), " cena");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vedi cosa è cambiato" }));
+    expect(screen.getByRole("rowheader", { name: "Fornitore" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Fiori Prova" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Nessun fornitore" })).toBeTruthy();
+  });
+
   it("adds an item with planned amount and status", async () => {
     mocks.actions.addItemAction.mockResolvedValue({ ok: true, data: { itemId: "x" } });
     render(
@@ -648,6 +821,26 @@ describe("PaymentSheet (AC36)", () => {
       version: 1,
       payment: expect.objectContaining({ paid: false, paidOn: null }),
     });
+  });
+});
+
+describe("PaymentSheet with starting values", () => {
+  it("opens with the kind and amount given", () => {
+    render(
+      <PaymentSheet
+        open
+        onOpenChange={() => {}}
+        item={menu}
+        payment={null}
+        siblings={[]}
+        today={TODAY}
+        partnerName="Jolanda"
+        onStale={() => {}}
+        start={{ kind: "balance", amountCents: 50_000 }}
+      />,
+    );
+    expect((screen.getByLabelText("Importo") as HTMLInputElement).value).toBe("500,00");
+    expect(screen.getByRole("radio", { name: "Saldo" }).getAttribute("aria-checked")).toBe("true");
   });
 });
 

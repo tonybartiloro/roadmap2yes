@@ -44,6 +44,7 @@ export const schemas = {
   addItem: z.object({ categoryId: uuid, item: itemInputSchema }),
   updateItem: z.object({ itemId: uuid, version, item: itemInputSchema }),
   versionedItem: z.object({ itemId: uuid, version }),
+  assignSupplier: z.object({ itemId: uuid, version, supplierId: uuid.nullable() }),
   addPayment: z.object({ itemId: uuid, payment: paymentInputSchema }),
   updatePayment: z.object({ paymentId: uuid, version, payment: paymentInputSchema }),
   versionedPayment: z.object({ paymentId: uuid, version }),

@@ -33,6 +33,7 @@ import { NBSP } from "@/lib/money";
 import { BudgetLinkControl } from "./BudgetLinkControl";
 import { EstimateChangedHint, type HintItem, type HintOption } from "./EstimateChangedHint";
 import type { BudgetLink, EstimateContext, LiveCategory } from "./types";
+import type { SupplierLinks } from "@/features/suppliers/types";
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
@@ -81,6 +82,7 @@ function control(
     context?: EstimateContext;
     other?: string | null;
     categories?: LiveCategory[];
+    suppliers?: SupplierLinks | null;
   } = {},
 ) {
   return render(
@@ -100,6 +102,7 @@ function control(
       categories={over.categories ?? CATEGORIES}
       otherItemDescription={over.other ?? null}
       partnerName="Jolanda"
+      {...(over.suppliers !== undefined ? { suppliers: over.suppliers } : {})}
     />,
   );
 }
@@ -950,5 +953,41 @@ describe("ReopenSheet: the Budget item stays (DES-F8)", () => {
       />,
     );
     expect(screen.getByText(/La voce in Soldi resta com'è\./)).toBeTruthy();
+  });
+});
+
+describe("BudgetLinkControl: the supplier (AC5, BR8)", () => {
+  const free: SupplierLinks = { canWrite: true, links: [] };
+  const taken: SupplierLinks = {
+    canWrite: true,
+    links: [
+      { itemId: "item-1", supplierId: "sup-1", locationOptionId: OPTION_ID, otherCostId: null },
+    ],
+  };
+  const offer = () => screen.queryByRole("link", { name: /fornitore/ });
+
+  it.each([
+    ["a complete estimate", {}],
+    ["an incomplete estimate", { prices: NO_PRICES }],
+  ])("offers to add it with %s", (_name, over) => {
+    control({ ...over, suppliers: free });
+    expect(offer()?.textContent).toBe("Aggiungi come fornitore");
+    expect(offer()?.getAttribute("href")).toBe(`/budget/fornitori?location=${OPTION_ID}`);
+    expect(bring()).toBeTruthy();
+  });
+
+  it("leads to the supplier the item already has", () => {
+    control({ suppliers: taken });
+    expect(offer()?.textContent).toBe("Vedi il fornitore");
+    expect(offer()?.getAttribute("href")).toBe("/budget/fornitori/sup-1");
+  });
+
+  it.each([
+    ["off or not readable", null],
+    ["read only", { ...taken, canWrite: false }],
+  ])("shows nothing when %s", (_name, suppliers) => {
+    control({ suppliers });
+    expect(offer()).toBeNull();
+    expect(bring()).toBeTruthy();
   });
 });

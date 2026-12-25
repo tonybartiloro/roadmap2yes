@@ -61,14 +61,14 @@ isOneToOne: false
                   ]
                 },"budget_items": {
                   Row: {
-                    "agreed_cents": number | null,"category_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string,"id": string,"location_option_id": string | null,"other_cost_id": string | null,"planned_cents": number,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                    "agreed_cents": number | null,"category_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string,"id": string,"location_option_id": string | null,"other_cost_id": string | null,"planned_cents": number,"status": string,"supplier_id": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agreed_cents"?: number | null,"category_id": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description": string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                    "agreed_cents"?: number | null,"category_id": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description": string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"supplier_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
                   }
                   Update: {
-                    "agreed_cents"?: number | null,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                    "agreed_cents"?: number | null,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string,"id"?: string,"location_option_id"?: string | null,"other_cost_id"?: string | null,"planned_cents"?: number,"status"?: string,"supplier_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
                   }
                   Relationships: [
                     {
@@ -88,6 +88,12 @@ isOneToOne: false
       columns: ["location_option_id","wedding_id"]
 isOneToOne: false
       referencedRelation: "decision_options"
+      referencedColumns: ["id","wedding_id"]
+    },{
+      foreignKeyName: "budget_items_supplier_fk"
+      columns: ["supplier_id","wedding_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
       referencedColumns: ["id","wedding_id"]
     },{
       foreignKeyName: "budget_items_wedding_id_fkey"
@@ -997,6 +1003,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"suppliers": {
+                  Row: {
+                    "contact_name": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"name": string,"notes": string | null,"phone": string | null,"request_key": string,"site": string | null,"updated_at": string,"updated_by": string | null,"version": number,"wedding_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"request_key"?: string,"site"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id": string
+                  }
+                  Update: {
+                    "contact_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"request_key"?: string,"site"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"wedding_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suppliers_wedding_id_fkey"
+      columns: ["wedding_id"]
+isOneToOne: false
+      referencedRelation: "weddings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"task_suggestion_dismissals": {
                   Row: {
                     "dismissed_at": string,"dismissed_by": string | null,"id": string,"kind": string,"template_key": string,"wedding_id": string
@@ -1135,6 +1161,9 @@ isOneToOne: false
                            },
 "create_wedding":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"delete_supplier":
+{ Args: { "p_id": string,"p_version": number }; Returns: Json
                            },
 "dismiss_welcome":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1278,6 +1307,9 @@ isOneToOne: false
 "reopen_decision":
 { Args: { "p_decision_id": string,"p_expected_version"?: number,"p_reason": string }; Returns: Json
                            },
+"restore_supplier":
+{ Args: { "p_item_ids": (string)[],"p_supplier": Json }; Returns: Json
+                           },
 "revoke_invitation":
 { Args: { "p_invitation_id": string }; Returns: Json
                            },
@@ -1340,6 +1372,9 @@ isOneToOne: false
                            },
 "rsvp_unmark_shared":
 { Args: { "p_link_id": string,"p_previous": Json }; Returns: Json
+                           },
+"save_supplier":
+{ Args: { "p_item": Json,"p_payments": Json,"p_supplier": Json }; Returns: Json
                            },
 "save_the_date_mark_sent":
 { Args: { "p_card": Json,"p_id": string }; Returns: Json

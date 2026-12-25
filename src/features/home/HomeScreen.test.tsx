@@ -601,6 +601,24 @@ describe("rows and blocks", () => {
     expect(screen.getByText("Nessuna novità dall'ultima volta.")).toBeTruthy();
   });
 
+  it("payments near name the supplier when there is one", () => {
+    const named = { ...PAYMENT, supplierName: "Fiori Prova" };
+    show({
+      payments: {
+        ok: true,
+        data: {
+          upcoming: [named],
+          open: [named],
+          budgetDefined: true,
+          committed: { paid: 0, remaining: 0 },
+        },
+      },
+    });
+    const block = screen.getByRole("region", { name: "Pagamenti vicini" });
+    expect(within(block).getByText("Fiori Prova")).toBeTruthy();
+    expect(within(block).queryByText("Banchetto")).toBeNull();
+  });
+
   it("payments near, only if there are any", () => {
     const view = show({
       payments: {

@@ -367,6 +367,7 @@ export function DecisionDetail({
             costItems: option.costItems,
           }}
           link={link}
+          suppliers={costs.suppliers ?? null}
           context={costs.context}
           categories={costs.categories}
           otherItemDescription={other?.description ?? null}

@@ -145,7 +145,7 @@ export function TotalCard({
           </p>
         ) : null}
         {committedWins && estimate.state === "ready" ? (
-          <p className="mt-1 text-sm">
+          <p className="mt-1 text-sm text-pretty">
             {paid + toPay > totals.agreed ? "Tra pagato e da pagare sono" : "Avete concordato"}{" "}
             {money(paid + toPay)}, più dei Costi stimati ({money(estimate.cents)}): contiamo la
             cifra più alta.

@@ -643,6 +643,72 @@ Migrazione additiva `20261226100000_save_the_date.sql`. Nessuna tabella, colonna
 - **Confronto con i dati di oggi (AC10)** è solo nell'app: per ogni versione conta l'ultimo invio, di qualunque canale, e lo confronta con data e comune. Non c'è un trigger.
 - Nessun trigger di audit e nessuna riga in Novità: lo dicono i commenti della migrazione.
 
+## Fornitori (M6, FEAT-2026-034)
+
+Migrazione additiva `20261227100000_suppliers.sql`: una tabella, una colonna in `budget_items`, una guardia, tre funzioni. Nessuna riga o colonna esistente cambia. Senza la tabella, il codice nasconde i fornitori e Pagamenti funziona senza nomi. Accessi e residui in [Sicurezza](sicurezza.md#fornitori-feat-2026-034). Le cifre non si salvano: sono somme di `budget_items` e `payments` (`src/domain/budget/payment-groups.ts`, `src/domain/suppliers/`).
+
+### `suppliers` (tabella)
+
+| Colonna | Regola |
+|---|---|
+| `id` | uuid, chiave primaria, fatto dal database |
+| `wedding_id` | Matrimonio; `unique (id, wedding_id)` |
+| `request_key` | uuid, predefinito casuale, scritto dalla pagina all'apertura del foglio; `unique (wedding_id, request_key)`. Riconosce solo i salvataggi ripetuti |
+| `name` | 1-120 caratteri dopo il trim |
+| `contact_name` | 1-80 caratteri, facoltativo |
+| `phone` | `^[0-9+()./ -]{6,20}$`, facoltativo |
+| `email` | Fino a 254 caratteri, stessa espressione degli invitati, facoltativo |
+| `site` | Fino a 2000 caratteri, `^https?://`, facoltativo |
+| `notes` | 1-1000 caratteri, facoltativo |
+| `version`, colonne di audit | Come le altre tabelle; **nessun `deleted_at`** |
+
+Campi vuoti = `null`, mai stringhe vuote. Indice `(wedding_id, created_at, id)`.
+
+- **`suppliers_guard`** (`BEFORE INSERT`, `SECURITY DEFINER`, solo rifiuti): (a) senza `budget/write` dà `42501` prima di leggere; (b) sotto un lucchetto consultivo per matrimonio, al massimo **100 fornitori**: `too_many_suppliers`.
+- **Trigger**: `suppliers_set_audit_cols` (insert), `suppliers_bump_version` e `suppliers_row_guard` (update), `suppliers_audit` (insert, update, delete). L'audit esclude `name`, `contact_name`, `phone`, `email`, `site` e `notes` (argomenti di `audit_row`): il registro dice che il fornitore è cambiato, non cosa contiene.
+- **RLS** (area `budget`): `select` con `budget/read`; `insert` e `update` con `budget/write`. Nessuna policy di `delete`.
+- **Grant**: `revoke all` da `public`, `anon`, `authenticated`, `service_role`. Poi ad `authenticated`: `select`, e `insert` e `update` solo sulle colonne di contatto. A `service_role`: solo `select (id, wedding_id, name)`.
+
+### `budget_items.supplier_id`
+
+`uuid` nullo. Chiave `(supplier_id, wedding_id)` verso `suppliers`, `on delete set null (supplier_id)`, indice parziale. Non unica e cambiabile: una voce ha al massimo un fornitore, un fornitore più voci. `authenticated` ha `insert` e `update` solo su questa colonna. Un cambio di fornitore alza la versione della voce e nel registro compare solo l'identificativo.
+
+### Funzioni
+
+Tutte `search_path = pg_catalog, pg_temp`, eseguibili solo da `authenticated`. Ciascuna chiede `budget/write` e annulla tutto al primo errore.
+
+| Funzione | Ritorna | Cosa fa |
+|---|---|---|
+| `save_supplier(p_supplier jsonb, p_item jsonb, p_payments jsonb)` | `{supplier_id, item_id, repeated}` | `SECURITY INVOKER`. Fornitore nuovo: se `request_key` esiste, `repeated: true` senza scritture; altrimenti insert. Fornitore esistente (`id` e `version`): `supplier_gone` o `supplier_changed`. Poi la voce e al massimo un pagamento `deposit` e uno `balance` |
+| `delete_supplier(p_id uuid, p_version integer)` | `{supplier, item_ids}` | `SECURITY DEFINER`. Blocca la riga e la cancella davvero; la chiave esterna libera tutte le voci collegate, anche annullate. Restituisce gli id per "Annulla" |
+| `restore_supplier(p_supplier jsonb, p_item_ids uuid[])` | `{supplier_id, relinked}` | `SECURITY INVOKER`. Reinserisce con lo stesso `request_key` e un **id nuovo**; ricollega solo le voci il cui `supplier_id` è ancora nullo |
+
+`p_item` ha un `mode`:
+
+- `new`: voce nuova. Con prezzo è `agreed`. Senza prezzo è `planned`, solo da una stima completa e senza pagamenti; il database sceglie `planned_cents` (stima, o prezzo se la stima manca). Altrimenti `invalid_item`.
+- `agree`: una voce `planned` o annullata diventa `agreed`, con `id` e `version`. Categoria e descrizione non cambiano.
+- `link`: solo `supplier_id`, con `id` e `version`.
+
+Con `agree` e `link`, una voce di un altro fornitore è rifiutata (`item_changed`), salvo che `from_supplier_id` indichi proprio quel fornitore (nell'azione: `fromSupplierId`): così il foglio sostituisce il fornitore.
+
+I pagamenti sono accettati solo con `new` o `agree` (altrimenti `invalid_payments`). Se la voce ha già pagamenti vivi, i nuovi sono rifiutati (`item_has_payments`).
+
+**Ripetizioni.** Fornitore nuovo: la `request_key` resta fino alla chiusura del foglio. Fornitore esistente: il primo salvataggio alza la versione, il secondo riceve `supplier_changed` e non scrive.
+
+### Codici di errore
+
+| Codice | Quando | Dove |
+|---|---|---|
+| `42501` / `forbidden` | Senza `budget/write` | `save_supplier`, `delete_supplier`, `restore_supplier` |
+| `42501` / `insufficient_privilege` | Insert senza `budget/write` | `suppliers_guard` |
+| `supplier_gone` | Fornitore inesistente o non leggibile | `save_supplier`, `delete_supplier` |
+| `supplier_changed` | Versione diversa, o salvataggio ripetuto | `save_supplier`, `delete_supplier` |
+| `invalid_item`, `invalid_payments` | Forma non valida | `save_supplier` |
+| `item_changed` | Voce cancellata, altra versione, altro stato o altro fornitore | `save_supplier` (`agree`, `link`) |
+| `item_has_payments` | Pagamenti vivi già presenti | `save_supplier` |
+| `too_many_suppliers` (`P0001`) | Già 100 fornitori vivi | `suppliers_guard`, `restore_supplier` |
+| `23505` sull'indice unico della location o del costo | Voce già in Soldi per quella fonte | `save_supplier` (`new`): la pagina mostra "È già in Soldi" |
+
 ## Matrice delle scritture
 
 Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `INSERT` e di ciò che passa da funzioni. Le protezioni sono privilegi di colonna, trigger e chiavi composte.
@@ -660,7 +726,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `tasks` | Inserimento di compiti dell'utente; modifica di titolo, note, categoria, scadenza, assegnatario, promemoria, stato, cancellazione logica | `insert_template_tasks`, `acknowledge_task_review`, `sync_timeline`. Trigger su `due_overridden`, completamento e campi di modello |
 | `option_reactions`, `notification_preferences` | Solo le proprie righe (`user_id = auth.uid()`) | — |
 | `budget_versions` | Nessuna | Append-only |
-| `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT` | `move_budget_items` per spostare le voci |
+| `budget_categories`, `budget_items`, `payments` | Colonne di business e `deleted_at`; `budget_items.location_option_id` solo in `INSERT`; `budget_items.supplier_id` in `INSERT` e `UPDATE` | `move_budget_items` per spostare le voci |
 | `guests`, `guest_groups`, `guest_tables` | Colonne di business, `deleted_at` (eliminazione e ripristino). `DELETE` fisico solo su righe già eliminate e con `guests/delete` | `create_guest_family`, `guests_bulk`, `guests_bulk_undo` |
 | `gift_items`, `gifts_received` | Colonne di business e `deleted_at`, con grant di colonna; nessun `DELETE`. Solo con `gifts/write` | Guardie `gifts_received_guard` e `gift_items_guard_kind` (trigger) |
 | `gift_settings`, `gift_reservations` | Nessuna (sola lettura con `gifts/read` per `gift_reservations`) | `gifts_set_visible`, `gift_reservation_remove`, `gift_reservation_restore`, `rsvp_gift_choose` (solo `service_role`) |
@@ -671,6 +737,7 @@ Sintesi di ciò che `authenticated` può fare direttamente con una `UPDATE` o `I
 | `rsvp_links.invite_at`, `invite_marks` | Nessuna (lettura di colonna) | `rsvp_mark_shared(p_invite)`, `rsvp_open_invite`, `rsvp_unmark_shared` |
 | `sent_invites`, `sent_invite_people` | Nessuna (sola lettura con `guests/read`) | `invite_mark_sent`, `invite_unmark_sent`, `invite_email_claim`, `invite_email_settle` (`guests/write`); trigger `guests_sent_delete` |
 | `sent_save_the_dates` | Nessuna (sola lettura con `guests/read`) | `save_the_date_mark_sent`, `save_the_date_unmark_sent` (`guests/write`) |
+| `suppliers` | Solo colonne di contatto, con `insert` e `update` e `budget/write`; nessun `DELETE` | `save_supplier`, `restore_supplier` (`budget/write`); `delete_supplier` per cancellare |
 | `email_texts` | `subject`, `greeting`, `body` con grant di colonna, solo con `email_texts/write`; `kind` e `wedding_id` solo in `INSERT`; nessun `DELETE` | Trigger `email_texts_0_check` (regole dei testi) |
 | `audit_log`, `heartbeats`, `notification_log`, `private.*` | Nessuna | Trigger e job |
 
@@ -687,12 +754,14 @@ La migrazione additiva `20261222100000_service_role_reads.sql` concede solo `SEL
 
 Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura diretta richiede il suo `grant select` in una nuova migrazione: `tests/unit/service-role-grants.test.ts` confronta il codice con le migrazioni, e `tests/integration/service-role-grants.test.ts` prova i permessi nelle condizioni della produzione.
 
+Dal FEAT-2026-034 `suppliers` ha un `grant select (id, wedding_id, name)` per `service_role`: il job legge solo il nome del fornitore, mai i contatti.
+
 ## Regole non negoziabili
 
 - Una migrazione è **additiva**. Una modifica distruttiva richiede un piano separato e revisionato (vedi [runbook](ambienti-e-rilascio.md#migrazioni)).
 - Un trigger o una funzione `SECURITY DEFINER` non deve mai essere più permissiva di quanto dichiarato nel nome e nel commento della funzione.
 - Le viste SQL devono avere `security_invoker = true`, altrimenti bypassano la RLS.
-- Il `DELETE` fisico è ammesso solo per le tabelle degli invitati, e solo su righe già eliminate logicamente (ADR-0002). Le tabelle `rsvp_*` non si cancellano direttamente: vanno a cascata quando la persona o il gruppo sono eliminati definitivamente. Le altre tabelle di dominio non hanno `DELETE`; l'unica eccezione precedente è `option_reactions`, con le proprie righe.
+- Il `DELETE` fisico è ammesso solo per le tabelle degli invitati, e solo su righe già eliminate logicamente (ADR-0002). Le tabelle `rsvp_*` non si cancellano direttamente: vanno a cascata quando la persona o il gruppo sono eliminati definitivamente. Le altre tabelle di dominio non hanno `DELETE`; l'unica eccezione precedente è `option_reactions`, con le proprie righe. Dal FEAT-2026-034 `suppliers` ha il `DELETE` fisico solo tramite `delete_supplier` (ADR-0002).
 
 ## Storico delle modifiche
 
@@ -719,3 +788,4 @@ Le scritture restano nelle funzioni `SECURITY DEFINER`. Una nuova lettura dirett
 | 2026-12-23 | FEAT-2026-026 | Uscita 2: migrazioni `20261223100000_rsvp_splits` (inviti di un gruppo, ordine dei nomi, `rsvp_targets`, link personale che segue la persona) e `20261223200000_invite_settings` (scelte, testi, segno `invite_at`, chiave `invitation`); additive; ADR-0011. Aggiunta in tabella anche `20261222200000_email_service` dell'uscita 1 |
 | 2026-12-24 | FEAT-2026-029 | Nessuna migrazione: `weddings.theme_id` resta com'è; i nomi dei temi tolti restano validi e si leggono tradotti (ADR-0014) |
 | 2026-12-24 | FEAT-2026-028 | Migrazione `20261226100000_save_the_date`: tabella `sent_save_the_dates` (una riga per invio, nessun `update`), `private.save_the_date_card`, `save_the_date_mark_sent`, `save_the_date_unmark_sent`; additiva |
+| 2026-12-25 | FEAT-2026-034 | Migrazione `20261227100000_suppliers`: tabella `suppliers` (contatti, nessun `deleted_at`, `DELETE` solo via `delete_supplier`), `budget_items.supplier_id`, guardia con limite 100, `save_supplier`, `delete_supplier`, `restore_supplier`; additiva; ADR-0002 |

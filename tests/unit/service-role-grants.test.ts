@@ -71,11 +71,19 @@ describe("tables read with the secret key", () => {
     expect(grant?.[1]?.match(/\w+/g)).toEqual(["id", "wedding_id"]);
   });
 
-  it("a grant by columns exists only for `invitations` (and the identifiers of `email_services`), and covers what the code selects and filters", () => {
+  it("a grant by columns exists only for `invitations` and `suppliers` (and the identifiers of `email_services`)", () => {
     const byColumns = grants.filter((match) => match[1]);
-    expect(byColumns.map((match) => match[2])).toEqual(["public.invitations", "public.email_services"]);
-    const granted = byColumns[0]![1]!.match(/\w+/g)!;
-    const calls = [...code.matchAll(/\.from\("invitations"\)([\s\S]*?);/g)].map((m) => m[1]!);
+    expect(byColumns.map((match) => match[2])).toEqual([
+      "public.invitations",
+      "public.email_services",
+      "public.suppliers",
+    ]);
+  });
+
+  it.each(["invitations", "suppliers"])("the columns granted on `%s` are what the code selects and filters", (table) => {
+    const grant = grants.find((match) => match[2] === `public.${table}`)!;
+    const granted = grant[1]!.match(/\w+/g)!;
+    const calls = [...code.matchAll(new RegExp(`\\.from\\("${table}"\\)([\\s\\S]*?);`, "g"))].map((m) => m[1]!);
     expect(calls).toHaveLength(1);
     const used = calls.flatMap((call) => [
       ...call.match(/\.select\("([^"]*)"\)/)![1]!.split(/,\s*/),
@@ -139,6 +147,26 @@ describe("tables read with the secret key", () => {
     ].map((m) => m[1]!);
     expect(created).toEqual(expect.arrayContaining(some));
     expect(created.filter((name) => !replaced.includes(name) && !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
+  });
+
+  it("20261227100000_suppliers.sql gives service_role three columns of suppliers, and nothing else new", () => {
+    const sql = read("supabase/migrations/20261227100000_suppliers.sql").replace(/--.*$/gm, "");
+    const statements = sql.split(";");
+    expect(statements.filter((s) => /\bto\s+[^;]*\bservice_role\b/i.test(s)).map((s) => s.trim())).toEqual([
+      "grant select (id, wedding_id, name) on public.suppliers to service_role",
+    ]);
+    const revoked = statements
+      .filter((s) => /^\s*revoke all on\b[\s\S]*\bservice_role\s*$/i.test(s))
+      .join("\n");
+    const created = [...sql.matchAll(/create\s+(?:table|function)\s+((?:public|private)\.\w+)/gi)].map((m) => m[1]!);
+    expect(created).toEqual([
+      "public.suppliers",
+      "private.suppliers_guard",
+      "public.save_supplier",
+      "public.delete_supplier",
+      "public.restore_supplier",
+    ]);
+    expect(created.filter((name) => !new RegExp(`${name}\\b`).test(revoked))).toEqual([]);
   });
 
   it("no migration gives service_role a direct write, every table at once, or default privileges", () => {

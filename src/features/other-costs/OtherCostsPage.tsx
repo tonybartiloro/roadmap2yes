@@ -20,6 +20,7 @@ import {
 } from "@/domain/other-costs";
 import { computeEstimate } from "@/features/location-costs/reads";
 import { PeopleChange } from "@/features/location-costs/EstimateSummary";
+import type { SupplierLinks } from "@/features/suppliers/types";
 import { formatEuroBig } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { CandidateTotals } from "./CandidateTotals";
@@ -54,7 +55,10 @@ export function OtherCostsPage({
   partnerName,
   writerName,
   canWrite = true,
+  supplierLinks = null,
 }: {
+  /** For the link to Fornitori; `null` = nothing is shown. */
+  supplierLinks?: SupplierLinks | null;
   snapshot: CostsSnapshot;
   /** `false` = only `budget/read`: the operators show as text, with no buttons. */
   canWrite?: boolean;
@@ -259,6 +263,7 @@ export function OtherCostsPage({
                         ? { operatorRoles: (byCost.get(row.cost.id) ?? []).map((o) => o.role) }
                         : {})}
                       linkEnv={{
+                        suppliers: supplierLinks,
                         link: linkOf(row.cost.id),
                         ready: snapshot.costLinkReady,
                         categories,

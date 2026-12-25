@@ -16,12 +16,16 @@ import { useHydrated } from "@/components/use-hydrated";
 import { useSteadyWide } from "@/components/use-steady-wide";
 import { budgetTotals } from "@/domain/budget";
 import type { CostsSummary } from "@/features/other-costs/types";
+import type { SupplierNames, SupplierRead } from "@/features/suppliers/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { cn } from "@/lib/utils";
 import { BudgetOverview } from "./BudgetOverview";
 import { categoryLines } from "./CategoriesCard";
 import { budgetInput } from "./model";
 import type { BudgetSnapshot } from "./types";
+
+/** Pages of Soldi that are not a category. */
+const PAGES = ["/budget/costi", "/budget/fornitori", "/budget/pagamenti"];
 
 export interface Money {
   snapshot: BudgetSnapshot;
@@ -49,8 +53,14 @@ export function MoneyShell({
   today,
   costs,
   canWrite,
+  suppliers,
   children,
-}: Omit<Money, "selectedId"> & { costs: CostsSummary; children: ReactNode }) {
+}: Omit<Money, "selectedId"> & {
+  costs: CostsSummary;
+  /** Absent = no "Fornitori" row. */
+  suppliers?: SupplierRead<SupplierNames>;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const segment = useSelectedLayoutSegment();
@@ -99,7 +109,8 @@ export function MoneyShell({
         data-wide
         onClickCapture={(event) => {
           const link = (event.target as Element).closest('a[href^="/budget/"]');
-          const toCategory = link && !link.getAttribute("href")!.startsWith("/budget/costi");
+          const href = link?.getAttribute("href");
+          const toCategory = href && !PAGES.some((page) => href.startsWith(page));
           if (!toCategory || onCategory || isWideNow()) return;
           leftAt.current = window.scrollY;
           setFoldOpen(
@@ -113,6 +124,7 @@ export function MoneyShell({
             snapshot={snapshot}
             today={today}
             costs={costs}
+            {...(suppliers ? { suppliers } : {})}
             canWrite={canWrite}
             selectedId={wide ? selectedId : null}
             foldOpen={foldOpen}

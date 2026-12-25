@@ -1392,3 +1392,47 @@ test.describe("Soldi read-only (FEAT-2026-031)", () => {
     }
   });
 });
+
+/**
+ * FEAT-2026-034 BR8: the new code on the database without the suppliers (deploy before `migrate`, or a failed
+ * migration). The proxy answers as the old schema does; the real rows have a supplier, so a name on a page would
+ * mean the code got past it.
+ */
+test.describe("without the suppliers' table (BR8)", () => {
+  test("Soldi and Home as before, no Fornitori row, Pagamenti without names", async ({ page }) => {
+    const { stackEnv } = await import("../tests/support/supabase");
+    const { loginAs } = await import("./support/auth");
+    const { uniqueIp } = await import("./support/fixtures");
+    const seed = await import("./support/seed");
+    const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
+    await seed.saveSupplier(
+      w,
+      { name: "Fiori Prova" },
+      await seed.agreedItem(w, "fiori-allestimento", "Fiori e allestimento", 190_000),
+      [{ kind: "deposit", amount_cents: 60_000, due_date: seed.romeDate(5) }],
+    );
+    const proxy = await startOldSchemaProxy(stackEnv().url, { rsvp: false, suppliers: true });
+    try {
+      await loginAs(page, w.wedding.founder, uniqueIp());
+      const main = page.getByRole("main");
+      await page.goto("/budget");
+      await expect(page.getByTestId("sum-remaining")).toHaveText(/1\.900/);
+      await expect(page.getByTestId("upcoming-payments")).toContainText("Fiori e allestimento");
+      await expect(page.getByTestId("suppliers-link")).toHaveCount(0);
+      await expect(main).not.toContainText("Fiori Prova");
+      await page.goto("/");
+      await expect(main).toContainText("Fiori e allestimento");
+      await expect(main).not.toContainText("Fiori Prova");
+      await page.goto("/budget/pagamenti");
+      await expect(page.getByTestId("to-pay")).toHaveText(/1\.900/);
+      await expect(main).toContainText("Fiori e allestimento");
+      await expect(main).not.toContainText("Fiori Prova");
+      await expect(main.getByRole("link", { name: /Fornitori/ })).toHaveCount(0);
+      await page.goto("/budget/fornitori");
+      await expect(main).toContainText("I fornitori non sono ancora disponibili.");
+      expect(proxy.refused(), "the proxy did answer as the old schema").toBeGreaterThan(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

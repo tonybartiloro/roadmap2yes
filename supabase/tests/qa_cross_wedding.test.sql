@@ -9,7 +9,7 @@
 -- family (member of W1 with role `family`, which has NO rows in private.role_permissions).
 begin;
 \set su 'reset role; do $x$ begin perform set_config(''request.jwt.claims'','''',true); perform set_config(''request.jwt.claim.sub'','''',true); end $x$;'
-select plan(587);-- generated per table: adding a table to the oracle changes this number (and must)
+select plan(602);-- generated per table: adding a table to the oracle changes this number (and must)
 
 -- Oracle (see qa_catalog_matrix.test.sql for the full grant matrix).
 create temp table qx_t (
@@ -111,6 +111,10 @@ insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) valu
 -- FEAT-2026-028: the archive of the save the date (SELECT-only: written by RPCs)
 insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
   ('sent_save_the_dates', 'wedding_id', 'wedding_id', true, null, false, null, null);
+-- FEAT-2026-034: suppliers (area budget; column grants, no delete)
+insert into qx_t (name, keycol, anycol, sel, upd_col, del, ins_sql, parent) values
+  ('suppliers', 'wedding_id', 'wedding_id', true, 'name', false,
+    $q$insert into public.suppliers (wedding_id, name) values (%1$L, 'Extra')$q$, null);
 -- column "upd_col" is a granted column; the update below assigns it to itself.
 create temp table qx_ids (wedding uuid, kind text, id uuid);
 grant select on qx_t, qx_ids to public;
@@ -208,6 +212,7 @@ begin
     select p_wedding, i.id, 'fund', g.id from public.gift_items i, public.guest_groups g where i.wedding_id = p_wedding and g.wedding_id = p_wedding;
   insert into public.other_costs (wedding_id, category_id, name, kind, amount_cents)
     select p_wedding, id, 'Fiori', 'one_off', 50000 from public.budget_categories where wedding_id = p_wedding;
+  insert into public.suppliers (wedding_id, name) values (p_wedding, 'Fornitore Finto');
   insert into public.other_cost_operators (wedding_id, other_cost_id, role)
     select p_wedding, id, 'Fotografo' from public.other_costs where wedding_id = p_wedding;
   insert into public.notification_log (wedding_id, user_id, kind, batch_key, status, sent_at, claimed_at)

@@ -1247,3 +1247,52 @@ export async function seedWedding(
   }
   return { wedding, partnerB, weddingId: wedding.weddingId };
 }
+
+/**
+ * A supplier as "Salva il fornitore" makes it (FEAT-2026-034): the founder's client and the app's own RPC. `item`
+ * is the Soldi block of `save_supplier` (`new`, `agree`, `link`) or `null` for contacts only. Invented data only.
+ */
+export async function saveSupplier(
+  w: SeededWedding,
+  contacts: {
+    name: string;
+    contact_name?: string;
+    phone?: string;
+    email?: string;
+    site?: string;
+    notes?: string;
+  },
+  item: Record<string, unknown> | null = null,
+  payments: {
+    kind: "deposit" | "balance";
+    amount_cents: number;
+    due_date: string | null;
+    paid?: boolean;
+    paid_on?: string;
+  }[] = [],
+): Promise<{ supplierId: string; itemId: string | null }> {
+  const saved = await w.wedding.founderClient.rpc("save_supplier", {
+    p_supplier: { wedding_id: w.weddingId, request_key: randomUUID(), ...contacts },
+    p_item: item,
+    p_payments: payments,
+  } as never);
+  if (saved.error) throw new Error(`seed: supplier: ${saved.error.message}`);
+  const body = saved.data as unknown as { supplier_id: string; item_id: string | null };
+  return { supplierId: body.supplier_id, itemId: body.item_id };
+}
+
+/** The `item` block of a new agreed Soldi item, for `saveSupplier`. */
+export async function agreedItem(
+  w: SeededWedding,
+  categoryKey: string,
+  description: string,
+  cents: number,
+): Promise<Record<string, unknown>> {
+  return {
+    mode: "new",
+    category_id: await budgetCategoryId(w, categoryKey),
+    description,
+    planned_cents: cents,
+    agreed_cents: cents,
+  };
+}
