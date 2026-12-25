@@ -197,7 +197,9 @@ async function underTheBar(page: Page, route: string, width: number): Promise<st
       // cannot be wholly clear, the browser aligns its top to that margin (a tab panel in Tavoli)
       const margin = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       const aligned = box.top >= 0 && box.top <= margin + 1;
-      if (box.height >= nav.top - margin && aligned) return null;
+      // or it fills the whole room, from above the margin to under the bar (a table of the guide at 320)
+      const fills = box.top <= margin + 1 && box.bottom >= nav.top;
+      if (box.height >= nav.top - margin && (aligned || fills)) return null;
       return box.bottom > nav.top + 1 && box.width > 1
         ? `${el.tagName.toLowerCase()}#${el.id} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}" ${Math.round(box.top)}-${Math.round(box.bottom)}, bar at ${Math.round(nav.top)}`
         : null;

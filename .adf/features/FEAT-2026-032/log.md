@@ -25,3 +25,7 @@
 
 ## F4, 2026-12-25
 - Docs: functional pages (also the in-app Guide), architecture, dated note in ADR 0016.
+
+## F5, 2026-12-25
+- PR 49. The couple saw the pictures (phone and computer) and answered "Si metti online": production approved for this PR once every check is green.
+- First CI run: two red, two flaky, no product change needed. cache.spec: the task title is now twice on the same page (list and column), the checks on other people's data are unchanged. nuova-grafica: a guide table taller than a 320x700 screen cannot be wholly above the bar. nuova-grafica-2: amounts read before the rows arrived.

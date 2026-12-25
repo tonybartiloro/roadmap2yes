@@ -117,7 +117,12 @@ async function seedFull(budgetCents = 1_100_000) {
     fedi: await budgetCategoryId(w, "fedi"),
     abiti: await budgetCategoryId(w, "abiti"),
   };
-  await addOtherCost(w, { name: "Drone", categoryId: ids.foto, kind: "one_off", amountCents: 50_000 });
+  await addOtherCost(w, {
+    name: "Drone",
+    categoryId: ids.foto,
+    kind: "one_off",
+    amountCents: 50_000,
+  });
   await w.wedding.founderClient
     .from("budget_categories")
     .update({ assigned_cents: 1_000_000 })
@@ -194,6 +199,9 @@ const EURO = /^€\s[\d.]+(,\d\d)?$/;
 
 /** One right edge, lining and tabular figures, and the same number of decimals in a list (A5). */
 async function amountColumn(amounts: Locator, at: string, min: number): Promise<void> {
+  await expect // the page may still be streaming its rows
+    .poll(() => amounts.filter({ visible: true }).count(), { message: `${at}: amounts shown` })
+    .toBeGreaterThanOrEqual(min);
   const found = await amounts.evaluateAll((all) =>
     all
       .filter((el) => el.getClientRects().length > 0)
@@ -210,7 +218,9 @@ async function amountColumn(amounts: Locator, at: string, min: number): Promise<
     expect.soft(one.numeric, `${at}: ${one.text}`).toContain("tabular-nums");
   }
   const decimals = new Set(found.map((f) => /,\d\d/.test(f.text)));
-  expect.soft(decimals.size, `${at}: decimals mixed in ${found.map((f) => f.text)}`).toBeLessThan(2);
+  expect
+    .soft(decimals.size, `${at}: decimals mixed in ${found.map((f) => f.text)}`)
+    .toBeLessThan(2);
 }
 
 /** A1, A2, A8: the cards of Soldi on a computer. Returns the widths, for A10. */
@@ -384,7 +394,10 @@ test.describe("the category column (AC2, AC9)", () => {
     await expect(current(page)).toHaveAttribute("href", `/budget/${f.catering}`);
 
     // the notice leads to the categories with the keyboard too
-    await page.getByTestId("money-notice").getByRole("button", { name: "Vedi le voci più alte" }).press("Enter");
+    await page
+      .getByTestId("money-notice")
+      .getByRole("button", { name: "Vedi le voci più alte" })
+      .press("Enter");
     await expect(categories(page).getByRole("heading", { name: "Categorie" })).toBeFocused();
 
     await page.keyboard.press("Tab"); // "Aggiungi"
@@ -437,8 +450,8 @@ test.describe("the category column (AC2, AC9)", () => {
       .toMatch(/^\/budget\//);
 
     // deleted by the partner, then tapped: the message of today, never a blank column
-    const gone = await f.w.partnerB!.client
-      .from("budget_categories")
+    const gone = await f.w
+      .partnerB!.client.from("budget_categories")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", f.musica);
     expect(gone.error).toBeNull();
@@ -713,12 +726,11 @@ test("Home and Soldi write the same figure in every case (AC7)", async ({ page }
   // agreed beyond the estimate: the higher figure counts, on both pages
   await setBudget(w, 2_000_000);
   await addItem(w, await budgetCategoryId(w, "catering"), "Menu", 1_200_000, true);
-  await home(
-    /spesa stimata €\s12\.000, 60% del budget$/,
-    /€\s8\.000\s*liberi, su\s*€\s20\.000/,
-  );
+  await home(/spesa stimata €\s12\.000, 60% del budget$/, /€\s8\.000\s*liberi, su\s*€\s20\.000/);
   await expect(headline).toHaveText(/^€\s8\.000$/);
-  await expect(total(page)).toContainText("Avete concordato € 12.000, più dei Costi stimati (€ 9.500)");
+  await expect(total(page)).toContainText(
+    "Avete concordato € 12.000, più dei Costi stimati (€ 9.500)",
+  );
 });
 
 // ------------------------------------------------------------------------------------------- Tavoli
@@ -736,7 +748,10 @@ async function seated(w: SeededWedding, tableId: string, count: number, from = 1
 async function seedTables() {
   const w = await seedWedding({ templateTasks: false });
   const party = await partyTableId(w);
-  const put = await serviceClient().from("guest_tables").update({ pos_x: 20, pos_y: 1 }).eq("id", party);
+  const put = await serviceClient()
+    .from("guest_tables")
+    .update({ pos_x: 20, pos_y: 1 })
+    .eq("id", party);
   expect(put.error).toBeNull();
   const first = await addPlacedTable(w, "Tavolo 1", { x: 2, y: 2, capacity: 8 });
   const over = await addPlacedTable(w, "Tavolo 2", { x: 36, y: 2, capacity: 2 });
@@ -765,7 +780,8 @@ async function generalFaults(page: Page, at: string): Promise<string[]> {
     const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
     return {
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      h1: [...document.querySelectorAll("h1")].filter((el) => el.getClientRects().length > 0).length,
+      h1: [...document.querySelectorAll("h1")].filter((el) => el.getClientRects().length > 0)
+        .length,
       double: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))],
       cls: (window as unknown as { cls: { value: number } }).cls.value,
     };
@@ -885,8 +901,10 @@ function nameFaults(page: Page) {
             faults.push(`${one.called}: name over a seat of ${who}`);
           }
           if (other === one) continue;
-          if (other.counts.some((c) => overlap(line, c))) faults.push(`${one.called}: name over the count of ${who}`);
-          if (other.lines.some((c) => overlap(line, c))) faults.push(`${one.called}: name over the name of ${who}`);
+          if (other.counts.some((c) => overlap(line, c)))
+            faults.push(`${one.called}: name over the count of ${who}`);
+          if (other.lines.some((c) => overlap(line, c)))
+            faults.push(`${one.called}: name over the name of ${who}`);
           if (overlap(line, other.top)) faults.push(`${one.called}: name over ${who}`);
         }
       }
@@ -907,7 +925,10 @@ test.describe("Tavoli on a computer", () => {
   async function seedDense() {
     const w = await seedWedding({ templateTasks: false });
     const party = await partyTableId(w);
-    const gone = await serviceClient().from("guest_tables").update({ pos_x: 40, pos_y: 24 }).eq("id", party);
+    const gone = await serviceClient()
+      .from("guest_tables")
+      .update({ pos_x: 40, pos_y: 24 })
+      .eq("id", party);
     expect(gone.error).toBeNull();
     const ids: string[] = [];
     for (let n = 0; n < 15; n += 1) {
@@ -933,7 +954,9 @@ test.describe("Tavoli on a computer", () => {
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(SALA);
-      await expect(page.getByTestId("room-map").locator("[data-table-count]").first()).toBeVisible();
+      await expect(
+        page.getByTestId("room-map").locator("[data-table-count]").first(),
+      ).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expect
         .poll(async () => (await nameFaults(page)).tables, { message: `@${width}: all drawn` })
@@ -944,7 +967,8 @@ test.describe("Tavoli on a computer", () => {
       if (found.signs.length > 0) {
         const list = page.getByTestId("table-list");
         await expect(list).toBeVisible();
-        for (const id of found.signs) await expect(list.locator(`[data-table-row="${id}"]`)).toContainText("Jolanda");
+        for (const id of found.signs)
+          await expect(list.locator(`[data-table-row="${id}"]`)).toContainText("Jolanda");
       }
       expect(found.named + found.signs.length).toBe(16);
     }
@@ -974,7 +998,8 @@ test.describe("Tavoli on a computer", () => {
       const list = page.getByTestId("table-list");
       const strip = page.getByTestId("over-strip");
       const column = page.locator('[data-slot="side-column"]');
-      for (const part of [list, strip, column]) await expect(part, `screen @${width}`).toBeVisible();
+      for (const part of [list, strip, column])
+        await expect(part, `screen @${width}`).toBeVisible();
       await page.emulateMedia({ media: "print" });
       await expect(page.getByTestId("room-print")).toBeVisible();
       for (const part of [list, strip, column]) await expect(part, `print @${width}`).toBeHidden();
@@ -1012,7 +1037,10 @@ test.describe("Tavoli on a computer", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(edit, `${view}: after closing the form`).toBeFocused();
       await edit.press("Enter");
-      await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).press("Enter");
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Salva", exact: true })
+        .press("Enter");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(edit, `${view}: after saving the form`).toBeFocused();
 
@@ -1025,14 +1053,24 @@ test.describe("Tavoli on a computer", () => {
       ).toBeFocused();
 
       await panel.getByRole("button", { name: "Elimina il tavolo" }).press("Enter");
-      await page.getByRole("alertdialog").getByRole("button", { name: "Elimina il tavolo" }).press("Enter");
-      await expect(page.locator(`[data-table-card="${table}"], [data-table-id="${table}"]`)).toHaveCount(0);
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Elimina il tavolo" })
+        .press("Enter");
+      await expect(
+        page.locator(`[data-table-card="${table}"], [data-table-id="${table}"]`),
+      ).toHaveCount(0);
       await expect
         .poll(
           () =>
             page.evaluate(() => {
               const el = document.activeElement;
-              return el?.getAttribute("data-table-card") ?? el?.getAttribute("data-table-id") ?? el?.getAttribute("data-unplaced-id") ?? el?.tagName;
+              return (
+                el?.getAttribute("data-table-card") ??
+                el?.getAttribute("data-table-id") ??
+                el?.getAttribute("data-unplaced-id") ??
+                el?.tagName
+              );
             }),
           { message: `${view}: after the delete the focus is on a table` },
         )
@@ -1079,7 +1117,9 @@ test.describe("Tavoli on a computer", () => {
     await more.press("Enter");
     await expect(change).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog").getByRole("heading", { name: "Cambia posto" })).toBeVisible();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: "Cambia posto" }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(more).toBeFocused();
@@ -1268,7 +1308,10 @@ test.describe("Persone on a computer: 'Presenza' written with one click", () => 
     await choice(page, "Anna", "Non viene").click();
     await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBe("no");
     await personRow(page, "Bruno Prova").click(); // the toast is still about Anna
-    await page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Annulla" }).click();
+    await page
+      .getByRole("region", { name: /Notifications/ })
+      .getByRole("button", { name: "Annulla" })
+      .click();
     await expect(page.getByText("Risposta di Anna Prova ripristinata.")).toBeVisible();
     await expect.poll(() => answerOf(f.w, f.ids["Anna"]!)).toBeNull();
     await expect(personRow(page, "Anna Prova")).toContainText("In attesa");
@@ -1377,17 +1420,35 @@ test.describe("Persone on a computer: 'Presenza' written with one click", () => 
 
 /** A wedding with groups, a table, sides, categories and emails (the local email service is on). */
 async function seedPersoneFull(more: Parameters<typeof seedWedding>[0] = {}) {
-  const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" }, ...more });
+  const w = await seedWedding({
+    templateTasks: false,
+    names: { a: "Tito", b: "Jolanda" },
+    ...more,
+  });
   const groupId = await addGuestGroup(w, "Famiglia Prova");
   const table = await addGuestTable(w, "Tavolo Uno", { capacity: 8 });
   const email = (name: string) => `${name.toLowerCase()}@example.test`;
   const ids: Record<string, string> = {};
-  for (const [firstName, side] of [["Anna", "A"], ["Bruno", "B"], ["Carla", "both"]] as const) {
+  for (const [firstName, side] of [
+    ["Anna", "A"],
+    ["Bruno", "B"],
+    ["Carla", "both"],
+  ] as const) {
     ids[firstName] = await addGuest(w, {
-      firstName, lastName: "Prova", side, groupId, tableId: table, email: email(firstName),
+      firstName,
+      lastName: "Prova",
+      side,
+      groupId,
+      tableId: table,
+      email: email(firstName),
     });
   }
-  await addGuest(w, { firstName: "Bartolomeo", lastName: "Esempio-Montefiascone", category: "child", side: "A" });
+  await addGuest(w, {
+    firstName: "Bartolomeo",
+    lastName: "Esempio-Montefiascone",
+    category: "child",
+    side: "A",
+  });
   await coupleAnswer(w, ids.Anna!, "yes");
   await coupleAnswer(w, ids.Bruno!, "no");
   return { w, ids, groupId };
@@ -1421,7 +1482,8 @@ test("Persone at nine widths, full, couple only and three people without group: 
   const full = await seedPersoneFull();
   const couple = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
   const three = await seedWedding({ templateTasks: false });
-  for (const firstName of ["Anna", "Bruno", "Carla"]) await addGuest(three, { firstName, lastName: "Prova" });
+  for (const firstName of ["Anna", "Bruno", "Carla"])
+    await addGuest(three, { firstName, lastName: "Prova" });
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`${page.url()}: ${message.text()}`);
@@ -1431,13 +1493,20 @@ test("Persone at nine widths, full, couple only and three people without group: 
     const seen = { value: 0 };
     Object.assign(window, { cls: seen });
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as unknown as Array<{ value: number; hadRecentInput: boolean }>) {
+      for (const entry of list.getEntries() as unknown as Array<{
+        value: number;
+        hadRecentInput: boolean;
+      }>) {
         if (!entry.hadRecentInput) seen.value += entry.value;
       }
     }).observe({ type: "layout-shift", buffered: true });
   });
   const faults: string[] = [];
-  for (const [label, w] of [["full", full.w], ["couple only", couple], ["three", three]] as const) {
+  for (const [label, w] of [
+    ["full", full.w],
+    ["couple only", couple],
+    ["three", three],
+  ] as const) {
     await page.context().clearCookies();
     await loginAs(page, w.wedding.founder, uniqueIp());
     for (const [width, height] of WIDTHS) {
@@ -1463,7 +1532,9 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
   const rows = () => page.getByTestId("guest-row");
   const anna = () => rows().filter({ hasText: "Anna Prova" });
   const listCard = () =>
-    page.getByTestId("quick-filters").locator("xpath=ancestor::div[contains(@class,'@container')][1]");
+    page
+      .getByTestId("quick-filters")
+      .locator("xpath=ancestor::div[contains(@class,'@container')][1]");
 
   // phone: the summary card, the filters and the group card share both edges; names start at one x
   await loginAs(page, full.w.wedding.founder, uniqueIp());
@@ -1481,7 +1552,10 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
       same(found.right, summary.right, `@${width} right of ${what}`);
     }
     same(
-      await textX(page.getByRole("heading", { level: 2, name: /^Famiglia Prova/ }), "Famiglia Prova"),
+      await textX(
+        page.getByRole("heading", { level: 2, name: /^Famiglia Prova/ }),
+        "Famiglia Prova",
+      ),
       await textX(anna(), "Anna Prova"),
       `@${width} group name / person name`,
     );
@@ -1505,20 +1579,30 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
       expect.soft(list.right, `@${width} list before the column`).toBeLessThan(side.x);
     }
     const search = await box(page.locator("#guest-search"));
-    same((await box(page.getByTestId("quick-filters").getByRole("button").first())).x, search.x, `@${width} chips / search`);
+    same(
+      (await box(page.getByTestId("quick-filters").getByRole("button").first())).x,
+      search.x,
+      `@${width} chips / search`,
+    );
     const avatar = anna().getByRole("button").first().locator("[aria-hidden]").first();
     same((await box(avatar)).x, search.x, `@${width} row avatar / search`);
     const header = page.getByTestId("column-header").first();
     if (await header.isVisible()) {
       same(await textX(header, "Nome"), await textX(anna(), "Anna Prova"), `@${width} Nome`);
       // the state starts with its dot: the whole element, not the word after it
-      const state = anna().getByRole("button").first().locator("span", { hasText: /^Viene$/ }).first();
+      const state = anna()
+        .getByRole("button")
+        .first()
+        .locator("span", { hasText: /^Viene$/ })
+        .first();
       const title = await box(header.getByText("Presenza", { exact: true }));
       // under 480 px of list the answer is the last thing of the row, right aligned with its title
-      if (list.width < 480) same(title.right, (await box(state)).right, `@${width} Presenza, right edge`);
+      if (list.width < 480)
+        same(title.right, (await box(state)).right, `@${width} Presenza, right edge`);
       else same(title.x, (await box(state)).x, `@${width} Presenza`);
       const table = header.getByText("Tavolo", { exact: true });
-      if (await table.isVisible()) same(await textX(table, "Tavolo"), await textX(anna(), "Tavolo Uno"), `@${width} Tavolo`);
+      if (await table.isVisible())
+        same(await textX(table, "Tavolo"), await textX(anna(), "Tavolo Uno"), `@${width} Tavolo`);
     }
   }
 
@@ -1541,7 +1625,9 @@ test("Persone, alignment: one left and right edge for the cards, rows on the hea
   same(nearEmpty[1]!, whenFull[1]!, "list width, near-empty / full");
 });
 
-test("Persone on a phone, 390x844 without notices: the list begins within 436 px (AC4)", async ({ page }) => {
+test("Persone on a phone, 390x844 without notices: the list begins within 436 px (AC4)", async ({
+  page,
+}) => {
   const { w, groupId } = await seedPersoneFull();
   // links already sent: the usual state, without the card's "no link yet" line
   await addRsvpLink(w, { groupId }, { shared: true });
@@ -1589,7 +1675,11 @@ test("Persone with the email service on: 'Manda per email' is offered for the gr
   await page.goto("/invitati");
   await tapOwned(personRow(page, "Anna Prova"));
   await expect(column(page).getByRole("heading", { name: "Anna Prova" })).toBeVisible();
-  await expect(column(page).getByRole("button", { name: "Manda per email", exact: true })).toBeVisible();
+  await expect(
+    column(page).getByRole("button", { name: "Manda per email", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Azioni del gruppo Famiglia Prova" }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Manda per email a Famiglia Prova" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Manda per email a Famiglia Prova" }),
+  ).toBeVisible();
 });
