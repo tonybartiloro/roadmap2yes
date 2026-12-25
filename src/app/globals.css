@@ -184,16 +184,6 @@
   }
 }
 
-@layer components {
-  /*
-   * Hand-written cards: the border is now almost the background (1.1:1), the shadow separates them.
-   * To remove when the pages are redone with `Card` (release 3).
-   */
-  .bg-card.border.rounded-lg {
-    box-shadow: var(--card-shadow);
-  }
-}
-
 /*
  * Cormorant is never used under 20 px: every h3, and any title with a smaller size, is in Figtree.
  * Unlayered on purpose: it must win over `font-heading` and the weight utilities.

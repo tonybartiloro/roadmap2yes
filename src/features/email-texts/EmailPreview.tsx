@@ -262,7 +262,7 @@ export function EmailPreview({
           srcDoc={good.html}
           sandbox="allow-same-origin"
           aria-busy={loading}
-          className="bg-card w-full rounded-lg border"
+          className="bg-card shadow-card w-full rounded-lg border"
           style={{ height }}
         />
       ) : loading ? (
