@@ -35,7 +35,7 @@ Vision: `.adf/project.md → What this project is` · Stack decision: [ADR-0001]
 | R-18 | Togliere le funzioni di esportazione e importazione che non servono | M | — | done | FEAT-2026-018 |
 | R-16 | Email gestite dall'app, con modelli modificabili dagli sposi (anche quelle di accesso) | L | R-04, R-12 | done | FEAT-2026-020 |
 | R-19 | Inviti digitali animati per matrimonio e party, con i nomi degli invitati | L | R-04, R-10, R-16 | done | FEAT-2026-026 |
-| R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | in-progress | FEAT-2026-033 |
+| R-25 | Save the date: "Manda una prova", come per l'invito, e piccoli difetti | S | R-19 | done | FEAT-2026-033 |
 | R-20 | Fornitori e pagamenti: acconti, saldi e scadenze | M | R-11 | todo | — |
 | R-21 | Compiti che si completano da soli | M | R-01 | todo | — |
 | R-22 | Pagina degli invitati dopo il sì: programma, canzone, navetta | M | R-04, R-19 | todo | — |
