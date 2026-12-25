@@ -137,6 +137,7 @@ insert into qa_functions (name, klass) values
   ('create_guest_family', 'user'), ('guests_bulk', 'user'), ('guests_bulk_undo', 'user'),  -- FEAT-2026-003
   ('guests_set_seat', 'user'), ('guests_restore_seats', 'user'),  -- FEAT-2026-010 M1
   ('set_seat_witnesses', 'user'),  -- FEAT-2026-010 M2
+  ('guests_accept_seats', 'session'), ('guests_undo_accept_seats', 'session'),  -- FEAT-2026-038
   ('rsvp_status', 'user'), ('rsvp_create_links', 'user'), ('rsvp_rotate_link', 'user'),  -- FEAT-2026-004
   ('rsvp_revoke_link', 'user'), ('rsvp_mark_shared', 'user'), ('rsvp_unmark_shared', 'user'), ('rsvp_link_matches', 'user'),
   ('rsvp_gate', 'service'), ('rsvp_page', 'service'), ('rsvp_submit', 'service'),  -- FEAT-2026-004 (public surface)

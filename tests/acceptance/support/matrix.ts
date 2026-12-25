@@ -628,6 +628,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   guests_set_seat: "user",
   guests_restore_seats: "user",
   set_seat_witnesses: "user", // FEAT-2026-010 M2
+  guests_accept_seats: "user", // FEAT-2026-038: the couple's session only (SESSION_ONLY)
+  guests_undo_accept_seats: "user", // FEAT-2026-038: as above
   rsvp_status: "user",
   rsvp_create_links: "user",
   rsvp_rotate_link: "user",
@@ -694,6 +696,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
 
 /** Functions the secret key must NOT execute (FEAT-2026-026: M1-M4 give `service_role` nothing new). */
 export const SESSION_ONLY: ReadonlySet<string> = new Set([
+  "guests_accept_seats",
+  "guests_undo_accept_seats",
   "rsvp_set_split",
   "rsvp_set_name_order",
   "invite_settings_save",

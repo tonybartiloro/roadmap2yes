@@ -20,8 +20,11 @@ select is(
     'create_wedding()', 'delete_supplier(uuid,integer)', 'dismiss_welcome()',
     'email_service_activate(text,text)', 'email_service_clear(text,integer)',
     'gift_reservation_remove(uuid)', 'gift_reservation_restore(uuid,uuid,uuid,uuid)','gift_reservations_list()',
-    'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
+    'gifts_set_visible(boolean)',
+    'guests_accept_seats(jsonb)',  -- FEAT-2026-038
+    'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
+    'guests_undo_accept_seats(jsonb)',  -- FEAT-2026-038
     'has_permission(uuid,text,text)', 'insert_template_tasks(jsonb)',
     'invite_email_claim(uuid,text,uuid,text,jsonb,text,uuid,boolean,integer,timestamp with time zone)', 'invite_email_settle(uuid,text,text,text)', 'invite_email_usage(text,integer)',  -- FEAT-2026-026 (T25)
     'invite_mark_sent(uuid,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)',  -- FEAT-2026-026 (T16)
