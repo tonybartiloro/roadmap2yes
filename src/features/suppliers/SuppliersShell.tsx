@@ -331,6 +331,7 @@ export function SuppliersShell({ children, ...data }: SuppliersData & { children
           <SummaryCard totals={groups.totals} />
           <Notice
             allPaid={
+              groups.totals.remaining === 0 &&
               groups.totals.agreed > 0 &&
               groups.uncovered.length === 0 &&
               rows.every((r) => r.figures.left === 0)

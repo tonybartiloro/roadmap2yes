@@ -253,6 +253,19 @@ describe("list and supplier", () => {
     expect(screen.getByTestId("suppliers-left").textContent).toMatch(/€\s0/);
   });
 
+  it("does not say all is paid while an item without a supplier is still to pay", () => {
+    show({
+      suppliers: [FIORI],
+      items: [item("i1", { supplierId: "s1" }), item("i2", { agreedCents: 20_000 })],
+      payments: [
+        payment("p1", "i1", { amountCents: 100_000, paid: true }),
+        payment("p2", "i2", { amountCents: 20_000 }),
+      ],
+    });
+    expect(screen.getByTestId("suppliers-left").textContent).not.toMatch(/€\s0/);
+    expect(within(document.body).queryByText("Tutto pagato", { selector: "p.bg-card" })).toBeNull();
+  });
+
   it("counts several late payments and says when all is paid", () => {
     show({
       ...BOTH,

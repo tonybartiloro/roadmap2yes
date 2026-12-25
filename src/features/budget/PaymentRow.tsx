@@ -39,7 +39,7 @@ export function PaymentRow({
   onPaid?: () => void;
   /** Absent: no pencil. */
   onEdit?: () => void;
-  /** The pencil is only there from 1280 px. */
+  /** The pencil is only there from 1024 px. */
   editWide?: boolean;
   /** "Aggiungi", for what has no payment yet (instead of "Segna pagato"). */
   onAdd?: () => void;
@@ -136,7 +136,7 @@ export function PaymentRow({
             className={cn(
               "text-foreground -mr-3.5",
               columns && "xl:mr-0",
-              editWide && "max-xl:hidden",
+              editWide && "max-lg:hidden",
             )}
             aria-label={`Modifica il pagamento, ${name}`}
             onClick={onEdit}
