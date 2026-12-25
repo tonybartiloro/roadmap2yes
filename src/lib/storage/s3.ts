@@ -36,7 +36,7 @@ const WORDS: Record<string, StorageWord> = {
   transaction_cap_exceeded: "LIMITE",
   download_cap_exceeded: "LIMITE",
   storage_cap_exceeded: "PIENO",
-  SlowDown: "LIMITE",
+  // `SlowDown` has no word on purpose: a momentary throttle is its 503, which passes by itself.
   NoSuchBucket: "NON-TROVATO",
   NoSuchKey: "NON-TROVATO",
   NoSuchUpload: "SESSIONE",

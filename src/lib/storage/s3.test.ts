@@ -198,6 +198,7 @@ describe("sending to Backblaze", () => {
     [403, "storage_cap_exceeded", "B5-PIENO", true],
     [401, "Boh", "B5-401", true],
     [500, "InternalError", "B5-500", false],
+    [503, "SlowDown", "B5-503", false],
   ])("%i %s is %s", async (status, reason, code, down) => {
     const { storage } = await connected();
     standIn.fail({ at: "b2.multipart", status, reason });

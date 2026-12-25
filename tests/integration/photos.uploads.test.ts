@@ -485,10 +485,10 @@ describe("what one phone can cost", () => {
     const anna = await new Phone(token).join();
     const { id } = await anna.begin(jpeg(30_000));
     const answers = [];
-    for (let i = 0; i < 61; i++) answers.push(await anna.call("next", { id }));
-    expect(answers.filter((a) => a.ok)).toHaveLength(60);
+    for (let i = 0; i < 241; i++) answers.push(await anna.call("next", { id }));
+    expect(answers.filter((a) => a.ok)).toHaveLength(240);
     expect(answers.at(-1)).toEqual({ ok: false, reason: "busy" });
-  });
+  }, 60_000);
 
   it("a service that does not answer: the second failure takes the file to the next one", async () => {
     const { w, token } = await world("drive", "b2");

@@ -197,10 +197,10 @@ as $$
 $$;
 
 -- One call of the public page (p_op: start|next|finish|cancel). false = too many, nothing counted.
--- Counted only for a phone that has identified itself: an invented cookie writes nothing. Per phone in 10 minutes
--- and in 24 hours; per IP in 10 minutes, only while the phone has no file arrived. Call counters live one day.
--- With 50,000 counter rows, only phones with a file arrived go on. The daily numbers keep one phone far below the
--- daily caps of a service (Backblaze: 2,500 "list" calls).
+-- Counted only for a phone that has identified itself: an invented cookie writes nothing. Per phone in the hour
+-- and in 24 hours; per IP in the hour, only while the phone has no file arrived. Call counters are one row per
+-- hour and kind (at most 96 a phone a day) and live one day. The daily numbers keep one phone far below the daily
+-- caps of a service (Backblaze: 2,500 "list" calls).
 create function public.photo_hit(
   p_op text, p_device_hash bytea, p_ip_key bytea default null, p_now timestamptz default null)
 returns boolean
@@ -210,17 +210,16 @@ set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_now timestamptz := coalesce(p_now, now());
-  v_slot timestamptz := date_bin(interval '10 minutes', coalesce(p_now, now()), timestamptz '2000-01-01 00:00:00+00');
+  v_slot timestamptz := date_bin(interval '1 hour', coalesce(p_now, now()), timestamptz '2000-01-01 00:00:00+00');
   v_phone integer;
   v_day integer;
   v_ip integer;
-  v_sent boolean;
   v_ip_key bytea := p_ip_key;
 begin
   perform private.photo_check_keys(p_ip_key, p_device_hash);
   select l.phone, l.day, l.ip into v_phone, v_day, v_ip
-  from (values ('start', 400, 1500, 6000), ('next', 60, 600, 3000), ('finish', 400, 500, 6000),
-               ('cancel', 150, 500, 3000)) as l (op, phone, day, ip)
+  from (values ('start', 600, 1500, 12000), ('next', 240, 600, 6000), ('finish', 500, 500, 12000),
+               ('cancel', 300, 500, 6000)) as l (op, phone, day, ip)
   where l.op = p_op;
   if v_phone is null then
     raise exception 'invalid_field' using errcode = 'P0001', detail = 'op:invalid';
@@ -233,11 +232,8 @@ begin
   delete from private.photo_hits where ctid = any (array(
     select h.ctid from private.photo_hits h where h.what <> 'bytes' and h.slot <= v_now - interval '24 hours'
     limit 200 for update skip locked));
-  v_sent := private.photo_has_sent(p_device_hash);
-  if v_sent then
+  if private.photo_has_sent(p_device_hash) then
     v_ip_key := null;
-  elsif exists (select 1 from private.photo_hits offset 49999) then
-    return false;
   end if;
   if private.photo_hit_sum(p_device_hash, p_op, v_slot - interval '1 second') >= v_phone
      or private.photo_hit_sum(p_device_hash, p_op, v_now - interval '24 hours') >= v_day

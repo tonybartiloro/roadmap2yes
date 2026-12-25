@@ -48,20 +48,20 @@ select pg_temp.name('tel-anna', 'Anna');
 select pg_temp.name('tel-x', 'Xeno');
 select pg_temp.name('tel-y', 'Yara');
 select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day'), true, 'a call is counted');
-select count(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day')) from generate_series(1, 59);
-select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day'), false, 'the 61st next in 10 minutes');
+select count(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day')) from generate_series(1, 239);
+select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), :'day'), false, 'the 241st next in an hour');
 select is(public.photo_hit('next', pg_temp.h('tel-y'), pg_temp.h('ip-x'), :'day'), true, 'the phone next to it goes on');
-select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), timestamptz '2031-06-12 18:10:00+02'), true, 'ten minutes later');
-select count(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-12 18:00:00+02' + n * interval '10 minutes'))
-from (select n from generate_series(2, 100) n, generate_series(1, 6) order by n) t;  -- time only goes forward
+select is(public.photo_hit('next', pg_temp.h('tel-x'), pg_temp.h('ip-x'), timestamptz '2031-06-12 19:00:00+02'), true, 'an hour later');
+select count(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-12 18:00:00+02' + n * interval '1 hour'))
+from (select n from generate_series(2, 3) n, generate_series(1, 200) order by n) t;  -- time only goes forward
 select is(public.photo_hit('next', pg_temp.h('tel-x'), null, timestamptz '2031-06-13 17:00:00+02'), false, '600 a day');
 select is(public.photo_hit('cancel', pg_temp.h('tel-x'), null, :'day'), true, 'each kind of call apart');
 -- 150 guests behind one Wi-Fi, 40 files each in 10 minutes: never refused
 :su
-insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('ip-sala'), 'start:ip', date_bin('10 minutes', timestamptz '2031-06-12 18:00:00+02', timestamptz '2000-01-01 00:00:00+00'), 5999);
+insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('ip-sala'), 'start:ip', date_bin('1 hour', timestamptz '2031-06-12 18:00:00+02', timestamptz '2000-01-01 00:00:00+00'), 11999);
 select tests.login_service();
-select is(public.photo_hit('start', pg_temp.h('tel-x'), pg_temp.h('ip-sala'), :'day'), true, 'the 6000th start of an IP');
-select is(public.photo_hit('start', pg_temp.h('tel-y'), pg_temp.h('ip-sala'), :'day'), false, 'the 6001st');
+select is(public.photo_hit('start', pg_temp.h('tel-x'), pg_temp.h('ip-sala'), :'day'), true, 'the 12000th start of an IP');
+select is(public.photo_hit('start', pg_temp.h('tel-y'), pg_temp.h('ip-sala'), :'day'), false, 'the 12001st');
 select throws_ok($$select public.photo_hit('boh', null)$$, 'P0001', 'invalid_field', 'an unknown call');
 
 -- ===== SEC-12: invented cookies and wrong addresses write no row per phone =====
@@ -84,13 +84,13 @@ select tests.login_service();
 select public.photo_hit('finish', pg_temp.h('tel-y'), null, :'day');
 :su
 select is((select array_agg(what) from private.photo_hits where key = pg_temp.h('vecchio')), array['bytes'], 'pruned on the way');
--- the hard cap of the table
-insert into private.photo_hits (key, what, slot, n)
-select pg_temp.h('pieno'), 'start', :'day'::timestamptz - n * interval '1 second', 1 from generate_series(1, 50000) n;
+-- SEC-16: whatever one phone does in a day, its rows stay under 96
 select tests.login_service();
-select is(public.photo_hit('finish', pg_temp.h('tel-y'), null, :'day'), false, 'full table: a phone with no file waits');
+select pg_temp.name('tel-z', 'Zeno');
+select count(public.photo_hit(op, pg_temp.h('tel-z'), null, timestamptz '2031-06-12 00:00:00+02' + n * interval '10 minutes'))
+from (select n, op from generate_series(0, 143) n, unnest(array['start', 'next', 'finish', 'cancel']) op order by n) t;
 :su
-delete from private.photo_hits where key = pg_temp.h('pieno');
+select is((select count(*)::int from private.photo_hits where key = pg_temp.h('tel-z')), 96, 'one row per hour and kind');
 select tests.login_service();
 
 -- ===== SEC-9: only what the content check accepts =====
@@ -212,14 +212,12 @@ select public.photo_service_report(:'drive'::uuid, (select (public.photo_service
 
 -- ===== SEC-14: a phone with a file arrived is never stopped by the numbers of its IP =====
 :su
-insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('ip-sala'), 'start:ip', date_bin('10 minutes', :'day'::timestamptz, timestamptz '2000-01-01 00:00:00+00'), 6000);
-insert into private.photo_hits (key, what, slot, n)
-select pg_temp.h('pieno'), 'start', :'day'::timestamptz - n * interval '1 second', 1 from generate_series(1, 50000) n;
+insert into private.photo_hits (key, what, slot, n) values (pg_temp.h('ip-sala'), 'start:ip', date_bin('1 hour', :'day'::timestamptz, timestamptz '2000-01-01 00:00:00+00'), 12000);
 select tests.login_service();
-select is(public.photo_hit('start', pg_temp.h('tel-anna'), pg_temp.h('ip-sala'), :'day'), true, 'full IP and full table: Anna goes on');
+select is(public.photo_hit('start', pg_temp.h('tel-anna'), pg_temp.h('ip-sala'), :'day'), true, 'full IP: Anna goes on');
 select is(public.photo_hit('start', pg_temp.h('tel-c'), pg_temp.h('ip-sala'), :'day'), false, 'Carla has nothing arrived yet');
 :su
-delete from private.photo_hits where key in (pg_temp.h('pieno'), pg_temp.h('ip-sala'));
+delete from private.photo_hits where key = pg_temp.h('ip-sala');
 
 -- ===== REV-3: not another account while files are there =====
 select throws_ok(format($$select public.photo_service_save(%L, 'drive', 'activate', jsonb_build_object('account_key',
