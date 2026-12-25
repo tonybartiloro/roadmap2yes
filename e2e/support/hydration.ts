@@ -32,8 +32,16 @@ export async function beforeHydration(
 
 /** Taps a control that comes with the server's HTML, once React owns it: before that a tap is lost, and a test is fast. */
 export async function tapOwned(control: Locator): Promise<void> {
+  await owned(control);
+  await control.click();
+}
+
+/**
+ * Waits until React owns the control. A page also arrives in pieces: what is not in place yet is in the document,
+ * hidden and owned by nobody, so whether something is visible or open is read only after this.
+ */
+export async function owned(control: Locator): Promise<void> {
   await expect
     .poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))))
     .toBe(true);
-  await control.click();
 }

@@ -22,6 +22,9 @@
 ## F4, 2026-12-25
 - Docs written in F3 (functional, architecture, ADR 0016). None of the last fixes changes what they say. No in-app news item.
 
+## F5, 2026-12-25
+- PR 48. First CI run red: every failure was a check that read the page too early or an old locator, no product change needed (qa-1, last section).
+
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.
 - "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.

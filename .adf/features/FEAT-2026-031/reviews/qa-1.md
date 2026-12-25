@@ -43,3 +43,11 @@ AC1 ✅ (specs updated, nuova-grafica-2) · AC2 ✅ · AC3 ✅ (nine widths) · 
 
 ## After the fixes (c3980280 and the commit that follows)
 Touched pages, 2 workers: desktop 61 passed, only the 500 guests red (loaded machine); mobile 150 passed, 8 red, all from the checks: seven widths of `nuova-grafica.spec` read `/invitati?vista=inviti`, which now really opens Inviti, and counted the invitation's own drawn type (excluded by intent, as on Home); the Home tile was looked for on a phone, where it is not shown. First row of Persone at 433 px. Last rerun: mobile 69 of 70 and desktop 29 of 29; the one red was the Home tile check (no tiles before the day is chosen), fixed and green. After REV3-15/16: 23 of 23, "Aiuto" in place at 768, 1024 and 1440.
+
+## First CI run of PR 48 (5436502d): red, all from the checks
+Read from the logs and the recordings, not guessed:
+- `openPerson`, `openGroup`, `openAllGroups` looked at the page before React owned it. A page arrives in pieces: a row not in place yet is hidden, a group of a computer says "closed" until just after hydration. The helper then clicked and closed an open group. They now wait, and read the state again. (rsvp.*, save-the-date, inviti.gif, rsvp.time)
+- Two `room-view`: React keeps the hidden copy streamed by the server for a moment (`#S:1[hidden]`) when it has already drawn the page. Nobody can see or reach it. Time to hydration measured with the CPU slowed 1, 6 and 20 times, here and on the version online: same behaviour, no console error. The check looks at the visible one; the 436 px check waits for the list.
+- `email-app:452`: after a change of service both partners are told through the service of before (ADR 0010), just after the answer; that notice could come in the middle of the check. The check waits for it. Not from this feature.
+- `inviti.old-schema-2`, `inviti.old-schema`: the button of the link is inside the group on a phone. Run on CI only.
+- `SendInviteSheet.test`: waits for the video to be started.

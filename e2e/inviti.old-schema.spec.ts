@@ -12,6 +12,7 @@
 import { loginAs } from "./support/auth";
 import { expect, serviceClient, test, uniqueIp } from "./support/fixtures";
 // a request the browser drops because the page goes away (the login page, left while it still asks) is not a problem
+import { openAllGroups, openGroupChoice } from "./support/guests";
 import { watchProblems as watch } from "./support/inviti";
 import {
   addGuest,
@@ -102,6 +103,7 @@ test("the couple's list opens with no error, without the card `Inviti`, `Scegli 
   const problems = watch(page);
   await page.goto("/invitati");
   await expect(page.getByRole("heading", { level: 1, name: "Invitati" })).toBeVisible();
+  await openAllGroups(page); // on a phone the line of the link comes with the open group
   await expect(page.getByTestId("guest-group").getByText("Nessun link")).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(2); // the two of today (people, tables), no third card
   await expect(page.getByRole("tab", { name: "Inviti" })).toHaveCount(0);
@@ -110,7 +112,7 @@ test("the couple's list opens with no error, without the card `Inviti`, `Scegli 
   ).toHaveCount(0);
 
   // the link sheet: create, copy: "Condiviso il" is written with the two-argument call of today
-  await page.getByRole("button", { name: "Invia il link di Famiglia Rossi" }).click();
+  await openGroupChoice(page, "Famiglia Rossi", "Invia il link di Famiglia Rossi");
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "Crea link", exact: true }).click();
   const made = await expect

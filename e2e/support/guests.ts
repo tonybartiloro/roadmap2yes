@@ -1,5 +1,17 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { tapOwned } from "./hydration";
+import { owned, tapOwned } from "./hydration";
+
+/**
+ * Opens one closed group. On a computer a group is drawn open and its button says so only a moment after React
+ * takes over: a click decided before that would close it, so the state is read again until it is open.
+ */
+async function openToggle(toggle: Locator): Promise<void> {
+  await owned(toggle);
+  await expect(async () => {
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 /**
  * Invitati in the new look (FEAT-2026-031), from the point of view of a test that wants the sheet of a
@@ -8,11 +20,12 @@ import { tapOwned } from "./hydration";
  */
 export async function openPerson(page: Page, name: string): Promise<Locator> {
   const rows = page.getByTestId("guest-row").filter({ hasText: name });
-  await expect(rows.first()).toBeAttached();
-  const row = rows.first().getByRole("button").first();
+  // not by role: the row of a closed group is in the document but hidden
+  const row = rows.first().locator("button").first();
+  await owned(row);
   if (!(await row.isVisible())) {
     const group = page.getByTestId("guest-group").filter({ has: rows });
-    await tapOwned(group.first().locator("h2 button"));
+    await openToggle(group.first().locator("h2 button"));
   }
   await tapOwned(row);
   if (await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches)) {
@@ -36,9 +49,7 @@ export async function openGroup(page: Page, name: string): Promise<void> {
   const toggle = page
     .getByRole("heading", { level: 2, name: new RegExp(`^${name}\\b`) })
     .getByRole("button");
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await tapOwned(toggle);
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await openToggle(toggle);
 }
 
 /** The search field; on a phone it is behind the "Cerca" lens. */
@@ -77,9 +88,9 @@ export async function personInvite(page: Page, name: string): Promise<Locator> {
 /** Opens every closed group of the list: on a phone they start closed, with their buttons and rows. */
 export async function openAllGroups(page: Page): Promise<void> {
   await expect(page.getByTestId("guest-group").first()).toBeVisible();
-  const closed = page.getByTestId("guest-group").locator('h2 button[aria-expanded="false"]').filter({ visible: true });
-  for (let left = await closed.count(); left > 0; left--) await tapOwned(closed.first());
-  await expect(closed).toHaveCount(0);
+  const toggles = page.getByTestId("guest-group").locator("h2 button").filter({ visible: true });
+  await expect(toggles.first()).toBeVisible();
+  for (let i = 0; i < (await toggles.count()); i++) await openToggle(toggles.nth(i));
 }
 
 /** One action of a group: its first button in the open header, otherwise inside its "Azioni". */

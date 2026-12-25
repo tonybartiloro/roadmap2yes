@@ -21,6 +21,7 @@ import {
   release,
 } from "./support/chat";
 import { expect, test, uniqueIp } from "./support/fixtures";
+import { openGroupChoice } from "./support/guests";
 import { queueTitle, seedInvited, watchProblems, type InvitedFamily } from "./support/inviti";
 import { addGuest, addRsvpLink } from "./support/seed";
 
@@ -86,7 +87,7 @@ test("the sheet of the link sends as in release 2: Copia link and Condividi open
   const f = await seedInvited({ names: ["Anna", "Luca"], sent: false });
   const problems = watchProblems(page);
   await enter(page, f);
-  await page.getByRole("button", { name: `Invia il link di ${GROUP}` }).click();
+  await openGroupChoice(page, GROUP, `Invia il link di ${GROUP}`);
   const sheet = page.getByRole("dialog", { name: `Link di ${GROUP}` });
   await expect(sheet.getByRole("region", { name: "Anteprima dell'invito" })).toContainText(
     "Anna e Luca",

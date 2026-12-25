@@ -152,6 +152,14 @@ async function divert(): Promise<Array<Record<string, unknown>>> {
   return (await (await fetch(divertUrl("/_requests"))).json()) as Array<Record<string, unknown>>;
 }
 
+/** How many times both partners have been told that somebody turned the emails on. */
+async function onNotices(): Promise<number> {
+  const boxes = [couple.wedding.founder.email, couple.partnerB!.user.email].map(async (email) =>
+    (await listMessagesTo(email)).filter((m) => m.Subject.includes("Hanno acceso le email")).length,
+  );
+  return Math.min(...(await Promise.all(boxes)));
+}
+
 /** Asks for the recovery link as a visitor and returns the NEW message to that address. */
 async function recoveryMail(browser: Browser, testInfo: TestInfo, email: string) {
   const known = new Set((await listMessagesTo(email)).map((m: MailSummary) => m.ID));
@@ -170,7 +178,10 @@ async function recoveryMail(browser: Browser, testInfo: TestInfo, email: string)
   }
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const fresh = (await listMessagesTo(email)).find((m) => !known.has(m.ID));
+    // the notices of a change of service leave after the answer and may come in the middle
+    const fresh = (await listMessagesTo(email)).find(
+      (m) => !known.has(m.ID) && !/^(Hanno|Sono cambiati)/.test(m.Subject),
+    );
     if (fresh) return getMessage(fresh.ID);
     if (Date.now() > deadline) throw new Error("no recovery e-mail arrived");
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -506,12 +517,17 @@ test("Resend: a wrong key and an unverified domain are refused in words; a good 
   );
   await dialog.getByRole("button", { name: "Non ora" }).click();
   expect(rows()).toBe("gmail:true:true\nresend:false:true"); // refused: nothing changed
+  const told = await onNotices();
   await page.getByRole("button", { name: "È arrivata, accendi Resend" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Passa a Resend" }).click();
   await expect(status(page)).toContainText(`Le email partono da Resend, da ${RESEND_ADDRESS}.`, {
     timeout: 30_000,
   });
   expect(rows()).toBe("gmail:false:true\nresend:true:true");
+
+  // both partners are told, on purpose through the service of before, a moment after the answer: only then
+  // "nothing through the old service" can be checked
+  await expect.poll(onNotices, { timeout: 20_000 }).toBeGreaterThan(told);
 
   // and the recovery e-mail leaves through Resend, with the reply-to
   await fetch(divertUrl("/_reset"), { method: "POST" });

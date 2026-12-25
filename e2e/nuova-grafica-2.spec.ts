@@ -812,7 +812,7 @@ test("Tavoli and Sala at nine widths, full and near-empty: nothing sideways, one
       const column = width >= 1024 ? 1 : 0;
 
       await page.goto(SALA);
-      await expect(page.getByTestId("room-view")).toBeVisible();
+      await expect(page.getByTestId("room-view").filter({ visible: true })).toBeVisible();
       faults.push(...(await generalFaults(page, `${label} Sala @${width}x${height}`)));
       const inSala = await tablePanel(page).count();
       if (inSala !== column) faults.push(`${label} Sala @${width}: ${inSala} table columns`);
@@ -1112,7 +1112,7 @@ test("axe on Elenco, Sala and a table, light and dark, phone and computer", asyn
       await page.keyboard.press("Escape");
     }
     await page.goto(SALA);
-    await expect(page.getByTestId("room-view")).toBeVisible();
+    await expect(page.getByTestId("room-view").filter({ visible: true })).toBeVisible();
     await check(`Sala @${width}`);
   }
 });
@@ -1549,7 +1549,9 @@ test("Persone on a phone, 390x844 without notices: the list begins within 436 px
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/invitati");
   await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
-  const first = await box(page.getByTestId("guest-group").first());
+  const list = page.getByTestId("guest-group").filter({ visible: true }).first();
+  await expect(list).toBeVisible();
+  const first = await box(list);
   // 422 of the drawing and the 14 px the real logo row takes more
   expect(first.y, "top of the list").toBeLessThanOrEqual(436);
 
