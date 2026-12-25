@@ -65,7 +65,11 @@ describe("PreferenceSwitches", () => {
     const user = userEvent.setup();
     render(<PreferenceSwitches initial={{ reminders: true, digest: true }} />);
     await user.click(screen.getByRole("switch", { name: "Riepilogo del lunedì" }));
-    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Non sono riuscito a salvare."));
+    await waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith("Non sono riuscito a salvare.", {
+        description: "Riepilogo del lunedì",
+      }),
+    );
     expect(
       screen.getByRole("switch", { name: "Riepilogo del lunedì" }).getAttribute("aria-checked"),
     ).toBe("true");

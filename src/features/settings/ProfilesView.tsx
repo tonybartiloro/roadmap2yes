@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useConflict } from "@/features/budget/use-conflict";
@@ -21,7 +22,7 @@ import { displayName } from "@/lib/display-name";
 import { savePersonAction } from "./actions";
 import type { ProfilePerson, ProfilesView as View } from "./data";
 import { PERSON_FIELD_LABELS } from "./field-labels";
-import { GENERIC_ERROR } from "./model";
+import { OPTION_CARD } from "./card";
 import { PartnerEmailForm } from "./PartnerEmailForm";
 
 /**
@@ -31,7 +32,7 @@ import { PartnerEmailForm } from "./PartnerEmailForm";
  */
 export function ProfilesView({ view, scope }: { view: View; scope: string }) {
   return (
-    <div className="flex max-w-xl flex-col gap-10">
+    <div className="flex flex-col gap-4">
       <PersonCard person={view.me} scope={scope} partnerName={nameOf(view.other)} />
       {view.other ? (
         <PersonCard person={view.other} scope={scope} partnerName={nameOf(view.me)} />
@@ -142,16 +143,17 @@ function CardForm({
     setMissingName(false);
     setBusy(true);
     setError(null);
-    try {
-      const result = await send(person.version);
-      if (handle(result, mine(), send)) return;
-      if (result.ok) done();
-      else setError(result.message);
-    } catch {
-      setError(GENERIC_ERROR);
-    } finally {
-      setBusy(false);
+    const what = person.isMe ? "la tua scheda" : `la scheda di ${title}`;
+    const result = await attempt(() => send(person.version));
+    setBusy(false);
+    if (result === "lost") {
+      setError(lostMessage(what));
+      readAgain(() => router.refresh());
+      return;
     }
+    if (handle(result, mine(), send)) return;
+    if (result.ok) done();
+    else setError(result.message);
   }
 
   const id = person.isMe ? "me" : "partner";
@@ -162,9 +164,9 @@ function CardForm({
       : undefined;
 
   return (
-    <section aria-labelledby={`profile-${id}-title`} className="flex flex-col gap-5">
+    <section aria-labelledby={`profile-${id}-title`} className={OPTION_CARD}>
       {dialog}
-      <h2 id={`profile-${id}-title`} className="text-xl font-semibold">
+      <h2 id={`profile-${id}-title`} className="text-section">
         {title}
       </h2>
       <form

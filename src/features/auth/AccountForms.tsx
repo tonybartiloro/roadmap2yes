@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { answered, lostForm } from "@/features/invitations/answered";
 import type { AccessCodeSubject } from "@/lib/access-code";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { changeCodeAction, changeEmailAction } from "./actions";
@@ -32,7 +33,10 @@ export function ChangeCodeForm({
   forced: boolean;
   subject: AccessCodeSubject;
 }) {
-  const [state, action] = useActionState(changeCodeAction, IDLE);
+  const [state, action] = useActionState(
+    answered(changeCodeAction, lostForm("la modifica del codice")),
+    IDLE,
+  );
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
 
@@ -74,13 +78,16 @@ export function ChangeCodeForm({
         error={fieldError(state, "newCode")}
       />
       <FormFeedback state={state} testId="change-code-feedback" />
-      <SubmitButton>Cambia il codice</SubmitButton>
+      <SubmitButton className="sm:self-start">Cambia il codice</SubmitButton>
     </form>
   );
 }
 
 export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
-  const [state, action] = useActionState(changeEmailAction, IDLE);
+  const [state, action] = useActionState(
+    answered(changeEmailAction, lostForm("la modifica dell'email")),
+    IDLE,
+  );
   const [email, setEmail] = useState("");
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
@@ -157,7 +164,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
         error={fieldError(state, "currentCode")}
       />
       <FormFeedback state={state} testId="change-email-feedback" />
-      <SubmitButton>Cambia l&apos;email</SubmitButton>
+      <SubmitButton className="sm:self-start">Cambia l&apos;email</SubmitButton>
     </form>
   );
 }

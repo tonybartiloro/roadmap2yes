@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/PageHeader";
 import { pageContext } from "@/features/onboarding/server";
 import { loadProfiles } from "@/features/settings/data";
 import { ProfilesView } from "@/features/settings/ProfilesView";
+import { OptionPage } from "../OptionPage";
 
 export const metadata: Metadata = { title: "Profili" };
 
@@ -15,13 +15,8 @@ export default async function ProfilesPage() {
   const { db, userId } = await pageContext();
   const view = await loadProfiles(db, userId);
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <PageHeader
-        title="Profili"
-        back={{ href: "/altro", label: "Opzioni" }}
-        className="mb-0 md:mb-0"
-      />
+    <OptionPage title="Profili">
       <ProfilesView view={view} scope={`${userId}:${view.me.id}`} />
-    </div>
+    </OptionPage>
   );
 }

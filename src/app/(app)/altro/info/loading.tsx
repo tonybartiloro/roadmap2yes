@@ -1,9 +1,10 @@
-/** Skeleton of Info. */
+import { Skeleton } from "@/components/Skeleton";
+import { OptionPage } from "../OptionPage";
+
 export default function InfoLoading() {
   return (
-    <div className="flex max-w-xl flex-col gap-6" role="status" aria-label="Sto caricando">
-      <div className="bg-muted h-8 w-24 animate-pulse rounded-md motion-reduce:animate-none" />
-      <div className="border-border bg-card h-36 animate-pulse rounded-lg border motion-reduce:animate-none" />
-    </div>
+    <OptionPage title="Info" loading="Sto caricando">
+      <Skeleton className="h-44 rounded-lg lg:rounded-xl" />
+    </OptionPage>
   );
 }

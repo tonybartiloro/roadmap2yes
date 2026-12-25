@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
+import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { useInView } from "@/lib/hooks/use-in-view";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,7 @@ function ThemeCard({
 }) {
   const { ref, inView } = useInView<HTMLDivElement>();
   return (
-    <div ref={ref}>
+    <div ref={ref} className="min-w-0">
       <button
         ref={buttonRef}
         type="button"
@@ -57,7 +58,7 @@ function ThemeCard({
         data-theme={theme.id}
         data-mode={mode}
         className={cn(
-          "bg-background text-foreground border-input focus-visible:ring-ring block w-full rounded-lg border-2 p-4 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+          "bg-background text-foreground border-input focus-visible:ring-ring flex h-full w-full flex-col justify-start rounded-lg border-2 p-3 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:p-4",
           checked && "border-primary",
         )}
         style={{ fontFamily: checked ? undefined : SYSTEM_BODY }}
@@ -170,7 +171,7 @@ export function ThemeGallery({ onSave, retiredName, className }: ThemeGalleryPro
       </p>
 
       {retiredName && !chosen && !isPreviewing ? (
-        <div className="bg-card border-border flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center">
+        <div className="bg-card shadow-card flex flex-col gap-3 rounded-lg p-4 sm:flex-row sm:items-center lg:rounded-xl lg:p-5">
           <p className="flex-1">
             {retiredName} non c&apos;è più. Ora vedete {savedName}, il più vicino: potete cambiarlo
             quando volete.
@@ -181,30 +182,18 @@ export function ThemeGallery({ onSave, retiredName, className }: ThemeGalleryPro
         </div>
       ) : null}
 
-      <div
-        role="group"
-        aria-label="Aspetto chiaro o scuro"
-        className="grid grid-cols-3 gap-2 sm:flex"
-      >
-        {MODES.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant={modePreference === option.value ? "default" : "outline"}
-            aria-pressed={modePreference === option.value}
-            // three equal columns on a phone: a long label wraps inside its button
-            className="h-auto min-h-[46px] px-1 py-2 text-sm leading-5 whitespace-normal sm:px-5 sm:text-base"
-            onClick={() => setModePreference(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label="Aspetto chiaro o scuro"
+        value={modePreference}
+        onChange={setModePreference}
+        options={MODES}
+        className="w-full sm:w-fit"
+      />
 
       <div
         role="radiogroup"
         aria-label="Tema"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4"
       >
         {THEMES.map((theme, index) => (
           <ThemeCard

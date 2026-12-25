@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { DateScenarioList, type DateScenarioItem } from "@/components/DateScenarioList";
 import { MoneyInput } from "@/components/MoneyInput";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,16 +32,14 @@ import {
 import { TextField } from "@/features/onboarding/PersonForm";
 import { formatCents, formatEuro, parseEuroToCents } from "@/lib/money";
 import { saveSettingsAction } from "./actions";
+import { OPTION_CARD } from "./card";
 import type { ScenarioView, SettingsView } from "./data";
 import { SETTINGS_FIELD_LABELS, formatSettingsValue } from "./field-labels";
-import {
-  GENERIC_ERROR,
-  GUESTS_HREF,
-  SUGGESTIONS_HREF,
-  guestBandText,
-  type SettingsValues,
-} from "./model";
+import { GUESTS_HREF, SUGGESTIONS_HREF, guestBandText, type SettingsValues } from "./model";
 import type { VersionedResult } from "@/features/decisions/types";
+
+/** On a white card an unchosen choice needs an edge of its own instead of the shadow. */
+const CHOICES_CARD = `${OPTION_CARD} [&_[data-slot=label]:has([data-state=unchecked])]:border-border [&_[data-slot=label]]:shadow-none`;
 
 /** Impostazioni nozze (AC16, AC46, AC48): the answers of the onboarding, editable by either partner. */
 
@@ -140,24 +139,27 @@ function Form({
   async function onSubmit() {
     setBusy(true);
     setError(null);
-    try {
-      const result: VersionedResult = await saveSettingsAction(body(view.version));
-      const mine = {
-        rite: value.rite,
-        guestBand,
-        styleLabel: value.styleLabel,
-        styleNote: value.styleNote,
-        region: value.region,
-        comune: value.comune,
-      };
-      if (handle(result, mine, (version) => saveSettingsAction(body(version)))) return;
-      if (result.ok) afterSaved();
-      else setError(result.message);
-    } catch {
-      setError(GENERIC_ERROR);
-    } finally {
-      setBusy(false);
+    const what = "la modifica alle impostazioni";
+    const result: VersionedResult | "lost" = await attempt(() =>
+      saveSettingsAction(body(view.version)),
+    );
+    setBusy(false);
+    if (result === "lost") {
+      setError(lostMessage(what));
+      readAgain(() => router.refresh());
+      return;
     }
+    const mine = {
+      rite: value.rite,
+      guestBand,
+      styleLabel: value.styleLabel,
+      styleNote: value.styleNote,
+      region: value.region,
+      comune: value.comune,
+    };
+    if (handle(result, mine, (version) => saveSettingsAction(body(version)))) return;
+    if (result.ok) afterSaved();
+    else setError(result.message);
   }
 
   async function saveBudget() {
@@ -172,40 +174,37 @@ function Form({
     }
     setBudgetError(undefined);
     setBudgetBusy(true);
-    try {
-      const result = await setTotalAction({
-        totalCents: parsed.cents,
-        reason: "Modificato da Impostazioni",
-      });
-      if (result.ok) {
-        toast.success("Budget salvato.");
-        // The saved total is now the stored one: the draft keeps no stale text of it.
-        change({ budgetText: formatCents(parsed.cents) });
-        router.refresh();
-      } else {
-        setBudgetError(result.message);
-      }
-    } catch {
-      setBudgetError(GENERIC_ERROR);
-    } finally {
-      setBudgetBusy(false);
+    const result = await attempt(() =>
+      setTotalAction({ totalCents: parsed.cents, reason: "Modificato da Impostazioni" }),
+    );
+    setBudgetBusy(false);
+    if (result === "lost") {
+      setBudgetError(lostMessage("la modifica al budget totale"));
+      readAgain(() => router.refresh());
+    } else if (result.ok) {
+      toast.success("Budget salvato.");
+      // The saved total is now the stored one: the draft keeps no stale text of it.
+      change({ budgetText: formatCents(parsed.cents) });
+      router.refresh();
+    } else {
+      setBudgetError(result.message);
     }
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-10">
+    <div className="flex flex-col gap-4">
       {dialog}
       <form
         noValidate
-        className="flex flex-col gap-8"
+        className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void onSubmit();
         }}
         data-testid="settings-form"
       >
-        <section aria-labelledby="set-rite" className="flex flex-col gap-3">
-          <h2 id="set-rite" className="text-xl font-semibold">
+        <section aria-labelledby="set-rite" className={CHOICES_CARD}>
+          <h2 id="set-rite" className="text-section">
             Rito
           </h2>
           <ChoiceCards
@@ -221,8 +220,8 @@ function Form({
           </p>
         </section>
 
-        <section aria-labelledby="set-guests" className="flex flex-col gap-3">
-          <h2 id="set-guests" className="text-xl font-semibold">
+        <section aria-labelledby="set-guests" className={CHOICES_CARD}>
+          <h2 id="set-guests" className="text-section">
             Invitati
           </h2>
           {view.guestCount > 0 ? (
@@ -246,8 +245,8 @@ function Form({
           )}
         </section>
 
-        <section aria-labelledby="set-style" className="flex flex-col gap-3">
-          <h2 id="set-style" className="text-xl font-semibold">
+        <section aria-labelledby="set-style" className={CHOICES_CARD}>
+          <h2 id="set-style" className="text-section">
             Stile e luogo
           </h2>
           <ChoiceCards
@@ -329,16 +328,13 @@ function Form({
         </div>
       </form>
 
-      <section
-        aria-labelledby="set-dates"
-        className="flex flex-col gap-3"
-        data-testid="settings-dates"
-      >
-        <h2 id="set-dates" className="text-xl font-semibold">
+      <section aria-labelledby="set-dates" className={OPTION_CARD} data-testid="settings-dates">
+        <h2 id="set-dates" className="text-section">
           Date
         </h2>
         <DateScenarioList
           items={scenarioItems(view.scenarios)}
+          className="[&>li]:border-border [&>li]:border [&>li]:shadow-none"
           emptyText="Ancora nessuna data: la scegli quando vuoi."
         />
         <p>
@@ -348,12 +344,8 @@ function Form({
         </p>
       </section>
 
-      <section
-        aria-labelledby="set-budget"
-        className="flex flex-col gap-3"
-        data-testid="settings-budget"
-      >
-        <h2 id="set-budget" className="text-xl font-semibold">
+      <section aria-labelledby="set-budget" className={OPTION_CARD} data-testid="settings-budget">
+        <h2 id="set-budget" className="text-section">
           Budget totale
         </h2>
         <p className="text-muted-foreground">

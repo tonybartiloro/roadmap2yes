@@ -1,16 +1,11 @@
-/** Skeleton of the form: back link, title, tabs and three fields. */
+import { Skeleton } from "@/components/Skeleton";
+import { OptionPage } from "../../OptionPage";
+
 export default function EmailTextLoading() {
   return (
-    <div className="flex max-w-xl flex-col gap-4" role="status" aria-label="Sto caricando">
-      <div className="bg-muted h-11 w-40 animate-pulse rounded-md motion-reduce:animate-none" />
-      <div className="bg-muted h-9 w-56 animate-pulse rounded-md motion-reduce:animate-none" />
-      <div className="bg-muted h-11 w-48 animate-pulse rounded-md motion-reduce:animate-none" />
-      {[0, 1, 2].map((index) => (
-        <div
-          key={index}
-          className="border-border bg-card h-24 animate-pulse rounded-lg border motion-reduce:animate-none"
-        />
-      ))}
-    </div>
+    <OptionPage title="Testi delle email" loading="Sto caricando">
+      <Skeleton className="h-12 rounded-lg lg:rounded-xl" />
+      <Skeleton className="h-96 rounded-lg lg:rounded-xl" />
+    </OptionPage>
   );
 }

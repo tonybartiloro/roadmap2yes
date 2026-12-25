@@ -1,16 +1,12 @@
-/** Skeleton of Altro > Impostazioni nozze. */
+import { Skeleton } from "@/components/Skeleton";
+import { OptionPage } from "../OptionPage";
+
 export default function SettingsLoading() {
   return (
-    <div
-      className="flex max-w-xl flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Sto caricando le impostazioni"
-    >
-      <div className="bg-muted h-8 w-64 animate-pulse rounded-md motion-reduce:animate-none" />
-      <div className="border-border bg-card h-40 animate-pulse rounded-lg border motion-reduce:animate-none" />
-      <div className="border-border bg-card h-40 animate-pulse rounded-lg border motion-reduce:animate-none" />
-      <div className="border-border bg-card h-56 animate-pulse rounded-lg border motion-reduce:animate-none" />
-    </div>
+    <OptionPage title="Impostazioni nozze" loading="Sto caricando le impostazioni">
+      <Skeleton className="h-64 rounded-lg lg:rounded-xl" />
+      <Skeleton className="h-64 rounded-lg lg:rounded-xl" />
+      <Skeleton className="h-48 rounded-lg lg:rounded-xl" />
+    </OptionPage>
   );
 }

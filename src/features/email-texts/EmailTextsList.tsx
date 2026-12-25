@@ -46,7 +46,7 @@ function Row({ entry, snapshot }: { entry: EmailEntry; snapshot: EmailTextsSnaps
     <li>
       <Link
         href={`/altro/testi-email/${entry.slug}`}
-        className="hover:bg-muted focus-visible:ring-ring flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+        className="hover:bg-muted/50 focus-visible:ring-ring flex min-h-14 items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       >
         <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
           <span className="font-semibold">{entry.name}</span>
@@ -74,10 +74,10 @@ function Group({
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-lg font-semibold">
+      <h2 id={id} className="text-section px-1">
         {title}
       </h2>
-      <ul className="border-border bg-card divide-border divide-y rounded-lg border">
+      <ul className="bg-card shadow-card divide-border divide-y overflow-hidden rounded-lg lg:rounded-xl">
         {entries.map((entry) => (
           <Row key={entry.slug} entry={entry} snapshot={snapshot} />
         ))}
@@ -95,7 +95,7 @@ export function EmailTextsList({
   emailEnabled: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <p className="text-muted-foreground text-lg">{LIST_COPY.intro}</p>
       {snapshot.ready ? null : (
         <Alert role="status" data-testid="email-texts-not-ready">
