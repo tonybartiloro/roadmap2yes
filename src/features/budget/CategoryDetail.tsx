@@ -627,6 +627,7 @@ export function CategoryDetail({
           partnerName={snapshot.partnerName}
           onStale={refresh}
           hint={sheetItem ? hintFor(sheetItem) : null}
+          {...(snapshot.supplierNames ? { supplierNames: snapshot.supplierNames } : {})}
         />
       ) : null}
       {sheet?.kind === "payment" ? (
