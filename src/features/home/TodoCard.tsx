@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronRight, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, ListChecks, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { NoticeRow } from "@/components/NoticeRow";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { setTaskStatusAction } from "@/features/timeline/actions";
+import { useAutoSeen } from "@/features/timeline/auto-seen";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { CARD } from "./card";
@@ -95,6 +97,8 @@ export function TodoCard({
         id: task.id,
         expectedVersion: task.version,
         done: false,
+        // taking back a slip, not a reopening: the app may still close it (FEAT-2026-036)
+        undo: true,
       });
       if (!result.ok) return fail(Boolean(result.conflict));
       written.current.set(task.id, result.data.version);
@@ -300,6 +304,26 @@ export function TodoCard({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * "2 compiti si sono chiusi da soli" (FEAT-2026-036), until the notice of the Percorso is read on
+ * this device. Here it only reads: the Percorso says which and why.
+ */
+export function AutoDoneRow({ userId, ids }: { userId: string; ids: readonly string[] }) {
+  const count = useAutoSeen(userId, ids).unseen.length;
+  if (count === 0) return null;
+  return (
+    <NoticeRow
+      className="col-span-full"
+      icon={<ListChecks />}
+      title={
+        count === 1 ? "1 compito si è chiuso da solo" : `${count} compiti si sono chiusi da soli`
+      }
+      detail={`Nel Percorso trovate ${count === 1 ? "quale" : "quali"} e perché`}
+      href="/percorso"
+    />
   );
 }
 
