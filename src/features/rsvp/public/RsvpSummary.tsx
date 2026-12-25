@@ -24,7 +24,10 @@ export function RsvpSummary({
   changed,
   panelRef,
   readOnly = false,
+  programme = false,
 }: {
+  /** The programme of the day is below (FEAT-2026-037): the confirmation says so. */
+  programme?: boolean;
   people: readonly Person[];
   thanks: boolean;
   title?: string | undefined;
@@ -63,6 +66,16 @@ export function RsvpSummary({
           );
         })}
       </ul>
+      {thanks && programme ? (
+        <p className="mt-3">
+          <a
+            href="#programma"
+            className="focus-visible:ring-ring inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          >
+            Qui sotto trovi il programma.
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }

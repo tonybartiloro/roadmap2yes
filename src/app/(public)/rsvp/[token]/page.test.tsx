@@ -10,7 +10,11 @@ vi.mock("@/features/invites/fonts", () => {
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
-vi.mock("@/features/rsvp/public-rpc", () => ({ rsvpLoadPage: (...args: unknown[]) => load(...args) }));
+const programme = vi.fn();
+vi.mock("@/features/rsvp/public-rpc", () => ({
+  rsvpLoadPage: (...args: unknown[]) => load(...args),
+  rsvpLoadProgramme: (...args: unknown[]) => programme(...args),
+}));
 vi.mock("@/features/rsvp/public-actions", () => ({ submitRsvp: async () => ({ status: "idle" }) }));
 vi.mock("@/features/rsvp/gift-actions", () => ({ chooseGift: async () => ({ status: "idle" }) }));
 vi.mock("@/lib/clock", () => ({
@@ -56,7 +60,63 @@ async function html(page: unknown, search: Record<string, string> = {}) {
   return renderToStaticMarkup(element);
 }
 
-beforeEach(() => load.mockReset());
+beforeEach(() => {
+  load.mockReset();
+  programme.mockReset();
+  programme.mockResolvedValue(null);
+});
+
+const PROGRAMME = {
+  moments: [{ starts: "16:30", title: "Cerimonia", place: null, note: null, for: null }],
+};
+const yes = [person("a", "Anna", { status: "yes" })];
+const GIFTS = {
+  limit_reached: false,
+  items: [{ id: "g", kind: "item", name: "Tostapane", price_cents: null, state: "available", url: null }],
+};
+const CLOSED = { on: "2027-04-30", closed: true };
+
+describe("guest page with the programme (FEAT-2026-037)", () => {
+  it.each([
+    ["open", {}],
+    ["closed", { deadline: CLOSED }],
+  ])("%s answers: after the answers, before the gift list, with the day", async (_, over) => {
+    programme.mockResolvedValue(PROGRAMME);
+    const out = await html(pageData({ people: yes, gifts: GIFTS, ...over }));
+    const at = out.indexOf('id="programma"');
+    expect(at).toBeGreaterThan(out.indexOf("rsvp-summary"));
+    expect(at).toBeLessThan(out.indexOf('id="lista-nozze"'));
+    expect(out).toContain("Il programma");
+    expect(out.match(/sabato 4 settembre 2027/g)).toHaveLength(2);
+    expect(programme).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, people: yes }));
+  });
+
+  it.each([
+    ["open", {}],
+    ["closed", { deadline: CLOSED }],
+  ])("%s answers: none, or not readable, is the same HTML as without it (AC8)", async (_, over) => {
+    const data = pageData({ people: yes, gifts: GIFTS, ...over });
+    const none = await html(data);
+    expect(none).not.toContain("programma");
+    programme.mockResolvedValue(undefined);
+    expect(await html(data)).toBe(none);
+  });
+
+  it("without a date there is no day line", async () => {
+    programme.mockResolvedValue(PROGRAMME);
+    const out = await html(pageData({ people: yes, date: null }));
+    expect(out.match(/Data da confermare/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ["open", {}],
+    ["closed", { deadline: CLOSED }],
+  ])("%s answers: nothing is drawn for a link with no yes", async (_, over) => {
+    programme.mockResolvedValue(PROGRAMME);
+    const out = await html(pageData({ people: [person("a", "Anna", { status: "no" })], ...over }));
+    expect(out).not.toContain('id="programma"');
+  });
+});
 
 describe("guest page with an invitation (FEAT-2026-026)", () => {
   it("without an invitation the page has no layer, no review button and no early script", async () => {
