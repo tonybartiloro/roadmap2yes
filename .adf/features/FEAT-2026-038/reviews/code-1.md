@@ -1,0 +1,37 @@
+# FEAT-2026-038 — code review (code and security), rounds 1 and 2
+
+Verdict: approved (round 2)
+Scope reviewed: round 1 `c921756c..36e3c03d`; round 2 `36e3c03d..edda5181`. By reading; no suite, server or database run.
+
+| ID | Severity | Evidence | Finding | Why it matters | Proposal | Response (author) | Closed |
+|---|---|---|---|---|---|---|---|
+| REV-1 | should | `src/domain/guests/proposal.ts:243-248` (slots from `:288-305`) | A child whose parents sit at a **full** table (or at the Tavolo degli sposi, e.g. parents who are witnesses) gets `no_adult`: full and spouses' tables never become slots. The preview then says "a tavola non c'è un adulto del suo gruppo" while the parents are seated. | AC5: the reason shown must be true. Parents seated by hand and the table filled is an ordinary case. | Collect the groups with a seated, coming adult over **all** live tables; for those use `no_room` (its text "al tavolo degli adulti … non c'è posto" already exists). Add the two tests. | Fixed: groups with a coming adult at any live table get `no_room`. Test. | ✅ |
+| REV-2 | should | `proposal.ts:301` | `adultsOf` counts adults who answered **no** and still hold a seat: a child of the group can be proposed at that table, with no parent who will come. The tests cover only the unseated parent. | AC4: the child is meant to have an adult of the group at the table. BR2 keeps the seat taken, it does not make the person present. | Add `presenceOf(g.id) !== "no"` to the `adultsOf` filter (seats and capacity stay as they are). One test. | Fixed: who said no does not count as the adult there. Test. | ✅ |
+| REV-3 | should | `use-seat-proposal.ts:100-108`, `:111` | Untick the only adult(s) and leave the child ticked: "Fai sedere 1 persona" writes the child alone, with no word about it. Ticks are never re-checked against the children's rule. | AC4/BR6 hold for the proposal but not for what is written after AC6's partial acceptance. | Either unticking the last adult of a group at a table also unticks its children (ticking a child back ticks an adult), or show a note on the card ("Luca resta senza un adulto del suo gruppo"). Component test. | Fixed: children left without an adult are unticked and disabled, note on the card; they come back with the adult. Tests. | ✅ |
+| REV-4 | should | `20261230100000_seat_proposal.sql:55-78` | The conditions do not include BR6 or BR7. While the preview is open the partner removes the parent from the table (or the parent answers no), or turns "Fai sedere i testimoni qui" on: the acceptance still seats the child alone, or the witness at another table. | AC7: nothing is written when the proposal no longer holds. Migrations are forward-only: cheap now, a second migration later. | Under the same locks refuse with `seats_changed`: a witness when a live spouses' table has `seat_witnesses`; a child/infant without a group adult (not "no") at the target, among those already there or in `p_items`. The second needs REV-3 solved by unticking together, otherwise a deliberate partial acceptance loops on "qualcosa è cambiato". If not wanted, record it as deferred in the plan. | Fixed in the migration: witness switch and children rule give `seats_changed`; the adults relied on and the spouses' table are locked too. pgTAP +6. | ✅ |
+| REV-5 | should | `use-seat-proposal.ts:119-123`, `:133-135`; `ProposalSheet.tsx` notice | Network drops after the save arrived; "Fai sedere" again gives `seats_changed` and the notice says "non ho salvato niente", which is false. No "Annulla" is offered either. | A real couple on a phone would believe nothing was saved. | When `unsure` is set, use a different sentence ("Il salvataggio di prima potrebbe essere arrivato: controllate i tavoli."), or treat fresh data that already match `items` as success with the toast and "Annulla". | Fixed: "Forse erano già salvati: ricarico i tavoli." and refresh. Test. | ✅ |
+| REV-6 | should | `tests/acceptance/seats.concurrency.test.ts:255-289` | No parallel case of two **different** acceptances competing for the same free seats. Rival 0 sends the same ids, so it is refused by "already seated", never by capacity. The SQL reads as correct (table lock, then a fresh count). | "Capacity never exceeded with parallel calls" is the main promise of the RPC and is not tested. | Add a rival with other ids on the same table, sizes that fit alone but not together; expect exactly one success and headcount ≤ capacity. | Fixed: 50 rounds of two different acceptances, one wins. | ✅ |
+| REV-7 | note | `proposal.ts:122` vs `:138` | Comment says children "join the largest one"; the code picks the smallest. | A wrong comment misleads the next change. | Fix the comment. | Fixed. | ✅ |
+| REV-8 | note | `proposal.ts:261` | A large group that cannot be divided for lack of **adults** (1 adult, 9 children, tables of 8) reads "i posti non bastano" and adds to "Servono altri N posti", though a new table would not help. | Clear reasons. | Own sentence, or leave as is (rare). | Fixed: reason `few_adults` with its own sentence, not counted in the missing seats. Test. | ✅ |
+| REV-9 | note | `ProposalTable.tsx:106`, `:111` | The checkbox `aria-label` hides "bambino · in attesa" from who tabs through the boxes. | Screen reader parity. | `aria-describedby` on the tags. | Fixed: `aria-describedby`. | ✅ |
+
+## Round 2
+- All nine closed.
+- New SQL checks against the app: the witness and children rules use the same conditions as `proposeSeats` and `heldBack` (adult, live, not "no", same table, there or arriving; no group = never proposed), so a proposal made again on fresh data is accepted. Locks stay people in id order, then tables in id order (spouses' table included), as `set_seat_witnesses`.
+- 6 s cap: closes when the fresh guests show the seats, else after 6 s, with the toast and "Annulla" either way; no second write possible meanwhile.
+- Left to do with T5, not holding the review: `docs/technical/modello-dati.md` (`guests_accept_seats`) does not list the two new conditions (witness with the switch on, child without a coming adult).
+
+## Coordinator's deviation: "largest table" includes full ones
+Accepted (AC4, D3, same number in the note, tested). Now recorded in the plan's change log.
+
+## Checked, no finding (round 1)
+- SQL: both `security invoker` (no new DEFINER), fixed `search_path`, names qualified, revoke then grant to `authenticated` only, oracles updated. RLS scopes other weddings; read-only member gets `42501`.
+- Locks: the only opposite order is the capacity trim, covered by `retryDeadlock`. Count taken after the table lock; all or nothing; undo only nulls who is still at that table; a retry cannot double write.
+- Algorithm: deterministic (total order, ids as last tie); speed is not a concern at 300 / 40.
+- Preview: copy of data, retake after `seats_changed`, buttons disabled while saving, focus on title, notice and opener. Old schema: only the new button appears, the refusal writes nothing.
+
+## AC coverage
+AC1 ✅ (component, Elenco; Sala waits for e2e) · AC2 ✅ (domain, pgTAP) · AC3 ✅ (domain, pgTAP, concurrency) · AC4 ✅ (domain, pgTAP, component) · AC5 ✅ (component) · AC6 ✅ (component) · AC7 ✅ (pgTAP, integration, component) · AC8 ✅ (pgTAP, integration, component) · AC9 ✅ (500 shuffled weddings)
+
+## Questions for the developer
+1. The 2-3 s before the cards change after the acceptance: answered in code, the preview now waits for the fresh guests (6 s at most). Closed.

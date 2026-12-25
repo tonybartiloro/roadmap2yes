@@ -21,6 +21,7 @@ import {
 } from "@/domain/guests";
 import { coupleNames } from "@/domain/invites";
 import type { SaveTheDateState } from "@/features/invites/save-the-date/use-save-the-date";
+import type { ProgrammeSummary } from "@/features/programme/types";
 import type { InvitesData } from "@/features/invites/data";
 import dynamic from "next/dynamic";
 import { markText, recipientKey, type SentBook } from "@/features/invites/couple/marks";
@@ -102,6 +103,8 @@ export interface InvitesProps {
   email?: EmailService;
   /** The save the date; absent on a database without its archive: no entry point. */
   saveTheDate?: SaveTheDateState;
+  /** The box of the programme of the day; absent on a database without its tables: no box. */
+  programme?: NonNullable<ProgrammeSummary>;
 }
 
 /**
@@ -770,6 +773,7 @@ export function GuestsScreen({
               guests={live}
               groups={groups}
               occupancies={occupancies}
+              presence={rsvpModel?.guests ?? null}
               canWrite={canWriteTables}
               roomReady={roomReady}
               actions={actions}
@@ -827,6 +831,7 @@ export function GuestsScreen({
                           }
                         : undefined
                     }
+                    programme={invites.programme}
                   />
                 </VideoBusy>
               )}

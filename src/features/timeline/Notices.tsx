@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Milestone } from "@/content/milestones/types";
 import { formatShortDate } from "@/components/format";
-import { COPY } from "./copy";
+import { autoDoneNotice, COPY } from "./copy";
 import { DATE_DECISION_HREF } from "./links";
 import type { TaskView } from "./model";
 import type { PreviewClosedReason, ReferenceView } from "./view";
@@ -43,6 +43,38 @@ export function ReopenedBanner({
               {COPY.reviewOk} per tutti ({reviewCount})
             </Button>
           ) : null}
+        </div>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Tasks the app has closed and this device has not read about yet (FEAT-2026-036). */
+export function AutoDoneNotice({
+  count,
+  onShow,
+  onRead,
+}: {
+  count: number;
+  onShow: () => void;
+  onRead: () => void;
+}) {
+  if (count === 0) return null;
+  const { title, text } = autoDoneNotice(count);
+  return (
+    <Alert role="status" data-testid="auto-done-notice">
+      <Info aria-hidden className="size-5" />
+      <AlertDescription className="flex flex-col gap-2">
+        <p className="text-base">
+          <span className="font-semibold">{title}</span> {text}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="button" variant="outline" size="sm" onClick={onShow}>
+            {COPY.autoNoticeShow}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onRead}>
+            {COPY.autoNoticeRead}
+          </Button>
         </div>
       </AlertDescription>
     </Alert>
@@ -211,7 +243,11 @@ export function SuggestionsCard({
           aria-controls={listId}
           onClick={() => setAll((open) => !open)}
         >
-          {all ? "Mostra meno" : hidden === 1 ? "Mostra l'altro suggerimento" : `Mostra gli altri ${hidden}`}
+          {all
+            ? "Mostra meno"
+            : hidden === 1
+              ? "Mostra l'altro suggerimento"
+              : `Mostra gli altri ${hidden}`}
         </Button>
       ) : null}
     </section>

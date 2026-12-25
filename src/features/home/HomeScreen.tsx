@@ -10,7 +10,7 @@ import { NewsRow } from "./NewsRow";
 import { Rise } from "./Rise";
 import { SectionError } from "./SectionError";
 import { PaymentsCard } from "./Tiles";
-import { TodoCard } from "./TodoCard";
+import { AutoDoneRow, TodoCard } from "./TodoCard";
 import type { HomeData } from "./types";
 import { WelcomeCard } from "./WelcomeCard";
 
@@ -138,6 +138,9 @@ export function HomeScreen({
               detail="Così vedete insieme date, invitati e spese"
               href="/altro/invito"
             />
+          ) : null}
+          {data.access.readTasks && data.steps.ok ? (
+            <AutoDoneRow userId={data.userId} ids={data.steps.data.closedByApp} />
           ) : null}
           {welcome ? null : data.news.ok ? (
             data.news.data === null || (invite && data.news.data.length === 0) ? null : (

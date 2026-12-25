@@ -10,3 +10,4 @@ export * from "./room";
 export * from "./seats";
 export * from "./spouses";
 export * from "./party";
+export * from "./proposal";

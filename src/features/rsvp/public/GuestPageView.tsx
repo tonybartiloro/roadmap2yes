@@ -1,10 +1,12 @@
 import type { ComponentProps, ReactNode } from "react";
 import { isTestClockAllowed } from "@/lib/clock";
 import type { RsvpPageData } from "../public-rpc";
-import { dateText, locationText } from "./format";
+import { DATE_TBC, dateText, locationText } from "./format";
 import { GiftSection, GiftTopLink } from "./GiftSection";
 import type { Esito } from "./gifts";
 import { buildPageInvitation } from "./invitation";
+import { ProgrammeSection } from "./ProgrammeSection";
+import { someoneComes, type PublicProgramme } from "./programme";
 import { RsvpClosedGate } from "./RsvpClosedGate";
 import { RsvpForm, type RsvpAction } from "./RsvpForm";
 import { RsvpShell } from "./RsvpShell";
@@ -25,7 +27,10 @@ export async function GuestPageView({
   answer,
   gift,
   savedTitle,
+  programme = null,
 }: {
+  /** The programme of the day for this link (FEAT-2026-037); null = none (the test page). */
+  programme?: PublicProgramme | null;
   page: RsvpPageData;
   /** `?invito=` as it came. */
   invito: unknown;
@@ -83,6 +88,16 @@ export async function GuestPageView({
 
   // Closed responses (AC10): the read-only view, server-rendered, no form at all.
   if (page.deadline?.closed) {
+    // The programme comes before the gift list; the open form draws its own, from the last answer.
+    const day = dateText(page.date);
+    const timeline =
+      programme && someoneComes(page.people) ? (
+        <ProgrammeSection
+          programme={programme}
+          dayLabel={day === DATE_TBC ? null : day}
+          people={page.people}
+        />
+      ) : null;
     return frame(
       <UnavailableBoundary>
         <RsvpClosedGate
@@ -93,7 +108,16 @@ export async function GuestPageView({
           people={minimalPeople(page.people)}
           deadlineOn={page.deadline.on}
           topLink={topLink}
-          after={section}
+          after={
+            timeline ? (
+              <>
+                {timeline}
+                {section}
+              </>
+            ) : (
+              section
+            )
+          }
           lead={invitation && stage ? <stage.ReviewInviteButton /> : null}
         />
       </UnavailableBoundary>,
@@ -113,6 +137,8 @@ export async function GuestPageView({
         after={section}
         partyLine={invitation?.partyLine ?? null}
         savedTitle={savedTitle}
+        // Passed only when there is one: without, the data sent to the browser is the same as before.
+        {...(programme ? { programme } : {})}
       />
     </UnavailableBoundary>,
   );

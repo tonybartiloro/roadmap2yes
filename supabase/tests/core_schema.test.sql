@@ -14,14 +14,17 @@ select is(
      and has_function_privilege('authenticated', p.oid, 'execute')),
   array[
     'accept_pending_invitation()', 'acknowledge_task_review(uuid)', 'add_decision_note(uuid,text,uuid)',
-    'authorize_account_op(text,text,text)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
+    'authorize_account_op(text,text,text)', 'auto_done_tasks(uuid)', 'choose_option(uuid,uuid,integer,date)', 'complete_onboarding(jsonb,jsonb)',
     'create_guest_family(text,text,jsonb)', 'create_invitation(text,text,uuid,bytea)',
     'create_other_cost_with_operators(jsonb,text[])',
     'create_wedding()', 'delete_supplier(uuid,integer)', 'dismiss_welcome()',
     'email_service_activate(text,text)', 'email_service_clear(text,integer)',
     'gift_reservation_remove(uuid)', 'gift_reservation_restore(uuid,uuid,uuid,uuid)','gift_reservations_list()',
-    'gifts_set_visible(boolean)', 'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
+    'gifts_set_visible(boolean)',
+    'guests_accept_seats(jsonb)',  -- FEAT-2026-038
+    'guests_bulk(uuid[],text,uuid)', 'guests_bulk_undo(jsonb)',
     'guests_restore_seats(jsonb)', 'guests_set_seat(uuid,uuid,integer,uuid)',
+    'guests_undo_accept_seats(jsonb)',  -- FEAT-2026-038
     'has_permission(uuid,text,text)', 'insert_template_tasks(jsonb)',
     'invite_email_claim(uuid,text,uuid,text,jsonb,text,uuid,boolean,integer,timestamp with time zone)', 'invite_email_settle(uuid,text,text,text)', 'invite_email_usage(text,integer)',  -- FEAT-2026-026 (T25)
     'invite_mark_sent(uuid,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)',  -- FEAT-2026-026 (T16)
@@ -33,7 +36,9 @@ select is(
     'photo_overview()', 'photo_qr_set(uuid,uuid,bytea)', 'photo_service_disconnect(text,integer)',  -- FEAT-2026-035 (T1)
     'photo_service_pause(text,integer)', 'photo_settings_save(integer,jsonb)', 'photo_trial_set(uuid,bytea)',
     'photo_uploader_block(uuid,boolean)', 'photo_uploader_rename(uuid,text)', 'photos_delete(uuid[])',
-    'photos_delete_all(boolean)', 'record_seen()',
+    'photos_delete_all(boolean)',
+    'programme_set_visible(boolean)',  -- FEAT-2026-037 (T1)
+    'record_seen()',
     'reopen_decision(uuid,text,integer)',
     'restore_supplier(jsonb,uuid[])', 'revoke_invitation(uuid)',  -- FEAT-2026-034 (T1): restore_, delete_, save_supplier
     'rotate_invitation(uuid,bytea)',
@@ -74,7 +79,7 @@ select is(
     'photo_delete_own', 'photo_deleted', 'photo_file_read', 'photo_gate', 'photo_guest_take', 'photo_hit', 'photo_identify', 'photo_page',  -- FEAT-2026-035 (T1)
     'photo_service_read', 'photo_service_report', 'photo_service_save', 'photo_service_space', 'photo_service_trouble', 'photo_sweep',
     'photo_traffic_take', 'photo_upload_finished', 'photo_upload_moved', 'photo_upload_opened', 'photo_upload_previews',
-    'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_submit',
+    'photo_upload_read', 'photo_upload_seen', 'photo_upload_start', 'record_heartbeat', 'recovery_take', 'rsvp_gate', 'rsvp_gift_choose', 'rsvp_page', 'rsvp_programme', 'rsvp_submit',
     'sync_timeline']::text[],
   'secret-key-only functions are not executable by authenticated');
 
@@ -156,8 +161,10 @@ select is(
     'other_costs.deleted_at', 'other_costs.included', 'other_costs.kind', 'other_costs.name', 'other_costs.quantity',
     'payments.amount_cents', 'payments.deleted_at', 'payments.due_date', 'payments.kind',
     'payments.paid', 'payments.paid_on',
+    'programme_moments.audience', 'programme_moments.deleted_at', 'programme_moments.note', 'programme_moments.place',
+    'programme_moments.starts_at', 'programme_moments.title',  -- FEAT-2026-037
     'suppliers.contact_name', 'suppliers.email', 'suppliers.name', 'suppliers.notes', 'suppliers.phone', 'suppliers.site',
-    'tasks.assignee', 'tasks.category', 'tasks.deleted_at', 'tasks.due_date', 'tasks.notes',
+    'tasks.assignee', 'tasks.category', 'tasks.deleted_at', 'tasks.due_date', 'tasks.keep_open', 'tasks.notes',
     'tasks.reminders_enabled', 'tasks.status', 'tasks.title',
     'wedding_partners.first_name', 'wedding_partners.label', 'wedding_partners.last_name',
     'weddings.comune', 'weddings.guest_band', 'weddings.onboarding_answers', 'weddings.onboarding_unknown',
@@ -209,6 +216,8 @@ select is(
     'other_costs.wedding_id',
     'payments.amount_cents', 'payments.due_date', 'payments.item_id', 'payments.kind',
     'payments.paid', 'payments.paid_on', 'payments.wedding_id',
+    'programme_moments.audience', 'programme_moments.note', 'programme_moments.place', 'programme_moments.starts_at',
+    'programme_moments.title', 'programme_moments.wedding_id',  -- FEAT-2026-037
     'suppliers.contact_name', 'suppliers.email', 'suppliers.name', 'suppliers.notes', 'suppliers.phone',
     'suppliers.request_key', 'suppliers.site', 'suppliers.wedding_id',
     'task_suggestion_dismissals.kind', 'task_suggestion_dismissals.template_key',

@@ -9,12 +9,13 @@ const alive = (page: Page) => owned(page.getByTestId("filters-button").filter({ 
 
 export async function openAllGroups(page: Page): Promise<void> {
   await alive(page);
-  const toggles = page.locator("[data-testid^='group-toggle-']").filter({ visible: true });
-  const count = await toggles.count();
-  for (let i = 0; i < count; i += 1) {
-    const toggle = toggles.nth(i);
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-  }
+  // one at a time, asked again after each: a group can come or go while the page is being drawn
+  const closed = page
+    .locator("[data-testid^='group-toggle-'][aria-expanded='false']")
+    .filter({ visible: true });
+  await expect(async () => {
+    while ((await closed.count()) > 0) await closed.first().click({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Opens a task by its title (or a part of it) and returns where its detail is shown. */

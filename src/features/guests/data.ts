@@ -158,6 +158,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   spot_taken: "Qui c'è già un altro tavolo.",
   table_gone: "Questo tavolo non c'è più.",
   not_ready: "Questa funzione non è ancora pronta. Riprova tra qualche minuto.",
+  // "Proponi i posti" (FEAT-2026-038): the sheet makes a new proposal and shows its own notice
+  seats_changed: "Nel frattempo qualcosa è cambiato: non ho salvato niente.",
   busy: "Il servizio è occupato: riprova tra un attimo.",
   // Solo al party (FEAT-2026-012); the texts come from design.md
   party_only_table: "Chi viene solo al party non ha posto a tavola.",

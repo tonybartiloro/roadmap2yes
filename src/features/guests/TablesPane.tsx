@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Sparkles } from "lucide-react";
 import { useWide } from "@/components/SideColumn";
+import { Button } from "@/components/ui/button";
+import { ProposalSheet } from "./ProposalSheet";
 import { RoomView } from "./RoomView";
 import type { TablesPaneProps } from "./screen-types";
 import { TableList } from "./TableList";
@@ -10,6 +13,7 @@ import { orderTables, useChosenTable } from "./TableOrder";
 import { TableOverStrip } from "./TableOverStrip";
 import { TablePanel } from "./TablePanel";
 import { TablesTab } from "./TablesTab";
+import { useSeatProposal } from "./use-seat-proposal";
 
 /**
  * After a delete the focus would be lost: it goes to the table now chosen (its card, on the map or
@@ -33,6 +37,7 @@ export function TablesPane({
   guests,
   groups,
   occupancies,
+  presence = null,
   canWrite,
   roomReady,
   actions,
@@ -88,6 +93,15 @@ export function TablesPane({
     />
   ) : null;
   const strip = <TableOverStrip tables={ordered} occupancies={occupancies} onOpen={onOpen} />;
+  const seats = useSeatProposal({ guests, groups, tables, presence });
+  const proposeRef = useRef<HTMLButtonElement>(null);
+  const propose =
+    canWrite && roomReady ? (
+      <Button ref={proposeRef} type="button" variant="outline" onClick={seats.open}>
+        <Sparkles aria-hidden />
+        Proponi i posti
+      </Button>
+    ) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -99,6 +113,7 @@ export function TablesPane({
           ready={roomReady}
           onOpen={onOpen}
           onCreate={() => onForm(null)}
+          proposeButton={propose}
           focusRequest={focusRequest}
           onFocusHandled={onFocusHandled}
           moveRequest={moveRequest}
@@ -123,6 +138,7 @@ export function TablesPane({
           occupancies={occupancies}
           readOnly={!canWrite}
           onCreate={() => onForm(null)}
+          proposeButton={propose}
           onOpen={onOpen}
           chosenId={chosenId}
           strip={strip}
@@ -130,6 +146,7 @@ export function TablesPane({
           panelTitleId={titleId}
         />
       )}
+      <ProposalSheet seats={seats} openerRef={proposeRef} onCreate={() => onForm(null)} />
     </div>
   );
 }
