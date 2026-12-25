@@ -273,7 +273,10 @@ export function buildPercorsoView(input: {
   const isLate = (t: { dueDate: PlainDate | null }) =>
     t.dueDate !== null && diffDays(today, t.dueDate) < 0;
   const groups = {
-    inRitardo: rows([...grouped.adesso.filter(isLate), ...grouped.daRecuperare]),
+    // Oldest first; the sort is stable, so ties keep the domain order.
+    inRitardo: rows([...grouped.adesso.filter(isLate), ...grouped.daRecuperare]).sort((a, b) =>
+      (a.task.dueDate as PlainDate).localeCompare(b.task.dueDate as PlainDate),
+    ),
     adesso: rows(grouped.adesso.filter((t) => !isLate(t))),
     mesi: byMonth(rows(grouped.prossimi3Mesi), today),
     piuAvanti: rows(grouped.piuAvanti),

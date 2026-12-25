@@ -109,7 +109,7 @@ export function TaskGroup({
         id={`${bodyId}-title`}
         data-group-title={id}
         tabIndex={-1}
-        className="h-6 font-sans text-lg leading-6 font-semibold"
+        className="flex h-6 items-center font-sans text-lg leading-6 font-semibold"
       >
         {collapsible ? (
           <button
@@ -122,7 +122,7 @@ export function TaskGroup({
               const now = state?.open ?? (defaultOpen === "wide" ? isWideNow() : defaultOpen);
               onState({ ...state, open: !now });
             }}
-            className="group focus-visible:ring-ring relative -my-2.5 flex min-h-11 w-full items-center gap-2 rounded-md pl-8 text-left focus-visible:ring-2 focus-visible:outline-none"
+            className="group focus-visible:ring-ring relative flex min-h-11 w-full shrink-0 items-center gap-2 rounded-md pl-8 text-left focus-visible:ring-2 focus-visible:outline-none"
           >
             {marker}
             {heading}
@@ -154,7 +154,7 @@ export function TaskGroup({
             </span>
           </button>
         ) : (
-          <span className="relative flex h-6 items-center pl-8">
+          <span className="relative flex h-6 w-full items-center pl-8">
             {marker}
             {heading}
           </span>
@@ -163,7 +163,7 @@ export function TaskGroup({
       <div
         id={bodyId}
         hidden={!byWidth && !open}
-        className={cn("flex flex-col gap-3 pt-4 pl-8", byWidth && "hidden lg:flex")}
+        className={cn("flex flex-col gap-3 pt-1.5 pl-8", byWidth && "hidden lg:flex")}
       >
         {rows.length === 0 ? (
           (empty ?? null)

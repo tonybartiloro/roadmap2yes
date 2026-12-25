@@ -435,3 +435,18 @@ describe("filters and 'Scadenze ricalcolate' (DES-19)", () => {
     expect(firstVisit.recalculated).toBeNull();
   });
 });
+
+describe("In ritardo order", () => {
+  it("lists the late tasks oldest first, ties in the domain order", () => {
+    const view = build(
+      makeData({
+        tasks: [
+          task("recent", { dueDate: addDays(TODAY, -2) }),
+          task("oldest", { dueDate: addDays(TODAY, -90) }),
+          task("middle", { dueDate: addDays(TODAY, -30) }),
+        ],
+      }),
+    );
+    expect(ids(view.groups.inRitardo)).toEqual(["oldest", "middle", "recent"]);
+  });
+});

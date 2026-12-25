@@ -135,6 +135,7 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
                 disabled={busy.has(m.key)}
                 onClick={() => onAcceptAdd(m)}
                 data-testid={`suggestion-accept-${m.key}`}
@@ -171,6 +172,7 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
                 disabled={busy.has(task.templateKey as string)}
                 onClick={() => onAcceptRemove(task)}
                 data-testid={`suggestion-accept-${task.templateKey}`}

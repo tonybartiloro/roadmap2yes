@@ -125,7 +125,9 @@ export function TaskRow({
       data-status={task.status}
       className={cn(
         "relative flex items-center gap-1 py-2.5 pr-4 pl-1.5",
-        changed && "border-l-primary border-l-4 border-dashed",
+        // drawn over the edge, so the checkbox stays on the same x as in unchanged rows
+        changed &&
+          "before:border-primary before:absolute before:inset-y-0 before:left-0 before:border-l-4 before:border-dashed",
         current && "bg-muted shadow-[inset_3px_0_0_var(--primary)]",
       )}
     >
