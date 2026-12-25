@@ -1,8 +1,11 @@
 "use server";
 
+import { photoFileRead } from "@/features/photos/public-rpc";
 import { removeBatch } from "@/features/photos/removal";
+import { openPhotoStorage } from "@/features/photos/service-store";
 import { cleanName } from "@/domain/photos";
 import { getNow } from "@/lib/clock";
+import { StorageError } from "@/lib/storage/errors";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "./model";
 
@@ -32,20 +35,26 @@ export async function deletePhotos(
   return { ok: true, count: (data as { count: number }).count };
 }
 
-/** "Elimina le prove" (AC8). */
+/** "Elimina le prove" (AC8). `ids` = the ones going, so that the progress counts only them. */
 export async function deleteTrialPhotos(): Promise<
-  { ok: true; count: number } | { ok: false; message: string }
+  { ok: true; count: number; ids: string[] } | { ok: false; message: string }
 > {
   const db = await createClient();
+  const trials = await db.from("photos").select("id").eq("trial", true).neq("state", "deleting");
   const { data, error } = await db.rpc("photos_delete_all", { p_trial_only: true });
   if (error) return refused(error.code);
-  return { ok: true, count: (data as { count: number }).count };
+  const ids = (trials.data ?? []).map((row) => row.id);
+  return { ok: true, count: (data as { count: number }).count, ids };
 }
 
-/** One batch off the services; the page repeats it while something goes and something is left. */
-export async function removeStep(): Promise<
-  { ok: true; removed: number; left: number } | { ok: false }
-> {
+/**
+ * One batch off the services; the page repeats it while something goes and something is left. `left` counts
+ * only `ids`, the files of this action: older stuck ones are not its progress (REV-11).
+ */
+export async function removeStep(
+  ids: string[],
+): Promise<{ ok: true; removed: number; left: number } | { ok: false }> {
+  if (!Array.isArray(ids) || ids.length > 5000 || !ids.every(isUuid)) return { ok: false };
   const db = await createClient();
   const wedding = await db.from("weddings").select("id").limit(1).maybeSingle();
   if (wedding.error || !wedding.data) return { ok: false };
@@ -56,7 +65,19 @@ export async function removeStep(): Promise<
   });
   if (allowed.data !== true) return { ok: false };
   const batch = await removeBatch({ limit: 20, now: await getNow(), weddingId: wedding.data.id });
-  return batch ? { ok: true, removed: batch.removed, left: batch.left } : { ok: false };
+  if (!batch) return { ok: false };
+  let left = 0;
+  // in pieces: the ids travel in the address of the request
+  for (let from = 0; from < ids.length; from += 200) {
+    const waiting = await db
+      .from("photos")
+      .select("id", { count: "exact", head: true })
+      .in("id", ids.slice(from, from + 200))
+      .eq("state", "deleting");
+    if (waiting.error) return { ok: false };
+    left += waiting.count ?? 0;
+  }
+  return { ok: true, removed: batch.removed, left };
 }
 
 export async function renameUploader(id: string, name: string): Promise<Result> {
@@ -78,4 +99,35 @@ export async function blockUploader(id: string, on: boolean): Promise<Result> {
   const db = await createClient();
   const { error } = await db.rpc("photo_uploader_block", { p_id: id, p_on: on === true });
   return error ? refused(error.code) : { ok: true };
+}
+
+/**
+ * BR17: whether the service says the original is not there (removed by hand in Drive or Backblaze). Only a
+ * clear "not found" says so; nothing is removed by itself.
+ */
+export async function checkOriginal(id: string): Promise<{ missing: boolean }> {
+  const there = { missing: false };
+  if (!isUuid(id)) return there;
+  // the partner's own read says the file is theirs; only then the secret side is asked
+  const db = await createClient();
+  const own = await db
+    .from("photos")
+    .select("id")
+    .eq("id", id)
+    .in("state", ["ready", "hidden", "reported"])
+    .maybeSingle();
+  if (own.error || !own.data) return there;
+  try {
+    const stored = await photoFileRead(id);
+    if (!stored || !stored.ref) return there;
+    const opened = await openPhotoStorage(stored.service.id);
+    if (!opened) return there;
+    const response = await opened.storage.read(stored.ref, "bytes=0-0");
+    await response.body?.cancel();
+    return there;
+  } catch (error) {
+    const gone =
+      error instanceof StorageError && (error.word === "NON-TROVATO" || error.status === 404);
+    return { missing: gone };
+  }
 }

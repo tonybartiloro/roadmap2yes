@@ -14,6 +14,7 @@ const actions = vi.hoisted(() => ({
   removeStep: vi.fn(),
   renameUploader: vi.fn(),
   blockUploader: vi.fn(),
+  checkOriginal: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
 vi.mock("@/features/photos/settings/actions", () => ({
@@ -73,7 +74,7 @@ const page = (over: Partial<Page> = {}): Page => ({
   closesOn: "2027-07-12",
   today: "2027-06-12",
   qr: { id: "q", url: "https://example.test/foto/x" },
-  counts: { photos: 3, videos: 0, trial: 0, deleting: 0, people: 3 },
+  counts: { photos: 3, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 3 },
   space: { used: 3_000_000, left: 9_000_000_000 },
   people: ["Marta", "Luca", "Anna"].map((name) => ({
     id: `u-${name}`,
@@ -98,6 +99,7 @@ const files = () => within(screen.getByRole("list", { name: "File ricevuti" }));
 beforeEach(() => {
   wide.value = true;
   vi.clearAllMocks();
+  actions.checkOriginal.mockResolvedValue({ missing: false });
 });
 afterEach(cleanup);
 
@@ -115,7 +117,7 @@ describe("the couple's photos (AC7, AC9)", () => {
     show({
       items: [],
       total: 0,
-      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, people: 0 },
+      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0 },
     });
     expect(screen.getByRole("heading", { name: "Le foto appariranno qui." })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Seleziona" })).toBeNull();
@@ -220,9 +222,92 @@ describe("the couple's photos (AC7, AC9)", () => {
     show({
       items: [item("t", "Prova", { trial: true })],
       total: 1,
-      counts: { photos: 0, videos: 0, trial: 1, deleting: 0, people: 0 },
+      counts: { photos: 0, videos: 0, trial: 1, deleting: 0, retrying: 0, people: 0 },
     });
     expect(screen.getByText("1 file di prova")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Elimina le prove" })).toBeTruthy();
+  });
+});
+
+describe("review round 1", () => {
+  it("shows more without adding a step to Back, and stops at the most it reads (REV-6)", async () => {
+    show({ total: 100 });
+    await userEvent.click(screen.getByRole("button", { name: "Mostra altre" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/invitati/foto?n=120", { scroll: false });
+    expect(nav.push).not.toHaveBeenCalled();
+    cleanup();
+    show({ total: 3500 }, { n: "3000" });
+    expect(screen.queryByRole("button", { name: "Mostra altre" })).toBeNull();
+    expect(screen.getByText(/al massimo 3000/)).toBeTruthy();
+  });
+
+  it("asks how many of this action's files are left (REV-11)", async () => {
+    actions.deletePhotos.mockResolvedValue({ ok: true, count: 1 });
+    actions.removeStep.mockResolvedValue({ ok: true, removed: 1, left: 0 });
+    // two old ones of a disconnected space stay for ever, and are not announced as retried
+    show({
+      counts: { photos: 3, videos: 0, trial: 0, deleting: 2, retrying: 0, people: 3 },
+    });
+    expect(screen.queryByText(/da eliminare/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: /^Elimina/ }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Eliminato."));
+    expect(actions.removeStep).toHaveBeenCalledWith(["a"]);
+  });
+
+  it("says 'Non c'è più' when the original is gone and lets the entry go (REV-7, BR17)", async () => {
+    actions.checkOriginal.mockResolvedValue({ missing: true });
+    actions.deletePhotos.mockResolvedValue({ ok: true, count: 1 });
+    actions.removeStep.mockResolvedValue({ ok: true, removed: 1, left: 0 });
+    show();
+    expect(await screen.findByText("Non c'è più")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Scarica" })).toBeNull();
+    expect(actions.deletePhotos).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Togli dall'elenco" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Togli dall'elenco" }),
+    );
+    expect(actions.deletePhotos).toHaveBeenCalledWith(["a"]);
+  });
+});
+
+describe("people with no file arrived (phones sending or blocked)", () => {
+  const person = (name: string, over: Partial<Page["people"][number]>) => ({
+    id: `u-${name}`,
+    name,
+    typed: name,
+    from: "qr" as const,
+    blocked: false,
+    files: 0,
+    sending: 0,
+    ...over,
+  });
+
+  it("lists who holds space or is blocked, with 'Blocca' and 'Sblocca'", async () => {
+    actions.blockUploader.mockResolvedValue({ ok: true });
+    show({
+      items: [],
+      total: 0,
+      counts: { photos: 0, videos: 0, trial: 0, deleting: 0, retrying: 0, people: 0 },
+      people: [
+        person("Paolo", { sending: 2 }),
+        person("Rosa", { blocked: true }),
+        person("Ugo", {}),
+      ],
+    });
+    const list = within(screen.getByRole("region", { name: "Senza file arrivati" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(2);
+    await userEvent.click(list.getByRole("button", { name: "Blocca Paolo" }));
+    expect(actions.blockUploader).toHaveBeenLastCalledWith("u-Paolo", true);
+    await userEvent.click(await list.findByRole("button", { name: "Sblocca Rosa" }));
+    await waitFor(() => expect(actions.blockUploader).toHaveBeenLastCalledWith("u-Rosa", false));
+  });
+
+  it("offers no button to who can only read", () => {
+    show({ canWrite: false, people: [person("Paolo", { sending: 1 })] });
+    const list = within(screen.getByRole("region", { name: "Senza file arrivati" }));
+    expect(list.queryByRole("button")).toBeNull();
   });
 });

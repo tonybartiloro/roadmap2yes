@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { CheckSquare, ImageOff, Trash2, Unplug, X } from "lucide-react";
+import { CheckSquare, ChevronDown, ImageOff, Trash2, Unplug, X } from "lucide-react";
 import { toast } from "sonner";
 import { Chip } from "@/components/Chip";
 import { plural } from "@/components/format";
@@ -38,7 +38,15 @@ import { QrPanel, StatusCard, type Page } from "./Cards";
 import type { PhotoItem } from "./data";
 import { FileDetail } from "./FileDetail";
 import { Picture, PILL, Tile } from "./Grid";
-import { CARD, ofWhom, PAGE_SIZE, queryHref, type KindFilter, type PhotosQuery } from "./model";
+import {
+  CARD,
+  MAX_ITEMS,
+  ofWhom,
+  PAGE_SIZE,
+  queryHref,
+  type KindFilter,
+  type PhotosQuery,
+} from "./model";
 
 const NONE: ReadonlySet<string> = new Set();
 const HEADING = "foto-scelta-nome";
@@ -73,17 +81,21 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
   const waiting = page.people.filter((p) => p.files === 0 && (p.sending > 0 || p.blocked));
   const personOf = (item: PhotoItem) => page.people.find((p) => p.id === item.uploaderId);
 
+  const address = (next: Partial<PhotosQuery>) =>
+    queryHref({ ...query, shown: PAGE_SIZE, ...next });
   const go = (next: Partial<PhotosQuery>) =>
-    startReading(() =>
-      router.push(queryHref({ ...query, shown: PAGE_SIZE, ...next }), { scroll: false }),
-    );
+    startReading(() => router.push(address(next), { scroll: false }));
   const filter = (next: Partial<PhotosQuery>) => {
     setSelected(NONE);
     go(next);
   };
 
-  const hasMore = items.length < total;
-  const more = () => go({ shown: query.shown + PAGE_SIZE });
+  const hasMore = items.length < total && query.shown < MAX_ITEMS;
+  // the same page, only longer: "Indietro" must leave it, not shorten it (REV-6)
+  const more = () =>
+    startReading(() =>
+      router.replace(address({ shown: query.shown + PAGE_SIZE }), { scroll: false }),
+    );
   const moreRef = useRef(more);
   useEffect(() => {
     moreRef.current = more;
@@ -107,15 +119,15 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
   }, [items, progress]);
 
   /** Takes off the services what was just marked, saying how far it is. */
-  async function remove(marked: number) {
+  async function remove(marked: number, ids: string[]) {
     let left = marked;
     setProgress({ done: 0, total: marked });
     for (;;) {
-      const step = await attempt(removeStep);
+      const step = await attempt(() => removeStep(ids));
       if (step === "lost" || !step.ok) break;
       left = step.left;
       setProgress({ done: Math.max(0, marked - left), total: marked });
-      if (step.left === 0 || step.removed === 0) break;
+      if (left === 0 || step.removed === 0) break;
     }
     setProgress(null);
     setLeaving(NONE);
@@ -129,7 +141,10 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
     router.refresh();
   }
 
-  async function erase(run: () => ReturnType<typeof deletePhotos>, ids: readonly string[]) {
+  async function erase(
+    run: () => Promise<Awaited<ReturnType<typeof deletePhotos>> & { ids?: string[] | undefined }>,
+    ids: readonly string[],
+  ) {
     const gone = new Set(ids);
     const at = items.findIndex((i) => gone.has(i.id));
     const after =
@@ -154,7 +169,7 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
     setOpened(null);
     setChosen(after?.id ?? null);
     focusNext.current = after?.id ?? null;
-    await remove(marked.count);
+    await remove(marked.count, marked.ids ?? [...ids]);
   }
 
   async function rename(item: PhotoItem, name: string): Promise<string | null> {
@@ -395,22 +410,28 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                     {label}
                   </Chip>
                 ))}
-                <NativeSelect
-                  aria-label="Persona"
-                  value={query.person ?? ""}
-                  disabled={!hydrated}
-                  onChange={(event) => filter({ person: event.target.value || null })}
-                  className="order-last w-full @[34rem]:order-none @[34rem]:w-56"
-                >
-                  <option value="">Tutte le persone</option>
-                  {page.people
-                    .filter((p) => p.files > 0)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </NativeSelect>
+                <span className="relative order-last w-full @[34rem]:order-none @[34rem]:w-56">
+                  <NativeSelect
+                    aria-label="Persona"
+                    value={query.person ?? ""}
+                    disabled={!hydrated}
+                    onChange={(event) => filter({ person: event.target.value || null })}
+                    className="bg-card appearance-none truncate pr-10"
+                  >
+                    <option value="">Tutte le persone</option>
+                    {page.people
+                      .filter((p) => p.files > 0)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </NativeSelect>
+                  <ChevronDown
+                    aria-hidden
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2"
+                  />
+                </span>
                 {canWrite && items.length > 0 ? (
                   <Button
                     type="button"
@@ -426,9 +447,9 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
               </div>
             )}
 
-            {counts.deleting > 0 && !progress ? (
+            {counts.retrying > 0 && !progress ? (
               <p className="text-muted-foreground text-sm">
-                {fileCount(counts.deleting)} da eliminare: ci riproviamo da soli.
+                {fileCount(counts.retrying)} da eliminare: ci riproviamo da soli.
               </p>
             ) : null}
 
@@ -455,6 +476,11 @@ export function PhotosScreen({ page, query }: { page: Page; query: PhotosQuery }
                 ))}
               </ul>
             )}
+            {items.length < total && query.shown >= MAX_ITEMS ? (
+              <p className="text-muted-foreground text-center text-sm">
+                Qui se ne vedono al massimo {MAX_ITEMS}. Per trovare le altre scegliete una persona.
+              </p>
+            ) : null}
             {hasMore ? (
               <div ref={sentinel} className="flex justify-center">
                 <Button

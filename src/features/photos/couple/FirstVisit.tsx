@@ -59,9 +59,14 @@ export function FirstVisit({ page, couple }: { page: Page; couple: string[] }) {
         </ol>
         {page.canWrite ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button asChild size="lg">
+            {/* with very large text the words go on two lines instead of out of the button */}
+            <Button
+              asChild
+              size="lg"
+              className="h-auto min-h-12 py-2 text-center whitespace-normal"
+            >
               <Link href="/altro/foto-ospiti/drive">
-                <Cloud aria-hidden />
+                <Cloud aria-hidden className="max-[359px]:hidden" />
                 Collega Google Drive
               </Link>
             </Button>

@@ -10,7 +10,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { isWideNow, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PhotosTabLink } from "@/features/photos/couple/PhotoTabs";
+import { PhotosTabLink, TABS_LIST } from "@/features/photos/couple/PhotoTabs";
+import { cn } from "@/lib/utils";
 import {
   isEmptyList,
   NO_FILTERS,
@@ -710,10 +711,7 @@ export function GuestsScreen({
         />
 
         <Tabs value={shownTab} onValueChange={changeTab} className="lg:not-print:contents">
-          <TabsList
-            aria-label="Sezioni"
-            className="h-12 w-full p-0.5 md:w-fit lg:order-2 print:hidden"
-          >
+          <TabsList aria-label="Sezioni" className={cn(TABS_LIST, "print:hidden")}>
             <TabsTrigger value="people" className="h-11 flex-1 md:flex-none">
               Persone
             </TabsTrigger>

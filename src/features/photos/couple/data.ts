@@ -68,7 +68,15 @@ export type PhotosData =
       closesOn: string | null;
       today: string;
       qr: { id: string; url: string } | null;
-      counts: { photos: number; videos: number; trial: number; deleting: number; people: number };
+      counts: {
+        photos: number;
+        videos: number;
+        trial: number;
+        /** All that wait to be taken off, and of those the ones of a connected space. */
+        deleting: number;
+        retrying: number;
+        people: number;
+      };
       space: { used: number; left: number | null };
       people: Person[];
       items: PhotoItem[];
@@ -182,7 +190,7 @@ export async function loadPhotos(
     return { rows: found, total };
   };
 
-  const [list, photos, videos, trial, deleting, uploaders] = await Promise.all([
+  const [list, photos, videos, trial, deleting, retrying, uploaders] = await Promise.all([
     files(),
     live.length ? counted(count().eq("kind", "photo")) : 0,
     live.length ? counted(count().eq("kind", "video")) : 0,
@@ -197,6 +205,16 @@ export async function loadPhotos(
         )
       : 0,
     counted(db.from("photos").select("id", { count: "exact", head: true }).eq("state", "deleting")),
+    // of a disconnected space nothing is taken off: not said as "we try again" (REV-11)
+    live.length
+      ? counted(
+          db
+            .from("photos")
+            .select("id", { count: "exact", head: true })
+            .in("service_id", live)
+            .eq("state", "deleting"),
+        )
+      : 0,
     allPages((from, to) =>
       db
         .from("photo_uploaders")
@@ -296,6 +314,7 @@ export async function loadPhotos(
       videos,
       trial,
       deleting,
+      retrying,
       people: data.uploaders.filter((u) => !u.trial && u.files > 0).length,
     },
     space: { used, left: free },

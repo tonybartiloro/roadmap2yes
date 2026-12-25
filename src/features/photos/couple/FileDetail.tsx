@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Ban,
   ChevronLeft,
@@ -22,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { attempt } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sizeText } from "@/domain/photos";
+import { checkOriginal } from "./actions";
 import type { PhotoItem, Person } from "./data";
 import { Picture, when } from "./Grid";
 
@@ -75,6 +77,20 @@ export function FileDetail({
   const video = item.kind === "video";
   const the = video ? "il video" : "la foto";
   const going = item.state === "deleting";
+  const [gone, setGone] = useState<string | null>(null);
+  const missing = gone === item.id;
+
+  // BR17: asked when the file is looked at large
+  useEffect(() => {
+    if (going || item.unreachable) return;
+    let over = false;
+    void attempt(() => checkOriginal(item.id)).then((answer) => {
+      if (!over && answer !== "lost" && answer?.missing) setGone(item.id);
+    });
+    return () => {
+      over = true;
+    };
+  }, [item.id, going, item.unreachable]);
 
   async function rename() {
     setSaving(true);
@@ -87,8 +103,14 @@ export function FileDetail({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="bg-muted relative aspect-square w-full overflow-hidden rounded-lg">
-        <Picture key={item.id} item={item} src={item.large} fit="contain" words />
-        {video && !going ? (
+        {missing ? (
+          <p className="text-muted-foreground grid size-full place-items-center p-4 text-center">
+            Non c&apos;è più
+          </p>
+        ) : (
+          <Picture key={item.id} item={item} src={item.large} fit="contain" words />
+        )}
+        {video && !going && !missing ? (
           <a
             href={item.open}
             target="_blank"
@@ -139,6 +161,22 @@ export function FileDetail({
       </dl>
       {going ? (
         <p className="font-semibold">Da eliminare: ci riproviamo da soli.</p>
+      ) : missing ? (
+        <div className="flex flex-col items-start gap-2">
+          <p>Il file non è più nello spazio online: qualcuno l&apos;ha tolto da lì.</p>
+          {canWrite ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="text-destructive"
+              disabled={busy}
+              onClick={() => setAsking("delete")}
+            >
+              <Trash2 aria-hidden />
+              Togli dall&apos;elenco
+            </Button>
+          ) : null}
+        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button asChild className={PILL_BUTTON}>
@@ -213,20 +251,28 @@ export function FileDetail({
             <AlertDialogTitle>
               {asking === "block"
                 ? `Bloccare ${item.name}?`
-                : video
-                  ? "Eliminare questo video?"
-                  : "Eliminare questa foto?"}
+                : missing
+                  ? "Togliere dall'elenco?"
+                  : video
+                    ? "Eliminare questo video?"
+                    : "Eliminare questa foto?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {asking === "block"
                 ? "Le sue foto non si vedranno più tra gli invitati e da quel telefono non si potrà più caricare. Potete sbloccare quando volete."
-                : "Sparisce anche dallo spazio online, non finisce nel cestino. Non si può annullare."}
+                : missing
+                  ? "La riga sparisce da qui. Non si può annullare."
+                  : "Sparisce anche dallo spazio online, non finisce nel cestino. Non si può annullare."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
             <AlertDialogAction onClick={() => (asking === "block" ? onBlock(true) : onDelete())}>
-              {asking === "block" ? `Blocca ${item.name}` : `Elimina ${the}`}
+              {asking === "block"
+                ? `Blocca ${item.name}`
+                : missing
+                  ? "Togli dall'elenco"
+                  : `Elimina ${the}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
