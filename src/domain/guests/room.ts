@@ -116,8 +116,50 @@ const grown = (r: Rect, gap: number): Rect => ({ x: r.x - gap, y: r.y - gap, w: 
 
 type Placed = { id: string; position: Position };
 
-/** The whole room from nothing, `gap` cells apart and in the middle; `null` when they do not all fit. */
-function centred(tables: readonly { id: string; fp: Footprint }[], gap: number): Placed[] | null {
+type Boxed = { id: string; fp: Footprint };
+
+const widthOf = (row: readonly Boxed[], gap: number) =>
+  row.reduce((sum, t) => sum + t.fp.w, 0) + gap * Math.max(0, row.length - 1);
+const heightOf = (row: readonly Boxed[]) => Math.max(...row.map((t) => t.fp.h));
+
+/** The tables in order, a new row when the next one goes past the wall or the row already has `most`. */
+function rowsOf(tables: readonly Boxed[], gap: number, most: number): Boxed[][] {
+  const rows: Boxed[][] = [];
+  for (const t of tables) {
+    const row = rows.at(-1);
+    if (row && row.length < most && widthOf([...row, t], gap) <= ROOM.cols) row.push(t);
+    else rows.push([t]);
+  }
+  return rows;
+}
+
+/**
+ * The whole room from nothing, in even rows `gap` cells apart: each row in the middle of the room, each table in the
+ * middle of its row. `null` when the rows do not all fit.
+ */
+function inRows(tables: readonly Boxed[], gap: number): Placed[] | null {
+  const full = rowsOf(tables, gap, Infinity);
+  if (full.length === 0) return [];
+  const even = rowsOf(tables, gap, Math.ceil(tables.length / full.length));
+  const rows = even.length === full.length ? even : full; // 3 and 3 rather than 5 and 1
+  const height = rows.reduce((sum, row) => sum + heightOf(row), 0) + gap * (rows.length - 1);
+  if (height > ROOM.rows) return null;
+  const placed: Placed[] = [];
+  let y = Math.floor((ROOM.rows - height) / 2);
+  for (const row of rows) {
+    const h = heightOf(row);
+    let x = Math.floor((ROOM.cols - widthOf(row, gap)) / 2);
+    for (const { id, fp } of row) {
+      placed.push({ id, position: { x, y: y + Math.floor((h - fp.h) / 2) } });
+      x += fp.w + gap;
+    }
+    y += h + gap;
+  }
+  return placed;
+}
+
+/** As `inRows`, but each table takes the first spot it finds: holes in the rows, and more tables in the room. */
+function packed(tables: readonly Boxed[], gap: number): Placed[] | null {
   const taken: Rect[] = [];
   for (const { fp } of tables) {
     const spot = firstFree(fp, taken.map((r) => grown(r, gap)));
@@ -131,8 +173,8 @@ function centred(tables: readonly { id: string; fp: Footprint }[], gap: number):
 
 /**
  * "Posiziona tutti": the tables with no `rect` get a place, with room to walk between them. `tables` = every live
- * table, in the order they are placed. The space is the widest with which the whole room would fit, so the group stands
- * in the middle of an empty room, and around the tables already there otherwise. A table that finds no such spot takes
+ * table, in the order they are placed. An empty room gets even rows in the middle, with the widest space that lets them
+ * all in; in a room with tables already there the others go around them. A table that finds no such spot takes
  * a closer one, and the room holds as many as with `placeAll`.
  *
  * Two partners may ask for it together, and one reads what the other has half written: the space and the group come
@@ -144,8 +186,13 @@ export function spreadAll(
   const pending = tables.filter((t) => t.rect === null);
   const there = tables.flatMap((t) => (t.rect ? [t.rect] : []));
   let gap = MAX_GAP;
-  let whole = centred(tables, gap);
-  while (!whole && gap > 0) whole = centred(tables, --gap);
+  let whole = inRows(tables, gap);
+  while (!whole && gap > 1) whole = inRows(tables, --gap);
+  if (!whole) {
+    gap = MAX_GAP;
+    whole = packed(tables, gap);
+    while (!whole && gap > 0) whole = packed(tables, --gap);
+  }
   const spots = new Map(whole?.map((p) => [p.id, p.position]));
   const inGroup = tables.every(({ id, rect }) => {
     const spot = spots.get(id);

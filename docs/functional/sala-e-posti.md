@@ -28,7 +28,7 @@ La lista **I tavoli** riporta ogni tavolo con la sigla che si vede sulla mappa, 
 Un tavolo che non ha ancora una posizione sta in **Da posizionare (N)**, sotto la sala (accanto, da uno schermo largo).
 
 - **Posiziona** mette il tavolo nel primo spazio libero, partendo dall'alto a sinistra.
-- **Posiziona tutti** li mette tutti in una volta, con dello spazio fra un tavolo e l'altro: al centro se la sala è vuota, intorno ai tavoli già messi se non lo è. Se sono tanti lo spazio si stringe. Se alcuni non entrano, l'app lo dice: "2 tavoli posizionati, 1 non entra nella sala."
+- **Posiziona tutti** li mette tutti in una volta, con dello spazio fra un tavolo e l'altro: in file ordinate al centro se la sala è vuota, intorno ai tavoli già messi se non lo è. Se sono tanti lo spazio si stringe. Se alcuni non entrano, l'app lo dice: "2 tavoli posizionati, 1 non entra nella sala."
 - Se la sala è piena, il tavolo resta in Da posizionare e l'app te lo dice.
 - Il Tavolo degli sposi è sempre il primo della lista.
 

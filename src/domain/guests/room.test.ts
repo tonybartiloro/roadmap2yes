@@ -184,6 +184,22 @@ describe("spreadAll, \"Posiziona tutti\" (FEAT-2026-033, AC8)", () => {
     expect([Math.min(...xs), ROOM.cols - Math.max(...xs) - 6]).toEqual([1, 1]);
     expect([Math.min(...ys), ROOM.rows - Math.max(...ys) - 6]).toEqual([7, 7]);
   });
+  it("even rows: tables of different sizes stand on the same line, and no row has a hole", () => {
+    const sizes = [box(0, 0, 6, 4), ...[5, 6, 6, 5, 5, 6, 6, 5].map((s) => box(0, 0, s, s))];
+    const tables = sizes.map(({ w, h }, i) => ({ id: `t${i}`, fp: { w, h }, rect: null }));
+    const at = spreadAll(tables).placed.map((p, i) => ({ ...p.position, ...tables[i]!.fp }));
+    const rows = [at.slice(0, 5), at.slice(5)];
+    for (const row of rows) {
+      const middles = row.map((r) => r.y + r.h / 2);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(0.5); // half a cell: odd sizes
+      for (const [i, r] of row.slice(1).entries()) expect(r.x - row[i]!.x - row[i]!.w).toBe(4);
+      const right = ROOM.cols - row.at(-1)!.x - row.at(-1)!.w;
+      expect(Math.abs(right - row[0]!.x)).toBeLessThanOrEqual(1);
+    }
+    // six tables: three and three, not five and one
+    const six6 = spreadAll(many(6)).placed.map((p) => p.position.y);
+    expect(six6.filter((y) => y === six6[0])).toHaveLength(3);
+  });
   it("more tables, less space, and never one out for the space", () => {
     for (const n of [1, 15, 16, 24, 28, 35, 40]) {
       const plan = spreadAll(many(n));
