@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   displayState,
   fundProgress,
@@ -33,9 +31,17 @@ import { ItemRow } from "./ItemRow";
 import { ItemSheet, KIND_LOCKED, KIND_LOCKED_CHOICES } from "./ItemSheet";
 import { PromiseDialog } from "./PromiseDialog";
 import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
+import { EMPTY_CARD, LIST_CARD } from "./list-card";
 import type { GiftChoice, GiftsFailure, GiftsVersionedResult } from "./types";
+import { LOST, write } from "./write";
+
+/** What the header's "+" asks of this panel. */
+export interface ItemsPanelHandle {
+  openNew: () => void;
+}
 
 export interface ItemsPanelProps {
+  ref?: Ref<ItemsPanelHandle>;
   /** Every item of the snapshot (deleted ones are skipped here). */
   items: readonly GiftItem[];
   /** Every received gift of the snapshot (state, Quota progress and contributions come from it). */
@@ -65,6 +71,7 @@ const NO_CHOICES: readonly GiftChoice[] = [];
  * on `body`: new row after an add, next row (or the title) after a delete, the row after an undo.
  */
 export function ItemsPanel({
+  ref,
   items,
   received,
   reservations = NO_CHOICES,
@@ -117,13 +124,16 @@ export function ItemsPanel({
     }
   }, [items]);
 
-  function fail(result: GiftsFailure | { code: string; message: string }) {
-    toast.error(result.code === "conflict" ? STALE : result.message);
+  /** Why a write failed, and which item it was (a lost one says it in the message). */
+  function fail(result: GiftsFailure | { code: string; message: string }, name: string) {
+    if (result.code === LOST) return void toast.error(result.message);
+    toast.error(result.code === "conflict" ? STALE : result.message, { description: `«${name}»` });
     if (result.code === "conflict" || STALE_CODES.has(result.code)) router.refresh();
   }
 
   /** The promise being removed, for the "Annulla" that puts it back (also after a conflict retry). */
-  const unpromised = useRef<{ id: string; by: string | null }>({ id: "", by: null });
+  const unpromised = useRef({ id: "", name: "", by: null as string | null });
+  const refresh = () => router.refresh();
 
   const conflict = useConflict({
     labels: ITEM_FIELD_LABELS,
@@ -134,35 +144,50 @@ export function ItemsPanel({
   });
 
   function afterUnpromise(result: GiftsVersionedResult) {
-    if (!result.ok) return fail(result);
+    const { id, name, by } = unpromised.current;
+    if (!result.ok) return fail(result, name);
     const version = result.data.version;
-    const { id, by } = unpromised.current;
     toast("Promesso tolto", {
       duration: UNDO_TOAST_MS,
       action: {
         label: "Annulla",
         onClick: () =>
-          void setPromisedAction({ id, version, promised: true, promisedBy: by }).then((back) => {
-            if (!back.ok) fail(back);
+          void write(
+            `la promessa su «${name}»`,
+            () => setPromisedAction({ id, version, promised: true, promisedBy: by }),
+            refresh,
+          ).then((back) => {
+            if (!back.ok) fail(back, name);
           }),
       },
     });
   }
 
   async function unpromise(item: GiftItem) {
-    unpromised.current = { id: item.id, by: item.promisedBy };
+    unpromised.current = { id: item.id, name: item.name, by: item.promisedBy };
     const send = (version: number) =>
-      setPromisedAction({ id: item.id, version, promised: false, promisedBy: null });
+      write(
+        `la promessa su «${item.name}»`,
+        () => setPromisedAction({ id: item.id, version, promised: false, promisedBy: null }),
+        refresh,
+      );
     setBusy(true);
-    const result = await send(item.version);
-    setBusy(false);
-    if (conflict.handle(result, { promise: promiseValue(false, null) }, send)) return;
-    afterUnpromise(result);
+    try {
+      const result = await send(item.version);
+      if (conflict.handle(result, { promise: promiseValue(false, null) }, send)) return;
+      afterUnpromise(result);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function undoDelete(item: GiftItem, version: number) {
-    const back = await restoreItemAction({ id: item.id, version });
-    if (!back.ok) return fail(back);
+    const back = await write(
+      `la voce «${item.name}»`,
+      () => restoreItemAction({ id: item.id, version }),
+      refresh,
+    );
+    if (!back.ok) return fail(back, item.name);
     // Sonner may give the focus back to the next row when the toast closes: assert it again after
     focusAfterToast(
       () => focusNow(item.id),
@@ -174,15 +199,22 @@ export function ItemsPanel({
     const index = live.findIndex((i) => i.id === item.id);
     const next = live[index + 1];
     setBusy(true);
-    const result = await removeItemAction({ id: item.id, version: item.version });
-    setBusy(false);
-    if (!result.ok) return fail(result);
-    focusNow(next?.id ?? "title");
-    const version = result.data.version;
-    toast("Voce eliminata", {
-      duration: UNDO_TOAST_MS,
-      action: { label: "Annulla", onClick: () => void undoDelete(item, version) },
-    });
+    try {
+      const result = await write(
+        `l'eliminazione di «${item.name}»`,
+        () => removeItemAction({ id: item.id, version: item.version }),
+        refresh,
+      );
+      if (!result.ok) return fail(result, item.name);
+      focusNow(next?.id ?? "title");
+      const version = result.data.version;
+      toast("Voce eliminata", {
+        duration: UNDO_TOAST_MS,
+        action: { label: "Annulla", onClick: () => void undoDelete(item, version) },
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   function askDelete(item: GiftItem) {
@@ -199,13 +231,18 @@ export function ItemsPanel({
     reservations.find((x) => x.id === id)?.splitId ?? null;
 
   async function undoReservation(item: GiftItem, r: GiftReservation, splitId: string | null) {
-    const back = await restoreReservationAction({
-      itemId: r.itemId,
-      groupId: r.groupId,
-      guestId: r.guestId,
-      ...(splitId ? { splitId } : {}),
-    });
-    if (!back.ok) return fail(back);
+    const back = await write(
+      `la prenotazione di «${item.name}»`,
+      () =>
+        restoreReservationAction({
+          itemId: r.itemId,
+          groupId: r.groupId,
+          guestId: r.guestId,
+          ...(splitId ? { splitId } : {}),
+        }),
+      refresh,
+    );
+    if (!back.ok) return fail(back, item.name);
     router.refresh();
     focusAfterToast(
       () => focusNow(item.id),
@@ -216,25 +253,34 @@ export function ItemsPanel({
   /** Takes a choice away: "Togli prenotazione" (after the confirmation) or "Togli partecipazione". */
   async function removeChoice(item: GiftItem, r: GiftReservation, done: string) {
     setBusy(true);
-    const result = await removeReservationAction({ id: r.id });
-    setBusy(false);
-    if (!result.ok) return fail(result);
-    // read before the refresh drops the row: the domain functions hand back plain choices
-    const splitId = splitIdOf(r.id) ?? result.data?.splitId ?? null;
-    router.refresh();
-    focusNow(item.id);
-    // Already taken away from another tab: a fact, and there is nothing to put back
-    toast(done, {
-      duration: UNDO_TOAST_MS,
-      ...(result.data
-        ? { action: { label: "Annulla", onClick: () => void undoReservation(item, r, splitId) } }
-        : {}),
-    });
+    try {
+      const result = await write(
+        `la prenotazione di «${item.name}»`,
+        () => removeReservationAction({ id: r.id }),
+        refresh,
+      );
+      if (!result.ok) return fail(result, item.name);
+      // read before the refresh drops the row: the domain functions hand back plain choices
+      const splitId = splitIdOf(r.id) ?? result.data?.splitId ?? null;
+      router.refresh();
+      focusNow(item.id);
+      // Already taken away from another tab: a fact, and there is nothing to put back
+      toast(done, {
+        duration: UNDO_TOAST_MS,
+        ...(result.data
+          ? { action: { label: "Annulla", onClick: () => void undoReservation(item, r, splitId) } }
+          : {}),
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   function openSheet(item: GiftItem | null) {
     setSheet((s) => ({ open: true, item, n: s.n + 1 }));
   }
+
+  useImperativeHandle(ref, () => ({ openNew: () => openSheet(null) }), []);
 
   const sheetItem = sheet.item;
   const lockedByReceived =
@@ -244,22 +290,11 @@ export function ItemsPanel({
 
   return (
     <section aria-labelledby="items-title" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="items-title" ref={title} tabIndex={-1} className="text-xl font-semibold">
+      {/* Below 1024 px the tab already says "Lista": the title stays for who listens and for focus */}
+      <div className="flex items-center max-lg:sr-only lg:min-h-11">
+        <h2 id="items-title" ref={title} tabIndex={-1} className="text-section">
           Lista
         </h2>
-        {canWrite ? (
-          <Button
-            type="button"
-            aria-disabled={limitReached ? true : undefined}
-            aria-describedby={limitReached ? "items-limit" : undefined}
-            className={limitReached ? "opacity-50" : undefined}
-            onClick={() => (limitReached ? undefined : openSheet(null))}
-          >
-            <Plus aria-hidden />
-            Aggiungi un regalo
-          </Button>
-        ) : null}
       </div>
       {canWrite && limitReached ? (
         <p id="items-limit" className="text-muted-foreground text-sm">
@@ -271,12 +306,12 @@ export function ItemsPanel({
       ) : null}
 
       {live.length === 0 ? (
-        <p className="text-muted-foreground">
+        <p className={EMPTY_CARD}>
           Non avete ancora scritto una lista.
           {canWrite ? " Aggiungi i regali che desiderate." : ""}
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className={LIST_CARD}>
           {live.map((item) => {
             const isFund = item.kind === "fund";
             return (

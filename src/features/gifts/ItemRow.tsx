@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookmarkCheck, CheckCircle2, ExternalLink, Gift, Hourglass } from "lucide-react";
+import { BookmarkCheck, CheckCircle2, Ellipsis, ExternalLink, Gift, Hourglass } from "lucide-react";
 import { formatShortDate } from "@/components/format";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,9 @@ import {
   type GiftReservation,
 } from "@/domain/gifts";
 import { formatEuroNb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { FundProgress } from "./FundProgress";
+import { LIST_ROW } from "./list-card";
 import { recipientOf } from "./recipient";
 
 export interface ItemRowProps {
@@ -42,6 +44,8 @@ export interface ItemRowProps {
 }
 
 const INACTIVE = "non più tra i link attivi";
+const TEXT_BUTTON =
+  "text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none";
 
 function ReservedLine({ reservation }: { reservation: GiftReservation }) {
   return (
@@ -71,8 +75,8 @@ function StateLine({
   if (state === "received" && entry) {
     return (
       <>
-        <p className="flex items-center gap-1.5 text-sm font-semibold">
-          <CheckCircle2 aria-hidden className="text-primary size-4 shrink-0" />
+        <p className="text-primary flex items-center gap-1.5 text-sm font-semibold">
+          <CheckCircle2 aria-hidden className="size-4 shrink-0" />
           Ricevuto da {entry.giver}, il {formatShortDate(entry.receivedOn)}
         </p>
         {reservation ? <ReservedLine reservation={reservation} /> : null}
@@ -123,11 +127,11 @@ export function ItemRow(p: ItemRowProps) {
       id={`item-${item.id}`}
       tabIndex={-1}
       data-testid="item-row"
-      className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none"
+      className={cn(LIST_ROW, "gap-1.5")}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="text-base font-semibold break-words">{item.name}</h3>
-        <span className="text-muted-foreground text-sm tabular-nums">
+      <div className="flex items-baseline justify-between gap-x-3">
+        <h3 className="min-w-0 text-base font-semibold break-words">{item.name}</h3>
+        <span className="text-muted-foreground shrink-0 text-sm whitespace-nowrap tabular-nums">
           {isFund ? "Quota" : "Regalo"}
           {item.amountCents !== null && !(isFund && item.amountCents === 0)
             ? ` · ${formatEuroNb(item.amountCents)}`
@@ -144,43 +148,71 @@ export function ItemRow(p: ItemRowProps) {
         <StateLine item={item} state={state} entry={entry} reservation={reservation} />
       )}
       {isFund && choices.length > 0 ? (
-        <div>
-          <p className="text-sm font-semibold">Partecipano: {choices.length}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={guestsOpen}
-            aria-controls={`guests-${item.id}`}
-            onClick={() => setGuestsOpen((v) => !v)}
-          >
-            Partecipanti ({choices.length})
-          </Button>
-          {guestsOpen ? (
-            <ul id={`guests-${item.id}`} className="flex flex-col gap-1 text-sm">
-              {choices.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-2 break-words">
-                  <span className="min-w-0">
-                    {recipientOf(c)}
-                    {c.active === false ? ` · ${INACTIVE}` : ""}
-                  </span>
-                  {p.canWrite ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={p.busy}
-                      aria-label={`Togli partecipazione: ${recipientOf(c)} · ${item.name}`}
-                      onClick={() => p.onRemoveParticipation?.(c)}
-                    >
-                      Togli partecipazione
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+        <p className="text-sm font-semibold">Partecipano: {choices.length}</p>
+      ) : null}
+
+      {(isFund && choices.length > 0) || (isFund && p.contributions.length > 0) ? (
+        <div className="flex flex-wrap gap-x-4">
+          {choices.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={guestsOpen}
+              aria-controls={`guests-${item.id}`}
+              onClick={() => setGuestsOpen((v) => !v)}
+              className={TEXT_BUTTON}
+            >
+              Partecipanti ({choices.length})
+            </button>
+          ) : null}
+          {p.contributions.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`contrib-${item.id}`}
+              onClick={() => setOpen((v) => !v)}
+              className={TEXT_BUTTON}
+            >
+              Contributi ({p.contributions.length})
+            </button>
           ) : null}
         </div>
+      ) : null}
+      {isFund && guestsOpen && choices.length > 0 ? (
+        <ul id={`guests-${item.id}`} className="flex flex-col gap-1 text-sm">
+          {choices.map((c) => (
+            <li
+              key={c.id}
+              className="flex flex-wrap items-center justify-between gap-x-2 break-words"
+            >
+              <span className="min-w-0">
+                {recipientOf(c)}
+                {c.active === false ? ` · ${INACTIVE}` : ""}
+              </span>
+              {p.canWrite ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={p.busy}
+                  aria-label={`Togli partecipazione: ${recipientOf(c)} · ${item.name}`}
+                  onClick={() => p.onRemoveParticipation?.(c)}
+                >
+                  Togli partecipazione
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {isFund && open && p.contributions.length > 0 ? (
+        <ul id={`contrib-${item.id}`} className="flex flex-col gap-1 text-sm">
+          {p.contributions.map((c) => (
+            <li key={c.id} className="break-words tabular-nums">
+              {c.giver} · {c.amountCents !== null ? formatEuroNb(c.amountCents) : "—"} ·{" "}
+              {formatShortDate(c.receivedOn)}
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {item.notes ? (
@@ -193,7 +225,7 @@ export function ItemRow(p: ItemRowProps) {
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary inline-flex min-h-11 items-center gap-1 self-start underline"
+          className={cn(TEXT_BUTTON, "gap-1 self-start")}
         >
           Apri il link
           <ExternalLink aria-hidden className="size-4" />
@@ -201,78 +233,57 @@ export function ItemRow(p: ItemRowProps) {
         </a>
       ) : null}
 
-      {isFund && p.contributions.length > 0 ? (
-        <div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={open}
-            aria-controls={`contrib-${item.id}`}
-            onClick={() => setOpen((v) => !v)}
-          >
-            Contributi ({p.contributions.length})
-          </Button>
-          {open ? (
-            <ul id={`contrib-${item.id}`} className="flex flex-col gap-1 text-sm">
-              {p.contributions.map((c) => (
-                <li key={c.id} className="break-words tabular-nums">
-                  {c.giver} · {c.amountCents !== null ? formatEuroNb(c.amountCents) : "—"} ·{" "}
-                  {formatShortDate(c.receivedOn)}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        {received && entry ? (
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={`Vedi il regalo ricevuto: ${item.name}`}
-            onClick={() => p.onShowReceived(entry.id)}
-          >
-            Vedi il regalo ricevuto
-          </Button>
-        ) : p.canWrite ? (
-          <>
+      {/* The one action; "⋯" ends on the same edge as the amount above (its box sticks out). */}
+      {(received && entry) || p.canWrite ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          {received && entry ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="lg:ml-auto"
+              aria-label={`Vedi il regalo ricevuto: ${item.name}`}
+              onClick={() => p.onShowReceived(entry.id)}
+            >
+              Vedi il regalo ricevuto
+            </Button>
+          ) : p.canWrite ? (
             <Button
               type="button"
               variant="outline"
               disabled={p.busy}
               aria-disabled={p.receivedAtLimit ? true : undefined}
               aria-describedby={p.receivedAtLimit ? `received-limit-${item.id}` : undefined}
-              className={p.receivedAtLimit ? "opacity-50" : undefined}
+              className={cn("lg:ml-auto", p.receivedAtLimit && "opacity-50")}
               aria-label={`Segna ricevuto: ${item.name}`}
               onClick={p.receivedAtLimit ? undefined : p.onMarkReceived}
             >
               Segna ricevuto
             </Button>
-            {p.receivedAtLimit ? (
-              <p id={`received-limit-${item.id}`} className="text-muted-foreground w-full text-sm">
-                Hai raggiunto il massimo di 1.000 regali ricevuti.
-              </p>
-            ) : null}
-          </>
-        ) : null}
-        {p.canWrite ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={more}
-            aria-controls={moreId}
-            aria-label={`Altre azioni: ${item.name}`}
-            onClick={() => setMore((v) => !v)}
-          >
-            Altre azioni
-          </Button>
-        ) : null}
-      </div>
+          ) : null}
+          {p.canWrite ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-mr-3 ml-auto lg:ml-0"
+              aria-expanded={more}
+              aria-controls={moreId}
+              aria-label={`Altre azioni: ${item.name}`}
+              onClick={() => setMore((v) => !v)}
+            >
+              <Ellipsis aria-hidden />
+            </Button>
+          ) : null}
+          {p.canWrite && !received && p.receivedAtLimit ? (
+            <p id={`received-limit-${item.id}`} className="text-muted-foreground w-full text-sm">
+              Hai raggiunto il massimo di 1.000 regali ricevuti.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {p.canWrite && more ? (
-        <div id={moreId} className="flex flex-wrap gap-2">
+        <div id={moreId} className="flex flex-wrap gap-2 lg:justify-end">
           {!isFund && state === "to_give" ? (
             <Button type="button" variant="outline" disabled={p.busy} onClick={run(p.onPromise)}>
               Segna promesso

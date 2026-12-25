@@ -280,6 +280,7 @@ describe("AC8 ringraziato: doppio tocco, Cambia data dal toast, focus", () => {
     await waitFor(() =>
       expect(mocks.toast.error).toHaveBeenCalledWith(
         "Questo regalo non c'è più. Ho ricaricato la pagina.",
+        { description: "Regalo di Da a" },
       ),
     );
     expect(mocks.refresh).toHaveBeenCalled();
@@ -308,6 +309,7 @@ describe("AC10 elimina un ricevuto", () => {
     expect(mocks.restore).toHaveBeenCalledWith({ id: "a", version: 5 });
     expect(mocks.toast.error).toHaveBeenCalledWith(
       "Non posso ripristinarlo: la voce ha già un regalo ricevuto.",
+      { description: "Regalo di Da a" },
     );
   });
 });
@@ -548,5 +550,35 @@ describe("AC6 foglio Regalo ricevuto", () => {
     const select = screen.getByLabelText("Per quale voce *");
     expect(select.getAttribute("aria-describedby")).toContain(message.id);
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+});
+
+describe("scritture senza risposta", () => {
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+
+  it("ringraziato: il messaggio nomina la persona e il pulsante torna attivo", async () => {
+    mocks.thank.mockImplementation(lost);
+    render(<Harness received={[gift("a")]} />);
+    const button = screen.getByRole("button", { name: "Segna ringraziato: Da a" });
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        "Non so se la data del ringraziamento a Da a è stata salvata. Controlla.",
+      ),
+    );
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it("elimina: il messaggio nomina la persona", async () => {
+    mocks.remove.mockImplementation(lost);
+    render(<Harness received={[gift("a")]} />);
+    await userEvent.click(screen.getByRole("button", { name: /Altre azioni/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        "Non so se l'eliminazione del regalo di Da a è stata salvata. Controlla.",
+      ),
+    );
   });
 });

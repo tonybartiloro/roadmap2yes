@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { Eye } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -16,7 +16,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { cn } from "@/lib/utils";
 import { setVisibleAction } from "./actions";
+import { LOST, write } from "./write";
 
 const LABEL = "Mostra la lista agli invitati";
 const FAILED = "Non sono riuscito a cambiare l'interruttore: riprova.";
@@ -45,19 +47,33 @@ export function VisibilitySwitch({
 }) {
   const [on, setOn] = useState(visible);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  // Fresh data wins (the partner's change), but never over a write in progress.
+  const [seen, setSeen] = useState(visible);
+  if (seen !== visible && !busy) {
+    setSeen(visible);
+    setOn(visible);
+  }
   const [asking, setAsking] = useState(false);
   const id = useId();
 
   async function change(next: boolean): Promise<boolean> {
     setBusy(true);
-    const result = await setVisibleAction({ visible: next });
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(FAILED);
-      return false;
+    try {
+      const result = await write(
+        "la scelta di mostrare la lista agli invitati",
+        () => setVisibleAction({ visible: next }),
+        () => router.refresh(),
+      );
+      if (!result.ok) {
+        toast.error(result.code === LOST ? result.message : FAILED);
+        return false;
+      }
+      setOn(next);
+      return true;
+    } finally {
+      setBusy(false);
     }
-    setOn(next);
-    return true;
   }
 
   async function turnOff() {
@@ -77,42 +93,51 @@ export function VisibilitySwitch({
     <section
       aria-label={LABEL}
       aria-busy={busy}
-      className="flex flex-col gap-1"
+      className="bg-card shadow-card grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 rounded-lg p-4 lg:rounded-xl"
       data-testid="visibility-switch"
     >
       {canWrite ? (
-        <div className="flex min-h-11 items-center gap-3">
-          <Switch
-            id={id}
-            className="relative after:absolute after:-inset-2 after:content-['']"
-            checked={on}
-            aria-disabled={busy}
-            onCheckedChange={(next) => {
-              if (busy) return;
-              if (next) setAsking(true);
-              else void turnOff();
-            }}
-          />
-          <label htmlFor={id} className="flex min-h-11 items-center text-lg font-medium">
+        <>
+          <div className="flex min-h-11 items-center">
+            <Switch
+              id={id}
+              className="relative after:absolute after:-inset-2 after:content-['']"
+              checked={on}
+              aria-disabled={busy}
+              onCheckedChange={(next) => {
+                if (busy) return;
+                if (next) setAsking(true);
+                else void turnOff();
+              }}
+            />
+          </div>
+          <label htmlFor={id} className="flex min-h-11 items-center leading-6 font-semibold">
             {LABEL}
           </label>
-        </div>
+        </>
       ) : (
-        <p className="text-lg font-medium">{LABEL}</p>
+        <p className="col-span-2 flex min-h-11 items-center font-semibold">{LABEL}</p>
       )}
-      <p className="text-muted-foreground">
-        {on
-          ? "Acceso: gli invitati vedono la lista dal loro link."
-          : "Spento: la pagina degli invitati non mostra la lista."}{" "}
-        Le prenotazioni restano salvate anche da spento.
-      </p>
-      <Link
-        href="/regali/anteprima"
-        className="text-primary inline-flex min-h-11 items-center gap-2 self-start font-semibold underline underline-offset-4"
+      {/* Under the label; in the narrow left column of a large screen, the whole card. */}
+      <div
+        className={cn(
+          "flex flex-col items-start",
+          canWrite ? "col-start-2 xl:col-span-2 xl:col-start-1 xl:mt-2" : "col-span-2",
+        )}
       >
-        <Eye aria-hidden className="size-5 shrink-0" />
-        Guarda come la vede un invitato
-      </Link>
+        <p className="text-muted-foreground text-sm">
+          {on
+            ? "Acceso: gli invitati vedono la lista dal loro link."
+            : "Spento: la pagina degli invitati non mostra la lista."}{" "}
+          Le prenotazioni restano salvate anche da spento.
+        </p>
+        <Link
+          href="/regali/anteprima"
+          className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none xl:text-sm"
+        >
+          Guarda come la vede un invitato
+        </Link>
+      </div>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>

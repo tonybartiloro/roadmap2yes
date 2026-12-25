@@ -45,9 +45,12 @@ export function ThankDateDialog({
       return;
     }
     setPending(true);
-    const failure = await onSave(value);
-    setPending(false);
-    if (failure) setError(failure);
+    try {
+      const failure = await onSave(value);
+      if (failure) setError(failure);
+    } finally {
+      setPending(false);
+    }
   }
 
   return (

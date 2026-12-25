@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { Chip } from "@/components/Chip";
 import { Button } from "@/components/ui/button";
 import {
   MAX_RECEIVED,
@@ -17,13 +19,16 @@ import { useConflict } from "@/features/budget/use-conflict";
 import { STALE_CODES } from "@/features/guests/data";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import type { PlainDate } from "@/lib/dates/plain-date";
+import { cn } from "@/lib/utils";
 import { removeReceivedAction, restoreReceivedAction, setThankedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
 import { focusAfterToast } from "./focus-after-toast";
+import { EMPTY_CARD, LIST_CARD } from "./list-card";
 import { ReceivedRow } from "./ReceivedRow";
 import { ReceivedSheet } from "./ReceivedSheet";
 import { ThankDateDialog } from "./ThankDateDialog";
 import type { GiftsVersionedResult } from "./types";
+import { LOST, write } from "./write";
 
 const PAGE = 20;
 const TITLE = "title";
@@ -124,8 +129,9 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
   }
 
   /** A failed write: say why; a conflict or a row that is gone also reloads the page. */
-  function fail(result: { code: string; message: string }) {
-    toast.error(result.message);
+  function fail(result: { code: string; message: string }, giver: string) {
+    if (result.code === LOST) return void toast.error(result.message);
+    toast.error(result.message, { description: `Regalo di ${giver}` });
     if (result.code === "conflict" || STALE_CODES.has(result.code)) router.refresh();
   }
 
@@ -153,7 +159,12 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
   const versionOf = (r: GiftReceived) => Math.max(r.version, saved.current.get(r.id) ?? 0);
 
   async function thank(r: GiftReceived, date: PlainDate | null): Promise<GiftsVersionedResult> {
-    const send = (version: number) => setThankedAction({ id: r.id, version, thankedOn: date });
+    const send = (version: number) =>
+      write(
+        `la data del ringraziamento a ${r.giver}`,
+        () => setThankedAction({ id: r.id, version, thankedOn: date }),
+        () => router.refresh(),
+      );
     const result = await send(versionOf(r));
     if (result.ok) saved.current.set(r.id, result.data.version);
     conflict.handle(result, { thankedOn: date }, send);
@@ -167,7 +178,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     const r = v.received;
     const result = await thank(r, today);
     if (!result.ok) {
-      if (!("conflict" in result)) fail(result);
+      if (!("conflict" in result)) fail(result, r.giver);
       return;
     }
     const next = filter ? neighbour(r.id) : r.id;
@@ -177,15 +188,15 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
       action: {
         label: "Annulla",
         onClick: async () => {
-          const back = await setThankedAction({
-            id: r.id,
-            version: result.data.version,
-            thankedOn: null,
-          });
+          const back = await write(
+            `la data del ringraziamento a ${r.giver}`,
+            () => setThankedAction({ id: r.id, version: result.data.version, thankedOn: null }),
+            () => router.refresh(),
+          );
           if (back.ok) {
             saved.current.set(r.id, back.data.version);
             refocusAfterToast(r.id);
-          } else toast.error(back.message);
+          } else fail(back, r.giver);
         },
       },
       cancel: {
@@ -200,7 +211,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     if (result.ok) {
       toast("Da ringraziare");
       setTarget(v.received.id);
-    } else if (!("conflict" in result)) fail(result);
+    } else if (!("conflict" in result)) fail(result, v.received.giver);
   }
 
   async function changeDate(date: PlainDate): Promise<string | null> {
@@ -212,7 +223,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
     }
     if (!result.ok) {
       if (!STALE_CODES.has(result.code)) return result.message;
-      fail(result);
+      fail(result, dateFor.giver);
       setDateFor(null);
       return null;
     }
@@ -224,17 +235,25 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
 
   async function remove(v: ReceivedView) {
     const r = v.received;
-    const result = await removeReceivedAction({ id: r.id, version: r.version });
-    if (!result.ok) return fail(result);
+    const result = await write(
+      `l'eliminazione del regalo di ${r.giver}`,
+      () => removeReceivedAction({ id: r.id, version: r.version }),
+      () => router.refresh(),
+    );
+    if (!result.ok) return fail(result, r.giver);
     setTarget(neighbour(r.id));
     toast("Regalo ricevuto eliminato", {
       duration: UNDO_TOAST_MS,
       action: {
         label: "Annulla",
         onClick: async () => {
-          const back = await restoreReceivedAction({ id: r.id, version: result.data.version });
+          const back = await write(
+            `la riga del regalo di ${r.giver}`,
+            () => restoreReceivedAction({ id: r.id, version: result.data.version }),
+            () => router.refresh(),
+          );
           if (back.ok) refocusAfterToast(r.id);
-          else toast.error(back.message);
+          else fail(back, r.giver);
         },
       },
     });
@@ -244,16 +263,20 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* The same row as "Lista" next to it: title, then the button at the far end. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* The same row as "Lista" next to it. Below 1024 px the tab says "Ricevuti" and the "+" of
+          the header adds: the title stays for who listens and for focus. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 max-lg:sr-only lg:min-h-11">
         {title}
         {canWrite ? (
           <Button
             type="button"
+            variant="outline"
             disabled={atLimit}
+            className="max-lg:hidden"
             aria-describedby={atLimit ? "received-limit" : undefined}
             onClick={() => openSheet(null)}
           >
+            <Plus aria-hidden />
             Segna un regalo ricevuto
           </Button>
         ) : null}
@@ -264,19 +287,17 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
         </p>
       ) : null}
       {all.length > 0 ? (
-        <Button
-          type="button"
-          // DESV-1: pressed = the primary button (its own hover keeps the contrast), same border width
-          variant={filter ? "default" : "outline"}
-          aria-pressed={filter}
-          className={`self-start ${filter ? "border-primary border font-bold" : ""}`}
-          onClick={() => {
-            onFilterChange(!filter);
-            setShown(PAGE);
-          }}
-        >
-          Da ringraziare ({pendingThanks.length})
-        </Button>
+        <div className="flex">
+          <Chip
+            pressed={filter}
+            onPressedChange={(next) => {
+              onFilterChange(next);
+              setShown(PAGE);
+            }}
+          >
+            Da ringraziare ({pendingThanks.length})
+          </Chip>
+        </div>
       ) : null}
       <p role="status" className="sr-only">
         {filter ? `Mostro i regali da ringraziare: ${pendingThanks.length}` : ""}
@@ -284,16 +305,16 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
 
       <div ref={regionRef} tabIndex={-1} className="flex flex-col gap-3 focus-visible:outline-none">
         {all.length === 0 ? (
-          <p className="text-muted-foreground">Quando arriva un regalo, segnalo qui.</p>
+          <p className={EMPTY_CARD}>Quando arriva un regalo, segnalo qui.</p>
         ) : rows.length === 0 ? (
-          <div className="flex flex-col items-start gap-2">
+          <div className={cn(EMPTY_CARD, "flex flex-col items-start gap-2")}>
             <p>Hai ringraziato tutti.</p>
             <Button type="button" variant="outline" onClick={() => onFilterChange(false)}>
               Mostra tutti
             </Button>
           </div>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className={LIST_CARD}>
             {visible.map((v) => (
               <ReceivedRow
                 key={v.received.id}

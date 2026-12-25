@@ -12,7 +12,10 @@ export function GuestPreview({
   gifts: PublicGifts;
 }) {
   return (
-    <div className="bg-card shadow-card rounded-lg p-4 text-lg" data-testid="guest-preview">
+    <div
+      className="bg-card shadow-card rounded-lg p-4 text-lg lg:rounded-xl [&>section]:border-t-0 [&>section]:pt-0"
+      data-testid="guest-preview"
+    >
       <GiftSection
         preview
         action={async () => GIFT_IDLE}

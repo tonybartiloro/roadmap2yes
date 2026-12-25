@@ -19,6 +19,7 @@ import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { setPromisedAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import type { GiftsVersionedResult } from "./types";
+import { LOST, write } from "./write";
 
 /**
  * "Segna promesso": a small dialog with "Da chi" (optional, DES-10). A conflict opens the existing
@@ -77,7 +78,8 @@ function PromiseForm({
     } else if ("field" in result && result.field === "promisedBy") {
       setError(result.message);
     } else {
-      toast.error(result.message);
+      if (result.code === LOST) toast.error(result.message);
+      else toast.error(result.message, { description: `«${item.name}»` });
       // gone, or reserved by a guest in the meantime: close and read the list again
       if (result.code === "not_found" || result.code === "item_reserved") {
         onClose();
@@ -106,15 +108,24 @@ function PromiseForm({
       return;
     }
     const send = (version: number) =>
-      setPromisedAction({
-        id: item.id,
-        version,
-        promised: true,
-        promisedBy: text === "" ? null : text,
-      });
+      write(
+        `la promessa su «${item.name}»`,
+        () =>
+          setPromisedAction({
+            id: item.id,
+            version,
+            promised: true,
+            promisedBy: text === "" ? null : text,
+          }),
+        onStale,
+      );
     setPending(true);
-    const result = await send(item.version);
-    setPending(false);
+    let result;
+    try {
+      result = await send(item.version);
+    } finally {
+      setPending(false);
+    }
     const mine = {
       name: item.name,
       promise: promiseValue(true, text === "" ? null : text),
