@@ -31,3 +31,6 @@
 
 ## F4 — 2026-12-25
 - Guida, promemoria, data model, security, release checklist and a dated note in ADR-0002 updated.
+
+## F5 — 2026-12-25
+- PR 51 opened with the `e2e-full` label. Merge only with the explicit yes of the developer: it deploys production and starts the migration.
