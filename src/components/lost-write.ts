@@ -27,4 +27,5 @@ export async function attempt<T>(run: () => Promise<T>): Promise<T | "lost"> {
 }
 
 /** `what` names the thing, feminine: "la presenza di Mario Rossi", "la nota su Villa Aurora". */
-export const lostMessage = (what: string): string => `Non so se ${what} è stata salvata. Controlla.`;
+export const lostMessage = (what: string): string =>
+  `Non so se ${what} è stata salvata. Controlla.`;

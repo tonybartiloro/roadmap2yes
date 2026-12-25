@@ -22,14 +22,15 @@ export const isWideNow = (): boolean =>
 /**
  * The right column: CSS reserves its place from 1024 px, the content is mounted only there, so a
  * phone never has it in the document and the page does not jump. `labelledBy` is the id of the
- * heading inside `children`. Width and card look are the caller's (`className`).
+ * heading inside `children`; without it (content with its own name, as an index) it is no region.
+ * Width and card look are the caller's (`className`).
  */
 export function SideColumn({
   labelledBy,
   className,
   children,
 }: {
-  labelledBy: string;
+  labelledBy?: string;
   className?: string;
   children: ReactNode;
 }) {
