@@ -480,7 +480,7 @@ export function QueueSheet({
         </SheetHeader>
 
         {closed ? (
-          <p role="note" className="border-border rounded-md border p-3 text-base">
+          <p role="note" className="bg-muted rounded-md p-3 text-base">
             {ANSWERS_CLOSED}
           </p>
         ) : deadlineText ? (
@@ -498,7 +498,7 @@ export function QueueSheet({
                 : ""}
             </p>
             {!dateChosen ? (
-              <p role="note" className="border-border rounded-md border p-3 text-base">
+              <p role="note" className="bg-muted rounded-md p-3 text-base">
                 {DATE_NOT_CHOSEN}
               </p>
             ) : null}
@@ -628,7 +628,7 @@ export function QueueSheet({
                 </div>
 
                 {plain && !dateChosen ? (
-                  <p role="note" className="border-border rounded-md border p-3 text-base">
+                  <p role="note" className="bg-muted rounded-md p-3 text-base">
                     {DATE_NOT_CHOSEN}
                   </p>
                 ) : null}

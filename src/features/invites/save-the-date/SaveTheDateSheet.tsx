@@ -356,7 +356,7 @@ function Body({
   const shareable = canShareVideo(...(file ? [file] : []));
   const messageFirst = !ready || (asked && (video.phase === "failed" || (video.phase === "preparing" && video.slow === true)));
   const heading = `Anteprima: ${EVENT_NAME[event]}`;
-  const note = "border-border flex flex-col items-start gap-1 rounded-md border p-3 text-base";
+  const note = "bg-muted flex flex-col items-start gap-1 rounded-md p-3 text-base";
   const fix = "text-primary inline-flex min-h-11 items-center underline underline-offset-4";
   const alert = "text-destructive text-base";
 

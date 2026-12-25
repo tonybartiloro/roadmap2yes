@@ -22,7 +22,7 @@ function DrawerContent({
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          "border-border bg-card text-foreground fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-xl border-t",
+          "bg-card text-foreground fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-xl shadow-lg forced-colors:border-t",
           className,
         )}
         {...props}

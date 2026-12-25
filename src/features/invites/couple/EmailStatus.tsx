@@ -191,7 +191,7 @@ export function EmailSheet({
         </SheetHeader>
 
         {!job && jobs.length > 0 ? (
-          <p role="alert" className="border-border rounded-md border p-3 text-base">
+          <p role="alert" className="bg-muted rounded-md p-3 text-base">
             {NOBODY_CHOSEN}
           </p>
         ) : null}
@@ -243,7 +243,7 @@ export function EmailSheet({
               </Button>
             ) : null}
             {placeKnown || job.state === "invalid" ? null : (
-              <p role="note" className="border-border rounded-md border p-3 text-base">
+              <p role="note" className="bg-muted rounded-md p-3 text-base">
                 {PLACE_NOT_CHOSEN}
               </p>
             )}

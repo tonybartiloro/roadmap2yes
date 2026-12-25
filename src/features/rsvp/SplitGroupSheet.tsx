@@ -278,7 +278,7 @@ export function SplitGroupSheet({
               <section
                 key={card.key}
                 aria-labelledby={`split-${card.key}`}
-                className="border-border flex flex-col gap-2 rounded-lg border p-3"
+                className="bg-card shadow-card flex flex-col gap-2 rounded-lg p-3"
               >
                 <div className="flex min-h-11 items-center justify-between gap-2">
                   <h3

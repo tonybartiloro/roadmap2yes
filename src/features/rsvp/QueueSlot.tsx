@@ -53,7 +53,7 @@ export interface QueueTarget {
 const NEXT_VIDEO_NOTE = "L'animazione torna tra poco: preparo anche il prossimo video.";
 
 const alertClass = "text-destructive text-base";
-const noteClass = "border-border flex flex-col items-start rounded-md border p-3 text-base";
+const noteClass = "bg-muted flex flex-col items-start rounded-md p-3 text-base";
 
 /**
  * One recipient of the queue: the send of `SendInviteSheet`, with the same marks, texts and words. `active` = on

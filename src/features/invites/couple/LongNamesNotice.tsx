@@ -19,7 +19,7 @@ export function LongNamesNotice({
 }) {
   if (!hasLongNames(count)) return null;
   return (
-    <div role="note" className="border-border flex flex-col gap-3 rounded-md border p-3 text-base">
+    <div role="note" className="bg-muted flex flex-col gap-3 rounded-md p-3 text-base">
       <p>{`Qui ci sono ${count} nomi: nell'invito saranno piccoli.`}</p>
       <div className="flex flex-wrap gap-2">
         {onSplit ? (

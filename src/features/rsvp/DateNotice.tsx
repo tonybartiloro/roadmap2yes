@@ -72,7 +72,7 @@ export function DateNotice({
   return (
     <section
       aria-label="Avviso sulla data"
-      className="border-border bg-card flex gap-3 rounded-lg border-2 p-3"
+      className="bg-card shadow-card flex gap-3 rounded-lg p-3"
       data-testid="date-notice"
     >
       <Info aria-hidden className="mt-0.5 size-5 shrink-0" />

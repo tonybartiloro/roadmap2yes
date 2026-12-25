@@ -47,7 +47,7 @@ export function SaveTheDateBlock({ state, canWrite }: { state: SaveTheDateLive; 
       id={SAVE_THE_DATE_ID}
       aria-labelledby={`${SAVE_THE_DATE_ID}-title`}
       tabIndex={-1}
-      className="border-border focus-visible:ring-ring flex min-w-0 flex-col gap-3 rounded-xl border p-4 focus-visible:ring-2 focus-visible:outline-none md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4 md:px-6"
+      className="bg-card shadow-card focus-visible:ring-ring flex min-w-0 flex-col gap-3 rounded-xl p-4 focus-visible:ring-2 focus-visible:outline-none md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4 md:px-6"
       data-testid="std-entry"
     >
       <div className="min-w-0 md:flex-1 md:basis-64">

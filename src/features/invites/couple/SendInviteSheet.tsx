@@ -339,7 +339,7 @@ function OpenSheet({
 
   const names = joinNames([...firstNames]);
   const alertClass = "text-destructive text-base";
-  const note = "border-border flex flex-col items-start rounded-md border p-3 text-base";
+  const note = "bg-muted flex flex-col items-start rounded-md p-3 text-base";
 
   return (
     <Sheet open onOpenChange={onOpenChange}>

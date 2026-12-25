@@ -23,7 +23,7 @@ export function MissingAddress({
   onOpenGuest: (guestId: string) => void;
 }) {
   return without.map(({ event, people }) => (
-    <div key={event} role="note" className="border-border flex flex-col items-start gap-2 rounded-md border p-3 text-base">
+    <div key={event} role="note" className="bg-muted flex flex-col items-start gap-2 rounded-md p-3 text-base">
       <p>
         {`${event === "party" ? "Per mandare per email l'invito al party" : "Per mandarlo per email"} serve un indirizzo: scrivilo nella scheda, sotto Altri dati.`}
       </p>

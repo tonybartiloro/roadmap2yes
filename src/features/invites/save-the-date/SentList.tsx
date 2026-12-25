@@ -115,7 +115,7 @@ export function SentList({
           const key = sameCardKey(card);
           const open = shown === key;
           return (
-            <li key={key} className="border-border flex min-w-0 flex-col gap-2 rounded-md border p-3" data-testid="std-sent-row">
+            <li key={key} className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-lg p-3" data-testid="std-sent-row">
               <p className="text-base break-words">
                 <span className="font-medium">{EVENT_NAME[card.event]}</span>
                 {` · ${when}${sender ? ` · da ${sender}` : ""}`}

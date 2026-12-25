@@ -196,7 +196,7 @@ export function SentInvites({
         </p>
       ) : null}
       {items.length > 0 ? (
-        <ul ref={list} className="border-border divide-border flex flex-col divide-y rounded-md border">
+        <ul ref={list} className="bg-card shadow-card divide-border flex flex-col divide-y overflow-hidden rounded-lg">
           {items.map((copy) => (
             <li key={copy.id}>
               <button
