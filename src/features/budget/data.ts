@@ -561,6 +561,14 @@ export async function updateItemSupplier(
   userId: string,
   input: AssignSupplierInput,
 ): Promise<VersionedResult> {
+  // A conflict on an item the partner has deleted would offer to write on something no longer there.
+  const live = await db
+    .from("budget_items")
+    .select("deleted_at")
+    .eq("id", input.itemId)
+    .maybeSingle();
+  if (live.error) return failure(live.error);
+  if (!live.data || live.data.deleted_at !== null) return failure({ message: "not_found" });
   const result = await versioned(
     db,
     userId,

@@ -490,6 +490,16 @@ describe("budget data", () => {
     expect(
       await updateItemSupplier(db(), wedding.founder.id, { itemId, version: 2, supplierId: null }),
     ).toMatchObject({ ok: true });
+
+    // deleted by the partner meanwhile: nothing is written
+    expect(
+      await removeItem(partnerB.client, partnerB.user.id, { itemId, version: 3 }),
+    ).toMatchObject({ ok: true });
+    for (const version of [3, 4]) {
+      expect(
+        await updateItemSupplier(db(), wedding.founder.id, { itemId, version, supplierId: photos }),
+      ).toMatchObject({ ok: false, code: "not_found" });
+    }
   });
 
   it("another wedding sees and writes nothing of this one", async () => {

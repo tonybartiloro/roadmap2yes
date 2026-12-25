@@ -53,20 +53,21 @@ create function pg_temp.pay(p_kind text, p_cents bigint, p_due date default null
        'paid', p_paid_on is not null, 'paid_on', p_paid_on) $$;
 create function pg_temp.save(p_s jsonb, p_i jsonb default null, p_p jsonb default null) returns text language sql as
   $$ select format('select public.save_supplier(%L::jsonb, %L::jsonb, %L::jsonb)', p_s, p_i, p_p) $$;
--- ids read past RLS, by name
+-- ids read past RLS, by name: this transaction's rows only, a local database may hold other tests' ones
 create function pg_temp.sid(p_name text) returns uuid language sql security definer as
-  $$ select id from public.suppliers where name = p_name $$;
+  $$ select id from public.suppliers where name = p_name and created_at = now() $$;
 create function pg_temp.sver(p_name text) returns int language sql security definer as
-  $$ select version from public.suppliers where name = p_name $$;
+  $$ select version from public.suppliers where name = p_name and created_at = now() $$;
 create function pg_temp.iid(p_desc text) returns uuid language sql security definer as
-  $$ select id from public.budget_items where description = p_desc $$;
+  $$ select id from public.budget_items where description = p_desc and created_at = now() $$;
 create function pg_temp.act(p_mode text, p_desc text, p_agreed bigint default null) returns jsonb
   language sql security definer as
   $$ select jsonb_build_object('mode', p_mode, 'id', id, 'version', version, 'agreed_cents', p_agreed)
-     from public.budget_items where description = p_desc $$;
+     from public.budget_items where description = p_desc and created_at = now() $$;
 create function pg_temp.item(p_desc text) returns text language sql security definer as
   $$ select concat_ws('|', i.status, i.planned_cents, coalesce(i.agreed_cents::text, '-'), coalesce(s.name, '-'))
-     from public.budget_items i left join public.suppliers s on s.id = i.supplier_id where i.description = p_desc $$;
+     from public.budget_items i left join public.suppliers s on s.id = i.supplier_id where i.description = p_desc
+     and i.created_at = now() $$;
 create function pg_temp.pays(p_desc text) returns text language sql security definer as
   $$ select coalesce(string_agg(concat_ws(':', p.kind, p.amount_cents, coalesce(p.due_date::text, '-'), p.paid,
        coalesce(p.paid_on::text, '-')), ',' order by p.kind, p.amount_cents), '')

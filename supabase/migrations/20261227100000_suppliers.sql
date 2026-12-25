@@ -148,7 +148,7 @@ begin
     returning id into v_supplier;
   else
     select s.version into v_version from public.suppliers s
-    where s.id = v_supplier and s.wedding_id = v_wedding for update;
+    where s.id = v_supplier and s.wedding_id = v_wedding for no key update; -- lets the FK check of an item pass
     if not found then
       raise exception 'supplier_gone' using errcode = 'P0001';
     end if;
@@ -239,9 +239,10 @@ declare
   v_row public.suppliers%rowtype;
   v_items uuid[];
 begin
-  select * into v_row from public.suppliers s where s.id = p_id for update;
-  -- Missing and unreadable look the same: nothing is learnt about other weddings.
-  if not found or not public.has_permission(v_row.wedding_id, 'budget', 'read') then
+  -- Missing and unreadable look the same, and a row of another wedding is not even locked.
+  select * into v_row from public.suppliers s
+  where s.id = p_id and public.has_permission(s.wedding_id, 'budget', 'read') for update;
+  if not found then
     raise exception 'supplier_gone' using errcode = 'P0001';
   end if;
   if not public.has_permission(v_row.wedding_id, 'budget', 'write') then
