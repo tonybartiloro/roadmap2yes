@@ -231,7 +231,16 @@ async function job(kind: "reminder" | "digest", saved: Fields | null): Promise<E
             task("t2", PREVIEW_SAMPLE.taskToday, TODAY),
           ]
         : [task("t1", PREVIEW_SAMPLE.task, PLUS_7)],
-    payments: kind === "digest" ? [payment] : [],
+    payments: [
+      kind === "digest"
+        ? payment
+        : {
+            ...payment,
+            supplierName: PREVIEW_SAMPLE.paymentDue.name,
+            kind: PREVIEW_SAMPLE.paymentDue.kind,
+            amountCents: PREVIEW_SAMPLE.paymentDue.amountCents,
+          },
+    ],
     dateDecided: true,
     dueChangedOn: new Map(),
     people: members.map((m) => ({ userId: m.userId, firstName: m.firstName, label: m.label })),

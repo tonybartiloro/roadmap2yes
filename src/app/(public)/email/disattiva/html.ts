@@ -13,7 +13,7 @@ const COPY: Record<UnsubscribableKind, { question: string; effect: string; done:
   reminders: {
     question: "Vuoi disattivare i promemoria per email?",
     effect:
-      "Non riceverai più le email con le scadenze dei compiti. Nell'app le scadenze restano sempre visibili.",
+      "Non riceverai più le email con le scadenze dei compiti e dei pagamenti. Nell'app le scadenze restano sempre visibili.",
     done: "I promemoria per email sono disattivati.",
   },
   digest: {

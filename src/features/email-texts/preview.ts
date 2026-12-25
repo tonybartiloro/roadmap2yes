@@ -25,6 +25,8 @@ export const PREVIEW_SAMPLE = {
   task: "Scegliere la location",
   taskToday: "Confermare il fiorista",
   payment: { description: "Acconto fotografo", amountCents: 30000 },
+  /** The reminder says deposit or balance by itself: here only who is paid. */
+  paymentDue: { name: "Fotografo", kind: "deposit", amountCents: 30000 },
   news: "Luca ha aggiunto un'idea per la torta",
 } as const;
 
@@ -79,6 +81,12 @@ export function composeSample(
         recipientName: recipient,
         sevenDays: [{ title: PREVIEW_SAMPLE.task, dueDate: inSevenDays }],
         today: [{ title: PREVIEW_SAMPLE.taskToday, dueDate: today }],
+        payments: {
+          sevenDays: [{ ...PREVIEW_SAMPLE.paymentDue, dueDate: inSevenDays }],
+          today: [],
+          url,
+          homeUrl: url,
+        },
         appUrl: url,
         unsubscribeUrl: url,
         texts,

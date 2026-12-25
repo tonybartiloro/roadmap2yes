@@ -391,7 +391,7 @@ test("the preview: the card with the real names, 'Rivedi' and 'A tutto schermo' 
   await expect(preview).toContainText("Jolanda");
   await expect(preview).toContainText("Villa Aurora");
   // the engine draws one canvas or, when the machine is too slow (this one draws in software, with two workers), the
-  // preview says so and keeps the still card: the designed fallback. That it does draw is proved by the next test.
+  // preview says so and keeps the still card: the designed fallback. That it does draw, when asked, is proved by the next test.
   const settled = async () => {
     const canvases = await preview.locator("canvas").count();
     const said = await preview.getByRole("status").innerText();
