@@ -7,12 +7,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { isWideNow } from "@/components/SideColumn";
 import { Skeleton } from "@/components/Skeleton";
+import { useHydrated } from "@/components/use-hydrated";
+import { useSteadyWide } from "@/components/use-steady-wide";
 import { budgetTotals } from "@/domain/budget";
 import type { CostsSummary } from "@/features/other-costs/types";
 import type { PlainDate } from "@/lib/dates/plain-date";
@@ -21,7 +22,6 @@ import { BudgetOverview } from "./BudgetOverview";
 import { categoryLines } from "./CategoriesCard";
 import { budgetInput } from "./model";
 import type { BudgetSnapshot } from "./types";
-import { useSteadyWide } from "./use-steady-wide";
 
 export interface Money {
   snapshot: BudgetSnapshot;
@@ -38,14 +38,6 @@ export function useMoney(): Money {
   if (!money) throw new Error("useMoney outside MoneyShell");
   return money;
 }
-
-const never = () => () => {};
-const useHydrated = () =>
-  useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
 
 /**
  * The frame of `/budget` and `/budget/[id]` (plan §3): one read, two pages. The part the address
