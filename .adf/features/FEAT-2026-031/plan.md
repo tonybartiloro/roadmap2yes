@@ -231,4 +231,4 @@ La prova dei 500 si lancia già in T3; se la macchina è lenta decide la CI. `ca
 | 9 | V1: prima riga entro 422 px | entro 436 px | il logo vero, uguale in tutte le pagine, è 14 px più alto di quello del disegno |
 
 ## Decisioni, modifiche ed esito
-Decisioni e modifiche in `log.md`; l'esito si scrive qui alla fine di F5.
+Decisioni e modifiche in `log.md`. Esito: in produzione dal 2026-12-25 (PR 48, b7c4a6df), nessuna migrazione, nessun errore dopo il rilascio.

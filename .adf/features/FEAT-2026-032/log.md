@@ -1,0 +1,8 @@
+# FEAT-2026-032 — decision log
+
+## F0, 2026-12-25
+- Request: third and last release of the new look (FEAT-2026-029): Percorso, Data e location, Regali, Guida, Opzioni, on phone and computer. The couple answered "Inizia a costruire", then "Vai avanti qui" (same session).
+- Size L. Expected: no migration, no new dependency, no cost. "No old page left" is the goal of this release.
+- Approved source: `design.md` of FEAT-2026-029 (sections 2-5, 10, 11, 15, "Logo e nome") and its computer drawings of Percorso, Data e location, Regali, Opzioni. Still to draw and approve: the phone versions and the Guide.
+- Rule on real data: tests and pictures only on the local database, with invented data.
+- Production needs its own yes.
