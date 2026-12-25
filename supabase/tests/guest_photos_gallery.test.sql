@@ -266,9 +266,15 @@ select is(array[private.photo_traffic_fits('gallery', 1, :'day'), private.photo_
 update public.photo_services set upload_way = 'direct' where id = :'drive'::uuid;
 delete from private.photo_traffic;
 insert into private.photo_traffic values ('2031-06-01', 'shown', 29999999900), ('2031-06-01', 'watch_far', 1000);
--- Backblaze holds 2 files of 1000 bytes
-select is(array[private.photo_traffic_fits('watch_far', 1000, :'day'), private.photo_traffic_fits('watch_far', 1001, :'day')],
-  array[true, false], 'Backblaze: what is stored there');
+-- Backblaze holds 2 files of 1000 bytes: under 1 GB stored, twice as much can be watched
+select is(array[private.photo_traffic_fits('watch_far', 3000, :'day'), private.photo_traffic_fits('watch_far', 3001, :'day')],
+  array[true, false], 'Backblaze: twice what is stored there');
+update public.photos set real_bytes = 999999000 where id = :'p2'::uuid;
+select is(array[private.photo_traffic_fits('watch_far', 999999000, :'day'), private.photo_traffic_fits('watch_far', 999999001, :'day')],
+  array[true, false], 'from 1 GB stored, once');
+update public.photos set real_bytes = 999998999 where id = :'p2'::uuid;
+select is(private.photo_traffic_fits('watch_far', 1999998998, :'day'), true, 'one byte under 1 GB, twice');
+update public.photos set real_bytes = 1000 where id = :'p2'::uuid;
 select is(array[private.photo_traffic_fits('shown', 100, :'day'), private.photo_traffic_fits('shown', 101, :'day')],
   array[true, false], 'small pictures: 30 GB');
 select tests.login_service();

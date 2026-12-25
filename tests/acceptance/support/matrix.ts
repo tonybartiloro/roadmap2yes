@@ -757,6 +757,8 @@ export const FUNCTIONS: Record<string, "user" | "service"> = {
   photo_play: "service",
   photo_report: "service",
   photo_tidy: "service",
+  photo_identify_guest: "service",
+  photo_card: "service",
   photo_gate: "service",
   photo_page: "service",
   photo_identify: "service",

@@ -174,7 +174,7 @@ insert into qa_functions (name, klass) values
   ('photos_delete_all', 'session'), ('photo_uploader_rename', 'session'), ('photo_uploader_block', 'session'),
   ('photo_overview', 'session'), ('photos_hide', 'session'), ('photos_show', 'session'), ('photo_traffic_month', 'session'),
   ('photo_gallery', 'service'), ('photo_gallery_take', 'service'), ('photo_play', 'service'), ('photo_report', 'service'),
-  ('photo_tidy', 'service'),
+  ('photo_tidy', 'service'), ('photo_identify_guest', 'service'), ('photo_card', 'service'),
   ('photo_gate', 'service'), ('photo_page', 'service'), ('photo_identify', 'service'), ('photo_upload_start', 'service'),
   ('photo_upload_opened', 'service'), ('photo_upload_read', 'service'), ('photo_upload_seen', 'service'),
   ('photo_upload_moved', 'service'), ('photo_upload_finished', 'service'), ('photo_upload_previews', 'service'),

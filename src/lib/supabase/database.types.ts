@@ -1413,6 +1413,9 @@ isOneToOne: false
 "move_budget_items":
 { Args: { "p_from": string,"p_to": string }; Returns: number
                            },
+"photo_card":
+{ Args: { "p_now"?: string,"p_token_hash": string }; Returns: Json
+                           },
 "photo_delete_own":
 { Args: { "p_device_hash": string,"p_id": string }; Returns: Json
                            },
@@ -1439,6 +1442,9 @@ isOneToOne: false
                            },
 "photo_identify":
 { Args: { "p_device_hash": string,"p_ip_key": string,"p_name": string,"p_notice": boolean,"p_now"?: string,"p_token_hash": string,"p_via"?: string }; Returns: Json
+                           },
+"photo_identify_guest":
+{ Args: { "p_device_hash": string,"p_guest_id": string,"p_ip_key": string,"p_notice": boolean,"p_now"?: string,"p_token_hash": string }; Returns: Json
                            },
 "photo_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
