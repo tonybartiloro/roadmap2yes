@@ -8,7 +8,16 @@ import type { VideoState } from "../files/runner";
 import { EmailAllDialog } from "./EmailAllDialog";
 import { EmailOffer } from "./EmailOffer";
 import { EmailSheet } from "./EmailStatus";
-import { alone, context, drawnPart, emailCopy, FACTS, ledger, linkTo, person } from "./email-fixtures";
+import {
+  alone,
+  context,
+  drawnPart,
+  emailCopy,
+  FACTS,
+  ledger,
+  linkTo,
+  person,
+} from "./email-fixtures";
 import { seenMark } from "../email/seen";
 import { recipientEmails, type EmailContext } from "./email-plan";
 
@@ -25,12 +34,22 @@ vi.mock("./email-actions", () => ({ emailBoardAction: server.board }));
 vi.mock("../send-actions", () => ({ prepareInviteAction: server.prepare }));
 vi.mock("../email/preview-action", () => ({ previewInviteEmailAction: server.preview }));
 vi.mock("@/features/rsvp/actions", () => ({ createLinksAction: server.createLinks }));
-vi.mock("../email/client", () => ({ sendInviteEmail: server.send, resendInviteEmail: server.resend }));
+vi.mock("../email/client", () => ({
+  sendInviteEmail: server.send,
+  resendInviteEmail: server.resend,
+}));
 vi.mock("../fonts", () => ({ inviteFonts: {}, inviteFontClassName: "" }));
 const router = vi.hoisted(() => ({ refresh: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 const NAMES = ["Anna", "Luca", "Marta"] as const;
 const guests = NAMES.map((n) => person(n.toLowerCase(), n, `${n.toLowerCase()}@example.test`));
@@ -80,7 +99,13 @@ beforeEach(() => {
   server.board.mockResolvedValue(board());
   server.prepare.mockImplementation(async ({ linkId }: { linkId: string }) => {
     const id = linkId.replace("link-", "");
-    return { ok: true, data: { drawn: { wedding: drawnPart(id, nameOf(id)), party: null }, chat: { wedding: null, party: null } } };
+    return {
+      ok: true,
+      data: {
+        drawn: { wedding: drawnPart(id, nameOf(id)), party: null },
+        chat: { wedding: null, party: null },
+      },
+    };
   });
   server.preview.mockImplementation(async ({ guestId }: { guestId: string }) => ({
     ok: true,
@@ -105,7 +130,10 @@ const enabled = async (name: string) => {
 };
 
 describe("Manda per email, one person (AC13, AC16)", () => {
-  const sheet = (ctx: EmailContext = context(guests), more: { openGuest?: (id: string) => void } = {}) =>
+  const sheet = (
+    ctx: EmailContext = context(guests),
+    more: { openGuest?: (id: string) => void } = {},
+  ) =>
     render(
       <EmailSheet
         firstNames={["Anna"]}
@@ -130,7 +158,14 @@ describe("Manda per email, one person (AC13, AC16)", () => {
     expect(screen.getByText("L'invito per Anna")).toBeTruthy();
     expect(await screen.findByText(/^Inviata il/)).toBeTruthy();
     expect(server.send).toHaveBeenCalledExactlyOnceWith(
-      { linkId: "link-anna", event: "wedding", guestId: "anna", hash: "hash-anna", seen: "seen-anna", gif: expect.any(File) },
+      {
+        linkId: "link-anna",
+        event: "wedding",
+        guestId: "anna",
+        hash: "hash-anna",
+        seen: "seen-anna",
+        gif: expect.any(File),
+      },
       null,
     );
     expect(server.resend).not.toHaveBeenCalled();
@@ -146,43 +181,79 @@ describe("Manda per email, one person (AC13, AC16)", () => {
   });
 
   it.each([
-    ["uncertain", emailCopy(annaMail, { status: "uncertain", reason: "network" }), "Non sappiamo se è partita"],
+    [
+      "uncertain",
+      emailCopy(annaMail, { status: "uncertain", reason: "network" }),
+      "Non sappiamo se è partita",
+    ],
     ["sent", emailCopy(annaMail), "Inviata il 20 dicembre"],
-  ])("%s: Manda di nuovo asks first; No sends nothing, yes repeats that very one", async (_, copy, status) => {
-    sheet(context(guests, { latest: ledger([copy]) }));
-    expect(screen.getByTestId("email-status").textContent).toBe(status);
-    await userEvent.click(await enabled("Manda di nuovo"));
-    const dialog = within(await screen.findByRole("alertdialog"));
-    expect(dialog.getByText("Potrebbe riceverla due volte. Mandare di nuovo?")).toBeTruthy();
-    await userEvent.click(dialog.getByRole("button", { name: "No" }));
-    expect(server.resend).not.toHaveBeenCalled();
-    await userEvent.click(button("Manda di nuovo"));
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Manda di nuovo" }));
-    await waitFor(() => expect(server.resend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guestId: "anna" }), copy.id));
-    expect(server.send).not.toHaveBeenCalled();
-  });
+  ])(
+    "%s: Manda di nuovo asks first; No sends nothing, yes repeats that very one",
+    async (_, copy, status) => {
+      sheet(context(guests, { latest: ledger([copy]) }));
+      expect(screen.getByTestId("email-status").textContent).toBe(status);
+      await userEvent.click(await enabled("Manda di nuovo"));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText("Potrebbe riceverla due volte. Mandare di nuovo?")).toBeTruthy();
+      await userEvent.click(dialog.getByRole("button", { name: "No" }));
+      expect(server.resend).not.toHaveBeenCalled();
+      await userEvent.click(button("Manda di nuovo"));
+      await userEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: "Manda di nuovo",
+        }),
+      );
+      await waitFor(() =>
+        expect(server.resend).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ guestId: "anna" }),
+          copy.id,
+        ),
+      );
+      expect(server.send).not.toHaveBeenCalled();
+    },
+  );
 
   it("it did not leave: why, and Riprova goes straight; the address changed after the send goes without a question", async () => {
-    sheet(context(guests, { latest: ledger([emailCopy(annaMail, { status: "failed", reason: "later" })]) }));
-    expect(screen.getByTestId("email-status").textContent).toBe("Non partita: Il servizio di posta era occupato");
+    sheet(
+      context(guests, {
+        latest: ledger([emailCopy(annaMail, { status: "failed", reason: "later" })]),
+      }),
+    );
+    expect(screen.getByTestId("email-status").textContent).toBe(
+      "Non partita: Il servizio di posta era occupato",
+    );
     await userEvent.click(await enabled("Riprova"));
     expect(server.send).toHaveBeenCalledWith(expect.anything(), "mail-anna");
     cleanup();
     const old = emailCopy({ ...annaMail, address: "ana@example.test" });
     sheet(context(guests, { latest: ledger([old]) }));
-    expect(screen.getByTestId("email-status").textContent).toBe("Da rimandare: L'indirizzo è cambiato");
+    expect(screen.getByTestId("email-status").textContent).toBe(
+      "Da rimandare: L'indirizzo è cambiato",
+    );
     await userEvent.click(await enabled("Manda per email"));
     expect(server.send).toHaveBeenLastCalledWith(expect.anything(), old.id);
     expect(server.resend).not.toHaveBeenCalled();
   });
 
   it("the partner has just sent it: it says when, and only then Manda di nuovo asks", async () => {
-    server.send.mockResolvedValue({ kind: "skip", why: "already", sendId: "theirs", status: "sent", sentAt: "2026-12-23T09:00:00Z" });
+    server.send.mockResolvedValue({
+      kind: "skip",
+      why: "already",
+      sendId: "theirs",
+      status: "sent",
+      sentAt: "2026-12-23T09:00:00Z",
+    });
     sheet();
     await userEvent.click(await enabled("Manda per email"));
-    expect((await screen.findByRole("alert")).textContent).toBe("Questa email è già partita il 23 dicembre.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Questa email è già partita il 23 dicembre.",
+    );
     await userEvent.click(await enabled("Manda di nuovo"));
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Manda di nuovo" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Manda di nuovo",
+      }),
+    );
     await waitFor(() => expect(server.resend).toHaveBeenCalledWith(expect.anything(), "theirs"));
   });
 
@@ -210,13 +281,25 @@ describe("Manda per email, one person (AC13, AC16)", () => {
 
   describe("a group of two, on Luca (REV4-11)", () => {
     const link = [linkTo("x", { id: "link-luca", groupId: "g", guestId: null })];
-    const group = { kind: "group", id: "g", name: "Famiglia Prova", memberIds: ["anna", "luca"] } as const;
+    const group = {
+      kind: "group",
+      id: "g",
+      name: "Famiglia Prova",
+      memberIds: ["anna", "luca"],
+    } as const;
     beforeEach(() => {
-      const people = [{ id: "anna", first_name: "Anna" }, { id: "luca", first_name: "Luca" }];
+      const people = [
+        { id: "anna", first_name: "Anna" },
+        { id: "luca", first_name: "Luca" },
+      ];
       const drawn = { wedding: drawnPart("luca", "Luca", { people }), party: null };
-      server.prepare.mockResolvedValue({ ok: true, data: { drawn, chat: { wedding: null, party: null } } });
+      server.prepare.mockResolvedValue({
+        ok: true,
+        data: { drawn, chat: { wedding: null, party: null } },
+      });
     });
-    const pair = (luca: string | null) => context([guests[0]!, person("luca", "Luca", luca)], { links: link });
+    const pair = (luca: string | null) =>
+      context([guests[0]!, person("luca", "Luca", luca)], { links: link });
     const shown = (ctx: EmailContext) => (
       <EmailSheet
         firstNames={["Anna", "Luca"]}
@@ -257,7 +340,11 @@ describe("Manda per email, one person (AC13, AC16)", () => {
       await enabled("Manda per email");
       rerender(shown(pair(null)));
       expect(screen.queryByRole("button", { name: "Manda per email" })).toBeNull();
-      expect(screen.getByText("Questa email non si può più mandare: è cambiato l'indirizzo o il gruppo. Scegli a chi mandare.")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "Questa email non si può più mandare: è cambiato l'indirizzo o il gruppo. Scegli a chi mandare.",
+        ),
+      ).toBeTruthy();
       await userEvent.selectOptions(screen.getByLabelText("A chi"), "Anna, anna@example.test");
       await userEvent.click(await enabled("Manda per email"));
       expect(server.send.mock.calls.map((c) => c[0].guestId)).toEqual(["anna"]);
@@ -267,10 +354,28 @@ describe("Manda per email, one person (AC13, AC16)", () => {
   it("lost: the ledger answers, nothing is sent again", async () => {
     server.send.mockResolvedValue({ kind: "lost" });
     server.board.mockResolvedValue(board(ledger([emailCopy(annaMail)])));
+    // readAgain asks the app before reading again (REV-1)
+    let answers: (response: Response) => void = () => {};
+    const probe = vi.fn(() => new Promise<Response>((resolve) => (answers = resolve)));
+    vi.stubGlobal("fetch", probe);
     sheet();
     await userEvent.click(await enabled("Manda per email"));
     expect(await screen.findByText(/^Inviata il/)).toBeTruthy();
     expect(server.send).toHaveBeenCalledTimes(1);
+    expect(probe).toHaveBeenCalled();
+    expect(server.refresh).not.toHaveBeenCalled();
+    answers(new Response(null, { status: 200 }));
+    await waitFor(() => expect(server.refresh).toHaveBeenCalledTimes(1));
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
   });
 
   it("one is leaving: Controlla asks the page again (REV4-8)", async () => {
@@ -287,7 +392,9 @@ describe("Manda per email, one person (AC13, AC16)", () => {
     await userEvent.click(await enabled("Manda per email"));
     expect(screen.queryByRole("alert")).toBeNull();
     await userEvent.click(button("Chiudi"));
-    expect(screen.getByRole("alert").textContent).toBe("Sto mandando l'email: aspetta che finisca, poi puoi chiudere.");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Sto mandando l'email: aspetta che finisca, poi puoi chiudere.",
+    );
     answer(OK);
     await screen.findByText(/^Inviata il/);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -297,7 +404,9 @@ describe("Manda per email, one person (AC13, AC16)", () => {
     let answer: (r: EmailReply) => void = () => {};
     server.send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     const openGuest = vi.fn();
-    const ctx = context(guests, { latest: ledger([emailCopy(annaMail, { status: "failed", reason: "address" })]) });
+    const ctx = context(guests, {
+      latest: ledger([emailCopy(annaMail, { status: "failed", reason: "address" })]),
+    });
     sheet(ctx, { openGuest });
     await userEvent.click(await enabled("Riprova"));
     await userEvent.click(button("Apri la scheda di Anna"));
@@ -312,7 +421,11 @@ describe("Manda per email, one person (AC13, AC16)", () => {
   it("the preview says that its button is only to be seen (QA5-5)", async () => {
     sheet();
     await enabled("Manda per email");
-    expect(screen.getByText("Qui il pulsante dell'email è solo da vedere: funziona nell'email che arriva.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Qui il pulsante dell'email è solo da vedere: funziona nell'email che arriva.",
+      ),
+    ).toBeTruthy();
   });
 
   it("the yes to Manda di nuovo waits, in sight, if the email is being prepared again", async () => {
@@ -320,8 +433,16 @@ describe("Manda per email, one person (AC13, AC16)", () => {
     const shown = (address: string) => {
       const ctx = context([person("anna", "Anna", address)], { latest: ledger([copy]) });
       return (
-        <EmailSheet firstNames={["Anna"]} {...recipientEmails(recipients[0]!, ctx)} latest={ctx.latest} placeKnown
-          onOpenGuest={() => {}} onOpenChange={() => {}} returnLabels={[]} createRunner={createRunner} />
+        <EmailSheet
+          firstNames={["Anna"]}
+          {...recipientEmails(recipients[0]!, ctx)}
+          latest={ctx.latest}
+          placeKnown
+          onOpenGuest={() => {}}
+          onOpenChange={() => {}}
+          returnLabels={[]}
+          createRunner={createRunner}
+        />
       );
     };
     const { rerender } = render(shown("anna@example.test"));
@@ -330,7 +451,9 @@ describe("Manda per email, one person (AC13, AC16)", () => {
     server.preview.mockImplementationOnce(() => new Promise((resolve) => (ready = resolve)));
     rerender(shown("anna.nuova@example.test"));
     const dialog = within(screen.getByRole("alertdialog"));
-    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Un attimo…" }).disabled).toBe(true);
+    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Un attimo…" }).disabled).toBe(
+      true,
+    );
     await waitFor(() => expect(server.preview).toHaveBeenCalledTimes(2));
     ready({ ok: false, answer: { kind: "stop", why: "unavailable" } });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull()); // the reason is in the sheet
@@ -380,19 +503,25 @@ describe("Manda a tutti (AC13, AC15)", () => {
     return { onOpenChange, ...render(<EmailAllDialog {...props} />) };
   };
   const mails = (...ids: string[]) =>
-    ledger(ids.map((id) => emailCopy({ id, firstName: nameOf(id), address: `${id}@example.test` })));
+    ledger(
+      ids.map((id) => emailCopy({ id, firstName: nameOf(id), address: `${id}@example.test` })),
+    );
 
   it("before the first send ever it proposes the test, not a made-up guest", async () => {
     server.board.mockResolvedValue(board(mails()));
     dialog();
-    expect(await screen.findByText("Prima del primo invio a tutti, usate Manda una prova.")).toBeTruthy();
+    expect(
+      await screen.findByText("Prima del primo invio a tutti, usate Manda una prova."),
+    ).toBeTruthy();
   });
 
   it("how many, who, who is out and why, then the outcome in plain numbers", async () => {
     server.board.mockResolvedValue(board(mails("marta")));
     dialog();
     expect(await screen.findByText("2 gruppi, 2 email. Partono tutte oggi.")).toBeTruthy();
-    expect(screen.getByText("Già inviata (1)").closest("details")!.textContent).toContain("Marta · marta@example.test");
+    expect(screen.getByText("Già inviata (1)").closest("details")!.textContent).toContain(
+      "Marta · marta@example.test",
+    );
     await userEvent.click(button("Vedi chi riceve"));
     await userEvent.click(screen.getByRole("checkbox", { name: /Luca · luca@example.test/ }));
     await userEvent.click(button("Manda 1 email"));
@@ -403,12 +532,44 @@ describe("Manda a tutti (AC13, AC15)", () => {
     expect(server.refresh).toHaveBeenCalled();
   });
 
+  it("the connection drops: the report stays and the page is read only once the app answers (REV-44)", async () => {
+    let answers: (response: Response) => void = () => {};
+    const probe = vi.fn(() => new Promise<Response>((resolve) => (answers = resolve)));
+    vi.stubGlobal("fetch", probe);
+    server.send.mockImplementation(async () => {
+      server.board.mockRejectedValue(new TypeError("Failed to fetch"));
+      return { kind: "lost" };
+    });
+    dialog();
+    await userEvent.click(await screen.findByRole("button", { name: "Manda 3 email" }));
+    expect(await screen.findByText(/La connessione è caduta/)).toBeTruthy();
+    expect(probe).toHaveBeenCalled();
+    expect(server.refresh).not.toHaveBeenCalled();
+    answers(new Response(null, { status: 200 }));
+    await waitFor(() => expect(server.refresh).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(/La connessione è caduta/)).toBeTruthy();
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
   it("today's limit: how many leave now, and from when the others; none left = no button", async () => {
     server.board.mockResolvedValue(board(ledger(), { used: 299 }));
     dialog();
-    expect(await screen.findByText(/Oggi ne partono 1; le altre 2 dopo le \d\d\.\d\d di domani\./)).toBeTruthy();
+    expect(
+      await screen.findByText(/Oggi ne partono 1; le altre 2 dopo le \d\d\.\d\d di domani\./),
+    ).toBeTruthy();
     cleanup();
-    server.board.mockResolvedValue(board(ledger(), { used: 300, resumeAt: "2030-01-01T10:00:00Z" }));
+    server.board.mockResolvedValue(
+      board(ledger(), { used: 300, resumeAt: "2030-01-01T10:00:00Z" }),
+    );
     dialog();
     expect(await screen.findByText(/Oggi ne sono partite 300 su 300/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Manda \d/ })).toBeNull();
@@ -459,8 +620,21 @@ describe("Manda a tutti (AC13, AC15)", () => {
   });
 
   it("the missing links are created together, before; a revoked one never", async () => {
-    server.board.mockResolvedValue({ ...board(), data: { ...board().data, links: [{ id: "link-anna", groupId: null, guestId: "anna", splitId: null }] } });
-    dialog(context(guests, { links: [linkTo("anna"), linkTo("marta", { revokedAt: "2026-12-01T00:00:00Z", working: false })] }));
+    server.board.mockResolvedValue({
+      ...board(),
+      data: {
+        ...board().data,
+        links: [{ id: "link-anna", groupId: null, guestId: "anna", splitId: null }],
+      },
+    });
+    dialog(
+      context(guests, {
+        links: [
+          linkTo("anna"),
+          linkTo("marta", { revokedAt: "2026-12-01T00:00:00Z", working: false }),
+        ],
+      }),
+    );
     await screen.findByText("2 gruppi, 2 email. Partono tutte oggi.");
     expect(screen.getByText("Il link non funziona più (1)")).toBeTruthy();
     server.board.mockResolvedValue(board());
@@ -478,8 +652,15 @@ describe("Manda a tutti (AC13, AC15)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Manda 3 email" }));
     expect((await screen.findByTestId("run-summary")).textContent).toBe("Partite 1, non partite 2");
     await userEvent.click(button("Riprova chi non è partito (1)"));
-    await waitFor(() => expect(screen.getByTestId("run-summary").textContent).toBe("Partite 2, non partite 1"));
-    expect(server.send.mock.calls.map((c) => c[0].guestId)).toEqual(["anna", "luca", "marta", "anna"]);
+    await waitFor(() =>
+      expect(screen.getByTestId("run-summary").textContent).toBe("Partite 2, non partite 1"),
+    );
+    expect(server.send.mock.calls.map((c) => c[0].guestId)).toEqual([
+      "anna",
+      "luca",
+      "marta",
+      "anna",
+    ]);
   });
 
   it("leaving the page while it runs asks first; before and after it does not", async () => {
@@ -493,7 +674,9 @@ describe("Manda a tutti (AC13, AC15)", () => {
     await waitFor(() => expect(server.send).toHaveBeenCalled());
     expect(asks()).toBe(true);
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect((await screen.findByRole("alert")).textContent).toContain("tocca Interrompi prima di uscire");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "tocca Interrompi prima di uscire",
+    );
     answer(OK);
     await screen.findByTestId("run-summary");
     await waitFor(() => expect(asks()).toBe(false)); // the guard goes away just after the summary is drawn
@@ -502,7 +685,11 @@ describe("Manda a tutti (AC13, AC15)", () => {
   it("a refused way out says why, and Riprova shows that it is reading", async () => {
     let answer: (r: EmailReply) => void = () => {};
     server.send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
-    server.board.mockResolvedValueOnce({ ok: false, code: "error", message: "Non sono riuscito a leggere." });
+    server.board.mockResolvedValueOnce({
+      ok: false,
+      code: "error",
+      message: "Non sono riuscito a leggere.",
+    });
     dialog();
     const again = await screen.findByRole("button", { name: "Riprova" });
     let read: (v: unknown) => void = () => {};
@@ -528,7 +715,13 @@ describe("Manda a tutti (AC13, AC15)", () => {
   /** The dialog on a page that changes under it, as a server action that refreshes the page does. */
   const living = (ctx: EmailContext, people = recipients) => {
     const at = (now: EmailContext) => (
-      <EmailAllDialog recipients={people} context={now} onOpenChange={() => {}} returnLabels={[]} createRunner={createRunner} />
+      <EmailAllDialog
+        recipients={people}
+        context={now}
+        onOpenChange={() => {}}
+        returnLabels={[]}
+        createRunner={createRunner}
+      />
     );
     const { rerender } = render(at(ctx));
     return (now: EmailContext) => rerender(at(now));
@@ -549,7 +742,11 @@ describe("Manda a tutti (AC13, AC15)", () => {
   it("the links are created and the read after it fails: an error with a retry, the list as it was (REV4-1)", async () => {
     server.board.mockResolvedValueOnce(board(ledger(), { links: [] }));
     const change = living(context(guests, { links: [] }));
-    server.board.mockResolvedValueOnce({ ok: false, code: "error", message: "Non sono riuscito a leggere. Riprova." });
+    server.board.mockResolvedValueOnce({
+      ok: false,
+      code: "error",
+      message: "Non sono riuscito a leggere. Riprova.",
+    });
     await userEvent.click(await screen.findByRole("button", { name: "Manda 3 email" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Riprova");
     change(context(guests));
@@ -575,7 +772,8 @@ describe("Manda a tutti (AC13, AC15)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Vedi chi riceve" }));
     await userEvent.click(button("Manda 3 email"));
     expect(button("Un attimo…").disabled).toBe(true);
-    for (const box of screen.getAllByRole<HTMLButtonElement>("checkbox")) expect(box.disabled).toBe(true);
+    for (const box of screen.getAllByRole<HTMLButtonElement>("checkbox"))
+      expect(box.disabled).toBe(true);
     created({ ok: true, data: { created: 1 } });
     await screen.findByTestId("run-summary");
   });
@@ -588,17 +786,34 @@ describe("Manda a tutti (AC13, AC15)", () => {
   });
 
   const nina = person("nina", "Nina", "nina@example.test", { partyOnly: true });
-  const family = { kind: "group", id: "g", name: "Famiglia Prova", memberIds: ["anna", "luca", "nina"] } as const;
+  const family = {
+    kind: "group",
+    id: "g",
+    name: "Famiglia Prova",
+    memberIds: ["anna", "luca", "nina"],
+  } as const;
   const mixedGuests = [guests[0]!, guests[1]!, nina];
   const groupLink = { id: "link-g", groupId: "g", guestId: null, splitId: null };
   const both = {
-    wedding: drawnPart("anna", "Anna", { people: [{ id: "anna", first_name: "Anna" }, { id: "luca", first_name: "Luca" }], hash: "hash-w" }),
+    wedding: drawnPart("anna", "Anna", {
+      people: [
+        { id: "anna", first_name: "Anna" },
+        { id: "luca", first_name: "Luca" },
+      ],
+      hash: "hash-w",
+    }),
     party: drawnPart("nina", "Nina", { event: "party", style: "nero-oro", hash: "hash-p" }),
   };
   const mixed = (facts: object = FACTS) => {
     server.board.mockResolvedValue(board(ledger(), { links: [groupLink], facts }));
-    server.prepare.mockResolvedValue({ ok: true, data: { drawn: both, chat: { wedding: null, party: null } } });
-    living(context(mixedGuests, { links: [linkTo("x", { id: "link-g", groupId: "g", guestId: null })] }), [{ ...family, memberIds: [...family.memberIds] }]);
+    server.prepare.mockResolvedValue({
+      ok: true,
+      data: { drawn: both, chat: { wedding: null, party: null } },
+    });
+    living(
+      context(mixedGuests, { links: [linkTo("x", { id: "link-g", groupId: "g", guestId: null })] }),
+      [{ ...family, memberIds: [...family.memberIds] }],
+    );
   };
 
   it("a mixed group: each address its own email, with the card that is hers", async () => {
@@ -614,23 +829,39 @@ describe("Manda a tutti (AC13, AC15)", () => {
   });
 
   it("a text of the party that lacks a datum: said before starting, and only the party waits (REV4-2)", async () => {
-    const texts = { ...FACTS.texts, party: { ...FACTS.texts.party, email: { value: "Alle {ora}!", version: 1 } } };
+    const texts = {
+      ...FACTS.texts,
+      party: { ...FACTS.texts.party, email: { value: "Alle {ora}!", version: 1 } },
+    };
     mixed({ ...FACTS, texts });
-    expect((await screen.findByText(/Il testo dell'email usa l'ora/)).textContent).toContain("(Party)");
-    expect(screen.getByText("Testo da completare (1)").closest("details")!.textContent).toContain("Nina");
+    expect((await screen.findByText(/Il testo dell'email usa l'ora/)).textContent).toContain(
+      "(Party)",
+    );
+    expect(screen.getByText("Testo da completare (1)").closest("details")!.textContent).toContain(
+      "Nina",
+    );
     await userEvent.click(button("Manda 2 email"));
     await screen.findByTestId("run-summary");
     expect(server.send.mock.calls.map((c) => c[0].guestId)).toEqual(["anna", "luca"]);
   });
 
   it("the subject changed since the start: it stops and says so; Riprendi goes on with the new one (REV4-6)", async () => {
-    server.send.mockResolvedValueOnce(OK).mockResolvedValueOnce({ kind: "skip", why: "changed", what: "subject" });
+    server.send
+      .mockResolvedValueOnce(OK)
+      .mockResolvedValueOnce({ kind: "skip", why: "changed", what: "subject" });
     dialog();
     const go = await screen.findByRole("button", { name: "Manda 3 email" });
-    const texts = { ...FACTS.texts, wedding: { ...FACTS.texts.wedding, subject: { value: "Nuovo", version: 1 } } };
-    server.board.mockResolvedValue(board(ledger([emailCopy(annaMail)]), { facts: { ...FACTS, texts } }));
+    const texts = {
+      ...FACTS.texts,
+      wedding: { ...FACTS.texts.wedding, subject: { value: "Nuovo", version: 1 } },
+    };
+    server.board.mockResolvedValue(
+      board(ledger([emailCopy(annaMail)]), { facts: { ...FACTS, texts } }),
+    );
     await userEvent.click(go);
-    expect((await screen.findByRole("alert")).textContent).toContain("è cambiato l'oggetto dell'email");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "è cambiato l'oggetto dell'email",
+    );
     const words = { subject: null, email: null, responsesUntil: null };
     expect(server.send.mock.calls[1]![0].seen).toBe(seenMark(words, "luca@example.test"));
     await userEvent.click(await enabled("Riprendi (2 rimasti)"));
@@ -646,7 +877,10 @@ describe("Manda a tutti (AC13, AC15)", () => {
     dialog();
     await userEvent.click(await screen.findByRole("button", { name: "Vedi chi riceve" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /^Luca/ }));
-    const texts = { ...FACTS.texts, wedding: { ...FACTS.texts.wedding, subject: { value: "Nuovo", version: 1 } } };
+    const texts = {
+      ...FACTS.texts,
+      wedding: { ...FACTS.texts.wedding, subject: { value: "Nuovo", version: 1 } },
+    };
     server.board.mockResolvedValue(board(ledger(), { facts: { ...FACTS, texts } }));
     await userEvent.click(button("Manda 2 email"));
     expect((await screen.findByRole("alert")).textContent).toBe(
@@ -669,10 +903,17 @@ describe("Manda a tutti (AC13, AC15)", () => {
     await userEvent.click(button("Interrompi"));
     answer(OK);
     await screen.findByText("Fermo a 1 di 3.");
-    const texts = { ...FACTS.texts, wedding: { ...FACTS.texts.wedding, email: { value: "Nuovo", version: 1 } } };
-    server.board.mockResolvedValue(board(ledger([emailCopy(annaMail)]), { facts: { ...FACTS, texts } }));
+    const texts = {
+      ...FACTS.texts,
+      wedding: { ...FACTS.texts.wedding, email: { value: "Nuovo", version: 1 } },
+    };
+    server.board.mockResolvedValue(
+      board(ledger([emailCopy(annaMail)]), { facts: { ...FACTS, texts } }),
+    );
     await userEvent.click(button("Riprendi (2 rimasti)"));
-    expect((await screen.findByRole("alert")).textContent).toContain("è cambiato il testo dell'email");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "è cambiato il testo dell'email",
+    );
     expect(server.send).toHaveBeenCalledTimes(1);
     await userEvent.click(await enabled("Riprendi (2 rimasti)"));
     await waitFor(() => expect(screen.getByRole("heading").textContent).toBe("Fatto"));
@@ -690,10 +931,14 @@ describe("Manda a tutti (AC13, AC15)", () => {
   describe("new words never leave unseen (REV4-14)", () => {
     const withWords = (event: "wedding" | "party", value: string, from: object = FACTS) => {
       const facts = from as typeof FACTS;
-      const texts = { ...facts.texts, [event]: { ...facts.texts[event], subject: { value, version: 1 } } };
+      const texts = {
+        ...facts.texts,
+        [event]: { ...facts.texts[event], subject: { value, version: 1 } },
+      };
       return { ...FACTS, texts };
     };
-    const mixedBoard = (facts: object, sent = ledger()) => board(sent, { links: [groupLink], facts });
+    const mixedBoard = (facts: object, sent = ledger()) =>
+      board(sent, { links: [groupLink], facts });
     /** Anna has left, then "Interrompi": Luca (wedding) and Nina (party) are still to go. */
     const stopped = async () => {
       let answer: (r: EmailReply) => void = () => {};
@@ -725,7 +970,9 @@ describe("Manda a tutti (AC13, AC15)", () => {
       expect(screen.queryByText("Ho finito.")).toBeNull();
       expect(screen.getByText("Prima c'è un'email da guardare.")).toBeTruthy();
       await userEvent.click(await enabled("Riprova chi non è partito (1)"));
-      await waitFor(() => expect(screen.getByTestId("run-summary").textContent).toBe("Partite 3, non partite 0"));
+      await waitFor(() =>
+        expect(screen.getByTestId("run-summary").textContent).toBe("Partite 3, non partite 0"),
+      );
       expect(ids()).toEqual(["anna", "luca", "marta", "anna"]);
     });
 
@@ -742,7 +989,9 @@ describe("Manda a tutti (AC13, AC15)", () => {
 
     it("both changed: one after the other, and nothing leaves until both were seen", async () => {
       await stopped();
-      server.board.mockResolvedValue(mixedBoard(withWords("party", "Festa", withWords("wedding", "Nozze")), anna));
+      server.board.mockResolvedValue(
+        mixedBoard(withWords("party", "Festa", withWords("wedding", "Nozze")), anna),
+      );
       await userEvent.click(button("Riprendi (2 rimasti)"));
       await screen.findByTitle("Anteprima dell'email per Luca");
       await userEvent.click(await enabled("Riprendi (2 rimasti)"));
@@ -754,10 +1003,20 @@ describe("Manda a tutti (AC13, AC15)", () => {
 
     /** The party's email now needs the hour, which nobody has written. */
     const wantsHour = () => {
-      const texts = { ...FACTS.texts, party: { ...FACTS.texts.party, email: { value: "Alle {ora}!", version: 1 } } };
+      const texts = {
+        ...FACTS.texts,
+        party: { ...FACTS.texts.party, email: { value: "Alle {ora}!", version: 1 } },
+      };
       return { ...FACTS, texts };
     };
-    const noHour = { kind: "stop", why: "text", event: "party", field: "email", missing: ["{ora}"], invalid: null };
+    const noHour = {
+      kind: "stop",
+      why: "text",
+      event: "party",
+      field: "email",
+      missing: ["{ora}"],
+      invalid: null,
+    };
     const HOUR = /^Il testo dell'email usa l'ora, che non c'è ancora\./;
 
     it("the party's new words cannot be composed: said, and Riprendi goes on with the wedding alone (QA5-3)", async () => {
@@ -766,7 +1025,11 @@ describe("Manda a tutti (AC13, AC15)", () => {
       server.preview.mockResolvedValue({ ok: false, answer: noHour });
       await userEvent.click(button("Riprendi (2 rimasti)"));
       expect(await screen.findByText(HOUR)).toBeTruthy();
-      expect(await screen.findByText("Se tocchi Riprendi partono gli altri: gli inviti del party restano fuori.")).toBeTruthy();
+      expect(
+        await screen.findByText(
+          "Se tocchi Riprendi partono gli altri: gli inviti del party restano fuori.",
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(/quando l'email qui sopra è pronta/)).toBeNull();
       expect(ids()).toEqual(["anna"]);
       await userEvent.click(await enabled("Riprendi (2 rimasti)"));
@@ -804,7 +1067,9 @@ describe("Manda a tutti (AC13, AC15)", () => {
       await userEvent.click(await enabled("Riprendi (2 rimasti)"));
       await screen.findByTitle("Anteprima dell'email per Luca");
       const facts = withWords("wedding", "Nozze", wantsHour());
-      server.board.mockResolvedValue(mixedBoard({ ...facts, settings: { ...FACTS.settings, partyTime: "21:00" } }, anna));
+      server.board.mockResolvedValue(
+        mixedBoard({ ...facts, settings: { ...FACTS.settings, partyTime: "21:00" } }, anna),
+      );
       await userEvent.click(await enabled("Riprendi (2 rimasti)"));
       expect(await screen.findByTitle("Anteprima dell'email per Nina")).toBeTruthy();
       expect(ids()).toEqual(["anna"]);
@@ -818,7 +1083,9 @@ describe("Manda a tutti (AC13, AC15)", () => {
       server.preview.mockImplementationOnce(() => new Promise(() => {}));
       await userEvent.click(button("Riprendi (2 rimasti)"));
       await userEvent.click(await screen.findByRole("checkbox", { name: /^Nina/ }));
-      server.board.mockResolvedValue(mixedBoard(withWords("wedding", "Nozze", withWords("party", "Festa")), anna));
+      server.board.mockResolvedValue(
+        mixedBoard(withWords("wedding", "Nozze", withWords("party", "Festa")), anna),
+      );
       await userEvent.click(await enabled("Riprendi (1 rimasto)"));
       await screen.findByTitle("Anteprima dell'email per Luca");
       await userEvent.click(screen.getByRole("checkbox", { name: /^Nina/ }));
@@ -830,7 +1097,10 @@ describe("Manda a tutti (AC13, AC15)", () => {
     it("a preview that fails for another reason is not seen: Riprendi waits and says the way out (QA5-3)", async () => {
       await stopped();
       server.board.mockResolvedValue(mixedBoard(withWords("party", "Festa"), anna));
-      server.preview.mockResolvedValueOnce({ ok: false, answer: { kind: "stop", why: "unavailable" } });
+      server.preview.mockResolvedValueOnce({
+        ok: false,
+        answer: { kind: "stop", why: "unavailable" },
+      });
       await userEvent.click(button("Riprendi (2 rimasti)"));
       expect(
         await screen.findByText(
@@ -847,14 +1117,20 @@ describe("Manda a tutti (AC13, AC15)", () => {
       server.board.mockResolvedValue(mixedBoard(withWords("wedding", "Nozze"), anna));
       let show: () => void = () => {};
       const reply = await server.preview({ guestId: "luca" });
-      server.preview.mockImplementationOnce(() => new Promise((resolve) => (show = () => resolve(reply))));
+      server.preview.mockImplementationOnce(
+        () => new Promise((resolve) => (show = () => resolve(reply))),
+      );
       await userEvent.click(button("Riprendi (2 rimasti)"));
-      expect(await screen.findByText("Puoi andare avanti quando l'email qui sopra è pronta.")).toBeTruthy();
+      expect(
+        await screen.findByText("Puoi andare avanti quando l'email qui sopra è pronta."),
+      ).toBeTruthy();
       expect(button("Riprendi (2 rimasti)").disabled).toBe(true);
       await waitFor(() => expect(server.preview).toHaveBeenCalledTimes(2));
       await userEvent.click(button("Chiudi anteprima per Luca"));
       expect(screen.getByText("Prima guarda l'email: tocca Anteprima email di Luca.")).toBeTruthy();
-      server.preview.mockImplementationOnce(() => new Promise((resolve) => (show = () => resolve(reply))));
+      server.preview.mockImplementationOnce(
+        () => new Promise((resolve) => (show = () => resolve(reply))),
+      );
       await userEvent.click(button("Anteprima email per Luca"));
       await waitFor(() => expect(server.preview).toHaveBeenCalledTimes(3));
       expect(button("Riprendi (2 rimasti)").disabled).toBe(true);
@@ -877,7 +1153,12 @@ describe("Manda a tutti (AC13, AC15)", () => {
 
   it("over 12 names is counted on each card, not on the whole group (REV4-9)", async () => {
     const many = Array.from({ length: 14 }, (_, i) =>
-      person(`p${i}`, "Anna", i === 0 || i === 8 ? `p${i}@example.test` : null, i < 8 ? {} : { partyOnly: true }),
+      person(
+        `p${i}`,
+        "Anna",
+        i === 0 || i === 8 ? `p${i}@example.test` : null,
+        i < 8 ? {} : { partyOnly: true },
+      ),
     );
     server.board.mockResolvedValue(board(ledger(), { links: [groupLink] }));
     living(context(many, { links: [linkTo("x", { id: "link-g", groupId: "g", guestId: null })] }), [
@@ -889,22 +1170,44 @@ describe("Manda a tutti (AC13, AC15)", () => {
 
   it("a Scegli tu group: one link per invitation, one email per address", async () => {
     const splits = [
-      { kind: "split", id: "s1", groupId: "g", linkGuestId: null, name: "Anna e Luca", memberIds: ["anna", "luca"] },
-      { kind: "split", id: "s2", groupId: "g", linkGuestId: "marta", name: "Marta Prova", memberIds: ["marta"] },
+      {
+        kind: "split",
+        id: "s1",
+        groupId: "g",
+        linkGuestId: null,
+        name: "Anna e Luca",
+        memberIds: ["anna", "luca"],
+      },
+      {
+        kind: "split",
+        id: "s2",
+        groupId: "g",
+        linkGuestId: "marta",
+        name: "Marta Prova",
+        memberIds: ["marta"],
+      },
     ] as const;
     const links = [
       { id: "link-s1", groupId: null, guestId: null, splitId: "s1" },
       { id: "link-marta", groupId: null, guestId: "marta", splitId: null },
     ];
-    server.board.mockResolvedValueOnce(board(ledger(), { links: [links[1]] })).mockResolvedValue(board(ledger(), { links }));
+    server.board
+      .mockResolvedValueOnce(board(ledger(), { links: [links[1]] }))
+      .mockResolvedValue(board(ledger(), { links }));
     server.prepare.mockImplementation(async ({ linkId }: { linkId: string }) => ({
       ok: true,
       data: {
-        drawn: { wedding: linkId === "link-s1" ? both.wedding : drawnPart("marta", "Marta"), party: null },
+        drawn: {
+          wedding: linkId === "link-s1" ? both.wedding : drawnPart("marta", "Marta"),
+          party: null,
+        },
         chat: { wedding: null, party: null },
       },
     }));
-    living(context(guests, { links: [linkTo("marta")] }), splits.map((s) => ({ ...s, memberIds: [...s.memberIds] })));
+    living(
+      context(guests, { links: [linkTo("marta")] }),
+      splits.map((s) => ({ ...s, memberIds: [...s.memberIds] })),
+    );
     await userEvent.click(await screen.findByRole("button", { name: "Manda 3 email" }));
     await screen.findByTestId("run-summary");
     expect(server.createLinks).toHaveBeenCalledExactlyOnceWith({ targets: [{ splitId: "s1" }] });
@@ -918,7 +1221,11 @@ describe("Manda a tutti (AC13, AC15)", () => {
   it("more than a day can take: how many today, the rest over the next days, no date promised (REV4-5)", async () => {
     server.board.mockResolvedValue(board(ledger(), { cap: 1 }));
     dialog();
-    expect(await screen.findByText(/Oggi ne partono 1; le altre 2 nei giorni dopo, al massimo 1 al giorno\./)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        /Oggi ne partono 1; le altre 2 nei giorni dopo, al massimo 1 al giorno\./,
+      ),
+    ).toBeTruthy();
   });
 
   it("Riprendi: each reason is the true one, and nobody is called the partner (REV4-4)", async () => {
@@ -930,14 +1237,27 @@ describe("Manda a tutti (AC13, AC15)", () => {
     await userEvent.click(button("Interrompi"));
     answer(OK);
     await screen.findByText("Fermo a 1 di 3.");
-    const leaving = emailCopy({ id: "luca", firstName: "Luca", address: "luca@example.test" }, { status: "claimed" });
+    const leaving = emailCopy(
+      { id: "luca", firstName: "Luca", address: "luca@example.test" },
+      { status: "claimed" },
+    );
     server.board.mockResolvedValue(board(ledger([emailCopy(annaMail), leaving])));
-    const no = { guestId: "marta", status: "no" as const, diet: [], dietNote: null, answeredAt: "2026-12-23T09:00:00Z" };
+    const no = {
+      guestId: "marta",
+      status: "no" as const,
+      diet: [],
+      dietNote: null,
+      answeredAt: "2026-12-23T09:00:00Z",
+    };
     change(context(guests, { snapshot: { responses: [no] } }));
     await userEvent.click(button("Riprendi (2 rimasti)"));
     await waitFor(() => expect(screen.getByRole("heading").textContent).toBe("Fatto"));
-    expect(screen.getByText("Stavano partendo: guarda fra poco (1)").closest("details")!.textContent).toContain("Luca");
-    expect(screen.getByText("Da controllare (1)").closest("details")!.textContent).toContain("Marta: Ha risposto No");
+    expect(
+      screen.getByText("Stavano partendo: guarda fra poco (1)").closest("details")!.textContent,
+    ).toContain("Luca");
+    expect(screen.getByText("Da controllare (1)").closest("details")!.textContent).toContain(
+      "Marta: Ha risposto No",
+    );
     expect(screen.getByTestId("email-all").textContent).not.toContain("partner");
   });
 });

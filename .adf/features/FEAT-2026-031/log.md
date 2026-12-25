@@ -25,6 +25,8 @@
 ## F5, 2026-12-25
 - PR 48. First CI run red: every failure was a check that read the page too early or an old locator, no product change needed (qa-1, last section).
 
+- Second CI run (78496e3f) all green, old-schema projects included. Merged as b7c4a6df on 2026-12-25 after the couple's explicit yes; production looked at read-only (Invitati, Sala, Soldi, Home at 1440 and 390 px), no runtime errors. Not tried on a real phone.
+
 ## Known limits
 - Crossing 1024 px with the selection sheet open restarts its unsent choice.
 - "Posiziona tutti" still packs the tables at the top of the room (as before): names then fall back to the short sign with the list under the map.

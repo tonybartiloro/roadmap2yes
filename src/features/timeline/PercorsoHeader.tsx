@@ -71,9 +71,8 @@ export function referenceLine(view: PercorsoView): string | null {
 }
 
 /**
- * Header of the Percorso (design §3.4): title, reference status with badge and linked location,
- * scenario selector (only with the decision open and ≥ 2 scenarios), filters with counter and
- * the "Miei / di {partner} / Tutti" shortcut.
+ * Header of the Percorso: the title, then the reference (date, badge, scenario) and whose tasks are
+ * shown with the filters. On a phone a card and a row under it; from 1024 px one band.
  */
 export function PercorsoHeader({
   view,
@@ -95,8 +94,12 @@ export function PercorsoHeader({
 }) {
   const { reference } = view;
   const line = referenceLine(view);
+  // the date is the part in bold
+  const dateAt = line
+    ? line.indexOf(reference?.scenario.kind === "period" ? "dal " : "sul ") + 4
+    : 0;
   return (
-    <div className="flex flex-col gap-3" data-testid="percorso-header">
+    <div className="flex flex-col" data-testid="percorso-header">
       <PageHeader
         title={
           // focus comes back here when a task is gone (PercorsoScreen)
@@ -108,52 +111,66 @@ export function PercorsoHeader({
         action={
           onAdd ? <AddButton label="Aggiungi un compito" testId="task-add" onClick={onAdd} /> : null
         }
-        className="mb-0 md:mb-0"
       />
 
-      {reference ? (
-        <div className="flex flex-col gap-2" data-testid="reference-status">
-          <p className="text-base">{line}</p>
-          <div className="flex flex-wrap items-center gap-1">
-            <ReferenceBadge
-              status={reference.status}
-              setBy={reference.source === "manual" ? reference.setByName : null}
-              locationName={reference.scenario.locationText}
-            />
-            <ReferenceHelp nearest={reference.source === "automatic" && view.pickerAvailable} />
-          </div>
-          {view.decisionTaken ? (
-            <p className="text-muted-foreground text-sm">{COPY.decisionTakenExplanation}</p>
-          ) : null}
+      <div className="lg:bg-card lg:shadow-card flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:rounded-xl lg:px-5 lg:py-2.5">
+        <div
+          // beside the controls: it wraps inside itself, they stay on the right
+          className="bg-card shadow-card flex min-w-0 flex-col gap-2 rounded-lg p-4 lg:min-w-[22rem] lg:flex-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-1 lg:bg-transparent lg:p-0 lg:shadow-none"
+          data-testid="reference-status"
+        >
+          {reference && line ? (
+            <>
+              <p className="text-base">
+                {line.slice(0, dateAt)}
+                <strong className="font-semibold">{line.slice(dateAt)}</strong>
+              </p>
+              <div className="flex flex-wrap items-center gap-1">
+                <ReferenceBadge
+                  status={reference.status}
+                  setBy={reference.source === "manual" ? reference.setByName : null}
+                  locationName={reference.scenario.locationText}
+                />
+                <ReferenceHelp nearest={reference.source === "automatic" && view.pickerAvailable} />
+              </div>
+              {view.pickerAvailable ? (
+                <ScenarioPicker
+                  scenarios={view.pickerScenarios}
+                  reference={reference}
+                  previewId={view.preview ? previewId : null}
+                />
+              ) : null}
+              {view.decisionTaken ? (
+                <p className="text-muted-foreground text-sm lg:w-full">
+                  {COPY.decisionTakenExplanation}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-base">{COPY.noScenario}</p>
+              <Button asChild variant="outline" className="self-start lg:self-center">
+                <Link href={DATE_DECISION_HREF}>{COPY.addFirstScenario}</Link>
+              </Button>
+            </>
+          )}
         </div>
-      ) : (
-        <div className="flex flex-col items-start gap-2" data-testid="reference-status">
-          <p className="text-muted-foreground text-base">{COPY.noScenario}</p>
-          <Button asChild variant="outline">
-            <Link href={DATE_DECISION_HREF}>{COPY.addFirstScenario}</Link>
-          </Button>
-        </div>
-      )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {view.pickerAvailable ? (
-          <ScenarioPicker
-            scenarios={view.pickerScenarios}
-            reference={reference}
-            previewId={view.preview ? previewId : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:ml-auto lg:justify-end lg:gap-3">
+          <AssigneeShortcut
+            value={filters.assignee}
+            onChange={(assignee: AssigneeFilter) => onFiltersChange({ ...filters, assignee })}
+            partnerName={partnerName}
           />
-        ) : null}
-        <FiltersPanel
-          filters={filters}
-          onChange={onFiltersChange}
-          partnerName={partnerName}
-          matchCount={matchCount}
-        />
-        <AssigneeShortcut
-          value={filters.assignee}
-          onChange={(assignee: AssigneeFilter) => onFiltersChange({ ...filters, assignee })}
-          partnerName={partnerName}
-        />
+          <div className="lg:order-first">
+            <FiltersPanel
+              filters={filters}
+              onChange={onFiltersChange}
+              partnerName={partnerName}
+              matchCount={matchCount}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

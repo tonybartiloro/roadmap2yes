@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { MailX } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PageHeader } from "@/components/PageHeader";
 import { EmailTextForm } from "@/features/email-texts/EmailTextForm";
 import { SecurityEmailView } from "@/features/email-texts/SecurityEmailView";
 import {
@@ -16,6 +15,8 @@ import { loadEmailTexts, type Db } from "@/features/email-texts/data";
 import { emailNotOff } from "@/components/email-status";
 import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
+import { OPTION_CARD } from "@/features/settings/card";
+import { OptionPage } from "../../OptionPage";
 
 export const metadata: Metadata = { title: "Testi delle email" };
 
@@ -38,23 +39,26 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
   const snapshot = await loadEmailTexts(db, userId);
   if (snapshot.ready && !snapshot.allowed) {
     return (
-      <div className="flex max-w-xl flex-col gap-2" data-testid={INVITE_ONLY_COPY.testId}>
-        <h1 className="font-heading text-page">{INVITE_ONLY_COPY.title}</h1>
-        <p className="text-muted-foreground text-lg">{INVITE_ONLY_COPY.body}</p>
-      </div>
+      <OptionPage title={INVITE_ONLY_COPY.title}>
+        <p className={`${OPTION_CARD} text-muted-foreground`} data-testid={INVITE_ONLY_COPY.testId}>
+          {INVITE_ONLY_COPY.body}
+        </p>
+      </OptionPage>
     );
   }
 
   const emailEnabled = emailNotOff(await loadEmailState());
   const item = snapshot.items.find((candidate) => candidate.kind === entry.kind);
 
+  // From 1280 px an editable text has its preview beside it: more room than the other pages.
   return (
-    <div className="flex max-w-xl min-w-0 flex-col gap-4">
-      <PageHeader
-        title={entry.name}
-        back={{ href: "/altro/testi-email", label: LIST_COPY.backToList }}
-        className="mb-0 md:mb-0"
-      />
+    <OptionPage
+      title={entry.name}
+      back={{ href: "/altro/testi-email", label: LIST_COPY.backToList }}
+      {...(entry.kind === "temp_code" || entry.kind === "email_changed"
+        ? {}
+        : { className: "xl:max-w-[1100px]" })}
+    >
       {entry.kind === "temp_code" || entry.kind === "email_changed" ? (
         <>
           {!emailEnabled ? (
@@ -75,6 +79,6 @@ export default async function EmailTextPage({ params }: { params: Promise<{ emai
           emailEnabled={emailEnabled}
         />
       ) : null}
-    </div>
+    </OptionPage>
   );
 }

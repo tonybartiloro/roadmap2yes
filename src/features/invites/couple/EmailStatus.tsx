@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { readAgain } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -166,7 +167,8 @@ export function EmailSheet({
     setSending(false);
     setAnswer(next);
     if (reply.kind === "skip" && reply.why === "changed") again();
-    router.refresh();
+    if (reply.kind === "lost") readAgain(() => router.refresh());
+    else router.refresh();
   }
 
   /** Not away while it leaves: the answer would be lost. */
@@ -191,7 +193,7 @@ export function EmailSheet({
         </SheetHeader>
 
         {!job && jobs.length > 0 ? (
-          <p role="alert" className="border-border rounded-md border p-3 text-base">
+          <p role="alert" className="bg-muted rounded-md p-3 text-base">
             {NOBODY_CHOSEN}
           </p>
         ) : null}
@@ -243,7 +245,7 @@ export function EmailSheet({
               </Button>
             ) : null}
             {placeKnown || job.state === "invalid" ? null : (
-              <p role="note" className="border-border rounded-md border p-3 text-base">
+              <p role="note" className="bg-muted rounded-md p-3 text-base">
                 {PLACE_NOT_CHOSEN}
               </p>
             )}

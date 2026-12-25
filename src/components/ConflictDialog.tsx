@@ -146,7 +146,7 @@ export function ConflictDialog({
                       ["Tu", row.mine],
                       [partnerName, row.theirs],
                     ].map(([who, value]) => (
-                      <div key={who} className="border-border min-w-0 rounded-md border p-3">
+                      <div key={who} className="bg-muted min-w-0 rounded-md p-3">
                         <p className="text-muted-foreground text-sm">{who}</p>
                         <p className="break-words whitespace-pre-line">{value}</p>
                       </div>

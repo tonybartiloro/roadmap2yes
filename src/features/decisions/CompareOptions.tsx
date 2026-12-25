@@ -122,7 +122,7 @@ export function CompareOptions({
         role="region"
         aria-labelledby={headingId}
         tabIndex={0}
-        className="bg-card border-border focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+        className="bg-card shadow-card focus-visible:ring-ring relative max-w-full overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:outline-none lg:rounded-xl"
       >
         {/* Fixed narrow columns on a phone so a slice of the next option peeks in; the sticky
             label column has a side shadow as its edge. From 768 px: two equal columns. */}

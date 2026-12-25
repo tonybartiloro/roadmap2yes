@@ -205,14 +205,14 @@ export function LinkSheet({
             </Button>
           ) : null}
           {closed ? (
-            <p role="note" className="border-border rounded-md border p-3 text-base">
+            <p role="note" className="bg-muted rounded-md p-3 text-base">
               {ANSWERS_CLOSED}
             </p>
           ) : deadlineText ? (
             <p className="text-base">{deadlineText}</p>
           ) : null}
           {!dateChosen ? (
-            <p role="note" className="border-border rounded-md border p-3 text-base">
+            <p role="note" className="bg-muted rounded-md p-3 text-base">
               {DATE_NOT_CHOSEN}
             </p>
           ) : null}

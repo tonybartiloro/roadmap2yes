@@ -244,7 +244,7 @@ Decisioni: [ADR-0014](../adr/0014-temi-tradotti-in-lettura.md) per i temi tolti.
 - **Temi.** `src/themes/types.ts` e `catalog.ts` hanno quattro temi (Giardino, Velluto, Mediterraneo, Provenza) con i colori in esadecimale; `accent` (l'oro) è uguale in tutti. `npm run gen:themes` rigenera `src/app/themes.css`; non si modifica a mano.
 - **Nomi tolti.** `src/themes/approved.ts`: la tabella `RETIRED_THEMES` mappa gli otto nomi tolti sul tema più vicino. `currentThemeId(value)` traduce il nome salvato, `retiredThemeName(value)` dà l'etichetta per l'avviso in Aspetto. `resolveThemeId` e `getTheme` chiamano la traduzione prima di `isApprovedThemeId`: senza, i nomi tolti cadrebbero tutti su Giardino. Il valore salvato non viene mai scritto da una lettura: il cookie si scrive solo in `confirmSaved`, il database solo in `saveTheme`.
 - **Caratteri.** Cormorant Garamond è servita da file locali (`next/font/local`, `src/themes/files/`): 600 e 500 corsivo, in due file separati. Figtree resta com'era. `check:fonts` misura il totale. Le classi `text-page` e `text-section` sono dichiarate anche in `src/lib/utils.ts`, altrimenti `cn()` le scambia per colori.
-- **Regole centrali.** `src/app/globals.css`: angoli da `--radius-*`, ombra ai riquadri scritti a mano (`.bg-card.border.rounded-lg`), h3 e titoli sotto 20 px in Figtree, `--bar-space` (66 px più 12 px più 12 px più area sicura), attiva solo con `html:has([data-app-nav])` sotto 768 px. Le sei misure "Spazio sotto" usano questa variabile.
+- **Regole centrali.** `src/app/globals.css`: angoli da `--radius-*`, h3 e titoli sotto 20 px in Figtree, `--bar-space` (66 px più 12 px più 12 px più area sicura), attiva solo con `html:has([data-app-nav])` sotto 768 px. Le sei misure "Spazio sotto" usano questa variabile.
 - **Testata.** `src/components/PageHeader.tsx` (`title`, `back`, `help`, `action`) sostituisce `AppHeader` su tutte le pagine. Il logo sta nel menu da 1024 px e sopra il titolo sotto.
 - **Home.** `src/features/home/`: `HomeScreen`, `TodoCard` ("Fatto", "Annulla", "Apri"), `Tiles` e `Rings` per i riquadri, `sections.tsx` con un `Suspense` e un `SectionError` per ogni blocco. "Fatto" chiama `setTaskStatusAction` con `expectedVersion`; "Apri" porta a `/percorso?compito=<id>` (`src/app/(app)/percorso/page.tsx`), che apre il foglio del compito, o niente se l'id non esiste.
 - **Rose.** Otto WebP in `src/features/home/roses/`, usati da un CSS Module: il browser scarica solo quello del tema e della modalità. Lo script `npm run gen:roses` (`scripts/roses.ts`) le crea una volta sola sul computer dello sviluppatore. Nessun WebGL nelle pagine dell'app.
@@ -288,6 +288,26 @@ Decisione: [ADR-0016](../adr/0016-scheda-a-destra-sul-computer-foglio-sul-telefo
 - **Etichette sulla mappa.** `src/features/guests/map-labels.ts`: `placeLabels` piazza tutti i nomi in un solo passaggio, in ordine di sala. Ogni nome piazzato è un ostacolo per i successivi (sedie, cifre, altri nomi, bordo della sala). Le quattro posizioni sono dentro, sotto, sopra e di lato; se nessuna è libera il tavolo mostra la sigla e la lista "I tavoli" compare sotto la mappa. Il calcolo parte da 1024 px: sotto è vuoto, così server e idratazione sono uguali. `RoomView` lo chiama, `RoomMap` lo disegna.
 - **Test.** `src/domain/budget/outlook.test.ts` (ai confini 94,99 / 95 / 100 / 100,01 %), `src/features/budget/{layout,server,soldi,components}.test.tsx`, `src/features/guests/{person-column,shell-tables,map-labels,tables}.test.tsx`, `src/components/SideColumn.test.tsx`.
 
+## Pezzi comuni e Percorso, Data e location, Opzioni (FEAT-2026-032, uscita 3)
+
+Pezzi in `src/components/`, usati dalle pagine nuove. Il piano (`.adf/features/FEAT-2026-032/plan.md`) ha i contratti.
+
+- **`use-column-item.ts` (`useColumnItem`).** Dice quale elemento mostra la colonna di destra. Cambia solo quando la persona sceglie una riga, quando il suo filtro nasconde l'elemento (non dopo una sua scrittura), o quando l'elemento non esiste più: passa il successivo. I dati nuovi da soli non la cambiano. Vive nella schermata, quindi resta anche cambiando linguetta.
+- **`use-steady-wide.ts` (`useSteadyWide`).** Tiene `useWide` fermo mentre un foglio o una finestra di dialogo è aperta, così un tablet ruotato attraverso 1024 px non smonta quello che si sta scrivendo. Si riaggancia alla finestra appena la finestra di dialogo si chiude (`MutationObserver`).
+- **`use-hydrated.ts` (`useHydrated`).** `false` sul server e in idratazione, `true` dopo (`useSyncExternalStore`). Serve a montare il contenuto del computer solo dopo l'idratazione.
+- **`lost-write.ts` (`readAgain`).** Dopo una scrittura persa (rete assente, errore sulla strada, conflitto), la pagina si rilegge solo quando l'app risponde di nuovo: una sonda su `/brand/mark.svg` (timeout 5 s, attese da 2 s a 60 s, poi al ritorno della rete). Un `router.refresh()` senza risposta farebbe ricaricare la pagina e perderebbe il testo.
+- **`SideIndex.tsx`.** Indice a lato con gruppi di righe e una voce corrente: link con `aria-current="page"`, pulsante con `aria-current="true"`. Usato da Opzioni (`app/(app)/altro/OptionsFrame.tsx`), dalla Guida (`GuideSideIndex.tsx`) e da `PercorsoIndex.tsx`.
+- **`OptionRow.tsx`.** Riga di Opzioni e Guida: icona in cerchio, testo, freccia. L'intera riga è il link, quindi dentro non ci sono controlli.
+- **`Segmented.tsx`.** Scelta fra due o tre valori con l'aspetto delle linguette, ma con pulsanti premuti e non `tab`: le frecce non scrivono nulla. Usato per Come il dispositivo · Chiaro · Scuro.
+
+Percorso (`src/features/timeline/`, `app/percorso/`): `PercorsoScreen` è sempre montato, così cambiare attività non perde l'esito di una scrittura. `app/percorso/error.tsx` copre la pagina. La colonna di destra è da 1024 px; sotto, la scelta apre il foglio. I mesi del Percorso sono gruppi chiusi o aperti secondo la larghezza, come `TaskGroup` (`defaultOpen: "wide"`).
+
+Data e location (`app/(app)/scelte/(decisioni)/`): variante della regola 5 di ADR-0016. `layout.tsx` legge l'elenco delle due scelte e rende `DecisionsShell`; `page.tsx` e `[key]/` stanno nel gruppo, mentre `scelte/{loading,error}.tsx` restano fuori e coprono anche il layout. Un layout non si rilegge navigando, quindi la pagina chiama `router.refresh()` a ogni cambio d'indirizzo, come `budget/(soldi)/`. Sul computer `LocationColumn` (la card della location) arriva in un `Suspense` montato solo con `useSteadyWide`; il telefono non la aspetta. `CostCompare` sul computer è una riga chiusa (`quiet`), sul telefono una sezione sopra le card.
+
+Opzioni (`app/(app)/altro/layout.tsx`): nessuna lettura, quindi non può fallire. Su `/altro` rende solo la pagina; sulle sottopagine aggiunge `SideIndex` nella colonna. Con `?obbligatorio=1` niente indice. `loading.tsx` sta sotto il layout, così l'indice resta fermo durante il caricamento.
+
+Regali (`src/features/gifts/`): nessuna colonna di dettaglio, perché nessuna riga ne apre uno. Lista e Ricevuti restano i due pannelli montati, con il CSS; le linguette ci sono solo sotto 1024 px.
+
 ## Storico delle modifiche
 
 | Data | Feature | Modifica |
@@ -315,3 +335,4 @@ Decisione: [ADR-0016](../adr/0016-scheda-a-destra-sul-computer-foglio-sul-telefo
 | 2026-12-24 | FEAT-2026-029 | Nuova sezione "Nuova grafica" (uscita 1): quattro temi e traduzione dei nomi tolti (ADR-0014), caratteri locali, `PageHeader`, `--bar-space`, rose della Home; menu sotto e sopra 1024 px |
 | 2026-12-24 | FEAT-2026-030 | Sezione "Pagina Inviti e Manda una prova": stato sopra la linguetta, `InvitesTab` diviso in pezzi, foglio della prova, pagina di prova senza database, email di prova |
 | 2026-12-24 | FEAT-2026-031 | Sezione "Colonna di destra, conto unico e Soldi": `SideColumn` e `useWide`, route group `budget/(soldi)/` con una lettura, `outlook.ts` per Soldi e Home, `GuestsScreen` diviso, etichette della mappa in un passaggio (ADR-0016) |
+| 2026-12-25 | FEAT-2026-032 | Sezione "Pezzi comuni e Percorso, Data e location, Opzioni": `useColumnItem`, `useSteadyWide`, `useHydrated`, `readAgain`, `SideIndex`, `OptionRow`, `Segmented`; route group `scelte/(decisioni)/`; nota in ADR-0016 |

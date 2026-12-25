@@ -40,7 +40,8 @@ HTMLElement.prototype.scrollIntoView = () => {};
 
 import { toast } from "sonner";
 import type { GiftItem, GiftReceived, GiftReservation } from "@/domain/gifts";
-import { ItemsPanel, type ItemsPanelProps } from "./ItemsPanel";
+import { createRef } from "react";
+import { ItemsPanel, type ItemsPanelHandle, type ItemsPanelProps } from "./ItemsPanel";
 
 // The project has no jest-dom: the few matchers this file needs, as plain DOM checks.
 interface DomMatchers<R = unknown> {
@@ -124,17 +125,27 @@ function got(itemId: string | null, extra: Partial<GiftReceived> = {}): GiftRece
 
 const onMarkReceived = vi.fn();
 const onShowReceived = vi.fn();
+/** The panel with the screen's "+" beside it: the command that adds lives in the page header. */
 function renderPanel(props: Partial<ItemsPanelProps> = {}) {
+  const panel = createRef<ItemsPanelHandle>();
   return render(
-    <ItemsPanel
-      items={[]}
-      received={[]}
-      canWrite
-      atLimit={false}
-      onMarkReceived={onMarkReceived}
-      onShowReceived={onShowReceived}
-      {...props}
-    />,
+    <>
+      {props.canWrite === false ? null : (
+        <button type="button" onClick={() => panel.current?.openNew()}>
+          Aggiungi un regalo
+        </button>
+      )}
+      <ItemsPanel
+        ref={panel}
+        items={[]}
+        received={[]}
+        canWrite
+        atLimit={false}
+        onMarkReceived={onMarkReceived}
+        onShowReceived={onShowReceived}
+        {...props}
+      />
+    </>,
   );
 }
 const ok = (version = 2) => ({ ok: true as const, data: { version } });
@@ -199,14 +210,17 @@ describe("AC3 add and edit an item", () => {
     );
     // the page refreshes with the new row: the focus lands on it
     view.rerender(
-      <ItemsPanel
-        items={[created]}
-        received={[]}
-        canWrite
-        atLimit={false}
-        onMarkReceived={onMarkReceived}
-        onShowReceived={onShowReceived}
-      />,
+      <>
+        {null}
+        <ItemsPanel
+          items={[created]}
+          received={[]}
+          canWrite
+          atLimit={false}
+          onMarkReceived={onMarkReceived}
+          onShowReceived={onShowReceived}
+        />
+      </>,
     );
     await waitFor(() => expect(document.getElementById(`item-${created.id}`)).toHaveFocus());
   });
@@ -240,25 +254,6 @@ describe("AC3 add and edit an item", () => {
   it("AC3: a stored link that is not http(s) renders no anchor (AC14)", () => {
     renderPanel({ items: [item({ name: "Frullatore", url: "javascript:alert(1)" })] });
     expect(screen.queryByRole("link", { name: /Apri il link/ })).toBeNull();
-  });
-
-  it("AC3: at 200 live items the command stays visible, disabled with the reason, and does not open", async () => {
-    const user = userEvent.setup();
-    const many = Array.from({ length: 200 }, () => item());
-    renderPanel({ items: [...many, item({ deletedAt: "2026-12-02T10:00:00Z" })], atLimit: false });
-    const button = screen.getByRole("button", { name: "Aggiungi un regalo" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAccessibleDescription("Hai raggiunto il massimo di 200 voci.");
-    await user.click(button);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("AC3: deleted items do not count toward the limit", () => {
-    const many = Array.from({ length: 199 }, () => item());
-    renderPanel({ items: [...many, item({ deletedAt: "2026-12-02T10:00:00Z" })] });
-    expect(screen.getByRole("button", { name: "Aggiungi un regalo" })).not.toHaveAttribute(
-      "aria-disabled",
-    );
   });
 
   it("AC3: read-only has no commands and says so", () => {
@@ -331,6 +326,7 @@ describe("AC11 edit conflict", () => {
     await user.type(money, "60");
     await user.click(screen.getByRole("button", { name: "Salva" }));
     const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("ha modificato questo elemento («Frullatore»)");
     await user.click(within(dialog).getByRole("button", { name: "Vedi cosa è cambiato" }));
     expect(within(dialog).getByText(/€\s?95,50/)).toBeVisible();
     expect(within(dialog).getByText("Promesso da Anna")).toBeVisible();
@@ -441,7 +437,9 @@ describe("AC4 states and promise", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Segna promesso" }),
     );
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("L'ha appena prenotato Famiglia Verdi."),
+      expect(toast.error).toHaveBeenCalledWith("L'ha appena prenotato Famiglia Verdi.", {
+        description: "«Piatti»",
+      }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(nav.refresh).toHaveBeenCalled();
@@ -684,6 +682,7 @@ describe("AC10 delete with Annulla", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "Non posso ripristinarlo: la voce ha già un regalo ricevuto.",
+        { description: "«Piatti»" },
       ),
     );
   });
@@ -940,7 +939,9 @@ describe("R-15 guests' choices on the couple's list", () => {
       );
       await waitFor(() => expect(toastOptions("Prenotazione tolta.")).toBeDefined());
       toastOptions("Prenotazione tolta.")?.action?.onClick();
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(message, { description: "«Frullatore»" }),
+      );
     },
   );
 
@@ -1077,5 +1078,58 @@ describe("empty and list order", () => {
       "Prima",
       "Seconda",
     ]);
+  });
+});
+
+describe("writes with no answer name the item and leave no button busy", () => {
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+  const said = (what: string) =>
+    waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(`Non so se ${what} è stata salvata. Controlla.`),
+    );
+  const open = async (name: string, action: string) => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: `Altre azioni: ${name}` }));
+    await user.click(screen.getByRole("button", { name: action }));
+    return user;
+  };
+
+  it("delete", async () => {
+    // The screen is read again only once the app answers the probe (REV-1).
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    actions.removeItemAction.mockImplementation(lost);
+    renderPanel({ items: [item({ name: "Piatti" })] });
+    await open("Piatti", "Elimina");
+    await said("l'eliminazione di «Piatti»");
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Segna ricevuto: Piatti" })).toBeEnabled();
+  });
+
+  it("'Togli promesso', and two in a row each with its own message", async () => {
+    actions.setPromisedAction.mockImplementation(lost);
+    renderPanel({
+      items: [item({ name: "Piatti", promised: true }), item({ name: "Forno", promised: true })],
+    });
+    await open("Piatti", "Togli promesso");
+    await open("Forno", "Togli promesso");
+    await said("la promessa su «Piatti»");
+    await said("la promessa su «Forno»");
+    expect(screen.getByRole("button", { name: "Segna ricevuto: Forno" })).toBeEnabled();
+  });
+
+  it("a new item: the message is in the form, which keeps what was written", async () => {
+    actions.addItemAction.mockImplementation(lost);
+    renderPanel();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Aggiungi un regalo" }));
+    await user.click(screen.getByRole("radio", { name: "Regalo" }));
+    await user.type(screen.getByRole("textbox", { name: "Nome" }), "Vaso");
+    await user.click(screen.getByRole("button", { name: "Aggiungi" }));
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent("Non so se la voce «Vaso» è stata salvata. Controlla."),
+    );
+    expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe("Vaso");
+    expect(within(dialog).getByRole("button", { name: "Aggiungi" })).toBeEnabled();
   });
 });

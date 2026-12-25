@@ -16,6 +16,7 @@ import {
   type EmailKind,
 } from "@/domain/email-texts";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
+import { useMediaQuery } from "@/features/timeline/use-media-query";
 import { callEmailTextAction, countChars, sameTexts, settleDraft, type ActionCall } from "./client";
 import {
   CONFLICT_COPY,
@@ -98,6 +99,14 @@ export function EmailTextForm({
   const [forcing, setForcing] = useState(false);
   const [lostDraft, setLostDraft] = useState<Draft | null>(null);
   const [tab, setTab] = useState("text");
+  // From 1280 px the text and its preview are side by side (design §7). The classes draw it, so the
+  // server's page already has the two columns; the query only says both are mounted and how named.
+  const sideBySide = useMediaQuery("(min-width: 1280px)");
+  /** What a column is when there are no tabs to name it. */
+  const column = (label: string) =>
+    sideBySide
+      ? ({ forceMount: true, role: "region", "aria-label": label, tabIndex: -1 } as const)
+      : {};
   const refs = useRef<Partial<Record<EmailField, Control | null>>>({});
   const latest = useRef(draft);
   // Layout effect: runs before the preview's own effects, which ask for the draft.
@@ -332,13 +341,21 @@ export function EmailTextForm({
         </Alert>
       ) : null}
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-6"
+      >
+        <TabsList className="lg:w-fit lg:self-start xl:hidden">
           <TabsTrigger value="text">{FORM_COPY.tabText}</TabsTrigger>
           <TabsTrigger value="preview">{FORM_COPY.tabPreview}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="text" className="mt-2 flex min-w-0 flex-col gap-4 p-1">
+        <TabsContent
+          value="text"
+          {...column(FORM_COPY.tabText)}
+          className="mt-2 flex min-w-0 flex-col gap-4 p-1"
+        >
           {summary !== null && errors.length > 0 ? (
             <Alert variant="destructive" role="alert">
               <AlertTitle>{invalidSummary(errors.length)}</AlertTitle>
@@ -387,13 +404,8 @@ export function EmailTextForm({
             ))}
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {ready && dirty ? (
-              <p className="text-muted-foreground text-base">{FORM_COPY.unsavedChanges}</p>
-            ) : (
-              <span />
-            )}
-            <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col items-start gap-1">
               <Button
                 type="button"
                 aria-disabled={busy || !ready}
@@ -411,6 +423,9 @@ export function EmailTextForm({
                 </p>
               ) : null}
             </div>
+            {ready && dirty ? (
+              <p className="text-muted-foreground text-base">{FORM_COPY.unsavedChanges}</p>
+            ) : null}
           </div>
 
           {ready && saved.modified ? (
@@ -458,7 +473,7 @@ export function EmailTextForm({
           ) : null}
         </TabsContent>
 
-        <TabsContent value="preview" className="mt-2 p-1">
+        <TabsContent value="preview" {...column(FORM_COPY.tabPreview)} className="mt-2 min-w-0 p-1">
           <EmailPreview
             kind={kind}
             getDraft={() => latest.current}

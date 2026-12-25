@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   estimate as estimateOf,
@@ -81,33 +82,49 @@ export function PeopleChange({
   writerName = null,
   text: textOverride,
   operators = 0,
+  card = false,
 }: PeopleNames & {
   context: EstimateContext;
   resolved: ResolvedPeople;
   showSource?: boolean;
   /** The counted operators, read-only: "per 92 persone · 5 operatori" (0 = as before). */
   operators?: number;
+  /** In a card of its own (Costi stimati): the number, its source below, a button on the right. */
+  card?: boolean;
   /** Replaces the people text (0 people: the explanation instead of "per 0 persone"). */
   text?: string;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const people = resolved.people ? forPeopleText(resolved.people, operators) : null;
+  const source = showSource && resolved.people ? SOURCE_TEXT[resolved.source] : null;
   const text =
     textOverride ??
-    (resolved.people
-      ? `${forPeopleText(resolved.people, operators)}${showSource ? ` · ${SOURCE_TEXT[resolved.source]}` : ""}`
-      : "Numero non disponibile");
+    (people ? [people, source].filter(Boolean).join(" · ") : "Numero non disponibile");
   // No "·" before "Cambia": a separator wrapped to the start of the next line dangles at 320 px.
   return (
-    <p className="text-muted-foreground flex flex-wrap items-center gap-x-2">
-      <span>{text}</span>
+    <div
+      className={
+        card
+          ? "bg-card shadow-card flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg p-5 lg:rounded-xl"
+          : "text-muted-foreground flex flex-wrap items-center gap-x-2"
+      }
+    >
+      {card && !textOverride && people ? (
+        <p className="min-w-0">
+          <span className="block font-semibold first-letter:uppercase">{people}</span>{" "}
+          <span className="text-muted-foreground block text-sm">{source}</span>
+        </p>
+      ) : (
+        <span className={card ? "min-w-0 flex-1" : undefined}>{text}</span>
+      )}
       {context.writesReady ? (
         <>
           <Button
             ref={button}
             type="button"
-            variant="link"
-            className="h-11 px-1 underline"
+            variant={card ? "outline" : "link"}
+            className={card ? "h-11" : "h-11 px-0 underline"}
             onClick={() => setOpen(true)}
           >
             Cambia
@@ -123,7 +140,7 @@ export function PeopleChange({
           />
         </>
       ) : null}
-    </p>
+    </div>
   );
 }
 
@@ -174,7 +191,14 @@ export function EstimateSummary({
     head = <p className="font-semibold">Costi da inserire</p>;
     rest =
       onAddCosts && context.writesReady ? (
-        <Button type="button" variant="outline" className="self-start" onClick={onAddCosts}>
+        // a text button: its padding is taken back, so the icon meets the text above
+        <Button
+          type="button"
+          variant="ghost"
+          className="-ml-3 self-start px-3"
+          onClick={onAddCosts}
+        >
+          <Plus aria-hidden className="size-4" />
           Aggiungi i costi
         </Button>
       ) : null;
@@ -190,9 +214,13 @@ export function EstimateSummary({
   } else {
     head =
       legacy || hasTotal(estimate) ? (
-        <p className="text-xl font-semibold tabular-nums">
-          {bare ? total : `Totale stimato ${total}`}
-        </p>
+        bare ? (
+          <p className="font-heading text-[2.75rem] leading-[2.75rem] [overflow-wrap:anywhere] lining-nums">
+            {total}
+          </p>
+        ) : (
+          <p className="text-xl font-semibold tabular-nums">Totale stimato {total}</p>
+        )
       ) : null;
     people = legacy ? null : state === "no_people" ? (
       <PeopleChange context={context} resolved={resolved} text={NO_PEOPLE_MESSAGE} {...names} />

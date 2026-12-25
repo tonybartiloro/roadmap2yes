@@ -55,7 +55,7 @@ export function ScenarioEditor({
           return (
             <li
               key={scenario.id}
-              className="border-border bg-card flex flex-col gap-4 rounded-lg border p-4"
+              className="bg-card shadow-card flex flex-col gap-4 rounded-lg p-4 lg:rounded-xl"
               data-testid="scenario-item"
             >
               <div className="flex items-center justify-between gap-2">

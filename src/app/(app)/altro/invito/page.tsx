@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/ui/badge";
 import {
   ChangePendingEmailForm,
   CreateWithCodeForm,
@@ -18,6 +16,9 @@ import { displayName } from "@/lib/display-name";
 import { emailNotOff } from "@/components/email-status";
 import { loadEmailState } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
+import { Badge } from "@/components/ui/badge";
+import { OPTION_CARD } from "@/features/settings/card";
+import { OptionPage } from "../OptionPage";
 
 export const metadata: Metadata = { title: "Invito al partner" };
 
@@ -28,6 +29,16 @@ const STATE_LABEL: Record<PartnerState, string> = {
   expired: "Scaduto",
   revoked: "Revocato",
   active: "Accettato",
+};
+
+/** The tag of the state, light: waiting in gold, accepted in green ink, the rest neutral (design §7). */
+const STATE_TONE: Record<PartnerState, "secondary" | "provisional"> = {
+  none: "secondary",
+  pending_code: "provisional",
+  pending_email: "provisional",
+  expired: "secondary",
+  revoked: "secondary",
+  active: "secondary",
 };
 
 const formatDay = (iso: string): string =>
@@ -69,20 +80,15 @@ export default async function InvitePage() {
   const pending = state === "pending_code" || state === "pending_email" || state === "expired";
 
   return (
-    <div className="flex max-w-xl flex-col gap-8">
-      <PageHeader
-        title="Invito al partner"
-        back={{ href: "/altro", label: "Opzioni" }}
-        className="mb-0 md:mb-0"
-      />
-
-      <section aria-labelledby="invite-section-state" className="flex flex-col gap-2">
-        <h2 id="invite-section-state" className="text-xl font-semibold">
+    <OptionPage title="Invito al partner">
+      <section aria-labelledby="invite-section-state" className={OPTION_CARD}>
+        <h2 id="invite-section-state" className="text-section">
           Com&apos;è messo l&apos;invito
         </h2>
         <p className="flex flex-wrap items-center gap-2" data-testid="partner-state">
           <Badge
-            variant={state === "active" ? "default" : "outline"}
+            variant={STATE_TONE[state]}
+            {...(state === "active" ? { className: "text-success" } : {})}
             data-testid="partner-state-badge"
           >
             {STATE_LABEL[state]}
@@ -111,15 +117,15 @@ export default async function InvitePage() {
 
       {canInvite ? (
         <>
-          <section aria-labelledby="invite-section-code" className="flex flex-col gap-4">
-            <h2 id="invite-section-code" className="text-xl font-semibold">
+          <section aria-labelledby="invite-section-code" className={OPTION_CARD}>
+            <h2 id="invite-section-code" className="text-section">
               Con un codice che consegni di persona
             </h2>
             <CreateWithCodeForm defaults={defaults} />
           </section>
 
-          <section aria-labelledby="invite-section-email" className="flex flex-col gap-4">
-            <h2 id="invite-section-email" className="text-xl font-semibold">
+          <section aria-labelledby="invite-section-email" className={OPTION_CARD}>
+            <h2 id="invite-section-email" className="text-section">
               Con un invito via email
             </h2>
             {emailOn ? (
@@ -137,29 +143,29 @@ export default async function InvitePage() {
       {pending && invitation ? (
         <>
           {state !== "pending_code" && emailOn ? (
-            <section aria-labelledby="invite-section-resend" className="flex flex-col gap-4">
-              <h2 id="invite-section-resend" className="text-xl font-semibold">
+            <section aria-labelledby="invite-section-resend" className={OPTION_CARD}>
+              <h2 id="invite-section-resend" className="text-section">
                 Invia di nuovo
               </h2>
               <ResendForm invitationId={invitation.id} />
             </section>
           ) : null}
-          <section aria-labelledby="invite-section-email-change" className="flex flex-col gap-4">
-            <h2 id="invite-section-email-change" className="text-xl font-semibold">
+          <section aria-labelledby="invite-section-email-change" className={OPTION_CARD}>
+            <h2 id="invite-section-email-change" className="text-section">
               Cambia l&apos;email
             </h2>
             <ChangePendingEmailForm currentEmail={invitation.email} />
           </section>
           {state === "pending_code" ? (
-            <section aria-labelledby="invite-section-temp-code" className="flex flex-col gap-4">
-              <h2 id="invite-section-temp-code" className="text-xl font-semibold">
+            <section aria-labelledby="invite-section-temp-code" className={OPTION_CARD}>
+              <h2 id="invite-section-temp-code" className="text-section">
                 Codice dimenticato?
               </h2>
               <TemporaryCodeForm partnerName={name} subject={subject} />
             </section>
           ) : null}
-          <section aria-labelledby="invite-section-revoke" className="flex flex-col gap-4">
-            <h2 id="invite-section-revoke" className="text-xl font-semibold">
+          <section aria-labelledby="invite-section-revoke" className={OPTION_CARD}>
+            <h2 id="invite-section-revoke" className="text-section">
               Revoca
             </h2>
             <RevokeForm invitationId={invitation.id} partnerName={name} />
@@ -168,8 +174,8 @@ export default async function InvitePage() {
       ) : null}
 
       {state === "active" && partner ? (
-        <section aria-labelledby="invite-section-temp-code" className="flex flex-col gap-4">
-          <h2 id="invite-section-temp-code" className="text-xl font-semibold">
+        <section aria-labelledby="invite-section-temp-code" className={OPTION_CARD}>
+          <h2 id="invite-section-temp-code" className="text-section">
             Codice dimenticato?
           </h2>
           <p className="text-muted-foreground">
@@ -179,6 +185,6 @@ export default async function InvitePage() {
           <TemporaryCodeForm partnerName={name} subject={subject} />
         </section>
       ) : null}
-    </div>
+    </OptionPage>
   );
 }

@@ -37,3 +37,11 @@
 Prove previste dal piano di FEAT-2026-031 (`plan.md`, piano dei test):
 - Unit, in `src/components/SideColumn.test.tsx`: colonna assente se lo schermo è stretto, presente se è largo (con `matchMedia` finto).
 - Componenti: `src/features/guests/person-column.test.tsx` (scelta iniziale, filtro, elimina e Annulla, presenza che salva, annulla, conflitto ed errore); `tables.test.tsx` e `shell-tables.test.tsx` (`TableSeats` uguale nel foglio e nel pannello); `src/features/budget/components.test.tsx` e `layout.test.tsx` (categoria più alta tenuta, sola lettura, `seedMissing` legato al permesso).
+
+## Nota del 2026-12-25 (FEAT-2026-032, uscita 3)
+
+Dove vale la regola 5, dopo l'uscita 3:
+- **Percorso.** Sul computer la colonna di destra mostra l'attività scelta, con **Fatto** e **Riapri**. Dopo "Fatto" la colonna resta su quell'attività (non passa alla successiva), per la stessa regola di Persone.
+- **Data e location.** Variante: l'elenco delle due scelte sta a sinistra da 1280 px e le opzioni a destra. La card della location monta il suo contenuto solo sul computer, dopo l'idratazione, con `useSteadyWide`.
+- **Opzioni e Guida.** L'indice dei gruppi sta a lato (`SideIndex`), non una colonna di dati. Il telefono non ha l'indice nel documento.
+- **Regali non ha colonna.** Nessuna riga apre un dettaglio: Lista e Ricevuti restano due pannelli montati, affiancati da 1024 px, con le linguette solo sotto quella soglia. Una colonna senza nulla da mostrare sarebbe solo spazio vuoto.

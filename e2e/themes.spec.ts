@@ -11,6 +11,7 @@
  * The contrast of the palettes themselves is gated by unit tests (themes/contrast.test.ts); this is
  * the rendered-page proof.
  */
+import { costCompare } from "./support/compare";
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { openPerson, summaryDetail } from "./support/guests";
@@ -252,7 +253,10 @@ test("4 themes at night on /invitati with RSVP answers: Presenze (active toggle)
     // the active toggle is the filled one: its contrast is the risky one
     await page.getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }).click();
     await summaryDetail(page);
-    await page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true }).click();
+    await page
+      .getByRole("button", { name: "Riepilogo alimentare" })
+      .filter({ visible: true })
+      .click();
     await page
       .getByTestId("diet-summary")
       .filter({ visible: true })
@@ -392,7 +396,7 @@ test("4 themes x light/dark on /scelte/location, FEAT-2026-006: Costi a confront
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/scelte/location");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByTestId("cost-compare").filter({ visible: true })).toBeVisible();
+      await costCompare(page);
       const rosaCard = page
         .locator("[data-testid^='option-']")
         .filter({ hasText: "Villa Rosa" })
@@ -702,7 +706,9 @@ test.describe("Lista nozze (FEAT-2026-009, QA-13)", () => {
     await setTheme(page, full.weddingId, "giardino");
     await showReceived(page);
     await page.getByRole("button", { name: /^Da ringraziare \(0\)/ }).click();
-    await expect(page.getByText("Hai ringraziato tutti.")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Ricevuti" }).getByText("Hai ringraziato tutti."),
+    ).toBeVisible();
     await check("filter without results");
     expect(failures, failures.join("\n\n")).toEqual([]);
   });

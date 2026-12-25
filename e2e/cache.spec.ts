@@ -7,6 +7,7 @@
  *  - AC62  after "Esci" the Back button shows no private data (no bfcache / HTTP cache copy)
  *  - NFR   two sessions alternating on the SAME URLs never see each other's data
  */
+import type { Page } from "@playwright/test";
 import { loginAs, signOut } from "./support/auth";
 import { expect, newSession, test, uniqueIp } from "./support/fixtures";
 import { addTask, romeDate, seedWedding } from "./support/seed";
@@ -40,13 +41,17 @@ test("private pages are no-store and noindex", async ({ page }) => {
   expect(login.headers()["x-robots-tag"] ?? "").toMatch(/noindex/);
 });
 
+/** The task in the list: on a computer its title is in the column on the right too. */
+const taskTitle = (page: Page, title: string) =>
+  page.getByTestId("task-title").filter({ hasText: title });
+
 test("after 'Esci' the Back button shows no private data (AC62)", async ({ page }) => {
   const w = await seedWedding({ templateTasks: false });
   const marker = `SEGRETO-${Date.now().toString(36)}`;
   await addTask(w, { title: marker, due: romeDate(10) });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/percorso");
-  await expect(page.getByText(marker)).toBeVisible();
+  await expect(taskTitle(page, marker)).toBeVisible();
   await page.goto("/budget");
   await page.goto("/altro");
   await signOut(page);
@@ -73,7 +78,7 @@ test("a signed-out person cannot read the pages from the browser cache with the 
   await addTask(w, { title: marker, due: romeDate(10) });
   await loginAs(page, w.wedding.founder, uniqueIp());
   await page.goto("/percorso");
-  await expect(page.getByText(marker)).toBeVisible();
+  await expect(taskTitle(page, marker)).toBeVisible();
   await page.goto("/altro");
   await signOut(page);
   // offline: a cacheable response would still be served from the HTTP cache
@@ -108,9 +113,9 @@ test("two sessions alternating on the same URLs never see each other's data", as
       await page.goto(route);
       await other.page.goto(route);
       if (route === "/percorso") {
-        await expect(page.getByText(markerOne)).toBeVisible();
+        await expect(taskTitle(page, markerOne)).toBeVisible();
         await expect(page.getByText(markerTwo)).toHaveCount(0);
-        await expect(other.page.getByText(markerTwo)).toBeVisible();
+        await expect(taskTitle(other.page, markerTwo)).toBeVisible();
         await expect(other.page.getByText(markerOne)).toHaveCount(0);
       }
       expect(await page.content()).not.toContain(markerTwo);

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { PageHeader } from "@/components/PageHeader";
 import { APP_NAME } from "@/components/app-name";
 import { Mark } from "@/components/brand/Logo";
 import { getNow } from "@/lib/clock";
 import { createClient } from "@/lib/supabase/server";
 import pkg from "../../../../../package.json";
 import { checkLabel } from "./describe-check";
+import { OptionPage } from "../OptionPage";
 
 export const metadata: Metadata = { title: "Info" };
 
@@ -29,14 +29,9 @@ export default async function InfoPage() {
   await connection();
   const [check, now] = await Promise.all([lastCheck(), getNow()]);
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <PageHeader
-        title="Info"
-        back={{ href: "/altro", label: "Opzioni" }}
-        className="mb-0 md:mb-0"
-      />
-      <dl className="border-border bg-card divide-border divide-y rounded-lg border">
-        <div className="flex justify-between gap-4 px-4 py-3">
+    <OptionPage title="Info">
+      <dl className="bg-card shadow-card divide-border divide-y rounded-lg lg:rounded-xl">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 lg:px-5">
           <dt className="text-muted-foreground">App</dt>
           <dd className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
             <Mark size={32} decorative className="text-primary shrink-0" />
@@ -45,11 +40,11 @@ export default async function InfoPage() {
             </span>
           </dd>
         </div>
-        <div className="flex justify-between gap-4 px-4 py-3">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 lg:px-5">
           <dt className="text-muted-foreground">Versione</dt>
           <dd data-testid="info-version">{pkg.version}</dd>
         </div>
-        <div className="flex justify-between gap-4 px-4 py-3">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 lg:px-5">
           <dt className="text-muted-foreground">Ultimo controllo del servizio</dt>
           <dd data-testid="info-heartbeat">{checkLabel(check, now)}</dd>
         </div>
@@ -61,6 +56,6 @@ export default async function InfoPage() {
         </Link>
         .
       </p>
-    </div>
+    </OptionPage>
   );
 }

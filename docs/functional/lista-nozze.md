@@ -2,6 +2,8 @@
 
 La **Lista nozze** è dove tenete i regali che desiderate, quelli che vi arrivano e chi devi ancora ringraziare. La trovate nel menu, alla voce **Regali**: sul telefono sta in **Altro**, sul computer nel menu di sinistra. In cima alla pagina c'è il link **Aiuto**, che apre questa pagina.
 
+Sul telefono **Lista** e **Ricevuti** sono due schede, sotto il riepilogo e l'interruttore. Sul computer la Lista e i Ricevuti stanno affiancati; se lo schermo è abbastanza largo, i numeri e l'interruttore "Mostra la lista agli invitati" stanno a sinistra.
+
 L'app non gestisce pagamenti, non raccoglie denaro e non legge i link dei negozi: scrivete voi nome, prezzo e link.
 
 ## Riepilogo
@@ -196,6 +198,7 @@ Nomi di chi regala, importi e note sono dati di persone che non usano l'app. Lo 
 | 2026-12-23 | FEAT-2026-026 | Regali prenotati e limite di 5 per invito nei gruppi in "Scegli tu"; "Prenotato da" mostra i nomi dell'invito |
 | 2026-12-19 | FEAT-2026-016 | Lista visibile agli invitati (R-15): interruttore spento per tutti, stato "Prenotato da", Quote con partecipanti, Togli prenotazione e partecipazione con Annulla, effetti su modifica, eliminazione e ricevuto; "Cosa non fa" e "Dati di terzi" aggiornati |
 | 2026-12-20 | FEAT-2026-016 | L'interruttore "Mostra la lista agli invitati" parte **acceso** per tutti (prima era spento): spegnerlo e riaccenderlo funziona come prima |
+| 2026-12-25 | FEAT-2026-032 | Layout sul computer: Lista e Ricevuti affiancati da 1024 px, numeri e interruttore a sinistra da 1280 px |
 | 2026-12-20 | FEAT-2026-018 | Esportazione tolta (R-18): niente JSON e CSV dei regali; rimandi e frasi sull'importazione da file tolti |
 | 2026-12-22 | FEAT-2026-023 | Anteprima "Come la vede un invitato" |
 | 2026-12-24 | FEAT-2026-029 | Dove si trova "Regali" nel menu (in Altro sul telefono); "Soldi" al posto di "Budget" |

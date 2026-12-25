@@ -149,6 +149,11 @@ function setShare(impl: () => Promise<void>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // `readAgain` asks the app before reading again
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
   order.length = 0;
   actions.getLinkUrlAction.mockResolvedValue(ok({ url: URL_ }));
   actions.markSharedAction.mockImplementation(async () => {
@@ -457,7 +462,7 @@ describe("a lost answer of the mark (SEC2-4)", () => {
     expect(await screen.findByText(UNSURE)).toBeTruthy();
     expect(actions.markSharedAction).toHaveBeenCalledTimes(2); // the tap, and the retry after the share
     expect(screen.queryByText(/Condiviso il/)).toBeNull();
-    expect(nav.refresh).toHaveBeenCalled(); // the row shows the real state
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled()); // the row shows the real state
     actions.markSharedAction.mockResolvedValue(ok({ previous: PREVIOUS, invited: true }));
     await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
     expect(await screen.findByText(/Link condiviso · Condiviso il/)).toBeTruthy();

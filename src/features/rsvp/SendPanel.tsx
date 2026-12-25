@@ -78,7 +78,7 @@ function PreviewFrame({ content }: { content: InviteContent }) {
  * already shown there; this adds the rest. `oldLink`: shared before the invitation existed, and not yet sent as one.
  */
 export function SendNotes({ plan, oldLink }: { plan: SendPlan; oldLink: boolean }) {
-  const note = "border-border flex flex-col items-start rounded-md border p-3 text-base";
+  const note = "bg-muted flex flex-col items-start rounded-md p-3 text-base";
   return (
     <>
       {plan.kind === "plain" && plan.why === "no_couple" ? (

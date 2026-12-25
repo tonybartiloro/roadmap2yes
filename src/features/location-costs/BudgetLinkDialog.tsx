@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,6 +93,8 @@ export function BringDialog({
   children?: ReactNode;
 }) {
   const router = useRouter();
+  const { ask } = useWrites();
+  const watching = useWatching();
   const uid = useId();
   const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [pending, setPending] = useState(false);
@@ -100,9 +104,12 @@ export function BringDialog({
   useEffect(() => {
     if (!loadItems || !categoryId) return;
     let current = true;
-    void loadItems(categoryId).then((items) => {
-      if (current) setListed(items ?? []);
-    });
+    // Only a reminder: without an answer the dialog goes on without it.
+    void loadItems(categoryId)
+      .catch(() => null)
+      .then((items) => {
+        if (current) setListed(items ?? []);
+      });
     return () => {
       current = false;
     };
@@ -119,7 +126,7 @@ export function BringDialog({
   async function confirm() {
     setPending(true);
     setError(null);
-    const result = await bring(categoryId);
+    const result = await ask(`la spesa «${description}»`, () => bring(categoryId), watching);
     setPending(false);
     if (result.ok) {
       toast("Portata in Soldi");

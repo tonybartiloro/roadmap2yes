@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
+import { readAgain } from "@/components/lost-write";
 import { Button } from "@/components/ui/button";
 import { dismissDateNoticeAction } from "./actions";
 
@@ -44,16 +45,18 @@ export function DateNotice({
     if (chosenAt === null || busy) return;
     setBusy(true);
     let ok = false;
+    let noAnswer = false;
     try {
       ok = (await dismissDateNoticeAction({ chosenAt })).ok;
     } catch {
-      ok = false;
+      noAnswer = true;
     }
     setBusy(false);
     if (!ok) {
       toast.error(NOTICE_ERROR);
       // Also when the date changed meanwhile (`date_changed`): the stale notice goes away.
-      router.refresh();
+      if (noAnswer) readAgain(() => router.refresh());
+      else router.refresh();
       return;
     }
     setHiddenFor(chosenAt);
@@ -72,7 +75,7 @@ export function DateNotice({
   return (
     <section
       aria-label="Avviso sulla data"
-      className="border-border bg-card flex gap-3 rounded-lg border-2 p-3"
+      className="bg-card shadow-card flex gap-3 rounded-lg p-3"
       data-testid="date-notice"
     >
       <Info aria-hidden className="mt-0.5 size-5 shrink-0" />

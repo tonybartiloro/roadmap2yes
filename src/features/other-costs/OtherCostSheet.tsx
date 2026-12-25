@@ -27,6 +27,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { MAX_QUANTITY, type CostKind, type Headcount } from "@/domain/location-costs";
 import { costLine, costRowText, OPTIONAL_TEXT, type OtherCost } from "@/domain/other-costs";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { useConflict } from "@/features/budget/use-conflict";
 import { Field, NativeSelect } from "@/features/decisions/form-bits";
 import type { LiveCategory } from "@/features/location-costs/types";
@@ -107,6 +109,8 @@ export function OtherCostSheet({
   onCloseFocus: () => void;
 }) {
   const uid = useId();
+  const { ask } = useWrites();
+  const watching = useWatching();
   const [values, setValues] = useState<CostFormValues>(() => costToForm(cost, categories));
   const [errors, setErrors] = useState<CostFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -175,7 +179,11 @@ export function OtherCostSheet({
     const { input } = parsed;
     if (!cost) {
       setPending(true);
-      const created = await createCostAction(withRoles(input, operatorsReady ? roles : []));
+      const created = await ask(
+        `la voce di costo «${input.name}»`,
+        () => createCostAction(withRoles(input, operatorsReady ? roles : [])),
+        watching,
+      );
       setPending(false);
       if (!created.ok) return setFormError(created.message);
       toast("Costo salvato");
@@ -183,18 +191,27 @@ export function OtherCostSheet({
       return;
     }
     if (sameCost(cost, input)) return onOpenChange(false);
-    const send = (version: number) => updateCostAction({ ...input, id: cost.id, version });
+    const send = (version: number): Promise<VersionedResult> =>
+      ask(
+        `la modifica di «${cost.name}»`,
+        () => updateCostAction({ ...input, id: cost.id, version }),
+        watching,
+      );
     setPending(true);
     const result = await send(cost.version);
     setPending(false);
-    if (conflict.handle(result, { ...input }, send)) return;
+    if (conflict.handle(result, { ...input }, send, `questo elemento («${cost.name}»)`)) return;
     finish(result);
   }
 
   async function remove() {
     if (!cost) return;
     setPending(true);
-    const result = await deleteCostAction({ id: cost.id, version: cost.version });
+    const result = await ask(
+      `la rimozione di «${cost.name}»`,
+      () => deleteCostAction({ id: cost.id, version: cost.version }),
+      watching,
+    );
     setPending(false);
     setConfirming(false);
     if (!result.ok) return setFormError(result.message);
@@ -203,7 +220,12 @@ export function OtherCostSheet({
       action: {
         label: "Annulla",
         onClick: async () => {
-          const restored = await restoreCostAction({ id: cost.id, version: deletedVersion });
+          // Always a message: the sheet is closed, a refusal is said as it is.
+          const restored = await ask(
+            `la voce di costo «${cost.name}»`,
+            () => restoreCostAction({ id: cost.id, version: deletedVersion }),
+            () => true,
+          );
           if (restored.ok) toast("Costo rimesso al suo posto.");
           else toast.error(restored.message);
         },

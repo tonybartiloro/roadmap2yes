@@ -148,7 +148,7 @@ export function ServicePanel({
       </Field>
 
       {hasSecret && !writingNew ? (
-        <div className="flex flex-col gap-2" data-testid={`secret-saved-${service}`}>
+        <div className="flex flex-col gap-2 sm:items-start" data-testid={`secret-saved-${service}`}>
           <p className="font-semibold">{COPY.fields[service].secret}</p>
           <p>{savedOn(row?.secretSavedAt ?? "")}</p>
           {!readOnly ? (
@@ -195,7 +195,7 @@ export function ServicePanel({
             <Button
               type="button"
               variant="outline"
-              className={WRAP}
+              className={`${WRAP} sm:self-start`}
               disabled={busy}
               onClick={() => setWritingNew(false)}
             >
@@ -295,7 +295,7 @@ export function ServicePanel({
       </Field>
 
       {!readOnly ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 sm:items-start">
           <Button
             type="submit"
             size="lg"

@@ -197,7 +197,10 @@ test.describe("new code on the old schema (P12)", () => {
     const seed = await import("./support/seed");
     const proxy = await startOldSchemaProxy(stackEnv().url);
     try {
-      const w = await seed.seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
+      const w = await seed.seedWedding({
+        templateTasks: false,
+        names: { a: "Tito", b: "Jolanda" },
+      });
       seed.existingWedding(w.weddingId); // the old schema has no spouses: a wedding of before R-06 (counts of 1)
       const group = await seed.addGuestGroup(w, "Famiglia Rossi");
       const anna = await seed.addGuest(w, { firstName: "Anna", lastName: "Rossi", groupId: group });
@@ -220,7 +223,9 @@ test.describe("new code on the old schema (P12)", () => {
       const card = page.getByTestId("presence-card").filter({ visible: true });
       await expect(card.getByRole("button", { name: "1 sì, mostra solo loro" })).toBeVisible();
       // nothing of PR2: no deadline row, no notice, no deadline entry in Altro
-      await expect(card.getByText(/scadenza|Risposte aperte|Risposte chiuse|stasera/i)).toHaveCount(0);
+      await expect(card.getByText(/scadenza|Risposte aperte|Risposte chiuse|stasera/i)).toHaveCount(
+        0,
+      );
       await expect(page.getByTestId("date-notice").filter({ visible: true })).toHaveCount(0);
       await page.getByRole("button", { name: "Altro", exact: true }).click();
       const menu = page.getByRole("dialog");
@@ -246,7 +251,9 @@ test.describe("new code on the old schema (P12)", () => {
       const guest = await page.context().newPage();
       await guest.goto(link.path);
       await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(guest.getByTestId("rsvp-closed-banner").filter({ visible: true })).toHaveCount(0);
+      await expect(guest.getByTestId("rsvp-closed-banner").filter({ visible: true })).toHaveCount(
+        0,
+      );
       await expect(guest.getByText("Rispondi entro")).toHaveCount(0);
       expect(new URL(baseURL!).port).toBe(String(process.env["E2E_DEGRADED_PORT"] ?? 3201)); // the degraded server
       expect(problems.filter((p) => !/Failed to load resource/.test(p))).toEqual([]);
@@ -294,7 +301,7 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       const problems = problemsOf(page);
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/scelte/location");
-      await expect(page.getByRole("heading", { level: 1, name: "Dove ci sposiamo?" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "La location" })).toBeVisible();
       expect(proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
       await expect(page.getByText("Non riesco a mostrarti Data e location")).toHaveCount(0);
 
@@ -324,14 +331,31 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await sheet.getByLabel("Comune").fill("Siena");
       await sheet.getByRole("button", { name: "Salva", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      const saved = await seed.serviceClient().from("decision_options").select("comune,cost_cents,price_adult_cents,cost_items").eq("id", rosa).single();
-      expect(saved.data).toEqual({ comune: "Siena", cost_cents: 450_000, price_adult_cents: null, cost_items: [] });
-      expect(proxy.newColumnWrites(), "the new code must not send a new column on the old schema").toBe(0);
+      const saved = await seed
+        .serviceClient()
+        .from("decision_options")
+        .select("comune,cost_cents,price_adult_cents,cost_items")
+        .eq("id", rosa)
+        .single();
+      expect(saved.data).toEqual({
+        comune: "Siena",
+        cost_cents: 450_000,
+        price_adult_cents: null,
+        cost_items: [],
+      });
+      expect(
+        proxy.newColumnWrites(),
+        "the new code must not send a new column on the old schema",
+      ).toBe(0);
 
       // the chosen location: the Budget command is there but disabled, with the reason; nothing opens
       await seed.chooseLocationOption(w, rosa);
       await page.reload();
-      const chosen = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      const chosen = page
+        .locator("[data-testid^='option-']")
+        .filter({ hasText: "Villa Rosa" })
+        .filter({ visible: true })
+        .first();
       const bring = chosen.getByRole("button", { name: "Porta in Soldi" });
       await expect(bring).toHaveAttribute("aria-disabled", "true");
       await expect(chosen.getByText("Per ora i costi si possono solo leggere.")).toBeVisible();
@@ -360,7 +384,9 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
       await page.goto("/budget");
       await expect(page.getByTestId("budget-total")).toBeVisible();
       await page.goto(`/budget/${categoryId}`);
-      await expect(page.getByText("Location: Villa Rosa").filter({ visible: true }).first()).toBeVisible();
+      await expect(
+        page.getByText("Location: Villa Rosa").filter({ visible: true }).first(),
+      ).toBeVisible();
       await expect(page.getByTestId("estimate-changed")).toHaveCount(0);
       await expect(page.getByText(/La location collegata/)).toHaveCount(0);
       await expect(page.getByText("Non riesco")).toHaveCount(0);
@@ -371,11 +397,19 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
     }
   });
 
-  test("a probe that fails for another reason is a loading error, never 'solo leggere'", async ({ page }) => {
+  test("a probe that fails for another reason is a loading error, never 'solo leggere'", async ({
+    page,
+  }) => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
     const proxy = await startOldSchemaProxy(backend, {
       rsvp: false,
-      location: { probeError: { status: 403, code: "42501", message: "permission denied for table location_estimates" } },
+      location: {
+        probeError: {
+          status: 403,
+          code: "42501",
+          message: "permission denied for table location_estimates",
+        },
+      },
     });
     try {
       const w = await seed.seedWedding({ templateTasks: false });
@@ -390,7 +424,9 @@ test.describe("new code on the schema before the location costs (QA-1)", () => {
     }
   });
 
-  test("a probe that answers 500 (no PostgREST table error) is a loading error too, not the read-only mode", async ({ page }) => {
+  test("a probe that answers 500 (no PostgREST table error) is a loading error too, not the read-only mode", async ({
+    page,
+  }) => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
     const proxy = await startOldSchemaProxy(backend, {
       rsvp: false,
@@ -500,7 +536,13 @@ test.describe("new code on the schema before the gifts (QA-12)", () => {
     const { backend, loginAs, uniqueIp, seed } = await stack();
     const proxy = await startOldSchemaProxy(backend, {
       rsvp: false,
-      gifts: { probeError: { status: 403, code: "42501", message: "permission denied for table gift_items" } },
+      gifts: {
+        probeError: {
+          status: 403,
+          code: "42501",
+          message: "permission denied for table gift_items",
+        },
+      },
     });
     try {
       const w = await seed.seedWedding({ templateTasks: false });
@@ -534,7 +576,9 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
     const proxy = await startOldSchemaProxy(backend, { rsvp: false, otherCosts: true });
     try {
       const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
-      const rosa = await seed.addLocation(w, "Villa Rosa", { prices: { adult: 9500, child: 4500 } });
+      const rosa = await seed.addLocation(w, "Villa Rosa", {
+        prices: { adult: 9500, child: 4500 },
+      });
       await seed.chooseLocationOption(w, rosa);
       await loginAs(page, w.wedding.founder, uniqueIp());
 
@@ -566,7 +610,13 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
     const { backend, loginAs, uniqueIp, seed } = await stack();
     const proxy = await startOldSchemaProxy(backend, {
       rsvp: false,
-      otherCosts: { probeError: { status: 403, code: "42501", message: "permission denied for table other_costs" } },
+      otherCosts: {
+        probeError: {
+          status: 403,
+          code: "42501",
+          message: "permission denied for table other_costs",
+        },
+      },
     });
     try {
       const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
@@ -589,7 +639,12 @@ test.describe("new code on the schema before the estimated costs (FEAT-2026-013)
     try {
       const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
       const foto = await seed.budgetCategoryId(w, "foto-video");
-      await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+      await seed.addOtherCost(w, {
+        name: "Fotografo",
+        categoryId: foto,
+        kind: "one_off",
+        amountCents: 250_000,
+      });
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/budget");
       await expect(page.getByTestId("costs-link")).toContainText("€ 2.500");
@@ -633,7 +688,12 @@ test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
       const w = await seed.seedWedding({ templateTasks: false, budgetCents: 1_000_000 });
       await seed.setEstimateNumber(w, { source: "manual", adults: 80, children: 10, infants: 2 });
       const foto = await seed.budgetCategoryId(w, "foto-video");
-      const id = await seed.addOtherCost(w, { name: "Fotografo", categoryId: foto, kind: "one_off", amountCents: 250_000 });
+      const id = await seed.addOtherCost(w, {
+        name: "Fotografo",
+        categoryId: foto,
+        kind: "one_off",
+        amountCents: 250_000,
+      });
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/budget/costi");
       await page.waitForLoadState("networkidle");
@@ -645,7 +705,15 @@ test.describe("new code with migration A only (FEAT-2026-013 step B)", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(proxy.newColumnWrites()).toBe(0);
       expect(
-        (await (await import("./support/fixtures")).serviceClient().from("budget_items").select("id").eq("other_cost_id", id)).data,
+        (
+          await (
+            await import("./support/fixtures")
+          )
+            .serviceClient()
+            .from("budget_items")
+            .select("id")
+            .eq("other_cost_id", id)
+        ).data,
       ).toEqual([]);
     } finally {
       await proxy.close();
@@ -694,7 +762,9 @@ for (const [mode, level] of [
         await page.getByRole("dialog").getByLabel("Nome del tavolo").fill("Tavolo Uno");
         await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
         await expect(page.getByText("Tavolo salvato.")).toBeVisible();
-        await expect(page.getByTestId("table-card").filter({ hasText: "Tavolo Uno" })).toBeVisible();
+        await expect(
+          page.getByTestId("table-card").filter({ hasText: "Tavolo Uno" }),
+        ).toBeVisible();
 
         // the Sala: not ready, no error page, nothing sent
         await page.goto("/invitati?vista=sala");
@@ -707,7 +777,10 @@ for (const [mode, level] of [
         const scelte = await page.goto("/scelte");
         expect(scelte?.status()).toBeLessThan(500);
 
-        expect(proxy.stripped() + proxy.refused(), "the proxy answered as the old schema").toBeGreaterThan(0);
+        expect(
+          proxy.stripped() + proxy.refused(),
+          "the proxy answered as the old schema",
+        ).toBeGreaterThan(0);
         expect(proxy.newColumnWrites(), "no write sent a column of M1/M2").toBe(0);
         expect(proxy.newRpcCalls(), "no RPC of M1/M2 was called").toBe(0);
       } finally {
@@ -729,12 +802,22 @@ for (const [mode, level] of [
         await page.goto("/invitati");
         await page.getByRole("button", { name: /^Anna Prova/ }).click();
         await page.getByRole("dialog").getByLabel("Tavolo").selectOption({ label: "Tavolo 1" });
-        await page.getByRole("dialog").getByRole("button", { name: /^Salva/ }).click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: /^Salva/ })
+          .click();
         const { serviceClient } = await import("./support/fixtures");
         await expect
           .poll(
             async () =>
-              (await serviceClient().from("guests").select("table_id").eq("wedding_id", w.weddingId).eq("first_name", "Anna").single()).data?.table_id,
+              (
+                await serviceClient()
+                  .from("guests")
+                  .select("table_id")
+                  .eq("wedding_id", w.weddingId)
+                  .eq("first_name", "Anna")
+                  .single()
+              ).data?.table_id,
           )
           .toBe(table);
         expect(proxy.newColumnWrites()).toBe(0);
@@ -761,7 +844,9 @@ test("NFR: a failing probe of the new columns (not 42703) is a loading error, ne
     const w = await seed.seedWedding({ templateTasks: false });
     await loginAs(page, w.wedding.founder, uniqueIp());
     await page.goto("/invitati?vista=sala");
-    await expect(page.getByTestId("guests-error")).toContainText("Non riesco a caricare gli invitati");
+    await expect(page.getByTestId("guests-error")).toContainText(
+      "Non riesco a caricare gli invitati",
+    );
     await expect(page.getByTestId("room-not-ready")).toHaveCount(0);
   } finally {
     await proxy.close();
@@ -775,7 +860,11 @@ test("NFR: a failing probe of the new columns (not 42703) is a loading error, ne
  * `stub-supabase` in mode `sala`. In both the field, the filter, the bulk action, the sign and the switch are
  * hidden, the rest works and nothing the code writes names the column.
  */
-type PartyLessProxy = { close: () => Promise<void>; refused: () => number; partyWrites: () => number };
+type PartyLessProxy = {
+  close: () => Promise<void>;
+  refused: () => number;
+  partyWrites: () => number;
+};
 
 function stripPartyKey(value: unknown): number {
   let removed = 0;
@@ -792,10 +881,17 @@ function stripPartyKey(value: unknown): number {
 }
 
 async function startPartyLessProxy(backend: string): Promise<PartyLessProxy> {
-  const port = Number(new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port);
+  const port = Number(
+    new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port,
+  );
   let refused = 0;
   let partyWrites = 0;
-  const reply = (response: import("node:http").ServerResponse, status: number, code: string, message: string) => {
+  const reply = (
+    response: import("node:http").ServerResponse,
+    status: number,
+    code: string,
+    message: string,
+  ) => {
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify({ code, details: null, hint: null, message }));
   };
@@ -807,11 +903,18 @@ async function startPartyLessProxy(backend: string): Promise<PartyLessProxy> {
         try {
           const headers = new Headers();
           for (const [k, v] of Object.entries(request.headers)) {
-            if (v === undefined || ["host", "connection", "content-length", "accept-encoding"].includes(k)) continue;
+            if (
+              v === undefined ||
+              ["host", "connection", "content-length", "accept-encoding"].includes(k)
+            )
+              continue;
             headers.set(k, Array.isArray(v) ? v.join(", ") : v);
           }
           const method = request.method ?? "GET";
-          const body = chunks.length > 0 && method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+          const body =
+            chunks.length > 0 && method !== "GET" && method !== "HEAD"
+              ? Buffer.concat(chunks)
+              : undefined;
           const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
           const path = parsed.pathname;
           if (path === "/rest/v1/guests" && (method === "GET" || method === "HEAD")) {
@@ -824,7 +927,12 @@ async function startPartyLessProxy(backend: string): Promise<PartyLessProxy> {
             const text = body.toString("utf8");
             if (/"party_only"\s*:/.test(text) || /"p_op"\s*:\s*"party_(on|off)"/.test(text)) {
               partyWrites += 1;
-              return reply(response, 400, "PGRST204", "Could not find the 'party_only' column of 'guests' in the schema cache");
+              return reply(
+                response,
+                400,
+                "PGRST204",
+                "Could not find the 'party_only' column of 'guests' in the schema cache",
+              );
             }
           }
           const upstream = await fetch(`${backend}${request.url}`, {
@@ -844,7 +952,10 @@ async function startPartyLessProxy(backend: string): Promise<PartyLessProxy> {
           }
           const out: Record<string, string> = {};
           upstream.headers.forEach((v, k) => {
-            if (!["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)) out[k] = v;
+            if (
+              !["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)
+            )
+              out[k] = v;
           });
           response.writeHead(upstream.status, out);
           response.end(payload);
@@ -888,7 +999,10 @@ async function expectPartyHidden(page: Page) {
   await page.getByRole("button", { name: "Altro", exact: true }).click();
   await dialog.getByRole("button", { name: "Seleziona" }).click();
   await page.getByRole("checkbox", { name: "Seleziona Anna Rossi" }).check();
-  await page.getByTestId("selection-bar").getByRole("button", { name: /^Assegna/ }).click();
+  await page
+    .getByTestId("selection-bar")
+    .getByRole("button", { name: /^Assegna/ })
+    .click();
   await expect(dialog.getByRole("button", { name: "Viene a" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByTestId("selection-bar").getByRole("button", { name: "Fine" }).click();
@@ -911,7 +1025,14 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
       await expect(page.getByText("Non riesco a raggiungere il servizio")).toHaveCount(0);
     };
     const partyOf = async (first: string) =>
-      (await serviceClient().from("guests").select("party_only").eq("wedding_id", w.weddingId).eq("first_name", first).single()).data?.party_only;
+      (
+        await serviceClient()
+          .from("guests")
+          .select("party_only")
+          .eq("wedding_id", w.weddingId)
+          .eq("first_name", first)
+          .single()
+      ).data?.party_only;
     return { backend: stackEnv().url, w, anna, bruno, login, partyOf, seed };
   }
 
@@ -924,14 +1045,19 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
       await login(page);
-      expect(proxy.refused(), "the proxy answered as the schema without party_only").toBeGreaterThan(0);
+      expect(
+        proxy.refused(),
+        "the proxy answered as the schema without party_only",
+      ).toBeGreaterThan(0);
       await expectPartyHidden(page);
 
       // the rest works: a plain edit saves and names no new column
       await page.getByTestId("guest-row").filter({ hasText: "Anna Rossi" }).click();
       await page.getByRole("dialog").getByLabel("Cognome").fill("Rossi-Neri");
       await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
-      await expect(page.getByTestId("guest-row").filter({ hasText: "Anna Rossi-Neri" })).toBeVisible();
+      await expect(
+        page.getByTestId("guest-row").filter({ hasText: "Anna Rossi-Neri" }),
+      ).toBeVisible();
 
       expect(proxy.partyWrites(), "nothing the new code sends names party_only").toBe(0);
       expect(await partyOf("Bruno"), "an old-schema save never touches the sign").toBe(true);
@@ -953,7 +1079,10 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
     const proxy = await startOldSchemaProxy(backend, { rsvp: false, sala: true });
     try {
       await login(page);
-      expect(proxy.refused() + proxy.stripped(), "the proxy answered as the old schema").toBeGreaterThan(0);
+      expect(
+        proxy.refused() + proxy.stripped(),
+        "the proxy answered as the old schema",
+      ).toBeGreaterThan(0);
       await expectPartyHidden(page);
       expect(proxy.newColumnWrites()).toBe(0);
     } finally {
@@ -970,8 +1099,10 @@ test.describe("new code without `party_only` (FEAT-2026-012, QA-2)", () => {
  * are hidden and the totals are today's (the people at the party are counted as everybody, as before the feature); a
  * plain save writes no new column; the prices already in the database are untouched.
  */
-const PRICE_COLUMN = /\b(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants))\b/;
-const PRICE_KEYS = /^(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants)|guestListParty|yesParty)$/;
+const PRICE_COLUMN =
+  /\b(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants))\b/;
+const PRICE_KEYS =
+  /^(party_price_(adult|child|infant)_cents|manual_party_(adults|children|infants)|guestListParty|yesParty)$/;
 
 function stripPriceKeys(value: unknown): number {
   let removed = 0;
@@ -990,10 +1121,17 @@ function stripPriceKeys(value: unknown): number {
 }
 
 async function startPriceLessProxy(backend: string) {
-  const port = Number(new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port);
+  const port = Number(
+    new URL(process.env["E2E_DEGRADED_SUPABASE_URL"] ?? "http://127.0.0.1:54499").port,
+  );
   let refused = 0;
   let priceWrites = 0;
-  const reply = (response: import("node:http").ServerResponse, status: number, code: string, message: string) => {
+  const reply = (
+    response: import("node:http").ServerResponse,
+    status: number,
+    code: string,
+    message: string,
+  ) => {
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify({ code, details: null, hint: null, message }));
   };
@@ -1005,11 +1143,18 @@ async function startPriceLessProxy(backend: string) {
         try {
           const headers = new Headers();
           for (const [k, v] of Object.entries(request.headers)) {
-            if (v === undefined || ["host", "connection", "content-length", "accept-encoding"].includes(k)) continue;
+            if (
+              v === undefined ||
+              ["host", "connection", "content-length", "accept-encoding"].includes(k)
+            )
+              continue;
             headers.set(k, Array.isArray(v) ? v.join(", ") : v);
           }
           const method = request.method ?? "GET";
-          const body = chunks.length > 0 && method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+          const body =
+            chunks.length > 0 && method !== "GET" && method !== "HEAD"
+              ? Buffer.concat(chunks)
+              : undefined;
           const parsed = new URL(request.url ?? "/", "http://proxy.invalid");
           const path = parsed.pathname;
           if (method === "GET" || method === "HEAD") {
@@ -1020,7 +1165,12 @@ async function startPriceLessProxy(backend: string) {
             }
           } else if (body && PRICE_COLUMN.test(body.toString("utf8"))) {
             priceWrites += 1;
-            return reply(response, 400, "PGRST204", "Could not find the column in the schema cache");
+            return reply(
+              response,
+              400,
+              "PGRST204",
+              "Could not find the column in the schema cache",
+            );
           }
           const upstream = await fetch(`${backend}${request.url}`, {
             method,
@@ -1042,7 +1192,10 @@ async function startPriceLessProxy(backend: string) {
           }
           const out: Record<string, string> = {};
           upstream.headers.forEach((v, k) => {
-            if (!["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)) out[k] = v;
+            if (
+              !["content-encoding", "transfer-encoding", "content-length", "connection"].includes(k)
+            )
+              out[k] = v;
           });
           response.writeHead(upstream.status, out);
           response.end(payload);
@@ -1077,7 +1230,14 @@ test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", (
       const w = await seed.seedWedding({ templateTasks: false });
       const guests = await seed.seedGuests(w, 12);
       // 4 people at the party (the first migration is there) and a party price stored by the new code before
-      expect((await w.wedding.founderClient.rpc("guests_bulk", { p_ids: guests.ids.slice(0, 4), p_op: "party_on" } as never)).error).toBeNull();
+      expect(
+        (
+          await w.wedding.founderClient.rpc("guests_bulk", {
+            p_ids: guests.ids.slice(0, 4),
+            p_op: "party_on",
+          } as never)
+        ).error,
+      ).toBeNull();
       await seed.setEstimateNumber(w, { source: "guest_list" });
       const rosa = await seed.addLocation(w, "Villa Rosa", {
         prices: { adult: 9000, child: 5000 },
@@ -1086,16 +1246,26 @@ test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", (
           { name: "Ospiti al party", kind: "per_unit", amountCents: 4000, quantity: 4 },
         ],
       });
-      await w.wedding.founderClient.from("decision_options").update({ party_price_adult_cents: 4000 }).eq("id", rosa);
+      await w.wedding.founderClient
+        .from("decision_options")
+        .update({ party_price_adult_cents: 4000 })
+        .eq("id", rosa);
       await seed.addLocation(w, "Castello Alto", { prices: { adult: 12000 } });
 
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
       await loginAs(page, w.wedding.founder, uniqueIp());
       await page.goto("/scelte/location");
-      await expect(page.getByRole("heading", { level: 1, name: "Dove ci sposiamo?" })).toBeVisible();
-      expect(proxy.refused(), "the proxy answered as the schema without party prices").toBeGreaterThan(0);
-      const card = page.locator("[data-testid^='option-']").filter({ hasText: "Villa Rosa" }).filter({ visible: true }).first();
+      await expect(page.getByRole("heading", { level: 1, name: "La location" })).toBeVisible();
+      expect(
+        proxy.refused(),
+        "the proxy answered as the schema without party prices",
+      ).toBeGreaterThan(0);
+      const card = page
+        .locator("[data-testid^='option-']")
+        .filter({ hasText: "Villa Rosa" })
+        .filter({ visible: true })
+        .first();
 
       // today's total: everybody counted "a tutto" (13 × 90 + 50 + Open bar 135 + Ospiti 160), no party word anywhere
       await expect(card).toContainText("€ 1.515");
@@ -1103,7 +1273,9 @@ test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", (
       await expect(page.locator("main")).not.toContainText("solo al party");
       await expect(page.locator("main")).not.toContainText("Incompleta: manca il prezzo party");
       await card.getByText("Mostra il calcolo").click();
-      await expect(card.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true })).toBeVisible();
+      await expect(
+        card.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true }),
+      ).toBeVisible();
       await expect(card).not.toContainText("Party ·");
       await expect(card).not.toContainText("a tutto");
       const compare = page.getByTestId("cost-compare").filter({ visible: true });
@@ -1121,13 +1293,23 @@ test.describe("new code without the party prices (FEAT-2026-012, QA-2, AC18)", (
       await sheet.getByLabel("Comune").fill("Siena");
       await sheet.getByRole("button", { name: "Salva", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      const saved = await serviceClient().from("decision_options").select("comune,party_price_adult_cents,price_adult_cents").eq("id", rosa).single();
-      expect(saved.data).toEqual({ comune: "Siena", party_price_adult_cents: 4000, price_adult_cents: 9000 });
+      const saved = await serviceClient()
+        .from("decision_options")
+        .select("comune,party_price_adult_cents,price_adult_cents")
+        .eq("id", rosa)
+        .single();
+      expect(saved.data).toEqual({
+        comune: "Siena",
+        party_price_adult_cents: 4000,
+        price_adult_cents: 9000,
+      });
 
       // "Per quante persone?": only the three plain fields, saving writes no party number
       await card.getByRole("button", { name: /^Cambia/ }).click();
       const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
-      await expect(dialog.getByTestId("source-guest_list")).toContainText("La lista invitati (13 adulti, 1 bambino, 0 neonati)");
+      await expect(dialog.getByTestId("source-guest_list")).toContainText(
+        "La lista invitati (13 adulti, 1 bambino, 0 neonati)",
+      );
       await dialog.getByRole("radio", { name: /Scrivo io i numeri/ }).click();
       await expect(dialog.getByRole("group", { name: "Solo al party" })).toHaveCount(0);
       await expect(dialog.getByRole("group", { name: "Tutto", exact: true })).toHaveCount(0);
@@ -1187,7 +1369,9 @@ test.describe("Soldi read-only (FEAT-2026-031)", () => {
 
       const commands = page
         .getByRole("main")
-        .getByRole("button", { name: /Aggiungi|Modifica|Elimina|Segna pagato|Registra|Cambia il budget|Aggiorna/ });
+        .getByRole("button", {
+          name: /Aggiungi|Modifica|Elimina|Segna pagato|Registra|Cambia il budget|Aggiorna/,
+        });
       for (const [width, height] of [
         [1280, 800],
         [390, 844],

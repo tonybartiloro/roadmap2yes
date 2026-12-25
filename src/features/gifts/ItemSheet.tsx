@@ -33,6 +33,7 @@ import { addItemAction, updateItemAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsVersionedResult, ItemValues } from "./types";
+import { conflictSubject, write } from "./write";
 
 type FormField = Extract<GiftField, "kind" | "name" | "url" | "amount" | "notes">;
 type Errors = Partial<Record<FormField, string>>;
@@ -153,7 +154,7 @@ export function ItemSheet({
     } else if (!result.ok) {
       if (STALE_CODES.has(result.code)) {
         // The row is gone: the message stays as a toast, the sheet closes and the page reloads.
-        toast.error(result.message);
+        toast.error(result.message, { description: `«${item?.name ?? name}»` });
         onOpenChange(false);
         onStale();
       } else setFormError(result.message);
@@ -184,10 +185,14 @@ export function ItemSheet({
 
     if (!item) {
       setPending(true);
-      const added = await addItemAction(values);
-      setPending(false);
+      let added;
+      try {
+        added = await write(`la voce «${values.name}»`, () => addItemAction(values), onStale);
+      } finally {
+        setPending(false);
+      }
       if (!added.ok) {
-        if (added.field && added.field !== "itemId") {
+        if ("field" in added && added.field && added.field !== "itemId") {
           setErrors({ [added.field as FormField]: added.message });
         } else setFormError(added.message);
         return;
@@ -208,15 +213,24 @@ export function ItemSheet({
       onOpenChange(false);
       return;
     }
-    const send = (version: number) => updateItemAction({ id: item.id, version, ...values });
+    const send = (version: number) =>
+      write(
+        `la voce «${values.name}»`,
+        () => updateItemAction({ id: item.id, version, ...values }),
+        onStale,
+      );
     setPending(true);
-    const result = await send(item.version);
-    setPending(false);
+    let result;
+    try {
+      result = await send(item.version);
+    } finally {
+      setPending(false);
+    }
     const mine = {
       ...values,
       promise: promiseValue(item.promised, item.promisedBy),
     };
-    if (conflict.handle(result, mine, send)) return;
+    if (conflict.handle(result, mine, send, conflictSubject(item.name))) return;
     finish(result);
   }
 

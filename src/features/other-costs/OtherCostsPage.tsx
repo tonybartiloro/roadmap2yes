@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { forPeopleText, NO_PEOPLE_MESSAGE, resolvePeople } from "@/domain/location-costs";
@@ -20,6 +21,7 @@ import {
 import { computeEstimate } from "@/features/location-costs/reads";
 import { PeopleChange } from "@/features/location-costs/EstimateSummary";
 import { formatEuroBig } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { CandidateTotals } from "./CandidateTotals";
 import { GrandTotal } from "./GrandTotal";
 import { OtherCostRow } from "./OtherCostRow";
@@ -30,6 +32,7 @@ import type { CostsSnapshot } from "./types";
 /** The live-cost limit of the database guard (`too_many_costs`). */
 export const MAX_COSTS = 100;
 const NONE = "none";
+const CARD = "bg-card shadow-card rounded-lg lg:rounded-xl";
 
 interface SheetState {
   cost: CostWithVersion | null;
@@ -42,7 +45,8 @@ const groupDomId = (key: string | null): string => `cost-group-${key ?? NONE}`;
 
 /**
  * `/budget/costi` (AC2-AC10): the fixed order is total, people, locations (when none is chosen),
- * then the costs by category with "Senza categoria" last. The commands are always visible: for a
+ * then the costs by category with "Senza categoria" last; from 1024 px the first three are a column
+ * beside the costs. The commands are always visible: for a
  * read-only user the database refuses and the sheet shows the message.
  */
 export function OtherCostsPage({
@@ -143,13 +147,35 @@ export function OtherCostsPage({
       ? "Senza categoria"
       : (categories.find((c) => c.id === key)?.name ?? "Senza categoria");
 
+  const addButton = (
+    <Button
+      ref={addRef}
+      type="button"
+      size="icon"
+      className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 md:w-auto md:px-[18px]"
+      aria-label="Aggiungi un costo"
+      aria-disabled={atLimit || undefined}
+      aria-describedby={atLimit ? `${uid}-limit` : undefined}
+      onClick={(event) => openSheet(null, event.currentTarget)}
+    >
+      <Plus aria-hidden className="size-6! md:size-5!" />
+      <span className="hidden md:inline">Aggiungi un costo</span>
+    </Button>
+  );
+
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="other-costs-page">
+    // the same edges as Soldi, at most 1200 wide (design §6)
+    <div
+      data-wide
+      className="flex w-full min-w-0 flex-col gap-4 lg:max-w-[1200px]"
+      data-testid="other-costs-page"
+    >
       <div>
         <PageHeader
           title="Costi stimati"
           back={{ href: "/budget", label: "Soldi" }}
           help="/budget"
+          action={addButton}
           className="mb-1 md:mb-1"
         />
         <p className="text-muted-foreground">
@@ -157,101 +183,99 @@ export function OtherCostsPage({
         </p>
       </div>
 
-      <GrandTotal
-        gt={gt}
-        location={location}
-        optionalOnly={others.hasOptional && !others.optionalUnavailable ? others.optional : null}
-      />
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          <GrandTotal
+            gt={gt}
+            location={location}
+            optionalOnly={
+              others.hasOptional && !others.optionalUnavailable ? others.optional : null
+            }
+          />
 
-      {context && resolved ? (
-        <PeopleChange
-          context={context}
-          resolved={resolved}
-          showSource
-          partnerName={partnerName}
-          writerName={writerName}
-          {...(noOne ? { text: NO_PEOPLE_MESSAGE } : {})}
-        />
-      ) : null}
+          {context && resolved ? (
+            <PeopleChange
+              card
+              context={context}
+              resolved={resolved}
+              showSource
+              partnerName={partnerName}
+              writerName={writerName}
+              {...(noOne ? { text: NO_PEOPLE_MESSAGE } : {})}
+            />
+          ) : null}
 
-      {context && location.kind === "none" ? <CandidateTotals candidates={candidates} /> : null}
+          {context && location.kind === "none" ? <CandidateTotals candidates={candidates} /> : null}
+        </div>
 
-      <section aria-labelledby={`${uid}-costs`} className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id={`${uid}-costs`} className="text-xl leading-7 font-semibold">
+        <section
+          aria-labelledby={`${uid}-costs`}
+          className="@container flex min-w-0 flex-col gap-4"
+        >
+          <h2 id={`${uid}-costs`} className="sr-only">
             Costi
           </h2>
-          <Button
-            ref={addRef}
-            type="button"
-            variant="outline"
-            className="min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            aria-disabled={atLimit || undefined}
-            aria-describedby={atLimit ? `${uid}-limit` : undefined}
-            onClick={(event) => openSheet(null, event.currentTarget)}
-          >
-            <Plus aria-hidden className="size-4" />
-            Aggiungi un costo
-          </Button>
-        </div>
-        {atLimit ? (
-          <p id={`${uid}-limit`} className="text-muted-foreground text-sm">
-            Hai raggiunto i 100 costi.
-          </p>
-        ) : null}
+          {atLimit ? (
+            <p id={`${uid}-limit`} className="text-muted-foreground text-sm">
+              Hai raggiunto i 100 costi.
+            </p>
+          ) : null}
 
-        {costs.length === 0 ? (
-          <p className="text-muted-foreground">
-            Qui scrivi i costi come te li danno i fornitori: fotografo, musica, fiori, abiti.
-            Contali nel totale o tienili come facoltativi.
-          </p>
-        ) : (
-          others.groups.map((group) => (
-            <section
-              key={group.categoryId ?? NONE}
-              aria-labelledby={groupDomId(group.categoryId)}
-              className="flex flex-col gap-2"
-            >
-              <h3
-                id={groupDomId(group.categoryId)}
-                tabIndex={-1}
-                className="text-base font-semibold break-words tabular-nums focus-visible:outline-none"
+          {costs.length === 0 ? (
+            <EmptyState
+              title="Qui scrivi i costi come te li danno i fornitori"
+              description="Fotografo, musica, fiori, abiti. Contali nel totale o tienili come facoltativi."
+            />
+          ) : (
+            others.groups.map((group) => (
+              <section
+                key={group.categoryId ?? NONE}
+                aria-labelledby={groupDomId(group.categoryId)}
+                className={cn(CARD, "flex flex-col")}
               >
-                {nameOf(group.categoryId)}
-                {group.unavailable
-                  ? ` · ${NUMBER_UNAVAILABLE_TEXT}`
-                  : group.rows.some((r) => r.counted && r.state === "no_people")
-                    ? ` · ${COST_BRING_BLOCK_TEXT.no_people}`
-                    : group.rows.some((r) => r.counted)
-                      ? ` · ${formatEuroBig(group.subtotal)}`
-                      : ""}
-              </h3>
-              <ul className="flex flex-col gap-2">
-                {group.rows.map((row) => (
-                  <OtherCostRow
-                    key={row.cost.id}
-                    row={row}
-                    onOpen={(cost, from) => openSheet(cost, from)}
-                    {...(operatorsReady
-                      ? { operatorRoles: (byCost.get(row.cost.id) ?? []).map((o) => o.role) }
-                      : {})}
-                    linkEnv={{
-                      link: linkOf(row.cost.id),
-                      ready: snapshot.costLinkReady,
-                      categories,
-                      // What a cost counts: adults and children of the main party, no infants.
-                      peopleText: headcount
-                        ? forPeopleText({ ...headcount.main, infants: 0 })
-                        : null,
-                      partnerName,
-                    }}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))
-        )}
-      </section>
+                <h3
+                  id={groupDomId(group.categoryId)}
+                  tabIndex={-1}
+                  className="focus-visible:ring-ring flex flex-wrap items-baseline justify-between gap-x-3 rounded-t-lg px-4 py-4 text-base font-semibold break-words focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset lg:px-5"
+                >
+                  <span className="min-w-0">{nameOf(group.categoryId)}</span>
+                  <span className="ml-auto lining-nums tabular-nums">
+                    {group.unavailable
+                      ? NUMBER_UNAVAILABLE_TEXT
+                      : group.rows.some((r) => r.counted && r.state === "no_people")
+                        ? COST_BRING_BLOCK_TEXT.no_people
+                        : group.rows.some((r) => r.counted)
+                          ? formatEuroBig(group.subtotal)
+                          : ""}
+                  </span>
+                </h3>
+                <ul className="flex flex-col">
+                  {group.rows.map((row) => (
+                    <OtherCostRow
+                      key={row.cost.id}
+                      row={row}
+                      onOpen={(cost, from) => openSheet(cost, from)}
+                      {...(operatorsReady
+                        ? { operatorRoles: (byCost.get(row.cost.id) ?? []).map((o) => o.role) }
+                        : {})}
+                      linkEnv={{
+                        link: linkOf(row.cost.id),
+                        ready: snapshot.costLinkReady,
+                        categories,
+                        // What a cost counts: adults and children of the main party, no infants.
+                        peopleText: headcount
+                          ? forPeopleText({ ...headcount.main, infants: 0 })
+                          : null,
+                        partnerName,
+                      }}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </section>
+      </div>
 
       {sheet ? (
         <OtherCostSheet

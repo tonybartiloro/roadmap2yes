@@ -7,6 +7,8 @@ Dove si trova dipende dallo schermo:
 - **Sul telefono** (e sui tablet stretti) la voce è **Altro**, l'ultima della barra. Nella pagina Altro ci sono due schede grandi, **Regali** e **Data e location**, poi la Guida e l'elenco delle opzioni, sotto il titolo "Opzioni", ed Esci in fondo.
 - **Sul computer** (da 1024 px) il menu ha la voce **Opzioni**. Le opzioni sono in tre gruppi, **Voi**, **Matrimonio** ed **Email**. Regali e Data e location sono nel menu, e non nella pagina Altro.
 
+Nell'ordine delle righe: sotto **Voi** ci sono **Profili**, **Il tuo accesso** e **Invito al partner**; sotto **Matrimonio** **Impostazioni nozze** e **Aspetto**; sotto **Email** **Promemoria email**, **Testi delle email** e **Servizio email**. **Info** è in fondo. Sul computer, nelle sottopagine di Opzioni (e nella Guida), l'indice dei gruppi sta a lato della pagina.
+
 Gli indirizzi delle pagine sono gli stessi su telefono e computer, quindi un collegamento a una pagina di Opzioni funziona sempre.
 
 Ogni sezione dell'app ha in alto il link **Aiuto**: apre la pagina della Guida di quella sezione. Nelle pagine di Opzioni il link c'è solo dove esiste una pagina della Guida dedicata.
@@ -27,7 +29,7 @@ Le risposte dell'onboarding: rito, scenari di data, fascia di invitati, stile e 
 
 ## Invito
 
-Qui trovate lo stato dell'invito al partner (in attesa, accettato, scaduto, revocato), il codice temporaneo da impostare, e le azioni "Invia di nuovo" o "Revoca". Dettagli in [Accesso e codici](accesso-e-codici.md).
+La voce è **Invito al partner**, nel gruppo **Voi**. Qui trovate lo stato dell'invito al partner (in attesa, accettato, scaduto, revocato), il codice temporaneo da impostare, e le azioni "Invia di nuovo" o "Revoca". Dettagli in [Accesso e codici](accesso-e-codici.md).
 
 ## Account
 
@@ -78,3 +80,4 @@ La versione dell'app e quando il servizio ha controllato l'ultima volta che tutt
 | 2026-12-22 | FEAT-2026-026 | Nuova voce "Servizio email" sotto "Testi delle email" |
 | 2026-12-21 | FEAT-2026-020 | Nuova voce "Testi delle email" sotto Promemoria: due gruppi, schede Testo e Anteprima, Salva, Aggiorna anteprima, ripristino con Annulla |
 | 2026-12-24 | FEAT-2026-029 | Opzioni in Altro sul telefono e nel menu sul computer, in tre gruppi; tema scelto tra quattro |
+| 2026-12-25 | FEAT-2026-032 | "Invito al partner" passa sotto Voi; ordine delle righe per gruppo; indice a lato sul computer nelle sottopagine |

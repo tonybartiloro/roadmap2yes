@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { lostMessage, readAgain } from "@/components/lost-write";
 import { restoreResponsesAction, setResponseAction } from "@/features/rsvp/actions";
 import type { SetResponseOutcome } from "@/features/rsvp/data";
 import { ResponseConflict } from "@/features/rsvp/ResponseConflict";
@@ -16,15 +17,6 @@ interface Conflict {
   current: ResponseRow | null;
   mine: ResponseDraft;
   resolve: (force: boolean) => void;
-}
-
-/**
- * Reads the screen again, now or as soon as the connection is back: a reload while offline would
- * leave the app for the browser's error page.
- */
-function readAgain(refresh: () => void) {
-  if (navigator.onLine) refresh();
-  else window.addEventListener("online", () => refresh(), { once: true });
 }
 
 /**
@@ -71,7 +63,7 @@ export function useSetResponse({
         return {
           ok: false as const,
           lost: true as const,
-          message: `Non so se la presenza di ${name} è stata salvata. Controlla.`,
+          message: lostMessage(`la presenza di ${name}`),
         };
       } finally {
         setWriting((n) => n - 1);

@@ -2,6 +2,7 @@
 
 import { ErrorState } from "@/components/ErrorState";
 import { classifyDbError } from "@/lib/supabase/errors";
+import { OptionPage } from "../OptionPage";
 
 /** Inline error of Profili, inside the shell, with "Riprova". Outages go to the root boundary. */
 export default function ProfilesError({
@@ -13,10 +14,12 @@ export default function ProfilesError({
 }) {
   if (classifyDbError(error)) throw error;
   return (
-    <ErrorState
-      title="Non riesco a mostrarti i profili"
-      description="Quello che avevi salvato non è andato perso. Riprova."
-      onRetry={reset}
-    />
+    <OptionPage title="Profili">
+      <ErrorState
+        title="Non riesco a mostrarti i profili"
+        description="Quello che avevi salvato non è andato perso. Riprova."
+        onRetry={reset}
+      />
+    </OptionPage>
   );
 }

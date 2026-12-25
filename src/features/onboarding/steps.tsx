@@ -343,7 +343,9 @@ function PartnerForm({
       />
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-base leading-6 font-semibold">Come entra nell&apos;app?</legend>
+        <legend className="mb-2 text-base leading-6 font-semibold">
+          Come entra nell&apos;app?
+        </legend>
         <RadioGroup
           value={value.mode}
           onValueChange={(mode) => change({ ...value, mode: mode as PartnerMode })}
@@ -353,7 +355,7 @@ function PartnerForm({
             <Label
               key={mode.value}
               htmlFor={`partner-mode-${mode.value}`}
-              className="border-input bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal"
+              className="bg-card shadow-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg p-4 font-normal lg:rounded-xl"
             >
               <RadioGroupItem
                 id={`partner-mode-${mode.value}`}

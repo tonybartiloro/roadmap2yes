@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import {
   fixedPartText,
   grandBreakdownText,
@@ -43,27 +44,42 @@ export function GrandTotal({
         ? "Totale stimato"
         : (total ?? "Totale stimato");
   const fixed = gt.knownParts.fixedCents > 0n ? fixedPartText(gt) : null;
+  // "Totale stimato € 19.720": what it is small, the figure large, what is left out below it.
+  const figure = /^(.+?) (€\s[\d.,-]+)(?: (.+))?$/.exec(heading);
   return (
     <section
       aria-label="Totale stimato"
-      className="border-border bg-card flex min-w-0 flex-col gap-1 rounded-lg border p-4 break-words"
+      className="bg-card shadow-card flex min-w-0 flex-col gap-1 rounded-lg p-5 break-words lg:rounded-xl"
       data-testid="grand-total"
       data-state={gt.state}
     >
       <div role="status" aria-live="polite" className="flex flex-col gap-1">
-        <p className="text-2xl font-semibold tabular-nums">{heading}</p>
-        {empty ? <p className="font-semibold">Da inserire</p> : null}
+        {figure ? (
+          <p>
+            <span className="text-muted-foreground block text-sm font-semibold">{figure[1]}</span>{" "}
+            <span className="font-heading block text-[3.5rem] leading-[3.5rem] [overflow-wrap:anywhere] lining-nums">
+              {figure[2]}
+            </span>{" "}
+            {figure[3] ? (
+              <span className="text-muted-foreground block text-sm">{figure[3]}</span>
+            ) : null}
+          </p>
+        ) : (
+          <p className="text-muted-foreground text-sm font-semibold">{heading}</p>
+        )}
+        {empty ? <p className="font-heading text-section">Da inserire</p> : null}
         {reason ? <p className="font-semibold">{reason}</p> : null}
       </div>
-      {breakdown ? <p className="tabular-nums">{breakdown}</p> : null}
+      {breakdown ? <p className="text-muted-foreground text-sm tabular-nums">{breakdown}</p> : null}
       {total === null && fixed ? <p className="tabular-nums">{fixed}</p> : null}
-      {extras ? <p className="tabular-nums">{extras}</p> : null}
+      {extras ? <p className="text-muted-foreground text-sm tabular-nums">{extras}</p> : null}
       {location.kind === "chosen" ? (
         <Link
           href="/scelte/location"
-          className="text-primary inline-flex min-h-11 items-center self-start underline underline-offset-4"
+          className="text-primary inline-flex min-h-11 items-center gap-1 self-start font-semibold underline-offset-4 hover:underline"
         >
           Vedi la location
+          <ChevronRight aria-hidden className="size-4" />
         </Link>
       ) : null}
     </section>

@@ -120,7 +120,7 @@ export function GuideMarkdown({
   label?: string;
 }) {
   return (
-    <div className="flex max-w-prose flex-col gap-4">
+    <div className="flex max-w-[35rem] flex-col gap-4 [&>:first-child]:mt-0">
       <Markdown remarkPlugins={[remarkGfm]} skipHtml components={buildComponents(slugs, label)}>
         {source}
       </Markdown>

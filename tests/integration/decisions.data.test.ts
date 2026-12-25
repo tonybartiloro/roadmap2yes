@@ -117,6 +117,13 @@ describe("Scelte data layer", () => {
     ]);
   });
 
+  it("for Data e location the list carries the reference date of the open date", async () => {
+    const who = { userId: wedding.founder.id, today: TODAY };
+    const items = await loadDecisionList(wedding.founderClient, who);
+    expect(items[0]!.date).toEqual({ kind: "fixed", dateFrom: "2027-09-03", dateTo: null });
+    expect(items[1]).not.toHaveProperty("date");
+  });
+
   it("the date detail resolves the automatic reference and names the partner", async () => {
     const view = await detail("date");
     aId = view.options.find((o) => o.title === "3 settembre 2027")!.id;
@@ -331,6 +338,16 @@ describe("Scelte data layer", () => {
     });
     // AC60: choosing a date does not choose the location
     expect((await detail("location")).status).toBe("open");
+    // the list says who chose, and when
+    const [date] = await loadDecisionList(partnerB.client, {
+      userId: partnerB.user.id,
+      today: TODAY,
+    });
+    expect(date).toMatchObject({
+      chosenByName: "Tito",
+      date: { kind: "fixed", dateFrom: "2028-05-20", dateTo: null },
+    });
+    expect(Date.parse(date!.chosenAt!)).not.toBeNaN();
   });
 
   it("after the choice: no new candidates, no reference change, no removal of the chosen, dates frozen but the location link editable", async () => {
@@ -458,6 +475,26 @@ describe("Scelte data layer", () => {
     });
     expect(removed.ok).toBe(true);
     expect((await detail("date")).options.some((o) => o.id === row.id)).toBe(false);
+  });
+
+  it("the options stay in the order of creation, also after one is changed", async () => {
+    const decisionId = (await detail("location")).id;
+    for (const title of ["Cascina del Gelso", "Villa dei Tigli"]) {
+      expect(
+        (await addOption(wedding.founderClient, { decisionId, option: place(title) })).ok,
+      ).toBe(true);
+    }
+    const before = (await detail("location")).options;
+    const first = before[0]!;
+    const changed = await updateOption(wedding.founderClient, wedding.founder.id, {
+      optionId: first.id,
+      version: first.version,
+      option: place(first.title, { notes: "Vista sulle colline" }),
+    });
+    expect(changed.ok).toBe(true);
+    const after = (await detail("location")).options;
+    expect(before.length).toBeGreaterThan(1);
+    expect(after.map((o) => o.id)).toEqual(before.map((o) => o.id));
   });
 
   describe("location costs (FEAT-2026-006)", () => {

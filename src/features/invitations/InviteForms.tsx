@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, type ComponentProps } from "react";
 import { Check, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { AccessCodeField } from "@/components/AccessCodeField";
 import {
   AlertDialog,
@@ -28,6 +29,7 @@ import {
   revokeInviteAction,
   setTemporaryCodeAction,
 } from "./actions";
+import { answered, lostForm, useReread } from "./answered";
 import type { InviteFormState } from "./form-state";
 
 /**
@@ -43,6 +45,15 @@ function useClearOnSuccess(state: InviteFormState, clear: () => void) {
     setSeen(state);
     if (state.status === "success") clear();
   }
+}
+
+/** A lost answer: said in a toast as well, since reading the page again can take the form away. */
+function useLost(what: string): () => void {
+  const reread = useReread();
+  return () => {
+    toast.error(lostForm(what).message);
+    reread();
+  };
 }
 
 type TextFieldProps = {
@@ -141,7 +152,11 @@ type PartnerDefaults = { email: string; firstName: string; lastName: string; lab
 // -------------------------------------------------------------------------------- B with a code
 
 export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) {
-  const [state, action] = useActionState(createPartnerWithCodeAction, IDLE);
+  const onLost = useLost("la creazione dell'accesso");
+  const [state, action] = useActionState(
+    answered(createPartnerWithCodeAction, lostForm("la creazione dell'accesso"), onLost),
+    IDLE,
+  );
   const [email, setEmail] = useState(defaults.email);
   const [firstName, setFirstName] = useState(defaults.firstName);
   const [lastName, setLastName] = useState(defaults.lastName);
@@ -202,7 +217,7 @@ export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) 
         quando vuole.
       </p>
       <FormFeedback state={state} testId="create-with-code-feedback" />
-      <SubmitButton>Crea l&apos;accesso</SubmitButton>
+      <SubmitButton className="md:self-start">Crea l&apos;accesso</SubmitButton>
     </form>
   );
 }
@@ -210,7 +225,11 @@ export function CreateWithCodeForm({ defaults }: { defaults: PartnerDefaults }) 
 // ------------------------------------------------------------------------------- B by email
 
 export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
-  const [state, action] = useActionState(inviteByEmailAction, IDLE);
+  const onLost = useLost("la creazione dell'invito");
+  const [state, action] = useActionState(
+    answered(inviteByEmailAction, lostForm("la creazione dell'invito"), onLost),
+    IDLE,
+  );
   const [email, setEmail] = useState(defaults.email);
   const [firstName, setFirstName] = useState(defaults.firstName);
   const [lastName, setLastName] = useState(defaults.lastName);
@@ -247,7 +266,7 @@ export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
       <input type="hidden" name="label" value={defaults.label} />
       <FormFeedback state={state} testId="invite-by-email-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton>Manda l&apos;invito</SubmitButton>
+      <SubmitButton className="md:self-start">Manda l&apos;invito</SubmitButton>
     </form>
   );
 }
@@ -255,14 +274,18 @@ export function InviteByEmailForm({ defaults }: { defaults: PartnerDefaults }) {
 // ------------------------------------------------------------------------- pending invitation
 
 export function ResendForm({ invitationId }: { invitationId: string }) {
-  const [state, action] = useActionState(resendInviteAction, IDLE);
+  const onLost = useLost("la modifica all'invito");
+  const [state, action] = useActionState(
+    answered(resendInviteAction, lostForm("la modifica all'invito"), onLost),
+    IDLE,
+  );
   const link = linkOf(state);
   return (
     <form action={action} className="flex flex-col gap-3" data-testid="resend-form">
       <input type="hidden" name="invitationId" value={invitationId} />
       <FormFeedback state={state} testId="resend-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton>Invia di nuovo</SubmitButton>
+      <SubmitButton className="md:self-start">Invia di nuovo</SubmitButton>
       <p className="text-muted-foreground text-sm">Il link di prima smette di funzionare.</p>
     </form>
   );
@@ -275,7 +298,11 @@ export function RevokeForm({
   invitationId: string;
   partnerName: string;
 }) {
-  const [state, action] = useActionState(revokeInviteAction, IDLE);
+  const onLost = useLost("la revoca dell'invito");
+  const [state, action] = useActionState(
+    answered(revokeInviteAction, lostForm("la revoca dell'invito"), onLost),
+    IDLE,
+  );
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <form ref={formRef} action={action} className="flex flex-col gap-3" data-testid="revoke-form">
@@ -283,7 +310,13 @@ export function RevokeForm({
       <FormFeedback state={state} testId="revoke-feedback" />
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button type="button" variant="outline" size="lg" data-testid="revoke-open">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="md:self-start"
+            data-testid="revoke-open"
+          >
             Revoca l&apos;invito
           </Button>
         </AlertDialogTrigger>
@@ -314,7 +347,11 @@ export function RevokeForm({
 }
 
 export function ChangePendingEmailForm({ currentEmail }: { currentEmail: string }) {
-  const [state, action] = useActionState(changePendingEmailAction, IDLE);
+  const onLost = useLost("la modifica dell'email del tuo partner");
+  const [state, action] = useActionState(
+    answered(changePendingEmailAction, lostForm("la modifica dell'email del tuo partner"), onLost),
+    IDLE,
+  );
   const [email, setEmail] = useState("");
   const link = linkOf(state);
 
@@ -337,7 +374,7 @@ export function ChangePendingEmailForm({ currentEmail }: { currentEmail: string 
       />
       <FormFeedback state={state} testId="change-pending-email-feedback" />
       {link ? <LinkBox link={link} /> : null}
-      <SubmitButton>Cambia email</SubmitButton>
+      <SubmitButton className="md:self-start">Cambia email</SubmitButton>
     </form>
   );
 }
@@ -351,7 +388,11 @@ export function TemporaryCodeForm({
   partnerName: string;
   subject: { email: string; firstName: string | null; lastName: string | null };
 }) {
-  const [state, action] = useActionState(setTemporaryCodeAction, IDLE);
+  const onLost = useLost("la modifica del codice temporaneo");
+  const [state, action] = useActionState(
+    answered(setTemporaryCodeAction, lostForm("la modifica del codice temporaneo"), onLost),
+    IDLE,
+  );
   const [code, setCode] = useState("");
 
   useClearOnSuccess(state, () => setCode(""));
@@ -373,7 +414,7 @@ export function TemporaryCodeForm({
         chiede di scegliere un codice tutto suo.
       </p>
       <FormFeedback state={state} testId="temp-code-feedback" />
-      <SubmitButton>Imposta il codice temporaneo</SubmitButton>
+      <SubmitButton className="md:self-start">Imposta il codice temporaneo</SubmitButton>
     </form>
   );
 }

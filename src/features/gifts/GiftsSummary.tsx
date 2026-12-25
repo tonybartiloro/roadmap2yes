@@ -2,31 +2,36 @@ import type { ReactNode } from "react";
 import { plural } from "@/components/format";
 import type { GiftsSummary as Summary } from "@/domain/gifts";
 import { formatEuroNb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
-const TILE = "border-border bg-card flex min-h-20 flex-col gap-0.5 rounded-lg border p-3 text-left";
+/** From 1280 px each number is a card of its own, in the left column. */
+const CARD = "xl:bg-card xl:shadow-card xl:rounded-xl xl:p-5";
 
-function Tile({ label, children, note }: { label: string; children: ReactNode; note?: string }) {
+/** "4 voci · € 1.250", "4 voci · prezzi non indicati", "nessuna voce" (design: Riepilogo). */
+export function listValue(s: Summary): { count: string; amount: string | null } {
+  if (s.itemCount === 0) return { count: "nessuna voce", amount: null };
+  return {
+    count: plural(s.itemCount, "voce", "voci"),
+    amount: s.withoutPrice === s.itemCount ? "prezzi non indicati" : formatEuroNb(s.listTotalCents),
+  };
+}
+
+function Tile({ label, value, notes }: { label: ReactNode; value: ReactNode; notes?: ReactNode }) {
   return (
-    <>
-      <span className="text-muted-foreground text-sm font-semibold">{label}</span>
-      <span className="text-lg leading-6 font-semibold break-words tabular-nums">{children}</span>
-      {note ? <span className="text-muted-foreground text-sm">{note}</span> : null}
-    </>
+    <div className={cn("flex min-w-0 flex-col", CARD)}>
+      <span className="text-muted-foreground text-sm">{label}</span>
+      <span className="xl:font-heading text-lg font-semibold break-words lining-nums tabular-nums xl:text-[1.75rem] xl:leading-9">
+        {value}
+      </span>
+      {notes ? <span className="text-muted-foreground text-sm">{notes}</span> : null}
+    </div>
   );
 }
 
-/** "4 voci · € 1.250", "4 voci · prezzi non indicati", "nessuna voce" (design: Riepilogo). */
-export function listValue(s: Summary): string {
-  if (s.itemCount === 0) return "nessuna voce";
-  const count = plural(s.itemCount, "voce", "voci");
-  return s.withoutPrice === s.itemCount
-    ? `${count} · prezzi non indicati`
-    : `${count} · ${formatEuroNb(s.listTotalCents)}`;
-}
-
 /**
- * The four tiles above the sections (AC9): Lista, Ricevuti, Denaro ricevuto and "Da ringraziare",
- * which is a button (opens "Ricevuti" with the filter) while there is someone to thank.
+ * The numbers of the list (AC9): the gifts still to thank in large, a button that opens "Ricevuti"
+ * with the filter, then Lista, Ricevuti and Denaro. One gold card below 1280 px, separate cards in
+ * the left column from there.
  */
 export function GiftsSummary({
   summary,
@@ -36,36 +41,72 @@ export function GiftsSummary({
   onShowToThank: () => void;
 }) {
   const partial = summary.withoutPrice > 0 && summary.withoutPrice < summary.itemCount;
-  const thank = <Tile label="Da ringraziare">{summary.toThank}</Tile>;
+  const gold = summary.toThank > 0;
+  const list = listValue(summary);
+  const block = "col-span-3 mb-3 border-b pb-3 xl:m-0 xl:border-0";
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="gifts-summary">
-      <div className={TILE}>
-        <Tile label="Lista" {...(partial ? { note: `${summary.withoutPrice} senza prezzo` } : {})}>
-          {listValue(summary)}
-        </Tile>
-      </div>
-      <div className={TILE}>
-        <Tile
-          label="Ricevuti"
-          {...(summary.offListCount > 0 ? { note: `${summary.offListCount} fuori lista` } : {})}
-        >
-          {summary.receivedCount}
-        </Tile>
-      </div>
-      <div className={TILE}>
-        <Tile label="Denaro ricevuto">{formatEuroNb(summary.moneyCents)}</Tile>
-      </div>
-      {summary.toThank > 0 ? (
+    <div
+      data-testid="gifts-summary"
+      className={cn(
+        "shadow-card grid grid-cols-3 gap-x-3 rounded-lg p-4 lg:rounded-xl",
+        "xl:flex xl:flex-col xl:gap-4 xl:bg-transparent xl:p-0 xl:shadow-none",
+        gold ? "bg-gold-soft" : "bg-card",
+      )}
+    >
+      {gold ? (
         <button
           type="button"
           onClick={onShowToThank}
-          className={`${TILE} border-input focus-visible:ring-ring hover:bg-muted min-h-11 focus-visible:ring-2 focus-visible:outline-none`}
+          className={cn(
+            block,
+            "border-gold/40 focus-visible:ring-ring flex min-h-11 flex-wrap items-baseline gap-x-3 text-left focus-visible:ring-2 focus-visible:outline-none",
+            "xl:bg-gold-soft xl:shadow-card xl:flex-col xl:items-start xl:rounded-xl xl:p-5",
+          )}
         >
-          {thank}
+          {/* The words come first for the name of the button; the number is drawn before them. */}
+          <span className="text-gold-text order-2 text-lg font-semibold lowercase">
+            Da ringraziare
+          </span>
+          <span className="font-heading order-1 text-[3.25rem] leading-none font-semibold">
+            {summary.toThank}
+          </span>
+          <span className="text-primary order-3 ml-auto font-semibold xl:mt-2 xl:ml-0">
+            {summary.toThank === 1 ? "Mostralo" : "Mostrali"}
+          </span>
         </button>
-      ) : (
-        <div className={TILE}>{thank}</div>
-      )}
+      ) : summary.receivedCount > 0 ? (
+        <p className={cn(block, "border-border font-semibold", CARD)}>Hai ringraziato tutti.</p>
+      ) : null}
+      <Tile
+        label="Lista"
+        value={
+          <>
+            {list.count}
+            {list.amount ? (
+              <>
+                <span className="sr-only"> · </span>
+                <span className="text-muted-foreground block font-sans text-sm leading-5 font-normal">
+                  {list.amount}
+                </span>
+              </>
+            ) : null}
+          </>
+        }
+        notes={partial ? `${summary.withoutPrice} senza prezzo` : null}
+      />
+      <Tile
+        label="Ricevuti"
+        value={summary.receivedCount}
+        notes={summary.offListCount > 0 ? `${summary.offListCount} fuori lista` : null}
+      />
+      <Tile
+        label={
+          <>
+            Denaro<span className="sr-only"> ricevuto</span>
+          </>
+        }
+        value={formatEuroNb(summary.moneyCents)}
+      />
     </div>
   );
 }

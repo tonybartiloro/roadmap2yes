@@ -9,6 +9,7 @@
  *         labels on every field, one h1 per page, `lang="it"`
  *  - AC39 the service-down pages are accessible too (see degraded.spec.ts)
  */
+import { costCompare } from "./support/compare";
 import type { Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { openGroup, openPerson, summaryDetail } from "./support/guests";
@@ -230,7 +231,9 @@ test.describe("axe with the brand logo (FEAT-2026-014)", () => {
       await page.goto("/budget");
       await page.waitForLoadState("networkidle");
       // FEAT-2026-029: the logo row is above the title on a phone, at the top of the menu from 768 px
-      await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(isMobile ? 1 : 0);
+      await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(
+        isMobile ? 1 : 0,
+      );
       await expect(page.getByRole("link", { name: "roadmap2yes, home" })).toHaveCount(1);
       const findings = await axeFindings(page);
       expect(findings, describeFindings(findings)).toEqual([]);
@@ -391,7 +394,10 @@ test.describe("axe on the couple's RSVP tools in Invitati (WCAG 2.2 AA)", () => 
 
         await page.getByRole("button", { name: `${d.counts.yes} sì, mostra solo loro` }).click();
         await summaryDetail(page);
-        await page.getByRole("button", { name: "Riepilogo alimentare" }).filter({ visible: true }).click();
+        await page
+          .getByRole("button", { name: "Riepilogo alimentare" })
+          .filter({ visible: true })
+          .click();
         const panel = page.getByTestId("diet-summary").filter({ visible: true });
         await panel.getByRole("button", { name: "Vegano · 1" }).click();
         await check(`${theme} / Sì on, summary open`);
@@ -571,7 +577,7 @@ test.describe("axe on the location costs (WCAG 2.2 AA)", () => {
         await serviceClient().from("weddings").update({ theme_id: theme }).eq("id", w.weddingId);
         await page.goto("/scelte/location");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByTestId("cost-compare").filter({ visible: true })).toBeVisible();
+        await costCompare(page);
         await check(`${theme} / list: Costi a confronto and the cards`);
         await rosaCard().getByText("Mostra il calcolo").click();
         await check(`${theme} / card with the calculation open`);
@@ -766,6 +772,15 @@ test.describe("reflow, zoom, keyboard, motion", () => {
       await expect(opener).toBeFocused();
     }).toPass({ timeout: 10_000 });
     await page.keyboard.press("Enter");
+    // FEAT-2026-032: from 1024 px a row shows the task in the column and keeps the focus; the sheet
+    // there is the form, opened from "Modifica"
+    let back = opener;
+    if (page.viewportSize()!.width >= 1024) {
+      await expect(opener).toHaveAttribute("aria-current", "true");
+      await expect(opener).toBeFocused();
+      back = page.getByTestId("task-panel").getByTestId("task-edit");
+      await back.press("Enter");
+    }
     const sheet = page.getByTestId("task-sheet");
     await expect(sheet).toBeVisible();
     expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
@@ -773,7 +788,7 @@ test.describe("reflow, zoom, keyboard, motion", () => {
     await expect(sheet).toHaveCount(0);
     // [QA-6 DEFECT] after Escape the focus is lost (document.body) instead of returning to the task
     // that opened the sheet (WCAG 2.4.3, dialog pattern). Kept failing until fixed.
-    await expect(opener).toBeFocused();
+    await expect(back).toBeFocused();
   });
 
   test("prefers-reduced-motion: no transition is left on the progress and the sheets", async ({
@@ -1079,9 +1094,7 @@ test.describe("axe on the party estimates (FEAT-2026-012, 320 px)", () => {
         .first();
 
     await page.goto("/scelte/location");
-    await expect(page.getByTestId("cost-compare").filter({ visible: true })).toContainText(
-      "Prezzo party € 40",
-    );
+    await expect(await costCompare(page)).toContainText("Prezzo party € 40");
     await settled(); // "Costi a confronto" with the party price and the "Incompleta" group
     await rosaCard().getByText("Mostra il calcolo").click();
     await expect(
@@ -1444,15 +1457,13 @@ test.describe("axe on Testi delle email (FEAT-2026-020, 320 px)", () => {
       test.skip(!isMobile, "one pass at 320 px on the mobile project");
       test.setTimeout(150_000);
       const w = await seedWedding({ templateTasks: false, names: { a: "Tito", b: "Jolanda" } });
-      const saved = await w.wedding.founderClient
-        .from("email_texts")
-        .insert({
-          wedding_id: w.weddingId,
-          kind: "invite",
-          subject: "Un oggetto mio",
-          greeting: null,
-          body: null,
-        });
+      const saved = await w.wedding.founderClient.from("email_texts").insert({
+        wedding_id: w.weddingId,
+        kind: "invite",
+        subject: "Un oggetto mio",
+        greeting: null,
+        body: null,
+      });
       expect(saved.error).toBeNull();
       await page.emulateMedia({ colorScheme: scheme });
       await loginAs(page, w.wedding.founder, uniqueIp());

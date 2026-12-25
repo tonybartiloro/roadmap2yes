@@ -151,6 +151,11 @@ const readySheet = async (extra: Partial<SendInviteSheetProps> = {}) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // `readAgain` asks the app before reading again
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
   order.length = 0;
   state = { phase: "idle" };
   listeners = new Set();
@@ -291,7 +296,10 @@ describe("the video", () => {
     actions.prepareInviteAction.mockResolvedValue(
       ok(
         prepared({
-          drawn: { wedding: { ...wedding, place: null, phrase: "Ci sposiamo a {luogo}" }, party: null },
+          drawn: {
+            wedding: { ...wedding, place: null, phrase: "Ci sposiamo a {luogo}" },
+            party: null,
+          },
         }),
       ),
     );
@@ -321,8 +329,7 @@ describe("sending", () => {
       linkId: LINK,
       channel: "video",
       drawn: drawnBack,
-      message:
-        "Ciao {nomi}, questo è il nostro invito! Per aprirlo e rispondere:\n{link}",
+      message: "Ciao {nomi}, questo è il nostro invito! Per aprirlo e rispondere:\n{link}",
     });
     expect(screen.getByRole("button", { name: "Un attimo…" })).toBeTruthy();
     expect(screen.getByText(/incollalo: è già copiato/)).toBeTruthy();
@@ -412,7 +419,11 @@ describe("sending", () => {
     expect(button("Manda solo il messaggio").disabled).toBe(true);
     cleanup();
     actions.prepareInviteAction.mockResolvedValue(
-      ok(prepared({ drawn: { wedding: { ...wedding, phrase: "Vieni: x.test/rsvp/abcdefghij" }, party: null } })),
+      ok(
+        prepared({
+          drawn: { wedding: { ...wedding, phrase: "Vieni: x.test/rsvp/abcdefghij" }, party: null },
+        }),
+      ),
     );
     await readySheet();
     expect(screen.getByRole("alert").textContent).toMatch(/^Nella frase dell'invito c'è un link/);
@@ -441,7 +452,6 @@ describe("sending", () => {
     expect(sent.drawn.party.people).toEqual(party.people);
     expect(sent.message).toMatch(/C'è anche un invito al party per \{nomi_party\}\.\n\{link\}$/);
   });
-
 });
 
 describe("Copia messaggio (AC19: it carries the link)", () => {
@@ -534,9 +544,7 @@ describe("Copia messaggio (AC19: it carries the link)", () => {
     expect(
       ((await screen.findByLabelText("Messaggio da copiare")) as HTMLTextAreaElement).value,
     ).toBe(TEXT);
-    await waitFor(() =>
-      expect(actions.unmarkSentAction).toHaveBeenCalledWith({ sentId: SENT }),
-    );
+    await waitFor(() => expect(actions.unmarkSentAction).toHaveBeenCalledWith({ sentId: SENT }));
     expect(screen.queryByText(/Condiviso il/)).toBeNull();
   });
 
@@ -696,16 +704,22 @@ describe("the mark that does not come", () => {
     actions.markSentAction.mockResolvedValue(no("invite_changed"));
     await readySheet();
     actions.prepareInviteAction.mockResolvedValue(
-      ok(prepared({ drawn: { wedding: { ...wedding, people: [guest(4, "Marta")] }, party: null } })),
+      ok(
+        prepared({ drawn: { wedding: { ...wedding, people: [guest(4, "Marta")] }, party: null } }),
+      ),
     );
     await tap("Manda l'invito");
     await act(async () => share.resolve());
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Nel frattempo l'invito è cambiato/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Nel frattempo l'invito è cambiato/,
+    );
     expect(actions.unmarkSentAction).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(runner.open.mock.lastCall![0]).toMatchObject({ namesText: "Marta" }),
     );
-    expect((screen.getByLabelText("Messaggio") as HTMLTextAreaElement).value).toMatch(/^Ciao Marta/);
+    expect((screen.getByLabelText("Messaggio") as HTMLTextAreaElement).value).toMatch(
+      /^Ciao Marta/,
+    );
   });
 
   it("a refusal without a reason is asked once more, then offers Riprova", async () => {
@@ -749,6 +763,20 @@ describe("the mark that does not come", () => {
     expect(await screen.findByText(MARK_UNSURE)).toBeTruthy();
     expect(button("Riprova")).toBeTruthy();
     expect(actions.unmarkSentAction).not.toHaveBeenCalled();
+  });
+
+  it("everything lost: the page is read again only once the app answers (REV-1)", async () => {
+    let answers: (v: Response) => void = () => {};
+    const probe = vi.fn(() => new Promise<Response>((r) => (answers = r)));
+    vi.stubGlobal("fetch", probe);
+    actions.markSentAction.mockRejectedValue(new Error("offline"));
+    actions.lastSentAction.mockRejectedValue(new Error("offline"));
+    await sendIt();
+    expect(await screen.findByText(MARK_UNSURE)).toBeTruthy();
+    expect(probe).toHaveBeenCalled();
+    expect(nav.refresh).not.toHaveBeenCalled();
+    await act(async () => answers(new Response(null, { status: 200 })));
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("the first answer comes after the second was written: the second counts, the late one is taken back", async () => {

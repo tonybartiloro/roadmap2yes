@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { canAddOperator, limitText, validateRole } from "@/domain/other-costs";
+import { useWrites } from "@/components/use-writes";
+import { useWatching } from "@/components/use-watching";
 import { useConflict } from "@/features/budget/use-conflict";
 import {
   addOperatorAction,
@@ -76,6 +78,8 @@ export function OperatorsSection({
   onStale: () => void;
 }) {
   const uid = useId();
+  const { ask } = useWrites();
+  const watching = useWatching();
   const saved = costId !== null;
   const [mode, setMode] = useState<Mode>(null);
   const [text, setText] = useState("");
@@ -142,7 +146,11 @@ export function OperatorsSection({
     if (!saved) onDraftChange([...draft, role]);
     else {
       setBusy(true);
-      const result = await addOperatorAction({ costId, role });
+      const result = await ask(
+        `l'aggiunta di «${role}»`,
+        () => addOperatorAction({ costId, role }),
+        watching,
+      );
       setBusy(false);
       if (!result.ok) return setError(result.message);
     }
@@ -168,18 +176,27 @@ export function OperatorsSection({
       onDraftChange(draft.map((r, i) => (`d${i}` === item.key ? role : r)));
       return closeEditor(editId(item.key));
     }
-    const send = (version: number) => updateOperatorAction({ id: item.id, version, role });
+    const send = (version: number): Promise<VersionedResult> =>
+      ask(
+        `la modifica di «${item.role}»`,
+        () => updateOperatorAction({ id: item.id, version, role }),
+        watching,
+      );
     setBusy(true);
     const result = await send(item.version ?? 0);
     setBusy(false);
-    if (conflict.handle(result, { role }, send)) return;
+    if (conflict.handle(result, { role }, send, `questo elemento («${item.role}»)`)) return;
     finishEdit(result);
   }
 
   async function restore(gone: Undo) {
     if (busy) return;
     setBusy(true);
-    const restored = await restoreOperatorAction({ id: gone.id, version: gone.version });
+    const restored = await ask(
+      `l'aggiunta di «${gone.role}»`,
+      () => restoreOperatorAction({ id: gone.id, version: gone.version }),
+      watching,
+    );
     setBusy(false);
     setUndo(null);
     if (!restored.ok) return setNotice(restored.message);
@@ -199,7 +216,11 @@ export function OperatorsSection({
       return onDraftChange(draft.filter((_, i) => i !== index));
     }
     setBusy(true);
-    const result = await deleteOperatorAction({ id: item.id, version: item.version });
+    const result = await ask(
+      `la rimozione di «${item.role}»`,
+      () => deleteOperatorAction({ id: item.id, version: item.version }),
+      watching,
+    );
     setBusy(false);
     if (!result.ok) return setNotice(result.message);
     // The undo lives in the sheet: a toast sits under the modal and cannot be clicked (DES-V1).

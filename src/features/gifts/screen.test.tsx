@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -87,6 +87,9 @@ function show(items: GiftItem[], received: GiftReceived[], canWrite = true) {
   );
 }
 
+/** The numbers as read: non-breaking spaces as plain ones. */
+const summaryText = () => screen.getByTestId("gifts-summary").textContent?.replace(/\s/g, " ");
+
 describe("GiftsScreen", () => {
   it("AC9: the summary shows list value, missing prices, received, money and to thank", () => {
     show(
@@ -101,12 +104,12 @@ describe("GiftsScreen", () => {
       ],
     );
     const summary = within(screen.getByTestId("gifts-summary"));
-    expect(summary.getByText("3 voci · € 1.250")).toBeTruthy();
+    expect(summaryText()).toContain("3 voci · € 1.250");
     expect(summary.getByText("1 senza prezzo")).toBeTruthy();
     expect(summary.getByText("1 fuori lista")).toBeTruthy();
     expect(summary.getByText("€ 950")).toBeTruthy();
     expect(summary.getByRole("button", { name: /Da ringraziare/ }).textContent).toBe(
-      "Da ringraziare1",
+      "Da ringraziare1Mostralo",
     );
   });
 
@@ -115,7 +118,7 @@ describe("GiftsScreen", () => {
     expect(screen.getByText("nessuna voce")).toBeTruthy();
     unmount();
     show([item("a", "Piatti"), item("b", "Forno")], []);
-    expect(screen.getByText("2 voci · prezzi non indicati")).toBeTruthy();
+    expect(summaryText()).toContain("2 voci · prezzi non indicati");
   });
 
   it("AC2: the empty screen explains and offers both actions to who can write", () => {
@@ -185,6 +188,39 @@ describe("GiftsScreen", () => {
     expect(reason?.textContent).toBe("Hai raggiunto il massimo di 1.000 regali ricevuti.");
     await user.click(button);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("AC3: at 200 live items the '+' stays visible, disabled with the reason, and does not open", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 200 }, (_, i) => item(`i${i}`, `Voce ${i}`));
+    show([...many, item("gone", "Via", { deletedAt: "2027-02-01T00:00:00Z" })], []);
+    const button = screen.getByRole("button", { name: "Aggiungi un regalo" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const reason = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(reason?.textContent).toBe("Hai raggiunto il massimo di 200 voci.");
+    await user.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("AC3: deleted items do not count; the '+' opens the new item form", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 199 }, (_, i) => item(`i${i}`, `Voce ${i}`));
+    show([...many, item("gone", "Via", { deletedAt: "2027-02-01T00:00:00Z" })], []);
+    const button = screen.getByRole("button", { name: "Aggiungi un regalo" });
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    await user.click(button);
+    expect(await screen.findByRole("dialog", { name: "Nuova voce" })).toBeTruthy();
+  });
+
+  it("on the 'Ricevuti' tab the '+' of the header records a received gift", async () => {
+    const user = userEvent.setup();
+    show([item("a", "Piatti")], []);
+    await user.click(screen.getByRole("tab", { name: "Ricevuti" }));
+    const [header] = screen.getAllByRole("button", { name: "Segna un regalo ricevuto" });
+    await user.click(header as HTMLElement);
+    const dialog = await screen.findByRole("dialog");
+    const select = within(dialog).getByLabelText("Per quale voce *") as HTMLSelectElement;
+    expect(select.value).toBe("");
   });
 
   it("AC1: a failed load shows the not-migrated message with Riprova", async () => {
@@ -321,6 +357,35 @@ describe("GiftsScreen visibility switch (R-15)", () => {
     await act(async () => options.action.onClick());
     expect(mockSet()).toHaveBeenLastCalledWith({ visible: true });
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("follows the partner's change when the page brings fresh data", () => {
+    const view = showSwitch(false);
+    view.rerender(
+      <GiftsScreen
+        items={items}
+        received={[]}
+        canWrite
+        suggestions={[]}
+        now={NOW}
+        reservations={{ ready: true, visible: true, rows: [] }}
+      />,
+    );
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("with no answer it names the switch and is usable again", async () => {
+    // The screen is read again only once the app answers the probe (REV-1).
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    const user = userEvent.setup();
+    mockSet().mockRejectedValue(new TypeError("Failed to fetch"));
+    showSwitch(true);
+    await user.click(screen.getByRole("switch"));
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "Non so se la scelta di mostrare la lista agli invitati è stata salvata. Controlla.",
+    );
+    expect(screen.getByRole("switch").getAttribute("aria-disabled")).toBe("false");
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
   it("AC1: a failure shows the error toast and the value stays as it was", async () => {

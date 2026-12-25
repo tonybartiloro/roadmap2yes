@@ -348,6 +348,25 @@ export function formatEventTime(at: string): string {
   return TIME_FORMAT.format(date).replace(/\./g, "");
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat("it-IT", {
+  timeZone: ROME_TIME_ZONE,
+  day: "numeric",
+  month: "long",
+});
+
+/** "28 novembre" in Europe/Rome. */
+export function formatChosenDay(at: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? "" : DAY_FORMAT.format(date);
+}
+
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", weekday: "long" });
+
+/** "venerdì". */
+export function weekdayName(date: PlainDate): string {
+  return WEEKDAY_FORMAT.format(new Date(`${date}T00:00:00Z`));
+}
+
 function str(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
@@ -714,16 +733,22 @@ export function manualSetBy(events: readonly EventView[], optionId: string): str
 
 export function buildListItems(raw: {
   decisions: readonly Tables<"decisions">[];
-  options: readonly Pick<
+  options: readonly (Pick<
     Tables<"decision_options">,
     "id" | "decision_id" | "title" | "deleted_at"
-  >[];
+  > & { comune?: string | null })[];
   scenarios: readonly Pick<
     Tables<"date_scenarios">,
     "option_id" | "kind" | "date_from" | "date_to"
   >[];
   events: readonly Pick<Tables<"decision_events">, "decision_id" | "kind" | "id">[];
+  /** The three below only for who shows them (Data e location): names, dates and the reference. */
+  partners?: readonly PartnerRow[];
+  meUserId?: string;
+  manualReferenceId?: string | null;
+  today?: PlainDate;
 }): DecisionListItem[] {
+  const names = raw.partners ? nameBook(raw.partners, raw.meUserId ?? "") : null;
   const order = (key: string) => (key === "date" ? 0 : key === "location" ? 1 : 2);
   return [...raw.decisions]
     .sort((a, b) => order(a.key) - order(b.key) || a.created_at.localeCompare(b.created_at))
@@ -744,11 +769,31 @@ export function buildListItems(raw: {
           ? scenarioDateText(scenarioItem(chosen.id, chosen.title, scenario))
           : chosen.title;
       }
+      const shown =
+        scenario ??
+        (decision.type === "date" && raw.today
+          ? referenceScenario(options, raw.scenarios, raw.manualReferenceId ?? null, raw.today)
+          : undefined);
+      const taken = decision.status === "taken" && chosen !== undefined;
       return {
         id: decision.id,
         key: decision.key,
         type: decision.type,
         question: decision.question,
+        ...(chosen?.comune ? { comune: chosen.comune } : {}),
+        ...(shown
+          ? {
+              date: {
+                kind: shown.kind === "period" ? ("period" as const) : ("fixed" as const),
+                dateFrom: shown.date_from,
+                dateTo: shown.date_to,
+              },
+            }
+          : {}),
+        ...(taken && names && decision.chosen_by
+          ? { chosenByName: names.nameOf(decision.chosen_by) }
+          : {}),
+        ...(taken && decision.chosen_at ? { chosenAt: decision.chosen_at } : {}),
         state: decisionState(
           decision.status,
           raw.events.filter((e) => e.decision_id === decision.id),
@@ -757,6 +802,29 @@ export function buildListItems(raw: {
         chosenText,
       };
     });
+}
+
+/** The scenario the Percorso counts on while the date is open. */
+function referenceScenario<
+  S extends { option_id: string; kind: string; date_from: string; date_to: string | null },
+>(
+  options: readonly { id: string }[],
+  scenarios: readonly S[],
+  manualReferenceId: string | null,
+  today: PlainDate,
+): S | undefined {
+  const own = scenarios.filter((s) => options.some((o) => o.id === s.option_id));
+  const resolved = resolveReference({
+    scenarios: own.map((s) => ({
+      id: s.option_id,
+      dateFrom: s.date_from,
+      isPeriod: s.kind === "period",
+      state: "open" as const,
+    })),
+    manualReferenceId,
+    today,
+  });
+  return own.find((s) => s.option_id === resolved?.scenarioId);
 }
 
 function scenarioItem(

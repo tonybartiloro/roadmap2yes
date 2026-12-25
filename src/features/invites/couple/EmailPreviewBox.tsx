@@ -12,7 +12,7 @@ const linkClass = "text-primary inline-flex min-h-11 items-center underline unde
 /** What went wrong, with the way to fix it when there is one. */
 export function TroubleText({ trouble, role = "alert" }: { trouble: Trouble; role?: "alert" | "note" }) {
   return (
-    <div role={role} className="border-border flex flex-col items-start rounded-md border p-3 text-base">
+    <div role={role} className="bg-muted flex flex-col items-start rounded-md p-3 text-base">
       <p>{trouble.text}</p>
       {trouble.fix ? (
         <Link href={trouble.fix.href} className={linkClass}>

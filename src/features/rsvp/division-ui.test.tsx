@@ -336,6 +336,11 @@ describe("SplitGroupSheet (AC17)", () => {
   it("REV2-2: the order step throws: the sheet is not locked, it says the division is saved and offers Riprova", async () => {
     actions.setSplitAction.mockResolvedValue(ok({ version: 8, splits: saved }));
     actions.setNameOrderAction.mockRejectedValueOnce(new Error("offline"));
+    let answers: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answers = resolve))),
+    );
     const { onOpenChange } = sheet(saved);
     await userEvent.click(screen.getByRole("button", { name: "Sposta giù: Marta Bianchi" }));
     await userEvent.click(screen.getByRole("button", { name: "Salva la divisione" }));
@@ -343,6 +348,10 @@ describe("SplitGroupSheet (AC17)", () => {
     expect(alert.textContent).toContain("La divisione è salvata, ma l'ordine dei nomi no.");
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(actions.setSplitAction).toHaveBeenCalledTimes(1);
+    // no answer: the screen is read again only once the app answers (REV-1)
+    expect(nav.refresh).not.toHaveBeenCalled();
+    answers(new Response(null, { status: 200 }));
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
     // busy ended: the buttons work and Riprova saves the order only
     actions.setNameOrderAction.mockResolvedValue(ok({ order: [LUCA, MARTA, SOFIA] }));
     await userEvent.click(screen.getByRole("button", { name: "Riprova" }));

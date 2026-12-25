@@ -71,6 +71,7 @@ function CostLinkControl({ row, env }: { row: CostRow; env: CostLinkEnv }) {
   const note = costLinkNote(state);
   return (
     <BringControl
+      textLink
       link={link ? { categoryId: link.categoryId, plannedCents: link.plannedCents } : null}
       // Optional costs only say why there is no button (AC11).
       buttonless={!link && !cost.included}
@@ -159,19 +160,28 @@ export function OtherCostRow({
     <li
       id={anchor}
       data-testid={`cost-${cost.id}`}
-      className="border-border bg-card flex min-w-0 scroll-mt-20 flex-col gap-1 rounded-lg border p-3 break-words"
+      className="border-border flex min-w-0 scroll-mt-20 flex-col gap-2 border-t px-4 py-4 break-words lg:px-5 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4"
     >
-      <button
-        ref={nameRef}
-        type="button"
-        className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center self-start text-left font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
-        onClick={(event) => onOpen(cost, event.currentTarget)}
-      >
-        {cost.name}
-      </button>
-      <p className="text-sm tabular-nums">{calcText(row)}</p>
-      {operatorsLine ? <p className="text-sm break-words">{operatorsLine}</p> : null}
-      {linkEnv ? <CostLinkControl row={row} env={linkEnv} /> : null}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <button
+          ref={nameRef}
+          type="button"
+          className="focus-visible:ring-ring -my-2.5 inline-flex min-h-11 max-w-full items-center self-start text-left font-semibold [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          onClick={(event) => onOpen(cost, event.currentTarget)}
+        >
+          {cost.name}
+        </button>
+        <p className="text-muted-foreground text-sm tabular-nums">{calcText(row)}</p>
+        {operatorsLine ? (
+          <p className="text-muted-foreground text-sm break-words">{operatorsLine}</p>
+        ) : null}
+      </div>
+      {linkEnv ? (
+        // beside the name when there is room: on the right edge of the card
+        <div className="min-w-0 empty:hidden @lg:max-w-72 @lg:shrink-0 @lg:text-right @lg:[&>[data-testid=budget-link]]:items-end">
+          <CostLinkControl row={row} env={linkEnv} />
+        </div>
+      ) : null}
     </li>
   );
 }

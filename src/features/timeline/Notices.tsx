@@ -91,27 +91,30 @@ export function PreviewClosedNotice({ reason }: { reason: PreviewClosedReason })
 export function SuggestionsCard({
   additions,
   removals,
-  busyKey,
+  busy,
   onAcceptAdd,
   onAcceptRemove,
   onDismiss,
 }: {
   additions: readonly Milestone[];
   removals: readonly TaskView[];
-  busyKey: string | null;
+  busy: ReadonlySet<string>;
   onAcceptAdd: (milestone: Milestone) => void;
   onAcceptRemove: (task: TaskView) => void;
-  onDismiss: (templateKey: string, kind: "add" | "remove") => void;
+  onDismiss: (templateKey: string, kind: "add" | "remove", title: string) => void;
 }) {
   if (additions.length === 0 && removals.length === 0) return null;
   return (
     <section
       aria-labelledby="suggestions-title"
       data-testid="suggestions-card"
-      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+      className="bg-card shadow-card flex flex-col gap-3 rounded-lg p-4 lg:rounded-xl lg:p-5"
     >
-      <h2 id="suggestions-title" className="text-section flex items-center gap-2">
-        <Lightbulb aria-hidden className="size-5" />
+      <h2
+        id="suggestions-title"
+        className="flex items-center gap-2 font-sans text-base font-semibold"
+      >
+        <Lightbulb aria-hidden className="size-5 shrink-0" />
         Suggerimenti da rivedere
       </h2>
       <p className="text-muted-foreground text-sm">
@@ -132,7 +135,8 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
-                disabled={busyKey === m.key}
+                variant="outline"
+                disabled={busy.has(m.key)}
                 onClick={() => onAcceptAdd(m)}
                 data-testid={`suggestion-accept-${m.key}`}
               >
@@ -141,9 +145,9 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                disabled={busyKey === m.key}
-                onClick={() => onDismiss(m.key, "add")}
+                variant="ghost"
+                disabled={busy.has(m.key)}
+                onClick={() => onDismiss(m.key, "add", m.title)}
                 data-testid={`suggestion-ignore-${m.key}`}
               >
                 Ignora
@@ -168,7 +172,8 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
-                disabled={busyKey === task.templateKey}
+                variant="outline"
+                disabled={busy.has(task.templateKey as string)}
                 onClick={() => onAcceptRemove(task)}
                 data-testid={`suggestion-accept-${task.templateKey}`}
               >
@@ -177,9 +182,9 @@ export function SuggestionsCard({
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                disabled={busyKey === task.templateKey}
-                onClick={() => onDismiss(task.templateKey as string, "remove")}
+                variant="ghost"
+                disabled={busy.has(task.templateKey as string)}
+                onClick={() => onDismiss(task.templateKey as string, "remove", task.title)}
                 data-testid={`suggestion-ignore-${task.templateKey}`}
               >
                 Tienila
@@ -195,49 +200,52 @@ export function SuggestionsCard({
 /** "Eliminati di recente": every logically deleted task, restorable (AC31). */
 export function RecentlyDeleted({
   tasks,
-  busyId,
+  busy,
   onRestore,
 }: {
   tasks: readonly TaskView[];
-  busyId: string | null;
+  busy: ReadonlySet<string>;
   onRestore: (task: TaskView) => void;
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   if (tasks.length === 0) return null;
   return (
-    <section data-testid="recently-deleted" className="flex flex-col gap-3">
-      <h2 className="text-section">
+    <section
+      data-testid="recently-deleted"
+      className="bg-card shadow-card overflow-hidden rounded-[22px]"
+    >
+      <h2 className="font-sans text-sm font-semibold">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((current) => !current)}
-          className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-muted focus-visible:ring-ring flex min-h-11 w-full items-center gap-1.5 rounded-[22px] px-5 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         >
-          {open ? (
-            <ChevronDown aria-hidden className="size-5" />
-          ) : (
-            <ChevronRight aria-hidden className="size-5" />
-          )}
           <span>Eliminati di recente</span>
-          <span className="text-muted-foreground text-base font-normal">({tasks.length})</span>
+          <span className="flex-1">({tasks.length})</span>
+          {open ? (
+            <ChevronDown aria-hidden className="size-5 shrink-0" />
+          ) : (
+            <ChevronRight aria-hidden className="size-5 shrink-0" />
+          )}
         </button>
       </h2>
-      <ul id={bodyId} hidden={!open} className="flex flex-col gap-2">
+      <ul id={bodyId} hidden={!open} className="divide-border border-border divide-y border-t">
         {tasks.map((task) => (
           <li
             key={task.id}
             data-testid="deleted-row"
             data-task-id={task.id}
-            className="border-border bg-card flex items-center justify-between gap-3 rounded-lg border p-3"
+            className="flex flex-wrap items-center justify-between gap-2 py-2 pr-3 pl-5"
           >
             <span className="min-w-0 break-words">{task.title}</span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={busyId === task.id}
+              disabled={busy.has(task.id)}
               onClick={() => onRestore(task)}
               data-testid={`restore-${task.id}`}
             >

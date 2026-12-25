@@ -2,7 +2,7 @@
 
 ## I 4 temi
 
-Potete scegliere uno dei 4 temi visivi. Il predefinito è **Giardino**. Lo scegliete all'ultimo passo dell'onboarding, con un'anteprima dal vivo, e lo cambiate quando volete in **Opzioni > Aspetto**.
+Potete scegliere uno dei 4 temi visivi. Il predefinito è **Giardino**. Lo scegliete all'ultimo passo dell'onboarding, con un'anteprima dal vivo, e lo cambiate quando volete in **Opzioni > Aspetto**. Sul telefono i temi sono in due colonne (una sola sugli schermi più stretti); sul computer stanno tutti e quattro in una riga.
 
 | Tema | Atmosfera |
 |---|---|
@@ -30,7 +30,7 @@ In **Opzioni > Aspetto** compare un avviso, per esempio: "Toscana non c'è più.
 
 ## Chiaro, scuro o di sistema
 
-Accanto al tema scegliete se usare il chiaro, lo scuro, o quello del vostro dispositivo. Ogni tema ha entrambe le versioni, e il contrasto dei testi è verificato per tutti e 4, in chiaro e in scuro. Questa scelta resta sul dispositivo: sul telefono potete avere lo scuro e sul computer il chiaro.
+Accanto al tema scegliete con tre pulsanti, **Come il dispositivo**, **Chiaro** o **Scuro**: il primo segue quello del vostro dispositivo. Ogni tema ha entrambe le versioni, e il contrasto dei testi è verificato per tutti e 4, in chiaro e in scuro. Questa scelta resta sul dispositivo: sul telefono potete avere lo scuro e sul computer il chiaro.
 
 ## Il logo e il tema
 
@@ -50,4 +50,5 @@ Le email dell'app hanno il logo nel colore del tema del matrimonio, mentre i col
 | 2026-11-24 | FEAT-2026-001 | Prima stesura (F4, T18) |
 | 2026-11-25 | FEAT-2026-002 | "Altro" diventa "Opzioni" |
 | 2026-12-12 | FEAT-2026-014 | Logo roadmap2yes: segue il tema nelle pagine, nelle email del tema del matrimonio; icone fisse su Giardino |
+| 2026-12-25 | FEAT-2026-032 | Aspetto: tre pulsanti Come il dispositivo, Chiaro, Scuro; temi in una riga da 1024 px |
 | 2026-12-24 | FEAT-2026-029 | Dodici temi ridotti a quattro (Giardino, Velluto, Mediterraneo, Provenza); tabella dei temi tolti e avviso con "Tieni Velluto"; contrasto verificato per quattro temi |

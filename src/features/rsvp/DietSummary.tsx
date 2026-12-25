@@ -90,7 +90,7 @@ export function DietSummary({
       onOpenChange={onOpenChange}
     >
       <div
-        className="border-border flex flex-col gap-2 rounded-lg border p-3"
+        className="bg-muted flex flex-col gap-2 rounded-lg p-3"
         data-testid="diet-summary"
       >
         {yesCount === 0 ? (

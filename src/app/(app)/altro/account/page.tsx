@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { KeyRound } from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChangeCodeForm, ChangeEmailForm } from "@/features/auth/AccountForms";
 import { SignOutButton } from "@/features/auth/SignOutButton";
 import { createClient } from "@/lib/supabase/server";
+import { OPTION_CARD } from "@/features/settings/card";
+import { OptionPage } from "../OptionPage";
 
 export const metadata: Metadata = { title: "Il tuo accesso" };
 
@@ -38,14 +39,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
     .limit(1);
   const person = (rows as PartnerRow[] | null)?.[0];
 
+  // A forced code change keeps the person here: no way back to offer.
   return (
-    <div className="flex max-w-xl flex-col gap-8">
-      <PageHeader
-        title="Il tuo accesso" // a forced code change keeps the person here: no way back to offer
-        {...(forced ? {} : { back: { href: "/altro", label: "Opzioni" } })}
-        className="mb-0 md:mb-0"
-      />
-
+    <OptionPage title="Il tuo accesso" {...(forced ? { back: null } : {})}>
       {forced ? (
         <Alert variant="warning" data-testid="forced-change-banner">
           <KeyRound aria-hidden className="size-5" />
@@ -56,8 +52,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </Alert>
       ) : null}
 
-      <section aria-labelledby="account-code" className="flex flex-col gap-4">
-        <h2 id="account-code" className="text-xl font-semibold">
+      <section aria-labelledby="account-code" className={OPTION_CARD}>
+        <h2 id="account-code" className="text-section">
           Cambia il codice
         </h2>
         {forced ? null : (
@@ -76,8 +72,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       </section>
 
       {forced ? null : (
-        <section aria-labelledby="account-email" className="flex flex-col gap-4">
-          <h2 id="account-email" className="text-xl font-semibold">
+        <section aria-labelledby="account-email" className={OPTION_CARD}>
+          <h2 id="account-email" className="text-section">
             Cambia l&apos;email di accesso
           </h2>
           <ChangeEmailForm currentEmail={email} />
@@ -87,6 +83,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       <section aria-label="Esci">
         <SignOutButton>Esci</SignOutButton>
       </section>
-    </div>
+    </OptionPage>
   );
 }

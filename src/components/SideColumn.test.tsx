@@ -46,6 +46,17 @@ describe("SideColumn", () => {
     expect(screen.queryByText("Mario Rossi")).toBeNull();
   });
 
+  it("is no region without a heading to be named by", () => {
+    fakeScreen(true);
+    render(
+      <SideColumn>
+        <nav aria-label="Indice">voci</nav>
+      </SideColumn>,
+    );
+    expect(screen.getByRole("navigation", { name: "Indice" })).toBeTruthy();
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
   it("renders only the placeholder on the server, even for a wide screen", () => {
     fakeScreen(true);
     const html = renderToString(column);

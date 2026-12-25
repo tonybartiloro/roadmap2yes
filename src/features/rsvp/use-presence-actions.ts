@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { readAgain } from "@/components/lost-write";
 import { UNDO_TOAST_MS } from "@/features/timeline/copy";
 import { markPresenceAction, restoreResponsesAction } from "./actions";
 import { restoreChunks, restoreItemsOf, type MarkChanged, type PresenceStatus } from "./view";
@@ -89,6 +90,12 @@ export function usePresenceActions() {
   const [progress, setProgress] = useState<MarkProgress | null>(null);
   const running = useRef(false);
 
+  /** After a call with no answer the page is read again only once the app answers (REV-1). */
+  function reread(lost: boolean) {
+    if (lost) readAgain(() => router.refresh());
+    else router.refresh();
+  }
+
   function undoToast(message: string, changed: readonly MarkChanged[]) {
     const items = restoreItemsOf(changed);
     const id = `presence-undo-${(toastSeq += 1)}`;
@@ -106,6 +113,7 @@ export function usePresenceActions() {
       let left = 0;
       let leftSpouses = 0;
       let failed = false;
+      let lost = false;
       for (const chunk of restoreChunks(items)) {
         try {
           const result = await restoreResponsesAction({ items: chunk });
@@ -118,6 +126,7 @@ export function usePresenceActions() {
           leftSpouses += result.data.leftSpouses ?? 0;
         } catch {
           failed = true;
+          lost = true;
           break;
         }
       }
@@ -129,7 +138,7 @@ export function usePresenceActions() {
       } else {
         toast(undoneText(restored, left, leftSpouses));
       }
-      router.refresh();
+      reread(lost);
     }
 
     toast(message, {
@@ -145,19 +154,23 @@ export function usePresenceActions() {
     });
   }
 
-  /** Puts back what earlier batches wrote; resolves how many people are still marked. */
-  async function rollBack(changed: readonly MarkChanged[]): Promise<number> {
+  /** Puts back what earlier batches wrote: how many are still marked, and whether a call was lost. */
+  async function rollBack(
+    changed: readonly MarkChanged[],
+  ): Promise<{ remaining: number; lost: boolean }> {
     let restored = 0;
+    let lost = false;
     for (const chunk of restoreChunks(restoreItemsOf(changed))) {
       try {
         const result = await restoreResponsesAction({ items: chunk });
         if (!result.ok) break;
         restored += result.data.restored;
       } catch {
+        lost = true;
         break;
       }
     }
-    return changed.length - restored;
+    return { remaining: changed.length - restored, lost };
   }
 
   /** Resolves true when every batch worked (the dialog closes), false after the error toast. */
@@ -183,7 +196,8 @@ export function usePresenceActions() {
         }
         if (!result.ok) {
           // All or nothing: the batches already saved are rolled back (the server undid its own call).
-          const remaining = changed.length > 0 ? await rollBack(changed) : 0;
+          const back = changed.length > 0 ? await rollBack(changed) : { remaining: 0, lost: false };
+          const { remaining } = back;
           // A call that threw (REV-71): the outcome of THAT batch is unknown, so never say "nobody".
           if (result.code === "network") toast.error(UNKNOWN);
           else if (result.code === "partial") toast.error(result.message);
@@ -198,7 +212,9 @@ export function usePresenceActions() {
                 : result.message,
             );
           }
-          if (done > 0 || result.code === "partial" || result.code === "network") router.refresh();
+          if (done > 0 || result.code === "partial" || result.code === "network") {
+            reread(back.lost || result.code === "network");
+          }
           return false;
         }
         changed.push(...result.data.changed);

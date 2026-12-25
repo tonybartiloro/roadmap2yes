@@ -1,11 +1,15 @@
-/** Skeleton of the Guida index and pages (the shared `(app)/loading.tsx` is the Home's). */
+import { Skeleton } from "@/components/Skeleton";
+
+/** Skeleton of a page of the Guide: title and text card. Title and index stay (layout). */
 export default function GuideLoading() {
   return (
-    <div className="flex max-w-xl flex-col gap-6" role="status" aria-label="Sto caricando">
-      <div className="bg-muted h-8 w-24 animate-pulse rounded-md motion-reduce:animate-none" />
-      <div className="bg-muted h-14 animate-pulse rounded-lg motion-reduce:animate-none" />
-      <div className="bg-muted h-14 animate-pulse rounded-lg motion-reduce:animate-none" />
-      <div className="bg-muted h-14 animate-pulse rounded-lg motion-reduce:animate-none" />
+    <div
+      className="flex w-full max-w-[37rem] flex-col gap-4 lg:max-w-[39rem]"
+      role="status"
+      aria-label="Sto caricando"
+    >
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96 rounded-lg lg:rounded-xl" />
     </div>
   );
 }

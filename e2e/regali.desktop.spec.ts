@@ -49,7 +49,7 @@ async function twoPartners(
   return b;
 }
 
-test("AC2, AC9: from 1024 px the Lista and the Ricevuti sit side by side, no tabs, four tiles in a row", async ({
+test("AC2, AC9: from 1024 px the Lista and the Ricevuti sit side by side, no tabs; four numbers in a row, at the left from 1280", async ({
   page,
 }) => {
   const w = await seedWedding({ templateTasks: false });
@@ -63,8 +63,22 @@ test("AC2, AC9: from 1024 px the Lista and the Ricevuti sit side by side, no tab
   expect(ricevuti!.x, "Ricevuti to the right of Lista").toBeGreaterThan(lista!.x + 300);
   const tiles = page.getByTestId("gifts-summary").locator("> *");
   await expect(tiles).toHaveCount(4);
-  const ys = await tiles.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
-  expect(new Set(ys).size, "four tiles on one row").toBe(1);
+  const measure = () =>
+    tiles.evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width) };
+      }),
+    );
+  // FEAT-2026-032: at 1280 px one under the other in the left column, all as wide
+  const stacked = await measure();
+  expect(new Set(stacked.map((t) => t.x)).size, "four numbers on one edge").toBe(1);
+  expect(new Set(stacked.map((t) => t.width)).size, "four numbers as wide").toBe(1);
+  expect(stacked[0]!.x + stacked[0]!.width, "the column is left of Lista").toBeLessThan(lista!.x);
+  // at 1024 px one card on top: the gifts to thank, then three numbers on one row
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect.poll(async () => new Set((await measure()).slice(1).map((t) => t.y)).size).toBe(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
   // both lists are readable together
   await expect(itemRow(page, "Servizio di piatti finto")).toBeVisible();
   await expect(receivedRow(page, "Anna Esempio")).toBeVisible();
@@ -107,7 +121,9 @@ test("AC11: the other partner saved the same item: conflict dialog with readable
   expect(rows.items.find((i) => i.id === id)?.amount_cents).toBe(5_000);
 
   await dialog.getByRole("button", { name: "Salva comunque" }).click();
-  await expect.poll(async () => (await giftRowsOf(w)).items.find((i) => i.id === id)?.amount_cents).toBe(9_550);
+  await expect
+    .poll(async () => (await giftRowsOf(w)).items.find((i) => i.id === id)?.amount_cents)
+    .toBe(9_550);
   rows = await giftRowsOf(w);
   // the partner's promise survived "Salva comunque" (only Tito's changed field was written)
   expect(rows.items.find((i) => i.id === id)?.promised_by).toBe("Anna Finta");
@@ -133,7 +149,9 @@ test("AC11: conflict on a received gift shows the amount readable (€ 95,50) an
     const row = receivedRow(p, "Zii Finti");
     await moreOf(row).click();
     await row.getByRole("button", { name: "Modifica" }).click();
-    await expect(sheet(p).getByRole("heading", { name: "Modifica il regalo ricevuto" })).toBeVisible();
+    await expect(
+      sheet(p).getByRole("heading", { name: "Modifica il regalo ricevuto" }),
+    ).toBeVisible();
   }
   await sheet(b.page).getByLabel("Importo *").fill("95,50");
   await sheet(b.page).getByRole("button", { name: "Salva" }).click();
@@ -165,24 +183,34 @@ test("AC11: the item was deleted meanwhile: 'Questa voce non c'è più', the she
   const b = await twoPartners(page, context, baseURL!, browser, testInfo, w);
 
   // Tito opens "Segna ricevuto" on both items
-  await itemRow(page, "Piatto finto").getByRole("button", { name: /^Segna ricevuto/ }).click();
+  await itemRow(page, "Piatto finto")
+    .getByRole("button", { name: /^Segna ricevuto/ })
+    .click();
   await sheet(page).getByLabel("Da chi *").fill("Anna Esempio");
   // Jolanda deletes the Piatto, then Tito saves
   await moreOf(itemRow(b.page, "Piatto finto")).click();
   await itemRow(b.page, "Piatto finto").getByRole("button", { name: "Elimina" }).click();
   await expect(itemRow(b.page, "Piatto finto")).toHaveCount(0);
   await sheet(page).getByRole("button", { name: "Salva" }).click();
-  await expect(sheet(page).getByText("Questa voce non c'è più. Scegline un'altra o «Fuori lista».")).toBeVisible();
+  await expect(
+    sheet(page).getByText("Questa voce non c'è più. Scegline un'altra o «Fuori lista»."),
+  ).toBeVisible();
   await expect(sheet(page).getByRole("heading", { name: "Regalo ricevuto" })).toBeVisible();
   await sheet(page).getByRole("button", { name: "Annulla" }).click();
 
   // Tito opens the Tazza, Jolanda marks it received first: Tito's save is refused with the clear text
-  await itemRow(page, "Tazza finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
+  await itemRow(page, "Tazza finta")
+    .getByRole("button", { name: /^Segna ricevuto/ })
+    .click();
   await sheet(page).getByLabel("Da chi *").fill("Amici Finti");
-  await itemRow(b.page, "Tazza finta").getByRole("button", { name: /^Segna ricevuto/ }).click();
+  await itemRow(b.page, "Tazza finta")
+    .getByRole("button", { name: /^Segna ricevuto/ })
+    .click();
   await sheet(b.page).getByLabel("Da chi *").fill("Zii Finti");
   await sheet(b.page).getByRole("button", { name: "Salva" }).click();
-  await expect(b.page.locator("[data-sonner-toast]").filter({ hasText: "Segnato come ricevuto" })).toBeVisible();
+  await expect(
+    b.page.locator("[data-sonner-toast]").filter({ hasText: "Segnato come ricevuto" }),
+  ).toBeVisible();
   await sheet(page).getByRole("button", { name: "Salva" }).click();
   await expect(sheet(page).getByText(/È già segnato come ricevuto/)).toBeVisible();
   const rows = await giftRowsOf(w);
@@ -200,7 +228,9 @@ test("AC5, AC11: both partners add contributions to the same Quota; the total is
   await addGiftItem(w, { name: "Viaggio finto", kind: "fund", amountCents: 300_000 });
   const b = await twoPartners(page, context, baseURL!, browser, testInfo, w);
   const add = async (p: Page, who: string, amount: string) => {
-    await itemRow(p, "Viaggio finto").getByRole("button", { name: /^Segna ricevuto/ }).click();
+    await itemRow(p, "Viaggio finto")
+      .getByRole("button", { name: /^Segna ricevuto/ })
+      .click();
     await sheet(p).getByLabel("Da chi *").fill(who);
     await sheet(p).getByLabel("Importo *").fill(amount);
     await sheet(p).getByRole("button", { name: "Salva" }).click();

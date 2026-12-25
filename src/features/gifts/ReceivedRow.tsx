@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import type { ReceivedView } from "@/domain/gifts";
 import { formatEuro } from "@/lib/money";
 import { formatShortDate } from "@/components/format";
+import { cn } from "@/lib/utils";
+import { LIST_ROW } from "./list-card";
 
 export interface ReceivedRowProps {
   view: ReceivedView;
@@ -43,60 +45,70 @@ export function ReceivedRow({
     fn();
   };
 
-  return (
-    <li
-      data-received-id={r.id}
-      tabIndex={-1}
-      className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none"
+  const moreButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      // ends on the same edge as the date above: the box of the icon sticks out
+      className={cn("-mr-3 ml-auto", !thanked && "lg:ml-0")}
+      aria-expanded={more}
+      aria-controls={menuId}
+      aria-label={`Altre azioni: ${r.giver}`}
+      onClick={() => setMore((open) => !open)}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 break-words">
-        <p className="font-semibold">{r.giver}</p>
-        <p className="text-muted-foreground text-sm tabular-nums">
+      <Ellipsis aria-hidden />
+    </Button>
+  );
+
+  return (
+    <li data-received-id={r.id} tabIndex={-1} className={cn(LIST_ROW, "gap-1")}>
+      <div className="flex items-baseline justify-between gap-x-3">
+        <p className="min-w-0 font-semibold break-words">{r.giver}</p>
+        <p className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {formatShortDate(r.receivedOn)}
         </p>
       </div>
-      <p className="break-words">
+      <p className="text-sm break-words">
         {whatLabel}
-        {offList ? <span className="text-muted-foreground text-sm"> · Fuori lista</span> : null}
+        {offList ? <span className="text-muted-foreground"> · Fuori lista</span> : null}
         {r.amountCents !== null ? (
-          <span className="tabular-nums"> · {formatEuro(r.amountCents)}</span>
+          <span className="whitespace-nowrap tabular-nums"> · {formatEuro(r.amountCents)}</span>
         ) : null}
       </p>
-      <p className="flex items-center gap-1.5 text-sm">
-        {thanked ? (
-          <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-        ) : (
-          <Clock aria-hidden className="size-4 shrink-0" />
-        )}
-        {thanked ? `Ringraziato il ${formatShortDate(r.thankedOn as string)}` : "Da ringraziare"}
-      </p>
-      {canWrite ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {thanked ? null : (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              aria-label={`Segna ringraziato: ${r.giver}`}
-              onClick={onThank}
-            >
-              Segna ringraziato
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={more}
-            aria-controls={menuId}
-            aria-label={`Altre azioni: ${r.giver}`}
-            onClick={() => setMore((open) => !open)}
-          >
-            <Ellipsis aria-hidden className="size-4" /> Altre azioni
-          </Button>
+      {thanked ? (
+        <div className="flex min-h-11 items-center gap-2">
+          <p className="text-primary flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
+            <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+            Ringraziato il {formatShortDate(r.thankedOn as string)}
+          </p>
+          {canWrite ? moreButton : null}
         </div>
-      ) : null}
+      ) : (
+        // From 1024 px the state and the action share a line; they wrap only when they do not fit.
+        <div className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2">
+          <p className="text-gold-text flex items-center gap-1.5 text-sm font-semibold">
+            <Clock aria-hidden className="size-4 shrink-0" />
+            Da ringraziare
+          </p>
+          {canWrite ? (
+            <div className="mt-1 flex items-center gap-2 lg:mt-0 lg:ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                aria-label={`Segna ringraziato: ${r.giver}`}
+                onClick={onThank}
+              >
+                Segna ringraziato
+              </Button>
+              {moreButton}
+            </div>
+          ) : null}
+        </div>
+      )}
       {canWrite && more ? (
-        <div id={menuId} className="flex flex-wrap gap-2">
+        <div id={menuId} className="flex flex-wrap gap-2 lg:justify-end">
           <Button type="button" variant="outline" onClick={act(onEdit)}>
             Modifica
           </Button>

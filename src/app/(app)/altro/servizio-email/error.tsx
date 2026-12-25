@@ -2,6 +2,7 @@
 
 import { ErrorState } from "@/components/ErrorState";
 import { classifyDbError } from "@/lib/supabase/errors";
+import { OptionPage } from "../OptionPage";
 
 /** Inline error of Servizio email. A service outage goes to the root boundary. */
 export default function EmailServiceError({
@@ -13,10 +14,12 @@ export default function EmailServiceError({
 }) {
   if (classifyDbError(error)) throw error;
   return (
-    <ErrorState
-      title="Non riesco a leggere il servizio email"
-      description="Riprova tra poco. Le email continuano come prima."
-      onRetry={reset}
-    />
+    <OptionPage title="Servizio email">
+      <ErrorState
+        title="Non riesco a leggere il servizio email"
+        description="Riprova tra poco. Le email continuano come prima."
+        onRetry={reset}
+      />
+    </OptionPage>
   );
 }

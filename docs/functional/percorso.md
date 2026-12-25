@@ -11,7 +11,7 @@ Il riferimento è la data su cui il Percorso calcola le scadenze.
 - **Provvisorio**: finché non avete scelto la data. Di default l'app usa lo scenario più vicino che non è ancora passato. Oppure, se l'avete scelto voi a mano, quello.
 - **Definitivo**: dopo che avete scelto la data in **Data e location**.
 
-Il badge accanto alla data dice sempre quale dei due è. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Data e location.
+Il badge accanto alla data dice sempre quale dei due è. In alto la pagina dice su quale data sono calcolate le scadenze, e **Cos'è?** spiega i due stati. Per tornare al riferimento automatico scegliete "Torna automatico (il più vicino)" in Data e location.
 
 Se cambiate il riferimento, il Percorso ricalcola le scadenze. Non tocca le tappe già completate e quelle che avete modificato a mano. Dopo il cambio compare un avviso "Scadenze ricalcolate", e la modifica è visibile in Novità.
 
@@ -28,15 +28,17 @@ Potete vedere come cambierebbero le scadenze con un altro scenario senza salvare
 
 ## Gruppi
 
-Le tappe sono raggruppate in base alla scadenza:
+Ogni tappa compare in un solo gruppo, e i gruppi sono in quest'ordine:
 
 | Gruppo | Cosa contiene |
 |---|---|
-| **Adesso** | Fino a 3 tappe importanti in ritardo, più le scadenze entro 30 giorni. Le prime 5 righe, poi "Mostra tutte". |
-| **Da recuperare** | Le altre tappe scadute. Non vengono nascoste né compresse: la scadenza mostrata è quella calcolata. |
-| **Prossimi 3 mesi** | Scadenze tra 31 e 90 giorni. Si può chiudere il gruppo. |
-| **Più avanti** | Scadenze oltre 90 giorni, oppure senza data. |
-| **Fatti** | Le tappe completate. Si può annullare il completamento. |
+| **In ritardo** | Tutte le tappe scadute, la più vecchia per prima, in cima alla lista. Sempre aperto. Le prime 5 righe, poi "Mostra tutte". Le scadenze mostrate sono quelle calcolate. |
+| **Adesso** | Le tappe importanti senza data e quelle con scadenza entro 30 giorni. Sempre aperto. Le prime 5 righe, poi "Mostra tutte". |
+| **Un gruppo per mese** | Le scadenze tra 31 e 90 giorni, un gruppo per ogni mese, con il nome del mese (e l'anno, se cambia). |
+| **Più avanti** | Le scadenze oltre 90 giorni, e le tappe senza data che non sono importanti. Chiuso. |
+| **Fatti** | Le tappe completate. Chiuso. |
+
+Sul telefono i gruppi dei mesi, **Più avanti** e **Fatti** si aprono toccandone il titolo. Sul computer i gruppi dei mesi sono aperti, se non li avete chiusi voi.
 
 Il gruppo si aggiorna ogni giorno.
 
@@ -47,8 +49,9 @@ Potete filtrare per "Miei", "Di {partner}" o "Tutti". Il filtro "Filtri" mostra 
 ## Compiti
 
 - **Aggiungere**: con il pulsante + in alto, accanto al titolo. Servono un titolo e, se volete, una scadenza, una categoria, delle note e chi se ne occupa: "Entrambi", il partner A o il partner B.
-- **Completare**: tocca la casella. Si annulla dal gruppo "Fatti".
-- **Modificare**: tocca la riga. Il consiglio della tappa e la nota "Indicativo: verificate sempre con il comune o la parrocchia" compaiono nelle tappe burocratiche.
+- **Completare**: tocca la casella. Si annulla dal gruppo "Fatti", o con **Riapri**.
+- **Aprire una tappa**: sul telefono si apre il suo foglio. Sul computer si apre nella colonna a destra, e la riga resta evidenziata. Nella colonna **Fatto** segna la tappa e **Riapri** la riporta da fare; la colonna resta su quella tappa, senza passare alla successiva.
+- **Modificare**: tocca la riga (sul computer, il pulsante **Modifica** nella colonna). Il consiglio della tappa e la nota "Indicativo: verificate sempre con il comune o la parrocchia" compaiono nelle tappe burocratiche.
 - **Eliminare**: compare "Annulla" per 8 secondi. I compiti generati dall'app restano nascosti in "Eliminati di recente" e non tornano da soli.
 - **Promemoria**: ogni compito ha l'interruttore "Ricordamelo per email". Vale solo con le email accese (vedi [Promemoria email](promemoria-email.md)).
 
@@ -79,3 +82,4 @@ Quando cambiate data o rito, l'app può proporre tappe nuove o togliere quelle c
 | 2026-11-25 | FEAT-2026-003 | Link "Vai a Invitati" nelle tappe sugli invitati; nessun completamento automatico |
 | 2026-12-24 | FEAT-2026-028 | Sezione Save the date: "Prepara il save the date" e "Non lo mandiamo" nel dettaglio della tappa |
 | 2026-12-24 | FEAT-2026-029 | "Scelte" diventa Data e location nei rimandi; "Apri" dalla Home porta alla tappa già aperta |
+| 2026-12-25 | FEAT-2026-032 | Gruppi: In ritardo (tutte, la più vecchia in cima), Adesso, un gruppo per ogni mese, Più avanti, Fatti; sul computer la colonna a destra con Fatto e Riapri; riga Riferimento in alto |

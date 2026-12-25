@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Info } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { NoticeRow } from "@/components/NoticeRow";
 import { GiftsLoadError, loadGifts } from "@/features/gifts/data";
 import { guestView } from "@/features/gifts/guest-preview";
 import { GuestPreview } from "@/features/gifts/GuestPreview";
@@ -36,31 +36,39 @@ export default async function GuestPreviewRoute() {
   if (!reservations.ready) redirect("/regali");
   const gifts = guestView(items, received, reservations.rows);
   return (
-    <div className="flex max-w-xl min-w-0 flex-col gap-4 pb-12">
+    <div data-wide className="flex min-w-0 flex-col gap-4 pb-12">
       <PageHeader
         title="Come la vede un invitato"
         back={{ href: "/regali", label: "Lista nozze" }}
         className="mb-0 md:mb-0"
       />
-      <Alert role="status">
-        <Info aria-hidden className="size-5" />
-        <AlertDescription className="flex flex-col gap-1">
-          {reservations.visible ? null : (
-            <p className="font-semibold">Ora la lista è spenta: gli invitati non la vedono.</p>
-          )}
-          <p>
-            È un&apos;anteprima per chi non ha ancora scelto niente. I pulsanti qui non prenotano
-            nulla.
+      <div className="mx-auto flex w-full max-w-[480px] min-w-0 flex-col gap-4">
+        <div role="status">
+          <NoticeRow
+            icon={<Info />}
+            title={
+              reservations.visible
+                ? "È un'anteprima per chi non ha ancora scelto niente."
+                : "Ora la lista è spenta: gli invitati non la vedono."
+            }
+            detail={
+              reservations.visible
+                ? "I pulsanti qui non prenotano nulla."
+                : "È un'anteprima per chi non ha ancora scelto niente. I pulsanti qui non prenotano nulla."
+            }
+          />
+        </div>
+        {gifts ? (
+          <GuestPreview couple={couple} gifts={gifts} />
+        ) : (
+          <p
+            className="bg-card shadow-card rounded-lg p-4 text-lg lg:rounded-xl"
+            data-testid="guest-preview-empty"
+          >
+            Non hai ancora voci: agli invitati la sezione non compare.
           </p>
-        </AlertDescription>
-      </Alert>
-      {gifts ? (
-        <GuestPreview couple={couple} gifts={gifts} />
-      ) : (
-        <p className="text-lg" data-testid="guest-preview-empty">
-          Non hai ancora voci: agli invitati la sezione non compare.
-        </p>
-      )}
+        )}
+      </div>
     </div>
   );
 }

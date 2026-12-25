@@ -19,6 +19,9 @@ vi.mock("@/domain/gifts", () => ({ giftsSummary: mocks.summary }));
 vi.mock("@/features/decisions/data", () => ({ loadDecisionList: mocks.decisions }));
 vi.mock("@/features/auth/SignOutButton", () => ({ SignOutButton: () => <button>Esci</button> }));
 
+// The theme dots of "Aspetto" are decoration and need the theme provider.
+vi.mock("./ThemeDots", () => ({ ThemeDots: () => null }));
+
 const { default: AltroPage } = await import("./page");
 
 /** The page as the browser ends up with it: every card read is done. */
@@ -91,10 +94,11 @@ describe("Altro", () => {
       [...doc.querySelectorAll('a[href^="/altro/"]')].map((a) => a.getAttribute("href")),
     ).toEqual(
       [
-        "account",
+        // the order of design D7: inside Voi and Matrimonio the pages were regrouped
         "profili",
-        "impostazioni",
+        "account",
         "invito",
+        "impostazioni",
         "aspetto",
         "promemoria",
         "testi-email",

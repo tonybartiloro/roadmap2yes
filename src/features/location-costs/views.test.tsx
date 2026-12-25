@@ -414,6 +414,18 @@ describe("GuestCountDialog through 'Cambia'", () => {
     expect(within(dialog).queryByText(/\(predefinita\)/)).toBeNull();
   });
 
+  it("a save with no answer is said, and the button is free again", async () => {
+    mocks.setEstimateAction.mockRejectedValue(new Error("offline"));
+    const { dialog } = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+    expect(
+      await within(dialog).findByText(
+        "Non so se la scelta sul numero di persone è stata salvata. Controlla.",
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Salva" })).toHaveProperty("disabled", false);
+  });
+
   it("saves the chosen source, announces it and refreshes", async () => {
     mocks.setEstimateAction.mockResolvedValue({ ok: true, data: { updatedBy: "u" } });
     const { dialog } = await openDialog();

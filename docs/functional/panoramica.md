@@ -11,7 +11,7 @@ Il menu di navigazione cambia con la larghezza dello schermo.
 **Sul telefono** (e sui tablet stretti) ci sono cinque voci, in basso. Con il telefono in orizzontale stanno in una colonna a sinistra:
 
 - **Home**: i giorni che mancano, "Da fare adesso", i riquadri di risposte, soldi e inviti, e le novità dall'ultima volta che avete aperto l'app.
-- **Percorso**: la lista delle tappe del matrimonio, raggruppate per urgenza, con le scadenze calcolate sulla data di riferimento.
+- **Percorso**: la lista delle tappe del matrimonio, raggruppate per scadenza (in ritardo, adesso, un gruppo per mese, più avanti, fatti), con le scadenze calcolate sulla data di riferimento.
 - **Invitati**: le persone che invitate, con gruppi, lato e conteggi, i link per rispondere e gli inviti animati. Vedi [Invitati](invitati.md), [Conferme di presenza](conferme-di-presenza.md) e [Inviti](inviti.md).
 - **Soldi**: il totale, le categorie, le voci e i pagamenti.
 - **Altro**: Regali, Data e location, la Guida e tutte le opzioni. Su questa pagina ci sono due schede grandi, **Regali** e **Data e location**, e sotto l'elenco delle opzioni.

@@ -153,6 +153,13 @@ export interface DecisionListItem {
   optionCount: number;
   /** Title of the chosen option, or the chosen date. */
   chosenText: string | null;
+  /** Town of the chosen option. */
+  comune?: string;
+  /** The chosen date, else (date decision still open) the reference one. */
+  date?: { kind: "fixed" | "period"; dateFrom: PlainDate; dateTo: PlainDate | null };
+  /** Who chose, and when: only for a taken decision. */
+  chosenByName?: string;
+  chosenAt?: string;
 }
 
 export type ActionFailure = { ok: false; code: string; message: string };

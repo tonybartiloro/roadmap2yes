@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
+import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -36,26 +37,13 @@ export function AssigneeShortcut({
     { value: "all", label: "Tutti" },
   ];
   return (
-    <div
-      role="group"
-      aria-label="Di chi sono i compiti"
-      className="flex gap-1"
-      data-testid="assignee-shortcut"
-    >
-      {options.map((option) => (
-        <Button
-          key={option.value}
-          type="button"
-          size="sm"
-          variant={value === option.value ? "default" : "outline"}
-          aria-pressed={value === option.value}
-          data-testid={`assignee-shortcut-${option.value}`}
-          onClick={() => onChange(option.value)}
-          className="px-3"
-        >
-          {option.label}
-        </Button>
-      ))}
+    <div className="max-w-full" data-testid="assignee-shortcut">
+      <Segmented
+        label="Di chi sono i compiti"
+        value={value}
+        onChange={onChange}
+        options={options.map((o) => ({ ...o, testId: `assignee-shortcut-${o.value}` }))}
+      />
     </div>
   );
 }
@@ -107,7 +95,7 @@ const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
 
 const DUE_OPTIONS: readonly { value: DueFilter; label: string }[] = [
   { value: "all", label: "Tutte" },
-  { value: "overdue", label: "Da recuperare (già passate)" },
+  { value: "overdue", label: "In ritardo (già passate)" },
   { value: "next30", label: "Entro 30 giorni" },
   { value: "later", label: "Più avanti" },
   { value: "none", label: "Senza scadenza" },

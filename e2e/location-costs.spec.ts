@@ -13,6 +13,7 @@
  *  - BR2                a total beyond 2^53 is exact; the Budget refuses it beyond € 1 miliardo
  * Locators are by role or `.filter({ visible: true })`: a streamed page keeps a hidden `S:` copy.
  */
+import { costCompare } from "./support/compare";
 import type { Locator, Page } from "@playwright/test";
 import { loginAs } from "./support/auth";
 import { expect, newSession, serviceClient, test, uniqueIp } from "./support/fixtures";
@@ -438,8 +439,14 @@ test.describe("states and comparison (AC5, AC7, AC9)", () => {
     await addLocation(w, "Fienile", {});
     await page.goto("/scelte/location");
 
-    const compare = page.getByTestId("cost-compare").filter({ visible: true });
-    await expect(compare).toHaveJSProperty("open", true); // at least two locations have costs
+    // at least two locations have costs: open by itself on a phone, a closed row on a computer
+    if (page.viewportSize()!.width < 1024) {
+      await expect(page.getByTestId("cost-compare").filter({ visible: true })).toHaveJSProperty(
+        "open",
+        true,
+      );
+    }
+    const compare = await costCompare(page);
     await expect(compare.getByText("per 92 persone · scritti a mano")).toBeVisible();
     await expect(compare.getByRole("button", { name: /^Cambia/ })).toBeVisible();
     const order = await compare.locator("h2, h3, li > div > a").allInnerTexts();
@@ -475,7 +482,7 @@ test.describe("states and comparison (AC5, AC7, AC9)", () => {
 
     // choosing one makes the others discarded: they leave the list for a closed part
     await chooseInUi(page, "Villa Rosa");
-    const after = page.getByTestId("cost-compare").filter({ visible: true });
+    const after = await costCompare(page);
     const discarded = after.getByTestId("cost-compare-discarded");
     await expect(discarded).toContainText("Scartate (3)");
     await expect(discarded).not.toHaveJSProperty("open", true);
@@ -832,7 +839,10 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
     await expect(row.getByLabel("Quantità", { exact: true })).toHaveCount(0);
     await row.getByLabel("Nome").fill("Ospiti solo al party");
     await group.getByRole("radio", { name: "A quantità" }).click();
-    await expect(row.getByLabel("Quantità", { exact: true })).toHaveAttribute("inputmode", "numeric");
+    await expect(row.getByLabel("Quantità", { exact: true })).toHaveAttribute(
+      "inputmode",
+      "numeric",
+    );
     await expect(row.getByLabel("Importo bambini")).toHaveCount(0);
 
     // AC2: quantity errors, then valid values
@@ -852,21 +862,25 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
     await expect(live).toContainText("per 90 persone");
     await sheet.getByTestId("total-view").getByText("Mostra il calcolo").click();
     await expect(
-      sheet.getByTestId("total-view").getByText("Ospiti solo al party · 30 × € 40 = € 1.200", { exact: true }),
+      sheet
+        .getByTestId("total-view")
+        .getByText("Ospiti solo al party · 30 × € 40 = € 1.200", { exact: true }),
     ).toBeVisible();
     await sheet.getByRole("button", { name: "Aggiungi", exact: true }).click();
     const rosa = card(page, "Villa Rosa");
     await expect(rosa).toContainText("€ 9.750");
 
     // AC6/AC7: Costi a confronto and Confronta 2
-    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    const compare = await costCompare(page);
     await expect(compare).toContainText("Costi fissi € 1.200");
     await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
     await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
     await page.getByRole("button", { name: "Confronta 2" }).click();
     const table = page.getByTestId("compare");
     await expect(
-      table.locator("tr").filter({ has: page.locator("th[scope=row]", { hasText: /^Altri costi$/ }) }),
+      table
+        .locator("tr")
+        .filter({ has: page.locator("th[scope=row]", { hasText: /^Altri costi$/ }) }),
     ).toContainText("Ospiti solo al party · 30 × € 40");
     await page.keyboard.press("Escape");
 
@@ -897,7 +911,12 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
       .eq("title", "Villa Rosa")
       .single();
     expect(saved.data!.cost_items).toEqual([
-      expect.objectContaining({ kind: "per_unit", amountCents: 4000, quantity: 40, included: true }),
+      expect.objectContaining({
+        kind: "per_unit",
+        amountCents: 4000,
+        quantity: 40,
+        included: true,
+      }),
     ]);
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
   });
@@ -924,8 +943,14 @@ test.describe("A quantità, the third kind (FEAT-2026-007 AC1-AC9)", () => {
     await sheet.getByRole("button", { name: "Elimina Torta" }).click();
     await sheet.getByRole("button", { name: "Salva", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    const after = await serviceClient().from("decision_options").select("cost_items").eq("id", id).single();
-    expect((after.data!.cost_items as { name: string }[]).map((c) => c.name)).toEqual(["Affitto sala"]);
+    const after = await serviceClient()
+      .from("decision_options")
+      .select("cost_items")
+      .eq("id", id)
+      .single();
+    expect((after.data!.cost_items as { name: string }[]).map((c) => c.name)).toEqual([
+      "Affitto sala",
+    ]);
   });
 });
 
@@ -1026,9 +1051,13 @@ test.describe("conflict, history, export (AC13, AC14, AC16)", () => {
       .from("decision_options")
       .update({
         cost_items: [
-          ...(
-            await serviceClient().from("decision_options").select("cost_items").eq("id", rosaId).single()
-          ).data!.cost_items as Record<string, string | number | boolean | null>[],
+          ...((
+            await serviceClient()
+              .from("decision_options")
+              .select("cost_items")
+              .eq("id", rosaId)
+              .single()
+          ).data!.cost_items as Record<string, string | number | boolean | null>[]),
           {
             id: "00000000-0000-4000-8000-0000000000bb",
             name: "Torta",
@@ -1203,7 +1232,9 @@ test.describe("big totals (BR2, AC10)", () => {
     await expect(sheet.getByTestId("live-total")).toContainText(/€\s(\d{1,3}\.){4,}\d{3}\b/, {
       timeout: 10_000,
     });
-    await expect(costRows(sheet).filter({ has: page.getByTestId("unit-row-total") })).toHaveCount(10);
+    await expect(costRows(sheet).filter({ has: page.getByTestId("unit-row-total") })).toHaveCount(
+      10,
+    );
     await expect(sheet.getByTestId("unit-row-total").first()).toContainText("9.999 ×");
     expect(await noOverflow(page), "the sheet").toBeLessThanOrEqual(0);
     expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -1224,7 +1255,10 @@ const PARTY_ROSA = "€ 1.115"; // 9 × 90 + 1 × 50 + 4 × 40 + Open bar (9 × 
 const PEOPLE_PARTY = "per 10 persone + 4 solo al party";
 
 async function markParty(w: SeededWedding, ids: string[]) {
-  const done = await w.wedding.founderClient.rpc("guests_bulk", { p_ids: ids, p_op: "party_on" } as never);
+  const done = await w.wedding.founderClient.rpc("guests_bulk", {
+    p_ids: ids,
+    p_op: "party_on",
+  } as never);
   if (done.error) throw new Error(`seed: party: ${done.error.message}`);
 }
 
@@ -1245,13 +1279,20 @@ async function setPartyPrices(
 }
 
 /** Villa Rosa for a wedding with 4 of 12 guests at the party: prices 90 / 50, Open bar 10 / 5. */
-async function seedPartyRosa(w: SeededWedding, partyPrice: number | null = 4000, extra: SeedCostItem[] = []) {
+async function seedPartyRosa(
+  w: SeededWedding,
+  partyPrice: number | null = 4000,
+  extra: SeedCostItem[] = [],
+) {
   const guests = await seedGuests(w, 12);
   await markParty(w, guests.ids.slice(0, 4));
   await setEstimateNumber(w, { source: "guest_list" });
   const id = await addLocation(w, "Villa Rosa", {
     prices: { adult: 9000, child: 5000 },
-    costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 }, ...extra],
+    costItems: [
+      { name: "Open bar", kind: "per_person", amountCents: 1000, childAmountCents: 500 },
+      ...extra,
+    ],
   });
   if (partyPrice !== null) await setPartyPrices(w, id, { adult: partyPrice });
   return { id, guests };
@@ -1265,7 +1306,9 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     const { guests } = await seedPartyRosa(w);
     await page.goto("/scelte/location");
     await expect(card(page, "Villa Rosa")).toContainText(PEOPLE_PARTY);
-    await card(page, "Villa Rosa").getByRole("button", { name: /^Cambia/ }).click();
+    await card(page, "Villa Rosa")
+      .getByRole("button", { name: /^Cambia/ })
+      .click();
     const dialog = page.getByRole("dialog", { name: "Per quante persone?" });
     await expect(dialog.getByTestId("source-guest_list")).toContainText(
       "La lista invitati (per 10 persone + 4 solo al party)",
@@ -1281,8 +1324,12 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     const party = dialog.getByRole("group", { name: "Solo al party", exact: true });
     await expect(party.getByText("Lascia vuoto se non ci sono.")).toBeVisible();
     for (const name of ["Adulti", "Bambini", "Neonati"]) {
-      await expect(main.getByRole("textbox", { name: `${name}, tutto`, exact: true })).toHaveAttribute("inputmode", "numeric");
-      await expect(party.getByRole("textbox", { name: `${name}, solo al party`, exact: true })).toHaveAttribute("inputmode", "numeric");
+      await expect(
+        main.getByRole("textbox", { name: `${name}, tutto`, exact: true }),
+      ).toHaveAttribute("inputmode", "numeric");
+      await expect(
+        party.getByRole("textbox", { name: `${name}, solo al party`, exact: true }),
+      ).toHaveAttribute("inputmode", "numeric");
     }
     await main.getByRole("textbox", { name: "Adulti, tutto", exact: true }).fill("10");
     await party.getByRole("textbox", { name: "Adulti, solo al party", exact: true }).fill("10000"); // refused: 0-9999
@@ -1294,24 +1341,39 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await dialog.getByRole("button", { name: "Salva" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("Ora le stime usano 10 persone + 37 solo al party.")).toBeVisible();
-    await expect(card(page, "Villa Rosa")).toContainText("per 10 persone + 37 solo al party", { timeout: 10_000 });
+    await expect(card(page, "Villa Rosa")).toContainText("per 10 persone + 37 solo al party", {
+      timeout: 10_000,
+    });
 
     const row = await serviceClient()
       .from("location_estimates")
-      .select("source,manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants")
+      .select(
+        "source,manual_adults,manual_children,manual_infants,manual_party_adults,manual_party_children,manual_party_infants",
+      )
       .eq("wedding_id", w.weddingId)
       .single();
     expect(row.data).toEqual({
-      source: "manual", manual_adults: 10, manual_children: 0, manual_infants: 0,
-      manual_party_adults: 30, manual_party_children: 5, manual_party_infants: 2,
+      source: "manual",
+      manual_adults: 10,
+      manual_children: 0,
+      manual_infants: 0,
+      manual_party_adults: 30,
+      manual_party_children: 5,
+      manual_party_infants: 2,
     });
     // another source keeps both sets of manual numbers (BR5) and the guests are untouched
-    await card(page, "Villa Rosa").getByRole("button", { name: /^Cambia/ }).click();
+    await card(page, "Villa Rosa")
+      .getByRole("button", { name: /^Cambia/ })
+      .click();
     const again = page.getByRole("dialog", { name: "Per quante persone?" });
     await again.getByRole("radio", { name: /La lista invitati/ }).click();
     await again.getByRole("button", { name: "Salva" }).click();
     await expect(card(page, "Villa Rosa")).toContainText(PEOPLE_PARTY, { timeout: 10_000 });
-    const kept = await serviceClient().from("location_estimates").select("manual_party_adults,manual_adults").eq("wedding_id", w.weddingId).single();
+    const kept = await serviceClient()
+      .from("location_estimates")
+      .select("manual_party_adults,manual_adults")
+      .eq("wedding_id", w.weddingId)
+      .single();
     expect(kept.data).toEqual({ manual_party_adults: 30, manual_adults: 10 });
     expect(guests.ids).toHaveLength(12);
   });
@@ -1330,20 +1392,31 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     for (const name of ["Prezzo party, adulti", "Prezzo party, bambini", "Prezzo party, neonati"]) {
       await expect(sheet.getByLabel(name, { exact: true })).toBeVisible();
     }
-    await expect(group.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toBeVisible();
+    await expect(
+      group.getByText("Manca il prezzo party: senza, il totale è incompleto."),
+    ).toBeVisible();
     await expect(group.getByText("Vuoto: come gli adulti")).toBeVisible();
     await expect(group.getByText("Vuoto: gratis")).toBeVisible();
-    await expect(sheet.getByTestId("live-total")).toContainText("Incompleta: manca il prezzo party", { timeout: 10_000 });
+    await expect(sheet.getByTestId("live-total")).toContainText(
+      "Incompleta: manca il prezzo party",
+      { timeout: 10_000 },
+    );
 
     // the type "A persona" says who it counts
     await sheet.getByRole("button", { name: "Aggiungi un costo" }).click();
     const added = costRows(sheet).last();
     await added.getByRole("radio", { name: "A persona" }).click();
-    await expect(added.getByText(/Conta chi viene a tutto; con l.interruttore anche chi viene solo al party\./)).toBeVisible();
+    await expect(
+      added.getByText(
+        /Conta chi viene a tutto; con l.interruttore anche chi viene solo al party\./,
+      ),
+    ).toBeVisible();
     await added.getByRole("button", { name: /Elimina/ }).click();
 
     await sheet.getByLabel("Prezzo party, adulti", { exact: true }).fill("40");
-    await expect(group.getByText("Manca il prezzo party: senza, il totale è incompleto.")).toHaveCount(0);
+    await expect(
+      group.getByText("Manca il prezzo party: senza, il totale è incompleto."),
+    ).toHaveCount(0);
     const live = sheet.getByTestId("live-total");
     await expect(live).toContainText(`Totale stimato ${PARTY_ROSA}`, { timeout: 10_000 });
     await expect(live).toContainText(PEOPLE_PARTY);
@@ -1372,11 +1445,16 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await expect(rosa.getByText("Party · 4 adulti × € 40 = € 160", { exact: true })).toBeVisible();
     const saved = await serviceClient()
       .from("decision_options")
-      .select("party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents")
+      .select(
+        "party_price_adult_cents,party_price_child_cents,party_price_infant_cents,price_adult_cents",
+      )
       .eq("id", id)
       .single();
     expect(saved.data).toEqual({
-      party_price_adult_cents: 4000, party_price_child_cents: null, party_price_infant_cents: null, price_adult_cents: 9000,
+      party_price_adult_cents: 4000,
+      party_price_child_cents: null,
+      party_price_infant_cents: null,
+      price_adult_cents: 9000,
     });
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
   });
@@ -1391,8 +1469,14 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     });
     const db = w.wedding.founderClient;
     const set = await db.from("location_estimates").insert({
-      wedding_id: w.weddingId, source: "manual", manual_adults: 10, manual_children: 0, manual_infants: 0,
-      manual_party_adults: 5, manual_party_children: 2, manual_party_infants: 3,
+      wedding_id: w.weddingId,
+      source: "manual",
+      manual_adults: 10,
+      manual_children: 0,
+      manual_infants: 0,
+      manual_party_adults: 5,
+      manual_party_children: 2,
+      manual_party_infants: 3,
     });
     expect(set.error).toBeNull();
     await page.goto("/scelte/location");
@@ -1421,14 +1505,22 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await expect(card(page, "Villa Rosa")).toContainText("Incompleta: manca il prezzo party");
     await db.from("decision_options").update({ price_adult_cents: null }).eq("id", id);
     await page.reload();
-    await expect(card(page, "Villa Rosa")).toContainText("Incompleta: mancano il prezzo a persona e il prezzo party");
+    await expect(card(page, "Villa Rosa")).toContainText(
+      "Incompleta: mancano il prezzo a persona e il prezzo party",
+    );
     await setPartyPrices(w, id, { adult: 4000 });
     await page.reload();
     await expect(card(page, "Villa Rosa")).toContainText("Incompleta: manca il prezzo a persona");
     // nobody in either part: the costs that do not depend on the number still count
-    await db.from("location_estimates").update({
-      manual_adults: 0, manual_party_adults: 0, manual_party_children: 0, manual_party_infants: 0,
-    }).eq("wedding_id", w.weddingId);
+    await db
+      .from("location_estimates")
+      .update({
+        manual_adults: 0,
+        manual_party_adults: 0,
+        manual_party_children: 0,
+        manual_party_infants: 0,
+      })
+      .eq("wedding_id", w.weddingId);
     await page.reload();
     await expect(card(page, "Villa Rosa")).toContainText("Nessuna persona nel numero scelto");
   });
@@ -1451,11 +1543,17 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
       await row.getByLabel("Prezzo unitario").fill("40");
     }
     await expect(notice).toHaveCount(1); // two such costs, one notice
-    await expect(notice).toHaveText("Hai 4 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.");
+    await expect(notice).toHaveText(
+      "Hai 4 persone solo al party. Se un costo a quantità le conta già, non contarle due volte.",
+    );
     // informational: Salva is not blocked and no cost changes by itself
     await sheet.getByRole("button", { name: "Salva", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    const saved = await serviceClient().from("decision_options").select("cost_items").eq("wedding_id", w.weddingId).single();
+    const saved = await serviceClient()
+      .from("decision_options")
+      .select("cost_items")
+      .eq("wedding_id", w.weddingId)
+      .single();
     expect(saved.data!.cost_items).toHaveLength(3);
   });
 
@@ -1479,7 +1577,9 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await expect(rosa).toContainText("per 14 persone");
     await expect(rosa).not.toContainText("solo al party");
     await rosa.getByText("Mostra il calcolo").click();
-    await expect(rosa.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true })).toBeVisible();
+    await expect(
+      rosa.getByText("Open bar · 13 adulti × € 10 + 1 bambino × € 5 = € 135", { exact: true }),
+    ).toBeVisible();
     await expect(rosa).not.toContainText("a tutto");
     const sheet = await openEdit(page, "Villa Rosa");
     await expect(sheet.getByTestId("party-double-count")).toHaveCount(0);
@@ -1488,7 +1588,9 @@ test.describe("party: the number, the price, the total (AC11-AC14, AC17)", () =>
     await chooseInUi(page, "Villa Rosa");
     await rosa.getByRole("button", { name: "Porta in Soldi" }).click();
     const dialog = page.getByRole("dialog", { name: "Porta in Soldi" });
-    await expect(dialog.getByTestId("bring-amount")).toHaveText("Previsto € 1.515 · per 14 persone");
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(
+      "Previsto € 1.515 · per 14 persone",
+    );
     await dialog.getByRole("button", { name: "Porta in Soldi" }).click();
     await expect(rosa.getByTestId("budget-link")).toContainText("È in Soldi: € 1.515 previsti");
     await setPartyPrices(w, id, { adult: 4000 });
@@ -1505,9 +1607,11 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     const w = await fresh(page);
     await seedPartyRosa(w);
     await addLocation(w, "Castello Alto", { prices: { adult: 12000 } }); // main price, no party price
-    await addLocation(w, "Casale Verde", { costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }] });
+    await addLocation(w, "Casale Verde", {
+      costItems: [{ name: "Open bar", kind: "per_person", amountCents: 1000 }],
+    });
     await page.goto("/scelte/location");
-    const compare = page.getByTestId("cost-compare").filter({ visible: true });
+    const compare = await costCompare(page);
     await expect(compare).toContainText(PEOPLE_PARTY);
     const order = await compare.locator("h2, h3, li > div > a").allInnerTexts();
     // the complete one first, then the group "Incompleta" (the order inside it is not part of the rule)
@@ -1516,16 +1620,24 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     const rosa = compare.locator("li").filter({ hasText: "Villa Rosa" });
     await expect(rosa).toContainText(PARTY_ROSA);
     await expect(rosa).toContainText("Prezzo adulti € 90 · Prezzo party € 40");
-    await expect(compare.locator("li").filter({ hasText: "Castello Alto" })).toContainText("Manca il prezzo party");
-    await expect(compare.locator("li").filter({ hasText: "Casale Verde" })).toContainText(/Mancano il prezzo a persona e il prezzo party/);
+    await expect(compare.locator("li").filter({ hasText: "Castello Alto" })).toContainText(
+      "Manca il prezzo party",
+    );
+    await expect(compare.locator("li").filter({ hasText: "Casale Verde" })).toContainText(
+      /Mancano il prezzo a persona e il prezzo party/,
+    );
 
     await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
     await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
     await page.getByRole("button", { name: "Confronta 2" }).click();
     const table = page.getByTestId("compare");
     const line = (label: string) =>
-      table.locator("tr").filter({ has: page.locator("th[scope=row]", { hasText: new RegExp(`^${label}$`) }) });
-    await expect(line("Prezzo party")).toContainText("Adulti € 40 · Bambini come gli adulti · Neonati gratis");
+      table
+        .locator("tr")
+        .filter({ has: page.locator("th[scope=row]", { hasText: new RegExp(`^${label}$`) }) });
+    await expect(line("Prezzo party")).toContainText(
+      "Adulti € 40 · Bambini come gli adulti · Neonati gratis",
+    );
     await expect(line("Prezzo party")).toContainText("—"); // Castello Alto: no party price
     await expect(line("Prezzo adulti")).toContainText("€ 90");
     await expect(line("Totale stimato")).toContainText(PARTY_ROSA);
@@ -1542,9 +1654,13 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     const rosa = card(page, "Villa Rosa");
     await rosa.getByRole("button", { name: "Porta in Soldi" }).click();
     const dialog = page.getByRole("dialog", { name: "Porta in Soldi" });
-    await expect(dialog.getByTestId("bring-amount")).toHaveText(`Previsto ${PARTY_ROSA} · ${PEOPLE_PARTY}`);
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(
+      `Previsto ${PARTY_ROSA} · ${PEOPLE_PARTY}`,
+    );
     await dialog.getByRole("button", { name: "Porta in Soldi" }).click();
-    await expect(rosa.getByTestId("budget-link")).toContainText(`È in Soldi: ${PARTY_ROSA} previsti`);
+    await expect(rosa.getByTestId("budget-link")).toContainText(
+      `È in Soldi: ${PARTY_ROSA} previsti`,
+    );
     expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(111_500);
     await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
 
@@ -1563,7 +1679,15 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     // 3. the number is written by hand, with party numbers
     const manual = await w.wedding.founderClient
       .from("location_estimates")
-      .update({ source: "manual", manual_adults: 9, manual_children: 1, manual_infants: 0, manual_party_adults: 4, manual_party_children: 0, manual_party_infants: 0 })
+      .update({
+        source: "manual",
+        manual_adults: 9,
+        manual_children: 1,
+        manual_infants: 0,
+        manual_party_adults: 4,
+        manual_party_children: 0,
+        manual_party_infants: 0,
+      })
       .eq("wedding_id", w.weddingId);
     expect(manual.error).toBeNull();
     await page.reload();
@@ -1573,7 +1697,10 @@ test.describe("party: compare, Budget, changed estimate (AC15, AC16)", () => {
     );
     // nothing was written by itself, and Aggiorna il previsto asks first
     expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(111_500);
-    await rosa.getByTestId("estimate-changed").getByRole("button", { name: "Aggiorna il previsto" }).click();
+    await rosa
+      .getByTestId("estimate-changed")
+      .getByRole("button", { name: "Aggiorna il previsto" })
+      .click();
     await expect(page.getByRole("dialog", { name: "Aggiorna il previsto" })).toContainText(
       `Il previsto passa da ${PARTY_ROSA} a € 1.155?`,
     );
@@ -1607,9 +1734,16 @@ test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () =
     let sheet = await openEdit(page, "Villa Rosa");
     const toggle = sheet.getByRole("switch", { name: OPEN_BAR_SWITCH });
     await expect(toggle).not.toBeChecked();
-    await expect(sheet.getByText("Stesso importo, anche per i bambini. Neonati mai.")).toBeVisible();
-    await expect(toggle).toHaveAccessibleDescription(/Stesso importo, anche per i bambini\. Neonati mai\./);
-    const box = await sheet.getByText("Conta anche chi viene solo al party", { exact: true }).locator("xpath=ancestor::label").boundingBox();
+    await expect(
+      sheet.getByText("Stesso importo, anche per i bambini. Neonati mai."),
+    ).toBeVisible();
+    await expect(toggle).toHaveAccessibleDescription(
+      /Stesso importo, anche per i bambini\. Neonati mai\./,
+    );
+    const box = await sheet
+      .getByText("Conta anche chi viene solo al party", { exact: true })
+      .locator("xpath=ancestor::label")
+      .boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     await toggle.focus();
     await page.keyboard.press("Space");
@@ -1635,7 +1769,9 @@ test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () =
     await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
     await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
     await page.getByRole("button", { name: "Confronta 2" }).click();
-    await expect(page.getByTestId("compare")).toContainText("Open bar € 10 a persona (bambini € 5, anche solo al party)");
+    await expect(page.getByTestId("compare")).toContainText(
+      "Open bar € 10 a persona (bambini € 5, anche solo al party)",
+    );
     await expect(page.getByTestId("compare")).toContainText(PARTY_ROSA_LIT);
     // no overflow assertion here: Confronta 2 scrolls sideways by 20 px at 320 px even with no lit cost (QA-1, pre-existing)
     await page.getByRole("button", { name: "Chiudi il confronto" }).click();
@@ -1644,9 +1780,13 @@ test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () =
     await chooseInUi(page, "Villa Rosa");
     await rosa.getByRole("button", { name: "Porta in Soldi" }).click();
     const dialog = page.getByRole("dialog", { name: "Porta in Soldi" });
-    await expect(dialog.getByTestId("bring-amount")).toHaveText(`Previsto ${PARTY_ROSA_LIT} · ${PEOPLE_PARTY}`);
+    await expect(dialog.getByTestId("bring-amount")).toHaveText(
+      `Previsto ${PARTY_ROSA_LIT} · ${PEOPLE_PARTY}`,
+    );
     await dialog.getByRole("button", { name: "Porta in Soldi" }).click();
-    await expect(rosa.getByTestId("budget-link")).toContainText(`È in Soldi: ${PARTY_ROSA_LIT} previsti`);
+    await expect(rosa.getByTestId("budget-link")).toContainText(
+      `È in Soldi: ${PARTY_ROSA_LIT} previsti`,
+    );
     expect((await linkedBudgetItems(w, id))[0]!.planned_cents).toBe(115_500);
     await expect(rosa.getByTestId("estimate-changed")).toHaveCount(0);
 
@@ -1663,17 +1803,23 @@ test.describe("alsoParty: the switch on a per-person cost (FEAT-2026-017)", () =
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("changing the kind takes the switch away; one_off and per_unit rows never have it", async ({ page }) => {
+  test("changing the kind takes the switch away; one_off and per_unit rows never have it", async ({
+    page,
+  }) => {
     const w = await fresh(page);
     await seedPartyRosa(w, 4000, [{ name: "Affitto sala", kind: "one_off", amountCents: 100_000 }]);
     await page.goto("/scelte/location");
     const sheet = await openEdit(page, "Villa Rosa");
-    await expect(sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ })).toHaveCount(1);
+    await expect(
+      sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ }),
+    ).toHaveCount(1);
     await sheet.getByRole("switch", { name: OPEN_BAR_SWITCH }).click();
     await expect(sheet.getByTestId("live-total")).toContainText("€ 2.155"); // 1.155 + the one-off € 1.000
     // Open bar becomes a one-off cost: the switch is gone and the total is that of a one-off
     await costRows(sheet).first().getByRole("radio", { name: "Una volta sola" }).click();
-    await expect(sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ })).toHaveCount(0);
+    await expect(
+      sheet.getByRole("switch", { name: /^Conta anche chi viene solo al party/ }),
+    ).toHaveCount(0);
     // back to per person: it is off again, as the child amount
     await costRows(sheet).first().getByRole("radio", { name: "A persona" }).click();
     await expect(sheet.getByRole("switch", { name: OPEN_BAR_SWITCH })).not.toBeChecked();
@@ -1692,7 +1838,9 @@ test("Confronta 2 at 320 px: the page does not scroll sideways, only the table d
   await page.getByRole("checkbox", { name: "Confronta «Villa Rosa»" }).click();
   await page.getByRole("checkbox", { name: "Confronta «Castello Alto»" }).click();
   await page.getByRole("button", { name: "Confronta 2" }).click();
-  await expect(page.getByRole("button", { name: "Chiudi il confronto" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Chiudi il confronto" })).toBeInViewport({
+    ratio: 1,
+  });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

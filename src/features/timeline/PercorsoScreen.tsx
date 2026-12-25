@@ -1,38 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { ConflictDialog } from "@/components/ConflictDialog";
 import { EmailOffBanner } from "@/components/EmailOffBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { formatShortDate } from "@/components/format";
+import { attempt, lostMessage, readAgain } from "@/components/lost-write";
+import { isWideNow, SideColumn, useWide } from "@/components/SideColumn";
 import { Button } from "@/components/ui/button";
-import type { Milestone } from "@/content/milestones/types";
+import { useColumnItem } from "@/components/use-column-item";
+import { useHydrated } from "@/components/use-hydrated";
 import type { PlainDate } from "@/lib/dates/plain-date";
 import { PARTNER_FALLBACK_NAME } from "@/lib/display-name";
-import {
-  acceptSuggestedTaskAction,
-  acknowledgeReviewAction,
-  createTaskAction,
-  deleteTaskAction,
-  dismissSuggestionAction,
-  restoreTaskAction,
-  setReferenceAction,
-  setTaskStatusAction,
-  updateTaskAction,
-} from "./actions";
-import type { ActionResult, ConflictInfo, TaskSaved } from "./action-types";
-import { COPY, UNDO_TOAST_MS, relativeDue } from "./copy";
+import { cn } from "@/lib/utils";
+import { setReferenceAction } from "./actions";
+import { COPY, relativeDue } from "./copy";
 import { DEFAULT_FILTERS, type Filters } from "./filters";
-import {
-  taskFieldFormatter,
-  TASK_FIELD_LABELS,
-  taskToFields,
-  type TaskFields,
-} from "./field-labels";
+import { taskFieldFormatter, TASK_FIELD_LABELS, type TaskFields } from "./field-labels";
 import { PERCORSO_HREF } from "./links";
-import type { PercorsoData, TaskView } from "./model";
+import type { PercorsoData } from "./model";
 import {
   PreviewClosedNotice,
   RecalculatedStrip,
@@ -41,49 +28,49 @@ import {
   SuggestionsCard,
 } from "./Notices";
 import { PercorsoHeader } from "./PercorsoHeader";
+import { PercorsoIndex } from "./PercorsoIndex";
 import { ReferenceConfirmSheet, ScenarioPreviewBanner } from "./ScenarioPreviewBanner";
-import { RECOVER_OPEN_MAX_ROWS, TaskGroup } from "./TaskGroup";
+import {
+  GROUP_VISIBLE_ROWS,
+  TaskGroup,
+  type GroupDefault,
+  type GroupDot,
+  type GroupState,
+} from "./TaskGroup";
+import { TASK_PANEL_TITLE_ID, TaskPanel } from "./TaskPanel";
 import { TaskSheet, type SheetTarget } from "./TaskSheet";
-import { buildPercorsoView } from "./view";
+import { useMediaQuery } from "./use-media-query";
+import { reduceTasks, useTaskWrites } from "./use-task-writes";
+import { buildPercorsoView, type TaskRowView } from "./view";
 
-type OptimisticAction =
-  | { type: "status"; id: string; done: boolean; at: string }
-  | { type: "delete"; id: string; at: string }
-  | { type: "restore"; id: string };
+/** From this width the index of the groups stands beside the line. */
+const WITH_INDEX = "(min-width: 1280px)";
 
-function reduceTasks(tasks: readonly TaskView[], action: OptimisticAction): TaskView[] {
-  return tasks.map((task) => {
-    if (task.id !== action.id) return task;
-    switch (action.type) {
-      case "status":
-        return action.done
-          ? { ...task, status: "done", completedAt: action.at, needsReview: false }
-          : { ...task, status: "todo", completedAt: null };
-      case "delete":
-        return { ...task, deleted: true, deletedAt: action.at };
-      case "restore":
-        return { ...task, deleted: false, deletedAt: null };
-    }
-  });
-}
+type SheetState = { kind: "none" } | { kind: "new" } | { kind: "task" | "edit"; id: string };
 
-interface ConflictState {
-  readonly task: TaskView;
-  readonly info: ConflictInfo;
-  readonly mine: TaskFields;
-  /** Retries the same write with the version the other partner left ("Salva comunque"). */
-  readonly retry: (version: number) => Promise<ActionResult<TaskSaved>>;
+interface Group {
+  readonly id: string;
+  readonly title: string;
+  readonly dot: GroupDot;
+  readonly rows: readonly TaskRowView[];
+  readonly collapsible: boolean;
+  readonly defaultOpen: GroupDefault;
+  readonly limit?: number;
 }
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const titleOfRow = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-task-id="${id}"] [data-testid="task-title"]`);
+
 /**
  * Client side of the Percorso. The server page loads the data and the clock; everything shown is
  * derived here by the pure `buildPercorsoView`, so the optimistic updates (checkbox, delete,
  * restore) regroup immediately and a failed write rolls back by itself. Writes go through the
- * server actions (user session + RLS); a stale version opens the conflict dialog (AC40).
+ * server actions (user session + RLS); a stale version opens the conflict dialog (AC40). From
+ * 1024 px the chosen task is shown in the right column, below it in a sheet.
  */
 export function PercorsoScreen({
   data,
@@ -96,41 +83,148 @@ export function PercorsoScreen({
   today: PlainDate;
   previewId: string | null;
   emailEnabled: boolean;
-  /** `?compito=<id>` (Home "Apri"): that task's sheet is open from the start; unknown ids do nothing. */
+  /** `?compito=<id>` (Home "Apri"): that task is shown from the start; unknown ids do nothing. */
   openTaskId?: string | null;
 }) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const wide = useWide();
+  const withIndex = useMediaQuery(WITH_INDEX);
+  const hydrated = useHydrated();
   const [tasks, applyOptimistic] = useOptimistic(data.tasks, reduceTasks);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [sheet, setSheet] = useState<
-    { kind: "none" } | { kind: "new" } | { kind: "task"; id: string }
-  >(() =>
-    // Only a task that is there: a deleted one must not open by itself when it is restored.
-    data.tasks.some((t) => t.id === openTaskId && !t.deleted)
-      ? { kind: "task", id: openTaskId! }
-      : { kind: "none" },
+  const [groupState, setGroupState] = useState<Readonly<Record<string, GroupState>>>({});
+  const [sheet, setSheet] = useState<SheetState>({ kind: "none" });
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  /** The sheet whose form is being saved: another one opened meanwhile is not blocked. */
+  const [savingSheet, setSavingSheet] = useState<SheetState | null>(null);
+  const sheetNow = useRef<SheetState>(sheet);
+  useEffect(() => {
+    sheetNow.current = sheet;
+  }, [sheet]);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmSaving, setConfirmSaving] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  /** A task whose group must open and whose row must come into view. */
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const [scroll, setScroll] = useState<{ task: string } | { group: string } | null>(null);
+
+  const view = useMemo(
+    () => buildPercorsoView({ data: { ...data, tasks }, today, previewId, filters }),
+    [data, tasks, today, previewId, filters],
   );
+  const previewing = view.preview !== null;
+  const { groups } = view;
+
+  /** The groups as drawn, in order. */
+  const drawn: Group[] = [];
+  if (groups.inRitardo.length > 0) {
+    drawn.push({
+      id: "da-recuperare",
+      title: "In ritardo",
+      dot: "late",
+      rows: groups.inRitardo,
+      collapsible: false,
+      defaultOpen: true,
+      limit: GROUP_VISIBLE_ROWS,
+    });
+  }
+  if (groups.adesso.length > 0 || groups.inRitardo.length === 0) {
+    drawn.push({
+      id: "adesso",
+      title: "Adesso",
+      dot: "now",
+      rows: groups.adesso,
+      collapsible: false,
+      defaultOpen: true,
+      limit: GROUP_VISIBLE_ROWS,
+    });
+  }
+  for (const month of groups.mesi) {
+    drawn.push({
+      id: month.key,
+      title: month.title,
+      dot: "later",
+      rows: month.rows,
+      collapsible: true,
+      defaultOpen: "wide",
+    });
+  }
+  const closed = { collapsible: true, defaultOpen: false } as const;
+  if (groups.piuAvanti.length > 0) {
+    drawn.push({
+      id: "piu-avanti",
+      title: "Più avanti",
+      dot: "later",
+      rows: groups.piuAvanti,
+      ...closed,
+    });
+  }
+  if (groups.fatti.length > 0) {
+    drawn.push({ id: "fatti", title: "Fatti", dot: "done", rows: groups.fatti, ...closed });
+  }
+
+  const drawnRows = drawn.flatMap((g) => g.rows);
+  const column = useColumnItem({
+    live: tasks.filter((t) => !t.deleted),
+    order: drawnRows.map((r) => r.task),
+    filter: filters,
+    releaseHidden: true,
+  });
+  const current: TaskRowView | null = column.current
+    ? (drawnRows.find((r) => r.task.id === column.current?.id) ?? {
+        task: column.current,
+        previousDue: null,
+      })
+    : null;
+
+  // `?compito=`: known only here whether it goes to the column or to the sheet.
+  const [asked, setAsked] = useState<string | null>(() =>
+    // Only a task that is there: a deleted one must not open by itself when it is restored.
+    data.tasks.some((t) => t.id === openTaskId && !t.deleted) ? openTaskId : null,
+  );
+  if (hydrated && asked !== null) {
+    setAsked(null);
+    if (isWideNow()) {
+      column.choose(asked);
+      setRevealId(asked);
+    } else setSheet({ kind: "task", id: asked });
+  }
+
+  if (revealId !== null) {
+    const group = drawn.find((g) => g.rows.some((r) => r.task.id === revealId));
+    if (group) {
+      setGroupState((all) => ({ ...all, [group.id]: { open: true, all: true } }));
+      setRevealId(null);
+      setScroll({ task: revealId });
+    }
+  }
+
+  useEffect(() => {
+    if (!scroll) return;
+    if ("task" in scroll) {
+      // beside the column only: on a phone the page stays where the user left it
+      if (isWideNow()) titleOfRow(scroll.task)?.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
+    const heading = document.querySelector<HTMLElement>(`[data-group-title="${scroll.group}"]`);
+    (heading?.querySelector("button") ?? heading)?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: "start" });
+  }, [scroll]);
+
+  // Once that task is dealt with the address is the plain Percorso again: a reload does not reopen it.
+  useEffect(() => {
+    if (openTaskId && asked === null && sheet.kind === "none") {
+      window.history.replaceState(null, "", PERCORSO_HREF);
+    }
+  }, [openTaskId, asked, sheet.kind]);
+
   const opener = useRef<{ el: HTMLElement | null; taskId: string | null }>({
     el: null,
     taskId: openTaskId,
   });
-  // Once that sheet is closed the address is the plain Percorso again: a reload does not reopen it.
-  useEffect(() => {
-    if (openTaskId && sheet.kind === "none") window.history.replaceState(null, "", PERCORSO_HREF);
-  }, [openTaskId, sheet.kind]);
-  const [sheetSaving, setSheetSaving] = useState(false);
-  const [sheetError, setSheetError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<ConflictState | null>(null);
-  const [conflictSaving, setConflictSaving] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmSaving, setConfirmSaving] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
 
   /** Opens the sheet remembering what opened it, to give focus back on close (WCAG 2.4.3). */
-  function openSheet(next: { kind: "new" } | { kind: "task"; id: string }) {
+  function openSheet(next: SheetState) {
     const active = document.activeElement;
     opener.current = {
       el: active instanceof HTMLElement && active !== document.body ? active : null,
@@ -139,249 +233,91 @@ export function PercorsoScreen({
     setSheet(next);
   }
 
-  /** Focus returns to the task title (or its opener); if the task is gone, to the page title. */
+  function closeSheet() {
+    setSheet({ kind: "none" });
+    setSheetError(null);
+  }
+
+  const focusTitle = () =>
+    document.getElementById("percorso-title")?.focus({ preventScroll: true });
+
+  /** Focus returns to the task title (or its opener); if that cannot take it, to the page title. */
   function restoreFocus(event: Event) {
     event.preventDefault();
     const { el, taskId } = opener.current;
-    const title = taskId
-      ? document.querySelector<HTMLElement>(`[data-task-id="${taskId}"] [data-testid="task-title"]`)
-      : null;
-    const target =
-      title ?? (el?.isConnected ? el : null) ?? document.getElementById("percorso-title");
+    const target = (taskId ? titleOfRow(taskId) : null) ?? (el?.isConnected ? el : null);
     target?.focus();
+    if (!target || document.activeElement !== target) focusTitle();
   }
 
-  const view = useMemo(
-    () => buildPercorsoView({ data: { ...data, tasks }, today, previewId, filters }),
-    [data, tasks, today, previewId, filters],
-  );
-  const partner = data.partners.find((p) => p.slot !== data.mySlot);
-  const partnerName = partner?.name ?? PARTNER_FALLBACK_NAME;
-  const previewing = view.preview !== null;
-
-  const sheetTarget: SheetTarget = useMemo(() => {
-    if (sheet.kind === "new") return { kind: "new" };
-    if (sheet.kind === "task") {
-      const task = tasks.find((t) => t.id === sheet.id && !t.deleted);
-      return task ? { kind: "task", task } : { kind: "none" };
-    }
-    return { kind: "none" };
-  }, [sheet, tasks]);
-
-  /**
-   * Versions written by this session. Two quick edits of the same task (tick, then untick) must
-   * not use the stale version the screen still holds while the server refresh is on its way.
-   */
-  const known = useRef(new Map<string, number>());
-  const chain = useRef(new Map<string, Promise<unknown>>());
-  function serial<T>(id: string, fn: () => Promise<T>): Promise<T> {
-    const next = (chain.current.get(id) ?? Promise.resolve()).then(fn, fn);
-    chain.current.set(
-      id,
-      next.catch(() => undefined),
-    );
-    return next;
-  }
-  const versionOf = (task: TaskView) => Math.max(task.version, known.current.get(task.id) ?? 0);
-  const latest = (id: string, fallback: number) => Math.max(fallback, known.current.get(id) ?? 0);
-
-  /** Runs a versioned write; on conflict opens the dialog and returns null. */
-  async function write(
-    task: TaskView,
-    mine: TaskFields,
-    run: (version: number) => Promise<ActionResult<TaskSaved>>,
-    version?: number,
-    fromSheet = false,
-  ): Promise<TaskSaved | null> {
-    // Writes of the same task go one after the other: the version is read when its turn comes.
-    const result = await serial(task.id, () => run(version ?? versionOf(task)));
-    if (result.ok) {
-      known.current.set(result.data.id, result.data.version);
-      return result.data;
-    }
-    if (result.conflict) {
-      setConflict({ task, info: result.conflict, mine, retry: run });
-      return null;
-    }
-    toast.error(result.message);
-    if (fromSheet) setSheetError(result.message);
-    return null;
+  /** "Torna alla lista": the row, or the title of the group that is closed over it. */
+  function backToList(id: string) {
+    const row = titleOfRow(id);
+    if (row && !row.closest("[hidden]")) row.focus();
+    if (row && document.activeElement === row) return;
+    const heading = currentGroup
+      ? document.querySelector<HTMLElement>(`[data-group-title="${currentGroup.id}"]`)
+      : null;
+    if (heading) (heading.querySelector("button") ?? heading).focus();
+    else focusTitle();
   }
 
-  /** Runs an "Annulla": a failure is shown and the real state is reloaded (AC31). */
-  function undoWrite(run: () => Promise<ActionResult<unknown>>, taskId?: string) {
-    startTransition(async () => {
-      const result = await (taskId ? serial(taskId, run) : run());
-      if (result.ok) {
-        const saved = result.data as Partial<TaskSaved> | null;
-        if (saved?.id && saved.version) known.current.set(saved.id, saved.version);
-      } else {
-        toast.error(
-          result.conflict
-            ? "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale."
-            : result.message,
-        );
-        router.refresh();
-      }
-    });
+  /** A task added or brought back becomes the chosen one, and its group opens. */
+  function choose(id: string) {
+    column.choose(id);
+    setRevealId(id);
   }
 
-  function undoToast(message: string, onUndo: () => void) {
-    toast(message, { duration: UNDO_TOAST_MS, action: { label: COPY.undo, onClick: onUndo } });
-  }
+  const writes = useTaskWrites({
+    tasks,
+    applyOptimistic,
+    onCreated: choose,
+    onRestored: choose,
+    onForceSaved: (id) => {
+      const open = sheetNow.current;
+      if ((open.kind === "task" || open.kind === "edit") && open.id === id) closeSheet();
+    },
+  });
 
-  function toggle(taskId: string, done: boolean) {
-    const task = tasks.find((t) => t.id === taskId);
-    if (!task) return;
-    // Urgent update (outside the transition) so the announcement is never deferred behind the write.
-    setAnnouncement(done ? `«${task.title}» spostato in Fatti.` : `«${task.title}» riaperto.`);
-    startTransition(async () => {
-      applyOptimistic({ type: "status", id: taskId, done, at: new Date().toISOString() });
-      const mine = { ...taskToFields(task), status: done ? ("done" as const) : ("todo" as const) };
-      const run = (version: number) =>
-        setTaskStatusAction({ id: taskId, expectedVersion: version, done });
-      const saved = await write(task, mine, run);
-      if (saved && done) {
-        undoToast("Compito completato.", () =>
-          undoWrite(
-            () =>
-              setTaskStatusAction({
-                id: taskId,
-                expectedVersion: latest(taskId, saved.version),
-                done: false,
-              }),
-            taskId,
-          ),
-        );
-      }
-    });
-  }
+  const rowOf = (id: string): TaskRowView | null => {
+    const task = tasks.find((t) => t.id === id && !t.deleted);
+    if (!task) return null;
+    return drawnRows.find((r) => r.task.id === id) ?? { task, previousDue: null };
+  };
+  const sheetRow = sheet.kind === "task" || sheet.kind === "edit" ? rowOf(sheet.id) : null;
+  const sheetTarget: SheetTarget =
+    sheet.kind === "new"
+      ? { kind: "new" }
+      : sheet.kind !== "none" && sheetRow
+        ? { kind: sheet.kind, row: sheetRow }
+        : { kind: "none" };
 
-  function remove(task: TaskView) {
-    startTransition(async () => {
-      applyOptimistic({ type: "delete", id: task.id, at: new Date().toISOString() });
-      const run = (version: number) => deleteTaskAction({ id: task.id, expectedVersion: version });
-      const saved = await write(task, taskToFields(task), run);
-      if (saved) {
-        undoToast(`«${task.title}» eliminato.`, () =>
-          undoWrite(async () => {
-            applyOptimistic({ type: "restore", id: task.id });
-            return restoreTaskAction({
-              id: task.id,
-              expectedVersion: latest(task.id, saved.version),
-            });
-          }, task.id),
-        );
-      }
-    });
-  }
-
-  function restore(task: TaskView) {
-    setBusy(task.id);
-    startTransition(async () => {
-      applyOptimistic({ type: "restore", id: task.id });
-      const result = await serial(task.id, () =>
-        restoreTaskAction({ id: task.id, expectedVersion: versionOf(task) }),
-      );
-      if (result.ok) known.current.set(result.data.id, result.data.version);
-      if (!result.ok && !result.conflict) toast.error(result.message);
-      if (!result.ok && result.conflict) {
-        setConflict({
-          task,
-          info: result.conflict,
-          mine: taskToFields(task),
-          retry: (version) => restoreTaskAction({ id: task.id, expectedVersion: version }),
-        });
-      }
-      setBusy(null);
-    });
-  }
-
-  async function save(task: TaskView | null, fields: TaskFields): Promise<boolean> {
-    setSheetSaving(true);
+  async function saveSheet(fields: TaskFields): Promise<boolean> {
+    const target = sheet;
+    setSavingSheet(target);
     setSheetError(null);
-    try {
-      if (!task) {
-        const result = await createTaskAction(fields);
-        if (!result.ok) {
-          setSheetError(result.message);
-          return false;
-        }
-        toast("Compito aggiunto.");
-        return true;
-      }
-      const mine = { ...fields, status: task.status };
-      const saved = await write(
-        task,
-        mine,
-        (version) => updateTaskAction({ id: task.id, expectedVersion: version, fields }),
-        undefined,
-        true,
-      );
-      if (saved) toast("Modifiche salvate.");
-      return saved !== null;
-    } finally {
-      setSheetSaving(false);
+    const { ok, message } = await writes.save(sheetRow?.task ?? null, fields);
+    setSavingSheet((now) => (now === target ? null : now));
+    if (sheetNow.current === target) {
+      if (ok) closeSheet();
+      else if (message) setSheetError(message);
     }
-  }
-
-  function acknowledge(taskId: string | null) {
-    setBusy(taskId ?? "all");
-    startTransition(async () => {
-      const result = await acknowledgeReviewAction({ taskId });
-      if (!result.ok) toast.error(result.message);
-      setBusy(null);
-    });
-  }
-
-  function acceptAddition(milestone: Milestone) {
-    setBusy(milestone.key);
-    startTransition(async () => {
-      const result = await acceptSuggestedTaskAction({ templateKey: milestone.key });
-      if (!result.ok) toast.error(result.message);
-      else toast(`«${milestone.title}» aggiunta al Percorso.`);
-      setBusy(null);
-    });
-  }
-
-  function acceptRemoval(task: TaskView) {
-    setBusy(task.templateKey);
-    startTransition(async () => {
-      applyOptimistic({ type: "delete", id: task.id, at: new Date().toISOString() });
-      const saved = await write(task, taskToFields(task), (version) =>
-        deleteTaskAction({ id: task.id, expectedVersion: version }),
-      );
-      if (saved) {
-        undoToast(`«${task.title}» tolta dal Percorso.`, () =>
-          undoWrite(async () => {
-            applyOptimistic({ type: "restore", id: task.id });
-            return restoreTaskAction({
-              id: task.id,
-              expectedVersion: latest(task.id, saved.version),
-            });
-          }, task.id),
-        );
-      }
-      setBusy(null);
-    });
-  }
-
-  function dismiss(templateKey: string, kind: "add" | "remove") {
-    setBusy(templateKey);
-    startTransition(async () => {
-      const result = await dismissSuggestionAction({ templateKey, kind });
-      if (!result.ok) toast.error(result.message);
-      setBusy(null);
-    });
+    return ok;
   }
 
   async function confirmReference() {
     const target = view.preview?.scenario;
     if (!target) return;
+    const what = "la data di riferimento";
     setConfirmSaving(true);
     setConfirmError(null);
-    const result = await setReferenceAction({ optionId: target.optionId });
+    const result = await attempt(() => setReferenceAction({ optionId: target.optionId }));
     setConfirmSaving(false);
+    if (result === "lost") {
+      setConfirmError(lostMessage(what));
+      readAgain(() => router.refresh());
+      return;
+    }
     if (!result.ok) {
       setConfirmError(result.message);
       return;
@@ -389,56 +325,123 @@ export function PercorsoScreen({
     setConfirmOpen(false);
     const previous = result.data.previousOptionId;
     router.replace(PERCORSO_HREF);
-    undoToast(`Il riferimento ora è il ${formatShortDate(target.dateFrom)}.`, () =>
-      undoWrite(() => setReferenceAction({ optionId: previous })),
+    writes.undoToast(`Il riferimento ora è il ${formatShortDate(target.dateFrom)}.`, () =>
+      writes.undoWrite("reference", what, () => setReferenceAction({ optionId: previous })),
     );
   }
 
-  async function forceSave() {
-    if (!conflict) return;
-    setConflictSaving(true);
-    const result = await conflict.retry(conflict.info.currentVersion);
-    setConflictSaving(false);
-    if (result.ok) {
-      setConflict(null);
-      setSheet({ kind: "none" });
-      toast("Modifiche salvate.");
-    } else if (result.conflict) {
-      setConflict({ ...conflict, info: result.conflict });
-    } else {
-      setConflict(null);
-      toast.error(result.message);
-    }
-  }
-
-  function cancelConflict() {
-    setConflict(null);
-    setSheet({ kind: "none" });
-    router.refresh();
-  }
-
-  const { groups } = view;
+  const partner = data.partners.find((p) => p.slot !== data.mySlot);
+  const partnerName = partner?.name ?? PARTNER_FALLBACK_NAME;
   const noTasksAtAll = view.totalLive === 0 && view.hiddenCount === 0;
   const filteredEmpty = view.activeFilters > 0 && view.shownCount === 0 && view.totalLive > 0;
-  const groupProps = {
-    today,
-    partners: data.partners,
-    preview: previewing,
-    onToggle: toggle,
-    onOpen: (id: string) => openSheet({ kind: "task", id }),
-  };
+  const showIndex = withIndex && current !== null;
+  const currentGroup = drawn.find((g) => g.rows.some((r) => r.task.id === current?.task.id));
+
+  const suggestions = previewing ? null : (
+    <SuggestionsCard
+      additions={view.suggestions.additions}
+      removals={view.suggestions.removals}
+      busy={writes.busy}
+      onAcceptAdd={writes.acceptAddition}
+      onAcceptRemove={writes.acceptRemoval}
+      onDismiss={writes.dismiss}
+    />
+  );
+  const hasSuggestions =
+    view.suggestions.additions.length + view.suggestions.removals.length > 0 && !previewing;
+  const deleted = previewing ? null : (
+    <RecentlyDeleted tasks={view.deleted} busy={writes.busy} onRestore={writes.restore} />
+  );
+
+  const empty = noTasksAtAll ? (
+    <EmptyState
+      title={COPY.emptyTasksTitle}
+      action={
+        <Button type="button" onClick={() => openSheet({ kind: "new" })}>
+          Aggiungi compito
+        </Button>
+      }
+    />
+  ) : filteredEmpty ? (
+    <EmptyState
+      title="Nessun compito con questi filtri."
+      action={
+        <Button type="button" variant="outline" onClick={() => setFilters(DEFAULT_FILTERS)}>
+          Azzera i filtri
+        </Button>
+      }
+    />
+  ) : null;
+
+  const line = empty ?? (
+    <div className="flex flex-col gap-4">
+      {view.hiddenCount > 0 ? (
+        <p className="text-muted-foreground text-sm" data-testid="hidden-note">
+          {view.hiddenCount === 1
+            ? "1 tappa dipende dalla data e compare appena c'è un riferimento."
+            : `${view.hiddenCount} tappe dipendono dalla data e compaiono appena c'è un riferimento.`}
+        </p>
+      ) : null}
+      {/* the line runs through the centre of the dots, from the first one */}
+      <div
+        data-testid="timeline"
+        className="before:bg-border relative flex flex-col gap-7 before:absolute before:top-3 before:bottom-0 before:left-1.5 before:w-0.5"
+      >
+        {drawn.map((group) => (
+          <TaskGroup
+            key={group.id}
+            {...group}
+            state={groupState[group.id]}
+            onState={(next) => setGroupState((all) => ({ ...all, [group.id]: next }))}
+            empty={
+              <p className="text-base" data-testid="empty-adesso">
+                {view.activeFilters > 0
+                  ? "Nessun compito qui con questi filtri."
+                  : COPY.adessoEmpty}
+                {view.activeFilters === 0 && view.nextStep
+                  ? ` Il prossimo passo è «${view.nextStep.title}», ${relativeDue(view.nextStep.due, today)}.`
+                  : ""}
+              </p>
+            }
+            today={today}
+            partners={data.partners}
+            preview={previewing}
+            currentId={wide ? (current?.task.id ?? null) : null}
+            onToggle={(id, done) => {
+              if (id === current?.task.id) column.pin(id);
+              writes.toggle(id, done);
+            }}
+            onOpen={(id) => {
+              if (isWideNow()) column.choose(id);
+              else openSheet({ kind: "task", id });
+            }}
+            onSkipToDetail={() => document.getElementById(TASK_PANEL_TITLE_ID)?.focus()}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
+  // each column keeps a margin for the card shadows, which its own scroll would cut
+  const sideColumn =
+    "lg:top-2 lg:-mx-4 lg:-mt-2 lg:-mb-6 lg:max-h-[calc(100dvh-0.5rem)] lg:px-4 lg:pt-2 lg:pb-6";
 
   return (
-    <div className="flex flex-col gap-6" data-testid="percorso">
-      <PercorsoHeader
-        view={view}
-        filters={filters}
-        onFiltersChange={setFilters}
-        partnerName={partnerName}
-        previewId={previewId}
-        matchCount={view.shownCount}
-        onAdd={previewing ? null : () => openSheet({ kind: "new" })}
-      />
+    <div className="flex flex-col gap-4" data-testid="percorso" data-wide="">
+      <div>
+        <PercorsoHeader
+          view={view}
+          filters={filters}
+          onFiltersChange={(next) => {
+            setRevealId(null);
+            setFilters(next);
+          }}
+          partnerName={partnerName}
+          previewId={previewId}
+          matchCount={view.shownCount}
+          onAdd={previewing ? null : () => openSheet({ kind: "new" })}
+        />
+      </div>
 
       {view.previewClosed ? <PreviewClosedNotice reason={view.previewClosed} /> : null}
       {view.preview ? (
@@ -454,121 +457,91 @@ export function PercorsoScreen({
       {view.reopened ? (
         <ReopenedBanner
           reviewCount={previewing ? 0 : view.reviewCount}
-          busy={busy === "all"}
-          onAcknowledgeAll={() => acknowledge(null)}
+          busy={writes.busy.has("all")}
+          onAcknowledgeAll={() => writes.acknowledge(null)}
         />
       ) : null}
       {view.recalculated && view.reference && !previewing ? (
         <RecalculatedStrip byName={view.recalculated.byName} reference={view.reference} />
       ) : null}
 
-      {previewing ? null : (
-        <SuggestionsCard
-          additions={view.suggestions.additions}
-          removals={view.suggestions.removals}
-          busyKey={busy}
-          onAcceptAdd={acceptAddition}
-          onAcceptRemove={acceptRemoval}
-          onDismiss={dismiss}
-        />
-      )}
+      {/* one instance: under the detail on a computer, above the line elsewhere */}
+      {hasSuggestions && !(wide && current) ? (
+        <div className={cn(current && "lg:hidden")}>{suggestions}</div>
+      ) : null}
 
-      {noTasksAtAll ? (
-        <EmptyState
-          title={COPY.emptyTasksTitle}
-          action={
-            <Button type="button" onClick={() => openSheet({ kind: "new" })}>
-              Aggiungi compito
-            </Button>
-          }
-        />
-      ) : filteredEmpty ? (
-        <EmptyState
-          title="Nessun compito con questi filtri."
-          action={
-            <Button type="button" variant="outline" onClick={() => setFilters(DEFAULT_FILTERS)}>
-              Azzera i filtri
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          {view.hiddenCount > 0 ? (
-            <p className="text-muted-foreground text-sm" data-testid="hidden-note">
-              {view.hiddenCount === 1
-                ? "1 tappa dipende dalla data e compare appena c'è un riferimento."
-                : `${view.hiddenCount} tappe dipendono dalla data e compaiono appena c'è un riferimento.`}
-            </p>
-          ) : null}
-          <TaskGroup
-            id="adesso"
-            title="Adesso"
-            rows={groups.adesso}
-            collapsible={false}
-            defaultOpen
-            limit={5}
-            empty={
-              <p className="text-base" data-testid="empty-adesso">
-                {view.activeFilters > 0
-                  ? "Nessun compito qui con questi filtri."
-                  : COPY.adessoEmpty}
-                {view.activeFilters === 0 && view.nextStep
-                  ? ` Il prossimo passo è «${view.nextStep.title}», ${relativeDue(view.nextStep.due, today)}.`
-                  : ""}
-              </p>
-            }
-            {...groupProps}
-          />
-          {groups.daRecuperare.length > 0 ? (
-            <TaskGroup
-              id="da-recuperare"
-              title="Da recuperare"
-              rows={groups.daRecuperare}
-              collapsible
-              defaultOpen={groups.daRecuperare.length <= RECOVER_OPEN_MAX_ROWS}
-              note={COPY.recoverTone}
-              {...groupProps}
-            />
-          ) : null}
-          {groups.prossimi3Mesi.length > 0 ? (
-            <TaskGroup
-              id="prossimi-3-mesi"
-              title="Prossimi 3 mesi"
-              rows={groups.prossimi3Mesi}
-              collapsible
-              defaultOpen
-              {...groupProps}
-            />
-          ) : null}
-          {groups.piuAvanti.length > 0 ? (
-            <TaskGroup
-              id="piu-avanti"
-              title="Più avanti"
-              rows={groups.piuAvanti}
-              collapsible
-              defaultOpen={groups.piuAvanti.length <= RECOVER_OPEN_MAX_ROWS}
-              {...groupProps}
-            />
-          ) : null}
-          {groups.fatti.length > 0 ? (
-            <TaskGroup
-              id="fatti"
-              title="Fatti"
-              rows={groups.fatti}
-              collapsible
-              defaultOpen={false}
-              {...groupProps}
-            />
-          ) : null}
-        </>
-      )}
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          current &&
+            "lg:grid lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start xl:grid-cols-[230px_minmax(0,1fr)_350px] min-[105rem]:grid-cols-[280px_minmax(0,1fr)_440px]",
+        )}
+      >
+        {current ? (
+          <SideColumn className={cn(sideColumn, "lg:hidden xl:block")}>
+            <PercorsoIndex
+              done={view.doneCount}
+              total={view.totalLive}
+              late={groups.inRitardo.length}
+              entries={drawn.map((g) => ({
+                id: g.id,
+                label: g.title,
+                count: g.rows.length,
+                late: g.dot === "late",
+              }))}
+              current={currentGroup?.id ?? null}
+              onSelect={(id) => {
+                setGroupState((all) => ({ ...all, [id]: { ...all[id], open: true } }));
+                setScroll({ group: id });
+              }}
+            >
+              {showIndex ? deleted : null}
+            </PercorsoIndex>
+          </SideColumn>
+        ) : null}
 
-      {previewing ? null : (
-        <RecentlyDeleted tasks={view.deleted} busyId={busy} onRestore={restore} />
-      )}
+        <div className="flex min-w-0 flex-col gap-6">
+          {line}
+          {showIndex ? null : deleted}
+        </div>
+
+        {current ? (
+          <SideColumn labelledBy={TASK_PANEL_TITLE_ID} className={sideColumn}>
+            <div className="flex flex-col gap-4">
+              <TaskPanel
+                task={current}
+                today={today}
+                partners={data.partners}
+                readOnly={previewing}
+                busy={writes.busy.has(current.task.id)}
+                settling={column.settling}
+                onToggle={() => {
+                  column.pin(current.task.id);
+                  writes.toggle(current.task.id, current.task.status !== "done");
+                }}
+                onEdit={() => {
+                  column.pin(current.task.id);
+                  openSheet({ kind: "edit", id: current.task.id });
+                }}
+                onDelete={() => {
+                  column.pin(current.task.id);
+                  writes.remove(current.task);
+                  focusTitle();
+                }}
+                onReviewed={() => {
+                  column.pin(current.task.id);
+                  writes.acknowledge(current.task.id);
+                }}
+                onBack={() => backToList(current.task.id)}
+              />
+              {wide ? suggestions : null}
+            </div>
+          </SideColumn>
+        ) : null}
+      </div>
 
       <p role="status" aria-live="polite" className="sr-only" data-testid="live-region">
-        {announcement}
+        {writes.announcement}
       </p>
 
       <TaskSheet
@@ -577,17 +550,28 @@ export function PercorsoScreen({
         partners={data.partners}
         emailEnabled={emailEnabled}
         draftScope={`${data.userId}:${data.weddingId}`}
-        saving={sheetSaving}
+        saving={savingSheet === sheet}
         error={sheetError}
-        onClose={() => {
-          setSheet({ kind: "none" });
-          setSheetError(null);
-        }}
-        onSave={save}
-        onDelete={remove}
-        onAcknowledge={(task) => acknowledge(task.id)}
-        onCloseAutoFocus={restoreFocus}
         readOnly={previewing}
+        busy={sheetRow ? writes.busy.has(sheetRow.task.id) : false}
+        onClose={closeSheet}
+        onSave={saveSheet}
+        onToggle={() => {
+          if (!sheetRow) return;
+          writes.toggle(sheetRow.task.id, sheetRow.task.status !== "done");
+        }}
+        onEdit={() => {
+          if (sheetRow) setSheet({ kind: "edit", id: sheetRow.task.id });
+        }}
+        onDelete={() => {
+          if (!sheetRow) return;
+          writes.remove(sheetRow.task);
+          closeSheet();
+        }}
+        onReviewed={() => {
+          if (sheetRow) writes.acknowledge(sheetRow.task.id);
+        }}
+        onCloseAutoFocus={restoreFocus}
       />
 
       <ReferenceConfirmSheet
@@ -599,18 +583,23 @@ export function PercorsoScreen({
         onCancel={() => setConfirmOpen(false)}
       />
 
-      {conflict ? (
+      {writes.conflict ? (
         <ConflictDialog
+          // one dialog per conflict: "Vedi cosa è cambiato" starts closed
+          key={`${writes.conflict.task.id}:${writes.conflict.info.currentVersion}`}
           open
-          partnerName={capitalize(conflict.info.changedByName ?? PARTNER_FALLBACK_NAME)}
-          changedAt={conflict.info.changedAt ? new Date(conflict.info.changedAt) : new Date()}
+          partnerName={capitalize(writes.conflict.info.changedByName ?? PARTNER_FALLBACK_NAME)}
+          changedAt={
+            writes.conflict.info.changedAt ? new Date(writes.conflict.info.changedAt) : new Date()
+          }
+          subject={`questo elemento («${writes.conflict.task.title}»)`}
           labels={TASK_FIELD_LABELS}
-          mine={conflict.mine}
-          theirs={conflict.info.theirs}
+          mine={writes.conflict.mine}
+          theirs={writes.conflict.info.theirs}
           formatValue={taskFieldFormatter(data.partners)}
-          saving={conflictSaving}
-          onForceSave={forceSave}
-          onCancel={cancelConflict}
+          saving={writes.conflictSaving}
+          onForceSave={writes.forceSave}
+          onCancel={writes.cancelConflict}
         />
       ) : null}
     </div>

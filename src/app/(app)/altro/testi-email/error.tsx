@@ -3,6 +3,7 @@
 import { ErrorState } from "@/components/ErrorState";
 import { LIST_COPY } from "@/features/email-texts/copy";
 import { classifyDbError } from "@/lib/supabase/errors";
+import { OptionPage } from "../OptionPage";
 
 /** Inline error of Testi delle email. A service outage goes to the root boundary. */
 export default function EmailTextsError({
@@ -14,10 +15,12 @@ export default function EmailTextsError({
 }) {
   if (classifyDbError(error)) throw error;
   return (
-    <ErrorState
-      title={LIST_COPY.errorTitle}
-      description={LIST_COPY.errorDescription}
-      onRetry={reset}
-    />
+    <OptionPage title="Testi delle email">
+      <ErrorState
+        title={LIST_COPY.errorTitle}
+        description={LIST_COPY.errorDescription}
+        onRetry={reset}
+      />
+    </OptionPage>
   );
 }

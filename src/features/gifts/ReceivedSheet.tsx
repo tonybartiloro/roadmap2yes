@@ -38,6 +38,7 @@ import { addReceivedAction, updateReceivedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
 import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsFailure, ReceivedValues } from "./types";
+import { conflictSubject, write } from "./write";
 
 const OFF_LIST = "__off";
 const ERR = {
@@ -168,7 +169,7 @@ function ReceivedForm({
     const field = failure.field;
     if (STALE_CODES.has(failure.code)) {
       // The row is gone: say so, close and reload the page (the message stays as a toast).
-      toast.error(failure.message);
+      toast.error(failure.message, { description: `Regalo di ${giver.trim()}` });
       onOpenChange(false);
       router.refresh();
       return;
@@ -216,23 +217,33 @@ function ReceivedForm({
       thankedOn: editing?.thankedOn ?? null,
       notes: notes.trim() === "" ? null : notes.trim(),
     };
+    const lost = `la scheda del regalo di ${values.giver}`;
+    const refresh = () => router.refresh();
     setPending(true);
     if (!editing) {
-      const added = await addReceivedAction(values);
-      setPending(false);
+      let added;
+      try {
+        added = await write(lost, () => addReceivedAction(values), refresh);
+      } finally {
+        setPending(false);
+      }
       if (!added.ok) return showFailure(added);
+      const { receivedId } = added.data;
       toast("Segnato come ricevuto", {
-        action: onView
-          ? { label: "Vedi", onClick: () => onView(added.data.receivedId) }
-          : undefined,
+        action: onView ? { label: "Vedi", onClick: () => onView(receivedId) } : undefined,
       });
       onOpenChange(false);
       return;
     }
-    const send = (version: number) => updateReceivedAction({ id: editing.id, version, ...values });
-    const result = await send(editing.version);
-    setPending(false);
-    if (conflict.handle(result, { ...values }, send)) return;
+    const send = (version: number) =>
+      write(lost, () => updateReceivedAction({ id: editing.id, version, ...values }), refresh);
+    let result;
+    try {
+      result = await send(editing.version);
+    } finally {
+      setPending(false);
+    }
+    if (conflict.handle(result, { ...values }, send, conflictSubject(editing.giver))) return;
     if (!result.ok) return showFailure(result);
     toast("Salvato");
     onOpenChange(false);

@@ -121,7 +121,14 @@ function later<T>() {
 }
 const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name} Prova`) });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // `readAgain` asks the app before reading again
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
+});
 afterEach(() => {
   toast.dismiss();
   cleanup();
@@ -257,7 +264,9 @@ describe("a presence written from the column is never lost in silence (REV3)", (
     rsvpActions.setResponseAction.mockResolvedValueOnce(saved("yes"));
     render(screenOf(PEOPLE));
     await userEvent.click(choice("Anna", "Viene"));
-    expect(await screen.findByText("Non so se la presenza di Anna Prova è stata salvata. Controlla.")).toBeTruthy();
+    expect(
+      await screen.findByText("Non so se la presenza di Anna Prova è stata salvata. Controlla."),
+    ).toBeTruthy();
     expect(pressed("Anna", "In attesa")).toBe(true);
     expect(choice("Anna", "Viene").getAttribute("aria-disabled")).toBeNull();
     await userEvent.click(choice("Anna", "Viene"));
@@ -281,7 +290,11 @@ describe("a presence written from the column is never lost in silence (REV3)", (
     rsvpActions.restoreResponsesAction.mockRejectedValueOnce(new Error("offline"));
     await userEvent.click(choice("Anna", "Viene"));
     await userEvent.click(await screen.findByRole("button", { name: "Annulla" }));
-    expect(await screen.findByText("Non so se la presenza di Anna Prova è stata ripristinata. Controlla.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Non so se la presenza di Anna Prova è stata ripristinata. Controlla.",
+      ),
+    ).toBeTruthy();
     expect(pressed("Anna", "Viene")).toBe(true);
     expect(choice("Anna", "Non viene").getAttribute("aria-disabled")).toBeNull();
   });
@@ -436,7 +449,7 @@ describe("the newer data wins over what was written here (REV3-12)", () => {
     expect(router.refresh).not.toHaveBeenCalled();
     onLine.mockReturnValue(true);
     window.dispatchEvent(new Event("online"));
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
     onLine.mockRestore();
   });
 });
@@ -454,7 +467,9 @@ describe("who the column shows (REV3-13)", () => {
   it("'Modifica' and closing the sheet keep the saved person", async () => {
     await savedOutOfFilter();
     await userEvent.click(within(column("Anna")).getByRole("button", { name: "Modifica" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }),
+    );
     expect(column("Anna")).toBeTruthy();
   });
 

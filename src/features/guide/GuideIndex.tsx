@@ -2,13 +2,13 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { GuideIndexEntry } from "./markdown";
 
-/** Cards for the Guide index: name + description, the whole row is the link. */
+/** The Guide index on a phone: name + description, the whole row is the link. */
 export function GuideIndex({ entries }: { entries: readonly GuideIndexEntry[] }) {
   if (entries.length === 0) {
     return <p className="text-muted-foreground">Per ora non c&apos;è nulla da leggere.</p>;
   }
   return (
-    <ul className="border-border bg-card divide-border divide-y rounded-lg border">
+    <ul className="bg-card shadow-card divide-border divide-y overflow-hidden rounded-lg">
       {entries.map(({ slug, label, description }) => (
         <li key={slug}>
           <Link

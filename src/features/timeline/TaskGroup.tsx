@@ -1,112 +1,173 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Clock } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isWideNow, useWide } from "@/components/SideColumn";
 import type { PlainDate } from "@/lib/dates/plain-date";
+import { cn } from "@/lib/utils";
 import type { PartnerView } from "./model";
 import { TaskRow } from "./TaskRow";
 import type { TaskRowView } from "./view";
 
-export type GroupId = "adesso" | "da-recuperare" | "prossimi-3-mesi" | "piu-avanti" | "fatti";
+/** "In ritardo" and "Adesso" show this many rows, then "Mostra tutte (N)". */
+export const GROUP_VISIBLE_ROWS = 5;
 
-/** "Da recuperare" opens by default only when it is short (design §3.4). */
-export const RECOVER_OPEN_MAX_ROWS = 5;
+/** The dot on the line: filled for what is late, current or done; hollow for later. */
+export type GroupDot = "late" | "now" | "later" | "done";
+
+const DOT: Record<GroupDot, string> = {
+  late: "bg-destructive",
+  now: "bg-primary",
+  later: "border-muted-foreground/70 bg-background border-[3px]",
+  done: "bg-success",
+};
 
 /**
- * A phase of the Percorso. "Adesso" always shows its first 5 rows then "Mostra tutte (N)"; the
- * others are collapsible with a counter. Collapsing never hides tasks from the data, only from
- * view (nothing is ever dropped, D15).
+ * Whether a group is open while the user has not touched it: `"wide"` is open on a computer only
+ * (the months), so CSS decides and nothing jumps when the page comes alive.
+ */
+export type GroupDefault = boolean | "wide";
+
+export interface GroupState {
+  readonly open?: boolean;
+  readonly all?: boolean;
+}
+
+/**
+ * A phase of the Percorso on the timeline. Collapsing never drops tasks, it only hides them (D15).
+ * A group with `collapsible` false is always open.
  */
 export function TaskGroup({
   id,
   title,
+  dot,
   rows,
   collapsible,
   defaultOpen,
+  state,
+  onState,
   limit,
-  note,
   empty,
   today,
   partners,
   preview,
+  currentId,
   onToggle,
   onOpen,
+  onSkipToDetail,
 }: {
-  id: GroupId;
+  id: string;
   title: string;
+  dot: GroupDot;
   rows: readonly TaskRowView[];
   collapsible: boolean;
-  defaultOpen: boolean;
+  defaultOpen: GroupDefault;
+  state: GroupState | undefined;
+  onState: (next: GroupState) => void;
   /** Visible rows before "Mostra tutte". */
   limit?: number;
-  /** Neutral explanatory line under the title (e.g. the tone of "Da recuperare"). */
-  note?: ReactNode;
   /** Shown when the group has no rows (only "Adesso" has one). */
   empty?: ReactNode;
   today: PlainDate;
   partners: readonly PartnerView[];
   preview: boolean;
+  currentId: string | null;
   onToggle: (taskId: string, done: boolean) => void;
   onOpen: (taskId: string) => void;
+  onSkipToDetail: () => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const [showAll, setShowAll] = useState(false);
+  const wide = useWide();
   const bodyId = useId();
+  const byWidth = defaultOpen === "wide" && state?.open === undefined;
+  const open = !collapsible || (state?.open ?? (defaultOpen === "wide" ? wide : defaultOpen));
+  const showAll = state?.all === true;
   const visible = limit && !showAll ? rows.slice(0, limit) : rows;
   const hidden = rows.length - visible.length;
 
   const heading = (
-    <span className="flex items-center gap-2">
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
       <span>{title}</span>
-      <span
-        // a number inside the Cormorant title: in the body font (Cormorant never under 20 px)
-        className="text-muted-foreground font-sans text-base font-normal"
-        data-testid={`group-count-${id}`}
-      >
+      <span className="text-muted-foreground font-normal" data-testid={`group-count-${id}`}>
         ({rows.length})
       </span>
+      <span className="sr-only">{rows.length === 1 ? "compito" : "compiti"}</span>
     </span>
+  );
+  const marker = (
+    <span
+      aria-hidden
+      data-slot="group-dot"
+      className={cn("absolute top-1/2 left-0 size-3.5 -translate-y-1/2 rounded-full", DOT[dot])}
+    />
   );
 
   return (
-    <section
-      data-testid={`group-${id}`}
-      aria-labelledby={`${bodyId}-title`}
-      className="flex flex-col gap-3"
-    >
-      <h2 id={`${bodyId}-title`} className="text-section">
+    <section data-testid={`group-${id}`} aria-labelledby={`${bodyId}-title`}>
+      {/* 24 px of box, 44 px of button: the dot stays level with the top of the columns beside. */}
+      <h2
+        id={`${bodyId}-title`}
+        data-group-title={id}
+        tabIndex={-1}
+        className="flex h-6 items-center font-sans text-lg leading-6 font-semibold"
+      >
         {collapsible ? (
           <button
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
             data-testid={`group-toggle-${id}`}
-            onClick={() => setOpen((current) => !current)}
-            className="hover:bg-muted focus-visible:ring-ring -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+            onClick={() => {
+              const now = state?.open ?? (defaultOpen === "wide" ? isWideNow() : defaultOpen);
+              onState({ ...state, open: !now });
+            }}
+            className="group focus-visible:ring-ring relative flex min-h-11 w-full shrink-0 items-center gap-2 rounded-md pl-8 text-left focus-visible:ring-2 focus-visible:outline-none"
           >
-            {open ? (
-              <ChevronDown aria-hidden className="size-5 shrink-0" />
-            ) : (
-              <ChevronRight aria-hidden className="size-5 shrink-0" />
-            )}
+            {marker}
             {heading}
+            <span
+              aria-hidden
+              data-slot="group-action"
+              className={cn(
+                "text-primary inline-flex shrink-0 items-center gap-1 text-sm group-hover:underline",
+                // untouched on a computer a month is open: "Chiudi" shows on hover or focus only
+                byWidth &&
+                  "lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-visible:opacity-100",
+              )}
+            >
+              {byWidth ? (
+                <>
+                  <span className="inline-flex items-center gap-1 lg:hidden">
+                    Apri <ChevronDown className="size-4" />
+                  </span>
+                  <span className="hidden items-center gap-1 lg:inline-flex">
+                    Chiudi <ChevronUp className="size-4" />
+                  </span>
+                </>
+              ) : (
+                <>
+                  {open ? "Chiudi" : "Apri"}
+                  {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </>
+              )}
+            </span>
           </button>
         ) : (
-          heading
+          <span className="relative flex h-6 w-full items-center pl-8">
+            {marker}
+            {heading}
+          </span>
         )}
       </h2>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-3">
-        {note ? (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Clock aria-hidden className="size-4 shrink-0" />
-            <span>{note}</span>
-          </p>
-        ) : null}
+      <div
+        id={bodyId}
+        hidden={!byWidth && !open}
+        className={cn("flex flex-col gap-3 pt-1.5 pl-8", byWidth && "hidden lg:flex")}
+      >
         {rows.length === 0 ? (
           (empty ?? null)
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="bg-card shadow-card divide-border flex flex-col divide-y overflow-hidden rounded-lg lg:rounded-xl">
             {visible.map((row) => (
               <TaskRow
                 key={row.task.id}
@@ -114,8 +175,10 @@ export function TaskGroup({
                 today={today}
                 partners={partners}
                 preview={preview}
+                current={row.task.id === currentId}
                 onToggle={onToggle}
                 onOpen={onOpen}
+                onSkipToDetail={onSkipToDetail}
               />
             ))}
           </ul>
@@ -125,13 +188,13 @@ export function TaskGroup({
             type="button"
             variant="outline"
             data-testid={`${id}-show-all`}
-            onClick={() => setShowAll(true)}
+            onClick={() => onState({ ...state, all: true })}
           >
             Mostra tutte ({rows.length})
           </Button>
         ) : null}
         {showAll && limit && rows.length > limit ? (
-          <Button type="button" variant="ghost" onClick={() => setShowAll(false)}>
+          <Button type="button" variant="ghost" onClick={() => onState({ ...state, all: false })}>
             Mostra meno
           </Button>
         ) : null}

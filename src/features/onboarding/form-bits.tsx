@@ -73,8 +73,9 @@ export function ChoiceCards<V extends string>({
               key={option.value}
               htmlFor={itemId}
               className={cn(
-                "border-input bg-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal",
-                value === option.value && "border-primary border-2",
+                // always 2 px, so choosing moves nothing
+                "bg-card shadow-card hover:bg-muted flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border-2 border-transparent p-4 font-normal lg:rounded-xl",
+                value === option.value && "border-primary",
               )}
             >
               <RadioGroupItem
@@ -128,7 +129,7 @@ export function TextArea({
         value={value}
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(event.target.value)}
-        className="border-input bg-background text-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full min-w-0 rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+        className="border-input bg-card text-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full min-w-0 rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
       />
       <p id={`${id}-hint`} className="text-muted-foreground text-sm">
         {hint ? `${hint} ` : ""}

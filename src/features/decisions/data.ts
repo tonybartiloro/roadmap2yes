@@ -69,17 +69,26 @@ function mustMaybe<D>(result: Loaded<D>, what: string): NonNullable<D> | null {
 // Reads
 // ---------------------------------------------------------------------------------------------
 
-export async function loadDecisionList(db: Db): Promise<DecisionListItem[]> {
+/** `who` adds what only Data e location shows: the reference date and who chose. */
+export async function loadDecisionList(
+  db: Db,
+  who?: { userId: string; today: PlainDate },
+): Promise<DecisionListItem[]> {
   const decisions = must(await db.from("decisions").select("*"), "decisioni");
   if (decisions.length === 0) return [];
   const ids = decisions.map((d) => d.id);
-  const [options, events] = await Promise.all([
-    db.from("decision_options").select("id, decision_id, title, deleted_at").in("decision_id", ids),
+  const [options, events, partners, wedding] = await Promise.all([
+    db
+      .from("decision_options")
+      .select("id, decision_id, title, comune, deleted_at")
+      .in("decision_id", ids),
     db
       .from("decision_events")
       .select("id, decision_id, kind")
       .in("decision_id", ids)
       .in("kind", ["chosen", "reopened"]),
+    who ? db.from("wedding_partners").select("user_id, first_name, last_name, label, slot") : null,
+    who ? db.from("weddings").select("manual_reference_option_id").limit(1).maybeSingle() : null,
   ]);
   const optionRows = must(options, "opzioni");
   const scenarios = must(
@@ -97,6 +106,16 @@ export async function loadDecisionList(db: Db): Promise<DecisionListItem[]> {
     options: optionRows,
     scenarios,
     events: must(events, "storico"),
+    ...(who && partners && wedding
+      ? {
+          partners: must(partners, "partner") as PartnerRow[],
+          meUserId: who.userId,
+          manualReferenceId:
+            (mustMaybe(wedding, "nozze") as { manual_reference_option_id: string | null } | null)
+              ?.manual_reference_option_id ?? null,
+          today: who.today,
+        }
+      : {}),
   });
 }
 
@@ -154,7 +173,13 @@ export async function loadDecisionDetail(
   const isLocation = decision.key === "location";
 
   const [options, events, partners, wedding, locationDecision, tasks] = await Promise.all([
-    db.from("decision_options").select("*").eq("decision_id", decision.id),
+    // by creation: the cards keep their place after an update, and agree with the history
+    db
+      .from("decision_options")
+      .select("*")
+      .eq("decision_id", decision.id)
+      .order("created_at")
+      .order("id"),
     db.from("decision_events").select("*").eq("decision_id", decision.id),
     db.from("wedding_partners").select("user_id, first_name, last_name, label, slot"),
     isDate
@@ -190,6 +215,8 @@ export async function loadDecisionDetail(
           .from("decision_options")
           .select("id, title, status, deleted_at")
           .eq("decision_id", (locationDecisionRow as { id: string }).id)
+          .order("created_at")
+          .order("id")
       : Promise.resolve({
           data: [] as { id: string; title: string; status: string; deleted_at: string | null }[],
           error: null,
