@@ -101,7 +101,7 @@ export function SuggestionsCard({
   busy: ReadonlySet<string>;
   onAcceptAdd: (milestone: Milestone) => void;
   onAcceptRemove: (task: TaskView) => void;
-  onDismiss: (templateKey: string, kind: "add" | "remove") => void;
+  onDismiss: (templateKey: string, kind: "add" | "remove", title: string) => void;
 }) {
   if (additions.length === 0 && removals.length === 0) return null;
   return (
@@ -147,7 +147,7 @@ export function SuggestionsCard({
                 size="sm"
                 variant="ghost"
                 disabled={busy.has(m.key)}
-                onClick={() => onDismiss(m.key, "add")}
+                onClick={() => onDismiss(m.key, "add", m.title)}
                 data-testid={`suggestion-ignore-${m.key}`}
               >
                 Ignora
@@ -184,7 +184,7 @@ export function SuggestionsCard({
                 size="sm"
                 variant="ghost"
                 disabled={busy.has(task.templateKey as string)}
-                onClick={() => onDismiss(task.templateKey as string, "remove")}
+                onClick={() => onDismiss(task.templateKey as string, "remove", task.title)}
                 data-testid={`suggestion-ignore-${task.templateKey}`}
               >
                 Tienila

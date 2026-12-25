@@ -414,7 +414,19 @@ describe("reopened date, suggestions (AC16, AC20)", () => {
         templateKey: "contatta-comune-celebrazione",
       }),
     );
+    actions.dismissSuggestionAction.mockResolvedValueOnce({
+      ok: false,
+      code: "unknown",
+      message: "Non sono riuscito a salvare. Riprova.",
+    });
     await userEvent.click(screen.getByTestId("suggestion-ignore-documenti-pubblicazioni"));
+    // the refusal names what it is about, also once another thing is on screen (REV-20)
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith("Non sono riuscito a salvare. Riprova.", {
+        id: "percorso-documenti-pubblicazioni",
+        description: expect.stringMatching(/^«.+»$/),
+      }),
+    );
     await waitFor(() =>
       expect(actions.dismissSuggestionAction).toHaveBeenCalledWith({
         templateKey: "documenti-pubblicazioni",
@@ -710,7 +722,7 @@ describe("scenario selector and preview (AC32)", () => {
     await waitFor(() =>
       expect(toastMock.error).toHaveBeenCalledWith(
         "Non riesco a raggiungere il servizio. Riprova tra poco.",
-        { id: "percorso-a" },
+        { id: "percorso-a", description: expect.stringMatching(/^«.+»$/) },
       ),
     );
     expect(nav.refresh).toHaveBeenCalled();

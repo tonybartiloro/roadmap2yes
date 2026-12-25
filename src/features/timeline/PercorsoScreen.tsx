@@ -168,6 +168,7 @@ export function PercorsoScreen({
     live: tasks.filter((t) => !t.deleted),
     order: drawnRows.map((r) => r.task),
     filter: filters,
+    releaseHidden: true,
   });
   const current: TaskRowView | null = column.current
     ? (drawnRows.find((r) => r.task.id === column.current?.id) ?? {
@@ -247,6 +248,18 @@ export function PercorsoScreen({
     const target = (taskId ? titleOfRow(taskId) : null) ?? (el?.isConnected ? el : null);
     target?.focus();
     if (!target || document.activeElement !== target) focusTitle();
+  }
+
+  /** "Torna alla lista": the row, or the title of the group that is closed over it. */
+  function backToList(id: string) {
+    const row = titleOfRow(id);
+    if (row && !row.closest("[hidden]")) row.focus();
+    if (row && document.activeElement === row) return;
+    const heading = currentGroup
+      ? document.querySelector<HTMLElement>(`[data-group-title="${currentGroup.id}"]`)
+      : null;
+    if (heading) (heading.querySelector("button") ?? heading).focus();
+    else focusTitle();
   }
 
   /** A task added or brought back becomes the chosen one, and its group opens. */
@@ -519,7 +532,7 @@ export function PercorsoScreen({
                   column.pin(current.task.id);
                   writes.acknowledge(current.task.id);
                 }}
-                onBack={() => titleOfRow(current.task.id)?.focus()}
+                onBack={() => backToList(current.task.id)}
               />
               {wide ? suggestions : null}
             </div>

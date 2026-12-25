@@ -114,6 +114,16 @@ afterEach(() => {
   );
 });
 
+// readAgain asks the app before reading again (REV-1)
+beforeEach(() =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  ),
+);
+
+const refused = { ok: false, code: "unknown", message: "Non sono riuscito a salvare. Riprova." };
+
 describe("right column (computer)", () => {
   it("shows the first task, then the chosen row, without any sheet", async () => {
     renderScreen();
@@ -163,7 +173,7 @@ describe("right column (computer)", () => {
       "Non so se la spunta di «Fiori» è stata salvata. Controlla.",
       { id: "percorso-a" },
     );
-    expect(nav.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(nav.refresh).toHaveBeenCalled());
     expect(shown()).toBe("Musica");
     await userEvent.click(rowTitle("Fiori"));
     expect(panel().getByRole("button", { name: "Fatto" })).toHaveProperty("disabled", false);
@@ -179,6 +189,76 @@ describe("right column (computer)", () => {
     act(() => second!.click());
     await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(await screen.findByText(/questo elemento \(«Musica»\)/)).toBeTruthy();
+  });
+
+  it("a refused write names its task, even while another is shown (REV-20)", async () => {
+    actions.setTaskStatusAction.mockResolvedValueOnce(refused);
+    renderScreen();
+    await userEvent.click(panel().getByRole("button", { name: "Fatto" }));
+    await userEvent.click(rowTitle("Musica"));
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith(refused.message, {
+        id: "percorso-a",
+        description: "«Fiori»",
+      }),
+    );
+  });
+
+  it("a second conflict on the same task retries on the version my own save left (REV-21)", async () => {
+    let answer: (value: unknown) => void = () => {};
+    actions.setTaskStatusAction
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(ok({ id: "a", version: 7 }));
+    actions.updateTaskAction
+      .mockResolvedValueOnce(conflict)
+      .mockResolvedValueOnce(ok({ id: "a", version: 8 }));
+    renderScreen();
+    await userEvent.click(screen.getAllByRole("checkbox")[0]!);
+    // edited and saved before the tick has its answer: it waits its turn
+    await userEvent.click(panel().getByTestId("task-edit"));
+    await userEvent.type(screen.getByLabelText("Titolo"), " bianchi");
+    await userEvent.click(screen.getByRole("button", { name: /^Salva/ }));
+    await act(async () => answer(conflict));
+    await userEvent.click(await screen.findByRole("button", { name: "Salva comunque" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Salva comunque" }));
+    await waitFor(() => expect(actions.updateTaskAction).toHaveBeenCalledTimes(2));
+    expect(actions.updateTaskAction.mock.calls[1]![0]).toMatchObject({ expectedVersion: 7 });
+  });
+
+  it("'Fatto' keeps the focus on the button, which waits for the answer (REV-22)", async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.setTaskStatusAction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    renderScreen();
+    const button = panel().getByTestId("task-done");
+    await userEvent.click(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(button);
+    await userEvent.click(button);
+    expect(actions.setTaskStatusAction).toHaveBeenCalledTimes(1);
+    await act(async () => finish(ok({ id: "a", version: 2 })));
+    expect(document.activeElement).toBe(panel().getByTestId("task-done"));
+  });
+
+  it("'Torna alla lista' lands on the title of the closed group that holds the task (REV-22)", async () => {
+    renderScreen({ tasks: [tasks[0]!, task("z", { title: "Fedi", status: "done" })] });
+    await userEvent.click(screen.getByTestId("group-toggle-fatti"));
+    await userEvent.click(rowTitle("Fedi"));
+    await userEvent.click(screen.getByTestId("group-toggle-fatti"));
+    await userEvent.click(panel().getByRole("button", { name: "Torna alla lista" }));
+    expect(document.activeElement).toBe(screen.getByTestId("group-toggle-fatti"));
+  });
+
+  it("a filter that hides the task kept in the column shows the first visible one (REV-23)", async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.setTaskStatusAction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    renderScreen();
+    await userEvent.click(panel().getByRole("button", { name: "Fatto" }));
+    expect(shown()).toBe("Fiori");
+    await userEvent.click(screen.getByTestId("filters-button"));
+    await userEvent.click(screen.getByRole("radio", { name: "Da fare" }));
+    await userEvent.keyboard("{Escape}");
+    expect(shown()).toBe("Musica");
+    await act(async () => finish(ok({ id: "a", version: 2 })));
   });
 
   it("?compito= chooses the task in the column, opening its month, and cleans the address", async () => {

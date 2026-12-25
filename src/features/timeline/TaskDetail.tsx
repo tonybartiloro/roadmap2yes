@@ -162,9 +162,10 @@ export function TaskDetail({
             <Button
               type="button"
               variant={done ? "outline" : "default"}
-              className="w-full"
-              disabled={busy}
-              onClick={onToggle}
+              // not `disabled`: the focused button would drop the focus to the page (REV-22)
+              className="w-full aria-disabled:opacity-50"
+              aria-disabled={busy || undefined}
+              onClick={busy ? undefined : onToggle}
               data-testid="task-done"
             >
               {done ? <Undo2 aria-hidden /> : <Check aria-hidden />}

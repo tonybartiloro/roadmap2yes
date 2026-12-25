@@ -105,7 +105,12 @@ export function useTaskWrites({
   const versionOf = (task: TaskView) => Math.max(task.version, known.current.get(task.id) ?? 0);
   const latest = (id: string, fallback: number) => Math.max(fallback, known.current.get(id) ?? 0);
 
-  const error = (key: string, message: string) => toast.error(message, { id: `percorso-${key}` });
+  /** `name` goes under the message: it can be read while another task is on screen. */
+  const error = (key: string, message: string, name?: string) =>
+    toast.error(message, {
+      id: `percorso-${key}`,
+      ...(name === undefined ? {} : { description: `«${name}»` }),
+    });
   /** No answer: said, then the screen is read again (now, or when the connection is back). */
   function lost(key: string, what: string): string {
     const message = lostMessage(what);
@@ -133,12 +138,17 @@ export function useTaskWrites({
       setConflicts((all) => [...all, { task, info: conflict, mine, retry: run }]);
       return { saved: null };
     }
-    error(task.id, result.message);
+    error(task.id, result.message, task.title);
     return { saved: null, message: result.message };
   }
 
   /** Runs an "Annulla": a failure is shown and the real state is reloaded (AC31). */
-  function undoWrite(key: string, what: string, run: () => Promise<ActionResult<unknown>>) {
+  function undoWrite(
+    key: string,
+    what: string,
+    run: () => Promise<ActionResult<unknown>>,
+    name?: string,
+  ) {
     startTransition(async () => {
       const result = await serial(key, () => attempt(run));
       if (result === "lost") {
@@ -154,6 +164,7 @@ export function useTaskWrites({
           result.conflict
             ? "Nel frattempo qualcosa è cambiato: ho ricaricato la versione attuale."
             : result.message,
+          name,
         );
         router.refresh();
       }
@@ -180,12 +191,16 @@ export function useTaskWrites({
       mark(taskId, false);
       if (saved && done) {
         undoToast("Compito completato.", () =>
-          undoWrite(taskId, what, () =>
-            setTaskStatusAction({
-              id: taskId,
-              expectedVersion: latest(taskId, saved.version),
-              done: false,
-            }),
+          undoWrite(
+            taskId,
+            what,
+            () =>
+              setTaskStatusAction({
+                id: taskId,
+                expectedVersion: latest(taskId, saved.version),
+                done: false,
+              }),
+            task.title,
           ),
         );
       }
@@ -205,13 +220,18 @@ export function useTaskWrites({
       if (saved) {
         undoToast(said, () => {
           onRestored(task.id);
-          undoWrite(task.id, `la richiesta di ripristinare «${task.title}»`, async () => {
-            applyOptimistic({ type: "restore", id: task.id });
-            return restoreTaskAction({
-              id: task.id,
-              expectedVersion: latest(task.id, saved.version),
-            });
-          });
+          undoWrite(
+            task.id,
+            `la richiesta di ripristinare «${task.title}»`,
+            async () => {
+              applyOptimistic({ type: "restore", id: task.id });
+              return restoreTaskAction({
+                id: task.id,
+                expectedVersion: latest(task.id, saved.version),
+              });
+            },
+            task.title,
+          );
         });
       }
     });
@@ -242,7 +262,7 @@ export function useTaskWrites({
       const result = await attempt(() => createTaskAction(fields));
       if (result === "lost") return { ok: false, message: lost("new", what) };
       if (!result.ok) {
-        error("new", result.message);
+        error("new", result.message, fields.title);
         return { ok: false, message: result.message };
       }
       toast("Compito aggiunto.");
@@ -264,13 +284,13 @@ export function useTaskWrites({
     key: string,
     what: string,
     run: () => Promise<ActionResult<unknown>>,
-    done?: () => void,
+    { name, done }: { name?: string | undefined; done?: () => void } = {},
   ) {
     mark(key, true);
     startTransition(async () => {
       const result = await attempt(run);
       if (result === "lost") lost(key, what);
-      else if (!result.ok) error(key, result.message);
+      else if (!result.ok) error(key, result.message, name);
       else done?.();
       mark(key, false);
     });
@@ -282,6 +302,7 @@ export function useTaskWrites({
       taskId ?? "all",
       title ? `la conferma su «${title}»` : "la conferma per tutti i compiti",
       () => acknowledgeReviewAction({ taskId }),
+      { name: title },
     );
   };
 
@@ -290,15 +311,18 @@ export function useTaskWrites({
       milestone.key,
       `la tappa «${milestone.title}»`,
       () => acceptSuggestedTaskAction({ templateKey: milestone.key }),
-      () => toast(`«${milestone.title}» aggiunta al Percorso.`),
+      { name: milestone.title, done: () => toast(`«${milestone.title}» aggiunta al Percorso.`) },
     );
 
   const acceptRemoval = (task: TaskView) =>
     remove(task, `«${task.title}» tolta dal Percorso.`, task.templateKey ?? task.id);
 
-  const dismiss = (templateKey: string, kind: "add" | "remove") =>
-    simple(templateKey, "la scelta sul suggerimento", () =>
-      dismissSuggestionAction({ templateKey, kind }),
+  const dismiss = (templateKey: string, kind: "add" | "remove", title: string) =>
+    simple(
+      templateKey,
+      `la scelta sul suggerimento «${title}»`,
+      () => dismissSuggestionAction({ templateKey, kind }),
+      { name: title },
     );
 
   const conflict = conflicts[0] ?? null;
@@ -308,7 +332,10 @@ export function useTaskWrites({
     if (!conflict) return;
     const { task, info, retry } = conflict;
     setConflictSaving(true);
-    const result = await serial(task.id, () => attempt(() => retry(info.currentVersion)));
+    // never older than what this session saved: my own write must not come back as a conflict
+    const result = await serial(task.id, () =>
+      attempt(() => retry(latest(task.id, info.currentVersion))),
+    );
     setConflictSaving(false);
     if (result === "lost") {
       shift();
@@ -323,7 +350,7 @@ export function useTaskWrites({
       setConflicts((all) => [{ ...conflict, info: next }, ...all.slice(1)]);
     } else {
       shift();
-      error(task.id, result.message);
+      error(task.id, result.message, task.title);
     }
   }
 

@@ -17,7 +17,8 @@ export interface ColumnItem<T> {
 
 /**
  * What the right column shows. It changes only when the user picks an item, when the user's own
- * filter leaves it out (unless pinned), or when it no longer exists (then the next in the list).
+ * filter leaves it out (unless pinned, or with `releaseHidden`), or when it no longer exists (then
+ * the next in the list).
  * New data alone never changes it. Held by the screen, so it outlives a tab.
  */
 export function useColumnItem<T extends { id: string }>({
@@ -25,6 +26,7 @@ export function useColumnItem<T extends { id: string }>({
   live,
   order,
   active = true,
+  releaseHidden = false,
 }: {
   live: readonly T[];
   /** The items of the list as drawn, closed groups included. */
@@ -33,6 +35,8 @@ export function useColumnItem<T extends { id: string }>({
   filter: unknown;
   /** `false` (another tab is shown) drops the pin. */
   active?: boolean;
+  /** A filter of the user's that hides the pinned item drops the pin too (the Percorso). */
+  releaseHidden?: boolean;
 }): ColumnItem<T> {
   const [itemId, setItemId] = useState<string | null>(null);
   const [keptId, setKeptId] = useState<string | null>(null);
@@ -53,7 +57,9 @@ export function useColumnItem<T extends { id: string }>({
 
   const filtered = filter !== seenFilter;
   if (filtered) setSeenFilter(() => filter);
-  if (!active && keptId !== null) setKeptId(null);
+  const release =
+    releaseHidden && filtered && keptId !== null && !order.some((i) => i.id === keptId);
+  if (keptId !== null && (!active || release)) setKeptId(null);
 
   const find = (id: string | null) => (id === null ? undefined : live.find((i) => i.id === id));
   const chosen = find(itemId);
@@ -63,7 +69,7 @@ export function useColumnItem<T extends { id: string }>({
   const removed = !item && shownId !== null && !find(shownId);
   const stays =
     item &&
-    (item.id === keptId ||
+    ((item.id === keptId && !release) ||
       (order.length > 0 && (!filtered || order.some((i) => i.id === item.id))));
   const current = stays ? item : (order[removed ? Math.min(at, order.length - 1) : 0] ?? null);
 
