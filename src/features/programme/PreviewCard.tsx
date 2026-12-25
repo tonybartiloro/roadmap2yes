@@ -62,7 +62,7 @@ export function PreviewCard({
         role="group"
         aria-label="Anteprima del programma"
         tabIndex={0}
-        className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none lg:-mx-2 lg:min-h-0 lg:overflow-y-auto lg:px-2 lg:pt-1 lg:pb-4"
+        className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none lg:-mx-6 lg:min-h-0 lg:overflow-y-auto lg:px-6 lg:pt-1 lg:pb-8"
       >
         {shown.length > 0 ? (
           <ProgrammeSection

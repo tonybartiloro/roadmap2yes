@@ -56,17 +56,17 @@ export function MomentList({
               >
                 <time
                   dateTime={moment.starts}
-                  className="font-heading text-primary col-start-1 row-start-1 text-right text-lg leading-7 tabular-nums"
+                  className="font-heading text-primary col-start-1 row-start-1 text-right text-lg leading-6 tabular-nums"
                 >
                   {time}
                 </time>
                 <div className="col-start-2 row-start-1 min-w-0 wrap-anywhere">
-                  <p className="text-base leading-7 font-semibold">{moment.title}</p>
+                  <p className="text-base leading-6 font-semibold">{moment.title}</p>
                   {moment.place ? (
                     <p className="text-muted-foreground text-sm leading-5">{moment.place}</p>
                   ) : null}
                 </div>
-                <div className="col-start-2 row-start-2 mt-1.5 flex h-7 items-center @[32rem]:col-start-3 @[32rem]:row-start-1 @[32rem]:mt-0">
+                <div className="col-start-2 row-start-2 mt-2 flex h-6 items-center @[32rem]:col-start-3 @[32rem]:row-start-1 @[32rem]:mt-0">
                   <Badge variant="secondary" className="whitespace-nowrap">
                     {AUDIENCE_LABELS[moment.audience]}
                   </Badge>
@@ -77,7 +77,7 @@ export function MomentList({
                     id={rowButtonId(moment.id)}
                     aria-label={`Modifica ${moment.title}, ${time}`}
                     onClick={() => onEdit(moment)}
-                    className="hover:bg-muted col-start-3 row-start-1 -my-2 inline-flex size-11 items-center justify-center rounded-full outline-none after:absolute after:inset-0 after:content-[''] @[32rem]:col-start-4"
+                    className="hover:bg-muted col-start-3 row-start-1 -my-2.5 inline-flex size-11 items-center justify-center rounded-full outline-none after:absolute after:inset-0 after:content-[''] @[32rem]:col-start-4"
                   >
                     <Pencil aria-hidden className="size-5" />
                   </button>
