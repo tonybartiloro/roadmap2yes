@@ -18,3 +18,6 @@ export async function write<R>(
   readAgain(refresh);
   return { ok: false, code: LOST, message: lostMessage(what) };
 }
+
+/** What the conflict dialog says was changed, with the gift's name. */
+export const conflictSubject = (name: string): string => `questo elemento («${name}»)`;

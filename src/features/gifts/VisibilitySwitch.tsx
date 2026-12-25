@@ -93,7 +93,7 @@ export function VisibilitySwitch({
     <section
       aria-label={LABEL}
       aria-busy={busy}
-      className="bg-card shadow-card grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 rounded-lg p-4 lg:rounded-xl"
+      className="bg-card shadow-card grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 rounded-lg p-4 lg:rounded-xl xl:p-5"
       data-testid="visibility-switch"
     >
       {canWrite ? (

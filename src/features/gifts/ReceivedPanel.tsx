@@ -28,7 +28,7 @@ import { ReceivedRow } from "./ReceivedRow";
 import { ReceivedSheet } from "./ReceivedSheet";
 import { ThankDateDialog } from "./ThankDateDialog";
 import type { GiftsVersionedResult } from "./types";
-import { LOST, write } from "./write";
+import { conflictSubject, LOST, write } from "./write";
 
 const PAGE = 20;
 const TITLE = "title";
@@ -167,7 +167,7 @@ export function ReceivedPanel(props: ReceivedPanelProps) {
       );
     const result = await send(versionOf(r));
     if (result.ok) saved.current.set(r.id, result.data.version);
-    conflict.handle(result, { thankedOn: date }, send);
+    conflict.handle(result, { thankedOn: date }, send, conflictSubject(r.giver));
     return result;
   }
 

@@ -33,7 +33,7 @@ import { addItemAction, updateItemAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsVersionedResult, ItemValues } from "./types";
-import { write } from "./write";
+import { conflictSubject, write } from "./write";
 
 type FormField = Extract<GiftField, "kind" | "name" | "url" | "amount" | "notes">;
 type Errors = Partial<Record<FormField, string>>;
@@ -230,7 +230,7 @@ export function ItemSheet({
       ...values,
       promise: promiseValue(item.promised, item.promisedBy),
     };
-    if (conflict.handle(result, mine, send)) return;
+    if (conflict.handle(result, mine, send, conflictSubject(item.name))) return;
     finish(result);
   }
 

@@ -116,6 +116,9 @@ export function ItemRow(p: ItemRowProps) {
   const received = !isFund && state === "received";
   const entry = p.receivedEntry;
   const moreId = `more-${item.id}`;
+  const link = item.url && isHttpUrl(item.url) ? item.url : null;
+  const hasTextCommands =
+    link !== null || (isFund && (choices.length > 0 || p.contributions.length > 0));
 
   const run = (fn: () => void) => () => {
     setMore(false);
@@ -151,9 +154,15 @@ export function ItemRow(p: ItemRowProps) {
         <p className="text-sm font-semibold">Partecipano: {choices.length}</p>
       ) : null}
 
-      {(isFund && choices.length > 0) || (isFund && p.contributions.length > 0) ? (
-        <div className="flex flex-wrap gap-x-4">
-          {choices.length > 0 ? (
+      {item.notes ? (
+        <p className="text-muted-foreground text-sm break-words whitespace-pre-line">
+          {item.notes}
+        </p>
+      ) : null}
+      {/* 44 px to touch, but no taller than a line of text to look at: they overlap the gaps. */}
+      {hasTextCommands ? (
+        <div className="-my-2.5 flex flex-wrap gap-x-4">
+          {isFund && choices.length > 0 ? (
             <button
               type="button"
               aria-expanded={guestsOpen}
@@ -164,7 +173,7 @@ export function ItemRow(p: ItemRowProps) {
               Partecipanti ({choices.length})
             </button>
           ) : null}
-          {p.contributions.length > 0 ? (
+          {isFund && p.contributions.length > 0 ? (
             <button
               type="button"
               aria-expanded={open}
@@ -175,10 +184,22 @@ export function ItemRow(p: ItemRowProps) {
               Contributi ({p.contributions.length})
             </button>
           ) : null}
+          {link ? (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(TEXT_BUTTON, "gap-1")}
+            >
+              Apri il link
+              <ExternalLink aria-hidden className="size-4" />
+              <span className="sr-only">(si apre in una nuova scheda)</span>
+            </a>
+          ) : null}
         </div>
       ) : null}
       {isFund && guestsOpen && choices.length > 0 ? (
-        <ul id={`guests-${item.id}`} className="flex flex-col gap-1 text-sm">
+        <ul id={`guests-${item.id}`} className="mt-2.5 flex flex-col gap-1 text-sm">
           {choices.map((c) => (
             <li
               key={c.id}
@@ -205,7 +226,7 @@ export function ItemRow(p: ItemRowProps) {
         </ul>
       ) : null}
       {isFund && open && p.contributions.length > 0 ? (
-        <ul id={`contrib-${item.id}`} className="flex flex-col gap-1 text-sm">
+        <ul id={`contrib-${item.id}`} className="mt-2.5 flex flex-col gap-1 text-sm">
           {p.contributions.map((c) => (
             <li key={c.id} className="break-words tabular-nums">
               {c.giver} · {c.amountCents !== null ? formatEuroNb(c.amountCents) : "—"} ·{" "}
@@ -213,24 +234,6 @@ export function ItemRow(p: ItemRowProps) {
             </li>
           ))}
         </ul>
-      ) : null}
-
-      {item.notes ? (
-        <p className="text-muted-foreground text-sm break-words whitespace-pre-line">
-          {item.notes}
-        </p>
-      ) : null}
-      {item.url && isHttpUrl(item.url) ? (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(TEXT_BUTTON, "gap-1 self-start")}
-        >
-          Apri il link
-          <ExternalLink aria-hidden className="size-4" />
-          <span className="sr-only">(si apre in una nuova scheda)</span>
-        </a>
       ) : null}
 
       {/* The one action; "⋯" ends on the same edge as the amount above (its box sticks out). */}

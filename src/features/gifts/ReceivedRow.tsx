@@ -85,18 +85,18 @@ export function ReceivedRow({
           {canWrite ? moreButton : null}
         </div>
       ) : (
-        <>
+        // From 1024 px the state and the action share a line; they wrap only when they do not fit.
+        <div className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2">
           <p className="text-gold-text flex items-center gap-1.5 text-sm font-semibold">
             <Clock aria-hidden className="size-4 shrink-0" />
             Da ringraziare
           </p>
           {canWrite ? (
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-1 flex items-center gap-2 lg:mt-0 lg:ml-auto">
               <Button
                 type="button"
                 variant="outline"
                 disabled={busy}
-                className="lg:ml-auto"
                 aria-label={`Segna ringraziato: ${r.giver}`}
                 onClick={onThank}
               >
@@ -105,7 +105,7 @@ export function ReceivedRow({
               {moreButton}
             </div>
           ) : null}
-        </>
+        </div>
       )}
       {canWrite && more ? (
         <div id={menuId} className="flex flex-wrap gap-2 lg:justify-end">

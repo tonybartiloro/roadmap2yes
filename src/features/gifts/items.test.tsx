@@ -326,6 +326,7 @@ describe("AC11 edit conflict", () => {
     await user.type(money, "60");
     await user.click(screen.getByRole("button", { name: "Salva" }));
     const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("ha modificato questo elemento («Frullatore»)");
     await user.click(within(dialog).getByRole("button", { name: "Vedi cosa è cambiato" }));
     expect(within(dialog).getByText(/€\s?95,50/)).toBeVisible();
     expect(within(dialog).getByText("Promesso da Anna")).toBeVisible();

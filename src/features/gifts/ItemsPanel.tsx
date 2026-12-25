@@ -33,7 +33,7 @@ import { PromiseDialog } from "./PromiseDialog";
 import { RemoveReservationDialog, type RemoveTarget } from "./RemoveReservationDialog";
 import { EMPTY_CARD, LIST_CARD } from "./list-card";
 import type { GiftChoice, GiftsFailure, GiftsVersionedResult } from "./types";
-import { LOST, write } from "./write";
+import { conflictSubject, LOST, write } from "./write";
 
 /** What the header's "+" asks of this panel. */
 export interface ItemsPanelHandle {
@@ -174,7 +174,15 @@ export function ItemsPanel({
     setBusy(true);
     try {
       const result = await send(item.version);
-      if (conflict.handle(result, { promise: promiseValue(false, null) }, send)) return;
+      if (
+        conflict.handle(
+          result,
+          { promise: promiseValue(false, null) },
+          send,
+          conflictSubject(item.name),
+        )
+      )
+        return;
       afterUnpromise(result);
     } finally {
       setBusy(false);

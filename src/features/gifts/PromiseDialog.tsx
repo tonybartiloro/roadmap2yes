@@ -19,7 +19,7 @@ import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 import { setPromisedAction } from "./actions";
 import { formatGiftConflictValue, ITEM_FIELD_LABELS, promiseValue } from "./field-labels";
 import type { GiftsVersionedResult } from "./types";
-import { LOST, write } from "./write";
+import { conflictSubject, LOST, write } from "./write";
 
 /**
  * "Segna promesso": a small dialog with "Da chi" (optional, DES-10). A conflict opens the existing
@@ -130,7 +130,7 @@ function PromiseForm({
       name: item.name,
       promise: promiseValue(true, text === "" ? null : text),
     };
-    if (conflict.handle(result, mine, send)) return;
+    if (conflict.handle(result, mine, send, conflictSubject(item.name))) return;
     finish(result);
   }
 

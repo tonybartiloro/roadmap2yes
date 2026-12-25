@@ -8,12 +8,14 @@ interface Pending {
   mine: Record<string, unknown>;
   info: ConflictInfo;
   retry: (version: number) => Promise<VersionedResult>;
+  subject: string | undefined;
 }
 
 /**
  * Edit conflict of a versioned row (AC40, BR9). `handle` returns true when the result was a
  * conflict (the dialog is then open); "Salva comunque" retries with the version the other partner
- * left, "Annulla" closes and asks the caller to reload.
+ * left, "Annulla" closes and asks the caller to reload. `subject` names what is in conflict in the
+ * dialog's title; without it the dialog keeps its own words.
  */
 export function useConflict({
   labels,
@@ -34,6 +36,7 @@ export function useConflict({
     result: VersionedResult,
     mine: Record<string, unknown>,
     retry: (version: number) => Promise<VersionedResult>,
+    subject?: string,
   ) => boolean;
   dialog: ReactNode;
 } {
@@ -44,9 +47,10 @@ export function useConflict({
     result: VersionedResult,
     mine: Record<string, unknown>,
     retry: (version: number) => Promise<VersionedResult>,
+    subject?: string,
   ): boolean {
     if (result.ok || result.code !== "conflict" || !("conflict" in result)) return false;
-    setPending({ mine, info: result.conflict, retry });
+    setPending({ mine, info: result.conflict, retry, subject });
     return true;
   }
 
@@ -61,7 +65,7 @@ export function useConflict({
     setSaving(true);
     const result = await current.retry(version);
     setSaving(false);
-    if (handle(result, current.mine, current.retry)) return;
+    if (handle(result, current.mine, current.retry, current.subject)) return;
     setPending(null);
     onResolved(result);
   }
@@ -76,6 +80,7 @@ export function useConflict({
       theirs={pending.info.current ?? {}}
       formatValue={formatValue}
       saving={saving}
+      {...(pending.subject ? { subject: pending.subject } : {})}
       onForceSave={() => void forceSave(pending)}
       onCancel={() => {
         setPending(null);

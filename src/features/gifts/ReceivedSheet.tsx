@@ -38,7 +38,7 @@ import { addReceivedAction, updateReceivedAction } from "./actions";
 import { formatGiftConflictValue, RECEIVED_FIELD_LABELS } from "./field-labels";
 import { MESSAGES } from "./schemas";
 import type { GiftField, GiftsFailure, ReceivedValues } from "./types";
-import { write } from "./write";
+import { conflictSubject, write } from "./write";
 
 const OFF_LIST = "__off";
 const ERR = {
@@ -243,7 +243,7 @@ function ReceivedForm({
     } finally {
       setPending(false);
     }
-    if (conflict.handle(result, { ...values }, send)) return;
+    if (conflict.handle(result, { ...values }, send, conflictSubject(editing.giver))) return;
     if (!result.ok) return showFailure(result);
     toast("Salvato");
     onOpenChange(false);
